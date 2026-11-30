@@ -55,6 +55,7 @@ from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_outcomes as _report_outcomes,
     report_records as _report_records,
+    report_refusal_notices,
 )
 from orchestrator.workflow.stages.fixing import (
     models as _models,
@@ -251,11 +252,10 @@ def _holds_for_a_human(
         ))
         ctx.gh.write_pinned_state(ctx.issue, ctx.state)
         return True
+    notice = _MISREAD_PARK if misread else _UNDESCRIBED_PARK
     _report_delivery.parks_an_undeliverable_report(
         ctx.gh, ctx.issue, ctx.state,
-        (_MISREAD_PARK if misread else _UNDESCRIBED_PARK).format(
-            mentions=_config.HITL_MENTIONS,
-        ),
+        notice.format(mentions=_config.HITL_MENTIONS) + report_refusal_notices.snapshot_placement_note(run.dev_result),
     )
     return True
 

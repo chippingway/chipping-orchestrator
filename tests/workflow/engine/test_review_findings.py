@@ -729,6 +729,10 @@ class DeclarationFindingsTest(unittest.TestCase):
             (f"{_FINDINGS}\n\n{_PASSING_BLOCK}", _FINDINGS),
             (f"{_FINDINGS}\n\n{_PASSING_BLOCK}\n\n{_CLOSING}\n", f"{_FINDINGS}\n\n{_CLOSING}"),
             (f"{_FINDINGS}\n{_REUSED_LINE}", _FINDINGS),
+            (
+                f"{_FINDINGS}\n\n<details>\n```\n{_RUN_LINE}\n{_LINT}\nEXIT: 0\n```\n</details>\n\n{_CLOSING}",
+                f"{_FINDINGS}\n\n<details>\n\n</details>\n\n{_CLOSING}",
+            ),
             (f"{_FINDINGS}\n\n{_REUSED_LINE}\n\n{_CLOSING}", f"{_FINDINGS}\n\n{_CLOSING}"),
         )
         for findings, shown in cases:

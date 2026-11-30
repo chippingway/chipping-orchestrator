@@ -21,6 +21,8 @@ with it, before that line. One never closed runs to the end. Indented code
 opens on a non-blank line set four spaces or more past that column, where no
 paragraph goes on -- Markdown reads such a line as more of the paragraph --
 and holds every line so set, blank ones between, up to its last non-blank one.
+Developer replies treat fence runs inside raw HTML as literal. Reviewer findings
+can wrap a verification declaration in a fence directly under `<details>`.
 
 Which list item holds a line is read line by line, as far as Markdown's
 nesting can be without a parser. A line opening on a list marker, at most
@@ -42,7 +44,7 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
-from orchestrator.workflow.engine import report_fences as _fences
+from orchestrator.workflow.engine import markdown_html_blocks, report_fences as _fences
 
 # What may make up a blank line or trail a closing run, a CRLF line's carriage
 # return included.
@@ -65,6 +67,9 @@ _WIDEST_GAP = 4
 # spaces between and after, at most three spaces in.
 _THEMATIC_BREAK = r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r]*\Z"
 _THEMATIC_BREAK_RE = re.compile(_THEMATIC_BREAK)
+
+# An underline completes a Setext heading only when a paragraph precedes it in the same container.
+_SETEXT_UNDERLINE_RE = re.compile(r" {0,3}(?:=+|-+)[ \t]*\r?")
 
 # What ends a paragraph rather than continuing it, at most three spaces in: a
 # blank line, a thematic break, or a heading.
@@ -90,6 +95,8 @@ _CODE_INDENT = " " * 4
 # may still open a block: a column more, and it is indented code, which
 # interrupts no paragraph.
 _BLOCK_INDENT = 3
+
+_FenceLine = tuple[re.Match[str], int | None]
 
 
 @dataclass(frozen=True)
@@ -130,6 +137,15 @@ def markdown_code_blocks(lines: Sequence[str]) -> Iterator[CodeBlock]:
             yield ended
     if reading.block is not None:
         yield reading.block.ended(len(lines))
+
+
+def fence_columns(text: str) -> Iterator[_FenceLine]:
+    """Each original line and the content column of any Markdown fence it leaves open."""
+    reading = _Reading(reply=True)
+    for number, line in enumerate(_fences._LINE_RE.finditer(text)):
+        reading.after(number, line.group().expandtabs(_TAB_STOP))
+        block = reading.block
+        yield line, block.column if isinstance(block, _Fence) else None
 
 
 @dataclass(frozen=True)
@@ -198,10 +214,11 @@ class _Code:
 class _Reading:
     """Findings read line by line: the code block open, and the content column of each list item holding the line."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, reply: bool = False) -> None:
         self.block: _Fence | _Code | None = None
         self._columns: list[int] = []
         self._paragraph = False
+        self._html = markdown_html_blocks.HTMLBlocks() if reply else None
 
     def after(self, number: int, line: str) -> CodeBlock | None:
         """The code block line `number`, reading as `line`, closes or ends, if any, once it is read."""
@@ -219,9 +236,14 @@ class _Reading:
     def _outside(self, number: int, line: str) -> None:
         """Read `line`, outside any code: the list items it ends and opens, and the code block it opens."""
         self.block = None
-        if self._continues(line):
+        if (self._html and self._html.continues(line)) or self._continues(line):
             return
         column = self._column_of(line)
+        if (self._paragraph and _SETEXT_UNDERLINE_RE.fullmatch(line, column)) or (
+            self._html and self._html.opens(line, column, paragraph=self._paragraph)
+        ):
+            self._paragraph = False
+            return
         self.block = self._opened(number, line, column)
         self._paragraph = self.block is None and not _NO_PARAGRAPH_RE.match(line, column)
 
@@ -254,7 +276,10 @@ class _Reading:
         if not unindented.strip(_BLANKS):
             return False
         kept = max((column for column in self._columns if column <= indent), default=0)
-        return indent - kept > _BLOCK_INDENT or _INTERRUPTION_RE.match(unindented) is None
+        return indent - kept > _BLOCK_INDENT or (
+            _INTERRUPTION_RE.match(unindented) is None
+            and (self._html is None or markdown_html_blocks.end_condition(unindented, 0, paragraph=True) is None)
+        )
 
     def _column_of(self, line: str) -> int:
         """The content column of the innermost list item holding `line`, once the items it ends and opens are read.
@@ -265,6 +290,8 @@ class _Reading:
         ended = self._end_items(line)
         column = self._columns[-1] if self._columns else 0
         marker = _list_marker(line, column, interrupting=self._paragraph and not ended)
+        if ended or marker is not None:
+            self._paragraph = False
         while marker is not None:
             gap = len(marker.group("gap"))
             width = gap if 0 < gap <= _WIDEST_GAP else 1

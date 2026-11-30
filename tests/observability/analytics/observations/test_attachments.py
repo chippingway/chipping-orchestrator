@@ -2,13 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The task snapshot attachment a reply reads as, beside where its report outcome begins.
 
-One line ending before the outcome, of the current kind and version over
-its one field written once, is the snapshot; every other shape is one named
-problem carrying where its lines sit, and nothing is guessed: no line is
-missing, two anywhere are a duplicate, the one line reaching past where the
-outcome begins is misplaced, a line past the attachment limit is refused
-before it is decoded, and a key written twice is malformed. The reply is read as written, and a line a
-code fence may enclose is no attachment line at all.
+One task-snapshot line before the outcome can supply the description even when
+other kinds are present. Two task-snapshot lines conflict anywhere in the reply.
+A refusal names its category and the original spans of the lines that caused it.
 """
 from __future__ import annotations
 
@@ -17,15 +13,15 @@ import unittest
 
 from orchestrator.observability.analytics.observations import attachments
 from tests.observability.analytics.observations import observation_test_support as _support
+from tests.support import task_snapshots
 
 _PROBLEM = attachments.Problem
 _READING = attachments.SnapshotReading
 _FOUND = attachments.AttachmentProblem
 
-_DESCRIPTION = _support.DESCRIPTION
+_DESCRIPTION = task_snapshots.DESCRIPTION
 _OUTCOME = _support.OUTCOME
 _PREFIX = "ANALYTICS: task-snapshot v1"
-_PLACEHOLDER = "<one or two sentences>"
 _ANY = "x"
 
 # The published attachment limit, written out rather than read off the
@@ -42,8 +38,7 @@ _NESTED = f'{_PREFIX} {{"description": {_BRACKETS}}}'
 # Lines that are no snapshot, and what each one is: a carriage return inside a
 # line, before a second header included, leaves the whole line to be read.
 _REFUSED = (
-    ("ANALYTICS:", _PROBLEM.MALFORMED),
-    (_PREFIX, _PROBLEM.MALFORMED),
+    (f"{_PREFIX} ", _PROBLEM.MALFORMED),
     ("ANALYTICS: task-snapshot v1 {not json", _PROBLEM.MALFORMED),
     (f"{_PREFIX} {json.dumps(['a list'])}", _PROBLEM.MALFORMED),
     ("ANALYTICS: task-snapshot v1 {}", _PROBLEM.MALFORMED),
@@ -52,12 +47,12 @@ _REFUSED = (
     (f"{_PREFIX} {json.dumps({'description': None})}", _PROBLEM.MALFORMED),
     (f"{_PREFIX} {json.dumps({'summary': _ANY})}", _PROBLEM.MALFORMED),
     (r'ANALYTICS: task-snapshot v1 {"description": "an \q escape JSON has no spelling for"}', _PROBLEM.MALFORMED),
-    (f"{_support.snapshot_line('first')}\r{_support.snapshot_line('second')}", _PROBLEM.MALFORMED),
-    (_support.snapshot_line(" \n "), _PROBLEM.MALFORMED),
+    (f"{task_snapshots.snapshot_line('first')}\r{task_snapshots.snapshot_line('second')}", _PROBLEM.MALFORMED),
+    (task_snapshots.snapshot_line(" \n "), _PROBLEM.MALFORMED),
     (_NESTED, _PROBLEM.MALFORMED),
-    (_support.snapshot_line(_ANY).replace(" v1 ", " v2 "), _PROBLEM.UNSUPPORTED),
-    (_support.snapshot_line(_ANY).replace(" v1 ", " v01 "), _PROBLEM.UNSUPPORTED),
-    (_support.snapshot_line(_ANY).replace("task-snapshot", "review-finding"), _PROBLEM.UNSUPPORTED),
+    (task_snapshots.snapshot_line(_ANY).replace(" v1 ", " v2 "), _PROBLEM.UNSUPPORTED),
+    (task_snapshots.snapshot_line(_ANY).replace(" v1 ", " v01 "), _PROBLEM.UNSUPPORTED),
+    (task_snapshots.snapshot_line(_ANY).replace("task-snapshot", "review-finding"), _PROBLEM.UNSUPPORTED),
 )
 
 
@@ -65,11 +60,11 @@ _REFUSED = (
 # line break inside the description escaped by its JSON -- one string, decoded
 # whole -- in a reply with no outcome, anywhere, and with a carriage return,
 # whitespace to JSON, between its tokens.
-_LINE = _support.snapshot_line()
+_LINE = task_snapshots.snapshot_line()
 _READS = (
     (f"Done.\n\n{_LINE}\n\n", _OUTCOME, _DESCRIPTION),
     (f"   {_LINE}\r\n", _OUTCOME, _DESCRIPTION),
-    (f"{_support.snapshot_line('two\nlines')}\n", _OUTCOME, "two\nlines"),
+    (f"{task_snapshots.snapshot_line('two\nlines')}\n", _OUTCOME, "two\nlines"),
     (f"Should the flag default to on?\n{_LINE}", "", _DESCRIPTION),
     ('ANALYTICS: task-snapshot v1 {"description":\r"Read this."}\n', _OUTCOME, "Read this."),
 )
@@ -84,8 +79,10 @@ _MISPLACED = (
 )
 
 # Two attachment lines, and the two ways a reply carries both.
-_FIRST = _support.snapshot_line("first")
-_SECOND = _support.snapshot_line("second")
+_FIRST = task_snapshots.snapshot_line("first")
+_SECOND = task_snapshots.snapshot_line("second")
+_FUTURE = _SECOND.replace(" v1 ", " v2 ")
+_FOREIGN = _SECOND.replace("task-snapshot", "review-finding")
 _DUPLICATES = (
     (f"{_FIRST}\n{_SECOND}\n", _OUTCOME),
     (f"{_FIRST}\n", f"REPORT: READY\n{_SECOND}\nREPORT: END\n"),
@@ -94,7 +91,7 @@ _DUPLICATES = (
 
 def _read(preamble: str, outcome: str = _OUTCOME) -> attachments.SnapshotReading:
     """`preamble` then `outcome`, read with the outcome beginning where `outcome` does."""
-    return attachments.read_task_snapshot(f"{preamble}{outcome}", len(preamble))
+    return attachments.read_task_snapshot(_support.supplied(f"{preamble}{outcome}", len(preamble)))
 
 
 def _at(message: str, *lines: str) -> tuple[tuple[int, int], ...]:
@@ -117,8 +114,8 @@ def _spelled(message: str, reading: attachments.SnapshotReading) -> str:
 
 def _padded(length: int) -> str:
     """A snapshot line exactly `length` characters long."""
-    stem = len(_support.snapshot_line(""))
-    return _support.snapshot_line("d" * (length - stem))
+    stem = len(task_snapshots.snapshot_line(""))
+    return task_snapshots.snapshot_line("d" * (length - stem))
 
 
 class SnapshotReadingTest(unittest.TestCase):
@@ -132,10 +129,6 @@ class SnapshotReadingTest(unittest.TestCase):
                 read = _read(preamble, outcome)
                 self.assertEqual(read, _READING(description, (), 1, read.written_at))
                 self.assertEqual(_spelled(preamble, read), description)
-
-    def test_the_taught_template_reads_back(self) -> None:
-        filled = attachments.TASK_SNAPSHOT_TEMPLATE.replace(_PLACEHOLDER, _DESCRIPTION)
-        self.assertEqual(_read(f"{filled}\n").description, _DESCRIPTION)
 
     def test_a_refused_line_names_its_problem(self) -> None:
         for line, problem in _REFUSED:
@@ -167,6 +160,20 @@ class SnapshotReadingTest(unittest.TestCase):
             expected = _READING(None, (_FOUND(_PROBLEM.DUPLICATE, spans),), 2)
             with self.subTest(outcome=outcome):
                 self.assertEqual(_read(preamble, outcome), expected)
+        mixed = f"{_FIRST}\n{_FOREIGN}\n{_FUTURE}\n"
+        spans = _at(mixed, _FIRST, _FUTURE)
+        expected = _READING(None, (_FOUND(_PROBLEM.DUPLICATE, spans),), 3)
+        self.assertEqual(_read(mixed), expected)
+
+    def test_attachment_kinds_are_counted_separately(self) -> None:
+        for message in (f"{_FOREIGN}\n{_LINE}\n", f"{_LINE}\n{_FOREIGN}\n"):
+            with self.subTest(message=message):
+                read = _read(message)
+                self.assertEqual(read, _READING(_DESCRIPTION, (), 2, read.written_at))
+                self.assertEqual(_spelled(message, read), _DESCRIPTION)
+        foreign = f"{_FOREIGN}\n{_FOREIGN}\n"
+        unsupported = _FOUND(_PROBLEM.UNSUPPORTED, _at(foreign, _FOREIGN, _FOREIGN))
+        self.assertEqual(_read(foreign), _READING(None, (unsupported,), 2))
 
     def test_a_line_past_the_outcome_is_misplaced(self) -> None:
         # Inside the report block or after the outcome, the line is in what
@@ -174,7 +181,7 @@ class SnapshotReadingTest(unittest.TestCase):
         # is a line the outcome begins inside of: it has to end before.
         for message, outcome_at in _MISPLACED:
             found = (_FOUND(_PROBLEM.MISPLACED, _at(message, _LINE)),)
-            read = attachments.read_task_snapshot(message, outcome_at)
+            read = attachments.read_task_snapshot(_support.supplied(message, outcome_at))
             with self.subTest(message=message):
                 self.assertEqual(read, _READING(None, found, 1))
 
@@ -183,21 +190,6 @@ class SnapshotReadingTest(unittest.TestCase):
         for preamble, outcome in (("Done.\n", _OUTCOME), ("A question for you?", ""), ("", "")):
             with self.subTest(preamble=preamble):
                 self.assertEqual(_read(preamble, outcome), missing)
-
-
-class FencedLineTest(unittest.TestCase):
-    """A line a code fence may enclose is code a reply quotes, not an attachment."""
-
-    def test_a_fenced_line_is_not_one(self) -> None:
-        # Neither read nor counted.
-        line = _support.snapshot_line()
-        example = _support.snapshot_line("An example the report quotes.")
-        message = f"{line}\n```text\n{example}\n```\n"
-        fenced = frozenset((message.index(example),))
-        self.assertEqual(attachments.attachment_lines(message, fenced), _at(message, line))
-        read = attachments.read_task_snapshot(message, len(message), fenced)
-        self.assertEqual(read, _READING(_DESCRIPTION, (), 1, read.written_at))
-        self.assertEqual(_spelled(message, read), _DESCRIPTION)
 
 
 if __name__ == "__main__":

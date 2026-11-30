@@ -5,11 +5,8 @@
 Where the sink is (`sink_path`) is read first, behind a guard of its own: a
 lookup that fails is warned of once and records nothing, so a caller that
 asks it before anything else is never handed an error. The whole path a reply
-then takes to the analytics sink runs inside one guard: framing it -- where
-its report outcome
-begins, the verdict the workflow reaches on it, and which lines a code fence
-may enclose, which the caller answers through the callable it hands over
--- reading its attachment, redacting and bounding the telemetry copy,
+then takes to the analytics sink runs inside one guard: decoding the
+attachment payloads the workflow located, redacting and bounding the telemetry copy,
 serializing the records, and appending them. The sink's own
 `append_jsonl_record` catches only a filesystem error, and only around the
 file -- a serialization error before it would reach the caller -- so this
@@ -39,7 +36,7 @@ write: a reply's one record is one append, and a diagnostic of a failed step
 lands only where that record did not.
 
 Collection follows the analytics sink alone: with `ANALYTICS_LOG_PATH` off,
-nothing is framed, read, redacted, or written. It needs no usage parse, no
+no attachment is decoded, redacted, or written. It needs no usage parse, no
 trajectory sink, and no database; nothing reads an observation back, and a
 lost one -- a refused append, a crash between a run and its record -- is
 lost: no export, checkpoint, or agent run is owed for it.
@@ -47,11 +44,8 @@ lost: no export, checkpoint, or agent run is owed for it.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable
-from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import NamedTuple
 
 from orchestrator.observability.analytics import config as analytics_config, sink
 from orchestrator.observability.analytics.observations import attachments, records, redaction
@@ -64,31 +58,6 @@ class Step(StrEnum):
     REDACTION = "redaction_failed"
     SERIALIZATION = "serialization_failed"
     APPEND = "append_failed"
-
-
-class Framing(NamedTuple):
-    """Where a reply's report outcome begins -- its length where it has none -- and what that outcome reads as.
-
-    `fenced` is the start of every line of the reply a code fence may
-    enclose, none of which is an attachment line.
-    """
-
-    outcome_at: int
-    report_outcome: str
-    fenced: frozenset[int] = attachments.NOTHING_FENCED
-
-
-@dataclass(frozen=True)
-class ObservedReply:
-    """A returned reply, and how the workflow's report reader frames it.
-
-    `framing` is asked inside the recorder's boundary, so a reading that
-    fails is a failed parse rather than an error in the caller's run, and a
-    sink that is off asks it nothing.
-    """
-
-    message: str
-    framing: Callable[[str], Framing]
 
 
 def sink_path() -> Path | None:
@@ -107,8 +76,8 @@ def sink_path() -> Path | None:
     return None
 
 
-def record_task_snapshot(run: records.ObservedRun, reply: ObservedReply, path: Path | None) -> None:
-    """Record the task snapshot `reply` carries, or the problem that leaves it none, on the sink at `path`.
+def record_task_snapshot(run: records.ObservedRun, attachment: attachments.AttachmentLines, path: Path | None) -> None:
+    """Record the snapshot from `attachment` or its diagnostic on the sink at `path`.
 
     `path` is what `sink_path` read; None records nothing and asks the reply
     nothing. Returns nothing and raises nothing: a recording that fails is a
@@ -116,7 +85,7 @@ def record_task_snapshot(run: records.ObservedRun, reply: ObservedReply, path: P
     """
     if path is None:
         return
-    _Recording(run, path).record(reply)
+    _Recording(run, path).record(attachment)
 
 
 class _Recording:
@@ -129,22 +98,19 @@ class _Recording:
         self._counts: dict = {}
         self._credentials: redaction.Credentials | None = None
 
-    def record(self, reply: ObservedReply) -> None:
-        """Record `reply`, diagnosing whatever step fails."""
+    def record(self, attachment: attachments.AttachmentLines) -> None:
+        """Record `attachment`, diagnosing whatever step fails."""
         try:
-            self._recorded(reply)
+            self._recorded(attachment)
         except Exception as error:  # noqa: BLE001 - an observation is lost, never the run that returned it
             self._diagnose(error)
 
-    def _recorded(self, reply: ObservedReply) -> None:
-        self._step = Step.PARSE
-        framing = reply.framing(reply.message)
-        self._run = replace(self._run, report_outcome=framing.report_outcome)
-        reading = attachments.read_task_snapshot(reply.message, framing.outcome_at, framing.fenced)
+    def _recorded(self, attachment: attachments.AttachmentLines) -> None:
+        reading = attachments.read_task_snapshot(attachment)
         self._counts = {"found": reading.found, "readable": int(reading.description is not None)}
         self._step = Step.REDACTION
         self._credentials = redaction.Credentials.held()
-        telemetry = self._credentials.sanitized(reply.message, reading)
+        telemetry = self._credentials.sanitized(attachment.message, reading)
         self._step = Step.SERIALIZATION
         lines = self._lines(reading, telemetry)
         self._step = Step.APPEND

@@ -58,6 +58,7 @@ from orchestrator.workflow.engine import (
     completion_routes as _routes,
     report_consumed_values as _consumed,
     report_outcome_models as _outcome_models,
+    report_outcomes,
     thread_delivery as _thread_delivery,
     usage as _usage,
 )
@@ -147,9 +148,11 @@ def _settles_the_input(state: PinnedState, capture: _records.CompletionCapture) 
 
 def _rebuilt_result(capture: _records.CompletionCapture) -> AgentResult:
     """The run's result as its disposition reads it, rebuilt from the capture: completed, on its own outcome."""
-    return AgentResult(
+    message = _contract_text(capture.outcome)
+    return report_outcomes.DeveloperResult(
+        reply=_outcome_models.PublicReport(message, capture.outcome),
         session_id=capture.session_id,
-        last_message=_contract_text(capture.outcome),
+        last_message=message,
         exit_code=0,
         timed_out=False,
         stdout="",

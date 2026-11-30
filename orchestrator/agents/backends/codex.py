@@ -34,11 +34,12 @@ def codex_last_message_file() -> Iterator[Path]:
 
 
 def read_last_message(last_message_path: Path) -> str:
-    """Read Codex's last-message file, or empty text when unavailable."""
+    """Read Codex's original line endings for reply framing, or empty text when unavailable."""
     if not last_message_path.exists():
         return ""
     try:
-        return last_message_path.read_text(errors="replace")
+        with last_message_path.open(errors="replace", newline="") as reply:
+            return reply.read()
     except OSError:
         return ""
 

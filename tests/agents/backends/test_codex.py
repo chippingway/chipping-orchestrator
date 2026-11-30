@@ -285,9 +285,10 @@ class CodexLastMessageTest(unittest.TestCase):
             self.assertTrue(scratch_path.name.endswith(".txt"))
 
     def test_read_returns_written_contents(self) -> None:
+        message = 'Which flag?\r\nANALYTICS: task-snapshot v1 {"description":\r"Fixture task."}\n'
         with _codex.codex_last_message_file() as scratch_path:
-            scratch_path.write_text("final answer")
-            self.assertEqual(_codex.read_last_message(scratch_path), "final answer")
+            scratch_path.write_bytes(message.encode())
+            self.assertEqual(_codex.read_last_message(scratch_path), message)
 
     def test_spent_scratch_removed_and_reads_empty(self) -> None:
         # The per-spawn scratch file must not outlive the run; a later read of

@@ -5,10 +5,11 @@
 The developer report reader and the reviewer verification reader both ask, so
 that a marker line Markdown shows as code is never read as the outcome. The
 answer is reached without a Markdown parser, so a doubt reads as fenced: a
-fence opens at the top level or behind the markers of the list items its line
-opens, closes only on a bare run at its opening run's column, and stays open to
-the end of the message past a line that may have ended the list item it sat
-in. A blockquote's fence needs no reading: every line inside one opens on `>`,
+fence can open at the top level or behind the markers of the list items its line
+opens. Developer replies supply the Markdown boundaries for known top-level
+fences. A possible fence otherwise closes only at its opening column and stays
+open to the end of the message past a line that may have ended its list item.
+A blockquote's fence needs no reading: every line inside one opens on `>`,
 and no marker line does.
 
 `report_prose` asks the same question of a pull request's description, where a
@@ -27,6 +28,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 _LINE_RE = re.compile(r"^.*$", re.MULTILINE)
+
+# An ordered item can start after a GFM table even when
+# the display reader still sees paragraph text. Its indented fence could be a list fence.
+_POSSIBLE_ITEM = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]|\r?$)")
 
 # What Markdown lets make up a blank line or trail a closing run: spaces, tabs,
 # and the carriage return a CRLF line keeps. A no-break space, like any other
@@ -81,6 +86,61 @@ class _OpenFence:
     run: str
     continuation: str | None
 
+    def after(self, line: str) -> _OpenFence | None:
+        """The fence still open after the next line of its contents.
+
+        A line stays where the fence is when it repeats the continuation or is
+        blank. It closes the fence only when all it adds is a bare run of the
+        fence's own character at least as long as the opening run, at that run's
+        column: a run any further in may be the fence's content, since the list
+        item the fence sits in can start left of its opening run.
+        """
+        if self.continuation is None:
+            return self
+        blank = not line.strip(_BLANK_CHARACTERS)
+        if not blank and not line.startswith(self.continuation):
+            return _OpenFence(self.run, None)
+        closing = line.removeprefix(self.continuation).rstrip(_BLANK_CHARACTERS)
+        bare_run = not closing.strip(self.run[0])
+        return None if bare_run and closing.startswith(self.run) else self
+
+
+class PossibleFences:
+    """Track lines that may be fenced, using known top-level Markdown boundaries when supplied."""
+
+    def __init__(self, *, quoted: bool = False) -> None:
+        self._quoted = quoted
+        self._fence: _OpenFence | None = None
+        self._top_level = False
+        self._possible_item = False
+        self._blank = True
+
+    def read_line(self, line: str, *, top_level_after: bool = False) -> bool:
+        """Whether a fence may enclose this line, given the top-level fence state after it."""
+        fenced = self._top_level or self._fence is not None
+        if self._top_level:
+            self._top_level = top_level_after
+        elif self._fence is None:
+            self._open(line, top_level_after)
+        else:
+            self._fence = self._fence.after(line)
+        return fenced
+
+    def _open(self, line: str, top_level_after: bool) -> None:
+        """Trust an indented top-level opening only when no list item could contain it."""
+        if self._blank and line[:1].strip(_BLANK_CHARACTERS):
+            self._possible_item = False
+        if _POSSIBLE_ITEM.match(line):
+            self._possible_item = True
+        self._blank = not line.strip(_BLANK_CHARACTERS)
+        self._fence = _fence_opened_by(line, quoted=self._quoted)
+        if self._fence is None or not top_level_after:
+            return
+        if not (self._possible_item and self._fence.continuation):
+            self._top_level = True
+            self._possible_item = False
+            self._fence = None
+
 
 def _fenced_line_starts(text: str, *, quoted: bool = False) -> frozenset[int]:
     """The offset of every line of `text` that may sit inside a code fence.
@@ -88,15 +148,11 @@ def _fenced_line_starts(text: str, *, quoted: bool = False) -> frozenset[int]:
     A fence never closed runs to the end of the text. `quoted` reads the fences
     a blockquote holds as well, which a reader of marker lines has no use for.
     """
-    fenced: set[int] = set()
-    fence: _OpenFence | None = None
-    for line in _LINE_RE.finditer(text):
-        if fence is None:
-            fence = _fence_opened_by(line.group(), quoted=quoted)
-        else:
-            fenced.add(line.start())
-            fence = _fence_after(fence, line.group())
-    return frozenset(fenced)
+    fences = PossibleFences(quoted=quoted)
+    return frozenset(
+        line.start() for line in _LINE_RE.finditer(text)
+        if fences.read_line(line.group())
+    )
 
 
 def _fence_opened_by(line: str, *, quoted: bool = False) -> _OpenFence | None:
@@ -106,25 +162,6 @@ def _fence_opened_by(line: str, *, quoted: bool = False) -> _OpenFence | None:
         return None
     continuation = _LIST_MARKER_CHARACTER_RE.sub(" ", opening.group("prefix"))
     return _OpenFence(opening.group("run"), continuation)
-
-
-def _fence_after(fence: _OpenFence, line: str) -> _OpenFence | None:
-    """The fence still open after `line`, a line inside `fence`.
-
-    A line stays where the fence is when it repeats the continuation or is
-    blank. It closes the fence only when all it adds is a bare run of the
-    fence's own character at least as long as the opening run, at that run's
-    column: a run any further in may be the fence's content, since the list
-    item the fence sits in can start left of its opening run.
-    """
-    if fence.continuation is None:
-        return fence
-    blank = not line.strip(_BLANK_CHARACTERS)
-    if not blank and not line.startswith(fence.continuation):
-        return _OpenFence(fence.run, None)
-    closing = line.removeprefix(fence.continuation).rstrip(_BLANK_CHARACTERS)
-    bare_run = not closing.strip(fence.run[0])
-    return None if bare_run and closing.startswith(fence.run) else fence
 
 
 def definite_fences(text: str) -> Iterator[tuple[int, int]]:
@@ -159,7 +196,7 @@ class _DefiniteReading:
         if self._fence is None:
             self._opens(line.start(), written)
             return None
-        still_open = _fence_after(self._fence, written)
+        still_open = self._fence.after(written)
         if still_open is not None and self._ends_sooner(written):
             self._opened_at = None
         self._fence = still_open

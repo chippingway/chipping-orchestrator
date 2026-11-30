@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import signal
-from pathlib import Path
+from dataclasses import fields
 from unittest import TestCase, main, mock
 
 from orchestrator.agents.models import AgentResult, TerminalFailure, ToolLifecycle
@@ -25,7 +25,7 @@ from orchestrator.workflow.stages.implementing import (
     quota_record as _quota_record,
 )
 from tests.support import fakes
-from tests.workflow.fixtures import accounted
+from tests.workflow.fixtures import _FAKE_WT, accounted
 
 _ISSUE_NUMBER = 42
 _STAGE = "implementing"
@@ -166,10 +166,16 @@ class _AGYRecoveryBase(TestCase):
         self.issue = fakes.make_issue(_ISSUE_NUMBER, label=_LABEL)
         self.gh.add_issue(self.issue)
         self.state = PinnedState()
-        self.worktree = Path("/fake/worktree")
+        self.worktree = _FAKE_WT
         self.budget = _run_charge_state.AgentRunBudget(
             issue=self.issue, state=self.state,
         )
+
+    def _assert_backend_result(self, actual: AgentResult, expected: AgentResult) -> None:
+        """The coordinator returns every field the backend supplied on these attachment-free replies."""
+        for attribute in fields(AgentResult):
+            expected_field = getattr(expected, attribute.name)
+            self.assertEqual(getattr(actual, attribute.name), expected_field, attribute.name)
 
     def _assert_call_invariants(self, tracked_call: mock.MagicMock) -> None:
         self.assertEqual(tracked_call.args, (self.gh, self.budget))
@@ -249,7 +255,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(untouched, claude_result)
+            self._assert_backend_result(untouched, claude_result)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
             self.assertEqual(tracked_mock.call_args.kwargs[_BACKEND_KEY], _CLAUDE_BACKEND)
@@ -267,7 +273,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(untouched, completed)
+            self._assert_backend_result(untouched, completed)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
             self.assertEqual(tracked_mock.call_args.kwargs[_BACKEND_KEY], _protocol.AGY)
@@ -285,7 +291,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(untouched, incomplete)
+            self._assert_backend_result(untouched, incomplete)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
 
@@ -302,7 +308,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(untouched, incomplete)
+            self._assert_backend_result(untouched, incomplete)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
 
@@ -328,7 +334,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
                 timeout=_TIMEOUT,
                 extra_args=_EXTRA_ARGS,
             )
-            self.assertIs(continued, recovered)
+            self._assert_backend_result(continued, recovered)
             self.assertFalse(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
             self._assert_continuation_calls(tracked_mock)
@@ -352,7 +358,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
                 prompt=_PROMPT,
             )
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
-            self.assertIs(continued, second_exit)
+            self._assert_backend_result(continued, second_exit)
             self.assertFalse(paused)
             self.assertEqual(len(continued.unfinished_steps), 1)
             self.assertEqual(
@@ -375,7 +381,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
                 initial_result=_incomplete_result(),
                 initial_paused=False,
             )
-            self.assertIs(continued, recovered)
+            self._assert_backend_result(continued, recovered)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
             self.assertEqual(
@@ -406,7 +412,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
                 timeout=_TIMEOUT,
                 extra_args=_EXTRA_ARGS,
             )
-            self.assertIs(continued, recovered)
+            self._assert_backend_result(continued, recovered)
             self.assertFalse(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
             self._assert_continuation_calls(tracked_mock)
@@ -428,7 +434,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(guarded, timed_out)
+            self._assert_backend_result(guarded, timed_out)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
 
@@ -447,7 +453,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(guarded, interrupted)
+            self._assert_backend_result(guarded, interrupted)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
 
@@ -465,7 +471,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(guarded, refused)
+            self._assert_backend_result(guarded, refused)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
 
@@ -489,7 +495,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
             )
             runner.assert_called_once()
 
-        self.assertIs(guarded, incomplete)
+        self._assert_backend_result(guarded, incomplete)
         self.assertEqual((guarded.unaccounted, paused), (True, True))
         self.assertTrue(self.state.withheld)
         self.assertEqual(accounted(self.gh.pinned_data(_ISSUE_NUMBER)), (1, 1))
@@ -512,7 +518,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 prompt=_PROMPT,
                 pause_guard=True,
             )
-            self.assertIs(guarded, incomplete)
+            self._assert_backend_result(guarded, incomplete)
             self.assertTrue(paused)
             tracked_mock.assert_called_once()
 
@@ -534,7 +540,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 prompt=_PROMPT,
                 pause_guard=True,
             )
-            self.assertIs(guarded, recovered)
+            self._assert_backend_result(guarded, recovered)
             self.assertTrue(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
 
@@ -581,7 +587,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
                 stage=_STAGE,
                 prompt=_PROMPT,
             )
-            self.assertIs(guarded, recovered)
+            self._assert_backend_result(guarded, recovered)
             self.assertFalse(paused)
             self._assert_circuit_and_events()
 
@@ -609,10 +615,14 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
             with self.subTest(named=stopped.session_id, handed=handed is not None):
                 self.setUp()
                 with mock.patch(_RUNNER_RUN_AGENT, return_value=stopped) as run_agent:
-                    self.assertEqual(self._coordinate(initial_result=handed), (stopped, False))
+                    actual, paused = self._coordinate(initial_result=handed)
+                    self._assert_backend_result(actual, stopped)
+                    self.assertFalse(paused)
                     self.assertEqual(run_agent.call_count, int(handed is None))
-                    charged = self.gh.pinned_data(_ISSUE_NUMBER).get(_RUNS_USED, 0)
-                    self.assertEqual(charged, run_agent.call_count, "the one attempt is the only run charged")
+                    self.assertEqual(
+                        self.gh.pinned_data(_ISSUE_NUMBER).get(_RUNS_USED, 0), run_agent.call_count,
+                        "the one attempt is the only run charged",
+                    )
                 self._assert_retired(stopped.session_id or _LAUNCHED_SESSION)
         self.assertEqual(
             [
@@ -659,8 +669,9 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
         with mock.patch(_RUNNER_RUN_AGENT, side_effect=[_UNNAMED_QUOTA, _completed_result()]) as run_agent:
             # In order: the stopped attempt, the state and the comment it
             # leaves, and whether the launch behind it ran.
+            stopped, paused = self._coordinate()
             unanswered = [
-                self._coordinate(),
+                paused,
                 self.state.withheld,
                 self.gh.pinned_data(_ISSUE_NUMBER).get(_PIN_KEY),
                 self._coordinate()[0].invoked,
@@ -677,7 +688,8 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
                 self._coordinate(resume_session_id=None)[0].invoked,
                 run_agent.call_count,
             ]
-        self.assertEqual(unanswered, [(_UNNAMED_QUOTA, True), True, _LAUNCHED_SESSION, False])
+        self._assert_backend_result(stopped, _UNNAMED_QUOTA)
+        self.assertEqual(unanswered, [True, True, _LAUNCHED_SESSION, False])
         self.assertEqual(
             answered, [False, False, False, True, _EXPECTED_RUNS],
             "landed under the withheld tick, which launches nothing however often it asks; the next tick resumes "

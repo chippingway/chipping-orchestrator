@@ -14,7 +14,8 @@ from orchestrator.workflow.engine import (
     guards as _guards,
     prompt_notes as _prompt_notes,
 )
-from tests.support import agy_stream as _agy_stream
+from tests.support import agy_stream as _agy_stream, task_snapshots
+from tests.workflow import drift_reports
 from tests.workflow.fixtures import _reported
 from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.fixing import fixing_test_support as support
@@ -315,6 +316,23 @@ class FixingAGYRecoveryTest(
         mocks[support.PUSH_BRANCH].assert_not_called()
         self.assertNotIn(_LABEL_VALIDATING, scenario.github.label_history)
         self._assert_execution_failed_park(scenario)
+
+    def test_recovery_records_the_fixing_requirements(self) -> None:
+        scenario = self._seed_fix_needed_scenario(extra_state={"user_content_hash": drift_reports.STALE_HASH})
+        revision = drift_reports.handed_revision(scenario.issue)
+        recovered = support._agent(
+            session_id=_agy_stream.SESSION_ID, last_message=f"{_reported()}\n{task_snapshots.snapshot_line()}",
+        )
+        with task_snapshots.collection(True) as path:
+            mocks = self._run_fixing(
+                scenario.github, scenario.issue, run_agent=[_incomplete_agy_run(), recovered],
+                head_shas=(support.SHA_BEFORE, support.SHA_AFTER), analytics_log_path=path,
+            )
+            self.assertEqual(task_snapshots.verdicts(path), [("misplaced", "malformed")])
+            self.assertEqual(task_snapshots.observations(path)[0]["requirements_revision"], revision)
+        self._assert_spawn_count(mocks, 2)
+        mocks[support.PUSH_BRANCH].assert_not_called()
+        self.assertIn(task_snapshots.PLACEMENT_NOTE, scenario.github.posted_comments[-1][1])
 
     def test_genuine_question_parks_without_recovery(self) -> None:
         scenario, _ = self._seed_regression_scenario()

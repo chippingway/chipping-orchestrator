@@ -25,9 +25,13 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
+from orchestrator.github import developer_reports
+from orchestrator.workflow.engine import report_outcomes
+from orchestrator.workflow.stages.implementing import captured_completion
+from tests.support import task_snapshots
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.fixtures import _agent, _reported, accounted
-from tests.workflow.stages.implementing import held_capture_test_support as _held
+from tests.workflow.stages.implementing import held_capture_test_support as _held, report_test_support
 
 _PARKED_AT = 900
 _ANSWER_ID = 1100
@@ -66,6 +70,7 @@ _ORDINAL = "ordinal"
 
 # The report transaction an issue's settled publication leaves `null`.
 _TRANSACTION = "developer_report_pending"
+_LITERAL_REPORT = task_snapshots.snapshot_line()
 
 
 def _finished():
@@ -80,6 +85,23 @@ def _answered(answer: str, comment_id: int = _ANSWER_ID) -> FakeComment:
 
 class HeldResumeTest(unittest.TestCase, _held.HeldCaptureTicks):
     """A held resume's capture settles exactly what its run was handed, once the recovery finishes it."""
+
+    def test_recovery_keeps_the_captured_report(self) -> None:
+        github, issue = self.seeded(**_PARKED)
+        issue.comments.append(_answered(_GUIDANCE))
+        self.held_mid_run(github, issue, _finished())
+        # Recovery publishes the captured report verbatim, including an attachment example.
+        state = github.read_pinned_state(issue)
+        state.set(_held.CAPTURED, {**state.get(_held.CAPTURED), "report": _LITERAL_REPORT})
+        github.write_pinned_state(issue, state)
+        capture = _held.capture_of(github.pinned_data(issue.number))
+        recovered = captured_completion._rebuilt_result(capture)
+        self.assertEqual(report_outcomes._report_outcome_of_run(recovered), capture.outcome)
+        self.unpaused(github, issue)
+        self.assertEqual(
+            self.published(github)[report_test_support.CURRENT_RECORD]["content"],
+            developer_reports.content_digest(_LITERAL_REPORT),
+        )
 
     def test_each_resume_settles_what_it_delivered(self) -> None:
         # The reply held under `backlog` and the retry under `paused` alike:

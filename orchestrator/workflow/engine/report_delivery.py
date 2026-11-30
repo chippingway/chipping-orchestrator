@@ -119,6 +119,7 @@ from orchestrator.workflow.engine.report_record_room import (
 )
 from orchestrator.workflow.engine.report_refusal_notices import (
     explains_the_refusal as _explains_the_refusal,
+    snapshot_placement_note,
 )
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -506,13 +507,17 @@ def _unreported_run_holds(
     staged = commit.staging()
     staged.set(UNREPORTED_WORK, True)
     handed.retired_onto(staged)
-    parks_the_debt(commit, staged, _UNREPORTED_PARK.format(
+    notice = _UNREPORTED_PARK.format(
         mentions=config.HITL_MENTIONS,
         withheld=(
             _NOTHING_ADDED if handed.route in _UNDER_REVIEW
             else _NOTHING_OPENED
         ),
-    ), handed.watermarks, parking=PARKING.behind(handed))
+    )
+    parks_the_debt(
+        commit, staged, notice + snapshot_placement_note(agent_result),
+        handed.watermarks, parking=PARKING.behind(handed),
+    )
     return True
 
 

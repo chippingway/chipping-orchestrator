@@ -20,6 +20,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition
+from tests.support import task_snapshots
 from tests.workflow.stages.decomposition import (
     captured_revision_support as _captured,
     late_content_replies as _content_replies,
@@ -237,6 +238,12 @@ class RevisedCandidateTest(RevisionCase):
         self.assertEqual(pinned[_support.KEY_GENERATION], NEXT_GENERATION)
         self.assertFalse(pinned[KEYS.awaiting])
         self.assertEqual(len(self._events_named(_support.EVENT_LATE_MEASUREMENT)), 1)
+
+    def test_misplaced_snapshot_explained_at_park(self) -> None:
+        self._seed_drifted()
+        self._revise(f"{_captured.DEV_REPORT}\n{task_snapshots.snapshot_line()}", seed=_stage_support.UNCHANGED)
+        self.assertEqual(self._pinned()[KEYS.park_reason], _support.PARK_REVISION_UNANSWERED)
+        self.assertIn(task_snapshots.PLACEMENT_NOTE, self._bodies()[-1])
 
     def test_a_tree_it_cannot_vouch_for_parks(self) -> None:
         # Uncommitted work is in the checkout a publication pushes from and

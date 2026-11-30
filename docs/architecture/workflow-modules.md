@@ -310,7 +310,13 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             thematic break such as `* * *` is read before a list marker and opens no item; only a
                             bullet or a marker numbered 1, with content after it, interrupts a paragraph; and a
                             less indented line continuing a paragraph lazily, opening no block that would interrupt
-                            it, keeps every item open, as Markdown does
+                            it, keeps every item open, as Markdown does. Developer replies use these fence boundaries
+                            to identify attachment examples and the first report marker for attachment placement.
+                            Report acceptance uses the top-level boundaries and the conservative list-fence reading
+                            from `report_fences.py`.
+    markdown_html_blocks.py raw HTML block boundaries used by the Markdown fence reader. Fence characters inside
+                            the block remain literal until its terminator, a blank line for tags that end there,
+                            or the end of the enclosing list item.
     review_findings_pytest.py
                             what pytest's output says beside its short summary, read once per check's output
                             (`PytestOutput`) by `review_findings_failures`, which correlates the lines
@@ -815,18 +821,29 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `REPORT: VERIFIED` spellings the prompts teach, the two successful outcomes -- a complete
                             report ready for publication, and a report asserted to be on the pull request at a URL
                             and SHA-256 revision -- and the closed refusals: five for a run that did not complete,
-                            two for a completed run's message that carries no marker or a malformed one
-    report_outcomes.py      the strict reader of those outcomes. A run never invoked, interrupted, timed out, refused
-                            by its provider, or exited nonzero is refused before its message is read; the outcome has
+                            two for a completed run's message that carries no marker or a malformed one. `PublicReport`
+                            pairs the public message with the outcome from its original framing and flags
+                            a withheld trailing snapshot so a park can explain its placement.
+    developer_reply.py      reads the original developer reply by line, retaining report markers and their fence
+                            context, the public text and the original attachment spans. It owns the indentation
+                            and the v1 task-snapshot header reserved from public text. READY takes its body from
+                            public text. Both READY and VERIFIED check the ending in the original reply.
+    task_snapshots.py       returns the public developer result to its stage and hands supplied
+                            attachment spans to the recorder for an identified, completed invocation. Its task
+                            reference uses the same requirements revision selection as report minting.
+    report_outcomes.py      `DeveloperResult` carries the public reply and its report outcome into disposition.
+                            Copies with edited text or run status use the new values. A run never invoked,
+                            interrupted, timed out, refused by its provider, or exited nonzero cannot earn a report.
+                            A completed run's outcome has
                             to be the message's only marker use and its last lines, outside any code block, and an
                             `ACK:` beside it makes it malformed. A verified location and revision are parsed for
                             shape, never taken as proof. Two yes/no readings beside it: whether a run FINISHED on an
                             outcome, for the stage whose other replies are ordinary answers, and whether it REACHED
                             for the contract at all -- well or badly -- for the caller whose other readers must not
                             take a message that reached and missed as one of their own
-    report_fences.py        which lines of an agent's message a code fence may enclose, asked by both the developer
-                            report reader and the reviewer verification reader, judged without a Markdown parser so
-                            that a doubt reads as fenced: a fence opens at the top level or in a list item, closes
+    report_fences.py        which lines of an agent's message a code fence may enclose, used by the developer
+                            reply reader for uncertain containers and by the reviewer verification reader. A doubt
+                            reads as fenced: a fence opens at the top level or in a list item, closes
                             only on a bare run at its opening run's column, and stays open to the end past a line
                             that may have ended its list item. Asked by `report_prose.py` of a pull request's
                             description, it reads the fences a blockquote holds too, behind any nesting of list and
@@ -1360,7 +1377,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `stages/decomposition/handoff.py` and `ready_handoff.py` ask it before the implementing
                             handler they run in-tick, as that handler's own preflight does for a pickup's
     report_refusal_notices.py what a human and the log are told about a delivery that refusal held: one notice per
-                            refusal, each with its own recovery. A quoted receipt marker is described in prose
+                            refusal, each with its own recovery. A park over a trailing snapshot explains its
+                            placement without quoting the attachment. A quoted receipt marker is described in prose
                             and never quoted back -- a notice is the orchestrator's own comment, where a receipt
                             search would read it as the step it names -- and the reply asks for the report with
                             every receipt described that way; a report past `MAX_REPORT_TEXT` is told its length
@@ -4771,8 +4789,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             an attempt whose accounting stayed unresolved answering held with no retry or
                             continuation behind it, a resume naming a conversation the tick's state records as
                             retired never launched, and no launch made at all while a capture nothing has decided
-                            stands; each attempt, behind its accounting, quota retirement, and live-pause reading,
-                            asked of the road its caller froze, which captures a return that finished on its report
+                            stands. As each tracked attempt returns, `task_snapshots.receive` frames its public reply
+                            and hands supplied attachment spans to the recorder before quota retirement and the live
+                            pause check. The road its caller froze then captures a return that finished on its report
                             and holds the tick where that capture did not settle;
                             and the identity an attempt is charged under, spelled once
                             (`_launch_identity`), so the fingerprint a resume's first attempt would be charged under is

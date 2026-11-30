@@ -274,7 +274,7 @@ sweep by hand — nothing enumerates the builders automatically.
 
 Every prompt a developer can finish work on teaches one report contract, `_DEVELOPER_REPORT_NOTE` in
 `workflow/engine/prompt_notes.py`. Its marker spellings come from `workflow/engine/report_outcome_models.py`, the
-vocabulary `workflow/engine/report_outcomes.py` reads, so what a developer is told to write and what the reader accepts
+vocabulary `workflow/engine/developer_reply.py` reads, so what a developer is told to write and what the reader accepts
 cannot drift apart.
 
 The contract settles who owns the report. The developer writes it: a concise, complete, current report for the issue.
@@ -287,7 +287,7 @@ verifies the head it reviews and the orchestrator publishes that evidence itself
 contract](#the-reviewer-verification-contract)). That scope, `_REPORT_SCOPE_NOTE` in the same module, narrows what the
 report says and nothing the developer runs: the prompt still asks for every check the task or the repository requires,
 and a check that still fails or could not run is named as an unresolved risk. The parser and publication path enforce
-neither the writing budget nor the scope, and nothing strips a report: what the developer wrote is what is published.
+neither the writing budget nor the scope. Publication preserves the developer's public report text verbatim.
 It is written whole rather than as the latest delta because it supersedes every earlier report. Publishing it on the
 pull request is routine orchestrator work, so the developer neither posts nor edits it and never asks a human whether
 or how to publish it. A report that needs no repository change is delivered with no commit at all: an empty commit, or
@@ -301,9 +301,23 @@ any code fence and with nothing after it:
   `#issuecomment-<id>` for a comment on it, and `<revision>` is `sha256:` followed by the 64 lowercase hex digits of
   that text as GitHub returns it.
 
+Each report marker occupies a whole line. LF and CRLF terminate a line. A lone carriage return in a marker makes
+the outcome malformed.
 No other line may open on `REPORT:`, and an outcome never shares a message with an `ACK:` line, which stays the one
 finished reply without a report on the prompts that offer it. A question, a disagreement, or work that could not
 finish ends on the question with neither outcome.
+
+Developers can supply a task snapshot without being prompted. Write the attachment on its own line above the
+outcome, for example `ANALYTICS: task-snapshot v1 {"description": "Add a retry limit."}`. The workflow sets aside
+an unfenced line with zero to three leading spaces and that exact kind and version followed by a space or tab,
+including a malformed or misplaced payload. Ordinary `ANALYTICS:` prose and other kinds and versions remain public.
+To publish a literal example, enclose it in a code fence or indent its line by four spaces or a tab. A closing run
+can have zero to three spaces of indentation from the left margin or, inside a list item, from its content column.
+A snapshot line dedented out of that item is outside its fence. Notices quote the public reply, and the published
+report and its SHA-256 digest use the same public body. Fenced and indented examples keep their original line endings
+and whitespace. A snapshot after the closing marker invalidates the outcome.
+The park notice explains that the snapshot belongs above the first report marker. These rules apply with analytics
+collection enabled or disabled.
 
 The report may not contain the literal text `<!--orchestrator-` anywhere, not even inside inline code, a fenced code
 block, or a quotation; the prompt asks a developer who needs to discuss a receipt or marker to describe its format in
@@ -372,7 +386,9 @@ question, a disagreement, an `ACK:`, no-change prose — and `MALFORMED` for one
 unclosed or empty block, text after the outcome, a location or revision out of shape, a stray or second marker line,
 an `ACK:` beside it, or a marker line that may render as code. That last reading is made without a Markdown parser, so
 a doubt reads as code: a marker line four columns in or behind a tab, or on a line a code fence may enclose, whether
-that fence opened at the top level or in a list item (`workflow/engine/report_fences.py`). A `REPORT: VERIFIED`
+that fence opened at the top level or in a list item (`workflow/engine/report_fences.py`). Top-level fences can
+close at a different indentation from their opener. When an indented opener might belong to a list item, the
+report reader requires a closing run at the opening column before it accepts a marker. A `REPORT: VERIFIED`
 location and revision are parsed for shape only; completing on one is owed a fresh read of that location whose text
 still hashes to the revision.
 
@@ -703,6 +719,10 @@ relabel both, with a human commenting while it runs, and the fresh review, docs 
 it — and holds every combination to the same end state.
 
 ## The reviewer verification contract
+
+The developer report in the reviewer prompt carries a task reference of the form `<repo>#<issue>@<revision>`.
+It identifies the requirements the developer answered. A task snapshot recorded for the run has the same `task_ref`.
+If the issue has moved on, the prompt also identifies the issue body and discussion as the current requirements.
 
 The reviewer prompt (`workflow/engine/review_prompts.py`, with its verification block in
 `workflow/engine/review_evidence_prompts.py`) hands every reviewer, beside the complete current developer report:

@@ -403,6 +403,9 @@ foundation layer for the Postgres aggregation step.
   followed is not counted as a second failure.
 - `agent_exit` — `_run_agent_tracked` (in `workflow/engine/usage.py`); one record per tracked agent invocation; agent
   context + parsed token / model / cost details (see below).
+- `task_snapshot` — the description supplied by a completed, identified developer invocation.
+- `observation_diagnostic` — the problem found in a supplied attachment or while recording it. Both observation
+  kinds carry the invocation identity and report outcome. [Task snapshot fields](#task-snapshot-records).
 - `park_awaiting_human` — `GitHubClient.emit_event` (and the in-memory fake client) alongside the audit
   `park_awaiting_human`; one record per human-wait transition; carries `stage`, `reason`, and structured extras (e.g.
   `route`, `agent_role`, `session_id`, `backend`, `review_round`, `retry_count`, `pr_number`, `conflict_round`,
@@ -794,21 +797,28 @@ bounded against. Either way one candidate's record is the whole cost: every cand
 ### Task snapshot records
 
 A developer's own short description of its task, bound to the requirements revision its conversation was handed, and
-the reason a reply yielded none. The recorder that writes them, `observations/recorder.py`, is complete and tested, but
-no producer calls it yet, so no current build writes either kind: this section is the format and the guarantees that
-writer keeps. Two event kinds share one payload version, `observation_version` (currently `1`), which moves whenever a
+the reason a supplied attachment could not be read. A completed developer invocation
+that supplies attachment lines sends them to `observations/recorder.py`. A reply with no attachment produces no
+record. Two event kinds share one payload version, `observation_version` (currently `1`), which moves whenever a
 field here changes meaning. Nothing in the workflow reads either back
 ([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception)).
 
 **The attachment.** A reply carries a snapshot as one line: the `ANALYTICS:` prefix, the kind, the version, and a JSON
 object, `ANALYTICS: task-snapshot v1 {"description": "..."}`. A JSON string escapes its line breaks, so nothing inside
-the line can open another a workflow reader reacts to. The caller hands the reply exactly as the agent wrote it, with
-where its report outcome begins (its length where it has none) and which lines a code fence may enclose. A line
-opening on the prefix that no fence encloses is an attachment line, running to the next line feed as the report and
-fence readers frame a line, its own every carriage return but the one before that line feed; a fenced one
-is code the reply quotes, neither read nor counted. Exactly one such line ending before the outcome, of the current
-kind and version over an object of one non-blank `description` written once, is the snapshot. Nothing is redacted or
-repaired first, so a key written twice is `malformed` rather than the last of its values, and a credential's line break
+the line can open another a workflow reader reacts to. The caller hands the recorder the original reply, the spans
+of its candidate lines, and the offset of its first report marker outside a Markdown fence (the reply's length
+if absent). A snapshot after that marker is misplaced even when the report itself fails the stricter fence check.
+Fence characters in raw HTML blocks are literal.
+An unfenced header begins after zero to three leading spaces. A line indented by four spaces or a tab is a code
+example and produces no observation. `ANALYTICS:` is followed by a kind, a version such as `v1`, and a space or tab.
+The candidate runs to the next LF or CRLF. Codex preserves the line endings in its last-message file, so a lone
+carriage return between JSON tokens belongs to the payload. The workflow sets aside `task-snapshot v1` lines,
+including malformed payloads. For another kind, the payload must open with `{` to qualify as a candidate. A line such as
+`ANALYTICS: schema v2 adds a column.` stays public and produces no observation. Other kinds and versions stay
+public. The recorder considers other kinds for a diagnostic only when there is no task-snapshot candidate.
+A snapshot requires exactly one task-snapshot line, before the outcome, carrying the supported version and a JSON
+object with one non-blank `description` written once.
+The decoder reads the original spelling. A duplicate key is `malformed`, and a credential's line break
 written raw inside the JSON leaves the line as malformed as it was written.
 
 **Fields both kinds carry.** The `ts` / `repo` / `issue` / `event` / `stage` envelope, and:
@@ -818,14 +828,15 @@ written raw inside the JSON leaves the line as malformed as it was written.
   `issue`, `comment` (the pinned comment its charge was written on), `cycle` (`0` where the record named none, `null`
   where it was damaged), `ordinal` (the lifetime charge it was started under), and `nonce`. That is what joins the
   record to its run's own records, since a session id is shared by every resume and a round counter resets.
-- `route` — the road the run came down, as its caller names it.
+- `route` — the completion route when the caller supplied one, otherwise the run's stage.
 - `report_outcome` — the verdict the caller's report reader reaches on the reply: `ready`, `verified`, `malformed`,
-  or `no_marker`. Dropped where the recording failed before framing the reply.
+  or `no_marker`. A diagnostic retains this verdict if decoding the attachment fails.
 - `requirements_revision` — the requirements fingerprint the conversation that wrote the reply was handed, as its
   caller hands it. Dropped where it holds none.
 - `task_ref` — `<repo>#<issue>@<revision>`, the reference a later reader names the snapshot by, spelled by the one
-  formatter (`records.task_reference`) from the revision the run's report is stamped with. Dropped where the
-  repository or that revision is unknown.
+  formatter (`records.task_reference`) from the revision the run's report is stamped with. Both use the handoff's
+  revision when supplied, then the pinned requirements baseline.
+  Dropped where the repository or that revision is unknown.
 
 `task_snapshot` adds `attachment_version` (`1`, the attachment format it was read from) and `description`.
 `observation_diagnostic` adds `item` (`task-snapshot`), `category`, `counts` — `found`, the attachment lines in the
@@ -836,13 +847,13 @@ diagnostic:
 
 | `category` | What it means |
 | --- | --- |
-| `missing` | No attachment line in the reply at all, whatever it ends on. |
+| `missing` | The recorder was handed no attachment line. Live collection skips these replies. |
 | `malformed` | The line is not the prefix, kind, and version over a JSON object of one non-blank `description`. |
 | `unsupported` | Another attachment kind or version than the one this build reads. |
 | `misplaced` | The one line reaches past where the outcome begins; it is never read there. |
-| `duplicate` | Two or more lines anywhere in the reply; none is read, since which was meant is a guess. |
+| `duplicate` | Two or more task-snapshot lines anywhere in the reply, including different versions. |
 | `oversized` | The line is past 4,000 characters, refused before its JSON is decoded. |
-| `parse_failed` | Framing the reply against its report outcome or reading the attachment raised. |
+| `parse_failed` | Decoding the supplied attachment raised. |
 | `redaction_failed` | Redaction raised; nothing is excerpted. |
 | `serialization_failed` | A record would not serialize, or its line was still refused with its texts dropped. |
 
@@ -859,10 +870,9 @@ bounded by a fixed amount per character searched, a search stops once no place c
 bound the whole text counts as the credential. A character's escape is itself read the same way, nested up to eight
 levels, so a credential inside JSON a description quotes — escaped once more — is found wherever each level's escapes
 start, whatever came before them, and each place one sits is kept as a span of the reply. Each of a credential's line
-breaks is read as any line break — a carriage return, a line feed, or the two in turn, written or escaped — since a
-reply's line breaks need not be the credential's: an agent may write CRLF, and a backend may read the reply back with
-universal newlines, as Codex's last-message file is. Only the search reads them alike; the reply is never normalized,
-so the reader's offsets and categories stand. The reply is also read for an escape nested past those eight levels, by
+breaks is read as any line break — a carriage return, a line feed, or the two in turn, written or escaped. A reply
+and a credential can spell the same break differently. The search treats those spellings alike and preserves the
+reply's offsets for the attachment reader. The reply is also read for an escape nested past those eight levels, by
 the same rule: tried wherever it may start, whatever came before it, so a backslash written as it is before one cannot
 shift how deep it reads. A credential could continue from a shown text into such an escape, so a reply holding one
 shows no text — `text` gone, `chars` kept, `truncated` true, the category kept — and neither does one whose reading for
@@ -891,9 +901,9 @@ repository content, so a description is a developer's words in cleartext.
 
 **Best effort, behind one boundary.** Where the sink is is read first, behind a guard of its own: settings that will not
 read are one warning, and nothing is recorded. With the sink off — `ANALYTICS_LOG_PATH` empty or `off` / `disabled` /
-`none` — nothing is framed, read, redacted, or written. The whole path then — the caller's framing of the reply, handed
-over as a callable so it runs inside the guard, reading the attachment, redacting, bounding, serializing, and
-appending — runs inside one guard, and the lines go to disk through `sink.write_jsonl_lines` under the sink's own lock
+`none` — the workflow still frames the public reply and the recorder skips decoding. With the sink enabled, decoding
+the supplied attachment, redacting, bounding, serializing, and appending run inside one guard. The lines go to disk
+through `sink.write_jsonl_lines` under the sink's own lock
 so a refused append reaches that guard instead of the sink's `log.warning`. A step that fails before the append becomes
 a diagnostic. A refused append — the snapshot or a refused reply's diagnostic lost with it — and a diagnostic that
 cannot be written either each become one warning on `orchestrator.analytics`, naming the issue, the invocation's

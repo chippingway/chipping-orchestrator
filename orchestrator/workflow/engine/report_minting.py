@@ -58,6 +58,12 @@ MINTED_FROM = frozenset((
 RECEIPT = "issue-{issue}-report-{revision}"
 
 
+def report_requirements(state: _pinned_state.PinnedState, handed_revision: str | None) -> str:
+    """The revision shared by the report stamp and its snapshot reference."""
+    revision = handed_revision or state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+    return revision if isinstance(revision, str) else ""
+
+
 def delivered_report(
     gh: _client.GitHubClient,
     issue: Issue,
@@ -149,14 +155,11 @@ def minted_report(
         ) if report is not None),
         default=0,
     )
-    requirements = handed.requirements_revision or state.get(
-        _prompt_delivery.PINNED_USER_CONTENT_HASH,
-    )
     return _records.DeliveredReport(
         receipt=RECEIPT.format(issue=issue_number, revision=revision),
         report_revision=revision,
         route=handed.route,
-        requirements_revision=requirements if isinstance(requirements, str) else "",
+        requirements_revision=report_requirements(state, handed.requirements_revision),
         spends=_carried_on(
             [record.spends for record in superseded], handed.spends,
         ),

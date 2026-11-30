@@ -11,6 +11,7 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import comments as _comments, drift, prompt_notes
 from orchestrator.workflow.stages.conflicts import models as _models
+from tests.support import task_snapshots
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
 from tests.workflow import drift_reports as world
 from tests.workflow.stages.conflicts import drift_report_support as conflict
@@ -68,7 +69,15 @@ class DeferredRequirementsTest(unittest.TestCase, conflict._ConflictDriftReportM
                 self.seeded_on_conflict(awaiting_human=True, park_reason="agent_timeout", dev_session_id=session)
                 world.human_reply(self, "Use the upstream name.")
                 baseline = self.pinned()["user_content_hash"]
-                run = self.drift(conflict.TIMED_OUT, **world.STRANDED)["run_agent"]
+                with task_snapshots.collection(True) as path:
+                    run = self.drift(
+                        f"{task_snapshots.snapshot_line()}\nWhich file should I resolve?",
+                        **world.STRANDED, analytics_log_path=path,
+                    )["run_agent"]
+                    self.assertEqual(
+                        [row["requirements_revision"] for row in task_snapshots.observations(path)],
+                        [self.handed() if session is None else baseline],
+                    )
                 run.assert_called_once()
                 prompt = run.call_args.args[1]
                 self.assertIn("Use the upstream name.", prompt)
