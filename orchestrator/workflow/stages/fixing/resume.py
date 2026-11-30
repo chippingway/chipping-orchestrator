@@ -189,13 +189,10 @@ def _run_fixing_resume(
     fresh read against the record finds them equal, publishes, and hands the
     reviewer a head over feedback no session ever saw.
 
-    HEAD is read on EVERY finished run, the timed-out one included. The
-    disposition's timeout branch never looks at it, but the report contract
-    ahead of that branch does: a run that committed over a report an earlier
-    tick recorded has made that report undescriptive of the branch, and a
-    timeout is a way to commit like any other -- the recovery behind that park
-    PUSHES what such a run left. Read as "committed nothing", the work goes out
-    under a report written before it existed.
+    HEAD is read on every finished run, including a timeout. A commit made
+    over a standing report needs a fresh report describing it. A timeout on
+    a reviewer-requested fix also uses this reading to hold a new commit
+    for its first report.
 
     The launch carries the road its route names (`resume_road`): the
     reviewer's change request's on the validating route, and the pull request
@@ -344,11 +341,9 @@ def _records_the_report_it_owes(
     Which runs are held to the contract is the caller's road rather than this
     workflow's: a run that committed owes the report of what it committed,
     whatever the branch was already carrying, while a run that committed
-    NOTHING owes one only where it wrote one. A commit an EARLIER run stranded
-    is a different question asked of a different run, so a reply that brought
-    no report is the ordinary question its own road reads it as, and the debt
-    that earlier run left is what holds the reviewer off the head this
-    publishes.
+    NOTHING records a report where it wrote one. The shared push also checks
+    whether an earlier round held the stranded commit pending its report.
+    A later question keeps that commit in the worktree.
 
     What a recorded report carries is the pairs this round CONSUMED, frozen
     by the caller before anything applies them -- the record has to name what

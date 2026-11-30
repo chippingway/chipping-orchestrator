@@ -43,7 +43,8 @@ and the commit withheld where nothing describes it. `fix_report_evidence` beside
 it holds that last road to what it stakes -- the head proved, affirmatively, on
 the branch and on the publication receipt alike -- and owns the park where it
 cannot be, with the input the round's prompt delivered riding that park's own
-write. The resume behind a parked round is the `fixing` stage's own road
+write. `fix_timeout` records a timed-out fix's report debt, including when recovery first discovers the commit.
+The resume behind a parked round is the `fixing` stage's own road
 (`stages/fixing/reporting.py`), which holds it to the same contract and, while
 the report is owed, holds the readers and the round with it. `fix_road` is
 what that run's launch freezes, so a report it finishes on is captured as it

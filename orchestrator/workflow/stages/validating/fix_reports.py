@@ -37,14 +37,9 @@ reviewer will ever read -- and the commit under it reaches the pull request the
 way every other does, through the gate, once the reading that refused can be
 taken.
 
-A commit an EARLIER run left unpublished is a different question asked of a
-different run. The report of it was that run's to record, so this road
-publishes it through the ordinary gate whether or not the reply describes it --
-withheld instead, it would sit in the checkout with the one tick that could
-have sent it spent on a park -- and the debt the run that made it left is what
-holds the reviewer off the head it lands on. A reply that IS a report is
-recorded and bound to that publication, since a report written over the branch
-as it stands describes that commit too.
+A commit an earlier run left unpublished goes through the shared push. If the
+earlier run held it for a report, the commit stays local across later questions
+and quiet polls. A reply can supply the report for that same commit.
 
 Nothing is bound here, and on the road with no code in it nothing is SPENT here
 either. What happens to the report once it is recorded -- bound to the
@@ -74,11 +69,13 @@ comments this round answered, with no human having said anything.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.git.verification import status as _worktree_status
+from orchestrator.git.verification import probes, status as _worktree_status
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
@@ -152,7 +149,7 @@ def _records_the_fix(
     that retries the round.
     """
     if _captured_report.recording_stops_the_tick(
-        gh, issue, state, run.agent_result, run.handed,
+        gh, issue, state, run.agent_result, replace(run.handed, source_sha=run.after_sha or ""),
     ):
         return True
     if _drift_reports._reports(run.agent_result):
@@ -200,6 +197,8 @@ def _records_a_report_alone(
     proved = _evidence._proves_the_published_head(
         spec, issue, state, run.worktree, tree,
     )
+    if proved and proved != run.after_sha:
+        proved = ""
     # Either refusal parks with the report recorded nowhere, so the run's own
     # capture of it is withdrawn first: the reply that answers the park
     # resumes a developer whose return is captured afresh. A reading that did
@@ -254,13 +253,11 @@ def _dispose_reported_fix(
         return _state._OUTCOME_PARKED
     if run.agent_result.timed_out:
         _evidence._consumes_the_delivered(state, run)
-        if _session_read._is_session_limit(run.agent_result):
-            _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
-                run.agent_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
-            ))
-        else:
-            _dev_fix._park_dev_fix_timeout(gh, issue, state, run.before_sha)
+        _dev_fix._park_dev_fix_timeout(gh, spec, issue, state, run)
         return _state._OUTCOME_PARKED
+    if run.after_sha is None:
+        source = _captured_report.pending_source(state, run.agent_result) or probes._head_sha(run.worktree)
+        run = replace(run, after_sha=source)
     publishable = _dev_fix._publishable_dev_fix(spec, issue, state, run)
     if publishable is None:
         return _reads_the_silent_reply(gh, spec, issue, state, run)
@@ -282,8 +279,8 @@ def _reads_the_silent_reply(
     is not would park an issue whose developer finished.
 
     Nothing reaches here that the branch has anything to publish from: a
-    commit an earlier run stranded is a candidate, and it goes through the
-    gate whether the reply describes it or not.
+    commit an earlier run stranded is a candidate, and the shared publication
+    decision handles any outstanding report for it.
 
     Everything else is the question this road has always read it as. The
     reviewer asked for a concrete change, so a silent reply is not an
@@ -342,16 +339,9 @@ def _owes_a_report_of_its_own(run: _models._DevFixRun) -> bool:
     the branch was already carrying, and is held here before anything of it
     may go out.
 
-    A run that committed nothing owes one only where it wrote one. What is
-    being published then is a commit an EARLIER run left unpublished, whose
-    report was that run's to record -- so a reply that brought none is the
-    question its own road already reads it as, and holding this run to a
-    contract it never entered would park the one tick left to publish work
-    the pull request is short of. The debt that earlier run left is what the
-    review hold reads, and it asks a human for the report before any reviewer
-    sees the head this publishes. A reply that IS a report is recorded and
-    bound to that publication, since a report written over the branch as it
-    stands describes the commit it sends.
+    A run that committed nothing records a report if it wrote one. When the
+    checkout holds an earlier run's commit, the shared push also checks the
+    report that commit requires.
     """
     if run.after_sha != run.before_sha:
         return True
@@ -387,10 +377,9 @@ def _post_requested_fix_result(
 
     The caller names what its resume was `handed`, which is what holds the run
     to the report contract: the report of a commit this run made is recorded
-    before the gate, and a run that committed with none parks instead. A commit
-    an EARLIER run stranded is not held to this run's contract -- its own
-    report was that run's to record -- so it reaches the gate either way, and
-    the debt that run left is what holds the reviewer off the head it lands on.
+    before the gate, and a run that committed with none parks instead. The
+    shared push checks whether a commit an earlier run stranded is still
+    waiting for its report.
     """
     state, run = _models._dev_fix_run(context_args, fields)
     return _dispose_reported_fix(gh, spec, issue, state, run)

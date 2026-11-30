@@ -310,13 +310,17 @@ def _held_whatever_the_room(
             issue.number, published.number,
         )
         return _NEEDED_DESCRIPTION
-    hold = binding_hold(state, delivered.receipt, published.branch, published.commit)
+    hold = binding_hold(
+        state, delivered.receipt, published.branch, published.commit, require_handoff=delivered.requires_handoff,
+    )
     if hold is not None:
         log.error(
             "issue=#%d cannot hold developer report revision %d to the commit a captured run "
             "reported on (%s) for PR #%s; holding for a human",
             issue.number, delivered.report_revision, hold.value, published.number,
         )
+        if hold is SourceHold.UNPROVEN:
+            return "neither the fix report nor a matching captured completion identifies its commit"
         return _UNREADABLE_CAPTURE if hold is SourceHold.DAMAGED else _ANOTHER_SOURCE
     return ""
 

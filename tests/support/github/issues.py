@@ -8,7 +8,12 @@ from collections.abc import Iterable
 from typing import Any
 
 from orchestrator import config
-from orchestrator.github import comments as _github_comments, events as _events, pinned_refusal as _pinned_refusal
+from orchestrator.github import (
+    comments as _github_comments,
+    events as _events,
+    pinned_comments,
+    pinned_refusal as _pinned_refusal,
+)
 from orchestrator.github.pinned_state import (
     PINNED_STATE_MARKER,
     SCHEMA_VERSION_KEY,
@@ -354,6 +359,8 @@ class _WorkflowStateService:
         unchanged, and any state over a record refused admission, which raises
         `RecordRefused` as the real writer does.
         """
+        if state.guard_writes:
+            return pinned_comments.GitHubStateMixin.write_pinned_state(self, issue, state)
         if state.withheld:
             return state
         existing = self._pinned.get(issue.number)

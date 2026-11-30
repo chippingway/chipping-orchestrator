@@ -28,6 +28,7 @@ from types import MappingProxyType
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.git.worktrees.models import ProbeAnswer
+from orchestrator.workflow.engine import report_delivery
 from tests.workflow.stages.fixing import fixing_test_support as support
 
 AHEAD_BEHIND = "branch_ahead_behind"
@@ -171,6 +172,29 @@ def _refuses_the_bounce(case, reading, identity: ProbeAnswer) -> None:
 
     pushes.assert_not_called()
     case.assertEqual((gh.pinned_data(ISSUE), gh.label_history), (recorded, []))
+
+
+class HeldStrandedFixTest(unittest.TestCase, _StrandedFixingFixtureMixin):
+
+    def test_a_stranded_fix_waits_for_its_report(self) -> None:
+        github, issue = self._seed_stranded_bounce()
+        state = github.read_pinned_state(issue)
+        state.set(report_delivery.UNREPORTED_WORK, True)
+        state.set(report_delivery.OWED_REPORT, True)
+        github.write_pinned_state(issue, state)
+        writes = github.write_state_calls
+
+        self._run_stranded_bounce(
+            github, issue, TEMP_ROOT, branch_ahead_behind=STRANDED,
+        )[PUSH_BRANCH].assert_not_called()
+
+        self.assertEqual(github.write_state_calls, writes + 1)
+        pinned = github.pinned_data(ISSUE)
+        self.assertEqual(
+            (pinned.get(PARK_REASON), pinned.get(REVIEW_ROUND), pinned.get(PENDING_FIX_REVIEWER_COMMENT_ID)),
+            (report_delivery.UNDELIVERABLE_REPORT, SEEDED_ROUND, support.REVIEWER_FEEDBACK_ID),
+        )
+        self.assertEqual(github.label_history, [])
 
 
 class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):

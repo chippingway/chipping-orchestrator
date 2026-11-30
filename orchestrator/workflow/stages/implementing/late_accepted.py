@@ -17,16 +17,16 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from orchestrator.git import push_questions as _push_questions
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.verification import status as _worktree_status
-from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
+    late_fix_report,
     late_gate_models as _late_gate_models,
     late_publication as _publication_gate,
     late_publication_state as _late_publication_state,
     late_push as _push,
+    late_transport,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -36,7 +36,7 @@ log = logging.getLogger("orchestrator.workflow")
 _HEAD = "HEAD"
 
 
-def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
+def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> _push._PushedCandidate:
     """Push a commit an authorized settlement accepted onto the publication it names.
 
     No measurement, because there is nothing left to measure: a human read
@@ -89,9 +89,10 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
     of what stops the push landing on a pull request somebody moved while the
     adjudication was open.
 
-    False is a refusal or a push that did not land, and the caller parks for
-    all of them: the approval and its lease are still on the record, so the
-    retry asks for the same commit against the same head once the checkout is
+    A current missing report earns a notice. A changed or unreadable pin holds the
+    approval silently for a fresh reading. A checkout refusal or failed push
+    leaves the caller to park for the retry. The approval and its lease keep the
+    retry on the same commit and head once the checkout is
     back where the verdict left it -- or, where what ended was the publication
     itself, once a human has said what an accepted commit with no pull request
     to join should do.
@@ -107,8 +108,9 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
     """
     approved = _late_approval_reading._approved_commit(gate.state)
     lease = _late_approval_reading._approved_lease(gate.state)
-    if not approved or not lease or not _standing_on(gate.worktree, approved):
-        return False
+    ready = approved and lease and _standing_on(gate.worktree, approved)
+    if not ready or _publication_gate._publication_ended(gate):
+        return _push._PushedCandidate()
     published = _publication_gate._PublishedCandidate(
         held=False, revision=approved, lease=lease,
         # The publication this road's own reconciliation proved on the way in
@@ -120,20 +122,21 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
         # recovery with a branch to search rather than a number to prove.
         pull_request=_late_publication_state._recorded_pull_request(gate.state),
     )
-    if _publication_gate._publication_ended(gate):
-        return False
-    _worktree_creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree)
-    with _push_questions.asked_before_the_push(
-        _worktree_creation._proven_checkout, gate.spec, gate.issue.number, gate.worktree,
-    ):
-        landed = _push._pushed(gate, branch, published)
-    if not landed:
-        return False
+    if gate.review_fix and late_fix_report.needs_report(gate.state):
+        return _push._PushedCandidate(held=True, needs_report=late_fix_report.still_current(gate))
+    try:
+        with late_transport.checked_checkout(gate, branch, approved):
+            landed = _push._pushed(gate, branch, published)
+    except late_fix_report.MissingFixReport:
+        return _push._PushedCandidate(held=True, needs_report=True)
+    except late_fix_report.FixPublicationChanged:
+        return _push._PushedCandidate(held=True)
     # No post-push proof is owed HERE: the settlement takes `_standing_on`
     # again on the far side of this push, and the retry that finds the
     # push already landed takes the same reading with no push of its own.
-    _push._publication_paid(gate, published, False)
-    return True
+    if landed:
+        _push._publication_paid(gate, published, False)
+    return _push._PushedCandidate(landed=landed)
 
 
 def _standing_on(worktree: Path, approved: str) -> bool:

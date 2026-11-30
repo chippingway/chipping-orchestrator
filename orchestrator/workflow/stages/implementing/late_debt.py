@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""An approval whose push never happened, paid before the stage runs.
+"""Recover an approved commit whose push never happened.
 
 The window the frozen pair cannot cover, one step past it. A candidate the
 gate measures at or under the ceiling is APPROVED and its generation retired
@@ -11,9 +11,9 @@ a commit the pull request never received.
 Nothing on the stage below reads it. `validating` spawns a reviewer over the
 head the pull request already has, the merge gate behind that offers a human a
 pull request the work is not on, and the docs pass commits on top of a branch
-review never saw. So the debt is paid HERE, ahead of every handler, under the
-id the gate decided about and the head it decided against -- both of which
-live only on the approval by then.
+review never saw. Recovery publishes the commit and uses the lease on its
+approval. If a fix still needs its developer report, the approval stays
+pinned while the fixing handler obtains the report.
 """
 from __future__ import annotations
 
@@ -24,14 +24,23 @@ from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow import transitions as _transitions
+from orchestrator.workflow.engine import (
+    comments,
+    repair_parks,
+    report_delivery,
+    report_delivery_state,
+)
 from orchestrator.workflow.late_split import (
+    keys as _late_keys,
     payloads as _payloads,
     state as _late_state,
 )
+from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
+    late_command,
+    late_fix_report,
     late_gate_models as _late_gate_models,
-    late_measurement_state as _late_measurement_state,
     late_park_notices as _late_park_notices,
     late_push as _push,
     late_records as _records,
@@ -102,35 +111,14 @@ _UNPUBLISHED_DEBT_PARK = (
 def _owes_a_published_push(
     label: WorkflowLabel | None, state: PinnedState,
 ) -> bool:
-    """Whether a stage is holding an approval whose push never happened.
+    """Whether an existing PR has an approval to resolve before dispatch.
 
-    The window the frozen pair cannot cover, and it opens one step later. A
-    candidate the gate measures small is APPROVED and its generation retired
-    in one durable write, deliberately and before the push -- so a tick that
-    dies past that write leaves nothing on the record to reconcile from and an
-    approval naming a commit the pull request never received. The stage below
-    reads none of it: `validating` spawns a reviewer over the head it already
-    has, and the merge gate behind that offers a human a pull request the work
-    is not on.
-
-    The LEASE is what says this is one of these. It is written only where the
-    approval was taken over a pull request the remote already carries, so an
-    implementing-seam approval -- whose push opens the pull request and reads
-    the remote for itself -- is not one and is left to the publication that
-    owns it.
-
-    Neither is an issue under the adjudication, whatever it records. An
-    authorized settlement approves the commit it publishes and settles it
-    from there, holding the evidence for exactly as long as that takes; a
-    reconciliation stepping in front of that would push under a lease the
-    settlement is still reconciling.
-
-    Every other label answers True, and the payment behind this is what says
-    whether the stage may make it. That split is deliberate: a debt this owner
-    could not pay and did not SEE is a stage running over a publication the
-    approved commit never reached, which is the one outcome the whole
-    reconciliation exists to prevent.
+    A fixing approval identifies an existing PR on any label. A live
+    adjudication owns that approval until settlement. For other approvals,
+    the recorded commit and lease identify a push owed to an existing PR.
     """
+    if state.get(_state._APPROVED_FIX_REPORT) is not None:
+        return label != WorkflowLabel.DECOMPOSING or not _late_state.read_late_generation(state).is_present
     if label is None or label == WorkflowLabel.DECOMPOSING:
         return False
     return bool(
@@ -192,49 +180,19 @@ _MOVED_STAGE_DEBT_PARK = (
 )
 
 
-def _moved_stage_debt(
-    gate: _late_gate_models._Gate, label: WorkflowLabel | None,
-) -> bool:
-    """Stop a tick whose debt belongs to a stage the label has left.
-
-    The stages a debt may be paid from are the exact five the gate takes an
-    issue out of, read off the transition graph's own predicate rather than
-    off "has an edge to the adjudication" -- which `workflow:ready`,
-    `workflow:blocked`, and `workflow:umbrella` all have for reasons of their
-    own, none of them a pull request. Paid from one of those, the push would
-    go onto a branch that stage knows nothing about and the handler behind it
-    would be dispatched over the result.
-
-    So the tick stops rather than the debt being ignored: an approval standing
-    here says a commit the pull request does NOT carry was measured and
-    allowed to join it, and no stage may run over that -- whichever label the
-    issue is wearing by now.
-
-    Announced ONCE, for the reason every refusal in this owner is: nothing
-    this process can repair is behind it -- a human moved the label, and only
-    a human can put it back -- so a fresh mention every poll would be one
-    nobody can answer any faster.
-    """
-    log.error(
-        "issue=#%d owes a push onto a pull request and is labelled %r, which "
-        "publishes onto none; refusing to publish or to run its stage",
-        gate.issue.number, label,
-    )
-    if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+def _checks_fix_report(state: PinnedState, stage: WorkflowLabel | None) -> bool:
+    """Apply the fix gate unless the approval or its outstanding delivery identifies another route."""
+    if state.carries(_state._APPROVED_FIX_REPORT):
+        return state.get(_state._APPROVED_FIX_REPORT) is not None
+    if stage == WorkflowLabel.FIXING or state.get(_late_keys.FIX_REPORT_REQUIRED):
         return True
-    _late_park_notices._parked(
-        gate, _records._reportable(gate, _late_state.read_late_generation(
-            gate.state,
-        )),
-        _MOVED_STAGE_DEBT.format(label=label),
-        _MOVED_STAGE_DEBT_PARK.format(
-            mentions=config.HITL_MENTIONS,
-            label=label,
-            candidate=_late_approval_reading._approved_commit(gate.state),
-        ),
+    if state.get(report_delivery.UNREPORTED_WORK) or state.get(report_delivery.OWED_REPORT):
+        return True
+    delivery = report_delivery_state.read_delivered_report(state)
+    return (
+        delivery is None or delivery.route != stage
+        or state.get(_state._PARK_REASON) == report_delivery.UNDELIVERABLE_REPORT
     )
-    gate.gh.write_pinned_state(gate.issue, gate.state)
-    return True
 
 
 def _publishes_the_debt(
@@ -247,13 +205,11 @@ def _publishes_the_debt(
     decided about and the head it decided against. Both come off the approval,
     which is the only place either still exists.
 
-    False is the debt paid -- the pull request carries the commit, the receipt
-    is written, and the handler runs behind it over the same world the tick
-    that approved it would have handed over. Everything else stops the tick: a
-    hold is the gate's own, a push that did not land leaves the approval
-    standing for the retry, and a checkout that cannot pay it at all is a
-    human's to put back. None of the three lets the stage run over a
-    publication the commit never reached.
+    False lets the stage handler run. A landed push has paid the debt and
+    written its receipt. A fix awaiting its developer report also returns
+    False on fixing so its handler can resume the developer on a reply. A
+    relabel to another PR-backed stage holds that stage and keeps the approval.
+    Other gate holds, failed pushes, and unusable checkouts stop the tick.
 
     The approved commit is read ONCE and handed to both steps. The proof above
     and the gate below each take their own reading of the checkout's head, and
@@ -274,12 +230,15 @@ def _publishes_the_debt(
     moment the commit reaches the pull request, and a park nobody clears is an
     issue waiting on a human for a failure that has already healed.
     """
-    if not _transitions.publishes_onto_a_pull_request(label):
-        return _moved_stage_debt(gate, label)
     approved = _late_approval_reading._approved_commit(gate.state)
-    unpayable = _unpayable_debt(gate, approved)
-    if unpayable:
-        return _unreachable_debt(gate, unpayable)
+    if gate.state.get(_state._APPROVED_FIX_REPORT) is not None and label != WorkflowLabel.FIXING:
+        notice = f"Restore `{WorkflowLabel.FIXING}` to publish the approved fix `{approved}` on its recorded PR."
+        if not late_command._already_said(gate, notice) and late_fix_report.still_current(gate):
+            comments._post_issue_comment(gate.gh, gate.issue, gate.state, f"{config.HITL_MENTIONS} {notice}")
+            gate.gh.write_pinned_state(gate.issue, gate.state)
+        return True
+    if _unreachable_debt(gate, label, approved):
+        return True
     log.info(
         "issue=#%d records a commit an approval owes a push for and no "
         "generation to reconcile it from; publishing it before the stage runs",
@@ -312,11 +271,18 @@ def _publishes_the_debt(
             # not.
             spends=_owed_by_the_route(gate.state),
         ),
+        check_fix_report=_checks_fix_report(gate.state, label),
     )
+    if published.needs_report:
+        if label != WorkflowLabel.FIXING:
+            repair_parks.FixReportRepair.for_fix_approval(approved).park(gate.gh, gate.issue, gate.state)
+        return label != WorkflowLabel.FIXING
     if published.landed:
         return False
-    if published.held or _unpublished_debt(gate):
+    if published.held:
         gate.gh.write_pinned_state(gate.issue, gate.state)
+    else:
+        _park_failed_push(gate, _late_state.read_late_generation(gate.state))
     return True
 
 
@@ -357,58 +323,30 @@ def _owed_by_the_route(state: PinnedState) -> _late_gate_models._Spends:
     ))
 
 
-def _unreachable_debt(gate: _late_gate_models._Gate, unpayable: str) -> bool:
-    """Stop a tick whose approved commit this checkout cannot publish.
-
-    Announced ONCE. The condition is not one this process can repair -- the
-    commit is on a host this one is not, or behind a checkout an operator has
-    to restore -- so a fresh notice every poll would be a mention nobody can
-    answer any faster. A park already standing for the same reading is left
-    exactly as it is.
-    """
-    if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
-        log.warning(
-            "issue=#%d still owes a push it cannot make (%s); holding the "
-            "tick without a second notice",
-            gate.issue.number, unpayable,
-        )
+def _unreachable_debt(gate: _late_gate_models._Gate, label: WorkflowLabel | None, approved: str) -> bool:
+    """Park once if the stage or its checkout cannot publish this approval."""
+    if _transitions.publishes_onto_a_pull_request(label):
+        refusal = _unpayable_debt(gate, approved)
+        if not refusal:
+            return False
+        notice = _UNREACHABLE_DEBT_PARK.format(mentions=config.HITL_MENTIONS, candidate=approved, refusal=refusal)
+    else:
+        refusal = _MOVED_STAGE_DEBT.format(label=label)
+        notice = _MOVED_STAGE_DEBT_PARK.format(mentions=config.HITL_MENTIONS, candidate=approved, label=label)
+    if _late_park_notices._already_parked(gate) or not late_fix_report.still_current(gate):
         return True
     _late_park_notices._parked(
-        gate, _records._reportable(gate, _late_state.read_late_generation(
-            gate.state,
-        )),
-        unpayable,
-        _UNREACHABLE_DEBT_PARK.format(
-            mentions=config.HITL_MENTIONS,
-            candidate=_late_approval_reading._approved_commit(gate.state),
-            refusal=unpayable,
-        ),
+        gate, _records._reportable(gate, _late_state.read_late_generation(gate.state)), refusal, notice,
     )
     gate.gh.write_pinned_state(gate.issue, gate.state)
     return True
 
 
-def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
-    """Park a debt this tick was allowed to pay and could not, once.
+def _park_failed_push(gate: _late_gate_models._Gate, recorded: LateGeneration) -> None:
+    """Persist the first rejected push and leave its approval available for retry.
 
-    The approval and its lease are left exactly as they are, which is what
-    makes the retry free: it asks for the same commit against the same head.
-    What may not happen meanwhile is the stage, which would work from a pull
-    request the commit never joined.
-
-    A park already standing for this is left EXACTLY as it is, and that is the
-    whole of what this tick does about it. The ordinary way to reach here is
-    the second poll of a push that keeps missing: the caller whose own push
-    failed parked `push_failed`, this retry asks for the same commit against
-    the same head, and it misses again. A fresh mention there is one nobody
-    can answer any faster -- and rewriting the reason would replace a
-    transient park the stage recoveries retry with one only a human clears,
-    so the issue would stop healing itself the moment it started failing.
-
-    So the first miss on an unparked issue -- a crash between a failed push
-    and the caller's own park -- is announced under that same transient
-    reason, and every miss after it is silent. True where the pinned comment
-    has something new on it, so a silent retry costs no write either.
+    Each poll tries the same commit and lease. A standing push_failed park
+    already tells the operator about the rejection.
     """
     if gate.state.get(_state._PARK_REASON) == _PUSH_FAILED:
         log.warning(
@@ -417,17 +355,15 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
             gate.issue.number,
             _payloads.as_identity(gate.state.get(_state._PR_NUMBER)),
         )
-        return False
+        return
     _late_park_notices._parked(
-        gate, _records._reportable(gate, _late_state.read_late_generation(
-            gate.state,
-        )),
+        gate, _records._reportable(gate, recorded),
         _UNPUBLISHED_DEBT.format(
             number=_payloads.as_identity(gate.state.get(_state._PR_NUMBER)),
         ),
         _UNPUBLISHED_DEBT_PARK.format(
             mentions=config.HITL_MENTIONS,
-            candidate=_late_approval_reading._approved_commit(gate.state),
+            candidate=_late_approval_reading._approved_commit(gate.state) or recorded.candidate_sha,
         ),
     )
     # The reason the stage recoveries know how to retry, rather than the
@@ -435,4 +371,4 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
     # -- the reading is settled and the push is what missed -- and a transient
     # reason is what lets the route that owns this issue try again on its own.
     gate.state.set(_state._PARK_REASON, _PUSH_FAILED)
-    return True
+    gate.gh.write_pinned_state(gate.issue, gate.state)

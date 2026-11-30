@@ -52,9 +52,9 @@ from dataclasses import dataclass
 
 from github.Issue import Issue
 
-from orchestrator.github import edit_questions as _edit_questions, pinned_refusal as _pinned_refusal
+from orchestrator.github import edit_questions as _edit_questions, pinned_comments, pinned_refusal as _pinned_refusal
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedEdit, PinnedState
+from orchestrator.github.pinned_state import PinnedState
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -113,6 +113,8 @@ def written(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
     for this attempt and put back where the attempt did not set it -- a raise
     included, which propagates.
     """
+    if state.guard_writes:
+        return not state.withheld and strictly_written(gh, issue, state)
     captured = state.synced
     state.synced = None
     try:
@@ -149,19 +151,11 @@ def strictly_written(
     by another -- the same payload under a new id included -- landing while the
     walk or `still`'s own requests were out holds the edit with nothing sent.
     """
-    if state.synced is None:
-        state.withheld = True
-        return False
     asked = nullcontext() if still is None else _edit_questions.asked_before_the_edit(
         _BeforeTheEdit(gh, issue, state, still),
     )
     with asked:
-        edited = gh.edit_pinned_state(issue, state, over=json.loads(state.synced))
-    if edited is not PinnedEdit.EDITED:
-        state.withheld = True
-        return False
-    state.synced = json.dumps(state.state_data, sort_keys=True)
-    return True
+        return pinned_comments.write_over_synced(gh, issue, state)
 
 
 def stands(gh: GitHubClient, issue: Issue, state: PinnedState, still: _Still | None = None) -> bool:

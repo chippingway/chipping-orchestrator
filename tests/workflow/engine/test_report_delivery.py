@@ -40,6 +40,7 @@ from tests.workflow.engine import (
 )
 from tests.workflow.fixtures import (
     PROVIDER_OVERLOAD_MESSAGE,
+    SHA_LENGTH,
     _agent,
 )
 
@@ -1074,6 +1075,7 @@ class DeliveredReportBindingTest(unittest.TestCase):
                 source_sha=support.SOURCE_SHA,
                 requirements_revision=support.REQUIREMENTS,
             )),
+            ("another commit", replace(delivery_support.DELIVERED, source_sha="c" * SHA_LENGTH), support.SUBJECT),
         )
         for described, delivered_report, subject in refused:
             with self.subTest(binding=described):

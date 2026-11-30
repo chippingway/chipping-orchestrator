@@ -659,6 +659,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             each, shared with its worker clients (`github/client.py`), under the event's kind, issue,
                             and identity; a debt noted anew dropped where its write was refused outright
                             (`rewrite_finish_events.py`)
+    repair_parks.py         recovers a fixing approval or rebase anchor's repair notice by its marker, preserves
+                            unread replies, and checkpoints the park over the pin that established the report debt
     park_watermarks.py      the bounded answer to how far a park ending an agent run may record the thread read,
                             taken by the funnel's `bounded=True` -- or by any funnel park inside `bounded_parks`, the
                             per-execution-context scope an initial decomposition's disposition opens over a run handed
@@ -3069,12 +3071,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             below its notice are no answer, and moving no boundary, so they and the command reach
                             that spawn through its own frozen read -- and the stage-entry notice replay, bounded on
                             an initial decomposition
-      handoff.py            the two ways this label hands an issue to implementation -- the kill switch and a
-                            candidate the size gate settled, the latter releasing the hold and moving
-                            `pr_number` onto the pull request the measured commit is on first -- the reply
-                            boundary the kill switch stands past the decomposing-era thread, recording no delivery
-                            (`engine/thread_delivery.py`), and the re-read the inline handler is given, behind the
-                            captured-completion recovery the dispatcher would ask (`engine/completion_recovery.py`)
+      handoff.py            routes a revision within the ceiling after releasing its PR hold and reconciling its
+                            recorded PR. A fix returns to fixing for the next poll. Other revisions enter
+                            implementation on the same tick. The kill switch also enters implementation, advancing
+                            the reply boundary. The inline handler receives a fresh issue after capture recovery.
       session.py            the locked decomposer session: the spec read, the fresh spawn that pins it -- gated
                             and parked by `engine/retry_budget.py`'s own parking form, bounded where it refuses a
                             spawn a parked tick's frozen read bought, and quoting that read where an edit it showed
@@ -4363,8 +4363,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             filters out as the orchestrator's own, so the bounce would pay a second reviewer.
                             The nothing-to-act-on exit behind the scan answers to two readings for the same
                             reason: watermarks that already cover the batch, and a report the issue OWES whose
-                            own frozen pairs cover everything the scan found. Either way the bounce publishes
-                            whatever is stranded, BINDS the report that push is the publication for -- on the
+                            own frozen pairs cover everything the scan found. The bounce holds a stranded commit
+                            that still needs a report. When it publishes, it BINDS the report of that push on the
                             commit the receipt of that attempt names, never the standing value -- and hands the
                             round back; while a report is still owed over a branch PROVED to be carrying nothing
                             to publish it holds the relabel, the bookmarks and the round instead, and announces
@@ -4605,7 +4605,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `push_failed` park on the in_review route with a report still owed, where both groups
                             are the settlement's and the default would hold the issue on a park nothing clears --
                             and the retry that lands publishes the report against the commit ITS receipt names
-                            before the hand-back retires the park. The `stranded_unproved` park the no-feedback
+                            before the hand-back retires the park. A reviewer-requested timeout with both report-debt
+                            flags pinned waits for a reply and skips the recovery fetch and pinned-comment recheck.
+                            The `stranded_unproved` park the no-feedback
                             bounce files is the one shape here waiting on a READING rather than on a person, so
                             a quiet poll falls back through to that bounce with the flags left exactly as they
                             are: it is the single reader, and the park comes down in the write that relabels --
@@ -4883,7 +4885,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       late_gate.py          prove the caller's committed candidate, ask receipts and existing permissions, and then
                             take a fresh or resumed measurement; the verdict carries the basis admitting publication.
                             A report a capture handed off holds the head to the commit that capture reported on,
-                            beside any recorded candidate (`captured_report.captured_source`, `_Gate.captured`)
+                            beside any recorded candidate (`captured_report.captured_source`, `_Gate.report_source`)
       late_gate_permission.py
                             read the authorized exemption, frozen remote tip, unspent approval, and proved receipt;
                             an unknown candidate reaches the switch only after those records have answered
@@ -5116,6 +5118,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             onto one the remote already carries: a field that is gone and one that will not type
                             are the same refusal, and reading the second as "nothing to check" is how the barrier
                             would skip its request altogether and force-push onto a publication somebody ended
+      late_fix_report.py    the report required to publish a held fix, checked by the live fix, stranded-commit
+                            handler, recovery poll, and settlement of an oversized fix. The transport rechecks the
+                            pinned report against the outgoing commit before its final PR and issue-close checks.
+                            An unbound report needs a source SHA from
+                            the delivery itself or the capture naming its receipt.
       late_push.py          the one call every gated push onto a pull request the remote already carries goes
                             through -- the checkout proven the issue's own before anything else, then measure, push
                             named against the measured candidate and leased against the
@@ -5158,15 +5165,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             asked whether or not anything else is owed, so a comment whose receipt already names the
                             commit still gets the move if the write that should have carried it was lost -- and
                             `late_transfer_telemetry` is asked past that write, so a move that really landed is the
-                            only one reported. The push is the one step a caller may hand in, and only the base
-                            refresh's publication and its recovery's retry do (`engine/rewrite_publication.py`,
-                            `engine/rewrite_retry.py`), as one transport that reads before it pushes
-                            (`late_transport.py`): the barrier is asked between that reading and the
-                            push, so it is still the last question before anything is sent, and the proof and
-                            settlement after the push are unchanged
-      late_transport.py     the two-step push a caller may hand `late_push` in place of the branch push -- the reading
-                            it is decided on, then the push -- typed as a protocol so the ending barrier sits between
-                            them; only the base refresh's publication and its recovery's retry hand one in
+                            only one reported. Every gated publication delegates its send to `late_transport.py`.
+      late_transport.py     sends every gated push after checking that the publication is still open and the checkout
+                            belongs to the issue. The ordinary branch push and the base rebase's candidate transport
+                            share the final checkout proof. For a review fix the git transport rechecks the
+                            report and candidate immediately before sending. The base refresh and its recovery supply
+                            a two-step transport so their checkout and remote reads precede the closing check.
       late_accepted.py      the push an adjudication already accepted, taken with no measurement -- a verdict read
                             this exact diff and said it ships as one change -- but still named against the commit
                             that was DECIDED, still pinned to the head the reading was taken over, made only
@@ -5266,18 +5270,18 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             The reconciliation's one question ahead of its roads (`_answered_ahead`) adds the other
                             hand-back: unfinished work over a record or checkout no live work may use holds the tick
                             with nothing parked, posted, measured, or pushed
-      late_reconcile.py     the reading the dispatcher takes for a pair frozen and never counted, scoped to the
-                            stage the record names and taken with no run behind it: measured at or under the ceiling
+      late_reconcile.py     reconciles a frozen pair awaiting its count or a fixing revision returned within
+                            the ceiling, on the stage the record names. Measured at or under the ceiling
                             the candidate is PUBLISHED before the stage runs -- nothing goes back for a push a
                             settled reading left owed, and the stage behind an unpublished one spawns a reviewer over
                             a pull request that never received it -- measured past the ceiling the issue is routed to
                             the adjudication, and a refusal parks. So does a push that was allowed and did not land.
                             An approval with no generation left behind it is the same window one step on, and
                             `late_debt` beside this answers it.
-                            Both roads end in a PUSH, so work that is already OVER is handed back ahead of either,
-                            which `late_terminal` answers and this owner only places: behind the three record
-                            questions, since the pull-request half is a request and the only ticks its answer can
-                            change are the ones with something left to reconcile. The same answer holds the tick,
+                            A fix awaiting its developer report keeps its frozen pair or approval and returns to the
+                            fixing handler for a reply. Both roads can push, so `late_terminal` checks for finished
+                            work before either proceeds. This runs after the three record checks so only ticks
+                            with work to reconcile query the pull request. The same check holds the tick,
                             ahead of the damage park, the debt, and the pair, over a record or checkout no live work
                             may use.
                             It stops the tick outright where the checkout that pair names is not on this host and
@@ -5286,35 +5290,22 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             record whose split has settled, which is a group with no count that owes no reading.
                             Ahead of every answer it makes the record a settled transfer never got to report, since
                             every settled rewrite's crash comes back through this seam and no other is guaranteed to
-      late_claims.py        what a post-publication record claims and what it cannot produce: whether a live one
-                            still owes its count, and -- ahead of both reconciliations -- the five refusals a record
-                            that cannot make a claim whole earns. Read off the RAW fields, because the parse is what
-                            loses them: a group missing one member comes back as no group, an approval missing its
-                            lease as no approval, a frozen field the comment CARRIES and no reader will type as a
-                            field nothing froze, a spend group with one unusable member as no bookkeeping at all, and
-                            a settled transfer's proof nothing can report from as no report owed
-                            -- so every question behind them answers "nothing owed" and the stage runs over a claim
-                            nothing can check, while the freeze quietly re-derives the half it cannot see from a
-                            remote that has moved. A field the comment does NOT carry is the same gap: what the
-                            write that mints a generation puts down in one go is required rather than merely checked
-                            when present, and a base is required beside any count, since a number is taken over a
-                            pair. All five claims on the five stages the transition graph's own set names, since
-                            `workflow:implementing` has an edge to the adjudication too and its approval carries no
-                            head by design; `workflow:decomposing` is asked the publication one and the transfer
-                            proof's, because that group is what a settlement decides everything by and cannot
-                            re-derive and a proof nothing can report from is damage in any mode, while a verdict
-                            taken before publication approves its commit with no head to pin it against -- the very
-                            half-written pair the approval claim calls damage. The same checks answer field by field
-                            (`_FIELD_READS`) whether a late record a captured completion's handoff froze still
-                            reads: the frozen evidence by the reading claim, a publication member by that and the
-                            group whole, a hold's bookkeeping by the spend claim; the approved pair is left out,
-                            since the adjudication leaves it half written by design
-      late_debt.py          the approval the dispatcher pays ahead of every handler, where a crash past the write
+      late_claims.py        checks whether a frozen pair needs measurement or a fixing revision is ready for
+                            publication after handback. It reads raw pin fields so that a missing lease, incomplete
+                            publication group or unreadable transfer proof cannot pass as a settled publication.
+                            A recorded count requires both commits it measured. An explicit fixing approval needs
+                            a readable lease on every label. Initial publication can take its lease at push time.
+                            The five stages that publish on an existing PR check the reading, publication group,
+                            approval, outstanding stage bookkeeping and transfer proof. Decomposition also checks
+                            the publication group and transfer proof. Captured completions use `_FIELD_READS` to
+                            verify the reading, its PR coordinates and the bookkeeping a handoff retained.
+      late_debt.py          the approval the dispatcher checks ahead of every handler, where a crash past the write
                             that granted one left no generation to reconcile from: that write retires the record
                             before the push, deliberately, so what is left names a commit the pull request never
-                            received and nothing under the stage reads it. Paid under the id the gate decided about
-                            and the head it decided against, both of which live only on the approval by then --
-                            and only from a checkout still standing on that commit. One that is absent, unreadable,
+                            received. A fix that needs its developer report keeps the approval while the fixing handler
+                            obtains the report. A fixing approval on another label asks once for fixing to be restored.
+                            The push uses the commit and lease saved on the approval and requires
+                            a checkout still standing on that commit. One that is absent, unreadable,
                             or standing elsewhere PARKS rather than standing down: the debt says a commit the pull
                             request does not carry was allowed to join it, so a handler behind any of those reads a
                             publication the approved work is not on. A push that LANDS closes what its caller never
@@ -5337,7 +5328,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             publication ids distinguish absence from damaged claims, and the close latch stays shared;
                             a squash recovery's gate can be bound to the one commit it may publish as a no-op
                             (`_Gate.no_op_of`, `bound_to`), and every gate held to an owed captured report's source
-                            beside its caller's commit (`_Gate.captured`, `moved_off`)
+                            beside its caller's commit (`_Gate.report_source`, `moved_off`)
       late_identity_reading.py
                             retained measurement misses, inherited root/depth, and generation identity validation;
                             unreadable or foreign records cannot supply a reportable identity
@@ -5397,7 +5388,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             an unreadable candidate retains its resolved object id for recovery
       publication.py        the push -- from a checkout proven the issue's own first, and again last before the
                             push, behind the lease's own reading, which is taken here rather than inside the
-                            transport (`_pushes`), since the intent's write and the barrier's readings come between,
+                            transport (`_pushes`), after the intent's write and the barrier's readings,
                             named against the commit the
                             gate decided and pinned to the head the
                             answer that admitted it was about: a published approval's frozen head where there is
@@ -6242,10 +6233,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             own words rather than the engine's, through the report domain's guarded park
                             (`report_delivery.parks_the_debt`) decided on the run's road as well and retiring what that
                             road retires -- the change request the run answered -- in the park's own commit
-                            (`ReportWrite.behind`). The report contract is the RUN's only where that
-                            run committed or reported: a commit an EARLIER round stranded is published through the
-                            ordinary gate either way, since its report was that round's to record and the debt it
-                            left is what holds the reviewer off the head this lands on. A report the run's launch
+                            (`ReportWrite.behind`). A run answering a later question can supply the report for the
+                            commit already held in the worktree. The shared push checks the candidate against the
+                            report before publishing that commit. A report the run's launch
                             captured is recorded by handing that capture to the delivery
                             (`stages/implementing/captured_report.py`), the request retired in that very commit, and
                             withdrawn ahead of a park over loose work or a head the branch or the receipt refused,
@@ -6293,7 +6283,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             could settle honestly. The consumed-input write sits here beside them because it is the
                             same kind of obligation, owed by every park rather than by one: a park is durable the
                             moment it is taken, so the input the prompt delivered rides that write rather than a
-                            caller's afterwards
+                            caller's afterwards.
+      fix_timeout.py        records report debt for a reviewer-requested fix that timed out after committing.
+                            A recovery poll or a human reply can discover the debt when the first reading failed.
+                            The reply waits while the checkout cannot be placed against its remote. Once the
+                            local commit is proved, the developer can resume with unfinished edits in the worktree.
       report_settlement.py  a recorded report bound to the publication the code-publication receipt names -- only
                             where the checkout, resolved as the reviewer resolves it, stands on that commit -- over
                             the pull request, its description, and the issue all read again by number: the binding
@@ -6916,9 +6910,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             is published through the same gate, named by the commit the reading froze and leased
                             to the remote tip it counted that commit against -- pinned to the anchor instead, the
                             push names a head the publication never carried and is refused unmeasured, parking a
-                            human over work the branch is holding. On the requirements-drift road that commit is
-                            also work no report describes, and which run made it decides: one the KILLED run made
-                            publishes with the debt staged into the write the push makes, since nothing here can
+                            human over work the branch is holding. A reviewer-requested fix that committed before
+                            timing out is held locally for its developer report. On the requirements-drift road the
+                            commit also needs a report. A commit the killed run made is published with the debt
+                            staged into the write the push makes, since nothing here can
                             ask a session that is gone, and the review hold asks a human before any reviewer
                             reads that head, while one an earlier resume stranded leaves the park standing for
                             the reply that reports it. A reading nobody could take holds, because a clear taken

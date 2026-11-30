@@ -74,6 +74,7 @@ _OBLIGATIONS = (_captured.OWED_REPLIES, _SPENDS, *_NEW_CHILD, *_NEW_RESOURCE, *_
 # A post-publication generation's revised candidate, which the pull request it
 # was entered on does not stand on yet, measured oversized; and a head that
 # pull request was pushed to by nothing of this issue's.
+_ROOM_FOR_DELIVERY = 6400
 _PUBLISHED_REVISION = WorktreeSeed(head="cccccccccccccccccccccccccccccccccccccccc")
 _PUBLISHED_MEASURED = AdditionMeasurement(
     candidate_sha=_PUBLISHED_REVISION.head, base_sha=_support.REVISED_BASE_SHA, additions=ADDITIONS,
@@ -463,16 +464,29 @@ class CapturedPublishedRevisionTest(_captured.CapturedRevisionCase):
             ("another head", _ELSEWHERE, _captured.RETIRED),
         ):
             with self.subTest(name):
-                self._held_over_the_published_head()
+                self._seed_published()
+                self._held(seed=_PUBLISHED_REVISION, measurement=_PUBLISHED_MEASURED)
+                self._released()
                 self.github.get_pr(PUBLISHED_PR_NUMBER).head.sha = head
 
                 self._dispatched(seed=_PUBLISHED_REVISION, measurement=_PUBLISHED_MEASURED).assert_not_called()
 
-                self.assertEqual(_captured.capture_of(self._pinned()).stage, stage)
+                pinned = self._pinned()
+                self.assertEqual(_captured.capture_of(pinned).stage, stage)
+                self.assertEqual(bool(pinned.get("late_fix_report_required")), stage == _captured.HANDED_OFF)
                 self.assertEqual(self._developer_runs(), 1)
 
-    def _held_over_the_published_head(self) -> None:
-        """Guidance on a post-publication generation, its revision held to its capture under `paused` and released."""
+    def test_delivery_fits_without_the_capture(self) -> None:
+        self._seed_published()
+        self._filled(_ROOM_FOR_DELIVERY)
+        self._revise(_captured.DEV_REPORT, seed=_PUBLISHED_REVISION, measurement=_PUBLISHED_MEASURED)
+        pinned = self._pinned()
+        self.assertNotIn(_captured.CAPTURED, pinned)
+        self.assertTrue(pinned["late_fix_report_required"])
+        self.assertEqual(pinned[_captured.DELIVERED]["source_sha"], _PUBLISHED_REVISION.head)
+
+    def _seed_published(self) -> None:
+        """A fixing candidate and the human guidance that sends it back to its developer."""
         self._seed(
             generation=_published.published_generation(), pr_number=PUBLISHED_PR_NUMBER, branch=PUBLISHED_BRANCH,
             **_support.DRIFT_PARKED, **_stage_support.DEV_PIN,
@@ -480,8 +494,6 @@ class CapturedPublishedRevisionTest(_captured.CapturedRevisionCase):
         _published.seed_published_pr(self.github)
         self.issue.title = _support.EDITED_TITLE
         self.guidance = _content_replies.reply(self.issue)
-        self._held(seed=_PUBLISHED_REVISION, measurement=_PUBLISHED_MEASURED)
-        self._released()
 
 
 class CapturedRevisionOwnerReadTest(_captured.CapturedRevisionCase):

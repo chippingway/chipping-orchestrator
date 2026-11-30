@@ -215,6 +215,11 @@ _NOTHING_ADDED = (
     "carried"
 )
 
+HELD_FIX_NOTICE = (
+    "The fix is still in the worktree and needs a developer report. "
+    "Reply to resume the developer so it can report on the existing commit. The orchestrator can then publish it."
+)
+
 # The roads that record a report for work an open pull request already carries.
 # The fix loop is one of them: it runs under its own label, and the pull
 # request the round is about was open before the round began. So is the body

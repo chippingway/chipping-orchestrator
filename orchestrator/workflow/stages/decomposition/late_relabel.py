@@ -132,30 +132,19 @@ def _refuses_disabled_route(state: PinnedState) -> bool:
     return _adjudicating(state)
 
 
-def _settles_to_implementing(state: PinnedState) -> bool:
-    """Whether this issue's size question is answered and small.
+def _settled_stage(generation: LateGeneration) -> WorkflowLabel | None:
+    """Choose the publication stage for a revision measured within its ceiling.
 
-    The one record that wears `workflow:decomposing` with nothing left to
-    decompose. A developer revision a human's guidance bought comes back
-    re-frozen and re-measured, and a candidate that now lands at or below the
-    ceiling has had its question ANSWERED -- there is no verdict to earn, no
-    children to create, and nothing for the late coordinator to do. Handing it
-    to the initial decomposer instead would decompose an implementation that
-    is already written, which is the one thing the whole gate exists to keep
-    from happening a second time.
-
-    Read off the measurement rather than off the label or the phase, because
-    that is the only field that says the question was asked and answered: a
-    restart's fresh cycle carries an identity and no candidate at all, and it
-    IS waiting to be decomposed. A cancelled cycle is the dispatcher's ending
-    to run and is not settled by anything here.
+    A fresh cycle has no measured candidate yet. A cancelled cycle belongs to
+    the dispatcher's cancellation handler.
     """
-    generation = _late_state.read_late_generation(state)
     if not generation.is_present or generation.cancelled:
-        return False
-    if not generation.candidate_sha or generation.additions is None:
-        return False
-    return not generation.is_oversized
+        return None
+    if not generation.candidate_sha or generation.additions is None or generation.is_oversized:
+        return None
+    if generation.publication.source_stage == WorkflowLabel.FIXING:
+        return WorkflowLabel.FIXING
+    return WorkflowLabel.IMPLEMENTING
 
 
 def _restore_decomposing_label(

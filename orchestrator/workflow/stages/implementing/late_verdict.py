@@ -164,7 +164,7 @@ def _accepted(gate: _Gate, generation: LateGeneration) -> bool:
         gate.state,
         generation.candidate_sha,
         _late_verdict_debt._frozen_lease(gate),
-        LateApprovalBasis.READING,
+        LateApprovalBasis.READING, review_fix=gate.review_fix,
     )
     return _late_verdict_retirement._retired(gate, generation, _late_state.read_late_spends(gate.state))
 
@@ -201,7 +201,7 @@ def _authorized(gate: _Gate, generation: LateGeneration) -> bool:
         gate.state,
         generation.candidate_sha,
         _late_verdict_debt._frozen_lease(gate),
-        LateApprovalBasis.AUTHORIZATION,
+        LateApprovalBasis.AUTHORIZATION, review_fix=gate.review_fix,
     )
     return _late_verdict_retirement._retired(gate, generation, _late_state.read_late_spends(gate.state))
 

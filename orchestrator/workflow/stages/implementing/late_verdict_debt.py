@@ -169,7 +169,7 @@ def _stages_unmeasured_debt(
     admitted = _late_approval_reading.LateApprovalBasis.UNMEASURED
     if basis in tuple(_late_approval_reading.LateApprovalBasis):
         admitted = _late_approval_reading.LateApprovalBasis(basis)
-    _late_approval_state._approve(gate.state, candidate_sha, lease, admitted)
+    _late_approval_state._approve(gate.state, candidate_sha, lease, admitted, review_fix=gate.review_fix)
     _late_state.write_late_spends(gate.state, gate.spends.fields)
     return True
 

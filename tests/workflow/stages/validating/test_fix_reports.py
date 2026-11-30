@@ -20,6 +20,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator import config
+from orchestrator.git import push_questions
 from orchestrator.workflow.engine import report_delivery as _report_delivery
 from tests.workflow import (
     drift_reports as _drift_world,
@@ -188,8 +189,11 @@ class RequestedFixReportTest(unittest.TestCase, world._FixReportMixin):
         self.seeded(ISSUE, PR, LABEL_VALIDATING)
 
         with crashes.dying_before_the_publication():
-            self.requested_fix(world.reported())
+            # HEAD is unreadable at capture time and readable again at delivery.
+            self.requested_fix(world.reported(), head_shas=(world.PUBLISHED_HEAD, "", world.FIXED_HEAD))
 
+        self.assertIsNone(self.pinned().get("developer_completion"))
+        self.assertEqual(self.records()["delivered"].source_sha, world.FIXED_HEAD)
         self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
         # The next `fixing` tick, which is where both roads' window is
         # answered: this round left the label there with nobody waited for.
@@ -232,8 +236,63 @@ class RequestedFixReportTest(unittest.TestCase, world._FixReportMixin):
                 )
 
 
+class FixReportIdentityTest(unittest.TestCase, world._FixReportMixin):
+    """The fix and its report must reach the PR and commit the developer described."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+
+    def test_verification_on_another_pr_holds_the_fix(self) -> None:
+        published = world.published_report(self, HUMAN_REPORT)
+        verification = world.verified(PR + 1, published.id, HUMAN_REPORT)
+        self.requested_fix(verification, push_branch=self._checked_push)
+
+        self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
+        self.assertEqual(_handover(self), (0, True))
+        self.assertEqual(self.pinned()[PARK_REASON], _report_delivery.UNDELIVERABLE_REPORT)
+        self.assertIn(f"commit `{world.FIXED_HEAD}` is still in the worktree", _park_notice(self))
+        self.assertIn(f"for this commit on PR #{PR}", _park_notice(self))
+        world.replied(self, "Write a fresh report for this fix.")
+        self.parked_resume(world.reported(), **_drift_world.STRANDED)[PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self.records()[CURRENT].subject.source_sha, world.FIXED_HEAD)
+
+    def test_report_only_fix_on_a_restored_checkout(self) -> None:
+        self.requested_fix(
+            world.reported(), committed=False,
+            head_shas=(world.FIXED_HEAD, "", world.FIXED_HEAD, world.PUBLISHED_HEAD),
+        )
+
+        self.assertIsNone(self.pinned().get("developer_completion"))
+        self.assertFalse(self.published_reports())
+        self.assertEqual(self.pinned()[PARK_REASON], _report_delivery.UNDELIVERABLE_REPORT)
+        self.assertEqual(_handover(self), (0, True))
+
+    def _checked_push(self, *_args, revision, **_kwargs) -> bool:
+        push_questions._asks()
+        self.pull_request.head.sha = revision
+        return True
+
+
 class RequestedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
     """The rounds that publish nothing, and what each of them leaves."""
+
+    def test_quota_timeout_holds_its_commit(self) -> None:
+        for before in (world.PUBLISHED_HEAD, ""):
+            with self.subTest(before=before):
+                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.requested_fix(
+                    agy_quota_stop(timed_out=True), head_shas=(before, world.FIXED_HEAD),
+                    authed_fetch_result=world.REFUSED_FETCH,
+                )
+                parked = self.pinned()
+                self.assertEqual(parked[PARK_REASON], "agent_silent")
+                self.assertEqual(parked.get("pre_dev_fix_sha"), before)
+                self.assertEqual(bool(parked.get(_report_delivery.UNREPORTED_WORK)), bool(before))
+                self._quiet_quota_poll(parked)
+                world.replied(self)
+                answered = self.parked_resume(world.QUESTION_REPLY, **_drift_world.STRANDED)
+                answered[PUSH_BRANCH].assert_not_called()
+                self.assertTrue(self.pinned()[_report_delivery.OWED_REPORT])
 
     def test_an_undescribed_commit_is_withheld(self) -> None:
         # A round that committed and handed over no report breaks the contract
@@ -357,6 +416,16 @@ class RequestedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
                 self.assertEqual(_round(self), 0)
                 self.assertIn((ISSUE, LABEL_FIXING), self.github.label_history)
                 self.assertNotIn((ISSUE, LABEL_VALIDATING), self.github.label_history)
+
+    def _quiet_quota_poll(self, parked) -> None:
+        notices = list(self.github.posted_comments)
+        quiet = self.parked_resume("", **_drift_world.STRANDED)
+        quiet[RUN_AGENT].assert_not_called()
+        quiet[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(self.github.posted_comments, notices)
+        self.assertEqual(self.pinned(), {
+            **parked, _report_delivery.OWED_REPORT: True, _report_delivery.UNREPORTED_WORK: True,
+        })
 
 
 class SupersededFixReportTest(unittest.TestCase, world._FixReportMixin):

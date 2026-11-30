@@ -126,7 +126,7 @@ def _reads_the_finished_resume(
                 run.agent_result, _guards._ROUTE_DEV_DRIFT_RESUME, before_sha=run.before_sha,
             ))
         else:
-            _dev_fix._park_dev_fix_timeout(gh, issue, state, run.before_sha)
+            _dev_fix._park_dev_fix_timeout(gh, spec, issue, state, run)
         return _state._OUTCOME_PARKED
     # A run whose own capture stands pending is read as that capture names
     # it, and its checkout proved, before anything hands the capture on: a

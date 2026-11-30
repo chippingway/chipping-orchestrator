@@ -1,17 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The two ways a `decomposing` issue is handed to implementation.
+"""Hand an issue out of decomposition when the switch is off or its candidate is within the ceiling.
 
-Neither is a decomposition, which is why they sit apart from the tick that
-runs one. The kill switch hands on an issue that was only ever waiting to be
-decomposed, and the settled candidate hands on one whose size question has
-already been ANSWERED -- and both end the same way: the label moves, and the
-implementing handler runs on the same tick rather than a poll later.
-
-That last step is what the two share and why they are one owner. A label write
-keeps only the labels of the object it was made against current, and nothing
-else on it has been read since the tick was dispatched, so the handler is given
-a freshly read issue to publish on rather than the one the tick started with.
+Implementation can start on the same tick. A fix returns to its existing PR
+through the publication checks ahead of the next fixing handler.
 """
 from __future__ import annotations
 
@@ -152,57 +144,34 @@ def _hand_on_to_implementing(
 def _settled_candidate_owns_the_tick(
     gh: GitHubClient, spec: config.RepoSpec, issue: Issue, state: PinnedState,
 ) -> bool:
-    """Hand a candidate the gate has finished with back to publication.
+    """Return a measured revision to the stage that will publish it.
 
-    The way out of this label for an implementation nobody has to decompose:
-    the label goes back to `workflow:implementing` and the tick falls into that
-    handler exactly as the kill-switch route does, so the ordinary publication
-    reconciles the exact commit already committed on the branch.
-
-    What this owes the pull requests first is exactly what an accepted verdict
-    owes them, and for the same reasons: this generation put a "do not merge"
-    notice on a pull request and holds the only copy of the description it
-    displaced, and `pr_number` still names whichever change the issue carried
-    into the gate. Both are dropped by the retirement the implementing gate
-    takes a moment later -- which reads a record about SIZE and knows nothing
-    about either -- so a notice left standing has nothing left to reclaim it,
-    and a recorded pull request a human merged while the revision ran ends the
-    issue as `done` before the revised candidate is ever published. So the hold
-    comes off and the pointer is moved to the pull request the measured commit
-    is actually on, before anything else moves.
-
-    The record itself is deliberately KEPT across the handoff, and retiring it
-    is the implementing gate's own step rather than this one's. It is what
-    makes the handoff recoverable: the record is the only thing that says this
-    issue's size question was asked and answered, so a tick that dropped it
-    and then failed to move the label -- or died between the two -- would
-    leave a `decomposing` issue with nothing on it to tell the initial
-    decomposer apart from a settled candidate, and the next tick would re-plan
-    work that is already written. Kept, every crash in the window is repaired
-    by re-reading it: before the label the handback simply runs again, finding
-    the hold already off and the pointer already moved, and after it the gate
-    finds a measurement it recorded for the commit in hand and settles it
-    there, retiring it durably ahead of the push it licenses.
+    Release the PR hold and reconcile the recorded PR before changing the label.
+    Keep the measurement across the label write so either stage can resume after
+    a crash. The next fixing poll checks the existing PR and its frozen lease.
+    Initial implementation uses its usual inline handoff.
     """
-    if not _late_relabel._settles_to_implementing(state):
+    generation = _late_state.read_late_generation(state)
+    target = _late_relabel._settled_stage(generation)
+    if target is None:
         return False
     log.info(
-        "issue=#%d carries a committed candidate the size gate settled under "
-        "the ceiling; handing it back to implementation rather than "
-        "decomposing it again", issue.number,
+        "issue=#%d returning candidate %s to %s for publication",
+        issue.number, generation.candidate_sha, target,
     )
     context = _LateContext(
         gh=gh, spec=spec, issue=issue, state=state,
-        generation=_late_state.read_late_generation(state),
+        generation=generation,
     )
     if not _late_reconcile._released_hold(context):
         return True
     if not _late_reconcile._reconciled_pr(context):
         return True
     _comments._post_issue_comment(
-        gh, issue, state, _SETTLED_NOTICE.format(label=WorkflowLabel.IMPLEMENTING),
+        gh, issue, state, _SETTLED_NOTICE.format(label=target),
     )
     _late_park_state._persist(context)
-    gh.set_workflow_label(issue, WorkflowLabel.IMPLEMENTING)
-    _hand_on_to_implementing(gh, spec, issue, state)
+    gh.set_workflow_label(issue, target)
+    if target == WorkflowLabel.IMPLEMENTING:
+        _hand_on_to_implementing(gh, spec, issue, state)
     return True

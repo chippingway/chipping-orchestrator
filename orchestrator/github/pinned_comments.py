@@ -31,6 +31,17 @@ from orchestrator.github.pinned_state import (
 log = logging.getLogger("orchestrator.github")
 
 
+def write_over_synced(gh: GitHubStateMixin, issue: Issue, state: PinnedState) -> bool:
+    """Land a whole-state edit over its last synced reading, withholding it if the edit is unconfirmed."""
+    if state.synced is not None:
+        edited = gh.edit_pinned_state(issue, state, over=json.loads(state.synced))
+        if edited is PinnedEdit.EDITED:
+            state.synced = json.dumps(state.state_data, sort_keys=True)
+            return True
+    state.withheld = True
+    return False
+
+
 class GitHubStateMixin(GitHubIssuePollingMixin):
     """Durable pinned-state reads/writes and issue comment scans."""
 
@@ -76,6 +87,8 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
         The named comment is rewritten only where that same walk admitted it;
         one that is gone or no longer state is replaced by a new comment, as
         an issue with nothing pinned is given its first.
+        A caller that sets `guard_writes` requires the same comment and synced
+        payload on every write. An unconfirmed edit stops that caller.
         """
         if state.withheld:
             log.warning(
@@ -83,6 +96,11 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
                 "writing nothing over the pinned comment", issue.number,
             )
             return state
+        if state.guard_writes:
+            if write_over_synced(self, issue, state):
+                return state
+            log.warning("issue=#%s could not confirm a guarded write over its pinned comment", issue.number)
+            raise _pinned_refusal.PinnedWriteChanged(f"issue #{issue.number} guarded pinned-state write unconfirmed")
         if getattr(self, "_bot_login", None) is None:
             log.warning(
                 "issue=#%s has no trusted account to authenticate its pinned comment by; "

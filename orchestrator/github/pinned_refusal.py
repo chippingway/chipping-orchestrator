@@ -24,3 +24,7 @@ class RecordRefused(RuntimeError):
     handler's admitted reading. The refusal has already been said in a local
     line by the time it is raised, and it is never posted on the issue.
     """
+
+
+class PinnedWriteChanged(RecordRefused):
+    """A guarded whole-state write could not be confirmed over the comment the caller read."""

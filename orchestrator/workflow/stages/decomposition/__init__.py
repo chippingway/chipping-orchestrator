@@ -135,15 +135,10 @@ cycle an operator authorizes by taking that ending's `rejected` back off. What
 puts an issue in front of them is the size gate at the implementing package's
 publication seam, and what reaches them is the first question a `decomposing`
 tick asks: a record carrying a live generation belongs to the coordinator
-entire, and no step of the initial decomposition runs for it. Two answers short
-of one are routed rather than adjudicated -- a settled candidate the
-measurement put back under the ceiling goes to `workflow:implementing` for
-publication, and `DECOMPOSE=off` may not route an unadjudicated one there at
-all -- so the four labels above are still the whole of what this package
-answers for. `handoff` owns both of those routes, together because neither is a
-decomposition and both end the same way: the label moves and the implementing
-handler runs on the same tick, against an issue read back after the write
-rather than the object the tick was dispatched with.
+entire, and no step of the initial decomposition runs for it. `handoff` returns
+a fixing revision within the ceiling to `workflow:fixing` for the next poll.
+Other revisions within the ceiling and the kill-switch route enter implementing
+on the same tick, with the issue read again after the label write.
 
 Callers import the owner they need, so this initializer binds nothing: the
 dispatcher resolves one handler per label, and an eager binding here would

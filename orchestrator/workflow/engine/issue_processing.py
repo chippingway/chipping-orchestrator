@@ -153,9 +153,11 @@ def _route_issue_to_handler(
             spec.slug, issue.number, label,
         )
         return
-    if _dispatch_guards._pinned_state_refuses(
-        gh, spec, issue, label, reading=reading,
-    ):
+    try:
+        held = _dispatch_guards._pinned_state_refuses(gh, spec, issue, label, reading=reading)
+    except _pinned_refusal.PinnedWriteChanged:
+        held = True
+    if held:
         return
     if _poll_reading._reopened_since_polled(issue, reading):
         log.info(

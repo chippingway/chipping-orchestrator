@@ -7,12 +7,10 @@ conditions the next tick can simply re-attempt, but neither produces the human
 reply the awaiting-human resume waits for. Without a silent retry the issue
 sits parked forever on a failure that already went away.
 
-So the recovery runs quietly and answers in one of three words. It must not
-spawn an agent or post anything -- the caller owns the visible side, so a tick
-that is still stuck produces no churn at all. It IS allowed to move the review
-round, and it is the only writer permitted to while the park flags are still
-set: a timeout that had already committed gets its push finished here, and
-that landed commit is a head the reviewer has not seen.
+Recovery runs quietly. The caller posts a follow-up when a park clears.
+While the park stands, only a recovery that publishes a commit may spend
+its review round. A timed-out reviewer-requested fix stays in the checkout
+until the developer supplies its report.
 
 A commit an `agent_timeout` left is also work no report describes, where the
 park it is clearing came off the requirements-drift road: the run that made it
@@ -80,7 +78,7 @@ from types import MappingProxyType
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
+from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
@@ -91,10 +89,12 @@ from orchestrator.workflow.stages.implementing import (
 )
 from orchestrator.workflow.stages.validating import (
     drift_reports as _drift_reports,
+    fix_timeout,
     rounds as _rounds,
     state as _state,
     stranded as _stranded,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 # Stamped on every follow-up so a later tick can recognize one it posted even
 # when the pinned write that was supposed to record it never landed. An HTML
@@ -131,35 +131,6 @@ _RECOVERY_DETAILS = MappingProxyType({
 })
 
 
-def _recover_failed_push(
-    gh: GitHubClient,
-    spec: _config_models.RepoSpec,
-    issue: Issue,
-    state: PinnedState,
-    worktree: Path,
-) -> str:
-    """Retry a push the previous tick could not land, through the gate.
-
-    The commit is one an earlier tick already measured, so the ordinary answer
-    here is the approval bypass: the gate recognizes the commit it approved
-    and has still to push and hands it straight back. What the call buys is
-    the case that bypass does not cover -- a developer who committed again
-    since, or a pull request that moved or closed under the park -- and the
-    push named and pinned by what came back.
-
-    The debt is spent on the push that pays it. Without that the approval
-    outlives the publication it was recorded for and freezes this branch out
-    of the pre-tick base refresh for the rest of the issue's life, with the
-    recovery that would have dropped it already finished.
-    """
-    # No commit is named, because this recovery read none: the park says a
-    # push failed, and which commit it was for lives on the approval the gate
-    # recognizes for itself.
-    return _publish_recovered_fix(
-        _late_records._gate(gh, spec, issue, state, worktree),
-    )
-
-
 def _recover_timed_out_fix(
     gh: GitHubClient,
     spec: _config_models.RepoSpec,
@@ -167,7 +138,7 @@ def _recover_timed_out_fix(
     state: PinnedState,
     worktree: Path,
 ) -> str:
-    """Publish a commit the timeout killed the disposition before it saw.
+    """Place the commit a timed-out run left against its pull request.
 
     The one road to a published pull request that never reached the gate: the
     park was taken because the run timed out, so nothing measured the commit
@@ -182,20 +153,35 @@ def _recover_timed_out_fix(
     earlier interrupted resume can have left a commit under it -- so it says
     nothing about the publication, and the branch is what says that.
     """
-    if _worktree_status._worktree_dirty_files(worktree):
-        return _state._OUTCOME_STUCK
     before_sha = state.get(_state._PRE_DEV_FIX_SHA)
-    if not isinstance(before_sha, str):
+    gate = _late_records._gate(gh, spec, issue, state, worktree)
+    if fix_timeout.is_requested_fix(state, gh.workflow_label(issue)):
+        return _recover_requested_fix(gate, before_sha)
+    if not isinstance(before_sha, str) or _worktree_status._worktree_dirty_files(worktree):
         return _state._OUTCOME_STUCK
-    current_sha = _verification_probes._head_sha(worktree)
-    return _answers_the_branch_the_run_left(
-        _late_records._gate(gh, spec, issue, state, worktree),
-        committed=bool(current_sha) and current_sha != before_sha,
-    )
+    evidence = _stranded._stranded_evidence(spec, worktree, state, issue)
+    return _answers_the_branch_the_run_left(gate, before_sha, evidence)
+
+
+def _recover_requested_fix(gate: _late_gate_models._Gate, before_sha: object) -> str:
+    """Discover unpublished work before a quiet poll can release the timeout to drift recovery."""
+    if before_sha is None:
+        before_sha = ""
+    if not isinstance(before_sha, str):
+        return _state._OUTCOME_UNSETTLED
+    evidence = _stranded.branch_position(gate.spec, gate.worktree, gate.state, gate.issue)
+    if evidence.stranded and (
+        not fix_timeout.record_discovered_work(gate.gh, gate.issue, gate.state, before_sha, evidence.candidate)
+        or fix_timeout.debt_recorded(gate.state)
+    ):
+        return _state._OUTCOME_UNSETTLED
+    if not _worktree_status._worktree_status(gate.worktree).is_clean:
+        return _state._OUTCOME_UNSETTLED
+    return _answers_the_branch_the_run_left(gate, before_sha, evidence)
 
 
 def _answers_the_branch_the_run_left(
-    gate: _late_gate_models._Gate, *, committed: bool,
+    gate: _late_gate_models._Gate, before_sha: str, evidence: _stranded._StrandedEvidence,
 ) -> str:
     """Answer a timed-out round from the BRANCH, not from the run.
 
@@ -228,9 +214,9 @@ def _answers_the_branch_the_run_left(
         human the timeout has already asked; the cost the other way is a
         reviewer sent to a head nothing on the pull request carries.
 
-    `committed` decides one thing, and only on the requirements-drift road,
-    where an unpublished commit is also work no report describes. Where the
-    killed run MADE it, refusing to publish is the disposition's answer rather
+    On the requirements-drift road, an unpublished commit also needs a
+    report. If the proved candidate differs from the pre-run HEAD, the
+    killed run made it. Refusing to publish is the disposition's answer rather
     than this one's -- nothing here can ask a session that is gone, and a park
     whose whole purpose is to clear without a human would strand the work --
     so the debt is staged into the write the push itself makes and the review
@@ -239,7 +225,11 @@ def _answers_the_branch_the_run_left(
     obligation would go with the park, so the park stands and the reply it
     already asked for is what resumes the road that reports and publishes.
 
-    Both holds answer `unsettled`, and that is the whole difference between
+    A reviewer-requested fix that committed before timing out owes a report
+    before publication. Recovery records the debt if the timeout park did
+    not yet have it and the shared push holds the commit for the developer.
+
+    These holds answer `unsettled`, and that is the whole difference between
     them and a transient condition that merely has not cleared: what stands
     here is the branch reading, so the drift reroute a `stuck` retry falls
     through to may not reinterpret it as a base advance, clear the park, and
@@ -251,21 +241,16 @@ def _answers_the_branch_the_run_left(
     ends up placing one worktree and pushing out of another.
     """
     state = gate.state
-    evidence = _stranded._stranded_evidence(
-        gate.spec, gate.worktree, state, gate.issue,
-    )
     if evidence.settled:
         state.set(_state._PRE_DEV_FIX_SHA, None)
         return _state._OUTCOME_CLEARED
     if not evidence.stranded:
         return _state._OUTCOME_UNSETTLED
     if state.get(_state._OPEN_DRIFT):
-        if not committed:
+        if evidence.candidate == before_sha:
             return _state._OUTCOME_UNSETTLED
         _drift_reports._owes_the_undescribed(state)
-    published = _publish_recovered_fix(
-        gate, evidence.candidate, evidence.stranded,
-    )
+    published = _publish_recovered_fix(gate, evidence.candidate, evidence.stranded)
     if published == _state._OUTCOME_PUSHED:
         state.set(_state._PRE_DEV_FIX_SHA, None)
     return published
@@ -338,7 +323,10 @@ def _publish_recovered_fix(
             candidate=candidate,
             head=entered_head,
         ),
+        check_fix_report=gate.gh.workflow_label(gate.issue) == WorkflowLabel.FIXING,
     )
+    if published.needs_report:
+        return _state._OUTCOME_UNSETTLED
     if published.held:
         # The park the gate took mutates state in memory, and no caller of a
         # held recovery writes it: they clear nothing and announce nothing,
@@ -373,6 +361,8 @@ def _try_recover_validating_transient_park(
         drift park standing over a commit the pull request has not got, since
         clearing there drops the edit's obligation with it -- and a reroute
         taken over either publishes that checkout with no debt staged for it.
+        A reviewer-requested fix still awaiting its developer report also
+        answers here, preserving the timeout park for a reply.
       * ``"held"`` -- the size gate took the candidate this retry was about,
         so nothing was published and the tick is over. The gate has already
         parked the issue or handed it to the adjudication and written its own
@@ -421,7 +411,7 @@ def _try_recover_validating_transient_park(
     if worktree is None:
         return _state._OUTCOME_STUCK
     if park_reason == _state._REASON_PUSH_FAILED:
-        return _recover_failed_push(gh, spec, issue, state, worktree)
+        return _publish_recovered_fix(_late_records._gate(gh, spec, issue, state, worktree))
     return _recover_timed_out_fix(gh, spec, issue, state, worktree)
 
 

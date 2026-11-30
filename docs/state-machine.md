@@ -852,9 +852,13 @@ a landed head the base advanced past again retired unrouted — has the refresh'
 the rebase behind it
 (`workflow/engine/base_rewrite.py`), so each of them holds that rebase as it holds an unanchored branch: a report
 recorded and not yet settled is settled on the head it is about first, and a reply the recovery did not spend is left
-for the rebase that follows. A pull
-request that merged or closed is asked for first under any park, the refresh's own included, and ends the attempt's
-whole handoff there, so the hold never outlives it. A checkout
+for the rebase that follows. A fixing commit still awaiting its developer report keeps its original checkout. Before
+starting a rebase, the refresh leaves it for the fixing handler, including when a resume has cleared the park.
+If a previous rebase still holds an anchor, the refresh preserves both the checkout and the attempt and posts one
+issue notice asking the operator to reconcile them. The operator clears the reconciled `pending_auto_base_rebase_*`
+fields on the pinned issue comment and replies so the developer can finish the report. A pull request that merged
+or closed is asked for first under any park, the refresh's own included, and ends the attempt's whole handoff
+there, so the hold never outlives it. A checkout
 whose HEAD names a commit nothing can read stays held until the refresh has reset and parked it, and one that is not
 on disk is restored, so the next refresh walks it.
 Both roads that reconciliation takes end in a push, so an issue that is closed and a pull request that has merged or

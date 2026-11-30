@@ -208,12 +208,9 @@ def _holds_for_a_human(
     the head READ, since a probe that answered nothing is no evidence of a
     commit and the disposition behind this refuses to push blind anyway.
 
-    A run nobody heard the end of is asked all three like any other, which is
-    why its head is read at all: a timeout is a way to commit, and the park it
-    earns has a RECOVERY that pushes what the run left. Read as a run that
-    committed nothing, that work would reach the pull request under a report
-    written before it existed -- and the road that publishes it reads only the
-    debt, which the earlier report still satisfies.
+    A run that timed out can also have committed over the standing report.
+    Its final HEAD identifies work a fresh report must describe before a
+    reviewer-requested fix can be published.
 
     The work is then recorded as UNDESCRIBED, which is what stops every later
     road binding over it, and the reply the park earns resumes the developer:
@@ -241,6 +238,8 @@ def _holds_for_a_human(
     )
     if not misread and not undescribed:
         return False
+    if run.dev_result.timed_out:
+        ctx.state.set(_validating_state._PRE_DEV_FIX_SHA, run.before_sha or "")
     if undescribed:
         ctx.state.set(_report_delivery.UNREPORTED_WORK, True)
     if _dev_session_read._is_session_limit(run.dev_result):
@@ -433,6 +432,7 @@ def _recording_stops_the_tick(
         _report_records.HandedRun(
             route=WorkflowLabel.FIXING,
             requirements_revision=run.requirements_revision,
+            source_sha=run.after_sha or "",
             watermarks=consumed,
             spends=owed.fields + _SETTLES_THE_ROUND,
             decided_on=_PARK_FLAGS,
@@ -574,8 +574,8 @@ def _holds_an_unpublished_report(
     ABOUT is the branch as its run left it, and the only thing that says so is
     that nothing has been committed over it since. Once something has, every
     road that publishes would otherwise bind that report to a commit it never
-    saw. Held instead, the code may still go out and the review waits for a
-    report written over the branch as it stands.
+    saw. The fixing publication waits for a report written over the branch
+    as it stands.
 
     Which publication that commit may be published onto is the one whole
     reading in `report_publication`, taken afresh and shared with the

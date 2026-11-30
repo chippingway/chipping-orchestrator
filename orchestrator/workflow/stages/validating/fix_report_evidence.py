@@ -74,10 +74,10 @@ def _proves_the_published_head(
     state: PinnedState,
     worktree: Path,
     tree: _worktree_status._WorktreeStatus,
-) -> bool | None:
-    """Whether the head a report alone would go onto is proved, affirmatively; None where a reading did not return.
+) -> str | None:
+    """The proved head a report alone would go onto, "" for a refusal, or None for an unreadable checkout.
 
-    `tree` is the status the caller read of `worktree`. False is a refusal
+    `tree` is the status the caller read of `worktree`. An empty string is a refusal
     the branch or the record itself gave -- loose work, a remote that moved
     past the checkout, a receipt naming another pull request or commit --
     and None one no reading established either way: a status nobody could
@@ -109,15 +109,15 @@ def _proves_the_published_head(
     older round's commit.
     """
     if not tree.is_clean:
-        return False if tree.readable else None
+        return "" if tree.readable else None
     evidence = _stranded._stranded_evidence(spec, worktree, state, issue)
     head = evidence.in_sync
     if not head:
-        return None if evidence.unread else False
+        return None if evidence.unread else ""
     published = _late_publication_state._published_pull_request(state)
     if not published or published != _late_publication_state._recorded_pull_request(state):
-        return False
-    return _late_publication_state._published_commit(state) == head
+        return ""
+    return head if _late_publication_state._published_commit(state) == head else ""
 
 
 def _parks_the_unproved_head(

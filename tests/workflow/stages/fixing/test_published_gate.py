@@ -241,6 +241,7 @@ class OversizedCandidateTest(unittest.TestCase, _SizeGateFixtureMixin):
         self.assertEqual(pinned[support.KEY_BASE_SHA], MEASURED_BASE_SHA)
         self.assertEqual(pinned[support.KEY_THRESHOLD], CEILING)
         self.assertEqual(pinned[support.KEY_ADDITIONS], PAST_THE_CEILING)
+        self.assertTrue(pinned.get("late_fix_report_required"))
         self._assert_publication(pinned)
 
     def test_the_hold_says_nothing_was_pushed(self) -> None:

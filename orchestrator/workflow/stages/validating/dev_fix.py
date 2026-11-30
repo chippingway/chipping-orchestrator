@@ -33,12 +33,11 @@ from dataclasses import replace as _replace
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import guards as _guards
+from orchestrator.workflow.engine import guards as _guards, report_delivery as _report_delivery, report_outcomes
 from orchestrator.workflow.stages.implementing import (
     checkout_parks as _checkout_parks,
     late_gate_models as _late_gate_models,
@@ -48,14 +47,16 @@ from orchestrator.workflow.stages.implementing import (
     session_read as _session_read,
 )
 from orchestrator.workflow.stages.validating import (
+    fix_timeout,
     models as _models,
     state as _state,
     stranded as _stranded,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 
 def _park_dev_fix_timeout(
-    gh: GitHubClient, issue: Issue, state: PinnedState, before_sha: str,
+    gh: GitHubClient, spec: config.RepoSpec, issue: Issue, state: PinnedState, run: _models._DevFixRun,
 ) -> None:
     """Park a fix round whose agent the timeout killed, bounded by our ledger.
 
@@ -63,19 +64,34 @@ def _park_dev_fix_timeout(
     above anything a human wrote during the run, and the transient recovery
     that retries this park fires only on a thread with nothing new on it.
     """
+    timeout = f"{config.HITL_MENTIONS} agent timed out after {config.AGENT_TIMEOUT}s"
+    notice = f"{timeout}, manual intervention needed."
+    state.set(_state._PRE_DEV_FIX_SHA, run.before_sha or "")
+    if fix_timeout.is_requested_fix(state, run.stage or gh.workflow_label(issue)):
+        candidate = fix_timeout.candidate_after_run(spec, issue, state, run)
+        fix_timeout.mark_work(state, run.before_sha, candidate)
+        if state.get(_report_delivery.UNREPORTED_WORK):
+            notice = f"{timeout}. {_report_delivery.HELD_FIX_NOTICE}"
+        elif candidate is None:
+            notice = (
+                f"{timeout}. If recovery finds an unpublished fix, it will stay in the worktree until it has "
+                "a developer report. Reply to resume the developer."
+            )
+    if _session_read._is_session_limit(run.agent_result):
+        _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
+            run.agent_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
+        ))
+        return
     _guards._park_awaiting_human(
-        gh, issue, state,
-        f"{config.HITL_MENTIONS} agent timed out after {config.AGENT_TIMEOUT}s, "
-        "manual intervention needed.",
+        gh, issue, state, notice,
         reason=_state._REASON_AGENT_TIMEOUT,
         bounded=True,
     )
     state.set(_state._PARK_REASON, _state._REASON_AGENT_TIMEOUT)
-    state.set(_state._PRE_DEV_FIX_SHA, before_sha or "")
 
 
 def _publishable_dev_fix(
-    spec: _config_models.RepoSpec, issue: Issue, state: PinnedState, run: _models._DevFixRun,
+    spec: config.RepoSpec, issue: Issue, state: PinnedState, run: _models._DevFixRun,
 ) -> _models._DevFixRun | None:
     """The run a fix publishes, carrying the head it was decided on, or None.
 
@@ -131,7 +147,7 @@ def _publishable_dev_fix(
 
 
 def _replaced_head(
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
@@ -164,7 +180,7 @@ def _replaced_head(
 
 def _publish_dev_fix(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
@@ -242,7 +258,21 @@ def _publish_dev_fix(
             # published.
             candidate=run.after_sha or "",
         ),
+        check_fix_report=(run.stage or gh.workflow_label(issue)) == WorkflowLabel.FIXING,
     )
+    if published.needs_report:
+        if report_outcomes._reached_for_a_report(run.agent_result):
+            _report_delivery.parks_an_undeliverable_report(
+                gh, issue, state,
+                f"{config.HITL_MENTIONS} commit `{run.after_sha}` is still in the worktree. "
+                f"The developer report could not be used for this commit on PR #{state.get('pr_number')}. "
+                "Reply to have the developer write a fresh report or verify the correct report on that PR.",
+            )
+        else:
+            _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
+                run.agent_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
+            ))
+        return False
     if published.held:
         return False
     if published.landed:
@@ -260,34 +290,28 @@ def _publish_dev_fix(
 
 def _dispose_dev_fix_result(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
 ) -> bool:
     if _guards._ignore_if_interrupted(issue, run.agent_result):
         return False
-    parked = _guards._ParkedRun(
-        run.agent_result,
-        _guards._ROUTE_DEV_FIX,
-        before_sha=run.before_sha,
-    )
-    # A run the account quota stopped parks as that session limit even once
-    # its clock ran out: the timeout park would drop the quota, its reset,
-    # and the diagnostics the operator waits it out on.
-    if run.agent_result.timed_out and not _session_read._is_session_limit(run.agent_result):
-        _park_dev_fix_timeout(gh, issue, state, run.before_sha)
+    if run.agent_result.timed_out:
+        _park_dev_fix_timeout(gh, spec, issue, state, run)
         return False
-    publishable = None if run.agent_result.timed_out else _publishable_dev_fix(spec, issue, state, run)
+    publishable = _publishable_dev_fix(spec, issue, state, run)
     if publishable is None:
-        _dev_parks._on_question(gh, issue, state, parked)
+        _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
+            run.agent_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
+        ))
         return False
     return _publish_dev_fix(gh, spec, issue, state, publishable)
 
 
 def _handle_dev_fix_result(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     *context_args,
     **fields,

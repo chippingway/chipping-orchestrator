@@ -59,6 +59,7 @@ PARK_SNAPSHOT_FAILED = "late_snapshot_failed"
 PARK_CHILDREN_FAILED = "late_children_failed"
 PARK_SUPERSESSION_FAILED = "late_supersession_failed"
 PARK_PR_UNRECONCILED = "late_pr_unreconciled"
+PARK_FIX_REPORT = "late_fix_report_missing"
 PARK_QUESTION = "late_question"
 PARK_CONTENT_DRIFT = "late_content_drift"
 PARK_REVISION_DIRTY = "late_revision_dirty"
@@ -84,9 +85,8 @@ PARK_RETRY_CAP = _retry_values.PARK_RETRY_CAP
 # request lookup nobody could take is about to be taken again, and each of the
 # three transaction steps -- the snapshot, the children, the supersession -- is
 # about to be reconciled again from the same recorded verdict, at no agent's
-# cost. The eight left out are the ones no retry answers. `PARK_QUESTION` is the announcement
-# itself, and the four content
-# parks are the workflow waiting to be told what an edited scope, a worktree
+# cost. The other parks have their own release conditions. `PARK_QUESTION` is
+# the announcement itself, and the four content parks wait to be told what an edited scope, a worktree
 # the developer left changed, a candidate nobody could measure, or a developer
 # that changed nothing and vouched for nothing now means. Retiring one of those
 # would drop the very state the next tick reads to tell a human's answer from
@@ -103,11 +103,13 @@ PARK_RETRY_CAP = _retry_values.PARK_RETRY_CAP
 # (`late_parks._retire_outlived_park`) rather than here, since only that road
 # knows a run is about to start.
 #
-# `PARK_RETRY_CAP` is left out for the plainest reason of the eight: a retry is
-# exactly what it refuses. The attempt that would supersede it is the one the
+# `PARK_RETRY_CAP` refuses a retry. The attempt that would supersede it is the one the
 # budget has no room for, so retiring it here would clear the flag and then
 # meet the same spent budget one step later -- announcing the same sentence
 # once a poll, and taking the park a human has to answer down in between.
+#
+# A missing fix report stays parked until the approved push and checkout are proved.
+# An unreadable pin on a later poll must preserve its notice.
 #
 # `PARK_OWNER_UNREADABLE` is left out for a different reason: it IS answered by
 # a retry, but by one that runs before any of this -- the pending owner check

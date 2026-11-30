@@ -17,6 +17,7 @@ from orchestrator.workflow.late_split import (
 )
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
+    late_gate_models as _late_gate_models,
     state as _state,
 )
 
@@ -26,6 +27,8 @@ def _approve(
     candidate_sha: str,
     lease: str,
     basis: _late_approval_reading.LateApprovalBasis | str | None,
+    *,
+    review_fix: bool = False,
 ) -> None:
     """Record the commit a publication is owed, what pins it, and its grounds.
 
@@ -41,6 +44,9 @@ def _approve(
     the same on every road, and a reader can tell them apart only if the
     writer said so.
 
+    The same write retains a fixing candidate's report requirement so its
+    retry can check the report even when the issue has since been relabeled.
+
     `None` and a bare string are a caller carrying forward the basis a
     standing approval holds where that basis does not read -- the field
     absent or `null`, or a value outside the vocabulary -- and each is written
@@ -49,6 +55,8 @@ def _approve(
     basis here would answer a question it was never in a position to, and
     turn that claim into a decision nobody made.
     """
+    required = _late_approval_reading.report_required(state) if review_fix else None
+    state.set(_state._APPROVED_FIX_REPORT, required)
     state.set(_state._APPROVED_SHA, candidate_sha)
     state.set(_state._APPROVED_LEASE, lease or None)
     state.set(_state._APPROVED_BASIS, None if basis is None else str(basis))
@@ -57,43 +65,15 @@ def _approve(
 def _owes_a_publication(
     state: _pinned_state.PinnedState, candidate_sha: str,
 ) -> None:
-    """Record that this commit is owed a push, on whatever grounds it has.
+    """Record the initial publisher's debt if this commit has no standing approval.
 
-    The write for a caller holding one commit and no lease, which is the
-    implementing seam: nothing froze a publication head there because there is
-    no pull request yet, and the push that opens one reads the remote for
-    itself. The gate's own debt writer declines for exactly that reason, so
-    this seam mints its own -- and it has two callers, since the publication
-    that normally does it is skipped whenever the checkout stopped being the
-    commit that was approved.
-
-    The grounds are CARRIED where an approval already stands for this very
-    commit, since nothing about a checkout that moved changes what the
-    publication was allowed on -- and an approval whose basis does not read is
-    carried as it stands, not upgraded: turned into `unmeasured` here, a claim
-    the readers refuse would become debt this workflow owns, which is a bypass
-    nobody would ever revalidate.
-
-    Where no approval stands for the commit, the grounds are the record's.
-    The exemption CLAIM decides -- presence, not readability, since a field a
-    hand edit truncated still says an adjudication happened and only fails to
-    say which commit -- so a comment carrying one leaves the adjudication's
-    debt, to be revalidated like every other debt a human's gesture is behind.
-    A comment carrying none leaves `unmeasured`, which is what every road
-    reaching here on such an issue is: a receipt the remote already carries, a
-    permit, a candidate the switch kept out of the gate -- records this
-    workflow made for itself and re-derives on the next tick, so each answers
-    for its own bypass.
-
-    The whole group goes down either way rather than the commit alone. A
-    commit with a lease left over from some other attempt beside it is the
-    pair disagreeing with itself, which the reconciliation ahead of the next
-    handler reads as damage.
+    A moved checkout can interrupt publication after the size gate has already
+    approved the commit. Its lease, grounds and report requirement still apply.
+    A fresh initial publication supplies its own grounds and reads the remote
+    lease when it pushes.
     """
-    if _late_approval_reading._approved_commit(state) == candidate_sha:
-        _approve(state, candidate_sha, "", _standing_basis(state))
-        return
-    _approve(state, candidate_sha, "", _minted_basis(state))
+    if _late_approval_reading._approved_commit(state) != candidate_sha:
+        _approve(state, candidate_sha, "", _minted_basis(state))
 
 
 def _minted_basis(state: _pinned_state.PinnedState) -> _late_approval_reading.LateApprovalBasis:
@@ -146,6 +126,14 @@ def _standing_basis(
     if standing:
         return _late_approval_reading.LateApprovalBasis(standing)
     return state.get(_state._APPROVED_BASIS)
+
+
+def spend_approval(gate: _late_gate_models._Gate) -> str:
+    """Apply the route's bookkeeping and return the superseded head for the push receipt."""
+    superseded = gate.entry.published_sha if gate.entry else _late_approval_reading._approved_lease(gate.state)
+    _late_gate_models._spend(gate.state, gate.spends)
+    _forget_approval(gate.state)
+    return superseded
 
 
 def _forget_approval(state: _pinned_state.PinnedState) -> None:

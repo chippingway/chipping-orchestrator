@@ -115,6 +115,7 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
+from orchestrator.github.pinned_refusal import PinnedWriteChanged
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
@@ -127,7 +128,8 @@ from orchestrator.workflow.stages.decomposition import (
     late_run_reading as _late_run_reading,
 )
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
-from orchestrator.workflow.stages.decomposition.late_result_models import _LateAdjudicationRun
+from orchestrator.workflow.stages.decomposition.late_result_models import _LateAdjudicationRun, _LateDisposition
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -159,6 +161,15 @@ def _adjudicate_late_generation(
         state=state,
         generation=_late_state.read_late_generation(state),
     )
+    if context.generation.publication.source_stage == WorkflowLabel.FIXING:
+        state.guard_writes = True
+    try:
+        return _adjudicate(context)
+    except PinnedWriteChanged:
+        return _late_outcome._finished(context, _LateDisposition.DEFERRED)
+
+
+def _adjudicate(context: _LateContext) -> _LateAdjudicationRun:
     blocked = _late_admission._blocked_before_running(context)
     if blocked is not None:
         return _late_outcome._finished(context, blocked)
@@ -167,12 +178,12 @@ def _adjudicate_late_generation(
     if settled.disposition is not None:
         return _late_outcome._finished(context, settled.disposition)
     retired = retired and not settled.persisted
-    recorded = _late_run_reading._read_late_run(state)
+    recorded = _late_run_reading._read_late_run(context.state)
     if recorded.answers(context.generation) and not context.generation.owed_replies:
         log.info(
             "issue=#%d late generation %d already decided as %s; not "
             "spawning a second adjudication",
-            issue.number, context.generation.generation, recorded.verdict,
+            context.issue.number, context.generation.generation, recorded.verdict,
         )
         return _late_completion._guarded(
             context, _late_outcome._reused(context, recorded, retired=retired),

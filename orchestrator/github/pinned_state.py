@@ -388,6 +388,9 @@ class PinnedState:
     next one while every field another writer moved meanwhile is kept as that
     writer left it.
 
+    ``guard_writes`` applies that synced reading to every whole-state write
+    during a fixing publication, including measurement, approval and handoff.
+
     ``withheld`` is set on a state a guarded commit taken through
     `workflow/engine/report_commits.py` did not land over -- the developer
     report's, a validating reviewer round's, a change request's handoff and
@@ -428,6 +431,7 @@ class PinnedState:
             self.admission_status = AdmissionStatus.of(parsed=self.parsed, supported=self.supported)
         self.synced: str | None = None
         self.withheld = False
+        self.guard_writes = False
 
     def carries(self, key: str) -> bool:
         """Whether this comment has the field at all, whatever it holds.

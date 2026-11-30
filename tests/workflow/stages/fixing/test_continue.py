@@ -370,6 +370,8 @@ class OrchestratorContinueCommandTest(
                     gh,
                     issue,
                     run_agent=_agent(),
+                    issue_checkout=support.TEMP_ROOT,
+                    head_shas=(PR_HEAD_SHA,),
                 )
 
                 self._mocks[RUN_AGENT].assert_not_called()

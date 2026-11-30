@@ -84,6 +84,7 @@ def read_late_generation(state: PinnedState) -> LateGeneration:
         candidate_sha=_payloads.as_hex(
             state.get(_keys.CANDIDATE_SHA), _formats.COMMIT_LENGTHS,
         ) or "",
+        fix_report_required=_payloads.as_flag(state.get(_keys.FIX_REPORT_REQUIRED)),
         base_sha=_payloads.as_hex(
             state.get(_keys.BASE_SHA), _formats.COMMIT_LENGTHS,
         ) or "",

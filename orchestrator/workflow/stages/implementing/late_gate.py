@@ -72,13 +72,7 @@ def _holds_committed_work(
         # the worktree is writable in between, and a commit landing there is
         # a candidate no reading covers.
         candidate=recorded,
-        # A report a capture handed off holds the head to the commit it was
-        # captured over, beside whatever was recorded -- on a captured run's
-        # own disposition, its recovery, the restart shortcut behind either,
-        # and a recovery of a recorded candidate alike -- so a head off it,
-        # or a record naming another commit, parks before the push the
-        # binding would refuse.
-        captured=captured_source(state),
+        report_source=captured_source(state),
     ))
 
 

@@ -1,25 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""A pair this issue froze for a published pull request and never counted.
+"""Reconcile unfinished publication on an existing pull request before dispatch.
 
-The freeze is durable and the count that follows it is not, so a tick that dies
-between them leaves a record naming both commits with no number on it -- and
-nothing on the stage it was entered on would go back for that by itself. The
-handler there spawns a reviewer, resumes a developer, or reads a pull request
-still standing where the gate froze it, while the record goes on freezing the
-branch out of the base refresh and describing a reading nobody took.
+The gate can resume an interrupted measurement, publish a fixing revision
+returned by decomposition, or retry an approved push. Fixing handles its
+own missing report. A stranded reading, unusable checkout or damaged record
+holds the stage until the operator restores the evidence.
 
-So the reading is taken HERE, ahead of every handler, and the three answers are
-the gate's own: measured small retires the record and leaves the commit owed a
-push, measured past the ceiling routes the issue to the adjudication, and a
-refusal parks. Two states have no reading to take at all, and both stop the
-tick rather than letting the stage carry on over unmeasured, unpushed work: a
-checkout that is not on this host, and a record entered on a stage the issue
-has since left.
-
-Ahead of all of it, this is also where the record a settled transfer never got
-to report is made: every settled rewrite's crash comes back through this seam,
-and no other seam is guaranteed to.
+This dispatch seam also reports a settled transfer whose tick stopped after
+recording its receipt.
 """
 from __future__ import annotations
 
@@ -58,32 +47,9 @@ _STRANDED_READING = "the frozen pair was entered on a stage this issue left"
 
 
 _STRANDED_READING_PARK = (
-    "{mentions} this issue froze `{candidate}` for a size reading on "
-    "`{frozen}` and never finished it, and the issue is on `{label}` now. The "
-    "reading may not be re-entered from there -- it would be measured against "
-    "a publication it was never taken on -- and that stage may not run over "
-    "it either, since the candidate is unmeasured and unpushed. Nothing was "
-    "pushed and nothing was discarded. Put the label back, or repair the "
-    "pinned comment, and the same pair is measured again."
-)
-
-
-# What a reconciliation whose own push did not land is reported as.
-_UNPUBLISHED_RECONCILIATION = (
-    "the candidate this reading allowed could not be pushed onto pull "
-    "request #{number}"
-)
-
-
-_UNPUBLISHED_PARK = (
-    "{mentions} this issue froze `{candidate}` for a size reading it never "
-    "finished, and the reading taken now says it may join pull request "
-    "#{number} -- but the push did not land, so the pull request has not "
-    "received it and no stage has been run over it. A push refused here is "
-    "usually the lease doing its job, which means something landed on that "
-    "pull request while the reading was outstanding. Reconcile the branch "
-    "with what landed and the same commit is published from there, without "
-    "re-running any agent."
+    "{mentions} the publication of `{candidate}` belongs to `{frozen}`. "
+    "Restore that label to finish publishing the frozen candidate on its recorded pull request. "
+    "The issue is currently on `{label}`."
 )
 
 
@@ -104,102 +70,32 @@ def _reconciles_published_work(
     label: WorkflowLabel | None,
     state: PinnedState,
 ) -> bool:
-    """Answer a pair this issue froze and never counted, before anything else.
+    """Finish the recorded stage's publication before running its handler.
 
-    The freeze is durable and the count is not, so a tick that dies between
-    them leaves a generation naming both commits with no number on it. Nothing
-    on the stage it was entered on would go back for that on its own: the
-    handler spawns a reviewer, resumes a developer, or reads a pull request
-    that is still standing on the head the gate froze -- while the record goes
-    on freezing this branch out of the base refresh and describing a reading
-    nobody took. So the reading is taken HERE, ahead of the handler, and the
-    same answers apply: measured at or under the ceiling the candidate is
-    published -- named against the commit that was measured and pinned to the
-    head the pair froze -- measured past it the issue is routed to the
-    adjudication, and a refusal parks. So does a push that was allowed and did
-    not land, since a settled reading whose effect never happened is the one
-    thing the stage may not run behind.
+    A frozen pair with no count resumes measurement. A fixing revision returned
+    within the ceiling already has a count and reuses it on its recorded PR.
+    After approval the durable commit and lease survive retirement of the pair.
+    Both paths check the checkout and publication before sending the commit.
 
-    Scoped by the record rather than by the label the issue happens to wear.
-    Only a generation carrying a whole publication group is one of these, and
-    only one recorded against the stage this issue is ON may be re-entered
-    here -- a record entered on `fixing` and read while the issue sits
-    somewhere else would be measured under a publication it was never taken
-    on. That one is refused rather than waved past: the reading is still
-    unresolved, the commit it named is still unpushed, and whichever stage the
-    label now names would run over both.
+    A landed push or a fix awaiting its report lets the stage run. Terminal
+    issues, foreign checkouts and unreadable claims go through their existing
+    guards before recovery acts. A settled split leaves its PR coordinates for
+    the umbrella and can release a measurement park left over from adjudication.
 
-    And only a generation that still OWES a count. A split that settled keeps
-    the group for the releases and the branch delete its umbrella has left to
-    do, and drops the measurement because a record answering "oversized"
-    would pin `workflow:decomposing` -- which is the group with no number the
-    reading above looks for, on an issue whose label has moved to
-    `workflow:umbrella` by design. Read as a pair somebody froze, the finished
-    adjudication is refused as one read off its own stage and the umbrella
-    never releases another child; a park this owner already left on such a
-    record is retired here rather than carried, since nothing about it is a
-    human's to answer.
-
-    True is a tick this owner finished. False is every other issue on every
-    other tick, and also the small candidate this call just published: the
-    record is gone, the pull request carries the commit, the debt it earned is
-    paid, and the handler below carries on with an issue whose size question
-    is answered and whose branch is where that answer says it may be.
-
-    A record that CLAIMS one of these and cannot produce it is refused ahead
-    of both, and that order is the point: every field here is read
-    fail-closed, so a publication group missing a member parses as no group
-    and an approval missing its lease parses as no approval -- and read that
-    way, both of the questions below answer "nothing owed" and the stage runs
-    over a claim nothing can check.
-
-    A checkout that is not on disk stops the tick too. There is nothing to
-    measure without one, and the stage below would carry on regardless -- the
-    fixing bounce would relabel to `validating` and hand the reviewer a head
-    the pull request never received, on a candidate nobody has read the size
-    of. The recorded pair keeps the branch and the record exactly as they are
-    until a host that has the checkout comes back, which is what the recorded
-    pair is for.
-
-    Work that is already OVER is handed back ahead of every road below,
-    because all of them publish: the reading ends in a push, and the debt road
-    exists to make one. The terminal that drains such an issue runs inside the
-    stage handler, which is BEHIND this owner -- so without the guard the crash
-    window this whole owner exists for becomes the way work reaches a pull
-    request nobody can merge. `late_terminal` owns both halves of that
-    question and the failure direction each is read in; what is HERE is only
-    where it is asked, which is behind the three record questions: its
-    pull-request half is a request, and the only ticks its answer can change
-    are the ones that have something left to reconcile. Behind it, a record
-    naming no branch live work may use, or a checkout at the issue's path not
-    proven the issue's own, holds the tick with nothing parked, posted,
-    measured, or pushed (`late_terminal._answered_ahead`): every road below
-    acts on that branch and that checkout.
-
-    The record a settled TRANSFER never got to report is made here too, ahead
-    of every answer above -- a different debt with a different owner, supplied
-    the one tick guaranteed to come. Every rewrite this workflow settles, the
-    squash an approval earns, the replay a resolved conflict publishes, and the
-    base refresh's own rebase, receipts its push in one write and reports the
-    move behind it, so a process lost between the two leaves a verdict that
-    moved and nothing on either sink saying so. The report drops the proof it
-    was made from durably, so a later poll has nothing left to say. It stops
-    nothing: the move is durable and the receipt already names the commit, so
-    everything behind it runs exactly as it would have. A proof nothing can
-    report from is the damage question's rather than the report's, and parks
-    with the rest of it.
+    A settled transfer can also owe a telemetry record even after its push has
+    landed. Reporting it here covers a crash before any stage was dispatched.
     """
     gate = _records._gate(
         gh, spec, issue, state,
         _worktree_paths._worktree_path(spec, issue.number),
     )
-    _transfer_telemetry._reports_a_settled_transfer(gate)
     recorded = _late_state.read_late_generation(state)
-    damage = _claims._unreadable_record(label, state)
     owed = _debt._owes_a_published_push(label, state)
-    if not damage and not owed and not _claims._awaits_its_count(
-        recorded,
-    ):
+    if owed or recorded.publication.source_stage == WorkflowLabel.FIXING:
+        state.guard_writes = True
+    _transfer_telemetry._reports_a_settled_transfer(gate)
+    damage = _claims._unreadable_record(label, state)
+    if not damage and not owed and not _claims._awaits_publication(recorded, label):
         if _late_park_retirement._retire_settled_park(state, recorded):
             log.info(
                 "issue=#%d carried a measurement park over a split that has "
@@ -238,8 +134,7 @@ def _answers_the_frozen_pair(
     if not gate.worktree.exists():
         return _absent_checkout(gate, recorded)
     log.info(
-        "issue=#%d records a frozen pair for pull request #%d with no count "
-        "on it; measuring it before the stage runs",
+        "issue=#%d settling a frozen candidate for pull request #%d before the stage runs",
         gate.issue.number, recorded.publication.published_pr_number,
     )
     return _settles_the_frozen_pair(gate, recorded)
@@ -259,13 +154,11 @@ def _settles_the_frozen_pair(
     hands an unpushed head to the docs pass -- which reads it as recovered
     work and skips the pass it was relabelled for.
 
-    So the effects come first and the stage runs behind them. Held is the tick
-    this owner finished. Landed leaves the pull request carrying the commit,
-    the debt paid, and the receipt written, so the handler runs over the same
-    world the tick that froze the pair would have handed it. A push that was
-    allowed and did not land is neither, and it stops the tick: the reading is
-    settled but its effect is not, and the stage would run over a publication
-    the branch never reached.
+    False lets the handler run after the push has landed and its receipt
+    is written. It also lets the fixing handler obtain a missing developer
+    report. That hold occurs before measurement, so the pair stays frozen
+    and the commit stays local. Other gate holds and failed pushes return
+    True and stop dispatch.
 
     What the hold owed is read BEFORE the call, because the retirement an
     allowed candidate earns drops the record those fields were written beside
@@ -303,7 +196,10 @@ def _settles_the_frozen_pair(
             # reading somebody asked for.
             reconciling=True, answering=True, spends=owed,
         ),
+        check_fix_report=recorded.publication.source_stage == WorkflowLabel.FIXING,
     )
+    if published.needs_report:
+        return False
     if published.held:
         # No handler runs behind this, so the write the park's own caller
         # would have made is this owner's: a park posts its notice and leaves
@@ -312,34 +208,9 @@ def _settles_the_frozen_pair(
         gate.gh.write_pinned_state(gate.issue, gate.state)
         return True
     if not published.landed:
-        return _unpublished_reconciliation(gate, recorded)
+        _debt._park_failed_push(gate, recorded)
+        return True
     return False
-
-
-def _unpublished_reconciliation(
-    gate: _Gate, recorded: _late_models.LateGeneration,
-) -> bool:
-    """Stop a tick whose reading was settled and whose push was not.
-
-    The measurement is durable and the record it settled is gone, so nothing
-    goes back for this on its own: what is left on the pinned comment is the
-    approval naming the commit, and the retry publishes it from there. What
-    may not happen meanwhile is the stage, which would work from a pull
-    request the candidate never joined.
-    """
-    _late_park_notices._parked(
-        gate, _records._reportable(gate, recorded),
-        _UNPUBLISHED_RECONCILIATION.format(
-            number=recorded.publication.published_pr_number,
-        ),
-        _UNPUBLISHED_PARK.format(
-            mentions=config.HITL_MENTIONS,
-            candidate=recorded.candidate_sha,
-            number=recorded.publication.published_pr_number,
-        ),
-    )
-    gate.gh.write_pinned_state(gate.issue, gate.state)
-    return True
 
 
 def _holds_absent_checkout(
@@ -359,7 +230,7 @@ def _holds_absent_checkout(
     of, so the tick stops here instead.
     """
     recorded = _late_state.read_late_generation(state)
-    if not _claims._awaits_its_count(recorded):
+    if not _claims._awaits_publication(recorded, gh.workflow_label(issue)):
         return False
     return _absent_checkout(
         _records._gate(
@@ -397,8 +268,7 @@ def _stranded_reading(
         )
         return True
     log.error(
-        "issue=#%d records an unmeasured candidate entered on %s and is on "
-        "%s now; refusing to run that stage over a reading nothing settled",
+        "issue=#%d records an unpublished candidate from %s and is on %s now",
         gate.issue.number, recorded.publication.source_stage, label,
     )
     _late_park_notices._parked(

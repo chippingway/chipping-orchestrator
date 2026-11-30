@@ -200,6 +200,8 @@ def stage_delivered_report(
         **_fields.routing_fields(delivered),
         **carried,
     }
+    if delivered.source_sha:
+        recorded["source_sha"] = delivered.source_sha
     read = _reading.delivered_or_refusal(recorded)
     if read != delivered:
         return read if isinstance(read, _record_values.RecordRefusal) else _INVALID
@@ -282,7 +284,9 @@ def binds_delivered_report(
     """
     if read_delivered_report(state) != delivered:
         return UNBINDABLE_RECORD
-    if subject.requirements_revision != delivered.requirements_revision:
+    if subject.requirements_revision != delivered.requirements_revision or (
+        delivered.source_sha and delivered.source_sha != subject.source_sha
+    ):
         return UNBINDABLE_RECORD
     bound = _pinned_state.PinnedState(state_data=dict(state.state_data))
     clear_delivered_report(bound)

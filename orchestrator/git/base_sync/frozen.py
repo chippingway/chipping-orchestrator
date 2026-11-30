@@ -99,6 +99,7 @@ _LATE_READING_KEYS: tuple[str, ...] = (
     "late_source_stage",
     "late_published_pr_number",
     "late_published_sha",
+    "late_fix_report_required",
 )
 
 
@@ -111,6 +112,7 @@ _LATE_APPROVAL_LEASE = "late_approved_lease"
 
 _LATE_APPROVAL_KEYS: tuple[str, ...] = (
     "late_approved_sha",
+    "late_approved_fix_report",
     _LATE_APPROVAL_LEASE,
 )
 

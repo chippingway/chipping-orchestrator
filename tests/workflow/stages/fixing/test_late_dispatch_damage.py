@@ -145,9 +145,9 @@ class DamagedPublicationDispatchTest(unittest.TestCase, _FrozenPairMixin):
         github.seed_state(ISSUE, **pinned)
         return github
 
-    def _routed(self, github):
+    def _routed(self, github, *, handled=None):
         """Route the tick the dispatcher takes over this issue."""
-        return self._route(github, github.get_issue(ISSUE))
+        return self._route(github, github.get_issue(ISSUE), handled=handled)
 
     def _assert_refused(self, github, dispatched, mocks) -> None:
         """Nothing run, nothing pushed, and a human asked for."""
@@ -180,6 +180,8 @@ class DamagedEvidenceDispatchTest(unittest.TestCase, _FrozenPairMixin):
             {KEY_BASE_SHA: NOT_A_COMMIT},
             {KEY_ADDITIONS: NOT_A_COUNT},
             {KEY_POST_PUBLICATION: NOT_A_FLAG},
+            {"late_fix_report_required": NOT_A_FLAG},
+            {"late_fix_report_required": True, KEY_SOURCE_STAGE: str(fixing.VALIDATING)},
             {KEY_THRESHOLD: NOT_A_COUNT},
             {KEY_PHASE: NOT_A_PHASE},
         ):
@@ -300,14 +302,12 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
 
         self._assert_refused(github, dispatched, mocks)
 
-    def test_a_malformed_lease_stops(self) -> None:
-        # Read fail-closed, a hand-edited lease is no lease -- which is
-        # exactly the reading that would otherwise let the stage run.
-        github = self._owing(lease=NOT_A_COMMIT)
-
-        dispatched, mocks = self._routed(github)
-
-        self._assert_refused(github, dispatched, mocks)
+    def test_malformed_approval_fields_stop(self) -> None:
+        for invalid in ({"lease": NOT_A_COMMIT}, {"late_approved_fix_report": NOT_A_COMMIT}):
+            with self.subTest(invalid=invalid):
+                github = self._owing(**invalid)
+                dispatched, mocks = self._routed(github)
+                self._assert_refused(github, dispatched, mocks)
 
     def test_a_whole_debt_is_paid_rather_than_parked(self) -> None:
         # What says the refusals above are about the damage rather than about
@@ -331,16 +331,22 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
         # publication the stage below is there to finish.
         github = self._owing(lease=None, label=IMPLEMENTING)
 
-        dispatched, _mocks = self._route(
-            github, github.get_issue(ISSUE), handled=IMPLEMENTING,
-        )
+        dispatched, _mocks = self._routed(github, handled=IMPLEMENTING)
 
         dispatched.assert_called_once()
         pinned = github.pinned_data(ISSUE)
         self.assertNotIn(AWAITING_HUMAN, pinned)
         self.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
 
-    def _owing(self, *, approved=_WHOLE, lease=_WHOLE, label=fixing.FIXING):
+    def test_relabeled_fix_requires_a_lease(self) -> None:
+        for required, lease in ((False, None), (True, NOT_A_COMMIT)):
+            with self.subTest(required=required, lease=lease):
+                github = self._owing(
+                    label=IMPLEMENTING, lease=lease, late_approved_basis="reading", late_approved_fix_report=required,
+                )
+                self._assert_refused(github, *self._routed(github, handled=IMPLEMENTING))
+
+    def _owing(self, *, approved=_WHOLE, lease=_WHOLE, label=fixing.FIXING, **fields):
         """An approval left standing after the write that granted it.
 
         Both halves default to the pair a whole debt carries; a case names the
@@ -359,7 +365,7 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
         pinned[KEY_APPROVED_LEASE] = (
             fixing.PR_HEAD_SHA if lease is _WHOLE else lease
         )
-        github.seed_state(ISSUE, **pinned)
+        github.seed_state(ISSUE, **pinned, **fields)
         return github
 
     _routed = DamagedPublicationDispatchTest._routed

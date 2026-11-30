@@ -119,8 +119,8 @@ def _validating_round_whose_push_missed(case):
     """A validating-route round that reported and could not publish.
 
     The route matters: its transient parks are the ones the silent
-    recovery answers with nobody commenting, so it is the route on which a
-    later round's timeout is retried -- and pushed -- without a reply.
+    recovery answers with nobody commenting. A later round's timeout can
+    bring the same unpublished branch back for a publication decision.
     """
     pr = case._open_pr()
     pr.issue_comments.append(
@@ -294,16 +294,8 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
     def test_a_timed_out_commit_is_no_subject_here(self) -> None:
         # The round that reported could not push, so its report is still owed
         # and describes the branch as THAT run left it. A later round commits
-        # on top and then times out -- and the park a timeout earns has a
-        # recovery that PUSHES what the run left, on the route where that
-        # recovery runs without a human.
-        #
-        # So the work is recorded as undescribed the moment it appears: a
-        # timeout is a way to commit like any other, and the head is read for
-        # exactly this reason. Left unread, the commit reaches the pull request
-        # and the road that publishes reads only the debt -- which the earlier
-        # report still satisfies -- so a reviewer is handed a head under a
-        # report written before the code existed.
+        # on top and times out. The new commit needs a fresh report, and its
+        # timeout park can reach the shared push again on a quiet poll.
         scenario = _validating_round_whose_push_missed(self)
         _lands_a_later_reply(scenario, on_the_pull_request=True)
 

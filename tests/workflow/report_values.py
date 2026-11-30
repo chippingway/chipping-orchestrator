@@ -28,7 +28,7 @@ def _reported(message: str = "implemented") -> str:
     return f"{message}\n\n{_FINISHED_REPORT}"
 
 
-def _recovered_report(issue) -> dict:
+def _recovered_report(issue, *, route: str = "workflow:implementing", source_sha: str = "") -> dict:
     """The pinned record a run that committed, and died, left behind.
 
     What every tick whose worktree ALREADY carries commits is seeded with,
@@ -49,7 +49,8 @@ def _recovered_report(issue) -> dict:
             "revision": 1,
             "requirements": _content_hash._compute_user_content_hash(issue, ()),
             "mode": "publish",
-            "route": "workflow:implementing",
+            "route": route,
+            **({"source_sha": source_sha} if source_sha else {}),
             "watermarks": [],
             "spends": [],
             "report": "the run that made this commit reported it.",

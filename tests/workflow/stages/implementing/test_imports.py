@@ -71,6 +71,7 @@ _OWNERS = (
     "late_consent",
     "late_debt",
     "late_evidence",
+    "late_fix_report",
     "late_freeze",
     "late_gate",
     "late_overflow",
