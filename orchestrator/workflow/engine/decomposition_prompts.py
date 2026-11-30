@@ -234,8 +234,8 @@ def _build_single_decision_comment(manifest: dict) -> str:
     decomposer already gathered while sizing the issue -- the affected
     files and any implementation notes -- so the develop agent that picks
     the issue up in `implementing` starts from that groundwork instead of
-    re-deriving it. The implementer reads the issue thread via
-    `_recent_comments_text` at spawn, so anything included here reaches it.
+    re-deriving it. The implementer's initial prompt includes the retained
+    comment in its issue-thread excerpt.
     A comment (not a body edit) is deliberate: rewriting the issue body
     would shift the user-content hash and trip `_detect_user_content_change`
     into re-decomposing the issue on the next tick.

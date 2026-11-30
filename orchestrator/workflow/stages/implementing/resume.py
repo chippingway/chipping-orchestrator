@@ -99,7 +99,9 @@ def _resume_dev_with_text(
     the pinned comment would not take (`quota_retirement`), an accounting
     left unresolved (`AgentResult.unaccounted`), or a capture of the return on
     the road `request.completion` froze that did not settle, each of which
-    leaves the state withheld and the tick held exactly as a pause does. `pause_guard` is
+    leaves the state withheld and the tick held exactly as a pause does. A
+    replacement whose session drop cannot be confirmed or whose requirements
+    cannot be read also holds the tick before its next charge. `pause_guard` is
     opt-in (default False): every
     developer-resume caller -- implementing, validating, documenting, in_review,
     fixing, and resolving_conflict -- passes it True and honors the flag. The
@@ -167,7 +169,8 @@ def _resume_developer_on_human_reply(
         batch.state,
         batch.followup,
         pause_guard=True,
-        thread_text=batch.thread_text,
+        delivery=batch.delivery,
+        regrounding=batch.regrounding,
         completion=completion,
     ))
     if _resume_batch._counts_as_delivered(resumed[1], resumed[2]):

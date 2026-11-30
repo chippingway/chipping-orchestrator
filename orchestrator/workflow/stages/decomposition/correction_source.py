@@ -50,8 +50,8 @@ from orchestrator.config import environment as _environment, models as _config_m
 from orchestrator.git.worktrees import decomposition as _worktree_decomposition
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    content_hash as _content_hash,
     decomposition_prompts as _prompts,
-    drift as _engine_drift,
     run_requests as _run_requests,
 )
 from orchestrator.workflow.stages.decomposition import (
@@ -85,7 +85,7 @@ def earned(issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> _r
     if saved is None:
         log.info("issue=#%d its rejected manifest saved no conversation to correct; parking it", issue.number)
         return None
-    return _records.CorrectionSource(run.invocation, state.get(_engine_drift._USER_CONTENT_HASH), *saved, diagnostic)
+    return _records.CorrectionSource(run.invocation, state.get(_content_hash.USER_CONTENT_HASH), *saved, diagnostic)
 
 
 def resumable(command: str) -> tuple[str, tuple[str, ...]] | None:

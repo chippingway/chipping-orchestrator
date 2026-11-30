@@ -354,7 +354,7 @@ def _must_keep_park(ctx: _models._FixingContext, feedback: _models._FixingFeedba
         return True
     if feedback.all_items:
         return not fix_timeout.inspect_parked_fix(
-            ctx.gh, ctx.spec, ctx.issue, ctx.state, feedback.read,
+            ctx.gh, ctx.spec, ctx.issue, ctx.state, feedback.requirements.comments,
         )
     if park_reason == "agent_silent" and not fix_timeout.debt_recorded(ctx.state):
         fix_timeout.inspect_parked_fix(ctx.gh, ctx.spec, ctx.issue, ctx.state)

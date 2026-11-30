@@ -125,13 +125,13 @@ def _spawn_implementer(
         worktree=checkout.worktree,
         backend=session.backend,
         stage=_state._IMPLEMENTING_STAGE,
-        prompt=_prompts._build_implement_prompt(
+        prompt=delivered.prompt(_prompts._build_implement_prompt(
             spec,
-            issue,
+            delivered.issue_text,
             delivered.rendered_text,
             config.default_repo_specs(),
             split_rationale=_decomposition_prompts._handed_split_rationale(state),
-        ),
+        )),
         agent_spec=session.spec,
         extra_args=session.extra_args,
         review_round=state.get("review_round", 0),

@@ -70,8 +70,6 @@ from __future__ import annotations
 
 import logging
 
-from github.Issue import Issue
-
 from orchestrator import config
 from orchestrator.agents import models as _agent_models, provider_failures as _provider_failures
 from orchestrator.git.worktrees import paths as _worktree_paths
@@ -80,10 +78,12 @@ from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
     prompt_context as _prompt_context,
+    prompt_delivery as _delivery,
     prompt_notes as _prompt_notes,
     thread_delivery as _thread_delivery,
     usage as _usage,
 )
+from orchestrator.workflow.engine.prompt_inputs import IssueText
 from orchestrator.workflow.stages.decomposition import (
     late_owner as _late_owner,
     late_park_state as _late_park_state,
@@ -224,7 +224,7 @@ def _resumed(
     A session that cannot be resumed -- none pinned, one retired, or one a
     poisoned transcript replaces -- is spawned fresh and re-grounded with the
     conversation, which is rendered off the very batch this reading was cut
-    from (`thread_text`) rather than read again at the spawn. A reply landing
+    from. A reply landing
     in between, behind the notice above among them, reaches no agent the
     requirements the run is captured over (`late_revision_road`) do not
     describe: it is left for the next tick to read as fresh guidance.
@@ -232,17 +232,7 @@ def _resumed(
     latched = _latched_close(context)
     if latched is not None:
         return latched
-    worktree, agent_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        context.gh,
-        context.spec,
-        context.issue,
-        context.state,
-        _revision_prompt(context.issue, signal.guidance),
-        stage=_DECOMPOSING_STAGE,
-        pause_guard=True,
-        thread_text=_prompt_context._thread_text(signal.read),
-        completion=_late_revision_road.road(context, signal),
-    ))
+    worktree, agent_result, paused = _dev_resume._resume_dev_with_text(_revision_request(context, signal))
     if paused or _guards._ignore_if_interrupted(context.issue, agent_result):
         return _LateContentSettlement(
             disposition=_LateDisposition.DEFERRED,
@@ -359,7 +349,25 @@ def _retry_revision(
     )
 
 
-def _revision_prompt(issue: Issue, guidance: tuple) -> str:
+def _revision_request(context: _LateContext, signal: _LateContentSignal) -> _dev_resume_request._DevResumeRequest:
+    issue_text = IssueText(context.issue.number, *signal.text)
+    return _dev_resume_request._DevResumeRequest(
+        context.gh,
+        context.spec,
+        context.issue,
+        context.state,
+        _revision_prompt(issue_text, signal.guidance),
+        stage=_DECOMPOSING_STAGE,
+        pause_guard=True,
+        delivery=_delivery.IssuePromptDelivery(
+            entries=(), issue_text=issue_text, requirements_revision=signal.requirements_hash,
+            rendered_text=_prompt_context._thread_text(signal.read),
+        ),
+        completion=_late_revision_road.road(context, signal),
+    )
+
+
+def _revision_prompt(issue: IssueText, guidance: tuple) -> str:
     """The followup one developer revision is resumed with.
 
     The title and body are quoted beside the guidance because a resume is

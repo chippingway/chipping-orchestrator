@@ -822,6 +822,14 @@ approval and settles no transaction. A developer report, captured or not, names 
 handed -- a `/orchestrator continue` retry, which hands none, the baseline the issue records -- never an edit the run
 did not see.
 
+An ordinary parked conflict can receive a reply while local commits defer a requirements edit. Its existing
+session keeps the pinned revision. A fresh session receives the frozen issue and its revision.
+Each developer attempt carries the fingerprint of the requirements its conversation received. An issue-backed
+prompt renders and hashes the same frozen title, body, and comment values. A replacement session gets the
+fingerprint of its own re-grounding prompt. Existing and replacement fixing sessions reserve their history excerpt
+for earlier issue guidance and receive fresh feedback in full. A conflict retry excludes the comments it already
+consumed as commands from both its prompt and its fingerprint. An edit to one of them remains detectable as drift.
+
 The final-documentation exception records a docs pass apart from the approval it followed: the approved review
 subject, the settled report and its source commit, and the evidence the approval rests on stay as they were, and the
 head the pass completed on is verified on its own -- unchanged, by that evidence with its own provenance; changed, by
@@ -852,6 +860,11 @@ and a docs commit the configured run does not pass on is offered to nobody.
 [final-head runs](../tests/workflow/stages/documenting/test_final_verification.py),
 [final-docs completion](../tests/workflow/stages/validating/test_changed_docs_journey.py),
 [captured retry requirements](../tests/workflow/stages/implementing/test_captured_retry_edit.py),
+[prompt text and revision across edits](../tests/workflow/stages/implementing/test_resume_regrounding.py),
+[edited conflict retry commands](../tests/workflow/stages/conflicts/test_reply_delivery.py),
+[replacement read failures](../tests/workflow/stages/implementing/test_stale_session.py),
+[frozen replies](../tests/workflow/stages/implementing/test_frozen_reply_batch.py),
+[fixing resume requirements](../tests/workflow/stages/fixing/test_captured_feedback.py),
 [artifact recovery](../tests/github/test_pull_request_verification.py).
 
 ## C-10: Pauses and parks
@@ -1112,7 +1125,9 @@ no correction and no replacement conversation, and a recorded attempt carrying s
 **Limits:** Only a trusted `/orchestrator add-agent-runs N` grants more runs to an issue parked at its lifetime limit;
 other budgets have their own rules. The count is never read below the `issue_agent_runs` usage meter, whose every
 counted exit was a launch charged first, so a count that is missing or unreadable refunds nothing that meter saw.
-Session rotation and retirement touch neither meter. Usage accounting charges, refunds, and parks nothing: an exit is
+Session rotation and retirement touch neither meter. A handed change request that loses its developer session
+records `agent_run_owed_replacement` beside the session drop. The failed resume and the fresh start each spend one run.
+Usage accounting charges, refunds, and parks nothing: an exit is
 accounted under the identity of the process it came from -- the charge that process was started under and a random
 nonce, never the request's fingerprint -- and a receipt, or the floor receipts retire under, covers that identity, so
 a settlement asked again never moves the meter past the charges it counts.
@@ -1132,6 +1147,7 @@ back. A launch that owes nothing beside its charge is reserved, and parked, exac
 
 **Checks:** [charging](../tests/workflow/engine/test_run_circuit.py),
 [meter floor](../tests/workflow/engine/test_run_ledger.py),
+[handed replacement starts](../tests/workflow/stages/validating/test_review_launch_hold.py),
 [accounting once](../tests/workflow/engine/test_invocation_identity.py),
 [correction launches](../tests/workflow/stages/decomposition/test_correction_launch.py),
 [correction retries](../tests/workflow/stages/decomposition/test_correction_launch_holds.py),

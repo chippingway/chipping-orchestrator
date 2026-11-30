@@ -44,18 +44,17 @@ was written for. The pull request is told it is ready once, and only behind
 that report, the reviewer's own run of the head it describes, and the docs
 pass; quiet ticks after it do nothing at all.
 """
-
 from __future__ import annotations
 
-import unittest
 from dataclasses import replace
 from types import MappingProxyType
+from unittest import TestCase, mock
 
 from orchestrator import config
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.workflow.engine import report_delivery as _report_delivery
-from orchestrator.workflow.stages.validating import review_report as _review_report
+from orchestrator.workflow.stages.validating import report_refresh, review_report as _review_report
 from tests.workflow import (
     agent_failure_values as _agent_failures,
     drift_reports as _drift_world,
@@ -379,7 +378,7 @@ SECOND_ADVANCES = (
 )
 
 
-class ReportRefreshTest(unittest.TestCase, _support._RefreshedReports):
+class ReportRefreshTest(TestCase, _support._RefreshedReports):
     """A claim owed a fresh report asks the developer for it, and that report pays the claim."""
 
     def test_a_rebased_head_is_reported_then_reviewed(self) -> None:
@@ -443,7 +442,7 @@ class ReportRefreshTest(unittest.TestCase, _support._RefreshedReports):
         self.assertEqual(self.claim(), REWRITE.recorded())
 
 
-class RefreshFailureTest(unittest.TestCase, _support._RefreshedReports):
+class RefreshFailureTest(TestCase, _support._RefreshedReports):
     """A refresh that brings no fresh report parks once, and a reply's report pays the debt."""
 
     def test_a_reportless_run_parks_until_a_reply(self) -> None:
@@ -587,7 +586,7 @@ class RefreshFailureTest(unittest.TestCase, _support._RefreshedReports):
         )
 
 
-class RefreshWorldMovedTest(unittest.TestCase, _support._RefreshedReports):
+class RefreshWorldMovedTest(TestCase, _support._RefreshedReports):
     """A world that moves while the refresh is out records nothing, and its own road answers it."""
 
     def test_a_head_pushed_over_the_run_is_refused(self) -> None:
@@ -616,6 +615,19 @@ class RefreshWorldMovedTest(unittest.TestCase, _support._RefreshedReports):
         resumed = self.refreshed(_support.fresh(_drift_world.LATER_REPORT_TEXT))
         self.assertIn("edited the issue", _reviewed.prompt(resumed))
         self.assert_reviewed_fresh(self.reviewed(), _drift_world.LATER_REPORT_TEXT)
+
+    def test_edit_before_the_refresh_prompt(self) -> None:
+        self.rebased()
+        original = self.issue.body
+        self.checkout = report_refresh._frozen_checkout
+        with mock.patch.object(report_refresh, "_frozen_checkout", self._edit_after_checkout):
+            refreshed = self.refreshed(_support.fresh())
+        prompt = _reviewed.prompt(refreshed)
+        self.assertIn(original, prompt)
+        self.assertNotIn(_drift_world.LATER_BODY, prompt)
+        self.assertEqual(self.unrecorded(), _support.NOTHING)
+        resumed = self.refreshed(_support.fresh(_drift_world.LATER_REPORT_TEXT))
+        self.assertIn(_drift_world.LATER_BODY, _reviewed.prompt(resumed))
 
     def test_a_deferred_edit_holds_the_refresh(self) -> None:
         # The drift check stands down for a reviewer round a reply bought,
@@ -656,8 +668,13 @@ class RefreshWorldMovedTest(unittest.TestCase, _support._RefreshedReports):
                     self.refreshed(answer)
                 self.assert_reviewed_fresh(self.reviewed(), _drift_world.LATER_REPORT_TEXT)
 
+    def _edit_after_checkout(self, refresh):
+        checkout = self.checkout(refresh)
+        self.issue.body = _drift_world.LATER_BODY
+        return checkout
 
-class RefreshInterruptionTest(unittest.TestCase, _support._RefreshedReports):
+
+class RefreshInterruptionTest(TestCase, _support._RefreshedReports):
     """Every window the refresh's publication opens finishes with one run and one comment."""
 
     def test_an_interrupted_publication_finishes(self) -> None:
@@ -680,7 +697,7 @@ class RefreshInterruptionTest(unittest.TestCase, _support._RefreshedReports):
                 self.assertEqual(len(self.fresh_reports()), 1)
 
 
-class RewriteDebtHoldTest(unittest.TestCase, _support._RefreshedReports):
+class RewriteDebtHoldTest(TestCase, _support._RefreshedReports):
     """A claim that explains nothing about the head standing earns no refresh."""
 
     def test_a_head_the_debt_does_not_explain_parks(self) -> None:
@@ -714,7 +731,7 @@ class RewriteDebtHoldTest(unittest.TestCase, _support._RefreshedReports):
                 self.assert_reviewed_fresh(self.reviewed())
 
 
-class SquashedRefreshHoldTest(unittest.TestCase, _support._SquashedReports):
+class SquashedRefreshHoldTest(TestCase, _support._SquashedReports):
     """A squashed report the proof does not reach is refused as before, and one nobody could read runs nobody.
 
     A repointed branch is refused outright, the squash behind the rebase or not.
@@ -784,7 +801,7 @@ class SquashedRefreshHoldTest(unittest.TestCase, _support._SquashedReports):
                 self.assert_reviewed_fresh(self.reviewed())
 
 
-class SquashedRebaseJourneyTest(_journey._SquashRebaseJourney, unittest.TestCase):
+class SquashedRebaseJourneyTest(_journey._SquashRebaseJourney, TestCase):
     """An approved report squashed and put in review is reported afresh, once, for each head a base rebase leaves.
 
     And pinged as ready only once that report is reviewed over evidence of

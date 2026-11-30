@@ -29,8 +29,9 @@ import logging
 from collections.abc import Callable
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import report_record_values as _record_values, run_ledger_values as _run_ledger_values
+from orchestrator.workflow.engine import report_record_values as _record_values, run_ledger as _run_ledger
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
+from orchestrator.workflow.stages.implementing.state import _DEV_SESSION_ID
 from orchestrator.workflow.stages.validating import (
     models as _models,
     review_claims as _claims,
@@ -134,15 +135,14 @@ class _LaunchHold:
         identity STARTED with no owed count, or one whose record no reader
         takes, included -- save where the state in hand already records this
         launch's own start: the circuit merges every charge it takes back onto
-        that state, so a continuation of the launch, a poisoned session's fresh
-        retry or a recovery prompt, is its own. A reading that stands is laid
-        over the launch's state, and is what the next one is measured against.
+        that state, so a recovery prompt recognizes its own start. A lost
+        session's replacement requires a fresh start. A reading that stands is laid over the launch's state
+        and is what the next one is measured against.
         """
         handed = self._handed
-        own = _run_ledger_values._owed_started(self._context.state) == handed.handed
         anchor = _record_values.as_recorded_number(reading.get(_verdicts._FEEDBACK_ANCHOR))
         stands = reading.comment_id == self._context.state.comment_id
-        stands = stands and (own or self._rules_out_a_start(reading))
+        stands = stands and self._allows_start(reading)
         stands = stands and handed.anchor is not None and anchor == handed.anchor
         stands = stands and _verdicts.read_returned_verdict(reading) == handed
         if stands and handed.evidence is not None:
@@ -159,3 +159,13 @@ class _LaunchHold:
             self._context.issue.number,
         )
         return False
+
+    def _allows_start(self, reading: PinnedState) -> bool:
+        """A replacement needs an empty session pin both when planned and when charged or started."""
+        at = self._handed.handed
+        planned = self._context.state
+        if _run_ledger.replacement_owed(reading, at) and (
+            planned.get(_DEV_SESSION_ID) is not None or reading.get(_DEV_SESSION_ID) is not None
+        ):
+            return False
+        return _run_ledger.owed_start_stands(planned, at) or self._rules_out_a_start(reading)

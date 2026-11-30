@@ -61,6 +61,7 @@ _OWNERS = (
     "drift_models",
     "drift_preflight",
     "execution",
+    "fresh_retry",
     "handoff",
     _HANDLER_OWNER,
     "late_accepted",

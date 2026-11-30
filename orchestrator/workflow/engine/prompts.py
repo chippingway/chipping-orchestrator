@@ -13,8 +13,6 @@ recorded rationale in a section of their own, which `decomposition_prompts`
 renders; a caller handing none leaves both prompts as they read without it."""
 from __future__ import annotations
 
-from github.Issue import Issue
-
 from orchestrator.config import models as _config_models
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
@@ -23,13 +21,14 @@ from orchestrator.workflow.engine import (
     prompt_notes as _prompt_notes,
     report_outcome_models as _report_models,
 )
+from orchestrator.workflow.engine.prompt_inputs import IssueText
 
 _MAX_FILES_SHOWN = 20
 
 
 def _build_implement_prompt(
     spec: _config_models.RepoSpec,
-    issue: Issue,
+    issue: IssueText,
     comments_text: str,
     specs: list[_config_models.RepoSpec],
     split_rationale: str | None = None,
@@ -64,7 +63,7 @@ def _build_implement_prompt(
 
 def _build_fresh_respawn_preamble(
     spec: _config_models.RepoSpec,
-    issue: Issue,
+    issue: IssueText,
     comments_text: str,
     specs: list[_config_models.RepoSpec],
     split_rationale: str | None = None,
@@ -110,7 +109,7 @@ def _build_fresh_respawn_preamble(
 
 def _build_documentation_prompt(
     spec: _config_models.RepoSpec,
-    issue: Issue,
+    issue: IssueText,
     comments_text: str,
     specs: list[_config_models.RepoSpec],
 ) -> str:
@@ -211,7 +210,7 @@ def _build_conflict_resolution_prompt(
 
 
 def _build_report_refresh_prompt(
-    issue: Issue, previous_head: str, rewritten_head: str, approved: str = "", *, documented: bool = False,
+    issue: IssueText, previous_head: str, rewritten_head: str, approved: str = "", *, documented: bool = False,
 ) -> str:
     """Ask the developer for a fresh report of a head this orchestrator rewrote, and nothing else.
 

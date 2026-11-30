@@ -34,6 +34,19 @@ def _read_ledger(state: PinnedState) -> _run_ledger_models.AgentRunLedger:
     )
 
 
+def replacement_owed(state: PinnedState, owed_at: int | None) -> bool:
+    """Whether this handoff is waiting for its fresh developer session."""
+    replacement = _run_ledger_values._counted(state.get(_run_ledger_values.AGENT_RUN_OWED_REPLACEMENT))
+    return owed_at is not None and replacement == owed_at
+
+
+def owed_start_stands(state: PinnedState, owed_at: int | None) -> bool:
+    """Whether the recorded start satisfies this handoff, including a replacement for a known session failure."""
+    if owed_at is None or _run_ledger_values._owed_started(state) != owed_at:
+        return False
+    return not replacement_owed(state, owed_at)
+
+
 def _reserve_run(state: PinnedState, fingerprint: str) -> _run_ledger_models.AgentRunLedger:
     """Charge one run to this issue and record the launch it was charged for.
 
@@ -68,6 +81,7 @@ def _start_reserved_run(state: PinnedState, owed_at: int | None = None) -> bool:
     state.set(_run_ledger_values.AGENT_RUN_RESERVATION, _run_ledger_models.RunPhase.STARTED)
     if owed_at is not None:
         state.set(_run_ledger_values.AGENT_RUN_OWED_STARTED, owed_at)
+        state.state_data.pop(_run_ledger_values.AGENT_RUN_OWED_REPLACEMENT, None)
     return True
 
 

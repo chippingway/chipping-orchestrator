@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.workflow import published_reports
 from tests.workflow.stages.fixing import fixing_test_support as support
 
 IssueScenario = support.IssueScenario
@@ -148,7 +149,7 @@ class FixingPostFeedbackRoutingTest(unittest.TestCase, _FixingFixtureMixin):
         self.assertEqual(gh.posted_comments, [])
         self.assertFalse(gh.pinned_data(ISSUE).get(AWAITING_HUMAN))
 
-    def test_delivered_thread_replies_are_not_refed(
+    def test_only_edited_prior_guidance_is_repeated(
         self,
     ) -> None:
         # `_handle_in_review` can route to `fixing` with
@@ -160,15 +161,13 @@ class FixingPostFeedbackRoutingTest(unittest.TestCase, _FixingFixtureMixin):
         # history as fresh feedback. That stretch is NOT a floor for the pull
         # request -- see `test_issue_only_consumption` for the PR comment
         # numbered below it that has to surface.
-        prompt = self._rescanned_with_floor(0)
-
-        # The triggering comment (id=TRIGGER_ID) IS quoted -- it is above
-        # the reply boundary, so no prompt has carried it yet.
-        self.assertIn(TRIGGER_BODY, prompt)
-        # The historical comment (id=500) is NOT quoted -- the first prompt
-        # quoted the thread from its beginning, which puts it inside the
-        # delivered stretch (0, 1000].
-        self.assertNotIn(HISTORICAL_BODY, prompt)
+        for edit in (None, "Keep the old command available as an alias."):
+            with self.subTest(edit=edit):
+                prompt = self._rescanned_with_floor(0, edit=edit)
+                self.assertIn(TRIGGER_BODY, prompt)
+                self.assertNotIn(HISTORICAL_BODY, prompt)
+                if edit is not None:
+                    self.assertIn(edit, prompt)
 
     def test_a_comment_the_first_prompt_cut_is_fed(self) -> None:
         # The same thread, whose first prompt's excerpt bound left the
@@ -219,7 +218,7 @@ class FixingPostFeedbackRoutingTest(unittest.TestCase, _FixingFixtureMixin):
         # treating the orchestrator's own comment as fresh feedback).
         self.assertIn((ISSUE, VALIDATING), gh.label_history)
 
-    def _rescanned_with_floor(self, floor: int) -> str:
+    def _rescanned_with_floor(self, floor: int, *, edit: str | None = None) -> str:
         """The prompt a fix round quotes over a thread delivered above `floor` through 1000."""
         long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
         pr = self._open_pr()
@@ -230,12 +229,6 @@ class FixingPostFeedbackRoutingTest(unittest.TestCase, _FixingFixtureMixin):
                     FakeComment(
                         id=HISTORICAL_COMMENT_ID,
                         body=HISTORICAL_BODY,
-                        user=FakeUser(ALICE),
-                        created_at=long_ago,
-                    ),
-                    FakeComment(
-                        id=TRIGGER_ID,
-                        body=TRIGGER_BODY,
                         user=FakeUser(ALICE),
                         created_at=long_ago,
                     ),
@@ -255,6 +248,12 @@ class FixingPostFeedbackRoutingTest(unittest.TestCase, _FixingFixtureMixin):
                 },
             )
         )
+        published_reports.publishes_the_report(scenario.github, scenario.issue)
+        if edit is not None:
+            scenario.issue.comments[0].edit(edit)
+        scenario.issue.comments.append(FakeComment(
+            id=TRIGGER_ID, body=TRIGGER_BODY, user=FakeUser(ALICE), created_at=long_ago,
+        ))
 
         with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
             mocks = self._run_fixing(

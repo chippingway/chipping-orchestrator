@@ -71,7 +71,6 @@ from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.workflow.engine import (
     comments as _comments,
-    content_hash as _content_hash,
     conversation_prompts as _conversation_prompts,
     guards as _guards,
     messages as _messages,
@@ -85,6 +84,7 @@ from orchestrator.workflow.stages.fixing import (
     models as _models,
     report_recovery as _report_recovery,
     reporting as _reporting,
+    requirements as _requirements,
     state as _state,
 )
 from orchestrator.workflow.stages.fixing.resume_road import road as _resume_road
@@ -207,22 +207,15 @@ def _run_fixing_resume(
         _naming._resolve_branch_name(ctx.state, ctx.spec, ctx.issue.number),
         _verification_probes._head_sha(wt),
     )
-    requirements = _content_hash._compute_user_content_hash(
-        ctx.issue, _comments._orchestrator_ids(ctx.state),
-        comments=delivered.read,
-    )
+    read = delivered.requirements
     wt, dev_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
         ctx.gh, ctx.spec, ctx.issue, ctx.state, followup, pause_guard=True,
-        # The same read, for the spawn a retired or missing session turns this
-        # resume into: that prompt quotes the thread, and left to take its own
-        # reading it takes one from after the fingerprint above -- handing the
-        # agent a comment no watermark here records and the next poll pays a
-        # second developer to answer.
-        thread_text=delivered.thread_text,
-        completion=_resume_road(ctx, delivered, checkout, requirements, owed),
+        resume_context=_requirements.resume_context(read, delivered.issue_thread_ids, ctx.state),
+        delivery=read.conversation(excluding=delivered.issue_thread_ids),
+        completion=_resume_road(ctx, delivered, checkout, read.requirements_revision, owed),
     ))
     ctx.state.set("last_agent_action_at", _usage._now_iso())
-    ctx.state.set("user_content_hash", requirements)
+    ctx.state.set("user_content_hash", read.requirements_revision)
     return _models._FixingResumeRun(
         worktree=wt,
         dev_result=dev_result,
@@ -230,7 +223,7 @@ def _run_fixing_resume(
         before_sha=checkout.before_sha,
         after_sha=_verification_probes._head_sha(wt),
         reported=_report_outcomes._finished_on_a_report(dev_result),
-        requirements_revision=requirements,
+        requirements_revision=read.requirements_revision,
     )
 
 
