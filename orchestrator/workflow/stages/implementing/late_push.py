@@ -109,7 +109,10 @@ def _publishes(
     which holds the fix before anything is measured where its report is still
     owed (`late_fix_report.needs_report`) and holds the checkout to the commit
     the outstanding report proves. A base rebase asks the same decision before
-    it changes the checkout (`engine/rewrite_fix_hold.py`).
+    it changes the checkout (`engine/rewrite_fix_hold.py`). On every route a
+    report VERIFIED on this pull request is decided before the gate measures
+    (`late_transport.report_refusal`): one that cannot settle is a hold the
+    size gate never routes and charges a round for.
 
     `entered` is what the caller already established and this owner may not
     re-read: a stage a same-tick relabel wrote, and the head the caller pinned
@@ -186,6 +189,9 @@ def _publishes(
         rewrite=entered.rewrite,
         permit_only=entered.permit_only,
     )
+    refused = late_transport.report_refusal(gate, branch, gate.candidate)
+    if refused is not None:
+        return _PushedCandidate(held=True, needs_report=refused is late_transport.PushOutcome.MISSING_REPORT)
     published = _publication_gate._holds_published_work(gate, _replace(entered, branch=branch))
     if published.held:
         return _PushedCandidate(held=True, refused=published.refused)

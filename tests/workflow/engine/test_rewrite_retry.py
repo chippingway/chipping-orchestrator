@@ -90,6 +90,14 @@ class HeldFixReplayTest(retry.RetryCase):
                 )
                 with patch.object(base_refresh, "_worktree_behind_base", return_value=lag):
                     self._assert_one_notice()
+        # HEAD reads as the reported replay, then behind the recovery's fetch
+        # as the anchor or a commit of nobody's. Classified, either is a
+        # rollback that resets the checkout under the work the report
+        # describes; the anchor is kept instead, with the same notice.
+        for fetched in (retry.ANCHOR, world.FOREIGN):
+            with self.subTest(fetched=fetched):
+                _fix_report_on(self, retry.REPLAY)
+                self._assert_one_notice(fetched=fetched)
 
     def test_an_unconfirmed_park_recovers_its_notice(self) -> None:
         _fix_report_on(self, retry.ANCHOR)
@@ -144,10 +152,10 @@ class HeldFixReplayTest(retry.RetryCase):
         self.gh.write_pinned_state(issue, state)
         push_questions._asks()
 
-    def _assert_one_notice(self) -> None:
+    def _assert_one_notice(self, **ticks) -> None:
         attempt = retry.attempt(self.gh)
 
-        self._ticks()
+        self._ticks(**ticks)
         self._assert_reply_pending()
 
         self.assertEqual(retry.attempt(self.gh), attempt)

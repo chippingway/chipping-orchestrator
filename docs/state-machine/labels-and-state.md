@@ -831,7 +831,10 @@ restored while the notice posts is kept, and the reply stays pending, since the 
 decision that would spend it. A HEAD that would not read is no evidence the replay was lost: read ahead of the recovery,
 or in the snapshot the recovery takes behind its fetch, it holds the tick with the matching report, its anchor and the
 checkout untouched -- nothing reset, abandoned, parked, or announced -- and so does a lag against base that would not
-resolve over a replay the report describes, whatever HEAD reads, since the abort behind it compares nothing.
+resolve over a replay the report describes, whatever HEAD reads, since the abort behind it compares nothing. A HEAD that
+snapshot reads off the replay the report describes -- back on the anchor, or anywhere else -- is not classified as a
+rollback either: the attempt and the checkout are kept, and the issue parks with the same repair notice, the reply left
+pending.
 
 `late_exempt_sha` and `implementing_published_sha` freeze the branch too, but on conditions rather than on their
 presence: neither is ended by a write — the exemption is never cleared at all and the publication record is

@@ -6,11 +6,12 @@ The base-rewrite coordinator (`base_rewrite`) asks `held_for_fix_report`
 before it hands an anchor to the recovery: the rebase is retried only where
 the report matches the replay in the checkout, and otherwise the attempt is
 kept, with one repair notice for the operator. The recovery itself
-(`rewrite_recovery`) asks `holds_an_unread_replay` of the snapshot it takes
+(`rewrite_recovery`) asks `holds_the_fetched_replay` of the snapshot it takes
 after its fetch, before classifying it, since that snapshot reads HEAD a
-second time and the reading can fail where the first did not. A checkout
-whose lag against base did not read is asked `holds_an_uncompared_replay`
-instead, since the road behind it aborts with no comparison at all.
+second time and the reading can fail, or find the checkout moved, where the
+first did not. A checkout whose lag against base did not read is asked
+`holds_an_uncompared_replay` instead, since the road behind it aborts with
+no comparison at all.
 """
 from __future__ import annotations
 
@@ -53,9 +54,8 @@ def held_for_fix_report(context: _AutoRebaseContext) -> bool:
         head = probes._head_sha(context.worktree)
         if head == replay:
             return False
-    decided_on = context.state.synced
-    if head != "" and _landing_moved.abandons_unproved(recovery) and context.state.synced == decided_on:
-        _park_for_held_fix(context)
+    if head != "":
+        _park_for_held_fix(recovery)
     return True
 
 
@@ -82,27 +82,31 @@ def holds_an_uncompared_replay(context: _AutoRebaseContext) -> bool:
     return held_for_fix_report(context)
 
 
-def holds_an_unread_replay(context: _AutoRebaseRecoveryContext, observed: _AutoRebaseRecoverySnapshot) -> bool:
-    """Whether a recovery snapshot that could not read HEAD keeps a held fix's replay for the next poll.
+def holds_the_fetched_replay(context: _AutoRebaseRecoveryContext, observed: _AutoRebaseRecoverySnapshot) -> bool:
+    """Whether the snapshot the recovery read behind its fetch keeps a held fix's replay.
 
     The snapshot is the second reading of HEAD, taken after the fetch, so it
-    can fail where the reading `held_for_fix_report` took did not. Classified,
-    an empty head reads as a replay nobody recorded and the recovery resets
-    the checkout onto its anchor; for a fix whose report describes the replay
-    that is the very work the report is about, so the tick holds before any
-    classification, with nothing reset, abandoned, parked or announced.
+    can disagree with the one `held_for_fix_report` took. Classified, an
+    empty head reads as a replay nobody recorded and a head off the replay as
+    a rollback, and either road resets the checkout onto its anchor; for a
+    fix whose report describes the replay that is the very work the report
+    is about. So the tick holds before any classification, with nothing
+    reset or abandoned. A head that did not read is announced to nobody and
+    read again by the next poll; one that moved off the replay is the
+    mismatch the coordinator parks for, with the anchor kept and its one
+    repair notice posted or recovered.
     """
-    if observed.local_head or context.label != WorkflowLabel.FIXING:
-        return False
-    if not late_approval_reading.report_required(context.state):
+    if context.label != WorkflowLabel.FIXING or not late_approval_reading.report_required(context.state):
         return False
     replay = context.pending_rewrite.sha
-    if not _describes_the_replay(context, replay):
+    if observed.local_head == replay or not _describes_the_replay(context, replay):
         return False
     log.info(
-        "issue=#%d holding the recovery of replay %.8s: the checkout's HEAD did not read, "
-        "and the fix report describes that replay", context.issue.number, replay,
+        "issue=#%d holding the recovery of replay %.8s: the checkout's HEAD read %r behind the fetch, "
+        "and the fix report describes that replay", context.issue.number, replay, observed.local_head,
     )
+    if observed.local_head:
+        _park_for_held_fix(context)
     return True
 
 
@@ -112,8 +116,17 @@ def _describes_the_replay(context: _AutoRebaseContext | _AutoRebaseRecoveryConte
     return late_fix_report.describes_candidate(state, context.spec.slug, state.get("branch"), replay)
 
 
-def _park_for_held_fix(context: _AutoRebaseContext) -> None:
-    """Keep the operator's reply pending while this anchor still owns the checkout."""
+def _park_for_held_fix(context: _AutoRebaseRecoveryContext) -> None:
+    """Keep the operator's reply pending while this anchor still owns the checkout.
+
+    Parked only once the verification a finish of the attempt captured is
+    proved or abandoned (`rewrite_landing_moved.abandons_unproved`), and not
+    on this poll where that answer wrote the pinned comment: the next poll
+    parks over what it wrote.
+    """
+    decided_on = context.state.synced
+    if not _landing_moved.abandons_unproved(context) or context.state.synced != decided_on:
+        return
     anchor = f"An interrupted base rebase also owns this checkout (anchor `{context.pending_pre_rebase_sha}`)."
     state = context.state
     state.set(report_delivery.UNREPORTED_WORK, True)

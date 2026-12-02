@@ -103,30 +103,61 @@ def checked_checkout(gate: _late_gate_models._Gate, branch: str, revision: str, 
     return push_questions.asked_before_the_push(_prove_push, gate, branch, revision, rebasing=rebasing)
 
 
-def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, rebasing: bool) -> None:
-    _requires_the_verification(gate)
-    if gate.review_fix or late_fix_report_records.verified_on_this_pr(gate.state):
-        _requires_the_same_publication(gate, branch, revision)
-    _creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=rebasing)
-    if gate.review_fix and gate.close_was_observed:
-        raise late_fix_report.FixPublicationChanged
-
-
-def _requires_the_verification(gate: _late_gate_models._Gate) -> None:
-    """Refuse the push behind a verified report that no longer reads as verified, whatever the route.
+def report_refusal(gate: _late_gate_models._Gate, branch: str, revision: str) -> PushOutcome | None:
+    """Decide the verified report the publication will settle; None where it stands or none is recorded.
 
     Decided on the outstanding report the pinned comment records rather than
     on the label: a held fix answered on `workflow:validating` publishes
     through a road no fix gate is asked on, and its report is settled the
     same way all the same. One verified on another pull request, gone,
     edited, written by an author this deployment refuses, or a description
-    that no longer names the issue is a missing report; a reading that did
-    not return holds the push for the next poll. Asked first among the final
-    checks, so the ones behind it read past its request.
+    that no longer closes the issue and names the session is MISSING_REPORT;
+    a reading that did not return is HELD for the next poll.
+
+    A refusal is only decided behind the publication's own recheck
+    (`_requires_the_same_publication`), because the location read is time
+    for an operator to withdraw the report from the pinned comment, the pull
+    request to close, or the tree to dirty. Parked from the state read before
+    it, the refusal would write the withdrawn report back over the operator;
+    so where the publication moved the push is HELD, silently.
+
+    `late_push` asks this before the size gate measures, so an oversized fix
+    whose report cannot settle is neither routed nor charged its round, and
+    the transport asks it again last before the push (`_prove_push`).
     """
     stands = late_fix_report_records.verified_report_stands(gate.gh, gate.issue, gate.state)
-    if not stands:
-        raise late_fix_report.FixPublicationChanged if stands is None else late_fix_report.MissingFixReport
+    if stands:
+        return None
+    try:
+        _requires_the_same_publication(gate, branch, revision)
+    except late_fix_report.MissingFixReport:
+        return PushOutcome.MISSING_REPORT
+    except late_fix_report.FixPublicationChanged:
+        return PushOutcome.HELD
+    return PushOutcome.HELD if stands is None else PushOutcome.MISSING_REPORT
+
+
+def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, rebasing: bool) -> None:
+    """The final check: the verified report, the publication behind its re-read, the checkout, the close latch.
+
+    Asked first among the final checks, the report's re-read is the request
+    the ones behind it read past. A publication whose report was re-read --
+    every review fix, and any push behind a report VERIFIED on this pull
+    request -- is held where the pin, the pull request or the tree moved
+    under that request, and again where a poll latched the issue closed while
+    the checkout was proved the last time.
+    """
+    refused = report_refusal(gate, branch, revision)
+    if refused is PushOutcome.MISSING_REPORT:
+        raise late_fix_report.MissingFixReport
+    if refused is not None:
+        raise late_fix_report.FixPublicationChanged
+    reread = gate.review_fix or late_fix_report_records.verified_on_this_pr(gate.state)
+    if reread:
+        _requires_the_same_publication(gate, branch, revision)
+    _creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=rebasing)
+    if reread and gate.close_was_observed:
+        raise late_fix_report.FixPublicationChanged
 
 
 def _requires_the_same_publication(gate: _late_gate_models._Gate, branch: str, revision: str) -> None:

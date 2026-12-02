@@ -2463,15 +2463,17 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             (`git/base_sync/models._AutoRebaseRequest`) and derive the attempt's context from it.
                             Every anchor is first asked whether a fix owing its report holds it
                             (`rewrite_fix_hold.py`)
-    rewrite_fix_hold.py     the hold a reviewer-requested fix owing its developer report puts on the base refresh:
-                            no new rebase while the fix decision (`stages/implementing/late_fix_report.py`) holds it,
-                            an interrupted one retried only where the report matches the replay in the checkout,
-                            the attempt otherwise kept with one repair notice per anchor (`repair_parks.py`), and a
-                            HEAD that would not read -- ahead of the recovery, or in the snapshot the recovery reads
-                            behind its fetch, which `rewrite_recovery.py` asks before classifying it -- holding the
-                            tick with the report, the anchor and the checkout kept and nothing announced; a lag
-                            against base that would not resolve holds a replay the report describes the same way,
-                            whatever HEAD reads, since the abort behind it compares nothing
+    rewrite_fix_hold.py     the hold a reviewer-requested fix owing its developer report puts on the base refresh: no
+                            new rebase while the fix decision (`stages/implementing/late_fix_report.py`) holds it, an
+                            interrupted one retried only where the report matches the replay in the checkout, the
+                            attempt otherwise kept with one repair notice per anchor (`repair_parks.py`), and a HEAD
+                            that would not read -- ahead of the recovery, or in the snapshot the recovery reads behind
+                            its fetch, which `rewrite_recovery.py` asks before classifying it -- holding the tick with
+                            the report, the anchor and the checkout kept and nothing announced; that snapshot's HEAD
+                            read off the replay the report describes keeps the attempt with the same repair notice
+                            rather than resetting as a rollback, and a lag against base that would not resolve holds a
+                            replay the report describes the same way, whatever HEAD reads, since the abort behind it
+                            compares nothing
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads
                             (`git/base_sync/rewrite_facts.py`) to the shared finish: an unreadable head reset and
                             parked and a rebase that moved nothing cleared, both before the replay is recorded --
@@ -2500,7 +2502,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the refresh does not drive cleared or parked, an anchor carrying none of its attempt's
                             terms parked with every record kept, there and ahead of the abort over an uncountable
                             lag (`git/base_sync/replay_publication_parks.py`), a snapshot whose HEAD would not
-                            read held for a fix whose report describes the replay (`rewrite_fix_hold.py`), and a
+                            read, or reads off the replay, held for a fix whose report describes that replay
+                            (`rewrite_fix_hold.py`), and a
                             checkout still on the anchor
                             cleared or parked, both before any comparison (`git/base_sync/replay_cleanup.py`) --
                             the rebase going on behind a clear only once that clear landed; the fetch and
@@ -5184,20 +5187,24 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             only one reported. A caller publishing a developer fix (`check_fix_report`) is held
                             before anything is measured where the fix decision (`late_fix_report.py`) owes a report,
                             and gated against the commit the outstanding report proves (`_Gate.report_source`);
-                            the hold says `needs_report` where the pin still shows the debt. Every gated
+                            the hold says `needs_report` where the pin still shows the debt. A report VERIFIED
+                            on this pull request is decided (`late_transport.report_refusal`) before the size gate
+                            measures, so a fix it refuses is neither routed nor charged its round. Every gated
                             publication delegates its send to `late_transport.py`
       late_transport.py     sends every gated push after checking that the publication is still open and the checkout
-                            belongs to the issue. The ordinary branch push and the base rebase's candidate transport
-                            -- the two-step push whose reading precedes the ending barrier, which only the base
-                            refresh's publication and its recovery hand in -- share the final question the git
-                            transport asks behind its preparation: a verified report decided first, on the recorded
-                            report rather than the label -- one on another pull request refused, one on this pull
-                            request re-read as its settlement will -- and behind that request, for a review fix and
-                            for any publication whose report it re-read, the pin, the pull request's open state and
-                            the clean tree read again, a review fix's report rechecked against the outgoing commit,
-                            ahead of the checkout proof and, for a review fix, the close latch. A refused report
-                            comes back as a missing one for the caller to park; a pin, pull request or tree that
-                            moved, or a re-read that did not return, holds the push silently
+                            belongs to the issue. The ordinary branch push and the base rebase's candidate transport --
+                            the two-step push whose reading precedes the ending barrier, which only the base refresh's
+                            publication and its recovery hand in -- share the final question the git transport asks
+                            behind its preparation: a verified report decided first (`report_refusal`, which
+                            `late_push.py` also asks before the size gate measures), on the recorded report rather than
+                            the label -- one on another pull request refused, one on this pull request re-read as its
+                            settlement will -- a refusal decided only once the pin, the pull request's open state and
+                            the clean tree are read again behind that request; behind an accepted report, for a review
+                            fix and for any publication whose report it re-read, the same are read, a review fix's
+                            report rechecked against the outgoing commit, ahead of the checkout proof, and the close
+                            latch asked again after it. A refused report comes back as a missing one for the caller to
+                            park; a pin, pull request or tree that moved, or a re-read that did not return, holds the
+                            push silently
       late_fix_report.py    the decision whether a reviewer-requested fix may be pushed, asked by the live fix
                             (`stages/validating/dev_fix.py`) and the base refresh's retry of a fixing replay: work no
                             report describes, or an obligation -- the report debt, or one the size gate's

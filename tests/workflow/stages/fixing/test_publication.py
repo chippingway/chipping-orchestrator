@@ -28,6 +28,12 @@ WITHDRAWN = "withdrawn"
 MERGED = "merged"
 DIRTIED = "dirtied"
 
+# Each of those, landing alone or with the verified comment edited during the
+# same read, which the read then refuses.
+READ_MOVES = tuple(
+    (road, edited) for road in (WITHDRAWN, MERGED, DIRTIED) for edited in (False, True)
+)
+
 
 class FixPublicationTest(unittest.TestCase, fix_reports._FixReportMixin):
     """The push transport asks again after its preparation and before sending anything."""
@@ -81,25 +87,33 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
         # only behind that request asks whether the pinned report still
         # stands, the pull request is open, and the tree is clean -- so a
         # withdrawal, a merge, or loose work landing during it refuses the
-        # push with the lease unchanged, the round unspent.
-        for road in (WITHDRAWN, MERGED, DIRTIED):
-            with self.subTest(road=road):
+        # push with the lease unchanged, the round unspent. A read that also
+        # finds the comment edited decides its refusal behind the same
+        # questions: nothing parks over the move, and a withdrawal survives.
+        for road, edited in READ_MOVES:
+            with self.subTest(road=road, edited=edited):
                 self.seeded(ISSUE, PR, LABEL_VALIDATING)
                 self.requested_fix("Which cases should the report explain?")
                 fix_reports.replied(self)
                 comment = fix_reports.published_report(self, VERIFIED_REPORT)
-                verified = fix_reports.verified(PR, comment.id, VERIFIED_REPORT)
                 mocks = self.parked_resume(
-                    verified, **drift_reports.STRANDED, push_branch=partial(self._asks_past_the_read, road),
+                    fix_reports.verified(PR, comment.id, VERIFIED_REPORT), **drift_reports.STRANDED,
+                    push_branch=partial(self._asks_past_the_read, road, comment if edited else None),
                 )
                 mocks[PUSH_BRANCH].assert_called_once()
                 self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
-                self.assertEqual(self.pinned()[REVIEW_ROUND], 0)
+                pinned = self.pinned()
+                self.assertEqual(pinned[REVIEW_ROUND], 0)
+                self.assertNotEqual(pinned.get("park_reason"), report_delivery.UNDELIVERABLE_REPORT)
                 if road == WITHDRAWN:
-                    self.assertTrue(self.pinned()[report_delivery.UNREPORTED_WORK])
+                    self.assertTrue(pinned[report_delivery.UNREPORTED_WORK])
+                    self.assertIsNone(pinned.get("developer_report_delivery"))
 
-    def _asks_past_the_read(self, road: str, *_args, **_kwargs) -> None:
-        """The push's final question, with `road` landing as each re-read of the report returns."""
+    def _asks_past_the_read(self, road: str, edited, *_args, **_kwargs) -> None:
+        """The push's final question, with `road` landing as each re-read of the report returns.
+
+        An `edited` comment is also edited during that read, so the read refuses it.
+        """
         with ExitStack() as during:
             moves = {
                 WITHDRAWN: self._withdraws,
@@ -108,7 +122,10 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
                     status, "_worktree_status", return_value=status._WorktreeStatus(1, ("loose.txt",)),
                 )),
             }
-            reads = interleaving._RacesPastTheStep(self.github._report_thread, moves[road])
+            move = moves[road]
+            if edited is not None:
+                move = partial(_edits_then, edited, move)
+            reads = interleaving._RacesPastTheStep(self.github._report_thread, move)
             during.enter_context(patch.object(self.github, "_report_thread", side_effect=reads))
             push_questions._asks()
         self.fail("The push went out past a move during its report read")
@@ -118,3 +135,9 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
         state = self.github._pinned[self.issue.number]
         report_delivery_state.clear_delivered_report(state)
         state.set(report_delivery.UNREPORTED_WORK, True)
+
+
+def _edits_then(comment, move) -> None:
+    """A human edits the verified `comment`, then `move` lands."""
+    comment.body = f"{comment.body}\n\nEdited."
+    move()

@@ -4316,19 +4316,22 @@ go out, and the transport every push above sends through (`implementing/late_tra
 -- `dev_fix._publish_dev_fix` under `workflow:fixing` -- and the base refresh's retry of a fixing replay enter the gate
 with `check_fix_report`: work no report describes, or an obligation no report answers, holds before anything is
 measured, and the commit the outstanding report proves -- its delivery's `source_sha`, the capture handed off under its
-receipt, or its bound transaction's subject -- holds the checkout beside the caller's candidate. On every push above,
-the final question the transport asks behind its own preparation first re-reads a report VERIFIED on this pull request
-as its settlement will (`workflow/engine/report_publishing.reads_the_verification`): its location against the digest
-verified, its author under the trust rule, and, for a report that is the pull request's description, a body that still
-closes the issue and names the session (`report_locations.costs_the_description`, `describes_the_issue`). Decided on the
-recorded report rather than the label, a report verified on another pull request, gone, edited, written by a refused
-author, or on a description missing either line refuses the push as a missing report -- the pull request's head and the
-review round as they were, a fix relabelled to `workflow:validating` included -- and the live fix parks under
-`report_undeliverable` naming the commit and the pull request; a re-read that did not return holds the push for the next
-poll. Behind that request, for a fix and for any push whose report it re-read, the pin is read again (a fix's report
-verified against the outgoing commit as well), the pull request asked whether it is still open and the tree whether it
-is still clean, before the checkout proof and, for a fix, the close latch. The remote head and the lease stay the
-transport's own checks.
+receipt, or its bound transaction's subject -- holds the checkout beside the caller's candidate. Every push above
+decides a report VERIFIED on this pull request as its settlement will (`late_transport.report_refusal`, over
+`workflow/engine/report_publishing.reads_the_verification`) before the size gate measures, and again as the final
+question the transport asks behind its own preparation: its location against the digest verified, its author under the
+trust rule, and, for a report that is the pull request's description, a body that still closes the issue and names the
+session (`report_locations.costs_the_description`, `describes_the_issue`). Decided on the recorded report rather than
+the label, a report verified on another pull request, gone, edited, written by a refused author, or on a description
+missing either line refuses the push as a missing report -- the pull request's head and the review round as they were,
+an oversized fix neither routed to adjudication nor charged, a fix relabelled to `workflow:validating` included -- and
+the live fix parks under `report_undeliverable` naming the commit and the pull request; a re-read that did not return
+holds the push for the next poll. A refusal is decided only once the pin is read again, the pull request asked whether
+it is still open and the issue unlatched, and the tree whether it is still clean: one that moved during the location
+read holds the push silently, so a report an operator withdrew then is not parked back over the withdrawal. Behind an
+accepted report the same is asked for a fix and for any push whose report it re-read (a fix's report verified against
+the outgoing commit as well), before the checkout proof, and the close latch once more after it. The remote head and the
+lease stay the transport's own checks.
 
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
 `decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:

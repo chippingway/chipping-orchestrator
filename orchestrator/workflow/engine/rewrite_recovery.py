@@ -20,8 +20,9 @@ found already landed -- hand it to the one finish every landing gets
   reset, cleared, or finished (`git/base_sync/replay_publication_parks.py`).
   So does the fail-closed abort over a checkout whose lag would not count.
 - The branch is fetched and the checkout read (`git/base_sync/snapshot.py`).
-  A HEAD that reading could not take, on a fix whose report describes the
-  replay, holds the tick before anything is classified, with nothing reset
+  On a fix whose report describes the replay, a HEAD that reading could not
+  take, or took off the replay, holds the tick before anything is classified,
+  with nothing reset -- the moved one parked with the anchor's repair notice
   (`rewrite_fix_hold.py`). A checkout still standing on the anchor is the unstarted attempt's clear,
   which -- once its write landed, and only then -- lets this tick's rebase go
   on wherever the refresh's selection, asked again with the anchor down, lets
@@ -203,7 +204,7 @@ def recovers(context: _AutoRebaseRecoveryContext) -> bool:
     if owing.pending_rewrite.carries_no_terms:
         return _park_termless_recovery(owing)
     observed = _snapshot._fetch_recovery_snapshot(owing)
-    if observed is None or _fix_hold.holds_an_unread_replay(owing, observed):
+    if observed is None or _fix_hold.holds_the_fetched_replay(owing, observed):
         return True
     if observed.local_head and observed.local_head == owing.pending_pre_rebase_sha:
         return _routes_an_unmoved_head(owing, observed)
