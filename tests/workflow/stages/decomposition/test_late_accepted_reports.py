@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from orchestrator.git import push_questions
 from orchestrator.git.worktrees import evidence
+from orchestrator.github.pinned_state import PinnedEdit
 from orchestrator.workflow.engine import report_binding, report_settlement_state
 from tests.workflow.interleaving import _RacesPastTheStep
 from tests.workflow.observation_support import ObservedCloseCase
@@ -18,6 +19,7 @@ from tests.workflow.stages.decomposition.late_accepted_support import (
 from tests.workflow.stages.decomposition.late_published_support import restore_fix_report
 
 KEY_APPROVED_SHA = "late_approved_sha"
+KEY_PUBLISHED_SHA = "implementing_published_sha"
 UNREPORTED_WORK = "developer_report_unreported_work"
 REPORT_DELIVERY = "developer_report_delivery"
 
@@ -60,7 +62,7 @@ class AcceptedFixReportTest(_AcceptedCheckoutCase):
         self.assertTrue(held.get(UNREPORTED_WORK))
         self.assertEqual(self.gh.workflow_label(self.issue), LABEL_DECOMPOSING)
         self.assertEqual(held.get("late_cycle_id"), self.generation.cycle_id)
-        self.assertIsNone(held.get("implementing_published_sha"))
+        self.assertIsNone(held.get(KEY_PUBLISHED_SHA))
         self._assert_report_notice(held)
 
     def _assert_report_notice(self, held) -> None:
@@ -133,16 +135,57 @@ class PublishedFixReportTest(_AcceptedCheckoutCase):
         self.assertEqual(self.gh.workflow_label(self.issue), LABEL_DECOMPOSING)
         self.assertEqual(held.get("park_reason"), "late_fix_report_missing")
         self.assertEqual(held.get(KEY_APPROVED_SHA), self.repo.published)
-        self.assertIsNone(held.get("implementing_published_sha"))
+        self.assertIsNone(held.get(KEY_PUBLISHED_SHA))
         self.assertEqual(self.gh.posted_comments, comments)
 
     def _assert_handed_back(self) -> None:
         settled = self.gh.pinned_data(self.issue.number)
         self.assertEqual(self.gh.workflow_label(self.issue), "workflow:fixing")
-        self.assertEqual(settled["implementing_published_sha"], self.repo.published)
+        self.assertEqual(settled[KEY_PUBLISHED_SHA], self.repo.published)
         self.assertIsNone(settled.get(KEY_APPROVED_SHA))
         self.assertFalse(settled.get("awaiting_human"))
         self.push.assert_not_called()
+
+
+class UnconfirmedReceiptTest(_AcceptedCheckoutCase):
+    """The handoff of an accepted fix waits for its publication receipt to be confirmed."""
+
+    def test_an_unconfirmed_receipt_holds_the_handoff(self) -> None:
+        # The push lands on the pull request but the receipt's write does not
+        # confirm: the label stays on adjudication with the approval kept, and
+        # the next tick records the receipt over the head the pull request
+        # already carries, pushing nothing more, before it hands the fix back.
+        issue = self._accepted(fix_report_required=True)
+        published = self.repo.published
+        restore_fix_report(self.gh, issue, published)
+        self.push.side_effect = self._lands_on_the_pr
+        refused = partial(self._refuses_the_receipt, self.gh.edit_pinned_state)
+        with patch.object(self.gh, "edit_pinned_state", side_effect=refused):
+            self._adjudicated(issue)
+        held = self.gh.pinned_data(issue.number)
+        self.assertEqual(
+            (self.gh.workflow_label(issue), held.get(KEY_APPROVED_SHA), held.get(KEY_PUBLISHED_SHA)),
+            (LABEL_DECOMPOSING, published, None),
+        )
+        self.push.reset_mock(side_effect=True)
+        self._adjudicated(issue)
+        settled = self.gh.pinned_data(issue.number)
+        self.assertEqual(
+            (self.gh.workflow_label(issue), settled.get(KEY_APPROVED_SHA), settled.get(KEY_PUBLISHED_SHA)),
+            ("workflow:fixing", None, published),
+        )
+        self.push.assert_not_called()
+
+    def _lands_on_the_pr(self, *_args, revision, **_kwargs) -> bool:
+        push_questions._asks()
+        self.pull_request.head.sha = revision
+        return True
+
+    def _refuses_the_receipt(self, edit, issue, state, **options):
+        """The pinned comment does not confirm the write that records the publication receipt."""
+        if state.get(KEY_PUBLISHED_SHA) == self.repo.published:
+            return PinnedEdit.UNCONFIRMED
+        return edit(issue, state, **options)
 
 
 class AcceptedReportReadTest(ObservedCloseCase, _AcceptedCheckoutCase):

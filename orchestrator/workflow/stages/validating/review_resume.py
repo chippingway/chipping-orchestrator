@@ -129,7 +129,6 @@ from __future__ import annotations
 
 import logging
 from functools import partial
-from pathlib import Path
 
 from github.Issue import Issue
 
@@ -279,7 +278,7 @@ def resumes_a_returned_verdict(
     launch = _handoffs.HandedLaunch.of(gh, spec, issue, state, waiting)
     if waiting.handed is not None and launch.owed():
         return _hands_over(launch)
-    held, run = _resumed_run(gh, issue, state, waiting, launch.context.wt)
+    held, run = _resumed_run(gh, issue, state, launch)
     if run is None:
         return held
     if waiting.handed is None:
@@ -313,8 +312,10 @@ def finishes_a_handed_request(
     dispatch answers the reply it waits on -- a spent run allowance the launch
     was refused over, say -- with the launch asked again once it clears. One
     whose launch may have run and has moved on is dropped for good
-    (`_drops_it`), and the next tick's road publishes whatever work is there
-    and hands the pull request back.
+    (`_drops_it`) once the report debt of any commit its developer left is
+    recorded (`HandedLaunch.keeps_its_work`), and the next tick's road holds
+    that commit for its report or, with nothing owed, hands the pull request
+    back.
 
     A captured completion nothing has decided yet -- pending, or claimed in a
     shape nobody can read -- holds the tick with nothing written, ahead of all
@@ -335,7 +336,7 @@ def finishes_a_handed_request(
     launch = _handoffs.HandedLaunch.of(gh, spec, issue, state, handed)
     if launch.owed():
         return _hands_over(launch)
-    run = _resumed_run(gh, issue, state, handed, launch.context.wt)[1]
+    run = _resumed_run(gh, issue, state, launch)[1]
     if run is None:
         return True
     moved_on = partial(_launch_park.has_moved_on, spec, issue, state, handed, run.wt)
@@ -377,9 +378,7 @@ def _hands_over(launch: _handoffs.HandedLaunch) -> bool:
     """
     context, handed = launch.context, launch.handed
     if handed.anchor is not None and context.state.get(_verdicts._FEEDBACK_ANCHOR) is None:
-        held, run = _resumed_run(
-            context.gh, context.issue, context.state, handed, context.wt,
-        )
+        held, run = _resumed_run(context.gh, context.issue, context.state, launch)
         if run is None:
             return held
         if not _writes_the_anchor_back(launch):
@@ -474,17 +473,21 @@ def _resumed_run(
     gh: GitHubClient,
     issue: Issue,
     state: PinnedState,
-    waiting: _verdicts.ReturnedVerdict,
-    wt: Path,
+    launch: _handoffs.HandedLaunch,
 ) -> tuple[bool, _models._ReviewerRun | None]:
-    """The run `waiting` is finished through in `wt`, rebuilt over the subject standing now, or why there is none.
+    """The run `launch`'s verdict is finished through, rebuilt over the subject standing now, or why there is none.
 
     `(False, run)` where the subject the verdict records stands, and
     `(True, None)` where the tick ends: a reading could not be taken, which
     writes nothing, or the subject moved, which drops the verdict for good
     (`_drops_it`) for the next tick's road to review the subject as it
     stands -- the validating round, or the fixing stage's bounce back to it.
+    A handed verdict whose developer may have run is dropped so only once the
+    report debt of a commit that developer left is recorded
+    (`HandedLaunch.keeps_its_work`): retired alone, the request would leave
+    that commit for the bounce to publish undescribed.
     """
+    waiting = launch.handed
     # The requirements are read off the issue fetched afresh, as a returned
     # reviewer's subject is resolved again: the issue in hand was fetched
     # before anything else this tick asked, and an edit since is a subject
@@ -504,17 +507,18 @@ def _resumed_run(
     if subject is None and not refusal:
         return True, None
     if subject is None or subject.recorded() != waiting.subject:
-        log.info(
-            "issue=#%d the subject its waiting reviewer verdict is about no "
-            "longer stands; dropping it for a fresh review", issue.number,
-        )
-        _drops_it(gh, issue, state, waiting)
+        if waiting.handed is None or launch.owed() or launch.keeps_its_work():
+            log.info(
+                "issue=#%d the subject its waiting reviewer verdict is about no "
+                "longer stands; dropping it for a fresh review", issue.number,
+            )
+            _drops_it(gh, issue, state, waiting)
         return True, None
     resolved_over = _review_comment._resolved_over(gh, issue, state, "finish the reviewer verdict it has waiting")
     if resolved_over is None:
         return True, None
     return False, _models._ReviewerRun(
-        wt=wt,
+        wt=launch.context.wt,
         round_n=waiting.round_n,
         pr_number=state.get(_PR_NUMBER),
         agent_result=_RESUMED_RUN,

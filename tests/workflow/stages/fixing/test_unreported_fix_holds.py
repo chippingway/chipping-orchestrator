@@ -74,8 +74,13 @@ class _HeldFixWorld(fix_reports._FixReportMixin):
     """Whole ticks of the fix loop, dispatched on whatever label the issue carries."""
 
     def dispatched(self, *replies, **run_options) -> tuple:
-        """One dispatched tick, answered by `replies` in order: the runs it made, what it pushed, and the PR head."""
+        """One dispatched tick, answered by `replies` in order: the runs it made, what it pushed, and the PR head.
+
+        Its push asks the final question every push asks before it lands, so
+        whatever the gate would refuse at the last moment is refused here too.
+        """
         runs = MagicMock(side_effect=fix_reports._Runs(*replies))
+        run_options.setdefault("push_branch", self._asks_then_lands)
         mocks = self._ticked(self._dispatch, runs, **run_options)
         pushed = tuple(call.kwargs["revision"] for call in mocks["_push_branch"].call_args_list)
         return mocks["run_agent"].call_count, pushed, self.pull_request.head.sha
@@ -91,6 +96,13 @@ class _HeldFixWorld(fix_reports._FixReportMixin):
         """One dispatched tick over the stranded checkout, a reviewer standing by in case anything launches one."""
         reviewer = _agent(session_id=fix_reports.REVIEWER_SESSION, last_message=last_message)
         return self.dispatched(reviewer, **STRANDED)
+
+    def _asks_then_lands(self, *_args, revision=None, **_kwargs) -> bool:
+        """A push that asks its final question, then leaves the pull request on the commit it sent."""
+        push_questions._asks()
+        if revision:
+            self.pull_request.head.sha = revision
+        return True
 
     def _dispatch(self, github, issue, *, run_agent, **run_options):
         label = github.workflow_label(issue)
@@ -122,6 +134,17 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
         self.assertFalse(pinned[RETURNED_VERDICT])
         notices = [body for _, body in self.github.posted_comments if report_delivery.HELD_FIX_NOTICE in body]
         self.assertEqual(len(notices), 1)
+
+    def test_an_edited_issue_holds_the_commit(self) -> None:
+        # The issue is edited before the first poll, so the subject the handed
+        # request was about no longer stands: the request is retired over the
+        # report debt its commit owes all the same, and the next poll holds
+        # the commit, the round unspent.
+        self.issue.body = "Updated requirement while the developer timeout was being recovered."
+        self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+        self.assertFalse(self.pinned()[RETURNED_VERDICT])
+        self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+        self.assertEqual(self.held(), HELD_FOR_THE_REPORT)
 
     def test_a_relabel_publishes_nothing(self) -> None:
         # Moved to `workflow:validating` before any poll on fixing, and again
@@ -179,15 +202,20 @@ class WithdrawnReportTest(unittest.TestCase, _HeldFixWorld):
 
     def test_a_quiet_poll_keeps_the_round(self) -> None:
         # The commit is on the pull request and nothing describes it, so
-        # fixing keeps the round, its anchor and the approval, and asks.
-        quiet = self.dispatched(**self._in_sync())
-        self.assertEqual(quiet, (0, (), FIXED_HEAD))
-        round_, park, _ = self.held()
-        self.assertEqual((round_, park), (0, (True, UNDELIVERABLE)))
-        pinned = self.pinned()
-        self.assertEqual(pinned[REVIEWER_ANCHOR], self.anchor)
-        self.assertEqual(pinned[APPROVED_SHA], FIXED_HEAD)
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
+        # fixing keeps the round, its anchor and the approval, and asks --
+        # where only the approval still says a report is required, too.
+        for approval_only in (False, True):
+            with self.subTest(approval_only=approval_only):
+                self._withdrawn(approval_only)
+                for _ in range(2):
+                    quiet = self.dispatched(**self._in_sync())
+                    self.assertEqual(quiet, (0, (), FIXED_HEAD))
+                round_and_park = self.held()[:2]
+                self.assertEqual(round_and_park, (0, (True, UNDELIVERABLE)))
+                pinned = self.pinned()
+                self.assertEqual(pinned[REVIEWER_ANCHOR], self.anchor)
+                self.assertEqual(pinned[APPROVED_SHA], FIXED_HEAD)
+                self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
 
     def test_a_reply_settles_then_the_approval_lands(self) -> None:
         # The reply resumes the developer, whose report settles on the commit
@@ -195,20 +223,39 @@ class WithdrawnReportTest(unittest.TestCase, _HeldFixWorld):
         # hand-back waits for the approval still owed to the pull request.
         # The next tick pays it against the head the pull request already
         # carries -- a push that moves nothing -- and hands the round back,
-        # spending nothing more and running nobody.
-        self.dispatched(**self._in_sync())
-        fix_reports.replied(self, "Write the report for the commit on the PR.")
-        resumed = self.dispatched(fix_reports.reported(), **self._in_sync())
-        self.assertEqual(resumed, (1, (), FIXED_HEAD))
-        self.assertEqual(self.held(), REPORTED_ROUND)
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
-        paid = self.dispatched(**self._in_sync())
-        self.assertEqual(paid, (0, (FIXED_HEAD,), FIXED_HEAD))
-        pinned = self.pinned()
-        settled = (pinned["review_round"], pinned[APPROVED_SHA], pinned["implementing_published_sha"])
-        self.assertEqual(settled, (1, None, FIXED_HEAD))
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_VALIDATING))
-        self.assertEqual(len(self.published_reports()), 1)
+        # spending nothing more and running nobody. Only the settlement pays
+        # it where the approval alone says a report is required.
+        for approval_only in (False, True):
+            with self.subTest(approval_only=approval_only):
+                self._withdrawn(approval_only, polls=1)
+                fix_reports.replied(self, "Write the report for the commit on the PR.")
+                resumed = self.dispatched(fix_reports.reported(), **self._in_sync())
+                self.assertEqual(resumed, (1, (), FIXED_HEAD))
+                self.assertEqual(self.held(), REPORTED_ROUND)
+                self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
+                paid = self.dispatched(**self._in_sync())
+                self.assertEqual(paid, (0, (FIXED_HEAD,), FIXED_HEAD))
+                pinned = self.pinned()
+                settled = (pinned["review_round"], pinned[APPROVED_SHA], pinned["implementing_published_sha"])
+                self.assertEqual(settled, (1, None, FIXED_HEAD))
+                self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_VALIDATING))
+                self.assertEqual(len(self.published_reports()), 1)
+
+    def _withdrawn(self, approval_only: bool, polls: int = 0) -> None:
+        """The withdrawal afresh, then `polls` quiet polls.
+
+        `approval_only` also clears both report-debt flags first, so only the
+        approval says the commit needs its report.
+        """
+        self.setUp()
+        if approval_only:
+            state = self.github.read_pinned_state(self.issue)
+            state.set(report_delivery.UNREPORTED_WORK, None)
+            state.set(report_delivery.OWED_REPORT, None)
+            self.github.write_pinned_state(self.issue, state)
+            self.assertTrue(state.get("late_approved_fix_report"))
+        for _ in range(polls):
+            self.dispatched(**self._in_sync())
 
     def _in_sync(self) -> dict:
         """A checkout standing where the pull request does."""

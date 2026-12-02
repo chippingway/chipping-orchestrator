@@ -3558,8 +3558,9 @@ The keys that matter for the state machine fall into a few groups:
   fresh developer. One naming another comment holds the launch: nothing is posted where it stands ahead of the notice,
   and no park lands where it lands behind it -- judged on the comment as read behind the notice, so a repoint there,
   over an anchor already cleared included, is kept as that road wrote it. A move proved behind the notice -- a commit
-  that reached the branch, read again there, included -- sets the record to `null` with no park, for the stage's own
-  road on the next tick, and the anchor is written as that reading spelled it -- cleared, where another road dropped the
+  that reached the branch, read again there, included -- lands no park and keeps the record for the next tick, whose
+  recovery records the report debt of a commit its developer left before it sets the record to `null`, and the anchor
+  is written as that reading spelled it -- cleared, where another road dropped the
   record and cleared it there; a park another road recorded there is kept as it wrote it, with no park landing over it
   and the record waiting; and a subject or branch that would not read, a notice nothing identified, or an anchor moved
   there writes what moved and the notice's ledger entry and leaves the record for a later tick -- as does a run ledger

@@ -731,12 +731,15 @@ the hand-back waits until recovery pays the approval against the head the pull r
 ordinary or size-approved fix push, the orchestrator verifies the report against the candidate, reads the pull
 request's open state, proves the checkout belongs to the issue, and checks the issue-close latch. An unbound fix
 report must identify the commit through its own source SHA or the capture naming its receipt. A verified report
-must also name the intended pull request. For a report-only fix, the published head must match the commit observed
+must also name the intended pull request and still hold the content digest verified at its location; one removed or
+edited since parks like a missing report, and a re-read that does not return holds the push for the next poll.
+For a report-only fix, the published head must match the commit observed
 when the developer finished. These checks also apply when recovery binds the report to work already on the pull
 request. A confirmed missing report on an accepted fixing candidate
 keeps the approval and parks adjudication with one notice naming the commit and the repair. This also applies when
 an operator has pushed the approved commit. Recovery verifies its report before recording the receipt and retiring
-the approval. A fix report that verifies another PR parks as `report_undeliverable` and identifies the local
+the approval, and the accepted fix returns to `workflow:fixing` only once that receipt's write is confirmed.
+A fix report that verifies another PR parks as `report_undeliverable` and identifies the local
 commit and intended PR. So does a report verified on the pull request's description when that description does not
 close the issue and name the session, before the push and before any round is charged.
 An inconclusive pin read waits for another poll.
@@ -753,7 +756,8 @@ reopens an approved pull request for fresh validation. If that round times out w
 debt, a later developer reply ending in a question can send the stranded commit through the size gate for review.
 The base refresh retries an interrupted rebase of a fix that owes a report only when the report matches the replay
 in the checkout. Otherwise it preserves the attempt and posts one repair notice per anchor. A checkout HEAD that
-does not read keeps the matching report and its anchor for the next poll, with no notice. Recovery can reuse a
+does not read, ahead of the recovery or in the snapshot the recovery reads behind its fetch, keeps the matching
+report, its anchor and the checkout for the next poll, with no reset and no notice. Recovery can reuse a
 posted notice after an interrupted pin write. A report repaired during that notice survives the checkpoint.
 A reply stays pending while the operator restores a matching report or clears the reconciled
 `pending_auto_base_rebase_*` fields on the pinned issue comment so fixing can resume.

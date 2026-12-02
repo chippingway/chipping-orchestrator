@@ -104,17 +104,20 @@ class HeldFixReplayTest(retry.RetryCase):
 
     def test_a_matching_report_releases_the_replay(self) -> None:
         # A HEAD that would not read for one poll says nothing about the
-        # replay: that poll holds with the report and the anchor as they were
-        # -- nothing abandoned, parked, written or announced -- and the next
-        # publishes the replay all the same.
-        for unread_first in (False, True):
-            with self.subTest(unread_first=unread_first):
+        # replay, whether it failed ahead of the recovery or in the snapshot
+        # the recovery reads behind its fetch: that poll holds with the
+        # report, the anchor and the checkout as they were -- nothing reset,
+        # abandoned, parked, written or announced -- and the next publishes
+        # the replay all the same.
+        for unread in ({}, {"standing": ""}, {"fetched": ""}):
+            with self.subTest(unread=unread):
                 _fix_report_on(self, retry.REPLAY)
-                if unread_first:
+                if unread:
                     kept = self.gh.pinned_data(retry.ISSUE)
-                    self._ticks(standing="")
+                    self._ticks(**unread)
                     self.assertEqual(self.gh.pinned_data(retry.ISSUE), kept)
                     self.assertEqual((self.world.pushes, self.gh.posted_comments), ([], []))
+                    self.assertFalse(self.git.ran(retry.RESET_ONTO_THE_ANCHOR))
                 checked = interleaving._RacesTheStep(self.world.push, push_questions._asks)
                 with patch.object(self.world, "push", checked):
                     self._ticks()

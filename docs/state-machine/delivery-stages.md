@@ -6699,15 +6699,17 @@ of those recoverable without telling a human twice
      that may have started is held to the subject resolved
      again, the evidence its request claims, and the branch: a move, a commit the pull request has not got, loose work
      in the checkout, or a remote that moved past it (`validating/review_launch_park.has_moved_on`) drops the verdict in
-     a guarded commit over the comment read afresh -- only while it still carries that verdict -- and the next tick's
-     bounce publishes that work, or holds over it, and hands
+     a guarded commit over the comment read afresh -- only while it still carries that verdict, and only once the report
+     debt of a commit its developer left is recorded (`review_handoffs.HandedLaunch.keeps_its_work`) -- and the next
+     tick's bounce holds that commit for its report, or over loose work or a moved remote, or hands
      the pull request back, while a subject or branch nobody could read -- a fetch, a status, or a count that did not
      return -- holds the tick with the verdict kept. Anything else parks under `agent_execution_failed`
      (`validating/review_launch_park.parks`) in one guarded commit, prepared before its notice as the verdict parks are,
      and held to the subject and the comment's
      report, pull-request, verdict, and evidence records, and to the branch, once more behind its notice, the comment
      read behind the branch so a verdict another road put in place there is kept -- a commit that reached it there
-     dropping the verdict for the bounce, a branch that would not read holding it, and a park another road recorded
+     landing no park and leaving the request handed for the next tick's recovery to retire over that commit's report
+     debt, a branch that would not read holding it, and a park another road recorded
      there kept as it wrote it -- and to the feedback anchor `/orchestrator continue` replays: one cleared, before the
      notice or behind it, is written back from the record in the park's own commit, and one naming another comment
      holds the launch with no park. A run ledger that reads behind the notice as the launch owed again -- its start

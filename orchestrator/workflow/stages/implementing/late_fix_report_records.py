@@ -7,16 +7,18 @@ it decides on. The report is outstanding while a delivery or a pending
 transaction stands on the pinned comment, and its source commit is proved by
 that record. Once settled, the handoff names the commit and pull request it
 was settled on, which is what an approval paid after the settlement reads.
-A report verified on a pull request's DESCRIPTION is the one reading that is
-not on the comment: the binding refuses one whose body does not close the
-issue and name the session (`report_locations.costs_the_description`), so the
-same body is read before the push rather than after it.
+A VERIFIED report is the one reading that is not on the comment: the
+settlement re-reads its location against the digest verified, and the binding
+refuses a description whose body does not close the issue and name the
+session (`report_locations.costs_the_description`), so both are read before
+the push rather than after it.
 """
 from __future__ import annotations
 
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pull_request_reports import ReportPresence
 from orchestrator.workflow.engine import (
     completion_state,
     report_delivery_state,
@@ -24,7 +26,7 @@ from orchestrator.workflow.engine import (
     report_record_state,
     report_settlement_state,
 )
-from orchestrator.workflow.stages.implementing import dev_pr, late_approval_reading, late_overflow
+from orchestrator.workflow.stages.implementing import dev_pr, late_approval_reading
 from orchestrator.workflow.stages.implementing.late_gate_models import _Gate
 
 _PR_NUMBER = "pr_number"
@@ -75,20 +77,27 @@ def report_on(state: PinnedState, repo_slug: str, branch: str) -> Any:
     return pending if (subject.repo_slug, subject.pr_number, subject.branch) == publication else None
 
 
-def fits_the_description(gate: _Gate) -> bool:
-    """Whether the description a verified report names still closes the issue and names the session.
+def verified_report_stands(gate: _Gate) -> bool | None:
+    """Whether a verified report still reads as verified, or None where the reading did not return.
 
-    Asked first as if the body said nothing, which is true exactly where the
-    report IS this pull request's description; only that report reads the
-    pull request. A reading that did not return says too little, as an
-    unnamed body does.
+    Its location is re-read against the digest verified, as the settlement
+    re-reads it (`report_publishing.verifies_the_report`): a report removed or
+    edited since is not the report anybody verified, and pushed first the fix
+    would reach the reviewer with a report that can never settle. A report
+    that IS this pull request's description must also still close the issue
+    and name the session. A published report names no location yet, so there
+    is nothing to re-read.
     """
     state = gate.state
     report = report_delivery_state.read_delivered_report(state) or report_record_state.read_pending_report(state)
-    number = state.get(_PR_NUMBER)
-    if not report_locations.costs_the_description(report, number, describes_the_issue=False):
+    location = getattr(report, "location", None)
+    if location is None:
         return True
-    reading = late_overflow._PublicationReading._of(gate.gh, number)
-    return reading is not None and report_locations.describes_the_issue(
-        reading.pull_request, gate.issue.number, dev_pr._dev_pr_attribution(state), gate.gh.repo_slug,
+    lookup = gate.gh.reread_report_location(location, content_sha256=report.content_revision)
+    if lookup.presence is not ReportPresence.PRESENT:
+        return None if lookup.presence is ReportPresence.UNCONFIRMED else False
+    if not report_locations.costs_the_description(report, state.get(_PR_NUMBER), describes_the_issue=False):
+        return True
+    return report_locations.describes_the_issue(
+        lookup.found, gate.issue.number, dev_pr._dev_pr_attribution(state), gate.gh.repo_slug,
     )

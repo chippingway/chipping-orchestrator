@@ -35,9 +35,11 @@ prepared before the notice, with what posting that notice writes reserved at
 its widest, so a comment that will not read, moved under those records, or
 has no room for the park posts nothing. Behind the notice the subject is
 resolved again, the branch read again, and the comment read last; a move
-there drops the verdict for the stage's own road, a subject or branch nobody
-could read holds it, and a park another road recorded there is kept as it
-wrote it, with the verdict waiting. That write is committed over the reading
+there lands no park and keeps the request handed for the next tick's
+recovery, which records the report debt of any commit its developer left
+before it retires the request, a subject or branch nobody could read holds
+it, and a park another road recorded there is kept as it wrote it, with the
+verdict waiting. That write is committed over the reading
 behind the notice, so a record another road moves after it, or a field it
 owns that another road moved, refuses it with nothing written, as does a
 comment that moved under the edit; an edit GitHub never confirmed lands
@@ -245,13 +247,16 @@ def _lands(
     verdict, or evidence record moved there, is a review nobody is asking
     about any more, and so is what `moved_on` reads again -- a claim
     superseded, or a commit that reached the branch while the notice was
-    posted, which the stage's own bounce publishes -- read ahead of the
-    comment, so the reading the park's commit is captured over is the last
-    request before it, and a verdict another road put in place during the
-    branch's own requests is kept: the verdict is dropped for the stage's
-    own road, with no park. A park another road recorded there is that
-    road's to answer, and is kept as it wrote it: no park lands over it,
-    and the verdict waits. The anchor is held on that reading too: pointed
+    posted -- read ahead of the comment, so the reading the park's commit is
+    captured over is the last request before it, and a verdict another road
+    put in place during the branch's own requests is kept: no park lands, and
+    the request is kept handed for the next tick, whose recovery records the
+    report debt of a commit its developer left before it retires the request
+    (`HandedLaunch.keeps_its_work`). Dropped here, nothing would say that
+    commit is the reviewer's fix, and the bounce would publish it undescribed.
+    A park another road recorded there is that road's to answer, and is kept
+    as it wrote it: no park lands over it, and the verdict waits. The anchor
+    is held on that reading too: pointed
     at another comment it holds the launch, as does a subject or a branch
     nobody could read, or a notice nothing identified -- the verdict kept
     for a later tick. So is the run ledger, which the park was decided on as
@@ -283,10 +288,9 @@ def _lands(
         stands = False
     if stands is False or moved:
         log.info(
-            "issue=#%d what its handed change request stands on moved behind "
-            "the park notice; dropping the verdict for the stage's own road", context.issue.number,
+            "issue=#%d what its handed change request stands on moved behind the park notice; "
+            "keeping the request for the next tick to retire over the work it left", context.issue.number,
         )
-        _verdicts.drops_the_verdict(context.state, only=launch.handed)
         return False
     if (
         not (stands and posted is not None)

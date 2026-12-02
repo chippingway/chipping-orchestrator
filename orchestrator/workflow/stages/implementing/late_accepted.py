@@ -134,9 +134,19 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> _push._Pu
     # No post-push proof is owed HERE: the settlement takes `_standing_on`
     # again on the far side of this push, and the retry that finds the
     # push already landed takes the same reading with no push of its own.
-    if landed:
-        _push._publication_paid(gate, published, False)
-    return _push._PushedCandidate(landed=landed)
+    return _settled(gate, published, landed=bool(landed))
+
+
+def _settled(
+    gate: _late_gate_models._Gate, published: _publication_gate._PublishedCandidate, *, landed: bool,
+) -> _push._PushedCandidate:
+    """What the push leaves the handoff, its receipt written where it landed.
+
+    A receipt write that did not land holds the handoff behind it, so the
+    retry confirms the receipt before the label moves.
+    """
+    held = landed and _push._publication_paid(gate, published, False)
+    return _push._PushedCandidate(held=held, landed=landed and not held)
 
 
 def _standing_on(worktree: Path, approved: str) -> bool:

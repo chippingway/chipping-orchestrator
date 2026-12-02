@@ -55,11 +55,12 @@ def still_current(gate: _Gate) -> bool:
 def require_current(gate: _Gate, branch: str, candidate: str) -> None:
     """Reread the pinned report and verify that it describes the outgoing commit.
 
-    A report verified on this pull request's DESCRIPTION is held to the rule
-    its binding is held to (`late_fix_report_records.fits_the_description`),
-    here rather than after the push: pushed first, the fix would reach the
-    reviewer with a report that can never settle, and the round would be
-    spent on it.
+    A VERIFIED report is re-read where it was verified, and held to its digest
+    and, on this pull request's description, to the rule its binding is held
+    to (`late_fix_report_records.verified_report_stands`), here rather than
+    after the push: pushed first, the fix would reach the reviewer with a
+    report that can never settle, and the round would be spent on it. A
+    re-read that did not return holds the push without asking anybody.
     """
     if not still_current(gate):
         raise FixPublicationChanged
@@ -67,10 +68,11 @@ def require_current(gate: _Gate, branch: str, candidate: str) -> None:
         return
     if not candidate or probes._head_sha(gate.worktree) != candidate:
         raise FixPublicationChanged
-    if not describes_candidate(gate.state, gate.spec.slug, branch, candidate) or not (
-        late_fix_report_records.fits_the_description(gate)
-    ):
-        raise MissingFixReport
+    stands = describes_candidate(gate.state, gate.spec.slug, branch, candidate) and (
+        late_fix_report_records.verified_report_stands(gate)
+    )
+    if not stands:
+        raise FixPublicationChanged if stands is None else MissingFixReport
 
 
 def describes_candidate(state: PinnedState, repo_slug: str, branch: str, candidate: str) -> bool:

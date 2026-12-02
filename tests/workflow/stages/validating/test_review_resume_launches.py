@@ -109,6 +109,10 @@ _PARKED = ((EXECUTION_FAILED, True), None, [EXECUTION_FAILED])
 # No park standing, as `parked` reads its flags.
 _UNPARKED = (None, False)
 
+# A commit its developer left, held for the report it owes: the park that asks
+# for it, the request retired, and that park's event.
+_HELD_FOR_ITS_REPORT = ((_UNDELIVERABLE, True), None, [_UNDELIVERABLE])
+
 # Checkouts a launch that may have run left behind it: the pull request's
 # branch moved onto a push, a commit of its own the branch counts ahead,
 # loose work nothing has committed, and a remote that moved past it.
@@ -453,13 +457,14 @@ class BehindTheNoticeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
 
     def test_a_move_behind_the_notice_parks_nobody(self) -> None:
         # The notice is a request of its own. A push or a later evidence
-        # revision landing during it drops the verdict for the stage's own
-        # road, and a pull request that stops answering holds it: no park
-        # either way, the notice kept as the orchestrator's own.
-        for name, road, left in (
-            ("a push", _world.pushes, None),
-            ("later evidence", _read.settles_evidence, None),
-            ("an unread thread", _world.stops_answering, _HANDED_REQUEST),
+        # revision landing during it, or a pull request that stops answering,
+        # lands no park, the notice kept as the orchestrator's own, and keeps
+        # the request handed: the next tick retires it only over the report
+        # debt of any commit its developer left.
+        for name, road in (
+            ("a push", _world.pushes),
+            ("later evidence", _read.settles_evidence),
+            ("an unread thread", _world.stops_answering),
         ):
             with self.subTest(name):
                 self.setUp()
@@ -472,7 +477,7 @@ class BehindTheNoticeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
 
                 self.assertEqual(
                     (ran.call_count, self.parked(), _disposed.last_notice(self).count(CONTINUE)),
-                    (0, (_UNPARKED, left, []), 1),
+                    (0, (_UNPARKED, _HANDED_REQUEST, []), 1),
                 )
 
     def test_a_moved_anchor_holds_the_park(self) -> None:
@@ -543,26 +548,27 @@ class BehindTheNoticeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
             (0, ((_UNDELIVERABLE, True), None, []), None),
         )
 
-    def test_a_commit_behind_the_notice_is_published(self) -> None:
+    def test_a_commit_behind_the_notice_is_held(self) -> None:
         # The checkout carried nothing unpublished as the park was measured,
         # and a commit reaches the branch while its notice is posted: that is
-        # the developer's work, so no park lands and the verdict is dropped,
-        # and the next tick's bounce publishes the commit and hands the pull
-        # request back.
+        # the developer's work, so no park lands and the request is kept. The
+        # next tick records the report that commit owes before it retires the
+        # request, and the one after holds the commit for that report: nobody
+        # launched, nothing pushed, and no round spent.
         self.hands_over_unstarted()
         _resumed.starts(self, _resumed.STARTED)
         road = _world.AnotherRoadBehind(self, COMMENT, _resumed.asks_for_a_continue, _commits_on_the_branch)
         with patch.object(self.github, COMMENT, road):
             self.fixes(**{**_disposed.fixing(), **_IN_SYNC})
-        dropped = self.parked()
+        self.assertEqual(self.parked(), (_UNPARKED, _HANDED_REQUEST, []))
 
         ahead = {**_disposed.fixing(), **_ON_THE_COMMIT, _AHEAD_BEHIND: (1, 0)}
-        published = self.fixes(**ahead)
+        for _ in range(2):
+            self.assertEqual(self.fixes(**ahead).call_count, 0)
 
-        self.assertEqual(
-            (dropped, published.call_count, self.github.label_history[-1], self.pull_request.head.sha),
-            ((_UNPARKED, None, []), 0, VALIDATING, MEASURED_CANDIDATE_SHA),
-        )
+        self.assertEqual(self.parked(), _HELD_FOR_ITS_REPORT)
+        self.assertEqual(self.github.label_history[-1], FIXING)
+        self.assertEqual(self.pull_request.head.sha, _world.HEAD)
 
     def _parks_under_an_anchor(self, ahead: str | None, behind: str | None) -> int:
         """A started launch parked with its anchor moved `ahead` of the tick and `behind` its notice; the anchor it had.
@@ -724,11 +730,11 @@ class GuardedRecoveryTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
 
     def test_a_drop_is_refused_or_settled_once(self) -> None:
         # A launch that may have run pushed, so its request is dropped for the
-        # stage's own road. Another road putting its own verdict in that
-        # request's place right ahead of the drop refuses it, and the comment
-        # stays exactly as that road left it, the newer verdict waiting;
-        # GitHub taking the drop and losing its response drops it once. The
-        # next tick launches nobody either way.
+        # stage's own road, over a checkout standing on that push. Another
+        # road putting its own verdict in that request's place right ahead of
+        # the drop refuses it, and the comment stays exactly as that road left
+        # it, the newer verdict waiting; GitHub taking the drop and losing its
+        # response drops it once. The next tick launches nobody either way.
         for name, road, waits in _AHEAD_OF_THE_DROP:
             with self.subTest(name):
                 self.setUp()
@@ -736,7 +742,7 @@ class GuardedRecoveryTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                 _resumed.starts(self, how=_resumed.STARTED)
                 _world.pushes(self)
                 with _roads.AnotherRoadAhead(self, bool, partial(_roads.leaves, road)).patched():
-                    dropped = self.fixes(**_disposed.fixing()).call_count
+                    dropped = self.fixes(**{**_disposed.fixing(), **_PUSHED}).call_count
                 self.github.pinned_failures.lost.discard(_world.ISSUE)
                 left = (dropped, self.pinned() == self.left_behind, self.waiting())
 

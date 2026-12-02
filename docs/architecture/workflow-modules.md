@@ -2452,7 +2452,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `rewrite_recovery.py`, the abort over an uncountable lag to
                             `rewrite_recovery.answers_an_unreadable_checkout`, with the recovery's answer to its
                             reset. Both of its entries take the request the refresh built
-                            (`git/base_sync/models._AutoRebaseRequest`) and derive the attempt's context from it
+                            (`git/base_sync/models._AutoRebaseRequest`) and derive the attempt's context from it.
+                            Every anchor is first asked whether a fix owing its report holds it
+                            (`rewrite_fix_hold.py`)
+    rewrite_fix_hold.py     the hold a reviewer-requested fix owing its developer report puts on an interrupted base
+                            rebase: the rebase retried only where the report matches the replay in the checkout,
+                            the attempt otherwise kept with one repair notice per anchor, and a HEAD that would not
+                            read -- ahead of the recovery, or in the snapshot the recovery reads behind its fetch,
+                            which `rewrite_recovery.py` asks before classifying it -- holding the tick with the
+                            report, the anchor and the checkout kept and nothing announced
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads
                             (`git/base_sync/rewrite_facts.py`) to the shared finish: an unreadable head reset and
                             parked and a rebase that moved nothing cleared, both before the replay is recorded --
@@ -2480,7 +2488,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             owns the tick, and a reply it spent is not spent again by the rebase behind it); a label
                             the refresh does not drive cleared or parked, an anchor carrying none of its attempt's
                             terms parked with every record kept, there and ahead of the abort over an uncountable
-                            lag (`git/base_sync/replay_publication_parks.py`), and a checkout still on the anchor
+                            lag (`git/base_sync/replay_publication_parks.py`), a snapshot whose HEAD would not
+                            read held for a fix whose report describes the replay (`rewrite_fix_hold.py`), and a
+                            checkout still on the anchor
                             cleared or parked, both before any comparison (`git/base_sync/replay_cleanup.py`) --
                             the rebase going on behind a clear only once that clear landed; the fetch and
                             the remote comparison (`git/base_sync/snapshot.py`) and the transfer the attempt left

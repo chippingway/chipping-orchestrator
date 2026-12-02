@@ -14,6 +14,7 @@ rollback runs is recorded beside it.
 from __future__ import annotations
 
 import unittest
+from functools import partial
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.engine import base_refresh as _base_refresh
@@ -157,18 +158,30 @@ class RetryCase(ObservedCloseCase, base._SyncWorktreeWithBaseFixture, unittest.T
         self.world = world.RewriteWorld(self)
         self.git = RecoveryGit(self)
 
-    def _ticks(self, standing: str = REPLAY) -> None:
-        """Run one refresh of issue #7's checkout, standing on `standing` and level with its base."""
+    def _ticks(self, standing: str = REPLAY, fetched: str | None = None) -> None:
+        """Run one refresh of issue #7's checkout, standing on `standing` and level with its base.
+
+        A `fetched` head is the one HEAD reads as once the branch is fetched.
+        """
+        head_sha = MagicMock(return_value=standing)
+        fetch = MagicMock(return_value=base._git_result())
+        if fetched is not None:
+            fetch.side_effect = partial(self._reads_once_fetched, head_sha, fetched)
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
             rebase=MagicMock(return_value=(True, [])),
             push=self.world.push,
-            head_sha=MagicMock(return_value=standing),
-            fetch=MagicMock(return_value=base._git_result()),
+            head_sha=head_sha,
+            fetch=fetch,
             git=MagicMock(return_value=base._git_result(stdout=LEVEL)),
             hardened=self.git,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
+
+    def _reads_once_fetched(self, head_sha: MagicMock, fetched: str, *_args, **_kwargs):
+        """The fetch, behind which the checkout's HEAD reads as `fetched`."""
+        head_sha.return_value = fetched
+        return base._git_result()
 
     def _replies(self) -> int:
         """A trusted human's reply on issue #7's thread; its id."""
