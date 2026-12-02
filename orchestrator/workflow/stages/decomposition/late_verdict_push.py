@@ -40,6 +40,7 @@ from orchestrator.git.worktrees import (
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition import (
     late_outcome as _late_outcome,
+    late_park_delivery as _late_park_delivery,
     late_park_state as _late_park_state,
     late_parks as _late_parks,
 )
@@ -48,6 +49,7 @@ from orchestrator.workflow.stages.implementing import (
     late_accepted as _late_accepted,
     late_approval_reading,
     late_fix_report,
+    late_fix_report_records,
     late_gate_models as _late_gate_models,
 )
 from orchestrator.workflow.state import WorkflowLabel
@@ -85,7 +87,17 @@ _MISSING_REPORT_PARK = (
 
 
 def _reported_after_publication(context: _LateContext, branch: str) -> bool:
-    """Keep the approval until the report describes the fix already on the pull request."""
+    """Keep the approval until the report describes the fix already on the pull request.
+
+    The receipt this retry records retires the approval, so the report is
+    held here to what the push itself would have been held to: its record
+    has to describe the accepted commit, and a VERIFIED report has to read at
+    its location as its settlement will read it
+    (`late_fix_report_records.verified_report_stands`). One gone, edited, or
+    written by an author this deployment refuses parks for its repair with
+    the approval kept; a reading that did not return holds the settlement for
+    the next poll, with nothing parked.
+    """
     generation = context.generation
     if generation.publication.source_stage != WorkflowLabel.FIXING:
         return True
@@ -93,17 +105,28 @@ def _reported_after_publication(context: _LateContext, branch: str) -> bool:
     approval = late_approval_reading._approved_commit(context.state)
     if approval != generation.candidate_sha or not late_approval_reading.report_required(context.state):
         return True
-    if late_fix_report.describes_candidate(context.state, context.spec.slug, branch, generation.candidate_sha):
-        return True
-    _park_for_report(context)
-    return False
+    stands = late_fix_report.describes_candidate(
+        context.state, context.spec.slug, branch, generation.candidate_sha,
+    ) and late_fix_report_records.verified_report_stands(context.gh, context.issue, context.state)
+    if stands is False:
+        _park_for_report(context)
+    return bool(stands)
 
 
 def _park_for_report(context: _LateContext) -> None:
-    _late_parks._park(
+    """Park the adjudication for the accepted fix's report, through the strict approval checkpoint.
+
+    The park lands only over the pinned comment this tick read
+    (`late_park_state._checkpointed`): a report a maintainer restored while
+    it was being written is not written over, and the next poll acts on it.
+    Its notice is said only behind a park that landed.
+    """
+    _late_parks._stage_park(
         context, _MISSING_REPORT_PARK.format(candidate=context.generation.candidate_sha),
         reason=_late_park_state.PARK_FIX_REPORT,
     )
+    if _late_park_state._checkpointed(context):
+        _late_park_delivery._release_staged_park(context)
 
 
 def _pushed_where_it_was_measured(context: _LateContext) -> bool:

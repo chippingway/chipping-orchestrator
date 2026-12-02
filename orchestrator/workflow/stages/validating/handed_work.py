@@ -32,16 +32,18 @@ def keeps_the_work(context: _models._RequestedChanges) -> bool:
     """Record the report debt of a commit the request's developer may have left; whether its retirement may go on.
 
     The branch is placed against its pull request first. A commit it carries
-    that the pull request has not got is recorded as undescribed work owing
-    its report, once: a debt already on the comment is not written again. A
-    branch proved in sync, or holding something other than a commit -- loose
-    work, a remote that moved past it -- owes no report, and the stage's own
-    road answers that. A reading that did not return, or a debt that did not
-    land, keeps the request for a later tick, nothing retired.
+    that the pull request has not got -- stranded, or on a branch that
+    diverged from a remote that moved past it too -- is recorded as
+    undescribed work owing its report, once: a debt already on the comment is
+    not written again. A branch proved in sync, or only behind a remote that
+    moved past it, carries nothing the pull request has not got and owes no
+    report here, and the stage's own road answers it. A reading that did not
+    return, or a debt that did not land, keeps the request for a later tick,
+    nothing retired.
     """
     branch = _stranded.branch_position(context.spec, context.wt, context.state, context.issue)
     if branch.unread:
         return False
-    return not branch.stranded or _fix_timeout.record_discovered_work(
-        context.gh, context.issue, context.state, "", branch.candidate,
+    return not branch.unpublished or _fix_timeout.record_discovered_work(
+        context.gh, context.issue, context.state, "", branch.unpublished,
     )

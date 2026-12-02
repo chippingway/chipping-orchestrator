@@ -49,6 +49,9 @@ RETURNED_VERDICT = "review_returned_verdict"
 # pull request, which has not moved.
 STRANDED = drift_reports.STRANDED
 
+# A head the pull request is moved to past the checkout, which neither carries.
+MOVED_HEAD = "e" * len(PUBLISHED_HEAD)
+
 # What a tick that published nothing and ran nobody did, over a pull request
 # still on the head the round opened on.
 NOTHING_DONE = (0, (), PUBLISHED_HEAD)
@@ -77,13 +80,14 @@ class _HeldFixWorld(fix_reports._FixReportMixin):
         """One dispatched tick, answered by `replies` in order: the runs it made, what it pushed, and the PR head.
 
         Its push asks the final question every push asks before it lands, so
-        whatever the gate would refuse at the last moment is refused here too.
+        whatever the gate would refuse at the last moment is refused here too,
+        and only a push that landed counts as pushed.
         """
         runs = MagicMock(side_effect=fix_reports._Runs(*replies))
-        run_options.setdefault("push_branch", self._asks_then_lands)
+        pushed: list[str] = []
+        run_options.setdefault("push_branch", partial(self._asks_then_lands, pushed))
         mocks = self._ticked(self._dispatch, runs, **run_options)
-        pushed = tuple(call.kwargs["revision"] for call in mocks["_push_branch"].call_args_list)
-        return mocks["run_agent"].call_count, pushed, self.pull_request.head.sha
+        return mocks["run_agent"].call_count, tuple(pushed), self.pull_request.head.sha
 
     def held(self) -> tuple:
         """The round, the park and its reason, and the debt the pinned comment records."""
@@ -97,11 +101,12 @@ class _HeldFixWorld(fix_reports._FixReportMixin):
         reviewer = _agent(session_id=fix_reports.REVIEWER_SESSION, last_message=last_message)
         return self.dispatched(reviewer, **STRANDED)
 
-    def _asks_then_lands(self, *_args, revision=None, **_kwargs) -> bool:
-        """A push that asks its final question, then leaves the pull request on the commit it sent."""
+    def _asks_then_lands(self, pushed: list[str], *_args, revision=None, **_kwargs) -> bool:
+        """A push that asks its final question, then leaves the pull request on the commit it sent, in `pushed`."""
         push_questions._asks()
         if revision:
             self.pull_request.head.sha = revision
+            pushed.append(revision)
         return True
 
     def _dispatch(self, github, issue, *, run_agent, **run_options):
@@ -146,6 +151,21 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
         self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
         self.assertEqual(self.held(), HELD_FOR_THE_REPORT)
 
+    def test_a_diverged_branch_keeps_the_debt(self) -> None:
+        # The pull request moves past the checkout before the first poll, so
+        # the branch has diverged from it with the commit the run left. The
+        # request is retired over that commit's report debt all the same, and
+        # once the pull request is put back the quiet polls hold the commit,
+        # the round unspent.
+        self.pull_request.head.sha = MOVED_HEAD
+        diverged = {**STRANDED, drift_reports.FETCHED_TIP: MOVED_HEAD, drift_reports.AHEAD_BEHIND: (1, 1)}
+        self.assertEqual(self.dispatched(**diverged), (0, (), MOVED_HEAD))
+        self.assertFalse(self.pinned()[RETURNED_VERDICT])
+        self.pull_request.head.sha = PUBLISHED_HEAD
+        for _ in range(2):
+            self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+        self.assertEqual(self.held(), HELD_FOR_THE_REPORT)
+
     def test_a_relabel_publishes_nothing(self) -> None:
         # Moved to `workflow:validating` before any poll on fixing, and again
         # after one: the reviewer's stage never runs a reviewer over the
@@ -159,6 +179,21 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
                 for _ in range(3):
                     self.assertEqual(self.reviewed(), NOTHING_DONE)
                 self.assertEqual(self.held(), HELD_FOR_THE_REPORT)
+
+    def test_a_relabelled_reply_verifies_its_report(self) -> None:
+        # Held on `workflow:validating`, the reply resumes the developer, who
+        # verifies a description that neither closes the issue nor names the
+        # session. Its settlement would refuse it, so the push is refused
+        # first on this label as on fixing: the commit stays local, the round
+        # unspent, and the issue parked for a report.
+        self.github.apply_foreign_label(self.issue, LABEL_VALIDATING)
+        self.reviewed()
+        self.pull_request.body = "Report on the fix, with no closing reference or session attribution."
+        fix_reports.replied(self, "Please finish reporting the outstanding reviewer fix.")
+        verified = fix_reports.verified(PR_NUMBER, None, self.pull_request.body)
+        self.assertEqual(self.dispatched(verified, **STRANDED), (1, (), PUBLISHED_HEAD))
+        round_and_park = self.held()[:2]
+        self.assertEqual(round_and_park, (0, (True, UNDELIVERABLE)))
 
     def test_a_reply_resumes_on_the_commit(self) -> None:
         # The reply resumes the one developer on the commit already there; its

@@ -1477,6 +1477,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             report's author are read under boundaries of their own, since each is a lazy member that
                             can fail on a worker holding an uncompleted object -- and an author nobody could read
                             HOLDS rather than standing down, because it is not an author this deployment refuses.
+                            That location-and-author reading (`reads_the_verification`) is shared with the
+                            publication gate, which asks it before any push the report is about.
                             Both roads prove the room first: the settlement's own guarded commit is PREPARED over the
                             comment read afresh before anything is posted, since what the record reserved may since
                             have been spent by the routes a deferred transaction let run, and a comment whose records
@@ -3824,6 +3826,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             nobody having read it; that proof first holds the tree to the issue's own branch
                             (`creation._proven_checkout`), refusing a handoff from any other, and is asked again
                             immediately before the label (`_proven_before_the_label`), behind the writes between
+                            the two. A fixing candidate's report is read again before a retry that finds the commit
+                            already on the pull request records its receipt -- a VERIFIED one at its location, as
+                            its settlement will read it -- and its missing-report park lands only through the strict
+                            approval checkpoint, so a report restored while it is written is kept for the next poll
       late_replay_debt.py   the report debt that push leaves where the candidate is an auto-rebase replay the
                             generation took over (`workflow/engine/rewrite_takeover.py`): proved by that ownership
                             and the code-publication receipt naming the replay over the frozen head on the frozen
@@ -5131,15 +5137,17 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       late_fix_report.py    the report required to publish a held fix, checked by the live fix, stranded-commit
                             handler, recovery poll, and settlement of an oversized fix. The transport rechecks the
                             pinned report against the outgoing commit before its final PR and issue-close checks,
-                            and a report verified on the pull request's description only while that body closes
-                            the issue and names the session. A report already settled on the approved commit, with
+                            A report already settled on the approved commit, with
                             nothing recorded since, satisfies the approval, and a fixing round waits on either a
                             report owed its publication or one its fix still needs.
       late_fix_report_records.py
                             the pinned records that decision reads: whether a report is outstanding, its source SHA
                             (from the delivery itself or the capture naming its receipt), the pending report naming
                             this publication, whether the last settlement is about the approved commit on this pull
-                            request, and the description a verification names, read before the push.
+                            request, and the verified report re-read before the push on every route -- its location
+                            at the digest verified, under a trusted author, by the settlement's own reading
+                            (`workflow/engine/report_publishing.reads_the_verification`), and a description that
+                            still closes the issue and names the session.
       late_push.py          the one call every gated push onto a pull request the remote already carries goes
                             through -- the checkout proven the issue's own before anything else, then measure, push
                             named against the measured candidate and leased against the
@@ -5186,7 +5194,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       late_transport.py     sends every gated push after checking that the publication is still open and the checkout
                             belongs to the issue. The ordinary branch push and the base rebase's candidate transport
                             share the final checkout proof. For a review fix the git transport rechecks the
-                            report and candidate immediately before sending. The base refresh and its recovery supply
+                            report and candidate immediately before sending, and on every route it re-reads a
+                            verified report on this pull request, decided on that recorded report rather than on
+                            the label. The base refresh and its recovery supply
                             a two-step transport so their checkout and remote reads precede the closing check.
       late_accepted.py      the push an adjudication already accepted, taken with no measurement -- a verdict read
                             this exact diff and said it ships as one change -- but still named against the commit
@@ -6308,9 +6318,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the remote unread, and publication still proves the remote head, the lease and a clean
                             tree. Once the local commit is proved, the developer can resume with unfinished edits.
       handed_work.py        the debt a handed change request's developer may have left, recorded before the
-                            recovery retires the request: a commit the pull request has not got is recorded as
-                            undescribed work owing its report, so no quiet poll or relabel publishes it; a branch
-                            reading that did not return, or a debt write that did not land, keeps the request.
+                            recovery retires the request: a commit the pull request has not got -- stranded, or on a
+                            branch that diverged from a remote that moved past it -- is recorded as undescribed work
+                            owing its report, so no quiet poll or relabel publishes it; a branch reading that did
+                            not return, or a debt write that did not land, keeps the request.
       report_settlement.py  a recorded report bound to the publication the code-publication receipt names -- only
                             where the checkout, resolved as the reviewer resolves it, stands on that commit -- over
                             the pull request, its description, and the issue all read again by number: the binding

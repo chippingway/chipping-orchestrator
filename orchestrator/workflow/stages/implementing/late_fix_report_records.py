@@ -8,26 +8,30 @@ transaction stands on the pinned comment, and its source commit is proved by
 that record. Once settled, the handoff names the commit and pull request it
 was settled on, which is what an approval paid after the settlement reads.
 A VERIFIED report is the one reading that is not on the comment: the
-settlement re-reads its location against the digest verified, and the binding
-refuses a description whose body does not close the issue and name the
-session (`report_locations.costs_the_description`), so both are read before
-the push rather than after it.
+settlement re-reads its location against the digest verified and holds its
+author to the trust rule, and the binding refuses a description whose body
+does not close the issue and name the session
+(`report_locations.costs_the_description`), so each is read before the push
+rather than after it -- on every route, and by the settlement's own reading.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from github.Issue import Issue
+
+from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportPresence
 from orchestrator.workflow.engine import (
     completion_state,
     report_delivery_state,
     report_locations,
+    report_publishing,
     report_record_state,
     report_settlement_state,
 )
 from orchestrator.workflow.stages.implementing import dev_pr, late_approval_reading
-from orchestrator.workflow.stages.implementing.late_gate_models import _Gate
 
 _PR_NUMBER = "pr_number"
 
@@ -77,27 +81,36 @@ def report_on(state: PinnedState, repo_slug: str, branch: str) -> Any:
     return pending if (subject.repo_slug, subject.pr_number, subject.branch) == publication else None
 
 
-def verified_report_stands(gate: _Gate) -> bool | None:
-    """Whether a verified report still reads as verified, or None where the reading did not return.
+def verified_report_stands(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool | None:
+    """Whether a verified report on this pull request still reads as verified, or None where a reading did not return.
 
-    Its location is re-read against the digest verified, as the settlement
-    re-reads it (`report_publishing.verifies_the_report`): a report removed or
-    edited since is not the report anybody verified, and pushed first the fix
-    would reach the reviewer with a report that can never settle. A report
-    that IS this pull request's description must also still close the issue
-    and name the session. A published report names no location yet, so there
-    is nothing to re-read.
+    Asked of the outstanding report, delivered or pending, whatever the
+    label, since it is the report the publication's settlement will verify.
+    Its location is re-read against the digest verified, and its author held
+    to the trust rule, by the reading the settlement takes itself
+    (`report_publishing.reads_the_verification`): a report removed, edited
+    since, or written by an author this deployment refuses is not one that
+    can settle, and pushed first the work would reach the reviewer with a
+    report that never will. A report that IS this pull request's description
+    must also still close the issue and name the session. A published report
+    names no location yet, and one on another pull request is not this
+    publication's, so neither is re-read here.
     """
-    state = gate.state
     report = report_delivery_state.read_delivered_report(state) or report_record_state.read_pending_report(state)
     location = getattr(report, "location", None)
-    if location is None:
+    if location is None or location.pr_number != state.get(_PR_NUMBER):
         return True
-    lookup = gate.gh.reread_report_location(location, content_sha256=report.content_revision)
-    if lookup.presence is not ReportPresence.PRESENT:
-        return None if lookup.presence is ReportPresence.UNCONFIRMED else False
-    if not report_locations.costs_the_description(report, state.get(_PR_NUMBER), describes_the_issue=False):
-        return True
+    lookup, trusted = report_publishing.reads_the_verification(gh, location, report.content_revision)
+    standing = _standing(lookup.presence, trusted)
+    if not (standing and report_locations.costs_the_description(report, location.pr_number, describes_the_issue=False)):
+        return standing
     return report_locations.describes_the_issue(
-        lookup.found, gate.issue.number, dev_pr._dev_pr_attribution(state), gate.gh.repo_slug,
+        lookup.found, issue.number, dev_pr._dev_pr_attribution(state), gh.repo_slug,
     )
+
+
+def _standing(presence: ReportPresence, trusted: bool | None) -> bool | None:
+    """One verification reading as an answer: None where a request did not return, else whether it holds."""
+    if presence is ReportPresence.UNCONFIRMED or (presence is ReportPresence.PRESENT and trusted is None):
+        return None
+    return presence is ReportPresence.PRESENT and bool(trusted)

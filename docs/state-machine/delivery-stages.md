@@ -5579,9 +5579,10 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      feedback left as persisted and no post made again. A subject that moved and a handed verdict
      whose developer may have run, its subject resolved again, drop the verdict, restoring no checkout, so one that will
      not restore holds nothing up -- the handed one only once the branch is placed against its pull request and a
-     commit the pull request has not got is recorded as undescribed work owing its report
-     (`validating/handed_work.py`), a reading that did not return keeping the verdict -- in a guarded commit over
-     the comment read afresh -- only while it still carries that verdict, nothing of the tick's own beside it, and
+     commit the pull request has not got, on a branch that diverged from it too, is recorded as undescribed work
+     owing its report (`validating/handed_work.py`), a reading that did not return keeping the verdict -- in a
+     guarded commit over the comment read afresh -- only while it still carries that verdict, nothing of the tick's
+     own beside it, and
      the latter only while that reading's run ledger still shows the launch not owed, decided on that ledger too,
      so a start written away with its charge left unstarted drops nothing and the next tick launches the developer
      owed -- and end the tick, for the next tick's round; a verdict another

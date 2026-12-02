@@ -222,6 +222,20 @@ class _StrandedEvidence:
         return self.finding in _UNREAD
 
     @property
+    def unpublished(self) -> str:
+        """The local commit this reading counted ahead of its pull request, wherever the remote stands.
+
+        The stranded commit, and the one a DIVERGED branch carries past a
+        remote that moved past it too: that branch is refused for publication,
+        but the commit is still one the pull request has not got, and a road
+        that has to say what the branch may be holding -- a report owed for a
+        developer's work -- may not read the refusal as an empty branch. ""
+        for every other reading, a branch only behind its remote included:
+        everything it carries is already on the pull request.
+        """
+        return self.candidate if self.finding in {_STRANDED, _REMOTE_MOVED} else ""
+
+    @property
     def unread_tree(self) -> bool:
         """Whether this reading stopped on a checkout status that established nothing.
 
@@ -258,7 +272,7 @@ def _stranded_evidence(
     if unclean:
         return _StrandedEvidence(unclean)
     position = branch_position(spec, wt, state, issue)
-    if position.candidate:
+    if position.candidate and not position.refusal:
         # A publishable commit must still include all the work after the fetch and count.
         unclean = _tree_refusal(wt)
         if unclean:
@@ -314,7 +328,9 @@ def _counted_against_the_remote(
     is ahead AND behind is carrying unpublished work over a head nobody
     reconciled, which is the one shape where publishing would lose somebody
     else's commit. Named as the moved remote it is, the caller holds rather
-    than reading a refusal as an empty branch.
+    than reading a refusal as an empty branch -- and where the branch is
+    ahead as well, the refusal carries the local commit it counted
+    (`_StrandedEvidence.unpublished`), never as a head to publish.
 
     The count names `frozen` rather than the checkout's symbolic `HEAD`, so
     what the numbers describe is the commit this reading is about however many
@@ -329,7 +345,7 @@ def _counted_against_the_remote(
     if not divergence.readable:
         return _StrandedEvidence(_UNREADABLE_DIVERGENCE)
     if divergence.behind:
-        return _StrandedEvidence(_REMOTE_MOVED)
+        return _StrandedEvidence(_REMOTE_MOVED, candidate=frozen if divergence.ahead else "")
     return _placed_at(divergence, frozen, wt)
 
 

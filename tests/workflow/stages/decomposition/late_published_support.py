@@ -11,13 +11,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from orchestrator.github.developer_reports import content_digest
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.late_split.publication import PublicationContext
 from tests.support.fakes import (
+    FakeComment,
     FakeGitHubClient,
     FakePR,
     FakePRRef,
     FakePRRepo,
+    FakeUser,
 )
 from tests.workflow.report_values import _recovered_report
 from tests.workflow.stages.decomposition.late_test_support import (
@@ -27,6 +30,9 @@ from tests.workflow.stages.decomposition.late_test_support import (
     PUBLISHED_SOURCE_STAGE,
     late_generation,
 )
+
+# The PR comment a verified fix report is read from.
+_VERIFIED_COMMENT_ID = 47_945
 
 
 def published_generation(
@@ -81,3 +87,20 @@ def restore_fix_report(github: FakeGitHubClient, issue, source: str) -> None:
     state.state_data.update(_recovered_report(issue, route="workflow:fixing", source_sha=source))
     state.set("developer_report_unreported_work", False)
     github.write_pinned_state(issue, state)
+
+
+def verify_fix_report(github: FakeGitHubClient, issue, pull_request: FakePR, source: str) -> FakeComment:
+    """Restore the accepted fix's report as one VERIFIED on a comment the issue's author wrote on `pull_request`."""
+    comment = FakeComment(id=_VERIFIED_COMMENT_ID, body="Report on the fix.", user=FakeUser(issue.user.login))
+    pull_request.issue_comments.append(comment)
+    restore_fix_report(github, issue, source)
+    state = github.read_pinned_state(issue)
+    report = state.get("developer_report_delivery")
+    report.pop("report")
+    report.update(
+        mode="verify", location_pr=pull_request.number, location_comment=comment.id,
+        content=content_digest(comment.body),
+    )
+    state.set("developer_report_delivery", report)
+    github.write_pinned_state(issue, state)
+    return comment

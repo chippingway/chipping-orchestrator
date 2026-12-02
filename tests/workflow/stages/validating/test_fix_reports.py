@@ -293,9 +293,11 @@ class FixReportIdentityTest(unittest.TestCase, world._FixReportMixin):
     def test_an_edited_report_holds_the_push(self) -> None:
         # A human edits the verified report -- the description, or a comment
         # -- as the push asks its last question, which moves it off the digest
-        # verified: the push is refused and the round parked for a report. A
-        # re-read that does not return holds the push and announces nothing.
-        for road in ("description", "comment", "unread"):
+        # verified, or the allowlist stops trusting the comment's author: its
+        # settlement would refuse it, so the push is refused and the round
+        # parked for a report. A re-read that does not return holds the push
+        # and announces nothing.
+        for road in ("description", "comment", "stranger", "unread"):
             with self.subTest(road=road):
                 self.setUp()
                 self.pull_request.body = "\n\n".join((
@@ -310,6 +312,11 @@ class FixReportIdentityTest(unittest.TestCase, world._FixReportMixin):
                     ),
                     "comment": (
                         partial(setattr, comment, "body", f"{HUMAN_REPORT}\n\nEdited."),
+                        world.verified(PR, comment.id, HUMAN_REPORT),
+                    ),
+                    # Restored with the rest of the tick's author policy.
+                    "stranger": (
+                        partial(setattr, config, "ALLOWED_ISSUE_AUTHORS", (self.issue.user.login,)),
                         world.verified(PR, comment.id, HUMAN_REPORT),
                     ),
                     "unread": (

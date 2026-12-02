@@ -7,6 +7,9 @@ the issue or pull request closed, and proves the checkout belongs to the
 issue. It supplies the final check that the git transport runs after preparing
 the push. For a review fix, it verifies the report against the outgoing commit
 and rechecks the pull request before the final checkout proof and issue-close latch.
+On every route, a verified report on this pull request is re-read as its
+settlement will re-read it, so a push never goes out ahead of a report that
+can no longer settle.
 
 Ordinary publications use the branch push. A base rebase, its retry, and the
 leased confirmation of an already landed replay supply a `Transport` that
@@ -24,6 +27,7 @@ from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import creation as _creation
 from orchestrator.workflow.stages.implementing import (
     late_fix_report,
+    late_fix_report_records,
     late_gate_models as _late_gate_models,
     late_publication as _late_publication,
 )
@@ -103,6 +107,23 @@ def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, re
         late_fix_report.require_current(gate, branch, revision)
         if _late_publication._publication_ended(gate) or not _worktree_status._worktree_status(gate.worktree).is_clean:
             raise late_fix_report.FixPublicationChanged
+    _requires_the_verification(gate)
     _creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=rebasing)
     if gate.review_fix and gate.close_was_observed:
         raise late_fix_report.FixPublicationChanged
+
+
+def _requires_the_verification(gate: _late_gate_models._Gate) -> None:
+    """Refuse the push behind a verified report that no longer reads as verified, whatever the route.
+
+    Decided on the outstanding report the pinned comment records rather than
+    on the label: a held fix answered on `workflow:validating` publishes
+    through a road no fix gate is asked on, and its report is settled the
+    same way all the same. One gone, edited, written by an author this
+    deployment refuses, or a description that no longer names the issue is a
+    missing report; a reading that did not return holds the push for the next
+    poll.
+    """
+    stands = late_fix_report_records.verified_report_stands(gate.gh, gate.issue, gate.state)
+    if not stands:
+        raise late_fix_report.FixPublicationChanged if stands is None else late_fix_report.MissingFixReport

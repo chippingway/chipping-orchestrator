@@ -717,7 +717,8 @@ The live fix, stranded-commit handler, and recovery poll share this decision. Th
 write measurements, approvals, receipts and repair parks through the strict pinned edit, only over the pinned state
 they read; a checkpoint that does not land stops the publication.
 A handed change request whose developer may have run is retired only after recovery records the report debt of a
-commit the pull request has not got, and a branch reading that does not return keeps the request. Neither a quiet
+commit the pull request has not got, including on a branch that diverged from a remote that moved past it, and a
+branch reading that does not return keeps the request. Neither a quiet
 poll nor a relabel to `workflow:validating` publishes that commit or spends its review round, and recovery never
 reruns the developer to find the work again.
 The measured fixing candidate carries its report requirement into approval, including when its report is withdrawn
@@ -731,14 +732,18 @@ the hand-back waits until recovery pays the approval against the head the pull r
 ordinary or size-approved fix push, the orchestrator verifies the report against the candidate, reads the pull
 request's open state, proves the checkout belongs to the issue, and checks the issue-close latch. An unbound fix
 report must identify the commit through its own source SHA or the capture naming its receipt. A verified report
-must also name the intended pull request and still hold the content digest verified at its location; one removed or
-edited since parks like a missing report, and a re-read that does not return holds the push for the next poll.
+must also name the intended pull request and still hold the content digest verified at its location under an author
+the trust rule accepts, read as its settlement reads it; one removed, edited since, or written by a refused author
+parks like a missing report, and a re-read that does not return holds the push for the next poll. The recorded
+report decides this check, not the label, so every route that can publish a held fix applies it.
 For a report-only fix, the published head must match the commit observed
 when the developer finished. These checks also apply when recovery binds the report to work already on the pull
 request. A confirmed missing report on an accepted fixing candidate
 keeps the approval and parks adjudication with one notice naming the commit and the repair. This also applies when
-an operator has pushed the approved commit. Recovery verifies its report before recording the receipt and retiring
-the approval, and the accepted fix returns to `workflow:fixing` only once that receipt's write is confirmed.
+an operator has pushed the approved commit. Recovery verifies its report, re-reading a verified one at its location,
+before recording the receipt and retiring the approval, and the accepted fix returns to `workflow:fixing` only once
+that receipt's write is confirmed. That missing-report park lands only through the strict approval checkpoint, so a
+report restored while it is written is kept for the next poll.
 A fix report that verifies another PR parks as `report_undeliverable` and identifies the local
 commit and intended PR. So does a report verified on the pull request's description when that description does not
 close the issue and name the session, before the push and before any round is charged.
