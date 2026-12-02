@@ -1,0 +1,120 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+"""Changes to a held fix while its reported commit is being prepared for push."""
+from __future__ import annotations
+
+import unittest
+from contextlib import ExitStack, contextmanager
+from functools import partial
+from unittest.mock import Mock, patch
+
+from orchestrator.git import push_questions
+from orchestrator.git.verification import status
+from orchestrator.workflow.engine import report_delivery, report_delivery_state
+from tests.workflow import drift_reports, fix_reports, git_owners, interleaving
+from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING
+
+ISSUE = 1_794
+PR = 17_940
+PUSH_BRANCH = "_push_branch"
+REVIEW_ROUND = "review_round"
+
+# The report a human posted on the pull request, which the resumed round verifies.
+VERIFIED_REPORT = "### Report\n\nEvery case the reviewer named is covered; the suite passes."
+
+# What lands while the push re-reads that report: a withdrawal of it from the
+# pinned comment, a merge of the pull request, and loose work in the tree.
+WITHDRAWN = "withdrawn"
+MERGED = "merged"
+DIRTIED = "dirtied"
+
+
+class FixPublicationTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """The push transport asks again after its preparation and before sending anything."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.requested_fix("Which cases should the report explain?")
+        fix_reports.replied(self)
+
+    def test_a_moved_fix_stays_unpublished(self) -> None:
+        moved = Mock(return_value=drift_reports.STRANDED_HEAD)
+        self._refused_during_preparation(git_owners.seam_patch("_head_sha", moved))
+
+    def test_a_withdrawn_report_holds_the_fix(self) -> None:
+        self._refused_during_preparation(self._withdrawn_report())
+        self.assertTrue(self.pinned()[report_delivery.UNREPORTED_WORK])
+
+    def test_a_merge_during_the_final_report_read(self) -> None:
+        merge = partial(setattr, self.pull_request, "merged", True)
+        merges = interleaving._RacesPastTheStep(self.github.read_pinned_state, merge)
+        self._refused_during_preparation(patch.object(self.github, "read_pinned_state", side_effect=merges))
+
+    def _refused_during_preparation(self, change) -> None:
+        mocks = self.parked_resume(
+            fix_reports.reported(), **drift_reports.STRANDED, push_branch=partial(self._prepare_push, change),
+        )
+        mocks[PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
+        self.assertEqual(self.pinned()[REVIEW_ROUND], 0)
+
+    def _prepare_push(self, change, *_args, **_kwargs) -> None:
+        with change:
+            push_questions._asks()
+        self.fail("The changed fix reached git push")
+
+    @contextmanager
+    def _withdrawn_report(self):
+        """An operator edits the existing pinned comment while the transport prepares the push."""
+        state = self.github._pinned[self.issue.number]
+        report_delivery_state.clear_delivered_report(state)
+        state.set(report_delivery.UNREPORTED_WORK, True)
+        yield
+
+
+class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """What moves while the push re-reads its VERIFIED report is read behind that request."""
+
+    def test_a_move_during_the_report_read_holds(self) -> None:
+        # The push's last question re-reads the verified comment first, and
+        # only behind that request asks whether the pinned report still
+        # stands, the pull request is open, and the tree is clean -- so a
+        # withdrawal, a merge, or loose work landing during it refuses the
+        # push with the lease unchanged, the round unspent.
+        for road in (WITHDRAWN, MERGED, DIRTIED):
+            with self.subTest(road=road):
+                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.requested_fix("Which cases should the report explain?")
+                fix_reports.replied(self)
+                comment = fix_reports.published_report(self, VERIFIED_REPORT)
+                verified = fix_reports.verified(PR, comment.id, VERIFIED_REPORT)
+                mocks = self.parked_resume(
+                    verified, **drift_reports.STRANDED, push_branch=partial(self._asks_past_the_read, road),
+                )
+                mocks[PUSH_BRANCH].assert_called_once()
+                self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+                self.assertEqual(self.pinned()[REVIEW_ROUND], 0)
+                if road == WITHDRAWN:
+                    self.assertTrue(self.pinned()[report_delivery.UNREPORTED_WORK])
+
+    def _asks_past_the_read(self, road: str, *_args, **_kwargs) -> None:
+        """The push's final question, with `road` landing as each re-read of the report returns."""
+        with ExitStack() as during:
+            moves = {
+                WITHDRAWN: self._withdraws,
+                MERGED: partial(setattr, self.pull_request, "merged", True),
+                DIRTIED: partial(during.enter_context, patch.object(
+                    status, "_worktree_status", return_value=status._WorktreeStatus(1, ("loose.txt",)),
+                )),
+            }
+            reads = interleaving._RacesPastTheStep(self.github._report_thread, moves[road])
+            during.enter_context(patch.object(self.github, "_report_thread", side_effect=reads))
+            push_questions._asks()
+        self.fail("The push went out past a move during its report read")
+
+    def _withdraws(self) -> None:
+        """An operator withdraws the report from the pinned comment."""
+        state = self.github._pinned[self.issue.number]
+        report_delivery_state.clear_delivered_report(state)
+        state.set(report_delivery.UNREPORTED_WORK, True)

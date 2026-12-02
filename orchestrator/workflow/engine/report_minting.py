@@ -163,6 +163,7 @@ def minted_report(
         watermarks=_carried_on(
             [_boundaries(record.watermarks) for record in superseded], handed.watermarks,
         ),
+        source_sha=handed.source_sha,
         **carried,
     )
 

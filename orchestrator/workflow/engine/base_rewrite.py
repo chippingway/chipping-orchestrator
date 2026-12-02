@@ -15,7 +15,9 @@ settled before a new rebase is begun, so an anchor an earlier tick pinned is
 never rewritten out from under the comparison that would have resolved it --
 and a recovery that took the anchor down has the refresh's own selection
 asked again before any rebase behind it, since the anchor is what set the
-rest of that selection aside. Only then does ``startup`` anchor and run the
+rest of that selection aside. A reviewer-requested fix owing its report is
+asked ahead of all of it whether it holds the anchor (``rewrite_fix_hold``).
+Only then does ``startup`` anchor and run the
 rebase, and only a rebase that returns a known pre-rebase SHA reaches the
 publication -- the failure paths have already routed themselves to
 ``conflicts`` or to a park.
@@ -52,6 +54,7 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
 from orchestrator.workflow.engine import (
+    rewrite_fix_hold as _fix_hold,
     rewrite_landing_moved as _landing_moved,
     rewrite_publication as _rewrite_publication,
     rewrite_recovery as _rewrite_recovery,
@@ -63,6 +66,8 @@ def _publish_auto_rebase_from_pr(
     context: _AutoRebaseContext, pr: PullRequest, consumed_comment_id: int | None,
 ) -> None:
     """Complete the recovery / rebase / publish phase for an opened PR."""
+    if _fix_hold.held_for_fix_report(context):
+        return
     recovery = _rewrite_recovery.decides(context, consumed_comment_id)
     if not recovery.should_continue:
         return
@@ -129,7 +134,7 @@ def _answers_an_anchor_under_a_park(context: _AutoRebaseContext) -> None:
         return
     if eligibility._open_auto_rebase_pr(context) is None:
         return
-    if eligibility._answers_only_the_anchor(context):
+    if eligibility._answers_only_the_anchor(context) and not _fix_hold.held_for_fix_report(context):
         _rewrite_recovery.decides(context, None)
 
 
@@ -144,7 +149,10 @@ def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
     reply. Only the step past them differs. There is no lag to route on and no head worth comparing, so
     nothing is fetched and nothing is classified: the recovery takes its
     fail-closed abort directly, with what it owes over that abort's reset
-    (`rewrite_recovery.answers_an_unreadable_checkout`).
+    (`rewrite_recovery.answers_an_unreadable_checkout`) -- save over a replay
+    a held fix's report describes, which that reset would displace whatever
+    HEAD reads, so it is kept with its anchor for the next poll
+    (`rewrite_fix_hold.holds_an_uncompared_replay`).
     """
     context = request.to_context(_PENDING_PUSH_SHA)
     if not eligibility._auto_rebase_label_is_eligible(context, _landing_moved.abandons_unproved):
@@ -152,7 +160,9 @@ def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
     retry = eligibility._auto_rebase_retry_decision(context)
     if eligibility._open_auto_rebase_pr(context) is None:
         return
-    if retry.should_continue or eligibility._answers_only_the_anchor(context):
+    if not (retry.should_continue or eligibility._answers_only_the_anchor(context)):
+        return
+    if not _fix_hold.holds_an_uncompared_replay(context):
         _rewrite_recovery.answers_an_unreadable_checkout(context, retry.consumed_comment_id)
 
 

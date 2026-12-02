@@ -4,8 +4,8 @@
 
 The windows `test_report_settlement.py` leaves open, read from the other side:
 a report recorded and never bound, and a round whose publication settled while
-nobody was looking. The helpers are reached directly rather than through a
-dispatched tick, which is what they are for.
+nobody was looking. A fixing tick recovering an uncaptured report also has to
+match its source commit before publishing or binding it.
 
 Two distinctions carry every case here, and both are about what an answer is
 EVIDENCE of. A checkout that refuses for good -- gone, or proved to be carrying
@@ -21,7 +21,6 @@ happens to carry, each of which outlives the transaction that made it.
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import unittest
 from functools import partial
 from unittest.mock import patch
@@ -35,12 +34,10 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.fixing import report_recovery as _recovery
 from orchestrator.workflow.state import WorkflowLabel
+from tests.workflow import drift_reports, fix_report_crashes, fix_reports
 from tests.workflow.stages.fixing import (
     report_crash_support as crash,
     report_settlement_support as support,
-)
-from tests.workflow.stages.implementing_fixing_test_cases import (
-    posted_comment_contains,
 )
 
 # The park reason somebody else's question left standing, which no publication
@@ -202,9 +199,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
 
         parked = self.pinned()
         self.assertEqual(parked.get(support.PARK_REASON), crash.UNDELIVERABLE)
-        self.assertTrue(
-            posted_comment_contains(self.gh, crash.UNREADABLE_PHRASE),
-        )
+        self.assertIn(crash.UNREADABLE_PHRASE, self.gh.posted_comments[-1][1])
         self.assertEqual(parked.get(_records.DELIVERED_REPORT), truncated)
 
     def test_a_proved_checkout_publishes_and_settles(self) -> None:
@@ -251,13 +246,8 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
         # commit this checkout proves. Nothing is discarded, nothing is said,
         # and the tick goes on to the roads that answer it -- the one that
         # republishes a commit the pull request has not got among them.
-        standing = dataclasses.replace(
-            self.pull_request, head=support.FakePRRef(sha=support.MOVED_SHA),
-        )
-
-        with _PROVED(), patch.object(
-            self.gh, "get_pr", return_value=standing,
-        ):
+        moved = {"head": support.FakePRRef(sha=support.MOVED_SHA)}
+        with _PROVED(), crash.a_publication(self, moved):
             self.assertFalse(recovered(self))
 
         self.assertIsNone(self.pinned().get(support.PARK_REASON))
@@ -320,9 +310,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
                     self.assertFalse(recovered(self))
 
                 parked = self.pinned()
-                self.assertTrue(posted_comment_contains(
-                    self.gh, crash.UNPUBLISHABLE_PHRASE,
-                ))
+                self.assertIn(crash.UNPUBLISHABLE_PHRASE, self.gh.posted_comments[-1][1])
                 self.assertEqual(
                     parked.get(support.PARK_REASON), crash.UNDELIVERABLE,
                 )
@@ -450,6 +438,19 @@ class ReportObligationTest(unittest.TestCase, support.FixingReportCase):
                 self.assertEqual(self.pinned(), before)
                 self.assertEqual((self.gh.label_history, self.gh.posted_pr_comments), ([], []))
 
+    def test_checkout_readings_for_binding(self) -> None:
+        for case, checkout, proved in (
+            ("a clean checkout on a head", _PROVED, support.HEAD_SHA),
+            ("a worktree that is gone", _GONE, ""),
+            ("a tree proved dirty", _DIRTY, ""),
+            ("a status nobody could read", _UNREAD_TREE, None),
+            ("a head that would not resolve", _UNREAD_HEAD, None),
+        ):
+            with self.subTest(case=case), checkout():
+                self.assertEqual(
+                    _recovery._published_checkout(self.ctx()), proved,
+                )
+
 
 class TerminalParkTest(unittest.TestCase, support.FixingReportCase):
     """The write the notice a checkout no road can publish from rides."""
@@ -490,30 +491,31 @@ class TerminalParkTest(unittest.TestCase, support.FixingReportCase):
                 self.assertTrue(durable.get(crash.OWED_REPORT))
 
 
-class PublishedCheckoutTest(unittest.TestCase, support.FixingReportCase):
-    """What the checkout holding an unbound report is allowed to prove.
-
-    Every reading is positive, because what an absence would license is a
-    report about code the remote does not have. The two empty answers are what
-    the whole road turns on: "" is a checkout that answered and said no, and
-    None is a reading nobody could take.
-    """
+class UncapturedFixReportTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """Recover a recorded fix report before publishing the branch it describes."""
 
     def setUp(self) -> None:
-        support.FixingReportCase.setUp(self)
+        self.seeded(support.ISSUE_NUMBER, support.PR_NUMBER, WorkflowLabel.VALIDATING)
 
-    def test_each_reading_answers_for_itself(self) -> None:
-        for case, checkout, proved in (
-            ("a clean checkout on a head", _PROVED, support.HEAD_SHA),
-            ("a worktree that is gone", _GONE, ""),
-            ("a tree proved dirty", _DIRTY, ""),
-            ("a status nobody could read", _UNREAD_TREE, None),
-            ("a head that would not resolve", _UNREAD_HEAD, None),
-        ):
-            with self.subTest(case=case), checkout():
-                self.assertEqual(
-                    _recovery._published_checkout(self.ctx()), proved,
-                )
+    def test_an_uncaptured_fix_needs_a_source_to_bind(self) -> None:
+        self._leave_uncaptured_report()
+        delivery = self.github._pinned[support.ISSUE_NUMBER].get("developer_report_delivery")
+        delivery.pop("source_sha")
+        self.parked_resume("", committed=False)
+        self.assertIsNotNone(self.records()["delivered"])
+        self.assertFalse(self.published_reports())
+
+    def _leave_uncaptured_report(self) -> None:
+        self.requested_fix(fix_reports.QUESTION_REPLY)
+        fix_reports.replied(self)
+        # The capture could not read HEAD. The disposition then read the commit and recorded the delivery.
+        readings = {
+            **drift_reports.STRANDED, fix_reports.HEAD_SHAS: (fix_reports.FIXED_HEAD, "", fix_reports.FIXED_HEAD),
+        }
+        with fix_report_crashes.dying_before_the_publication():
+            self.parked_resume(fix_reports.reported(), **readings)
+        self.assertIsNone(self.pinned().get("developer_completion"))
+        self.assertEqual(self.records()["delivered"].source_sha, fix_reports.FIXED_HEAD)
 
 
 if __name__ == "__main__":

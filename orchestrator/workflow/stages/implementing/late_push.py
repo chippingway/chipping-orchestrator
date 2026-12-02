@@ -34,35 +34,31 @@ which of those the comment owes, this owner owns the write they ride, and
 `late_transfer_telemetry` is asked past that write for the one record a move
 that really landed leaves.
 
-The push itself is the one step a caller may hand in (`late_transport`), and
-only the base-sync auto rebase and its crash recovery do -- the retry of a
-replay nothing published, and the leased no-op that settles a push already
-landed: their publication is the git owner's push, or proof, of the exact
-candidate it prepared (`git/base_sync/rewrite_transport.py`), which reads the
-checkout and the remote again first. The ending barrier is asked between that
-reading and the push, so it is still the last question before anything is
-sent; the measurement, the permit, the proof, and the settlement are this
-owner's whichever transport carried the push.
+`late_transport.send` handles the send for every gated publication. The base
+refresh and its recovery supply the git owner's transport for their exact
+rebase candidate (`git/base_sync/rewrite_transport.py`). Measurement and
+settlement on either side of the send belong here.
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace as _replace
 
-from orchestrator.git import branch_transport as _branch_transport, push_questions as _push_questions
+from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.stages.implementing import (
     checkout_guards as _checkout,
-    late_approval_reading as _late_approval_reading,
     late_approval_state as _late_approval_state,
-    late_gate_models as _late_gate_models,
+    late_fix_report,
     late_publication as _publication_gate,
     late_publication_state as _late_publication_state,
     late_rotation as _rotation,
     late_transfer_telemetry as _transfer_telemetry,
+    late_transport,
 )
-from orchestrator.workflow.stages.implementing.late_transport import Transport
+from orchestrator.workflow.stages.implementing.late_fix_report_records import source_commit
+from orchestrator.workflow.stages.implementing.late_gate_models import _UNENTERED, _Entered, _Gate
 from orchestrator.workflow.stages.implementing.state import _APPROVED_LEASE, _APPROVED_SHA
 
 log = logging.getLogger("orchestrator.workflow")
@@ -72,31 +68,31 @@ log = logging.getLogger("orchestrator.workflow")
 class _PushedCandidate:
     """What one gated publication did with the candidate it was handed.
 
-    Three answers rather than two, because each owes its caller something
-    different. `held` is a tick this gate finished -- parked, or handed to the
-    adjudication -- and the caller stops without pushing, relabelling, or
-    announcing anything. `landed` is the push that went out, with the debt it
-    paid already spent. Neither is the push that was allowed and then failed,
-    which is the caller's own to park for: only it knows what a failed push
-    means where it stands.
+    `landed` releases the handoff after the push and its settlement. `held`
+    stops the handoff. The gate may have parked, routed to adjudication, or
+    simply found the publication or its proof had changed. A post-push hold
+    preserves the receipt for the commit that reached the remote.
 
-    `refused` narrows the first for the one caller that may publish on a
-    rewrite permit and nothing else: the permit declined, nothing was
-    measured, and the gate neither parked nor routed -- so the caller owns
-    what happens next rather than being told the tick is over.
+    Two holds return a decision to the caller. `refused` lets a rewrite
+    caller handle a declined permit. `needs_report` lets a fix's caller park
+    for the report its developer still owes. A stale or unreadable pin earns
+    a silent hold because it cannot justify a notice.
+    With all flags clear, the caller handles the failed publication.
     """
 
     held: bool = False
     landed: bool = False
     refused: bool = False
+    needs_report: bool = False
 
 
 def _publishes(
-    gate: _late_gate_models._Gate,
+    gate: _Gate,
     branch: str,
-    entered: _late_gate_models._Entered = _late_gate_models._UNENTERED,
+    entered: _Entered = _UNENTERED,
     *,
-    transport: Transport | None = None,
+    transport: late_transport.Transport | None = None,
+    check_fix_report: bool = False,
 ) -> _PushedCandidate:
     """Measure this candidate, push what it earned, and spend what it paid.
 
@@ -108,6 +104,12 @@ def _publishes(
     validating recoveries, the conflict resolution, the recovered-commit and
     clean-rebase conflict publications, the base-sync auto rebase and its own
     crash recovery, and the final documentation pass.
+
+    Callers publishing or recovering a developer fix set `check_fix_report`,
+    which holds the fix before anything is measured where its report is still
+    owed (`late_fix_report.needs_report`) and holds the checkout to the commit
+    the outstanding report proves. A base rebase asks the same decision before
+    it changes the checkout (`engine/rewrite_fix_hold.py`).
 
     `entered` is what the caller already established and this owner may not
     re-read: a stage a same-tick relabel wrote, and the head the caller pinned
@@ -172,43 +174,30 @@ def _publishes(
     be switched during as well.
     """
     _worktree_creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=True)
+    if check_fix_report and (gate.state.withheld or late_fix_report.needs_report(gate.state)):
+        # Asking the developer for a report requires a current pin that still shows the debt.
+        return _PushedCandidate(held=True, needs_report=late_fix_report.still_current(gate))
     gate = _replace(
         gate,
         candidate=entered.candidate,
+        review_fix=check_fix_report,
+        report_source=source_commit(gate.state) if check_fix_report else gate.report_source,
         spends=entered.spends,
         rewrite=entered.rewrite,
         permit_only=entered.permit_only,
     )
-    published = _publication_gate._holds_published_work(
-        gate, _replace(entered, branch=branch),
-    )
+    published = _publication_gate._holds_published_work(gate, _replace(entered, branch=branch))
     if published.held:
         return _PushedCandidate(held=True, refused=published.refused)
     published = _repinned(published)
-    # A transport's own reading spends requests too, so the barrier waits for
-    # it: asked ahead of it, an ending landing during that reading would be
-    # answered one push too late. It is asked whatever that reading answered,
-    # since a publication that ended is held for its cleanup rather than
-    # parked as a push that failed.
-    ready = transport is None or transport.reads(gate, branch, published)
-    if _publication_gate._publication_ended(gate):
-        return _PushedCandidate(held=True)
-    _worktree_creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=True)
-    push = _pushed if transport is None else transport.pushes
-    # The transport prepares the push in the worktree after that proof, so the
-    # same proof is the push's own question, asked immediately before `git push`.
-    with _push_questions.asked_before_the_push(
-        _worktree_creation._proven_checkout, gate.spec, gate.issue.number, gate.worktree, rebasing=True,
-    ):
-        landed = ready and push(gate, branch, published)
-    if not landed:
-        return _PushedCandidate()
-    # The proof comes first and its answer rides the settlement's own write,
-    # so no window exists in which the branch is published and the record
-    # owes the checkout nothing.
-    if _publication_paid(gate, published, _unproven_checkout(gate, published.revision)):
-        return _PushedCandidate(held=True)
-    return _PushedCandidate(landed=True)
+    outcome = late_transport.send(gate, branch, published, transport, _pushed)
+    if outcome is not late_transport.PushOutcome.LANDED:
+        return _PushedCandidate(
+            held=outcome is not late_transport.PushOutcome.FAILED,
+            needs_report=outcome is late_transport.PushOutcome.MISSING_REPORT,
+        )
+    held = _publication_paid(gate, published, _unproven_checkout(gate, published.revision))
+    return _PushedCandidate(held=held, landed=not held)
 
 
 def _repinned(
@@ -257,7 +246,7 @@ def _repinned(
     return _replace(published, lease=published.standing)
 
 
-def _unproven_checkout(gate: _late_gate_models._Gate, published: str) -> bool:
+def _unproven_checkout(gate: _Gate, published: str) -> bool:
     """Refuse the handoff where the checkout stopped being what was pushed.
 
     The window the pre-push proof cannot cover, and the same one the initial
@@ -322,7 +311,7 @@ def _unproven_checkout(gate: _late_gate_models._Gate, published: str) -> bool:
 
 
 def _pushed(
-    gate: _late_gate_models._Gate,
+    gate: _Gate,
     branch: str,
     published: _publication_gate._PublishedCandidate,
 ) -> bool:
@@ -360,7 +349,7 @@ def _pushed(
 
 
 def _publication_paid(
-    gate: _late_gate_models._Gate,
+    gate: _Gate,
     published: _publication_gate._PublishedCandidate,
     unproven: bool,
 ) -> bool:
@@ -473,12 +462,7 @@ A process that died in that window would leave a paid debt standing,
     # past this write could recover.
     standing = _late_approval_state._standing_basis(gate.state)
     if settling:
-        superseded = (
-            gate.entry.published_sha if gate.entry
-            else _late_approval_reading._approved_lease(gate.state)
-        )
-        _late_gate_models._spend(gate.state, gate.spends)
-        _late_approval_state._forget_approval(gate.state)
+        superseded = _late_approval_state.spend_approval(gate)
         _late_publication_state._record_publication(
             gate.state, landed, superseded, published.pull_request,
         )

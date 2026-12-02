@@ -711,6 +711,27 @@ rebase's recovery included -- rewrites no captured source before that recovery h
 capture handed off is owed, the size gate holds the head to the commit that capture reported on, beside any candidate
 a record names, so a checkout moved off it -- or a recorded candidate naming another commit -- is neither measured,
 pushed, nor opened as a pull request.
+A reviewer-requested fix is pushed only on one report decision (`late_fix_report`), asked by the live fix and by the
+base refresh's retry of a fixing replay: work no report describes, or a report obligation -- the report debt, or one a
+size measurement or approval records -- that no report answers, keeps the commit in the worktree, and the commit the
+outstanding report is about holds the checkout beside the caller's candidate. An uncaptured fix report records its
+post-run commit (`source_sha`); a captured one is proved by the handoff naming its receipt, a bound transaction by its
+subject, and a settled one by its handoff, so a fix report none of them identifies binds to no publication, work already
+on the pull request included. A report-only fix is recorded only where the head proved published is the commit observed
+when its developer finished. The last question of every gated push onto an open pull request re-reads a report VERIFIED
+on this pull request as its settlement will -- the location against the digest verified, its author under the trust
+rule, and a description that still closes the issue and names the session -- and, for a fix and for any push whose
+report it re-read, then reads the pin, the pull request's open state and the clean issue checkout again behind that
+request, ahead of the checkout proof and the close latch. The recorded report decides it, not the label, so a fix
+relabelled to `workflow:validating` is held the same way. A report verified on another pull request, gone, edited,
+written by a refused author, or on a description missing either line refuses the push with the pull request's head and
+the review round unchanged, and the live fix parks under `report_undeliverable` naming the commit; a re-read that does
+not return holds the push for the next poll. The remote-head and lease checks stay at publication. The base refresh
+starts no rebase of a fix that owes its report and retries an interrupted one only where the report describes the replay
+in the checkout; otherwise it keeps the attempt and posts one repair notice per anchor, recovered by its marker after a
+pin write that did not land, with the reply left pending. A HEAD that does not read, ahead of the recovery or behind its
+fetch, and a lag against base that does not resolve keep a matching replay report, its anchor and the checkout for the
+next poll, with nothing reset, parked, or announced.
 Credential filtering does not enforce push authority; see [C-11].
 
 **Specs:** [pushes](architecture.md#push-path-gitbranch_transport_push_branch),
@@ -722,6 +743,12 @@ Credential filtering does not enforce push authority; see [C-11].
 [human merge handoff](../tests/workflow/stages/in_review/test_routing.py),
 [refused publication](../tests/workflow/stages/implementing/test_pr_reuse.py),
 [refused seam push](../tests/workflow/stages/fixing/test_bounce.py),
+[fix push checks](../tests/workflow/stages/fixing/test_publication.py),
+[fix report binding](../tests/workflow/stages/fixing/test_report_recovery.py),
+[fix report obligations](../tests/workflow/stages/implementing/test_fix_report_obligation.py),
+[description reports](../tests/workflow/stages/validating/test_fix_reports.py),
+[held fix during base refresh](../tests/git/base_sync/test_outcome.py),
+[held fix beside a rebase anchor](../tests/workflow/engine/test_rewrite_retry.py),
 [refused resume](../tests/workflow/stages/implementing/test_resume_checkout.py),
 [refused refresh](../tests/workflow/engine/test_base_refresh_branch_refusal.py),
 [refused adjudication](../tests/workflow/stages/decomposition/test_late_charged_run.py),

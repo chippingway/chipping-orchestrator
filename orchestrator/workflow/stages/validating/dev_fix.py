@@ -33,12 +33,11 @@ from dataclasses import replace as _replace
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import guards as _guards
+from orchestrator.workflow.engine import guards as _guards, report_delivery as _report_delivery, report_outcomes
 from orchestrator.workflow.stages.implementing import (
     checkout_parks as _checkout_parks,
     late_gate_models as _late_gate_models,
@@ -52,6 +51,7 @@ from orchestrator.workflow.stages.validating import (
     state as _state,
     stranded as _stranded,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 
 def _park_dev_fix_timeout(
@@ -75,7 +75,7 @@ def _park_dev_fix_timeout(
 
 
 def _publishable_dev_fix(
-    spec: _config_models.RepoSpec, issue: Issue, state: PinnedState, run: _models._DevFixRun,
+    spec: config.RepoSpec, issue: Issue, state: PinnedState, run: _models._DevFixRun,
 ) -> _models._DevFixRun | None:
     """The run a fix publishes, carrying the head it was decided on, or None.
 
@@ -131,7 +131,7 @@ def _publishable_dev_fix(
 
 
 def _replaced_head(
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
@@ -164,7 +164,7 @@ def _replaced_head(
 
 def _publish_dev_fix(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
@@ -210,6 +210,14 @@ def _publish_dev_fix(
     (`_DevFixRun.tree`) is the one proved here. A
     run an account quota stopped parks over such a tree as that session limit
     instead, whose bare continue the tree park would refuse.
+
+    A fix published under `workflow:fixing` is a reviewer's change request,
+    so the push asks the fix-report decision (`late_fix_report`) too: work no
+    report describes holds before anything is measured, and a report the
+    push's last question refuses -- one verified on another pull request, or
+    on a description that no longer closes the issue and names the session --
+    parks with the commit left in the worktree and the round unspent. A run
+    that answered with a question rather than a report parks as that question.
     """
     tree = run.tree or _worktree_status._worktree_status(run.worktree)
     if not tree.is_clean:
@@ -242,7 +250,21 @@ def _publish_dev_fix(
             # published.
             candidate=run.after_sha or "",
         ),
+        check_fix_report=(run.stage or gh.workflow_label(issue)) == WorkflowLabel.FIXING,
     )
+    if published.needs_report:
+        if report_outcomes._reached_for_a_report(run.agent_result):
+            _report_delivery.parks_an_undeliverable_report(
+                gh, issue, state,
+                f"{config.HITL_MENTIONS} commit `{run.after_sha}` is still in the worktree. "
+                f"The developer report could not be used for this commit on PR #{state.get('pr_number')}. "
+                "Reply to have the developer write a fresh report or verify the correct report on that PR.",
+            )
+        else:
+            _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
+                run.agent_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
+            ))
+        return False
     if published.held:
         return False
     if published.landed:
@@ -260,7 +282,7 @@ def _publish_dev_fix(
 
 def _dispose_dev_fix_result(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     run: _models._DevFixRun,
@@ -287,7 +309,7 @@ def _dispose_dev_fix_result(
 
 def _handle_dev_fix_result(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     *context_args,
     **fields,

@@ -20,7 +20,9 @@ found already landed -- hand it to the one finish every landing gets
   reset, cleared, or finished (`git/base_sync/replay_publication_parks.py`).
   So does the fail-closed abort over a checkout whose lag would not count.
 - The branch is fetched and the checkout read (`git/base_sync/snapshot.py`).
-  A checkout still standing on the anchor is the unstarted attempt's clear,
+  A HEAD that reading could not take, on a fix whose report describes the
+  replay, holds the tick before anything is classified, with nothing reset
+  (`rewrite_fix_hold.py`). A checkout still standing on the anchor is the unstarted attempt's clear,
   which -- once its write landed, and only then -- lets this tick's rebase go
   on wherever the refresh's selection, asked again with the anchor down, lets
   it (`base_rewrite`), or the rollback's park.
@@ -112,6 +114,7 @@ from orchestrator.git.base_sync.replay_publication_parks import _park_termless_r
 from orchestrator.git.base_sync.state import _AWAITING_HUMAN, _PR_REFRESH_DETOUR_LABELS
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
+    rewrite_fix_hold as _fix_hold,
     rewrite_landed as _rewrite_landed,
     rewrite_landing_moved as _landing_moved,
     rewrite_landing_records as _landing_records,
@@ -200,7 +203,7 @@ def recovers(context: _AutoRebaseRecoveryContext) -> bool:
     if owing.pending_rewrite.carries_no_terms:
         return _park_termless_recovery(owing)
     observed = _snapshot._fetch_recovery_snapshot(owing)
-    if observed is None:
+    if observed is None or _fix_hold.holds_an_unread_replay(owing, observed):
         return True
     if observed.local_head and observed.local_head == owing.pending_pre_rebase_sha:
         return _routes_an_unmoved_head(owing, observed)

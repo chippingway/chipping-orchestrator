@@ -816,6 +816,23 @@ reconciliation ends is a generation measured past its ceiling over the anchor's 
 away from and the hold would keep its adjudication off: the dispatcher hands that replay to the generation ahead of the
 hold instead (below), so the two never stand against each other and the adjudication is always the road left.
 
+A reviewer-requested fix that owes its developer report holds the branch on `workflow:fixing` whatever else stands, a
+resume that took its park down included: by the report decision every fix push takes
+(`implementing/late_fix_report.py`), work no report describes, or an obligation no report answers, is the developer's to
+report on where it stands, so no rebase begins (`workflow/engine/rewrite_fix_hold.py`, asked by `base_rewrite` ahead of
+the recovery). An interrupted attempt beside such a fix is retried only where the pinned report describes the replay the
+anchor recorded and the checkout's HEAD reads as that replay, and the retry pushes through the same decision, so a
+report withdrawn while the push is prepared stops it with the anchor kept. Any other anchor keeps the attempt and the
+checkout as they stand, and the issue parks once per anchor under `auto_base_rebase_failed`, asking the operator to
+check the local branch and the pull request head against that attempt, clear the reconciled `pending_auto_base_rebase_*`
+fields, and reply. That notice is adopted by its marker where the pin write behind it did not land rather than posted
+twice (`workflow/engine/repair_parks.py`), the park lands only over the pinned comment it was decided on, so a report
+restored while the notice posts is kept, and the reply stays pending, since the refresh stands down ahead of the retry
+decision that would spend it. A HEAD that would not read is no evidence the replay was lost: read ahead of the recovery,
+or in the snapshot the recovery takes behind its fetch, it holds the tick with the matching report, its anchor and the
+checkout untouched -- nothing reset, abandoned, parked, or announced -- and so does a lag against base that would not
+resolve over a replay the report describes, whatever HEAD reads, since the abort behind it compares nothing.
+
 `late_exempt_sha` and `implementing_published_sha` freeze the branch too, but on conditions rather than on their
 presence: neither is ended by a write — the exemption is never cleared at all and the publication record is
 overwritten rather than spent — so read by presence they would take a branch out of the refresh for the rest of its
@@ -1780,7 +1797,10 @@ The keys that matter for the state machine fall into a few groups:
 
   It names no pull request,
   no branch and no commit, because none of those is settled until the code is published: the write that binds the
-  record adds them as the subject below and drops the delivery in the same write. The revision is minted one past
+  record adds them as the subject below and drops the delivery in the same write. An uncaptured fix delivery is the
+  one exception: it records the commit its run left in the optional `source_sha`, and the binding refuses it on any
+  other commit. A captured fix proves its source through the handoff naming the delivery's receipt, and a fix delivery
+  neither identifies binds to no publication, work already on the pull request included. The revision is minted one past
   every report the issue has already recorded — the settled one, any transaction still outstanding, and any delivery
   still waiting to be bound — because the receipt is spelled from it and a retry finds its own comment by that
   receipt. That last one is the

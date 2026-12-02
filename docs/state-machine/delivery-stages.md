@@ -4311,6 +4311,25 @@ transport, rather than leaving the reading to the push. There are nine such push
   [Base refresh](labels-and-state.md#base-refresh));
 - and the final documentation pass `documenting/publication._push_docs_and_advance`.
 
+**The fix-report decision at the push.** `implementing/late_fix_report.py` decides whether a reviewer-requested fix may
+go out, and the transport every push above sends through (`implementing/late_transport.send`) asks again last. The live
+-- `dev_fix._publish_dev_fix` under `workflow:fixing` -- and the base refresh's retry of a fixing replay enter the gate
+with `check_fix_report`: work no report describes, or an obligation no report answers, holds before anything is
+measured, and the commit the outstanding report proves -- its delivery's `source_sha`, the capture handed off under its
+receipt, or its bound transaction's subject -- holds the checkout beside the caller's candidate. On every push above,
+the final question the transport asks behind its own preparation first re-reads a report VERIFIED on this pull request
+as its settlement will (`workflow/engine/report_publishing.reads_the_verification`): its location against the digest
+verified, its author under the trust rule, and, for a report that is the pull request's description, a body that still
+closes the issue and names the session (`report_locations.costs_the_description`, `describes_the_issue`). Decided on the
+recorded report rather than the label, a report verified on another pull request, gone, edited, written by a refused
+author, or on a description missing either line refuses the push as a missing report -- the pull request's head and the
+review round as they were, a fix relabelled to `workflow:validating` included -- and the live fix parks under
+`report_undeliverable` naming the commit and the pull request; a re-read that did not return holds the push for the next
+poll. Behind that request, for a fix and for any push whose report it re-read, the pin is read again (a fix's report
+verified against the outgoing commit as well), the pull request asked whether it is still open and the tree whether it
+is still clean, before the checkout proof and, for a fix, the close latch. The remote head and the lease stay the
+transport's own checks.
+
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
 `decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:
 the checkout is re-proved — proven the issue's own last before the push, again before the handoff, and once more
@@ -5922,17 +5941,17 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        reads the candidate, and on a push, bump `review_round`, clear the reviewer anchor, flip back to
        `workflow:validating`, and only then bind the report to that publication and settle it through the
        [reconciliation](#the-developer-report-transaction-every-dispatch) (`validating/report_settlement.py`). A
-       no-commit run that finds a stranded unpushed fix on a clean HEAD (see `_handle_fixing` step 9) publishes it the
-       same way; the report contract is the RUN's only where that run committed or reported, since the commit an
-       earlier round stranded owed its report to that round and the debt it left is what holds the reviewer off the
-       head this lands on.
+       no-commit run that finds a stranded fix on a clean HEAD (see `_handle_fixing` step 9) takes the same
+       publication path. If the earlier round left the commit held for a report, a second question keeps it local.
+       A reply that supplies the report can publish the existing commit and hand it back for review.
        A no-commit run that ends on a **report outcome** is the one handover with no code in it: the fix prompt asks a
        reviewer item naming report content and no repository change to be answered in the report, so the report is
        recorded for the head the pull request is PROVED to be standing on and routed exactly as a pushed fix is,
        because the next reviewer reads the report as well as the diff. That proof is affirmative on both halves
        (`validating/fix_report_evidence.py`): the branch standing exactly where its remote is — a clean tree, a local
        HEAD, a fetched tip, a divergence git counted as zero both ways, and HEAD equal to that tip — AND the
-       code-publication receipt naming that same commit on this pull request. Nothing is inferred from an absence,
+       code-publication receipt naming that same commit on this pull request, which must also be the HEAD read when
+       the run finished. Nothing is inferred from an absence,
        because "this run committed nothing publishable" is the same answer the disposition gives a checkout nobody
        could read, a fetch that failed, a divergence git refused and a remote that moved — each of which may be a
        branch carrying a commit the pull request has not got, which a report published over would describe a head no

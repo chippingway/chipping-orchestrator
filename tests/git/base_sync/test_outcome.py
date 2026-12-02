@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock
 
-from orchestrator.workflow.engine import base_refresh as _base_refresh
+from orchestrator.workflow.engine import base_refresh as _base_refresh, report_delivery
 from tests.git.base_sync.refresh_test_support import (
     AFTER_SHA,
     _git_result,
@@ -33,6 +33,34 @@ UP_TO_DATE_STDOUT = "0\n"
 
 HUMAN_LOGIN = "human"
 UNREAD_COMMENT_ID = 500
+
+
+class HeldFixRefreshTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
+    """A review fix can owe a report while its developer's park is down."""
+
+    def test_report_debt_prevents_a_new_rebase(self) -> None:
+        for field, parked in (
+            (report_delivery.OWED_REPORT, True),
+            (report_delivery.OWED_REPORT, False),
+            (report_delivery.UNREPORTED_WORK, False),
+        ):
+            with self.subTest(field=field, parked=parked):
+                issue = self._seed_pr_issue(
+                    label="workflow:fixing", awaiting_human=parked,
+                    park_reason=report_delivery.UNDELIVERABLE_REPORT if parked else None, **{field: True},
+                )
+                self._assert_fix_stays_local(issue.number)
+
+    def _assert_fix_stays_local(self, issue_number: int) -> None:
+        before = self.gh.pinned_data(issue_number)
+        lag = MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT))
+        rebase = MagicMock()
+        push = MagicMock()
+        with _patch_base_sync(git=lag, rebase=rebase, push=push):
+            _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, issue_number)
+        rebase.assert_not_called()
+        push.assert_not_called()
+        self.assertEqual(self.gh.pinned_data(issue_number), before)
 
 
 class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):

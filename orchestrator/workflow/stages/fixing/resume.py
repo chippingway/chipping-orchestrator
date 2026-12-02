@@ -344,11 +344,9 @@ def _records_the_report_it_owes(
     Which runs are held to the contract is the caller's road rather than this
     workflow's: a run that committed owes the report of what it committed,
     whatever the branch was already carrying, while a run that committed
-    NOTHING owes one only where it wrote one. A commit an EARLIER run stranded
-    is a different question asked of a different run, so a reply that brought
-    no report is the ordinary question its own road reads it as, and the debt
-    that earlier run left is what holds the reviewer off the head this
-    publishes.
+    NOTHING records a report where it wrote one. The shared push also checks
+    whether an earlier round held the stranded commit pending its report, so
+    a later question keeps that commit in the worktree.
 
     What a recorded report carries is the pairs this round CONSUMED, frozen
     by the caller before anything applies them -- the record has to name what

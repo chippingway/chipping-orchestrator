@@ -57,6 +57,8 @@ class SourceHold(StrEnum):
     DAMAGED = "damaged"
     # The delivery was handed off from a capture of another branch or commit.
     ELSEWHERE = "elsewhere"
+    # A fix report has neither its own source commit nor a capture naming it.
+    UNPROVEN = "unproven"
 
 
 def carries(state: PinnedState) -> bool:
@@ -101,24 +103,28 @@ def source_owed(
     return False
 
 
-def binding_hold(state: PinnedState, receipt: str, branch: str, commit: str) -> SourceHold | None:
+def binding_hold(
+    state: PinnedState, receipt: str, branch: str, commit: str, *, require_handoff: bool = False,
+) -> SourceHold | None:
     """Why the delivery `receipt` names may not be bound to `branch` at `commit`, or None.
 
     None where the issue carries no capture, or one the delivery was not
     handed off from -- every delivery a run recorded for itself -- or one
     that reported on exactly that branch and commit. A pending or retired
     capture still carrying the handoff the delivery came from holds it as
-    that handoff did.
+    that handoff did. A fix delivery whose source is missing requires a
+    matching handoff before it can bind even to an already published commit.
     """
+    missing = SourceHold.UNPROVEN if require_handoff else None
     if not carries(state):
-        return None
+        return missing
     captured = read(state)
     if captured is None:
         return SourceHold.DAMAGED
     handoff = captured.standing_handoff
     handed_off = isinstance(handoff, _records.ResolvedCapture) and handoff.stage is _records.CaptureStage.HANDED_OFF
     if not handed_off or handoff.receipt != receipt:
-        return None
+        return missing
     return None if (handoff.branch, handoff.source_sha) == (branch, commit) else SourceHold.ELSEWHERE
 
 

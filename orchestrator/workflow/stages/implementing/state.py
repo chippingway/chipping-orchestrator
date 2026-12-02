@@ -270,6 +270,9 @@ _APPROVED_BASIS = "late_approved_basis"
 # own reading for.
 _APPROVED_LEASE = "late_approved_lease"
 
+# Whether the approved fix needs a developer report to publish, across relabels and withdrawals.
+_APPROVED_FIX_REPORT = "late_approved_fix_report"
+
 # The commit this stage last PUSHED, written durably ahead of the relabel that
 # hands the issue to review. Between those two the branch is on the remote and
 # a pull request carries it, while the label still says implementing and every

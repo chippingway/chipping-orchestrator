@@ -17,6 +17,7 @@ from orchestrator.workflow.late_split import (
 )
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
+    late_gate_models as _late_gate_models,
     state as _state,
 )
 
@@ -146,6 +147,14 @@ def _standing_basis(
     if standing:
         return _late_approval_reading.LateApprovalBasis(standing)
     return state.get(_state._APPROVED_BASIS)
+
+
+def spend_approval(gate: _late_gate_models._Gate) -> str:
+    """Apply the route's bookkeeping and return the superseded head for the push receipt."""
+    superseded = gate.entry.published_sha if gate.entry else _late_approval_reading._approved_lease(gate.state)
+    _late_gate_models._spend(gate.state, gate.spends)
+    _forget_approval(gate.state)
+    return superseded
 
 
 def _forget_approval(state: _pinned_state.PinnedState) -> None:

@@ -169,7 +169,9 @@ its run left until the dispatcher's recovery decides on it, the first unpaused t
 interrupted attempt's anchor too, where the dispatcher retires it on its own road ahead of the anchor's hold before
 that recovery may reset or push anything, and leaves it waiting under a dependency hold, where that hold answers the
 anchor without moving the checkout -- and that holds for the rebase behind an interrupted attempt's recovery too,
-which has the selection asked again once the anchor is down. Each worktree
+which has the selection asked again once the anchor is down. A reviewer-requested fix that owes its developer report
+is left where it is too, and an interrupted rebase of one is retried only where the report describes the replay in
+the checkout, any other anchor kept with one repair notice (`workflow/engine/rewrite_fix_hold.py`). Each worktree
 is synced under its issue's writer claim — the one every dispatch path takes, on the same key — held from before the
 issue is read until its route ends, recovery and settlement included, so an issue another poller on the host is
 dispatching or refreshing is left untouched for the tick and synced on a later one. Under that claim the issue's

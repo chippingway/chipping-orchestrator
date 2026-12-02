@@ -45,7 +45,7 @@ class _Gated:
     def __init__(self, answer) -> None:
         self._answer = answer
 
-    def __call__(self, _gate, _branch, _entered, *, transport):
+    def __call__(self, _gate, _branch, _entered, *, transport, **_options):
         if self._answer.landed:
             rewritten = transport.candidate.rewritten_head
             transport.landing = _LandedRewrite(

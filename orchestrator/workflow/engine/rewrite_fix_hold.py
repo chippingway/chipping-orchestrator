@@ -1,0 +1,127 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+"""The hold a reviewer-requested fix owing its report puts on an interrupted base rebase.
+
+The base-rewrite coordinator (`base_rewrite`) asks `held_for_fix_report`
+before it hands an anchor to the recovery: the rebase is retried only where
+the report matches the replay in the checkout, and otherwise the attempt is
+kept, with one repair notice for the operator. The recovery itself
+(`rewrite_recovery`) asks `holds_an_unread_replay` of the snapshot it takes
+after its fetch, before classifying it, since that snapshot reads HEAD a
+second time and the reading can fail where the first did not. A checkout
+whose lag against base did not read is asked `holds_an_uncompared_replay`
+instead, since the road behind it aborts with no comparison at all.
+"""
+from __future__ import annotations
+
+import logging
+
+from orchestrator import config
+from orchestrator.git.base_sync import recovery as _recovery
+from orchestrator.git.base_sync.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoveryContext,
+    _AutoRebaseRecoverySnapshot,
+)
+from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_FAILED
+from orchestrator.git.verification import probes
+from orchestrator.workflow.engine import repair_parks, report_delivery, rewrite_landing_moved as _landing_moved
+from orchestrator.workflow.stages.implementing import late_approval_reading, late_fix_report
+from orchestrator.workflow.state import WorkflowLabel
+
+log = logging.getLogger("orchestrator.workflow")
+
+
+def held_for_fix_report(context: _AutoRebaseContext) -> bool:
+    """Leave the original fix for its developer, including while a resume has cleared its park.
+
+    A report that describes the replay is kept with its anchor whenever the
+    checkout's HEAD would not read: a head nobody could read is no evidence
+    the replay was lost, so the tick holds with nothing abandoned, parked or
+    announced, and the next poll reads it again.
+    """
+    if context.label != WorkflowLabel.FIXING:
+        return False
+    if not context.pending_pre_rebase_sha:
+        return late_fix_report.needs_report(context.state)
+    if not late_approval_reading.report_required(context.state):
+        return False
+    recovery = _recovery._recovery_context(context)
+    replay = recovery.pending_rewrite.sha
+    head = None
+    if _describes_the_replay(context, replay):
+        head = probes._head_sha(context.worktree)
+        if head == replay:
+            return False
+    decided_on = context.state.synced
+    if head != "" and _landing_moved.abandons_unproved(recovery) and context.state.synced == decided_on:
+        _park_for_held_fix(context)
+    return True
+
+
+def holds_an_uncompared_replay(context: _AutoRebaseContext) -> bool:
+    """Whether a checkout whose lag against base did not read keeps a held fix's replay for the next poll.
+
+    That road takes the recovery's fail-closed abort with no comparison
+    (`rewrite_recovery.answers_an_unreadable_checkout`), and its reset puts
+    the checkout back on the anchor and takes the anchor down. A HEAD that
+    reads as the replay does not make that safe: for a fix whose report
+    describes the replay, the reset displaces the very work the report is
+    about. So the tick holds, whatever HEAD reads, with nothing reset,
+    abandoned, parked or announced, and the next poll compares it. Any other
+    attempt is asked as `held_for_fix_report` asks it.
+    """
+    if context.label == WorkflowLabel.FIXING and context.pending_pre_rebase_sha:
+        replay = _recovery._recovery_context(context).pending_rewrite.sha
+        if late_approval_reading.report_required(context.state) and _describes_the_replay(context, replay):
+            log.info(
+                "issue=#%d holding replay %.8s: the checkout's lag against base did not read, "
+                "and the fix report describes that replay", context.issue.number, replay,
+            )
+            return True
+    return held_for_fix_report(context)
+
+
+def holds_an_unread_replay(context: _AutoRebaseRecoveryContext, observed: _AutoRebaseRecoverySnapshot) -> bool:
+    """Whether a recovery snapshot that could not read HEAD keeps a held fix's replay for the next poll.
+
+    The snapshot is the second reading of HEAD, taken after the fetch, so it
+    can fail where the reading `held_for_fix_report` took did not. Classified,
+    an empty head reads as a replay nobody recorded and the recovery resets
+    the checkout onto its anchor; for a fix whose report describes the replay
+    that is the very work the report is about, so the tick holds before any
+    classification, with nothing reset, abandoned, parked or announced.
+    """
+    if observed.local_head or context.label != WorkflowLabel.FIXING:
+        return False
+    if not late_approval_reading.report_required(context.state):
+        return False
+    replay = context.pending_rewrite.sha
+    if not _describes_the_replay(context, replay):
+        return False
+    log.info(
+        "issue=#%d holding the recovery of replay %.8s: the checkout's HEAD did not read, "
+        "and the fix report describes that replay", context.issue.number, replay,
+    )
+    return True
+
+
+def _describes_the_replay(context: _AutoRebaseContext | _AutoRebaseRecoveryContext, replay: str) -> bool:
+    """Whether the fix's pinned report describes the replay the attempt recorded."""
+    state = context.state
+    return late_fix_report.describes_candidate(state, context.spec.slug, state.get("branch"), replay)
+
+
+def _park_for_held_fix(context: _AutoRebaseContext) -> None:
+    """Keep the operator's reply pending while this anchor still owns the checkout."""
+    anchor = f"An interrupted base rebase also owns this checkout (anchor `{context.pending_pre_rebase_sha}`)."
+    state = context.state
+    state.set(report_delivery.UNREPORTED_WORK, True)
+    notice = repair_parks.FixReportRepair(
+        _REASON_AUTO_BASE_REBASE_FAILED, anchor,
+        f"{config.HITL_MENTIONS} the fix for PR #{context.pr_number} is waiting for its developer report. "
+        f"{anchor} Check the local branch and PR head against that attempt. Preserve the unpublished fix, "
+        "clear the reconciled `pending_auto_base_rebase_*` fields on the pinned issue comment, "
+        "and reply here so the developer can finish its report.",
+    )
+    notice.park(context.gh, context.issue, state)

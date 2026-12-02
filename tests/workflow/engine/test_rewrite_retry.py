@@ -13,14 +13,21 @@ what the next tick does.
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
+from orchestrator.git import push_questions
+from orchestrator.github.pinned_state import PinnedEdit
+from orchestrator.workflow.engine import base_refresh
 from tests.git.base_sync.candidate_reads_support import _checkout_carries
+from tests.workflow import interleaving
 from tests.workflow.engine import (
     rewrite_gate_holds_support as holds,
     rewrite_publication_moves as moves,
     rewrite_publication_test_support as world,
     rewrite_retry_test_support as retry,
 )
+from tests.workflow.fixtures import LABEL_FIXING
+from tests.workflow.report_values import _recovered_report
 
 # What moves after the gate measured the replay and before the git owner reads
 # it again for its push, and where PR #42 is left standing.
@@ -30,6 +37,18 @@ MOVES = (
     ("somebody's push to the branch", moves.PUSHED_OVER, world.FOREIGN),
     ("a remote that stops answering", moves.silences_the_remote, retry.ANCHOR),
 )
+
+
+def _fix_report_on(case: retry.RetryCase, source: str) -> None:
+    """Park an interrupted fixing replay with a report written on the given commit."""
+    case._fresh(
+        label=LABEL_FIXING, pending_auto_base_rebase_rewrite_stage=LABEL_FIXING,
+        awaiting_human=True, park_reason="report_undeliverable", last_action_comment_id=1,
+    )
+    issue = case.gh.get_issue(retry.ISSUE)
+    state = case.gh.read_pinned_state(issue)
+    state.state_data.update(_recovered_report(issue, route=LABEL_FIXING, source_sha=source))
+    case.gh.write_pinned_state(issue, state)
 
 
 class RetriedReplayTest(retry.RetryCase):
@@ -56,6 +75,116 @@ class RetriedReplayTest(retry.RetryCase):
         """The tick that retries, and the one after it, which has no anchor left to answer."""
         self._ticks()
         self._ticks()
+
+
+class HeldFixReplayTest(retry.RetryCase):
+    """An interrupted replay and a held fix both claim the same checkout."""
+
+    def test_the_anchor_gets_one_actionable_notice(self) -> None:
+        for parked, lag in ((True, 0), (False, 0), (True, None)):
+            with self.subTest(parked=parked, lag=lag):
+                self._fresh(
+                    label=LABEL_FIXING, pending_auto_base_rebase_rewrite_stage=LABEL_FIXING,
+                    developer_report_unreported_work=True, awaiting_human=parked,
+                    park_reason="report_undeliverable" if parked else None,
+                )
+                with patch.object(base_refresh, "_worktree_behind_base", return_value=lag):
+                    self._assert_one_notice()
+
+    def test_an_unconfirmed_park_recovers_its_notice(self) -> None:
+        _fix_report_on(self, retry.ANCHOR)
+        early_reply = self._replies()
+        with patch.object(self.gh, "edit_pinned_state", return_value=PinnedEdit.UNCONFIRMED):
+            self._ticks()
+        self.assertEqual(retry.parked(self.gh), (True, "report_undeliverable"))
+        notice_id = self.gh.get_issue(retry.ISSUE).comments[-1].id
+        self._assert_one_notice()
+        self.assertIn(notice_id, self.gh.pinned_data(retry.ISSUE)["orchestrator_comment_ids"])
+        self.assertGreater(early_reply, retry.watermark(self.gh) or 0)
+
+    def test_a_matching_report_releases_the_replay(self) -> None:
+        # A HEAD that would not read for one poll says nothing about the
+        # replay, whether it failed ahead of the recovery or in the snapshot
+        # the recovery reads behind its fetch, and neither does a lag against
+        # base that would not resolve, even where HEAD then reads as the
+        # replay: that poll holds with the report, the anchor and the
+        # checkout as they were -- nothing reset, abandoned, parked, written
+        # or announced -- and the next publishes the replay all the same.
+        for unread in ({}, {"standing": ""}, {"fetched": ""}, {"lag": False}):
+            with self.subTest(unread=unread):
+                _fix_report_on(self, retry.REPLAY)
+                if unread:
+                    kept = self.gh.pinned_data(retry.ISSUE)
+                    self._ticks(**unread)
+                    self.assertEqual(self.gh.pinned_data(retry.ISSUE), kept)
+                    self.assertEqual((self.world.pushes, self.gh.posted_comments), ([], []))
+                    self.assertFalse(self.git.ran(retry.RESET_ONTO_THE_ANCHOR))
+                checked = interleaving._RacesTheStep(self.world.push, push_questions._asks)
+                with patch.object(self.world, "push", checked):
+                    self._ticks()
+                self.assertEqual(self.world.pushes, [retry.RETRIED])
+                self.assertEqual(retry.head(self.gh), retry.REPLAY)
+
+    def test_withdrawal_stops_a_reported_replay(self) -> None:
+        _fix_report_on(self, retry.REPLAY)
+        attempt = retry.attempt(self.gh)
+        withdrawal = interleaving._RacesTheStep(self.world.push, self._withdraw_before_push)
+        with patch.object(self.world, "push", withdrawal):
+            self._ticks()
+        self.assertEqual(self.world.pushes, [])
+        self.assertEqual(retry.head(self.gh), retry.ANCHOR)
+        self.assertEqual(retry.attempt(self.gh), attempt)
+        self.assertTrue(self.gh.pinned_data(retry.ISSUE)["developer_report_unreported_work"])
+
+    def _withdraw_before_push(self) -> None:
+        issue = self.gh.get_issue(retry.ISSUE)
+        state = self.gh.read_pinned_state(issue)
+        state.set("developer_report_delivery", None)
+        state.set("developer_report_unreported_work", True)
+        self.gh.write_pinned_state(issue, state)
+        push_questions._asks()
+
+    def _assert_one_notice(self) -> None:
+        attempt = retry.attempt(self.gh)
+
+        self._ticks()
+        self._assert_reply_pending()
+
+        self.assertEqual(retry.attempt(self.gh), attempt)
+        self.assertEqual(self.world.pushes, [])
+        self.assertEqual(retry.parked(self.gh), (True, "auto_base_rebase_failed"))
+        self.assertEqual(len(self.gh.posted_comments), 1)
+        notice = self.gh.posted_comments[0][1]
+        self.assertIn("developer report", notice)
+        self.assertIn("`pending_auto_base_rebase_*` fields on the pinned issue comment", notice)
+        self.assertFalse(self.git.ran(retry.RESET_ONTO_THE_ANCHOR))
+
+    def _assert_reply_pending(self) -> None:
+        cursor = retry.watermark(self.gh)
+        self.assertGreater(self._replies(), cursor or 0)
+        self._ticks()
+        self.assertEqual(retry.watermark(self.gh), cursor)
+
+
+class AnchorReportRepairTest(retry.RetryCase):
+    """The report can be restored while the repair notice is being posted."""
+
+    def test_report_repair_during_the_notice(self) -> None:
+        _fix_report_on(self, retry.ANCHOR)
+        repair = interleaving._RacesPastTheStep(self.gh.comment, self._restore_report)
+        with patch.object(self.gh, "comment", repair):
+            self._ticks()
+        self.assertFalse(self.gh.pinned_data(retry.ISSUE).get("developer_report_unreported_work"))
+        self.assertEqual(self.world.pushes, [])
+        self._replies()
+        self._ticks()
+        self.assertEqual(self.world.pushes, [retry.RETRIED])
+
+    def _restore_report(self) -> None:
+        issue = self.gh.get_issue(retry.ISSUE)
+        state = self.gh.read_pinned_state(issue)
+        state.state_data.update(_recovered_report(issue, route=LABEL_FIXING, source_sha=retry.REPLAY))
+        self.gh.write_pinned_state(issue, state)
 
 
 class RefusedRetryTest(retry.RetryCase):

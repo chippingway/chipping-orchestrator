@@ -247,16 +247,13 @@ def verifies_the_report(
     deployment refuses -- it is nobody saying, and it holds with the content
     read it stands beside rather than standing down on an answer nobody gave.
     """
-    lookup = gh.reread_report_location(
-        pending.location, content_sha256=pending.content_revision,
-    )
+    lookup, trusted = reads_the_verification(gh, pending.location, pending.content_revision)
     if lookup.presence is not _pr_reports.ReportPresence.PRESENT:
         return _refuses_the_reading(
             lookup.presence,
             "issue=#%d cannot verify the developer report at %s (%s)",
             issue.number, pending.location, lookup.presence.value,
         )
-    trusted = _trusts_the_author(lookup.found)
     if trusted is None:
         log.warning(
             "issue=#%d could not read who wrote the developer report at %s; "
@@ -277,6 +274,24 @@ def verifies_the_report(
         location=pending.location,
         mode=_records.ReportMode.VERIFY,
     ))
+
+
+def reads_the_verification(
+    gh: GitHubClient, location: _pr_reports.ReportLocation, content_revision: str,
+) -> tuple[_pr_reports.ReportLookup, bool | None]:
+    """Re-read a verified report's location against its digest, and say whether its author is trusted.
+
+    The two readings a verification settles on (`verifies_the_report`),
+    shared with the publication gate that asks them before a push the report
+    is about goes out, so a report the settlement would refuse -- gone,
+    edited off its digest, or written by an author this deployment does not
+    trust -- is refused there too. The author is None where the location did
+    not read as PRESENT, and where it would not read (`_trusts_the_author`).
+    """
+    lookup = gh.reread_report_location(location, content_sha256=content_revision)
+    if lookup.presence is not _pr_reports.ReportPresence.PRESENT:
+        return lookup, None
+    return lookup, _trusts_the_author(lookup.found)
 
 
 def _trusts_the_author(found: Any) -> bool | None:

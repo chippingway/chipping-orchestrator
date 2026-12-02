@@ -85,6 +85,7 @@ from orchestrator.workflow.stages.implementing import (
     late_push as _late_push,
     late_records as _late_records,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 
 def retries(
@@ -168,6 +169,7 @@ def _publishes(
         completed.branch,
         entered,
         transport=push,
+        check_fix_report=context.label == WorkflowLabel.FIXING,
     )
     if published.refused:
         return _replay_transfer_parks._park_refused_permit_recovery(context, completed)

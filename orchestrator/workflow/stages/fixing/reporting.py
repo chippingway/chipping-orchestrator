@@ -433,6 +433,7 @@ def _recording_stops_the_tick(
         _report_records.HandedRun(
             route=WorkflowLabel.FIXING,
             requirements_revision=run.requirements_revision,
+            source_sha=run.after_sha or "",
             watermarks=consumed,
             spends=owed.fields + _SETTLES_THE_ROUND,
             decided_on=_PARK_FLAGS,

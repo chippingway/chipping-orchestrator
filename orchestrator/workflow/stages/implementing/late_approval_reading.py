@@ -14,8 +14,10 @@ from enum import StrEnum
 from orchestrator.github import (
     pinned_state as _pinned_state,
 )
+from orchestrator.workflow.engine import report_delivery
 from orchestrator.workflow.late_split import (
     formats as _formats,
+    keys as _late_keys,
     payloads as _payloads,
 )
 from orchestrator.workflow.stages.implementing import (
@@ -78,6 +80,21 @@ AUTHORIZED_BASES = frozenset((
 _APPROVAL_KEYS = (
     _state._APPROVED_SHA, _state._APPROVED_LEASE, _state._APPROVED_BASIS,
 )
+
+
+def report_required(state: _pinned_state.PinnedState) -> bool:
+    """Whether this issue's fix must carry a developer report to its publication.
+
+    The report debt the pinned comment records answers it, and so does the
+    obligation a size measurement froze for a fixing candidate
+    (`late_fix_report_required`) or an approval carried past it
+    (`late_approved_fix_report`), so an obligation a maintainer's withdrawal
+    or a relabel has taken off the report records still holds the fix.
+    """
+    return bool(
+        state.get(_late_keys.FIX_REPORT_REQUIRED) is True or state.get(_state._APPROVED_FIX_REPORT)
+        or state.get(report_delivery.UNREPORTED_WORK) or report_delivery.owes_a_report(state)
+    )
 
 
 def _approved_commit(state: _pinned_state.PinnedState) -> str:

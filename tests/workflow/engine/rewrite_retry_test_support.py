@@ -14,6 +14,7 @@ rollback runs is recorded beside it.
 from __future__ import annotations
 
 import unittest
+from functools import partial
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.engine import base_refresh as _base_refresh
@@ -64,6 +65,9 @@ PUSHED_NOTICE = "pushed the recovered head"
 
 # How far behind its base the checkout reads.
 LEVEL = "0\n"
+
+# What that count answers where HEAD would not resolve for it.
+UNRESOLVED_LAG = base._git_result(returncode=base.GIT_FAILURE_EXIT_CODE, stderr="fatal: HEAD could not be resolved")
 
 # The reset a rollback puts the checkout back onto its anchor with, and the
 # clean a dirty one runs after it.
@@ -157,18 +161,31 @@ class RetryCase(ObservedCloseCase, base._SyncWorktreeWithBaseFixture, unittest.T
         self.world = world.RewriteWorld(self)
         self.git = RecoveryGit(self)
 
-    def _ticks(self, standing: str = REPLAY) -> None:
-        """Run one refresh of issue #7's checkout, standing on `standing` and level with its base."""
+    def _ticks(self, standing: str = REPLAY, fetched: str | None = None, *, lag: bool = True) -> None:
+        """Run one refresh of issue #7's checkout, standing on `standing` and level with its base.
+
+        A `fetched` head is the one HEAD reads as once the branch is fetched.
+        Without `lag`, the count of commits behind base does not resolve.
+        """
+        head_sha = MagicMock(return_value=standing)
+        fetch = MagicMock(return_value=base._git_result())
+        if fetched is not None:
+            fetch.side_effect = partial(self._reads_once_fetched, head_sha, fetched)
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
             rebase=MagicMock(return_value=(True, [])),
             push=self.world.push,
-            head_sha=MagicMock(return_value=standing),
-            fetch=MagicMock(return_value=base._git_result()),
-            git=MagicMock(return_value=base._git_result(stdout=LEVEL)),
+            head_sha=head_sha,
+            fetch=fetch,
+            git=MagicMock(return_value=base._git_result(stdout=LEVEL) if lag else UNRESOLVED_LAG),
             hardened=self.git,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
+
+    def _reads_once_fetched(self, head_sha: MagicMock, fetched: str, *_args, **_kwargs):
+        """The fetch, behind which the checkout's HEAD reads as `fetched`."""
+        head_sha.return_value = fetched
+        return base._git_result()
 
     def _replies(self) -> int:
         """A trusted human's reply on issue #7's thread; its id."""
