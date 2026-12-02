@@ -64,6 +64,7 @@ from orchestrator.workflow.stages.fixing import (
 )
 from orchestrator.workflow.stages.implementing import (
     captured_report as _captured_report,
+    late_debt as _late_debt,
     late_gate_models as _late_gate_models,
     parks as _dev_parks,
     session_read as _dev_session_read,
@@ -208,12 +209,9 @@ def _holds_for_a_human(
     the head READ, since a probe that answered nothing is no evidence of a
     commit and the disposition behind this refuses to push blind anyway.
 
-    A run nobody heard the end of is asked all three like any other, which is
-    why its head is read at all: a timeout is a way to commit, and the park it
-    earns has a RECOVERY that pushes what the run left. Read as a run that
-    committed nothing, that work would reach the pull request under a report
-    written before it existed -- and the road that publishes it reads only the
-    debt, which the earlier report still satisfies.
+    A run that timed out can also have committed over the standing report.
+    Its final HEAD identifies work a fresh report must describe before a
+    reviewer-requested fix can be published.
 
     The work is then recorded as UNDESCRIBED, which is what stops every later
     road binding over it, and the reply the park earns resumes the developer:
@@ -241,6 +239,8 @@ def _holds_for_a_human(
     )
     if not misread and not undescribed:
         return False
+    if run.dev_result.timed_out:
+        ctx.state.set(_validating_state._PRE_DEV_FIX_SHA, run.before_sha or "")
     if undescribed:
         ctx.state.set(_report_delivery.UNREPORTED_WORK, True)
     if _dev_session_read._is_session_limit(run.dev_result):
@@ -433,6 +433,7 @@ def _recording_stops_the_tick(
         _report_records.HandedRun(
             route=WorkflowLabel.FIXING,
             requirements_revision=run.requirements_revision,
+            source_sha=run.after_sha or "",
             watermarks=consumed,
             spends=owed.fields + _SETTLES_THE_ROUND,
             decided_on=_PARK_FLAGS,
@@ -531,6 +532,15 @@ def _hands_the_round_back(ctx: _models._FixingContext) -> None:
     comment on a later poll would leave the label alone. The mark comes down either way, because it is
     this round's and this round is over; what a refusal withholds is only the
     move.
+
+    A size approval this round still owes its pull request withholds the move
+    too, for the reason the reconciliation gives: an approval a stage would
+    have to pay before it runs is paid only on this label (`late_debt.
+    _owes_a_published_push`), so a reviewer handed the head over it would
+    find the issue sent straight back here. The hand-back is written all the
+    same, and once the reconciliation ahead of a later handler has paid the
+    approval against the head the pull request carries, the hand-back left
+    unlanded is relabelled (`round_marks._hand_back_left_unlanded`).
     """
     places = _round_marks._places_the_round_in_hand(ctx.state)
     if places:
@@ -541,7 +551,7 @@ def _hands_the_round_back(ctx: _models._FixingContext) -> None:
     ctx.state.set(_state._SETTLED_ROUND, None)
     ctx.state.set("pre_implement_sha", None)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)
-    if places:
+    if places and not _late_debt._owes_a_published_push(WorkflowLabel.VALIDATING, ctx.state):
         ctx.gh.set_workflow_label(ctx.issue, WorkflowLabel.VALIDATING)
 
 
@@ -574,8 +584,8 @@ def _holds_an_unpublished_report(
     ABOUT is the branch as its run left it, and the only thing that says so is
     that nothing has been committed over it since. Once something has, every
     road that publishes would otherwise bind that report to a commit it never
-    saw. Held instead, the code may still go out and the review waits for a
-    report written over the branch as it stands.
+    saw. The fixing publication waits for a report written over the branch
+    as it stands.
 
     Which publication that commit may be published onto is the one whole
     reading in `report_publication`, taken afresh and shared with the
@@ -666,16 +676,20 @@ def _holds_a_stalled_report(ctx: _models._FixingContext) -> None:
     drift resume, and this stage has none. What supersedes such a report is
     another report, and what brings one is the reply this park asks for.
 
+    A fix whose report requirement stands with no report recorded at all --
+    withdrawn from the pinned comment, its commit already on the pull request
+    -- waits the same way, under the notice that asks for the report itself.
+
     A park anybody else has taken is left exactly as it is. The issue is
     already waiting on a human, which is what this would have asked for, and
     replacing the reason would answer their question on their behalf.
     """
     if ctx.state.get(_state._AWAITING_HUMAN):
         return
-    _report_delivery.parks_an_undeliverable_report(
-        ctx.gh, ctx.issue, ctx.state,
-        _STALLED_PARK.format(mentions=_config.HITL_MENTIONS),
-    )
+    notice = _STALLED_PARK.format(mentions=_config.HITL_MENTIONS)
+    if not _report_delivery.owes_a_report(ctx.state):
+        notice = f"{_config.HITL_MENTIONS} {_report_delivery.HELD_FIX_NOTICE}"
+    _report_delivery.parks_an_undeliverable_report(ctx.gh, ctx.issue, ctx.state, notice)
 
 
 def _finishes_a_reported_round(

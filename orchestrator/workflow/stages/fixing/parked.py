@@ -15,8 +15,9 @@ The silent recovery is third and is the narrowest of the four. It fires on the
 validating route, because that is the route whose transient park (`push_failed`
 / `agent_timeout`) landed under `fixing` without any human involvement -- the
 CHANGES_REQUESTED branch relabels before it spawns the dev -- and so is the one
-that can clear without a human comment. Running it on the in_review route would
-ordinarily advance the PR-feedback watermarks past a human comment on a
+that can clear without a human comment. Once the timeout records that a commit
+needs a report, the park waits for a reply. Running recovery on the in_review
+route would ordinarily advance the PR-feedback watermarks past a human comment on a
 timed-out resume and mis-account `review_round`, which that route resets rather
 than bumps; `pending_fix_at` is the discriminator.
 
@@ -64,9 +65,14 @@ from orchestrator.workflow.stages.fixing import (
     state as _state,
 )
 from orchestrator.workflow.stages.implementing import (
+    late_fix_report,
     late_publication_state as _late_publication_state,
 )
-from orchestrator.workflow.stages.validating import recovery as _validating_recovery, state as _validating_state
+from orchestrator.workflow.stages.validating import (
+    fix_timeout,
+    recovery as _validating_recovery,
+    state as _validating_state,
+)
 from orchestrator.workflow.state import WorkflowLabel
 
 # The decision every road here but an accepted replay comes back with: this
@@ -231,12 +237,11 @@ def _dispatch_validating_recovery(
 def _recovers_without_a_human(state, park_reason, *, owes: bool) -> bool:
     """Whether this park is one the silent recovery may answer at all.
 
-    The validating route always is, and that is what this road was built for:
-    `_handle_validating`'s CHANGES_REQUESTED branch flips to `fixing` BEFORE
-    it spawns the dev, so a transient park lands under `fixing` rather than
-    `validating` and nothing else would ever clear a condition that produces
-    no human comment. `pending_fix_at` is the discriminator -- set by the
-    in_review route, unset by the validating one.
+    A reviewer-requested fix parks under `fixing` because `_handle_validating`
+    relabels before launching the developer. A quiet poll can recover a
+    transient failure or discover a commit left by a timeout. Once both
+    report-debt flags are pinned, the timeout waits for the developer's report.
+    `pending_fix_at` distinguishes human PR feedback from a reviewer request.
 
     The in_review route is ordinarily excluded, for two reasons of its own: it
     advances the PR-feedback watermarks past a human comment even on a
@@ -256,9 +261,12 @@ def _recovers_without_a_human(state, park_reason, *, owes: bool) -> bool:
     an `/orchestrator continue`, both of which pay a second developer to
     answer a batch the first one already answered.
     """
-    if state.get(_state._PENDING_FIX_AT) is None:
-        return True
-    return owes and park_reason == _validating_state._REASON_PUSH_FAILED
+    if state.get(_state._PENDING_FIX_AT) is not None:
+        return owes and park_reason == _validating_state._REASON_PUSH_FAILED
+    return not (
+        park_reason == _validating_state._REASON_AGENT_TIMEOUT
+        and fix_timeout.debt_recorded(state)
+    )
 
 
 def _settles_the_recovered_report(
@@ -338,6 +346,22 @@ def _retries_an_unproved_branch(
     return _models._ParkedFixingDecision(stop=False)
 
 
+def _must_keep_park(ctx: _models._FixingContext, feedback: _models._FixingFeedback, park_reason) -> bool:
+    """Reserve a rebase reply for the refresh, and a timeout reply until the branch can be placed."""
+    if park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS and (
+        ctx.state.get(_base_sync_state._PENDING_PUSH_SHA) or not late_fix_report.needs_report(ctx.state)
+    ):
+        return True
+    if feedback.all_items:
+        return not fix_timeout.inspect_parked_fix(
+            ctx.gh, ctx.spec, ctx.issue, ctx.state, feedback.read,
+        )
+    if park_reason == "agent_silent" and not fix_timeout.debt_recorded(ctx.state):
+        fix_timeout.inspect_parked_fix(ctx.gh, ctx.spec, ctx.issue, ctx.state)
+        return True
+    return False
+
+
 def _dispatch_parked_fixing(
     ctx: _models._FixingContext, feedback: _models._FixingFeedback,
 ) -> _models._ParkedFixingDecision:
@@ -360,13 +384,10 @@ def _dispatch_parked_fixing(
     is what keeps a reading that refuses again from announcing itself twice.
     """
     park_reason = ctx.state.get(_state._PARK_REASON)
-    # The refresh-time `_AUTO_REBASE_PARK_REASONS` parks belong to the
-    # `_sync_pr_worktree_to_base` retry loop -- the operator's new comment is
-    # the "retry the rebase" signal, NOT fresh PR feedback for the dev
-    # fix-loop. Stay silent so the refresh keeps ownership of the comment;
-    # resuming the dev here would spawn it on a prompt that has nothing to do
-    # with the outstanding fix.
-    if park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS:
+    # A rebase park reserves the reply for the refresh. Once its anchor was
+    # reconciled, the refresh still stands down on a fix missing its report.
+    # Fixing owns the reply then so the developer can finish the held commit.
+    if _must_keep_park(ctx, feedback, park_reason):
         return _HANDLED
 
     # `/orchestrator continue` operator command (exact line, so a comment

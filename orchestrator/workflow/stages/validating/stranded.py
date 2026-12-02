@@ -257,6 +257,19 @@ def _stranded_evidence(
     unclean = _tree_refusal(wt)
     if unclean:
         return _StrandedEvidence(unclean)
+    position = branch_position(spec, wt, state, issue)
+    if position.candidate:
+        # A publishable commit must still include all the work after the fetch and count.
+        unclean = _tree_refusal(wt)
+        if unclean:
+            return _StrandedEvidence(unclean)
+    return position
+
+
+def branch_position(
+    spec: _config_models.RepoSpec, wt: Path, state: PinnedState, issue: Issue,
+) -> _StrandedEvidence:
+    """Place HEAD against the fetched PR branch, including when a developer has edits to resume."""
     # The local end, FROZEN before anything is counted. `HEAD` is a symbol
     # every command re-resolves, so a count taken against it and a commit read
     # afterwards can be two different commits -- and the second is what a
@@ -332,15 +345,6 @@ def _placed_at(
     worktree nothing here has read. A HEAD that does not read answers the
     same, since the re-proof is what it was for.
 
-    The TREE is re-proved beside it, because the commit is only half of what a
-    publication is taken over and a checkout can pick up loose work without
-    moving its head at all. The fetch and the count are network and subprocess
-    time -- an agent, an operator, a stray descendant -- so a tree proved
-    clean before them says nothing about the one this evidence is handed on
-    for. Settled over a dirty tree, the bounce clears its bookmarks and hands
-    a reviewer a pull request that is short of whatever is lying in the
-    worktree.
-
     On the in-sync finding the frozen commit is an identity claim as well as
     an end, and it is asserted rather than assumed: zero both ways means the
     two ARE the same commit, so a tip that says otherwise is a count nothing
@@ -349,9 +353,6 @@ def _placed_at(
     head = _verification_probes._head_sha(wt)
     if head != frozen or (not divergence.ahead and frozen != divergence.tip):
         return _StrandedEvidence(_MOVED_CHECKOUT)
-    unclean = _tree_refusal(wt)
-    if unclean:
-        return _StrandedEvidence(unclean)
     return _StrandedEvidence(
         _STRANDED if divergence.ahead else _IN_SYNC, divergence.tip, frozen,
     )

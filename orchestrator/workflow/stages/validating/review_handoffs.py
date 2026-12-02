@@ -223,6 +223,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import execution as _execution, worktree as _dev_worktree
 from orchestrator.workflow.stages.validating import (
+    handed_work as _handed_work,
     models as _models,
     requested_changes as _requested_changes,
     review_claims as _claims,
@@ -716,6 +717,17 @@ class HandedLaunch:
             named != this_launch
             or _run_ledger_values._reservation(state) is _run_ledger_models.RunPhase.RESERVED
         )
+
+    def keeps_its_work(self) -> bool:
+        """Record the report a commit this launch may have left owes, before the request is retired; whether it may be.
+
+        Asked by the recovery that retires a request whose launch may have
+        run with nothing on the comment to show for it (`review_resume`): the
+        request is what says a commit on the branch is the reviewer's fix, so
+        the debt that commit owes is committed first (`handed_work`), and a
+        reading or a write that did not land retires nothing.
+        """
+        return _handed_work.keeps_the_work(self.context)
 
     def retires(self, attempt: _models._AwaitingDevAttempt) -> bool:
         """Prepare this request's retirement behind its launch's run, writing nothing; whether its result is written.

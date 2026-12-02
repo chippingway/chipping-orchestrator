@@ -5,10 +5,11 @@
 Through `review_resume` on a `workflow:fixing` tick, over the launch the run
 ledger cannot rule out (`review_handoffs.HandedLaunch.owed`). Where the
 subject, the evidence the request claims, or the branch shows the developer's
-work or a move, the verdict is dropped and the next tick's own road publishes
-that work and hands the pull request back -- or, over loose work in the
-checkout or a remote that moved past it, holds its bounce with a park of its
-own -- nobody launched or charged either way. A branch nobody could read -- its
+work or a move, the verdict is dropped and the next tick's own road takes the
+branch as it stands -- a commit the pull request has not got is recorded as
+work owing its report before the drop, and held for that report rather than
+published; over loose work in the checkout or a remote that moved past it, the
+bounce holds with a park of its own -- nobody launched or charged either way. A branch nobody could read -- its
 fetch refused, ahead of the park's notice or behind it, or its status or count
 unread -- holds the verdict for a later tick. Anything else parks under
 `agent_execution_failed` (`review_launch_park.parks`) -- only behind the feedback
@@ -126,7 +127,7 @@ _BEHIND = MappingProxyType({**_IN_SYNC, _AHEAD_BEHIND: (0, 1)})
 # the checkout, or a remote that moved past it, held over by the bounce.
 _MOVED_ON = (
     ("its push", _world.pushes, _PUSHED, _UNPARKED, _world.OTHER_HEAD),
-    ("a stranded commit", None, _AHEAD, _UNPARKED, MEASURED_CANDIDATE_SHA),
+    ("a stranded commit", None, _AHEAD, (_UNDELIVERABLE, True), _world.HEAD),
     ("its claim superseded", _read.settles_evidence, _IN_SYNC, _UNPARKED, _world.HEAD),
     ("loose work", None, _LOOSE, (_UNPROVED, True), _world.HEAD),
     ("a moved remote", None, _BEHIND, (_UNPROVED, True), _world.HEAD),
@@ -309,7 +310,7 @@ _AROUND_THE_WRITE_BACK = (
 
 
 class UnaccountedLaunchTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
-    """A launch that may have run is handed back where it left work, held over a branch nobody could read, and parked.
+    """A launch that may have run is left to the stage where it left work, held over an unread branch, and parked.
 
     Parked for a continue where the branch is proved to carry nothing, and
     nothing else says whether it ran.
@@ -332,9 +333,10 @@ class UnaccountedLaunchTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         # evidence its request claims was superseded since: the verdict is
         # retired for good, with nobody launched, nothing spent, and nobody
         # parked, and the next tick's own road takes the branch as it stands
-        # -- publishing that work and handing the pull request back, or
-        # holding its bounce over a branch it cannot place, with a park of its
-        # own -- still launching and charging nobody.
+        # -- handing the pull request back, holding its bounce over a branch
+        # it cannot place, or holding the commit for the report the
+        # retirement recorded it owes, each with a park of its own -- still
+        # launching and charging nobody, and publishing nothing undescribed.
         for name, meanwhile, checkout, park, head in _MOVED_ON:
             with self.subTest(name):
                 self.setUp()

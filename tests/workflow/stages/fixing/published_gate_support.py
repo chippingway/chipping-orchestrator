@@ -373,3 +373,33 @@ class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixi
             )
             handled = dispatched.called
         return handled, mocks
+
+
+class _GuardedWrites:
+    """Both pinned writers of one client, each asking a guard of the state it is handed first."""
+
+    def __init__(self, github, guard) -> None:
+        self._write = github.write_pinned_state
+        self._edit = github.edit_pinned_state
+        self._guard = guard
+
+    def write(self, issue, state, **options):
+        """The whole-state write, behind the guard."""
+        self._guard(state)
+        return self._write(issue, state, **options)
+
+    def edit(self, issue, state, **options):
+        """The strict edit, behind the guard."""
+        self._guard(state)
+        return self._edit(issue, state, **options)
+
+
+def guarded_pinned_writes(github, guard):
+    """Ask `guard` of every state either pinned writer is handed, ahead of the write; the patch that does it.
+
+    A fixing publication lands its measurement, approval and receipt through
+    the strict edit and its other bookkeeping through the whole-state writer,
+    so a crash armed off what a write carries sits in front of both.
+    """
+    writes = _GuardedWrites(github, guard)
+    return support.patch.multiple(github, write_pinned_state=writes.write, edit_pinned_state=writes.edit)

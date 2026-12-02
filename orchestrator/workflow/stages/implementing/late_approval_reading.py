@@ -14,8 +14,10 @@ from enum import StrEnum
 from orchestrator.github import (
     pinned_state as _pinned_state,
 )
+from orchestrator.workflow.engine import report_delivery
 from orchestrator.workflow.late_split import (
     formats as _formats,
+    keys as _late_keys,
     payloads as _payloads,
 )
 from orchestrator.workflow.stages.implementing import (
@@ -77,7 +79,22 @@ AUTHORIZED_BASES = frozenset((
 # the write that ends one cannot come to disagree about what the group is.
 _APPROVAL_KEYS = (
     _state._APPROVED_SHA, _state._APPROVED_LEASE, _state._APPROVED_BASIS,
+    _state._APPROVED_FIX_REPORT,
 )
+
+
+def report_required(state: _pinned_state.PinnedState) -> bool:
+    """Whether an approval for this fix must carry its report requirement through recovery."""
+    return bool(
+        state.get(_late_keys.FIX_REPORT_REQUIRED) is True or state.get(_state._APPROVED_FIX_REPORT)
+        or state.get(report_delivery.UNREPORTED_WORK) or report_delivery.owes_a_report(state)
+    )
+
+
+def unreadable_fix_requirement(state: _pinned_state.PinnedState) -> bool:
+    """Whether an approval claims a fix report requirement outside the stored boolean format."""
+    required = state.get(_state._APPROVED_FIX_REPORT)
+    return required is not None and not isinstance(required, bool)
 
 
 def _approved_commit(state: _pinned_state.PinnedState) -> str:
@@ -141,7 +158,9 @@ def _unreadable_approval(state: _pinned_state.PinnedState) -> bool:
     publication landed at all. Read as the absence, a group standing over a
     commit nobody can name would pass as a debt somebody paid.
 
-    Three shapes count, and each is the group disagreeing with itself. A
+    A fixing approval requires a lease whether its report requirement is true or false.
+    The requirement, when set, must be a boolean.
+    The other checks verify the publication coordinates and their basis. A
     member carrying something beside a commit this build cannot read is one:
     the debt names no commit and the record is still claiming one. A lease
     present that is not a commit is another, since the head a published
@@ -153,14 +172,17 @@ def _unreadable_approval(state: _pinned_state.PinnedState) -> bool:
 
     False for the ordinary comment, which carries a group of nulls: the write
     that ends a debt blanks these fields rather than removing them, so all
-    three absent is the record nobody wrote -- no transaction at all, rather
+    absent is the record nobody wrote -- no transaction at all, rather
     than one claimed and incomplete.
     """
     if all(state.get(key) is None for key in _APPROVAL_KEYS):
         return False
-    if not _approved_commit(state):
+    if not _approved_commit(state) or unreadable_fix_requirement(state):
         return True
-    leased = state.get(_state._APPROVED_LEASE) is not None
-    if leased and not _approved_lease(state):
+    needs_lease = (
+        state.get(_state._APPROVED_LEASE) is not None
+        or state.get(_state._APPROVED_FIX_REPORT) is not None
+    )
+    if needs_lease and not _approved_lease(state):
         return True
     return not _approved_basis(state)

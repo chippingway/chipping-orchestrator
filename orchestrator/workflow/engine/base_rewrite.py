@@ -41,8 +41,10 @@ from __future__ import annotations
 
 from github.PullRequest import PullRequest
 
+from orchestrator import config
 from orchestrator.git.base_sync import (
     eligibility,
+    recovery as _recovery,
     refresh_selection,
     startup,
 )
@@ -50,19 +52,26 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRequest,
 )
-from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
+from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA, _REASON_AUTO_BASE_REBASE_FAILED
+from orchestrator.git.verification import probes
 from orchestrator.workflow.engine import (
+    repair_parks,
+    report_delivery,
     rewrite_landing_moved as _landing_moved,
     rewrite_publication as _rewrite_publication,
     rewrite_recovery as _rewrite_recovery,
     rewrite_replies as _rewrite_replies,
 )
+from orchestrator.workflow.stages.implementing import late_approval_reading, late_fix_report
+from orchestrator.workflow.state import WorkflowLabel
 
 
 def _publish_auto_rebase_from_pr(
     context: _AutoRebaseContext, pr: PullRequest, consumed_comment_id: int | None,
 ) -> None:
     """Complete the recovery / rebase / publish phase for an opened PR."""
+    if _held_for_fix_report(context):
+        return
     recovery = _rewrite_recovery.decides(context, consumed_comment_id)
     if not recovery.should_continue:
         return
@@ -129,8 +138,51 @@ def _answers_an_anchor_under_a_park(context: _AutoRebaseContext) -> None:
         return
     if eligibility._open_auto_rebase_pr(context) is None:
         return
-    if eligibility._answers_only_the_anchor(context):
+    if eligibility._answers_only_the_anchor(context) and not _held_for_fix_report(context):
         _rewrite_recovery.decides(context, None)
+
+
+def _held_for_fix_report(context: _AutoRebaseContext) -> bool:
+    """Leave the original fix for its developer, including while a resume has cleared its park.
+
+    A report that describes the replay is kept with its anchor whenever the
+    checkout's HEAD would not read: a head nobody could read is no evidence
+    the replay was lost, so the tick holds with nothing abandoned, parked or
+    announced, and the next poll reads it again.
+    """
+    if context.label != WorkflowLabel.FIXING:
+        return False
+    if not context.pending_pre_rebase_sha:
+        return late_fix_report.needs_report(context.state)
+    if not late_approval_reading.report_required(context.state):
+        return False
+    recovery = _recovery._recovery_context(context)
+    replay = recovery.pending_rewrite.sha
+    branch = context.state.get("branch")
+    head = None
+    if late_fix_report.describes_candidate(context.state, context.spec.slug, branch, replay):
+        head = probes._head_sha(context.worktree)
+        if head == replay:
+            return False
+    decided_on = context.state.synced
+    if head != "" and _landing_moved.abandons_unproved(recovery) and context.state.synced == decided_on:
+        _park_for_held_fix(context)
+    return True
+
+
+def _park_for_held_fix(context: _AutoRebaseContext) -> None:
+    """Keep the operator's reply pending while this anchor still owns the checkout."""
+    anchor = f"An interrupted base rebase also owns this checkout (anchor `{context.pending_pre_rebase_sha}`)."
+    state = context.state
+    state.set(report_delivery.UNREPORTED_WORK, True)
+    notice = repair_parks.FixReportRepair(
+        _REASON_AUTO_BASE_REBASE_FAILED, anchor,
+        f"{config.HITL_MENTIONS} the fix for PR #{context.pr_number} is waiting for its developer report. "
+        f"{anchor} Check the local branch and PR head against that attempt. Preserve the unpublished fix, "
+        "clear the reconciled `pending_auto_base_rebase_*` fields on the pinned issue comment, "
+        "and reply here so the developer can finish its report.",
+    )
+    notice.park(context.gh, context.issue, state)
 
 
 def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
@@ -152,7 +204,9 @@ def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
     retry = eligibility._auto_rebase_retry_decision(context)
     if eligibility._open_auto_rebase_pr(context) is None:
         return
-    if retry.should_continue or eligibility._answers_only_the_anchor(context):
+    if not (retry.should_continue or eligibility._answers_only_the_anchor(context)):
+        return
+    if not _held_for_fix_report(context):
         _rewrite_recovery.answers_an_unreadable_checkout(context, retry.consumed_comment_id)
 
 

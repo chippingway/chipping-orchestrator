@@ -124,8 +124,11 @@ class DeliveredReport:
     the route that produced it, and the requirements the run was handed are
     settled and cannot be recovered from anywhere else.
 
-    `requirements_revision` is the one member of a subject that belongs to the
-    run rather than to the publication, and it is frozen here for the reason
+    An uncaptured fix records the local commit it describes in `source_sha`
+    so a later publication can be held to it. A captured fix has the same
+    evidence in the handoff naming its receipt.
+
+    `requirements_revision` belongs to the run and is frozen here for the reason
     it is frozen on a transaction: it is the issue content this run was
     actually given, and a report delayed past an edit may not be stamped as
     answering one it never saw.
@@ -148,6 +151,12 @@ class DeliveredReport:
     content_revision: str = ""
     watermarks: tuple = ()
     spends: tuple = ()
+    source_sha: str = ""
+
+    @property
+    def requires_handoff(self) -> bool:
+        """Whether the fix can be bound only through the capture naming its receipt."""
+        return self.route == WorkflowLabel.FIXING and not self.source_sha
 
     def bound_to(self, subject: ReportSubject) -> PendingReport:
         """The transaction this report becomes, bound to one subject.
@@ -324,6 +333,8 @@ class HandedRun:
     watermarks: tuple = ()
     retires: tuple = ()
     decided_on: frozenset = frozenset()
+    # The post-run HEAD an uncaptured fix's delivery must follow through publication.
+    source_sha: str = ""
 
     def retired_onto(self, staged) -> None:
         """Stage what this run retires on `staged`: each field set as `retires` spells it, or dropped for `ABSENT`."""

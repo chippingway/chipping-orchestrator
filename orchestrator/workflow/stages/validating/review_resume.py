@@ -291,11 +291,12 @@ def resumes_a_returned_verdict(
         )
         _disposition.finishes_the_verdict(gh, spec, issue, state, run.in_checkout(wt))
         return True
-    log.info(
-        "issue=#%d drops the reviewer verdict it had waiting: the developer "
-        "it was handed to may have run", issue.number,
-    )
-    _drops_it(gh, issue, state, waiting, launch)
+    if launch.keeps_its_work():
+        log.info(
+            "issue=#%d drops the reviewer verdict it had waiting: the developer "
+            "it was handed to may have run", issue.number,
+        )
+        _drops_it(gh, issue, state, waiting, launch)
     return True
 
 
@@ -345,15 +346,15 @@ def finishes_a_handed_request(
             "handed change request owed, which may have run; holding the verdict",
             issue.number,
         )
-    elif moved:
+    elif not moved:
+        _launch_park.parks(launch, moved_on)
+    elif launch.keeps_its_work():
         log.info(
             "issue=#%d the developer its handed change request owed may have run "
             "and left work, or its claim moved; dropping the verdict for the stage's road",
             issue.number,
         )
         _drops_it(gh, issue, state, handed, launch)
-    else:
-        _launch_park.parks(launch, moved_on)
     return True
 
 

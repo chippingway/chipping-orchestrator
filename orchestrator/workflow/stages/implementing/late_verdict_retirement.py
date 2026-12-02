@@ -83,9 +83,11 @@ def _retired(
 
     True is the answer that stops the publication: a close ended this cycle
     instead, so nothing may be pushed, opened, or handed to review on an issue
-    nobody wants. It is asked in the two places a retirement can lose one. The
-    latch is one -- a poll observed the close and could hand the reading to no
-    worker, so no request of this tick's would show it. The retirement WRITE
+    nobody wants -- or the write is a fixing publication's checkpoint and did
+    not land over the pinned comment it read (`_Gate.checkpoint`). A close is
+    asked in the two places a retirement can lose one. The latch is one -- a
+    poll observed the close and could hand the reading to no worker, so no
+    request of this tick's would show it. The retirement WRITE
     is the other and the subtler: it takes the cycle identity off the record,
     and everything that decides what a close is worth reads that identity, so
     a poll landing inside it finds an issue with nothing to end and drops the
@@ -113,7 +115,9 @@ def _retired(
         # other retirement: a superseded or adjudicated generation's
         # obligations belong to a candidate nothing is going to publish.
         _late_state.write_late_spends(gate.state, owed)
-        gate.gh.write_pinned_state(gate.issue, gate.state)
+        landed = gate.checkpoint()
+    if not landed:
+        return True
     if not retiring.observed:
         return False
     log.warning(

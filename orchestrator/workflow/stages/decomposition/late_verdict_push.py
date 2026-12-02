@@ -46,8 +46,11 @@ from orchestrator.workflow.stages.decomposition import (
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import (
     late_accepted as _late_accepted,
-    late_records as _late_records,
+    late_approval_reading,
+    late_fix_report,
+    late_gate_models as _late_gate_models,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -73,6 +76,34 @@ _UNPROVED_CHECKOUT_PARK = (
     "tree and the next tick finishes the settlement, without re-running any "
     "agent."
 )
+
+_MISSING_REPORT_PARK = (
+    "Size approval for `{candidate}` is recorded. Adjudication is waiting for the developer report "
+    "describing that commit. Restore its report in the pinned workflow state and clear "
+    "`developer_report_unreported_work` once the report is in place. The next poll resumes publication."
+)
+
+
+def _reported_after_publication(context: _LateContext, branch: str) -> bool:
+    """Keep the approval until the report describes the fix already on the pull request."""
+    generation = context.generation
+    if generation.publication.source_stage != WorkflowLabel.FIXING:
+        return True
+    # A recorded receipt has already retired the approval. Its report may have settled on the PR.
+    approval = late_approval_reading._approved_commit(context.state)
+    if approval != generation.candidate_sha or not late_approval_reading.report_required(context.state):
+        return True
+    if late_fix_report.describes_candidate(context.state, context.spec.slug, branch, generation.candidate_sha):
+        return True
+    _park_for_report(context)
+    return False
+
+
+def _park_for_report(context: _LateContext) -> None:
+    _late_parks._park(
+        context, _MISSING_REPORT_PARK.format(candidate=context.generation.candidate_sha),
+        reason=_late_park_state.PARK_FIX_REPORT,
+    )
 
 
 def _pushed_where_it_was_measured(context: _LateContext) -> bool:
@@ -116,7 +147,12 @@ def _pushed_where_it_was_measured(context: _LateContext) -> bool:
         context, worktree,
     ):
         return False
-    return _proved_before_the_handoff(context, worktree)
+    if not _proved_before_the_handoff(context, worktree):
+        return False
+    if _late_park_state._stands_for(context, _late_park_state.PARK_FIX_REPORT):
+        _late_parks._answer_park(context)
+        _late_park_state._persist(context)
+    return True
 
 
 def _accepted_push_landed(context: _LateContext, worktree) -> bool:
@@ -126,15 +162,19 @@ def _accepted_push_landed(context: _LateContext, worktree) -> bool:
     exemption and the approval are already durable, so the retry asks for the
     same commit against the same head and settles from there.
     """
-    if worktree.exists() and _late_accepted._publishes_approved(
-        _late_records._gate(
+    if worktree.exists():
+        gate = _late_gate_models._Gate(
             context.gh, context.spec, context.issue, context.state, worktree,
-        ),
-        _naming._resolve_branch_name(
-            context.state, context.spec, context.issue.number,
-        ),
-    ):
-        return True
+            review_fix=context.generation.publication.source_stage == WorkflowLabel.FIXING,
+        )
+        branch = _naming._resolve_branch_name(context.state, context.spec, context.issue.number)
+        published = _late_accepted._publishes_approved(gate, branch)
+        if published.needs_report:
+            _park_for_report(context)
+        if published.held:
+            return False
+        if published.landed:
+            return True
     log.error(
         "issue=#%d could not publish the accepted candidate %s onto PR #%d; "
         "leaving it under adjudication for the retry",

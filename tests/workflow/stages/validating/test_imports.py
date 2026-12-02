@@ -35,6 +35,8 @@ _OWNERS = (
     "feedback_posts",
     "fix_report_evidence",
     "fix_reports",
+    "fix_timeout",
+    "handed_work",
     "handoff",
     _HANDLER_OWNER,
     "models",

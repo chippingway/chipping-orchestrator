@@ -22,13 +22,14 @@ from orchestrator.workflow.late_split import (
     identity as _identity,
     lineage as _lineage,
     phases as _late_phases,
+    publication as _publication,
 )
 from orchestrator.workflow.late_split.models import LateGeneration
-from orchestrator.workflow.late_split.publication import PublicationContext
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_identity_reading as _late_identity_reading,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -141,10 +142,14 @@ def _entered(gate: _late_gate_models._Gate, generation: LateGeneration) -> LateG
     tick outright -- so the only thing this can be asked to overwrite is a
     group identical to what it holds.
     """
-    if gate.entry is None or generation.publication.is_complete:
+    if gate.entry is None:
+        return generation
+    if gate.entry.stage == WorkflowLabel.FIXING and gate.report_source:
+        generation = replace(generation, fix_report_required=True)
+    if generation.publication.is_complete:
         return generation
     return replace(
-        generation, publication=PublicationContext.enter(
+        generation, publication=_publication.PublicationContext.enter(
             stage=gate.entry.stage,
             pr_number=gate.entry.pr_number,
             published_sha=gate.entry.published_sha,

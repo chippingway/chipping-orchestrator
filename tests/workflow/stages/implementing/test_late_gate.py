@@ -318,7 +318,7 @@ class MovedCheckoutDebtTest(support._GateCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertEqual(pinned[support.PARK_REASON], _CANDIDATE_MOVED)
         self.assertEqual(pinned[_KEY_APPROVED_SHA], _fixtures.MEASURED_CANDIDATE_SHA)
-        self.assertIsNone(pinned[_KEY_APPROVED_BASIS])
+        self.assertIsNone(pinned.get(_KEY_APPROVED_BASIS))
 
     def test_a_restored_checkout_publishes_on_it(self) -> None:
         # And what the complete record buys: the poll after an operator puts

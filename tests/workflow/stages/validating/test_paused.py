@@ -14,8 +14,9 @@ The reviewer-feedback route carries its promise one tick further than the
 other two, which is why it is followed past the pause here: the round it
 discarded is anchored on a comment the orchestrator authored, so nothing
 re-runs the dev on it: once the label comes off, the first `fixing` tick drops
-the handed change request whose developer ran, and the next is the one that has
-to publish what the discarded run committed."""
+the handed change request whose developer ran, recording the report the commit
+it left owes, and the next holds that commit for the report rather than
+publishing work nothing describes."""
 
 from __future__ import annotations
 
@@ -342,16 +343,17 @@ class ValidatingLivePauseChangesRequestedTest(
         # Reviewer + dev both ran; the pre-spawn flip to `fixing` is durable.
         self._assert_fix_paused(gh, mocks, before_writes)
 
-    def test_unpause_publishes_the_discarded_fix(self) -> None:
+    def test_unpause_holds_the_fix_for_its_report(self) -> None:
         # The dev committed under the pause and the guard threw the outcome
-        # away. Once the label comes off, the first `fixing` tick finds the
-        # handed change request the paused launch never dropped, and drops it
-        # without launching anybody: its developer ran and left work. The next
-        # finds no unread feedback -- the reviewer comment that started the
-        # round is orchestrator-authored, so the rescan drops it -- and would
-        # otherwise hand a head missing the fix straight back to the reviewer.
-        # It has to publish the commit the paused run left in the worktree,
-        # count the round that fix spends, and drop the reviewer anchor with it.
+        # away, its report with it. Once the label comes off, the first
+        # `fixing` tick finds the handed change request the paused launch never
+        # dropped, and drops it without launching anybody -- its developer ran
+        # and left work -- recording first the report that commit owes. The
+        # next finds no unread feedback -- the reviewer comment that started
+        # the round is orchestrator-authored, so the rescan drops it -- and
+        # holds the commit for that report: nothing pushed, the round unspent,
+        # the reviewer anchor kept, and the human asked for the reply that
+        # resumes the developer on the work already there.
         gh, issue, _ = self._pause_fixture(
             _PauseCase(
                 issue_number=CHANGES_REQUESTED_ISSUE,
@@ -365,16 +367,19 @@ class ValidatingLivePauseChangesRequestedTest(
             self._drops_the_handed_request(gh, issue, Path(worktree))
             mocks = self._run_unpaused_fixing(gh, issue, Path(worktree))
 
-        # No third agent run: the tick publishes what the paused one committed.
+        # No third agent run, and nothing the paused one committed published.
         mocks[RUN_AGENT].assert_not_called()
-        mocks[PUSH_BRANCH].assert_called_once()
-        self.assertIn(
+        mocks[PUSH_BRANCH].assert_not_called()
+        self.assertNotIn(
             (CHANGES_REQUESTED_ISSUE, LABEL_VALIDATING),
             gh.label_history,
         )
         state = gh.pinned_data(CHANGES_REQUESTED_ISSUE)
-        self.assertEqual(state.get(REVIEW_ROUND), 1)
-        self.assertIsNone(state.get(REVIEWER_ANCHOR))
+        self.assertEqual(
+            (state.get(REVIEW_ROUND), state.get("park_reason"), state.get("developer_report_unreported_work")),
+            (0, "report_undeliverable", True),
+        )
+        self.assertIsNotNone(state.get(REVIEWER_ANCHOR))
 
     def _drops_the_handed_request(self, github, issue, worktree: Path) -> None:
         """The first `fixing` tick after the pause: the handed change request dropped, nothing launched or pushed."""

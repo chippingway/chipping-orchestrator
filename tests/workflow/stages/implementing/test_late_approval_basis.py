@@ -262,6 +262,7 @@ class SeamMintedDebtTest(unittest.TestCase):
                 _late_approval_state._owes_a_publication(state, MEASURED_CANDIDATE_SHA)
 
                 self.assertEqual(_late_approval_reading._approved_basis(state), str(basis))
+                self.assertEqual(_late_approval_reading._approved_lease(state), _LEASE_SHA)
 
     def test_a_commit_with_no_basis_is_not_upgraded(self) -> None:
         # An approval standing for the commit with no basis beside it claims a

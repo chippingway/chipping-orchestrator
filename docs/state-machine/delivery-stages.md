@@ -548,22 +548,19 @@ because there it is the claim that this stage has already rerouted rather than a
      the two. A record whose candidate the measurement put at or below the ceiling — a developer revision a human's
      guidance bought, re-frozen and re-measured — has had its size question **answered**: there is no verdict to
      earn and no children to create, and the initial decomposer would re-plan an implementation that is already
-     written. That issue is relabelled `workflow:implementing` and falls into that handler on the same tick, exactly
-     as the kill-switch route below does — so the ordinary publication reconciles the exact commit already on the
-     branch. What the handback owes the pull requests first is what an accepted verdict owes them: this generation's
+     written. A fixing revision returns to `workflow:fixing`. The next poll reconciles the measured commit with
+     its recorded PR and lease before the fixing handler runs. Other candidates go to `workflow:implementing`
+     for publication on the same tick. Before moving the label, the handback reconciles the PRs. This generation's
      "do not merge" notice comes off the held PR (a refusal parks under `decomposing` with the record untouched, so
      the retry is free), and `pr_number` is moved to the pull request the measured commit is actually on — or
      dropped where the recorded one is settled, since a merged plan PR carried into `implementing` ends the issue as
      `done` on a design the revision was never published under.
 
-     The record itself is deliberately KEPT across the label, and retiring it is the implementing gate's own step.
-     It is the only thing saying this issue's size question was asked and answered, so a tick that dropped it and
-     then failed to move the label would leave a `decomposing` issue the initial decomposer could not tell from one
-     that never entered the gate. Kept, the gate finds a measurement it recorded for the commit in hand and settles
-     it there, retiring it (the generation dropped, its cycle kept as `late_retired_cycle_id`) durably ahead of the
-     push it licenses — which is where the freeze on the base refresh and the live-cycle reading a close is answered
-     against both end. A restart's fresh cycle is deliberately not this case: it carries an identity and no
-     candidate at all, and it really is waiting to be decomposed.
+     The handback keeps the measurement across the label change. If the label write fails, the next decomposing
+     tick sees that the candidate has already been measured and retries the handback. On the publication stage,
+     the gate retires the generation before pushing and keeps its cycle as `late_retired_cycle_id`. Retirement
+     releases the freeze on base refresh and ends the live cycle used to reconcile closure. A fresh cycle after
+     a restart still needs decomposition because it has no candidate.
 
      A developer revision the coordinator resumes on a human's guidance
      ([`../workflow/roles.md`](../workflow/roles.md#what-the-humans-can-still-change-while-a-candidate-is-frozen))
@@ -4713,6 +4710,15 @@ CURRENT head and adopt it as the lease, force-overwriting whoever pushed in betw
 head it used to be on. It is dropped by the same write that drops the approval — the push that lands, an approval
 superseded, or a hold that routes the issue to adjudication instead.
 
+An approval originating on fixing also records whether that commit needs a developer report. Measurement and approval
+writes preserve a withdrawal made while the gate is running. A manually relabeled fixing approval posts one request
+to restore `workflow:fixing`. There the recorded PR, lease, report requirement and review round govern the retry.
+When an accepted fixing candidate in adjudication is missing its report, the issue names the commit and asks the
+operator to restore the report in the pinned state. Quiet polls retain the approval and announce the wait once.
+Restoring the report lets the next poll finish publication. If the approved commit has already reached the PR,
+that poll verifies the report and records the receipt without pushing again. An unreadable pin leaves the approval for
+a retry.
+
 **An authorized settlement publishes, then continues at the stage it came from.** The checkout is re-proved first
 — provably clean, and standing on the accepted commit — because an adjudication is a human reading a diff over hours
 with the worktree writable the whole time, and a verdict settled from a recorded answer has no run behind it for the
@@ -5370,8 +5376,23 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      Its git-touching retries — the deferred push, the commit a timeout killed the disposition before it saw, and
      the commit an earlier interrupted resume stranded under one that committed nothing — publish through the same
      [size gate](#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr) the shared dev-fix publication
-     passes. Where the park came off that road the commit a timeout left is work no report describes — the run was
-     killed before it could report — so the debt for it is staged into the write the push makes, and the report hold
+     passes. When a reviewer-requested fix commits before timing out, the timeout park records the missing report
+     and asks the operator to reply so the developer can report on the commit in the worktree. If the checkout
+     cannot be verified yet, the notice explains that an unpublished fix found during recovery needs the same reply.
+     A concurrent quota stop preserves the same pre-run HEAD and report debt under the session-limit notice.
+     The first quiet poll or reply that proves the checkout carries a new unpublished commit records the debt,
+     including when requirements drift is open. A reply to a debt not yet recorded waits for a fresh branch
+     reading, even if the pre-run SHA is missing, and an inconclusive reading leaves it unread for the next poll.
+     A debt already recorded lets the reply resume the developer in the admitted checkout while the remote cannot
+     be read; the remote head, the lease and a clean tree are still checked at publication. If the checkout is
+     missing or the PR branch moved ahead of it, fixing posts one notice naming the repair and retries the same
+     reply after it.
+     Once the branch position is proved,
+     a reply can resume the developer in a worktree with unfinished edits. The publication check requires a clean
+     worktree. A developer report for the commit can
+     release it, including when a later size approval authorizes its publication. On a requirements-drift
+     timeout outside a reviewer-requested fix, the killed run leaves a commit it never reported on, so
+     the debt for it is staged into the write the push makes, and the report hold
      below asks a human before any reviewer reads the head it leaves. Such a push spends the round `rounds.py`
      decides for it, which is none where the park was delaying a publication an `in_review` hand-back had already
      reset the budget for, since the retry lands that very publication. A retry that resolves also drops that budget
@@ -5557,10 +5578,13 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      as is each check of one persisted in the concise layout before leads -- with the record's own
      feedback left as persisted and no post made again. A subject that moved and a handed verdict
      whose developer may have run, its subject resolved again, drop the verdict, restoring no checkout, so one that will
-     not restore holds nothing up, in a guarded commit over the comment read afresh -- only while it still carries that
-     verdict, nothing of the tick's own beside it, and the latter only while that reading's run ledger still shows the
-     launch not owed, decided on that ledger too, so a start written away with its charge left unstarted drops nothing
-     and the next tick launches the developer owed -- and end the tick, for the next tick's round; a verdict another
+     not restore holds nothing up -- the handed one only once the branch is placed against its pull request and a
+     commit the pull request has not got is recorded as undescribed work owing its report
+     (`validating/handed_work.py`), a reading that did not return keeping the verdict -- in a guarded commit over
+     the comment read afresh -- only while it still carries that verdict, nothing of the tick's own beside it, and
+     the latter only while that reading's run ledger still shows the launch not owed, decided on that ledger too,
+     so a start written away with its charge left unstarted drops nothing and the next tick launches the developer
+     owed -- and end the tick, for the next tick's round; a verdict another
      road put in place of a handed one while its cleared anchor is written back, or a park another road recorded --
      before the guarded commit writing it back or under it -- ends the tick with nothing written or handed over; a
      tick a reply cleared a park into, where the report hold stops that round or a verdict waits, ends in one guarded
@@ -5922,10 +5946,9 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        reads the candidate, and on a push, bump `review_round`, clear the reviewer anchor, flip back to
        `workflow:validating`, and only then bind the report to that publication and settle it through the
        [reconciliation](#the-developer-report-transaction-every-dispatch) (`validating/report_settlement.py`). A
-       no-commit run that finds a stranded unpushed fix on a clean HEAD (see `_handle_fixing` step 9) publishes it the
-       same way; the report contract is the RUN's only where that run committed or reported, since the commit an
-       earlier round stranded owed its report to that round and the debt it left is what holds the reviewer off the
-       head this lands on.
+       no-commit run that finds a stranded fix on a clean HEAD (see `_handle_fixing` step 9) takes the same
+       publication path. If the earlier round left the commit held for a report, a second question keeps it local.
+       A reply that supplies the report can publish the existing commit and hand it back for review.
        A no-commit run that ends on a **report outcome** is the one handover with no code in it: the fix prompt asks a
        reviewer item naming report content and no repository change to be answered in the report, so the report is
        recorded for the head the pull request is PROVED to be standing on and routed exactly as a pushed fix is,
@@ -6771,18 +6794,19 @@ of those recoverable without telling a human twice
      Otherwise branch on `park_reason` AND the route discriminator `pending_fix_at`:
      - **Transient reason** (`push_failed` / `agent_timeout` / `reviewer_timeout` / `reviewer_failed` — the
        `_VALIDATING_TRANSIENT_PARK_REASONS` set) **and a park this road may answer** → call
-       `_try_recover_validating_transient_park`. The validating route (`pending_fix_at` unset) always is, and so is
-       one shape of the in_review route: a `push_failed` park with a report still OWED, where both groups the route
-       would mis-account are frozen on that report's record and the default would otherwise hold the issue on a park
-       nothing clears. On `cleared` or `pushed`, post the recovery follow-up (see the
+       `_try_recover_validating_transient_park`. The validating route (`pending_fix_at` unset) skips this recovery
+       when an `agent_timeout` already carries both `developer_report_unreported_work` and `developer_report_owed`.
+       The park then waits for a reply. The in_review route qualifies for a `push_failed` park with a report still
+       OWED, where both groups the route would mis-account are frozen on that report's record and the default would
+       otherwise hold the issue on a park nothing clears. On `cleared` or `pushed`, post the recovery follow-up (see the
        **Recovery follow-up** note above) and clear the park. With no report owed, clear `pending_fix_*` and flip back
        to `workflow:validating` (the helper bumps `review_round` on `pushed`). With one owed, nothing is cleared or
        counted here at all: the report the retry's own push is the publication for goes out first — bound to the
        commit THAT attempt's receipt names, never the standing value — and the hand-back behind it applies the pairs
        the record froze and takes the park down with the mark. On `stuck`, fall through to the worktree-drift check
-       below. On `unsettled` — the reading of the BRANCH is what withheld the clear, either because nothing could
-       place the checkout against its pull request or because a drift park stands over a commit the pull request has
-       not got — the tick stops with the park exactly as it was filed and nothing announced: the reroute below may
+       below. An `unsettled` reading can also hold a reviewer-requested fix for its missing report after a timeout.
+       When the checkout cannot be placed, or a drift park covers a commit the PR lacks, the same outcome keeps the
+       park in place and the tick ends quietly: the reroute below may
        not re-read that park as a base advance, since reconciling it publishes the checkout with no report debt
        staged for whatever it carries. On `held` — the size gate
        took the candidate the retry was about — the tick stops outright: no follow-up, no clear, no drift reroute, and
@@ -6830,14 +6854,20 @@ of those recoverable without telling a human twice
      proof is what gets measured, pushed and receipted as the stranded work, with nothing here having read it. On a
      successful push adjust `review_round` per the same route discriminator the pushed-fix exit uses (`pending_fix_at`
      read BEFORE the clear: in_review route resets to 0, validating route bumps by 1). Then clear `pending_fix_*` and
-     bounce back to `workflow:validating`. While a report is OWED none of that happens: the gate is handed nothing to
-     close, the push is still made — this bounce is the one tick left that republishes such a commit — and the report
-     that push is the publication for is BOUND to it, off the receipt this attempt wrote. Where that binding settles a
+     bounce back to `workflow:validating`. A stranded commit held for a missing developer report waits for a reply.
+     Once its report is recorded, the gate rechecks both the candidate and the report immediately before pushing.
+     The report is bound to the receipt this attempt wrote. Where that binding settles a
      round of this route's, the write which took it already applied the pairs the record froze and the hand-back goes
      out through the same mark correlation every other settlement-driven relabel does; where it settles some other
      route's record it closes nothing here, and the bounce carries on to spend the round its own push earned. Where
      the branch PROVED it is carrying nothing to publish and the report is still owed, the relabel is held and the
-     wait nothing left can end is announced once under `report_undeliverable` rather than kept in silence. That park
+     wait nothing left can end is announced once under `report_undeliverable` rather than kept in silence. A fix
+     whose report requirement stands with no report recorded waits the same way under the held-fix notice, even
+     where the pull request already carries its commit: a maintainer pushed the approved commit after withdrawing
+     its report, and the round, its anchor and the approval stay for the report the reply brings. A report settled
+     on that commit satisfies the approval, and the hand-back that round writes waits to relabel until the
+     reconciliation pays the approval against the pull request's head (`round_marks._hand_back_left_unlanded`).
+     That park
      is taken only on a proof: a reading that REFUSED is answered by the retryable hold below it instead, since the
      report is owed a publication and the refusal is the whole reason there is none -- held as a report no road can
      move, the retry never happens and a reading that comes back a poll later ends nothing.
@@ -6901,11 +6931,15 @@ of those recoverable without telling a human twice
      on no half of, held for a human ahead of every road below (`stages/fixing/reporting.py`): a message that reached
      for the report contract and MISSED, and a round that COMMITTED over a report an earlier tick recorded, whose
      record describes the branch before that commit. The head is read on every finished run for that second one, a
-     timed-out one included: a timeout is a way to commit like any other, and the park it earns has a recovery that
-     PUSHES what the run left -- read as a run that committed nothing, that work reaches the pull request under a
-     report written before it existed, since the road that publishes it reads only the debt the earlier report still
-     satisfies. A run nobody heard the end of is held to nothing else here: its own park answers it, and the recovery
-     behind that park is what a missing-report park would take away.
+     timed-out one included. A reviewer-requested fix that advances HEAD before timing out owes a fresh report,
+     even on the first round. The timeout park keeps the commit for the developer's reply. A later quiet poll that
+     first proves the commit records the same debt and leaves the existing park in place. Where the process died
+     before that park was written, the handed change request is retired only after the same debt is recorded, and
+     a relabel to `workflow:validating` takes the timeout recovery the debt names rather than publishing the
+     commit or spending the round. On the human-feedback
+     route, a timeout with no prior report obligation waits for fresh feedback. If the developer answers it with a
+     question and leaves HEAD unchanged, the ordinary stranded-fix check can publish the commit and return the
+     pull request to `workflow:validating` with `review_round` reset to zero.
 
      Then the report contract itself — the report of a commit this
      run made is recorded ahead of the size gate, and a run that committed with none parks instead, an unfinished one

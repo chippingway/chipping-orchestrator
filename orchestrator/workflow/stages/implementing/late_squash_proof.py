@@ -268,7 +268,7 @@ def _receipted_landing(gate: _late_gate_models._Gate, recorded: _collapses.LateC
     pull_request = _late_publication_state._recorded_pull_request(gate.state)
     if not _already_published(gate.state, recorded.head, proved.sha, pull_request):
         return ""
-    owed = _late_approval_reading._approved_commit(gate.state) or _claims._awaits_its_count(
-        _late_state.read_late_generation(gate.state),
+    owed = _late_approval_reading._approved_commit(gate.state) or _claims._awaits_publication(
+        _late_state.read_late_generation(gate.state), gate.gh.workflow_label(gate.issue),
     )
     return "" if owed else proved.sha

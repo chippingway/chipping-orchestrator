@@ -87,7 +87,7 @@ def _candidate_commit(
     for, and without it a commit landing between
     the caller's read and this one is published in its place.
     """
-    if _outside_the_gate(gate, recorded) and not (gate.candidate or gate.captured):
+    if _outside_the_gate(gate, recorded) and not (gate.candidate or gate.report_source):
         return None
     head = _measurement_commits._prove_candidate_commit(gate.worktree, _HEAD)
     if not recorded.candidate_sha:
@@ -253,7 +253,8 @@ def _frozen_pair(
         _parks._lost_reading(gate, minted, base.failure, base.detail)
         return None
     reached = _late_measurement_state._reached(minted)
-    _late_park_state._persisted(gate, reached)
+    if not _late_park_state._checkpointed(gate, reached):
+        return None
     return reached
 
 
@@ -372,7 +373,7 @@ def _moved_off_the_caller(
     placed, published on its own count while the record names another.
 
     A report a captured completion handed off holds the checkout the same
-    way, beside whatever the caller named (`_Gate.captured`): the binding
+    way, beside whatever the caller named (`_Gate.report_source`): the binding
     refuses that report on any commit but the one it was captured over, so
     publishing another -- a recorded candidate a recovery names included --
     would open a pull request the report then parks on.

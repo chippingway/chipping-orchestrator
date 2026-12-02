@@ -1530,6 +1530,16 @@ The keys that matter for the state machine fall into a few groups:
   written until it is repaired.
 - **A debt with no record behind it.** `late_approved_sha` + `late_approved_lease` + `late_approved_basis` outlive the
   generation that granted them, because the write that approves a candidate retires that generation before the push.
+  The measured generation records `late_fix_report_required: true` when the fixing candidate requires a report.
+  This requirement survives withdrawal of the report during adjudication. The approval write carries the requirement
+  into `late_approved_fix_report`. It is `true` when the fixing candidate requires its developer
+  report, `false` for a fixing candidate approved without that requirement, and `null` for other stages. Recovery
+  publishes a fixing approval on `workflow:fixing` using its original lease. A manual relabel leaves the approval
+  pending and the issue receives one request to restore that label. For an approval
+  without the field, a readable delivery from the current non-fixing stage establishes its origin when the pin
+  carries no separate fixing debt. An ambiguous origin still requires the fixing report check. A report already
+  settled on the approved commit and pull request, with no report recorded since, satisfies the requirement: the
+  approval is then paid against the head the pull request carries. Settling the approval clears the field.
   The basis is what the debt RESTS on, said by the owner that granted it rather than inferred from the records
   standing beside it, so the tick that comes back after a crash can tell the gate's own count from a debt an
   operator's gesture is behind. Where the lease is set the approval was taken over a pull request the remote already
@@ -1761,6 +1771,10 @@ The keys that matter for the state machine fall into a few groups:
   no-op. A PARK settles them in its own write rather than in a caller's behind it, because the park is durable the
   moment it is taken and one left over feedback that still reads as unanswered is one the next tick resumes the
   developer over again.
+
+  An uncaptured fix delivery records its post-run commit in the optional `source_sha` field. A captured fix
+  proves its source through the handoff naming the delivery's receipt. If neither identifies a commit, fixing
+  holds publication for a fresh report. A bound transaction already names the commit in its subject.
 
   Both groups also carry what the record **supersedes**. A record minted while an unsettled one is on the comment
   replaces it — the delivery by the write that records the new one, the transaction by the binding behind it — and
@@ -6551,14 +6565,14 @@ are
 retired — `awaiting_human` and `park_reason` cleared — the moment the hold reconciles, ahead of both the spawn and the
 reuse of a recorded answer, because `awaiting_human` is exactly what suppresses the announcement a question verdict
 earns. A stale one would silence a question durably recorded and never said out loud — whether this attempt produced it
-or a crashed run recorded one whose comment never reached the issue. Eight are not retired, because none of them is a
-step that failed. `late_question` is the announcement itself, and the issue really is waiting on the human it names —
+or a crashed run recorded one whose comment never reached the issue. The other parks each have their own release
+condition. `late_question` is the announcement itself, and the issue really is waiting on the human it names —
 until its record no longer holds a whole question, when it comes down as the `single` park below does;
 `late_content_drift`, `late_revision_dirty`, `late_revision_unmeasured`, and `late_revision_unanswered` are the
 workflow waiting to be told what an edited scope, a worktree the developer left changed, a candidate nobody could
 measure, or a developer that changed nothing and vouched for nothing now means. Retiring one of
 those would drop the very state the next tick reads to tell a human's answer from the silence before it.
-`late_single_decision` is the sixth, and the attempt that would supersede it does not exist: the verdict is
+`late_single_decision` persists because the verdict is
 recorded, so every later tick reuses the same answer and reaches the same park at no agent's cost. Retiring it would
 clear the flag and re-take it one step later, saying the same sentence to the same thread once a poll while the human
 it is addressed to reads it. What clears it is that human answering — guidance, which resumes the developer, or the
@@ -6569,7 +6583,7 @@ whatever the replacement run decides — a flag left standing over that run woul
 `late_question` earns and would have a `split` create children under a claim that the issue is waiting. The same
 reason takes it down with no reply at all wherever the record under it no longer answers as a `single`: the run that
 record buys is about to start, and the park comes down ahead of it.
-The shared `retry_cap` is the seventh and the plainest: a retry is exactly what it refuses, so an attempt that
+The shared `retry_cap` refuses a retry, so an attempt that
 superseded it would clear the flag and meet the same spent budget one step later — saying the same sentence once a
 poll and taking down, in between, the park a human has to answer. It is held at the top of the adjudication instead,
 behind only the reconciliations an earlier tick left owed and the live-generation gate, and while it stands the tick
@@ -6577,10 +6591,11 @@ ends there having proved no evidence, re-marked no pull request, read no thread 
 written nothing. What lifts it is a trusted `/orchestrator continue` and nothing else — not an edited body, not the
 clock reaching the end of the window, not an untrusted account's copy of the command, and not a `paused` tick, which
 never reaches a handler at all.
-`late_owner_unreadable` is the eighth and is left out for a different reason again: it IS answered by a retry, but by
-the pending-check reconciliation that runs ahead of all of this, and that step reads the standing reason to decide
-whether it owes the thread a follow-up — so retiring it here would erase the only durable evidence that this mode had
-said anything to retire — and what each of those answers earns is in
+`late_fix_report_missing` retains size approval while the accepted fixing commit lacks its developer report. It names
+the commit and asks the operator to restore the matching report. Publication retries once the report and checkout agree.
+The pending-check reconciliation handles `late_owner_unreadable` before adjudication. It reads the standing reason
+to decide whether it owes the thread a follow-up — so retiring it here would erase the only durable evidence that this
+mode had said anything to retire — and what each of those answers earns is in
 [`../workflow/roles.md`](../workflow/roles.md#what-the-humans-can-still-change-while-a-candidate-is-frozen). The same
 attribution is what keeps a park idempotent: reconciliation is retried on every eligible tick, so a park already
 standing for the reason being taken again — including one this tick retired and is re-taking unchanged — is written

@@ -50,6 +50,7 @@ from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,
 )
 from orchestrator.workflow.stages.fixing import state as _state
+from orchestrator.workflow.stages.implementing import late_debt as _late_debt
 from orchestrator.workflow.state import WorkflowLabel
 
 # The validating route's own record of the round it opened. It and
@@ -161,7 +162,9 @@ def _hand_back_left_unlanded(state: PinnedState) -> bool:
 
     Every reading a hand-back leaves has to hold: no mark standing, since a
     raised one is the correlation above's to place; no report owed, since an
-    outstanding publication is not a round that closed; a handoff settled under
+    outstanding publication is not a round that closed; no approval the
+    reviewer's stage would have to pay first, which the reconciliation pays
+    only here (`late_debt._owes_a_published_push`); a handoff settled under
     `workflow:fixing` whose receipt is the one the hand-back stamped; and
     neither route anchor, since a newer round would have opened one. That
     comment is also what a hand-back that DID land leaves once something moves
@@ -179,7 +182,10 @@ def _hand_back_left_unlanded(state: PinnedState) -> bool:
     subject a returned reviewer's round writes says one was really handed the
     report. A subject nobody can read names no reviewer handed anything.
     """
-    if state.get(_state._SETTLED_ROUND) or _report_delivery.owes_a_report(state):
+    if (
+        state.get(_state._SETTLED_ROUND) or _report_delivery.owes_a_report(state)
+        or _late_debt._owes_a_published_push(WorkflowLabel.VALIDATING, state)
+    ):
         return False
     handoff = _settlement.read_handoff(state)
     if handoff is None or handoff.settled_under is not WorkflowLabel.FIXING:

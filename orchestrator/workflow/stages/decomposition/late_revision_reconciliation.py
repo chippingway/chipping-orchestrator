@@ -298,7 +298,7 @@ def _remeasured(
             _UNMEASURED_PARK.format(
                 revised=revised, failure=measured.failure,
             ),
-            reason=_late_park_state.PARK_REVISION_UNMEASURED, agent_result=agent_result, keeps_the_report=True,
+            reason=_late_park_state.PARK_REVISION_UNMEASURED, agent_result=agent_result, report_sha=revised,
         )
     context.generation = replace(
         context.generation,
@@ -330,7 +330,7 @@ def _remeasured(
         _late_owed_replies._repaid(context)
     _overrides.clear_publication_override(context.state)
     _late_parks._answer_park(context)
-    if not _late_revision_landing.lands_the_revision(context, agent_result):
+    if not _late_revision_landing.lands_the_revision(context, agent_result, revised):
         return _late_content_models._LateContentSettlement(
             disposition=_late_result_models._LateDisposition.DEFERRED,
         )
@@ -408,7 +408,7 @@ def _guarded_revision(
 
 
 def _parked(
-    context: _LateContext, message: str, *, reason: str, agent_result=None, keeps_the_report: bool = False,
+    context: _LateContext, message: str, *, reason: str, agent_result=None, report_sha: str = "",
 ) -> _late_content_models._LateContentSettlement:
     """Hand the issue back with the generation exactly as it arrived.
 
@@ -431,7 +431,7 @@ def _parked(
     the human's instruction spent and nothing on the issue saying why, and the
     next tick would resume the developer on a reply it had already acted on.
 
-    A park `keeps_the_report` where the commit is clean and only could not
+    A park keeps the report for `report_sha` where the commit is clean and only could not
     be measured: the run's report is about the very commit a bare continue
     re-measures with no developer run, so it is handed to the delivery in
     the park's own write (`late_revision_landing.lands_the_park`), as a
@@ -451,7 +451,7 @@ def _parked(
         context.issue.number, reason,
     )
     _late_parks._stage_park(context, message, reason=reason)
-    if not _late_revision_landing.lands_the_park(context, agent_result, keeps_the_report=keeps_the_report):
+    if not _late_revision_landing.lands_the_park(context, agent_result, report_sha=report_sha):
         return _late_content_models._LateContentSettlement(
             disposition=_late_result_models._LateDisposition.DEFERRED,
         )

@@ -101,6 +101,7 @@ def _evidence_fields(generation: LateGeneration) -> dict[str, Any]:
         _keys.LINEAGE_DEPTH: generation.lineage_depth,
         _keys.SCOPE: generation.scope or None,
         _keys.CANDIDATE_SHA: generation.candidate_sha or None,
+        _keys.FIX_REPORT_REQUIRED: generation.fix_report_required or None,
         _keys.BASE_SHA: generation.base_sha or None,
         _keys.THRESHOLD: generation.threshold,
         _keys.ADDITIONS: generation.additions,

@@ -116,24 +116,20 @@ def delivered_or_refusal(
     finished run's report dropped without a word on the tick that publishes
     its code.
     """
-    receipt = _record_values.as_receipt(recorded.get(_RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
-    requirements = _payloads.as_hex(
-        recorded.get(_REQUIREMENTS), _formats.DIGEST_LENGTHS,
-    )
+    identity = {
+        "receipt": _record_values.as_receipt(recorded.get(_RECEIPT)),
+        "report_revision": _record_values.as_recorded_number(recorded.get(_REVISION)),
+        "requirements_revision": _payloads.as_hex(recorded.get(_REQUIREMENTS), _formats.DIGEST_LENGTHS),
+    }
+    if "source_sha" in recorded:
+        identity["source_sha"] = _payloads.as_hex(recorded.get("source_sha"), _formats.COMMIT_LENGTHS)
     routing = _routing_of(recorded)
-    if not receipt or not revision or not requirements or routing is None:
+    if not all(identity.values()) or routing is None:
         return _INVALID
     carried = _carried_by_mode(recorded, routing[_MODE])
     if isinstance(carried, _record_values.RecordRefusal):
         return carried
-    return _records.DeliveredReport(
-        receipt=receipt,
-        report_revision=revision,
-        requirements_revision=requirements,
-        **routing,
-        **carried,
-    )
+    return _records.DeliveredReport(**identity, **routing, **carried)
 
 
 def delivered_from(recorded: dict) -> _records.DeliveredReport | None:

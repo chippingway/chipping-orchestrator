@@ -32,6 +32,7 @@ CURRENT_ISSUE = "late_current_issue"
 LINEAGE_DEPTH = "late_lineage_depth"
 SCOPE = "late_scope"
 CANDIDATE_SHA = "late_candidate_sha"
+FIX_REPORT_REQUIRED = "late_fix_report_required"
 BASE_SHA = "late_base_sha"
 THRESHOLD = "late_threshold"
 ADDITIONS = "late_additions"
@@ -74,6 +75,7 @@ LATE_STATE_KEYS = (
     LINEAGE_DEPTH,
     SCOPE,
     CANDIDATE_SHA,
+    FIX_REPORT_REQUIRED,
     BASE_SHA,
     THRESHOLD,
     ADDITIONS,

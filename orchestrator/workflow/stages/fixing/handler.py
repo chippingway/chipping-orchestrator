@@ -88,13 +88,18 @@ from orchestrator.workflow.stages.fixing import (
     state as _state,
 )
 from orchestrator.workflow.stages.implementing import (
+    late_fix_report as _late_fix_report,
     late_gate_models as _late_gate_models,
     late_publication_state as _late_publication_state,
     late_push as _late_push,
     late_reconcile as _late_reconcile,
     late_records as _late_records,
 )
-from orchestrator.workflow.stages.validating import review_resume as _review_resume, stranded as _stranded
+from orchestrator.workflow.stages.validating import (
+    review_resume as _review_resume,
+    state as _validating_state,
+    stranded as _stranded,
+)
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -293,11 +298,18 @@ def _publish_stranded_fix(
             # else refuses.
             candidate=evidence.candidate,
         ),
+        check_fix_report=True,
     )
-    if published.held:
-        return _models._StrandedPublication(held=True)
-    if published.landed:
-        return _models._StrandedPublication(pushed=True)
+    if published.needs_report:
+        _report_delivery.parks_an_undeliverable_report(
+            gh, issue, state,
+            f"{config.HITL_MENTIONS} {_report_delivery.HELD_FIX_NOTICE}",
+        )
+    elif published.held:
+        # The size gate can leave a park for its caller to persist.
+        gh.write_pinned_state(issue, state)
+    if published.held or published.landed:
+        return _models._StrandedPublication(pushed=published.landed, held=published.held)
     log.warning(
         "repo=%s issue=#%s could not push the stranded fix on the "
         "no-feedback bounce; leaving it on the branch",
@@ -416,10 +428,9 @@ def _bounce_without_feedback(
 
     A report the issue still OWES changes every one of those answers, because
     the record is already carrying this route's bookkeeping for the write that
-    completes its publication. The push is still made -- this bounce is the one
-    tick that republishes a stranded commit, so a delivery left unbound here
-    would never become a transaction anything could finish -- and nothing is
-    spent, cleared or relabelled until the report is really there.
+    completes its publication. A stranded commit held for a missing report
+    waits for a developer reply. Once a report is recorded for the candidate,
+    this bounce can publish the commit and bind the report to the new head.
 
     Only a report of THIS route's changes them, though, and one that settled
     somewhere else drops this exit back onto its own pushed road: what the
@@ -452,20 +463,14 @@ def _bounce_without_feedback(
     # receipt write that cleared the bookmarks here would leave an outstanding
     # publication with no batch to replay and a round already spent for a
     # report that may still fail to post. What closes them then is the write
-    # that completes the transaction.
-    reporting = _report_delivery.owes_a_report(state)
+    # that completes the transaction. A fix still owed its report, with none
+    # recorded, holds the same way: the gate holds its push up front.
+    reporting = _late_fix_report.awaits_report(state)
     stranded = _publish_stranded_fix(
         gh, spec, issue, state,
         _late_gate_models._SPENDS_NOTHING if reporting else owed,
     )
     if stranded.held:
-        # The gate owns the issue from here -- parked, or handed to the
-        # adjudication -- and the relabel below belongs to a bounce that is
-        # not happening. The round it would have counted was spent inside the
-        # gate's own write, ahead of the label it moved. The write still is
-        # this caller's: a park posts its notice and leaves the flags in
-        # memory for its caller to persist.
-        gh.write_pinned_state(issue, state)
         return
     if stranded.pushed:
         # The report the push this bounce just made is the publication for
@@ -511,6 +516,12 @@ def _bounce_without_feedback(
         # record stands for the tick that publishes it -- and since this exit
         # is the last road of the tick, a wait nothing left can end is
         # announced here rather than held in silence.
+        #
+        # A fix whose report requirement stands with no report recorded is
+        # the same wait. Its commit may already be on the pull request -- a
+        # maintainer pushed the approved commit after withdrawing its report
+        # -- and the branch then proves nothing stranded, but the round is
+        # still this route's and its report is still the developer's to write.
         _reporting._holds_a_stalled_report(ctx)
         gh.write_pinned_state(issue, state)
         return
@@ -590,11 +601,8 @@ def _handle_fixing(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue
     # replays, and a comment that landed since stands above those pairs and
     # runs as usual.
     #
-    # Either way the road is the same: publish whatever is stranded on the
-    # branch, bind the report that push is the publication for, and bounce
-    # back to `validating` so the reviewer re-evaluates against the current
-    # head -- except while a report is still owed, where that road holds the
-    # relabel rather than leaving the issue stuck in `fixing` with no work.
+    # A stranded commit can be published here once any report it requires
+    # is ready. The handoff to validating waits for the report to settle.
     if not feedback.all_items or (
         replay_batch is None
         and _feedback._read_by_an_owed_report(state, feedback)
@@ -605,6 +613,8 @@ def _handle_fixing(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue
     if _feedback._fixing_debounce_open(feedback, replay_batch):
         return
 
+    # The timeout baseline belongs to the park this reply answered.
+    state.state_data.pop(_validating_state._PRE_DEV_FIX_SHA, None)
     _resume._resume_fixing_and_dispatch_result(
         _models._FixingContext(gh, spec, issue, state, pr), feedback, replay_batch,
     )

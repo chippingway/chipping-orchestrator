@@ -214,9 +214,10 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # unspent. Both ride the record: the approval names the commit and the
         # head to pin it to, and the bookkeeping this route owed travels with
         # it, because the tick that finally lands it has no run of its own to
-        # re-derive a round or a consumed batch from. The bounce itself still
-        # lands -- the commit waits on the branch for a push that can vouch
-        # for it.
+        # re-derive a round or a consumed batch from. The bookmarks are
+        # consumed, but the reviewer is not handed the head: the approval is
+        # paid on this label, by the reconciliation ahead of a later handler,
+        # and the hand-back waits for it.
         scenario = self._seed_gated_bounce()
 
         mocks = self._bounce(
@@ -228,7 +229,9 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         self.assertEqual(pinned[KEY_APPROVED_SHA], STRANDED_CANDIDATE)
         self.assertEqual(pinned[KEY_APPROVED_LEASE], PUBLICATION_HEAD)
         self.assertIn([REVIEW_ROUND, SPENT_ROUND], pinned[KEY_SPENDS])
-        self._assert_bounced(scenario, round_n=SEEDED_ROUND)
+        self.assertEqual(pinned[REVIEW_ROUND], SEEDED_ROUND)
+        self.assertIsNone(pinned[PENDING_FIX_REVIEWER_COMMENT_ID])
+        self.assertEqual(scenario.github.label_history, [])
 
     def test_a_bounce_behind_a_push_counts_once(self) -> None:
         # The tick that published the stranded commit died before its relabel,

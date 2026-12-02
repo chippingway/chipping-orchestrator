@@ -113,11 +113,31 @@ def _persisted(
     silently, counting none of them, and never reaching the notice a human is
     owed. Bound here, the comment can never say two things at once.
     """
+    _staged(gate, generation)
+    gate.gh.write_pinned_state(gate.issue, gate.state)
+
+
+def _checkpointed(
+    gate: _late_gate_models._Gate, generation: _late_models.LateGeneration,
+) -> bool:
+    """Write a frozen pair or a count the way `_persisted` does, as the gate's checkpoint; whether it landed.
+
+    The freeze and the count a candidate is routed on are measurement
+    checkpoints, so a fixing publication lands them only over the pinned
+    comment it read (`_late_gate_models._Gate.checkpoint`).
+    """
+    _staged(gate, generation)
+    return gate.checkpoint()
+
+
+def _staged(
+    gate: _late_gate_models._Gate, generation: _late_models.LateGeneration,
+) -> None:
+    """Stage the generation, the park it moves past, and the spends an uncounted pair owes."""
     _unbound_park(gate.state, generation)
     _late_state.write_late_generation(gate.state, generation)
     if generation.additions is None:
         _late_state.write_late_spends(gate.state, gate.spends.fields)
-    gate.gh.write_pinned_state(gate.issue, gate.state)
 
 
 def _unbound_park(

@@ -15,7 +15,7 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.workflow.engine import observations as _observations
+from orchestrator.workflow.engine import observations as _observations, record_admission as _record_admission
 from orchestrator.workflow.late_split import (
     payloads as _payloads,
 )
@@ -174,14 +174,10 @@ class _Gate:
     # approval already identifies -- and the head this owner proves is the
     # whole of the answer there.
     candidate: str = ""
-    # The commit the report this issue still owes was captured over, where a
-    # captured completion handed that report off
-    # (`captured_report.captured_source`). A second constraint beside
-    # `candidate`, never a stand-in for it: the binding refuses that report
-    # on any other commit, so a head that is not this one is refused before
-    # anything is measured or pushed, whatever else the caller named --
-    # and where the two name different commits, no head is both.
-    captured: str = ""
+    # The commit the developer reported on. A capture can name it for any
+    # publication. A fix can also name it in its delivery or bound transaction.
+    # Both this commit and the caller's candidate must agree with the checkout.
+    report_source: str = ""
     # The publication this call was entered on, where there is one. It is the
     # whole of what makes this gate reusable past the initial push: nothing
     # else here changes when the work already has a pull request, and every
@@ -213,10 +209,31 @@ class _Gate:
     # checkout off it is refused before anything publishes. Empty for every
     # caller an approval stands behind.
     no_op_of: str = ""
+    # A fixing publication reads its developer report again immediately before
+    # pushing, and lands its measurement, approval and receipt only over the
+    # pinned comment it read (`checkpoint`).
+    review_fix: bool = False
+
+    def checkpoint(self) -> bool:
+        """Write a measurement, an approval or a receipt this call staged; whether it landed.
+
+        A fixing publication's report can be withdrawn on the pinned comment
+        while the gate counts, settles or pushes, so its checkpoint is the
+        strict edit (`record_admission.strictly_written`): a comment moved
+        since this call read it takes nothing, and the state stays withheld
+        from every write behind it for the next poll to read afresh. Every
+        other publication writes through the ordinary whole-state writer.
+        """
+        if not self.review_fix:
+            self.gh.write_pinned_state(self.issue, self.state)
+            return True
+        if self.state.withheld:
+            return False
+        return _record_admission.strictly_written(self.gh, self.issue, self.state)
 
     def moved_off(self, head: str) -> str:
-        """The commit this call is held to that `head` is not -- its caller's, or a captured report's -- or ""."""
-        for named in (self.candidate, self.captured):
+        """Return the caller's candidate or the report source when the head has moved off it."""
+        for named in (self.candidate, self.report_source):
             if named and named != head:
                 return named
         return ""

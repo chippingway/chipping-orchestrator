@@ -429,7 +429,7 @@ class EndedBeforeThePushTest(
             head=FakePRRef(sha=fixing.PR_HEAD_SHA),
         )
 
-        mocks = self._poll(self.scenario)[1]
+        mocks = self._poll(self.scenario, head_shas=(MEASURED_CANDIDATE_SHA,))[1]
 
         self._assert_pushed_once(mocks)
         mocks[fixing.RUN_AGENT].assert_not_called()

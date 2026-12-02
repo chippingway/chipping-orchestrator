@@ -88,7 +88,7 @@ _PARK = _report_commits.ReportWrite(
 )
 
 
-def lands_the_revision(context: _LateContext, agent_result: AgentResult | None) -> bool:
+def lands_the_revision(context: _LateContext, agent_result: AgentResult | None, revised: str) -> bool:
     """Write the re-measured generation, handing the run's report to the delivery in that very commit; whether it did.
 
     A captured report is transferred, the reconciliation riding it
@@ -99,14 +99,20 @@ def lands_the_revision(context: _LateContext, agent_result: AgentResult | None) 
     run is written whole, as every revision was before any road captured.
     """
     state = context.state
+    reported = agent_result is not None and _report_outcomes._finished_on_a_report(agent_result)
+    if reported and context.generation.publication.source_stage == WorkflowLabel.FIXING:
+        context.generation = replace(context.generation, fix_report_required=True)
     _late_state.write_late_generation(state, context.generation)
     if _pending(state, agent_result):
-        handed = _handed_on(context, agent_result)
-        if handed is not None:
-            return handed
-    if agent_result is not None and _report_outcomes._finished_on_a_report(agent_result):
+        settled = _handed_on(context, agent_result)
+        if settled is not None:
+            return settled
+    if reported:
+        handed = _report_records.HandedRun(
+            WorkflowLabel.DECOMPOSING, source_sha=revised if context.generation.fix_report_required else "",
+        )
         return not _report_delivery.recording_stops_the_tick(
-            context.gh, context.issue, state, agent_result, WorkflowLabel.DECOMPOSING,
+            context.gh, context.issue, state, agent_result, handed,
         )
     context.gh.write_pinned_state(context.issue, state)
     return True
@@ -119,11 +125,11 @@ def withdraws(context: _LateContext, agent_result: AgentResult | None) -> bool:
     return _captured_report.withdraws_the_capture(context.gh, context.issue, context.state, agent_result)
 
 
-def lands_the_park(context: _LateContext, agent_result: AgentResult | None, *, keeps_the_report: bool) -> bool:
+def lands_the_park(context: _LateContext, agent_result: AgentResult | None, *, report_sha: str) -> bool:
     """Write the staged park with the owner read it now owes, as one thing; whether it landed.
 
     The read is claimed as `late_outcome._completed` claims it. A park that
-    `keeps_the_report` lands as a re-measured candidate does
+    keeping a report for `report_sha` lands as a re-measured candidate does
     (`lands_the_revision`), the report handed to the delivery in that commit.
     Any other lands through a guarded commit where the run's capture is still
     pending, decided on that capture and every record its handoff was frozen
@@ -139,8 +145,8 @@ def lands_the_park(context: _LateContext, agent_result: AgentResult | None, *, k
         context.generation.at_phase(_late_phases.LatePhase.OWNER_CHECK),
         owner_check_pending=True,
     )
-    if keeps_the_report:
-        return lands_the_revision(context, agent_result)
+    if report_sha:
+        return lands_the_revision(context, agent_result, report_sha)
     state = context.state
     _late_state.write_late_generation(state, context.generation)
     if not _pending(state, agent_result):

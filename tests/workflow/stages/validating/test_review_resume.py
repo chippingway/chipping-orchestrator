@@ -303,8 +303,9 @@ class ValidatingResumeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         # whose developer was started and whose issue was relabelled back:
         # the verdict is dropped for good, running nobody, and the next tick
         # hands a fresh reviewer the report the pull request carries. The drop
-        # reads GitHub alone, so a checkout that will not restore holds
-        # nothing up.
+        # reads GitHub and, for the request, where the branch stands against
+        # its pull request -- never the restore -- so a checkout that will not
+        # restore holds nothing up.
         for name, leaves, report in (
             ("a later report", _settles_behind_a_held_approval, _read.LATER_REPORT),
             ("a started developer relabelled back", _relabelled_back_after_a_start, DELIVERED_REPORT),
@@ -313,7 +314,9 @@ class ValidatingResumeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                 self.setUp()
                 leaves(self)
                 dropped = (
-                    self.validates(**_disposed.fixing(), **_resumed.REFUSED_CHECKOUT).call_count,
+                    self.validates(
+                        **{**_disposed.fixing(), **_disposed.ON_THE_HEAD}, **_resumed.REFUSED_CHECKOUT,
+                    ).call_count,
                     self.waiting(),
                 )
 

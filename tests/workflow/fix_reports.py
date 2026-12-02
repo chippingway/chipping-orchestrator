@@ -67,17 +67,18 @@ PARKED_REPLY = "please write the report for the work that is already there"
 QUESTION_REPLY = "Should the helper move, or only its caller?"
 
 
-def verified(pr_number: int, comment_id: int, body: str) -> str:
+def verified(pr_number: int, comment_id: int | None, body: str) -> str:
     """A finished round's message, asserting the report is already published.
 
-    The exact comment and the digest read there, which is the whole of what a
-    verification asserts -- and the whole of what the transaction re-reads
-    before it settles anything.
+    The exact comment -- or, naming none, the pull request's description --
+    and the digest read there, which is the whole of what a verification
+    asserts and the whole of what the transaction re-reads before it settles
+    anything.
     """
+    anchor = "" if comment_id is None else f"#issuecomment-{comment_id}"
     return (
         "done\n\nREPORT: VERIFIED "
-        f"https://github.com/{TEST_REPO_SLUG}/pull/{pr_number}"
-        f"#issuecomment-{comment_id} "
+        f"https://github.com/{TEST_REPO_SLUG}/pull/{pr_number}{anchor} "
         f"sha256:{_developer_reports.content_digest(body)}"
     )
 

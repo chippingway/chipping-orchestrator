@@ -43,6 +43,7 @@ from orchestrator.workflow.stages.decomposition import (
     late_parks as _late_parks,
     late_proof as _late_proof,
     late_publication as _late_publication,
+    late_verdict_push as _late_verdict_push,
 )
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import (
@@ -258,8 +259,7 @@ def _reconciled_publication(context: _LateContext) -> bool:
     """
     if not _reconciled_receipt(context):
         return False
-    generation = context.generation
-    number = generation.publication.published_pr_number
+    number = context.generation.publication.published_pr_number
     reading = _late_publication._read_publication(
         context.gh, context.issue, number,
     )
@@ -286,11 +286,10 @@ def _reconciled_publication(context: _LateContext) -> bool:
         return False
     # Resolved before the number is recorded, while the record still reads
     # as the one the ref was proved against.
-    context.state.set(_BRANCH, _naming._resolve_branch_name(
-        context.state, context.spec, context.issue.number,
-    ))
+    branch = _naming._resolve_branch_name(context.state, context.spec, context.issue.number)
+    context.state.set(_BRANCH, branch)
     context.state.set(_PR_NUMBER, number)
-    return True
+    return not context.already_published or _late_verdict_push._reported_after_publication(context, branch)
 
 
 def _reconciled_receipt(context: _LateContext) -> bool:

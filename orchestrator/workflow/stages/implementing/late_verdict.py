@@ -164,7 +164,7 @@ def _accepted(gate: _Gate, generation: LateGeneration) -> bool:
         gate.state,
         generation.candidate_sha,
         _late_verdict_debt._frozen_lease(gate),
-        LateApprovalBasis.READING,
+        LateApprovalBasis.READING, review_fix=gate.review_fix,
     )
     return _late_verdict_retirement._retired(gate, generation, _late_state.read_late_spends(gate.state))
 
@@ -201,7 +201,7 @@ def _authorized(gate: _Gate, generation: LateGeneration) -> bool:
         gate.state,
         generation.candidate_sha,
         _late_verdict_debt._frozen_lease(gate),
-        LateApprovalBasis.AUTHORIZATION,
+        LateApprovalBasis.AUTHORIZATION, review_fix=gate.review_fix,
     )
     return _late_verdict_retirement._retired(gate, generation, _late_state.read_late_spends(gate.state))
 
@@ -235,7 +235,8 @@ def _routed(gate: _Gate, generation: LateGeneration) -> bool:
     _late_approval_state._forget_approval(gate.state)
     _late_park_retirement._retire_superseded_park(gate.state)
     _late_verdict_debt._spent(gate)
-    _late_park_state._persisted(gate, generation)
+    if not _late_park_state._checkpointed(gate, generation):
+        return True
     _comments._post_issue_comment(
         gate.gh, gate.issue, gate.state, _routed_notice(generation),
     )
@@ -316,9 +317,10 @@ def _unmeasured_verdict(
     if _late_verdict_retirement._superseded(gate, recorded):
         return _HELD
     _late_park_retirement._retire_authorized_park(gate.state)
-    _late_verdict_debt._owed_by_an_unmeasured_push(
+    if not _late_verdict_debt._owed_by_an_unmeasured_push(
         gate, admitted.candidate_sha, _late_verdict_debt._frozen_lease(gate), admitted.basis,
-    )
+    ):
+        return _HELD
     return replace(admitted, held=False)
 
 

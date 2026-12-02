@@ -111,6 +111,7 @@ from orchestrator.workflow.stages.implementing import (
     late_approval_state as _late_approval_state,
     late_publication_state as _late_publication_state,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -257,7 +258,8 @@ def _handed_back(context: _LateContext) -> _LateDisposition | None:
     )
     _recorded_identity(context)
     _recorded_debt(context)
-    _late_park_state._persist(context)
+    if not _late_park_state._checkpointed(context):
+        return _LateDisposition.DEFERRED
     stopped = _late_owner._latch_stops(context)
     if stopped is not None:
         return stopped
@@ -358,6 +360,7 @@ def _recorded_debt(context: _LateContext) -> None:
         context.generation.candidate_sha,
         _settled_lease(context),
         _late_approval_reading.LateApprovalBasis.ADJUDICATION,
+        review_fix=context.generation.publication.source_stage == WorkflowLabel.FIXING,
     )
 
 

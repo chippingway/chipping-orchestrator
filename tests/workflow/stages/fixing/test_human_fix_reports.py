@@ -40,6 +40,7 @@ from tests.workflow.fixtures import (
     LABEL_FIXING,
     LABEL_IN_REVIEW,
     LABEL_VALIDATING,
+    _agent,
 )
 
 ISSUE = 1_795
@@ -387,6 +388,36 @@ class HumanFeedbackRoundTest(unittest.TestCase, human._HumanFixReportMixin):
             (*_handed(self), self.pinned()[AGENT_RUNS_USED]),
             (*HANDED_BACK, _THE_ONE_DEVELOPER),
         )
+
+
+class FeedbackPublicationTest(unittest.TestCase, human._HumanFixReportMixin):
+    """A human feedback round can publish a stranded commit when it owes no report."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+
+    def test_ordinary_feedback_can_publish(self) -> None:
+        self.routed()
+        self._publishes_on_a_question()
+
+    def test_question_after_feedback_timeout(self) -> None:
+        timed_out = self.human_fix(_agent(timed_out=True))
+        timed_out[PUSH_BRANCH].assert_not_called()
+        parked = self.pinned()
+        self.assertEqual(parked[PARK_REASON], "agent_timeout")
+        self.assertIsNotNone(parked[PENDING_FIX_AT])
+        self.assertFalse(parked.get(_report_delivery.OWED_REPORT))
+        world.replied(self, "Please continue with the feedback.")
+        self._publishes_on_a_question()
+
+    def _publishes_on_a_question(self) -> None:
+        fixed = self.resumed(world.QUESTION_REPLY, **_drift_world.STRANDED)
+
+        fixed[PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self.pull_request.head.sha, world.FIXED_HEAD)
+        self.assertIsNone(self.records()["current"])
+        self.assertEqual(self.pinned()[REVIEW_ROUND], 0)
+        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_VALIDATING))
 
 
 if __name__ == "__main__":

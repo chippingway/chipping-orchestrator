@@ -170,6 +170,7 @@ class LateGeneration:
     lineage_depth: int | None = None
     scope: str = ""
     candidate_sha: str = ""
+    fix_report_required: bool = False
     base_sha: str = ""
     threshold: int | None = None
     additions: int | None = None

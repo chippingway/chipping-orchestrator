@@ -19,6 +19,7 @@ from tests.support.fakes import (
     FakePRRef,
     FakePRRepo,
 )
+from tests.workflow.report_values import _recovered_report
 from tests.workflow.stages.decomposition.late_test_support import (
     PUBLISHED_BRANCH,
     PUBLISHED_HEAD_SHA,
@@ -72,3 +73,11 @@ def seed_published_pr(
     )
     github.add_pr(published)
     return published
+
+
+def restore_fix_report(github: FakeGitHubClient, issue, source: str) -> None:
+    """Restore the report of the accepted fix while keeping its recorded size decision."""
+    state = github.read_pinned_state(issue)
+    state.state_data.update(_recovered_report(issue, route="workflow:fixing", source_sha=source))
+    state.set("developer_report_unreported_work", False)
+    github.write_pinned_state(issue, state)

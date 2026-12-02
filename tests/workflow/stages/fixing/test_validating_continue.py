@@ -348,6 +348,7 @@ class ValidatingContinueCommandTest(
                     park_reason=reason,
                 )
 
+                before_retry = (PR_HEAD_SHA, PR_HEAD_SHA) if reason == PARK_AGENT_TIMEOUT else ()
                 self._mocks = self._run_fixing(
                     gh,
                     issue,
@@ -355,7 +356,8 @@ class ValidatingContinueCommandTest(
                         session_id=FRESH_SESSION,
                         last_message=PUSHED_FIX_MESSAGE,
                     ),
-                    head_shas=(SHA_BEFORE, SHA_AFTER),
+                    issue_checkout=support.TEMP_ROOT,
+                    head_shas=(*before_retry, SHA_BEFORE, SHA_AFTER),
                 )
 
                 # Dev invoked once; the poisoned session is dropped so the
@@ -381,7 +383,8 @@ class ValidatingContinueCommandTest(
                 session_id=FRESH_SESSION,
                 last_message="ACK: the branch already does this",
             ),
-            head_shas=(SHA_SAME, SHA_SAME),
+            issue_checkout=support.TEMP_ROOT,
+            head_shas=(PR_HEAD_SHA,),
         )
 
         # The replay hands the developer the reviewer's own CHANGES_REQUESTED

@@ -711,6 +711,52 @@ rebase's recovery included -- rewrites no captured source before that recovery h
 capture handed off is owed, the size gate holds the head to the commit that capture reported on, beside any candidate
 a record names, so a checkout moved off it -- or a recorded candidate naming another commit -- is neither measured,
 pushed, nor opened as a pull request.
+A review fix held for a developer report stays in the worktree across later replies and recovery polls. This includes
+a commit made before the first reviewer-requested fix round timed out, even when a quota stop sets the park reason.
+The live fix, stranded-commit handler, and recovery poll share this decision. The size gate and approval recovery
+write measurements, approvals, receipts and repair parks through the strict pinned edit, only over the pinned state
+they read; a checkpoint that does not land stops the publication.
+A handed change request whose developer may have run is retired only after recovery records the report debt of a
+commit the pull request has not got, and a branch reading that does not return keeps the request. Neither a quiet
+poll nor a relabel to `workflow:validating` publishes that commit or spends its review round, and recovery never
+reruns the developer to find the work again.
+The measured fixing candidate carries its report requirement into approval, including when its report is withdrawn
+during adjudication. A fixing revision at or below the ceiling returns to `workflow:fixing`. Publication uses its
+recorded PR, frozen lease and report requirement, and preserves that PR's review round. The adjudication's handoff
+and its recovery read one stage decision for that return. If an operator relabels
+an approved fix, the orchestrator asks once per approved commit to restore `workflow:fixing`.
+A fix whose report was withdrawn stays on `workflow:fixing` with its pull request and bookmarks even after an
+operator pushes the approved commit. Its round's report settles on that commit, which satisfies the approval, and
+the hand-back waits until recovery pays the approval against the head the pull request carries. Immediately before an
+ordinary or size-approved fix push, the orchestrator verifies the report against the candidate, reads the pull
+request's open state, proves the checkout belongs to the issue, and checks the issue-close latch. An unbound fix
+report must identify the commit through its own source SHA or the capture naming its receipt. A verified report
+must also name the intended pull request. For a report-only fix, the published head must match the commit observed
+when the developer finished. These checks also apply when recovery binds the report to work already on the pull
+request. A confirmed missing report on an accepted fixing candidate
+keeps the approval and parks adjudication with one notice naming the commit and the repair. This also applies when
+an operator has pushed the approved commit. Recovery verifies its report before recording the receipt and retiring
+the approval. A fix report that verifies another PR parks as `report_undeliverable` and identifies the local
+commit and intended PR. So does a report verified on the pull request's description when that description does not
+close the issue and name the session, before the push and before any round is charged.
+An inconclusive pin read waits for another poll.
+After a timeout, a reply can resume the developer with uncommitted edits once the local commit is proved against the
+remote branch, including when the report debt was already recorded or the pre-run SHA is missing. A reply to debt
+already recorded resumes in the admitted checkout while the remote cannot be read; the remote head, the lease and a
+clean tree are still checked at publication. Recovery records
+newly discovered debt before a resume or a quiet wait, including during requirements drift. A quiet quota park with
+a timeout baseline also checks the branch as it becomes readable and keeps the quota park in place. A missing
+checkout or a remote ahead of it receives one repair notice while the reply stays pending.
+Publication requires a clean checkout.
+The timeout hold applies to an outstanding reviewer change request. Human PR feedback (`pending_fix_at` set)
+reopens an approved pull request for fresh validation. If that round times out with a commit and no existing report
+debt, a later developer reply ending in a question can send the stranded commit through the size gate for review.
+The base refresh retries an interrupted rebase of a fix that owes a report only when the report matches the replay
+in the checkout. Otherwise it preserves the attempt and posts one repair notice per anchor. A checkout HEAD that
+does not read keeps the matching report and its anchor for the next poll, with no notice. Recovery can reuse a
+posted notice after an interrupted pin write. A report repaired during that notice survives the checkpoint.
+A reply stays pending while the operator restores a matching report or clears the reconciled
+`pending_auto_base_rebase_*` fields on the pinned issue comment so fixing can resume.
 Credential filtering does not enforce push authority; see [C-11].
 
 **Specs:** [pushes](architecture.md#push-path-gitbranch_transport_push_branch),
@@ -722,6 +768,15 @@ Credential filtering does not enforce push authority; see [C-11].
 [human merge handoff](../tests/workflow/stages/in_review/test_routing.py),
 [refused publication](../tests/workflow/stages/implementing/test_pr_reuse.py),
 [refused seam push](../tests/workflow/stages/fixing/test_bounce.py),
+[fix push checks](../tests/workflow/stages/fixing/test_publication.py),
+[timeout replies and checkout repair](../tests/workflow/stages/fixing/test_resume.py),
+[fix report binding](../tests/workflow/stages/fixing/test_report_recovery.py),
+[fix approval recovery](../tests/workflow/stages/fixing/test_late_dispatch_publication.py),
+[size-approved fix reports](../tests/workflow/stages/decomposition/test_late_accepted_reports.py),
+[held fix during base refresh](../tests/git/base_sync/test_outcome.py),
+[held fix beside a rebase anchor](../tests/workflow/engine/test_rewrite_retry.py),
+[unreported fix holds](../tests/workflow/stages/fixing/test_unreported_fix_holds.py),
+[description reports](../tests/workflow/stages/validating/test_fix_reports.py),
 [refused resume](../tests/workflow/stages/implementing/test_resume_checkout.py),
 [refused refresh](../tests/workflow/engine/test_base_refresh_branch_refusal.py),
 [refused adjudication](../tests/workflow/stages/decomposition/test_late_charged_run.py),

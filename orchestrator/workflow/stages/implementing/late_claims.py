@@ -43,6 +43,7 @@ from orchestrator.workflow.late_split import (
     state as _late_state,
 )
 from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_gate_models as _late_gate_models,
@@ -56,32 +57,26 @@ from orchestrator.workflow.state import WorkflowLabel
 log = logging.getLogger("orchestrator.workflow")
 
 
-def _awaits_its_count(recorded: LateGeneration) -> bool:
-    """Whether a live post-publication record still owes its measurement.
+def _awaits_publication(recorded: LateGeneration, label: WorkflowLabel | None) -> bool:
+    """Whether a frozen PR and candidate still need the publication gate.
 
-    The only window a source stage can be left holding one. A count that came
-    back small retires the record in the same write, and one past the ceiling
-    moves the issue to the adjudication -- so a generation still sitting on a
-    stage that publishes, with a whole publication group and no number, is a
-    tick that died between the freeze and the diff and nothing else.
-
-    Unless the split that reading earned has settled. A candidate that became
-    children owes no count, and the record says so by carrying none: what a
-    settled split keeps is the publication group, for the releases and the
-    branch delete its umbrella still has to make, and what it drops is the
-    measurement, because one answering "oversized" pins `workflow:decomposing`
-    and would put the umbrella label back on every dispatch. Read without that,
-    the finished adjudication wears the whole shape of a reading nobody took,
-    and the record it is read off strands the very umbrella it made: the group
-    names the stage the gate was entered from, the issue is on
-    `workflow:umbrella` now, and the refusal for a pair read off its own stage
-    holds every dispatch in front of the handler that would release the children.
+    An interrupted count resumes from its frozen pair. A measured revision
+    the adjudication hands back to `workflow:fixing` uses the same gate there,
+    and which revisions those are is the handoff's own decision
+    (`late_relabel._settled_stage`), asked here rather than restated, so the
+    stage a revision is handed to and the stage that recovers its publication
+    cannot disagree. A settled split keeps its PR coordinates for releasing
+    children.
     """
     if not recorded.publication.is_complete or recorded.cancelled:
         return False
     if recorded.split_has_settled:
         return False
-    return bool(recorded.candidate_sha) and recorded.additions is None
+    if not recorded.candidate_sha:
+        return False
+    return recorded.additions is None or (
+        label != WorkflowLabel.DECOMPOSING and _late_relabel._settled_stage(recorded) == WorkflowLabel.FIXING
+    )
 
 
 # Every field one frozen reading is written with, paired with the reading that
@@ -167,7 +162,7 @@ _DAMAGED_PUBLICATION = (
 
 _DAMAGED_APPROVAL = (
     "the record says a commit is owed a push onto a pull request and cannot "
-    "name the commit and the head to pin it against as a pair"
+    "show the approved commit, its lease, and a readable fix report requirement"
 )
 
 
@@ -220,7 +215,9 @@ def _unreadable_record(
     left unasked the record is never made and the stage runs behind a verdict
     nobody can account for.
 
-    `workflow:decomposing` is the adjudication's, and it is asked TWO of them.
+    A fixing approval identifies an existing PR on every label, so its
+    commit, lease and report requirement must be readable wherever it is found.
+    For other approvals, `workflow:decomposing` is asked two of the claims below.
     The publication group is the one piece of evidence that mode cannot
     re-derive and the one it decides everything by: a settlement reads it to
     know which pull request the verdict was taken over, which head to pin the
@@ -235,6 +232,8 @@ def _unreadable_record(
     with no head to pin it against, which is exactly the half-written pair
     this owner calls damage everywhere else.
     """
+    if state.get(_state._APPROVED_FIX_REPORT) is not None and _late_approval_reading._unreadable_approval(state):
+        return _DAMAGED_APPROVAL
     if label == WorkflowLabel.DECOMPOSING:
         asked = _ADJUDICATION_CLAIMS
     elif _transitions.publishes_onto_a_pull_request(label):
@@ -315,23 +314,21 @@ def _claims_a_spend(state: PinnedState) -> bool:
 # and the head with no marker over them reads back as a pre-publication record
 # -- nothing owed, nothing frozen -- and the stage below runs on a candidate
 # nobody measured and nobody pushed. Asked this way the same edit is damage
-# whichever member of the four it took.
+# whichever publication coordinate it took.
 _PUBLICATION_GROUP = (
     _late_keys.POST_PUBLICATION,
     _late_keys.SOURCE_STAGE,
     _late_keys.PUBLISHED_PR_NUMBER,
     _late_keys.PUBLISHED_SHA,
+    _late_keys.FIX_REPORT_REQUIRED,
 )
 
 
 def _claims_a_publication(state: PinnedState) -> bool:
-    """Whether a partial publication group cannot produce all four members.
+    """Whether the publication coordinates or the optional fix report requirement are damaged.
 
-    One durable write puts all four down together and a pre-publication record
-    carries none of them, so a comment holding SOME of the group is a comment
-    something edited. Which one it took makes no difference to what follows:
-    the marker gone reads as an entry taken before publication, and any of the
-    other three gone reads as a marker standing over nothing.
+    The marker, stage, pull request and head are written together. Only a
+    fixing generation may also carry a requirement for its developer report.
 
     A cancelled cycle is not one of these: the cancellation owner reads the
     same record and ends it, and a group half-cleared on the way out is that
@@ -342,6 +339,10 @@ def _claims_a_publication(state: PinnedState) -> bool:
     recorded = _late_state.read_late_generation(state)
     if recorded.cancelled:
         return False
+    if state.get(_late_keys.FIX_REPORT_REQUIRED) is not None and not (
+        recorded.fix_report_required and recorded.publication.source_stage == WorkflowLabel.FIXING
+    ):
+        return True
     return not recorded.publication.is_complete
 
 
@@ -355,11 +356,11 @@ def _claims_an_approval(state: PinnedState) -> bool:
     """
     claimed = any(
         state.get(key) is not None
-        for key in (_state._APPROVED_SHA, _state._APPROVED_LEASE)
+        for key in (_state._APPROVED_SHA, _state._APPROVED_LEASE, _state._APPROVED_FIX_REPORT)
     )
     if not claimed:
         return False
-    return not (
+    return _late_approval_reading.unreadable_fix_requirement(state) or not (
         _late_approval_reading._approved_commit(state) and _late_approval_reading._approved_lease(state)
     )
 

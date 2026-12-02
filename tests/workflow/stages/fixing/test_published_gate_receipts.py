@@ -64,7 +64,6 @@ _HELD = (ISSUE, LABEL_DECOMPOSING)
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
-WRITE_PINNED_STATE = "write_pinned_state"
 WRITE_REJECTED = "pinned write rejected"
 SET_WORKFLOW_LABEL = "set_workflow_label"
 RELABEL_REJECTED = "label write rejected"
@@ -77,7 +76,7 @@ REVIEW_ROUND = fixing.REVIEW_ROUND
 PENDING_FIX_AT = fixing.PENDING_FIX_AT
 
 class _CrashesOnceTheReceiptIsWritten:
-    """A pinned write that dies on the first write past the landed receipt.
+    """A pinned write guard that dies on the first write past the landed receipt.
 
     Armed off what the write CARRIES rather than off how many came before it:
     a tick freezes, retires, and approves before it pushes, so counting writes
@@ -86,17 +85,15 @@ class _CrashesOnceTheReceiptIsWritten:
     which is the crash the receipt exists to survive.
     """
 
-    def __init__(self, wrapped) -> None:
-        self._wrapped = wrapped
+    def __init__(self) -> None:
         self._paid = False
 
-    def __call__(self, issue, state, **options):
+    def __call__(self, state) -> None:
         if self._paid:
             raise RuntimeError(WRITE_REJECTED)
         self._paid = (
             state.get(support.KEY_RECEIPT_SHA) == MEASURED_CANDIDATE_SHA
         )
-        return self._wrapped(issue, state, **options)
 
 
 class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
@@ -121,9 +118,9 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         # base refresh reads it as a branch frozen out of the sync.
         scenario = self._seed_fix_round()
         github = scenario.github
-        crashing = _CrashesOnceTheReceiptIsWritten(github.write_pinned_state)
+        crashing = _CrashesOnceTheReceiptIsWritten()
 
-        with patch.object(github, WRITE_PINNED_STATE, crashing), self.assertRaises(RuntimeError):
+        with support.guarded_pinned_writes(github, crashing), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
 
         pinned = github.pinned_data(ISSUE)
@@ -221,20 +218,16 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
 
 
 class _RejectsTheReceiptWrite:
-    """A pinned write that dies on the receipt the landed push leaves.
+    """A pinned write guard that dies on the receipt the landed push leaves.
 
     The first write past the effect, and the one the crash window is about:
     the branch is on the remote and the pinned comment still says the commit
     is owed, leased to a head the remote has moved off.
     """
 
-    def __init__(self, wrapped) -> None:
-        self._wrapped = wrapped
-
-    def __call__(self, issue, state, **options):
+    def __call__(self, state) -> None:
         if state.get(support.KEY_RECEIPT_SHA) == MEASURED_CANDIDATE_SHA:
             raise RuntimeError(WRITE_REJECTED)
-        return self._wrapped(issue, state, **options)
 
 
 class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
@@ -246,9 +239,7 @@ class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
         # a commit the remote already has, pinned to a head it has moved off.
         scenario = self._seed_fix_round()
         github = scenario.github
-        rejecting = _RejectsTheReceiptWrite(github.write_pinned_state)
-
-        with patch.object(github, WRITE_PINNED_STATE, rejecting), self.assertRaises(RuntimeError):
+        with support.guarded_pinned_writes(github, _RejectsTheReceiptWrite()), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
 
         pinned = github.pinned_data(ISSUE)

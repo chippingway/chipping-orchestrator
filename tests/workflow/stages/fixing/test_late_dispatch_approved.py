@@ -70,7 +70,6 @@ _PUBLISHED_WORLD = MappingProxyType({
 })
 
 PUBLICATION_PAID = "_publication_paid"
-WRITE_PINNED_STATE = "write_pinned_state"
 # A checkout that could not name its own head at all, which the post-push
 # proof refuses on exactly as it refuses one that moved.
 CANDIDATE_UNREADABLE = MeasurementFailure.CANDIDATE_UNREADABLE
@@ -127,9 +126,7 @@ class ReceiptCarriedRoundTest(unittest.TestCase, _FrozenPairMixin):
         # when the crash happens.
         scenario = self._seed_fix_round(**CONSUMED_BATCH)
         github = scenario.github
-        crashing = _CrashesOnceTheReceiptIsWritten(github.write_pinned_state)
-
-        with patch.object(github, WRITE_PINNED_STATE, crashing), self.assertRaises(RuntimeError):
+        with support.guarded_pinned_writes(github, _CrashesOnceTheReceiptIsWritten()), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
 
         pinned = _pinned(github)
@@ -170,9 +167,7 @@ class ReceiptCarriedRoundTest(unittest.TestCase, _FrozenPairMixin):
         """The comment a tick that died on the write past its receipt left."""
         scenario = self._seed_fix_round(**CONSUMED_BATCH)
         github = scenario.github
-        crashing = _CrashesOnceTheReceiptIsWritten(github.write_pinned_state)
-
-        with patch.object(github, WRITE_PINNED_STATE, crashing), self.assertRaises(RuntimeError):
+        with support.guarded_pinned_writes(github, _CrashesOnceTheReceiptIsWritten()), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
         return github
 
@@ -199,8 +194,7 @@ class _RacedCheckoutMixin(_FrozenPairMixin):
         if not crashing:
             self._run_fix_round(scenario, **run_options)
             return github
-        stopped = _CrashesOnceTheReceiptIsWritten(github.write_pinned_state)
-        with patch.object(github, WRITE_PINNED_STATE, stopped), self.assertRaises(RuntimeError):
+        with support.guarded_pinned_writes(github, _CrashesOnceTheReceiptIsWritten()), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario, **run_options)
         return github
 

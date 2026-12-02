@@ -202,10 +202,9 @@ class _StrandedPublication:
 
     Four answers rather than two, because the bounce owes a different thing to
     each. A push earns the reviewer round the fresh head spends. Nothing to
-    push is the ordinary case and costs no round. HELD is neither: the size
-    gate has already handed the issue to the adjudication under
-    `workflow:decomposing`, so the bounce may not relabel over it or spend a
-    round on a head the reviewer is not going to see.
+    push is the ordinary case and costs no round. A held publication ends
+    the bounce. Its gate may have routed the candidate to adjudication or
+    parked it, including when the fix still needs its developer report.
 
     UNPROVED is the fourth, and it is the one that is not an outcome at all:
     the probe could not say where the branch stands, so "nothing to push" is a

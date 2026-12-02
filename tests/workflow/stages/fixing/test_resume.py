@@ -7,6 +7,9 @@ from __future__ import annotations
 import contextlib
 import unittest
 
+from orchestrator.git.worktrees import creation
+from orchestrator.workflow.engine import report_delivery
+from tests.workflow import drift_reports, fix_reports, interleaving
 from tests.workflow.stages.fixing import fixing_test_support as support
 
 IssueScenario = support.IssueScenario
@@ -48,7 +51,6 @@ SHA_AFTER = support.SHA_AFTER
 SHA_BEFORE = support.SHA_BEFORE
 TEMP_ROOT = support.TEMP_ROOT
 TIMEOUT_EMPTY_DETAIL = support.TIMEOUT_EMPTY_DETAIL
-TIMEOUT_PUSHED_DETAIL = support.TIMEOUT_PUSHED_DETAIL
 TRANSIENT_PARK_WATERMARK = support.TRANSIENT_PARK_WATERMARK
 UNCHANGED_SHA = support.UNCHANGED_SHA
 VALIDATING = support.VALIDATING
@@ -184,7 +186,8 @@ class FixingAwaitingHumanResumeTest(unittest.TestCase, _FixingFixtureMixin):
                     session_id=DEV_SESSION,
                     last_message=PUSHED_MESSAGE,
                 ),
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                issue_checkout=TEMP_ROOT,
+                head_shas=(PR_HEAD_SHA, PR_HEAD_SHA, SHA_BEFORE, SHA_AFTER),
             )
 
         pinned_data = scenario.github.pinned_data(ISSUE)
@@ -198,10 +201,10 @@ class FixingAwaitingHumanResumeTest(unittest.TestCase, _FixingFixtureMixin):
 class _WriteFailingAfter:
     """A pinned write that lets the first `landed` writes through, then dies.
 
-    The durable clear a landed push takes is a write of its own, and it lands
-    BEFORE the follow-up this test is about. So the crash is modelled where it
-    can actually happen: past the push and past the comment, on the write that
-    would have cleared the park.
+    The receipt a landed fix push takes is the gate's strict edit rather than
+    a whole-state write, and it lands BEFORE the follow-up this test is about.
+    So the crash is modelled where it can actually happen: past the push and
+    past the comment, on the write that would have cleared the park.
     """
 
     def __init__(self, landed: int, wrapped) -> None:
@@ -329,7 +332,7 @@ class FixingTransientParkRecoveryTest(
         with patch.object(_worktree_paths, WORKTREE_PATH, return_value=TEMP_ROOT):
             with patch.object(
                 gh, WRITE_PINNED_STATE,
-                _WriteFailingAfter(1, gh.write_pinned_state),
+                _WriteFailingAfter(0, gh.write_pinned_state),
             ), self.assertRaises(RuntimeError):
                 self._run_fixing(
                     gh, issue, run_agent=_agent(), push_branch=True,
@@ -471,12 +474,18 @@ class FixingTransientParkRecoveryTest(
         # a future park does not re-use a stale value.
         self.assertIsNone(pinned_data.get(PRE_DEV_FIX_SHA))
 
-    def test_timeout_park_pushes_dev_commit(
-        self,
-    ) -> None:
-        # The dev committed before the timeout killed it; recovery
-        # pushes the new SHA and bumps `review_round`. Mirrors the
-        # validating-side `pushed` branch.
+    def test_timeout_recovers_a_missing_report_debt(self) -> None:
+        for flags in (
+            {}, {PRE_DEV_FIX_SHA: None}, {PRE_DEV_FIX_SHA: UNCHANGED_SHA},
+            {PRE_DEV_FIX_SHA: UNCHANGED_SHA, "developer_report_unreported_work": True},
+            {PRE_DEV_FIX_SHA: UNCHANGED_SHA, "developer_report_owed": True},
+            {PRE_DEV_FIX_SHA: UNCHANGED_SHA, "requirements_drift_open": True},
+        ):
+            with self.subTest(flags=flags):
+                self._check_timeout_recovery(flags)
+
+    def _check_timeout_recovery(self, flags: dict) -> None:
+        """A missing debt flag still requires proof of the unpublished commit."""
         pr = self._open_pr()
         gh, issue = self._seed(
             pr=pr,
@@ -488,7 +497,7 @@ class FixingTransientParkRecoveryTest(
                 PENDING_FIX_AT: None,
                 PENDING_FIX_ISSUE_MAX_ID: None,
                 REVIEW_ROUND: 1,
-                PRE_DEV_FIX_SHA: UNCHANGED_SHA,
+                **flags,
             },
         )
 
@@ -513,9 +522,259 @@ class FixingTransientParkRecoveryTest(
                 dirty_files=(),
             )
 
-        mocks[PUSH_BRANCH].assert_called_once()
-        self._assert_recovery_followup(gh, TIMEOUT_PUSHED_DETAIL)
+        mocks["_authed_fetch"].assert_called_once()
+        mocks[PUSH_BRANCH].assert_not_called()
+        self.assertEqual((gh.label_history, gh.posted_comments), ([], []))
         pinned_data = gh.pinned_data(ISSUE)
-        self.assertFalse(pinned_data.get(AWAITING_HUMAN))
-        self.assertEqual(pinned_data.get(REVIEW_ROUND), 2)
-        self.assertIn((ISSUE, VALIDATING), gh.label_history)
+        self.assertTrue(pinned_data["developer_report_unreported_work"])
+        self.assertTrue(pinned_data["developer_report_owed"])
+        self.assertEqual((pinned_data[PARK_REASON], pinned_data[REVIEW_ROUND]), (PARK_AGENT_TIMEOUT, 1))
+
+
+class HeldFixTimeoutTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """Reviewer-requested commits held through questions and timeouts until a report releases them."""
+
+    def test_a_held_fix_waits_for_its_report(self) -> None:
+        self.seeded(ISSUE, support.PR_NUMBER, VALIDATING)
+        first = self.requested_fix("Which cases should the report explain?")
+        first[PUSH_BRANCH].assert_not_called()
+        self._asks_again_over_the_fix()
+        fix_reports.replied(self, "Explain both cases.")
+        timeout = self.parked_resume(_agent(timed_out=True), **drift_reports.STRANDED)
+        timeout[PUSH_BRANCH].assert_not_called()
+        self._assert_quiet_timeout()
+        self._publish_on_reply()
+
+    def test_first_round_timeout_holds_its_commit(self) -> None:
+        for before, fetch_refused in (
+            (fix_reports.PUBLISHED_HEAD, False), ("", False), ("", True),
+        ):
+            with self.subTest(before=before, fetch_refused=fetch_refused):
+                self.seeded(ISSUE, support.PR_NUMBER, VALIDATING)
+                fetch = {"authed_fetch_result": fix_reports.REFUSED_FETCH} if fetch_refused else {}
+                first = self.requested_fix(
+                    _agent(timed_out=True), head_shas=(before, fix_reports.FIXED_HEAD),
+                    branch_ahead_behind=(1, 0), fetched_branch_tip=fix_reports.PUBLISHED_HEAD,
+                    **fetch,
+                )
+                first[PUSH_BRANCH].assert_not_called()
+                self._assert_quiet_timeout(debt_known=not fetch_refused)
+                self._publish_on_reply()
+
+    def test_in_sync_timeout_owes_no_report(self) -> None:
+        self.seeded(ISSUE, support.PR_NUMBER, VALIDATING)
+        self.requested_fix(
+            _agent(timed_out=True), committed=False, head_shas=("", fix_reports.PUBLISHED_HEAD),
+            branch_ahead_behind=(0, 0),
+        )
+        self.assertEqual(self.pinned()[PRE_DEV_FIX_SHA], "")
+        self.assertFalse(self.pinned().get(report_delivery.UNREPORTED_WORK))
+        self.assertTrue(support.posted_comment_contains(self.github, "timed out", "manual intervention needed"))
+
+        quiet = self.parked_resume("", committed=False, branch_ahead_behind=(0, 0))
+        quiet[PUSH_BRANCH].assert_not_called()
+        pinned = self.pinned()
+        self.assertEqual((pinned[REVIEW_ROUND], pinned[AWAITING_HUMAN]), (0, False))
+
+    def _publish_on_reply(self) -> None:
+        fix_reports.replied(self, "Finish the report for the existing commit.")
+        released = self.parked_resume(fix_reports.reported(), **drift_reports.STRANDED)
+        released[PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self.records()["current"].subject.source_sha, fix_reports.FIXED_HEAD)
+        pinned = self.pinned()
+        self.assertEqual((pinned[REVIEW_ROUND], pinned[AWAITING_HUMAN]), (1, False))
+
+    def _asks_again_over_the_fix(self) -> None:
+        fix_reports.replied(self)
+        question = self.parked_resume(fix_reports.QUESTION_REPLY, **drift_reports.STRANDED)
+        question[PUSH_BRANCH].assert_not_called()
+        self.assertTrue(support.posted_comment_contains(self.github, fix_reports.QUESTION_REPLY))
+        pinned = self.pinned()
+        self.assertEqual((pinned[REVIEW_ROUND], pinned[AWAITING_HUMAN]), (0, True))
+        self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+
+    def _assert_quiet_timeout(self, *, debt_known: bool = True) -> None:
+        parked = self.pinned()
+        self.assertEqual(
+            (
+                bool(parked.get(report_delivery.UNREPORTED_WORK)),
+                bool(parked.get(report_delivery.OWED_REPORT)),
+            ),
+            (debt_known, debt_known),
+        )
+        detail = "fix is still in the worktree" if debt_known else "if recovery finds an unpublished fix"
+        self.assertTrue(support.posted_comment_contains(
+            self.github, "timed out", detail, "developer report", "reply to resume",
+        ))
+        notices = len(self.github.posted_comments)
+        quiet = self._poll_timeout(debt_known=debt_known)
+        quiet[RUN_AGENT].assert_not_called()
+        quiet[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(len(self.github.posted_comments), notices)
+        self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+        expected = {**parked, report_delivery.UNREPORTED_WORK: True, report_delivery.OWED_REPORT: True}
+        self.assertEqual(self.pinned(), expected)
+        self.assertEqual(
+            (parked[REVIEW_ROUND], parked[AWAITING_HUMAN], parked[PARK_REASON]), (0, True, PARK_AGENT_TIMEOUT),
+        )
+        self.assertEqual(self.github.label_history[-1], (ISSUE, support.FIXING))
+
+    def _poll_timeout(self, *, debt_known: bool):
+        if not debt_known:
+            discovery = self.parked_resume("", **drift_reports.STRANDED)
+            discovery["_authed_fetch"].assert_called_once()
+            discovery[RUN_AGENT].assert_not_called()
+            discovery[PUSH_BRANCH].assert_not_called()
+
+        with patch.object(self.github, "read_pinned_state", wraps=self.github.read_pinned_state) as read_pin:
+            quiet = self.parked_resume("", **drift_reports.STRANDED)
+            read_pin.assert_called_once_with(self.issue)
+        quiet["_authed_fetch"].assert_not_called()
+        return quiet
+
+
+class TimeoutReplyTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """A human reply resumes the unfinished fix once the branch can be placed."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, support.PR_NUMBER, VALIDATING)
+        self.timeout = _agent(timed_out=True)
+
+    def test_reply_resumes_the_uncommitted_fix(self) -> None:
+        edits = {"dirty_files": ("unfinished.py",), "committed": False, "branch_ahead_behind": (0, 0)}
+        self.requested_fix(self.timeout, **edits)
+        self.assertEqual(self.pinned()[PRE_DEV_FIX_SHA], fix_reports.PUBLISHED_HEAD)
+        fix_reports.replied(self, "Finish the edits left in the worktree.")
+        resumed = self.parked_resume(fix_reports.QUESTION_REPLY, **edits)
+        resumed[RUN_AGENT].assert_called_once()
+        resumed[PUSH_BRANCH].assert_not_called()
+        self.assertFalse(self.pinned().get(report_delivery.UNREPORTED_WORK))
+        self.assertIsNone(self.pinned().get(PRE_DEV_FIX_SHA))
+
+    def test_reply_waits_for_the_timeout_reading(self) -> None:
+        self.requested_fix(
+            self.timeout, head_shas=("", fix_reports.FIXED_HEAD),
+            authed_fetch_result=fix_reports.REFUSED_FETCH,
+        )
+        fix_reports.replied(self, "Continue with the requested fix.")
+        self._assert_reply_unread()
+        answered = self.parked_resume(fix_reports.QUESTION_REPLY, **drift_reports.STRANDED)
+        answered[RUN_AGENT].assert_called_once()
+        answered[PUSH_BRANCH].assert_not_called()
+        self.assertTrue(self.pinned()[report_delivery.UNREPORTED_WORK])
+        self.assertEqual(self.pinned()[REVIEW_ROUND], 0)
+
+    def test_owed_report_timeout_records_its_start(self) -> None:
+        self.requested_fix(fix_reports.QUESTION_REPLY)
+        fix_reports.replied(self)
+        stopped = self.parked_resume(
+            self.timeout, head_shas=(fix_reports.FIXED_HEAD, drift_reports.STRANDED_HEAD),
+        )
+        stopped[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(self.pinned()[PARK_REASON], report_delivery.UNDELIVERABLE_REPORT)
+        self.assertEqual(self.pinned()[PRE_DEV_FIX_SHA], fix_reports.FIXED_HEAD)
+
+    def test_a_reply_finishes_the_fix_after_repair(self) -> None:
+        self.requested_fix(self.timeout)
+        fix_reports.replied(self)
+        fix_reports.parked(
+            self, "auto_base_rebase_failed", pending_auto_base_rebase_push_sha=fix_reports.PUBLISHED_HEAD,
+        )
+        self._assert_reply_pending(**drift_reports.STRANDED)
+        fix_reports.parked(self, "auto_base_rebase_failed", pending_auto_base_rebase_push_sha=None)
+        diverged = {**drift_reports.STRANDED, "branch_ahead_behind": (1, 1)}
+        self._assert_reply_pending(**diverged)
+        fixed = self.parked_resume(fix_reports.reported(), **drift_reports.STRANDED)
+
+        fixed[PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self.records()["current"].subject.source_sha, fix_reports.FIXED_HEAD)
+        self.assertEqual(self.github.label_history[-1], (ISSUE, VALIDATING))
+
+    def _assert_reply_unread(self) -> None:
+        parked = self.pinned()
+        notices = len(self.github.posted_comments)
+        unread = self.parked_resume(
+            fix_reports.QUESTION_REPLY, **drift_reports.STRANDED, authed_fetch_result=fix_reports.REFUSED_FETCH,
+        )
+        unread[RUN_AGENT].assert_not_called()
+        unread[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(self.pinned(), parked)
+        self.assertEqual(len(self.github.posted_comments), notices)
+
+    def _assert_reply_pending(self, **readings) -> None:
+        held = self.parked_resume(fix_reports.reported(), **readings)
+        held[RUN_AGENT].assert_not_called()
+        held[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(self.pinned()[PRE_DEV_FIX_SHA], fix_reports.PUBLISHED_HEAD)
+
+
+class TimeoutRefusalTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """Repair notices leave the original reply available across polls."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, support.PR_NUMBER, VALIDATING)
+        self.edits = {"dirty_files": ("unfinished.py",)}
+        self.requested_fix(_agent(timed_out=True), **self.edits)
+        self.assertTrue(self.pinned()[report_delivery.UNREPORTED_WORK])
+        fix_reports.replied(self, "Finish the edits left in the worktree.")
+
+    def test_known_debt_waits_for_the_remote_branch(self) -> None:
+        diverged = {**drift_reports.STRANDED, "branch_ahead_behind": (1, 1)}
+        for baseline in ({PRE_DEV_FIX_SHA: fix_reports.PUBLISHED_HEAD}, {PRE_DEV_FIX_SHA: None}, {}):
+            with self.subTest(baseline=baseline):
+                self.setUp()
+                state = self.github.read_pinned_state(self.issue)
+                state.state_data.pop(PRE_DEV_FIX_SHA)
+                state.state_data.update(baseline)
+                self.github.write_pinned_state(self.issue, state)
+                self._assert_one_notice("branch carries commits", **self.edits, **diverged)
+                answered = self.parked_resume(fix_reports.QUESTION_REPLY, **self.edits, **drift_reports.STRANDED)
+                answered[RUN_AGENT].assert_called_once()
+                answered[PUSH_BRANCH].assert_not_called()
+
+    def test_known_debt_resumes_without_the_remote(self) -> None:
+        # The debt is on the comment and the checkout is the admitted one, so
+        # the reply resumes the developer with the remote out of reach. Its
+        # report is recorded, and the publication still asks for a clean tree:
+        # the edits left beside the commit hold the push, the round unspent.
+        answered = self.parked_resume(
+            fix_reports.reported(), **self.edits, **drift_reports.STRANDED,
+            authed_fetch_result=fix_reports.REFUSED_FETCH,
+        )
+        answered[RUN_AGENT].assert_called_once()
+        answered[PUSH_BRANCH].assert_not_called()
+        pinned = self.pinned()
+        self.assertEqual(
+            (pinned[REVIEW_ROUND], pinned[PARK_REASON], pinned.get(report_delivery.UNREPORTED_WORK)),
+            (0, report_delivery.UNDELIVERABLE_REPORT, None),
+        )
+        self.assertTrue(pinned[report_delivery.OWED_REPORT])
+
+    def test_reply_waits_for_the_missing_checkout(self) -> None:
+        repaired = interleaving._RacesPastTheStep(self.github.comment, self._repair_timeout_anchor)
+        with (
+            patch.object(creation, "_retained_checkout", return_value=None),
+            patch.object(self.github, "comment", side_effect=repaired),
+        ):
+            self._assert_one_notice("Restore the missing issue checkout")
+        pinned = self.pinned()
+        self.assertEqual(pinned[PRE_DEV_FIX_SHA], fix_reports.FIXED_HEAD)
+        self.assertIn(self.issue.comments[-1].id, pinned["orchestrator_comment_ids"])
+        answered = self.parked_resume(fix_reports.QUESTION_REPLY, **drift_reports.STRANDED)
+        answered[RUN_AGENT].assert_called_once()
+        answered[PUSH_BRANCH].assert_not_called()
+
+    def _repair_timeout_anchor(self) -> None:
+        state = self.github.read_pinned_state(self.issue)
+        state.set(PRE_DEV_FIX_SHA, fix_reports.FIXED_HEAD)
+        self.github.write_pinned_state(self.issue, state)
+
+    def _assert_one_notice(self, detail: str, **readings) -> None:
+        before = len(self.github.posted_comments)
+        for _ in range(2):
+            held = self.parked_resume(fix_reports.QUESTION_REPLY, **readings)
+            held[RUN_AGENT].assert_not_called()
+            held[PUSH_BRANCH].assert_not_called()
+        self.assertEqual(len(self.github.posted_comments), before + 1)
+        self.assertIn(detail, self.github.posted_comments[-1][1])
+        self.assertEqual(self.pinned()[PARK_REASON], "agent_timeout")

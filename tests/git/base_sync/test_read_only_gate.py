@@ -110,6 +110,8 @@ _PARTIAL_READINGS: tuple[dict, ...] = (
     {"late_phase": "measuring"},
     {"late_cycle_id": 1},
     {"late_published_pr_number": 42},
+    {"late_fix_report_required": True},
+    {"late_approved_fix_report": False},
 )
 
 # The same records at values that read FALSE, which is how the key being there

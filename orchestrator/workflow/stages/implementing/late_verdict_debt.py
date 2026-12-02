@@ -75,8 +75,8 @@ def _supersedes_approval(gate: _late_gate_models._Gate, candidate_sha: str) -> N
 
 def _owed_by_an_unmeasured_push(
     gate: _late_gate_models._Gate, candidate_sha: str, lease: str, basis: str = "",
-) -> None:
-    """Name the commit an unmeasured publication owes a push for, durably.
+) -> bool:
+    """Name the commit an unmeasured publication owes a push for, durably; False where that approval did not land.
 
     The measured road records this beside its retirement, and a candidate that
     skipped the reading owes it just as much: nothing was frozen for it, so
@@ -118,8 +118,7 @@ def _owed_by_an_unmeasured_push(
     that instead. What the switch decides is the measurement; the account of
     what a push is putting where is not its to turn off.
     """
-    if _stages_unmeasured_debt(gate, candidate_sha, lease, basis):
-        gate.gh.write_pinned_state(gate.issue, gate.state)
+    return not _stages_unmeasured_debt(gate, candidate_sha, lease, basis) or gate.checkpoint()
 
 
 def _stages_unmeasured_debt(
@@ -169,7 +168,7 @@ def _stages_unmeasured_debt(
     admitted = _late_approval_reading.LateApprovalBasis.UNMEASURED
     if basis in tuple(_late_approval_reading.LateApprovalBasis):
         admitted = _late_approval_reading.LateApprovalBasis(basis)
-    _late_approval_state._approve(gate.state, candidate_sha, lease, admitted)
+    _late_approval_state._approve(gate.state, candidate_sha, lease, admitted, review_fix=gate.review_fix)
     _late_state.write_late_spends(gate.state, gate.spends.fields)
     return True
 

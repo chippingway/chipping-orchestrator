@@ -43,7 +43,8 @@ and the commit withheld where nothing describes it. `fix_report_evidence` beside
 it holds that last road to what it stakes -- the head proved, affirmatively, on
 the branch and on the publication receipt alike -- and owns the park where it
 cannot be, with the input the round's prompt delivered riding that park's own
-write. The resume behind a parked round is the `fixing` stage's own road
+write. `fix_timeout` records a timed-out fix's report debt, including when recovery first discovers the commit.
+The resume behind a parked round is the `fixing` stage's own road
 (`stages/fixing/reporting.py`), which holds it to the same contract and, while
 the report is owed, holds the readers and the round with it. `fix_road` is
 what that run's launch freezes, so a report it finishes on is captured as it
@@ -113,7 +114,9 @@ disposition, and `review_resume` finishes one an earlier tick left waiting,
 ahead of the round cap and the spawn and, on `fixing`, ahead of the
 feedback scan, asking `review_handoffs` whether a handed request's developer
 is still owed and `review_launch_park` whether a launch that may have run
-moved on, parking it there where it shows nothing. Every write those owners
+moved on, parking it there where it shows nothing; `handed_work` records the
+report debt of a commit such a launch left before its request is retired.
+Every write those owners
 make is a guarded commit of the pinned state, declared through
 `review_writes` -- the handoff's prepared before its feedback is posted. The
 parks a failed verify gate or squash takes on the approval road are filed in
