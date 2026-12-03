@@ -8,8 +8,10 @@ from contextlib import ExitStack, contextmanager
 from functools import partial
 from unittest.mock import Mock, patch
 
+from orchestrator import config
 from orchestrator.git import push_questions
 from orchestrator.git.verification import status
+from orchestrator.git.worktrees import evidence, models as worktree_models, naming
 from orchestrator.workflow.engine import report_delivery, report_delivery_state
 from tests.workflow import drift_reports, fix_reports, git_owners, interleaving
 from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING
@@ -116,7 +118,7 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
         """
         with ExitStack() as during:
             moves = {
-                WITHDRAWN: self._withdraws,
+                WITHDRAWN: partial(_withdraws, self),
                 MERGED: partial(setattr, self.pull_request, "merged", True),
                 DIRTIED: partial(during.enter_context, patch.object(
                     status, "_worktree_status", return_value=status._WorktreeStatus(1, ("loose.txt",)),
@@ -130,11 +132,73 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
             push_questions._asks()
         self.fail("The push went out past a move during its report read")
 
-    def _withdraws(self) -> None:
-        """An operator withdraws the report from the pinned comment."""
-        state = self.github._pinned[self.issue.number]
-        report_delivery_state.clear_delivered_report(state)
-        state.set(report_delivery.UNREPORTED_WORK, True)
+
+
+class ReportDecisionTest(unittest.TestCase, fix_reports._FixReportMixin):
+    """The read ahead of the size gate, and the checkout a refusal is decided over."""
+
+    def setUp(self) -> None:
+        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.requested_fix("Which cases should the report explain?")
+        fix_reports.replied(self)
+        self.report = fix_reports.published_report(self, VERIFIED_REPORT)
+
+    def test_a_withdrawal_during_the_first_read_holds(self) -> None:
+        # The read ahead of the size gate accepts the report, and an operator
+        # withdraws it from the pinned comment during that read. Measured or
+        # not, the gate writes its records from the state read before it, so
+        # the pin is proved unmoved first: the push holds, nothing is written
+        # back over the withdrawal, and the round stays unspent.
+        for measured in (False, True):
+            with self.subTest(measured=measured):
+                self.setUp()
+                first = interleaving._RacesPastTheCall(self.github._report_thread, 1, partial(_withdraws, self))
+                with ExitStack() as during:
+                    during.enter_context(patch.object(self.github, "_report_thread", side_effect=first))
+                    during.enter_context(patch.object(config, "DECOMPOSE", measured))
+                    mocks = self.parked_resume(self._verified(), **drift_reports.STRANDED)
+                mocks[PUSH_BRANCH].assert_not_called()
+                self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+                pinned = self.pinned()
+                self.assertEqual(pinned[REVIEW_ROUND], 0)
+                self.assertTrue(pinned.get(report_delivery.UNREPORTED_WORK))
+                self.assertIsNone(pinned.get("developer_report_delivery"))
+
+    def test_a_refusal_proves_the_checkout_first(self) -> None:
+        # The last read finds the report edited, and the checkout switched off
+        # the issue's branch at the same commit during it, so HEAD and the
+        # clean tree read as they did. The refusal is decided over a proved
+        # checkout only: the proof refuses (`naming.BranchRefused`, which the
+        # dispatcher answers by abandoning the handler), with nothing pushed
+        # and no report park taken over a tree that is not the issue's.
+        with self.assertRaises(naming.BranchRefused):
+            self.parked_resume(self._verified(), **drift_reports.STRANDED, push_branch=self._switched_during_the_read)
+        self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+        self.assertNotEqual(self.pinned().get("park_reason"), report_delivery.UNDELIVERABLE_REPORT)
+
+    def _switched_during_the_read(self, *_args, **_kwargs) -> None:
+        """The push's final question, with the report edited and the checkout switched as it is re-read."""
+        with ExitStack() as during:
+            identity = during.enter_context(
+                patch.object(evidence, "_checkout_identity", return_value=worktree_models.ProbeAnswer.CONFIRMED),
+            )
+            switch = partial(setattr, identity, "return_value", worktree_models.ProbeAnswer.REFUTED)
+            switched = partial(_edits_then, self.report, switch)
+            reads = interleaving._RacesPastTheStep(self.github._report_thread, switched)
+            during.enter_context(patch.object(self.github, "_report_thread", side_effect=reads))
+            push_questions._asks()
+        self.fail("The push went out over a checkout switched during its report read")
+
+    def _verified(self) -> str:
+        """The resumed round's reply, verifying the report posted on the pull request."""
+        return fix_reports.verified(PR, self.report.id, self.report.body)
+
+
+def _withdraws(case) -> None:
+    """An operator withdraws the report from the pinned comment."""
+    state = case.github._pinned[case.issue.number]
+    report_delivery_state.clear_delivered_report(state)
+    state.set(report_delivery.UNREPORTED_WORK, True)
 
 
 def _edits_then(comment, move) -> None:

@@ -834,7 +834,11 @@ checkout untouched -- nothing reset, abandoned, parked, or announced -- and so d
 resolve over a replay the report describes, whatever HEAD reads, since the abort behind it compares nothing. A HEAD that
 snapshot reads off the replay the report describes -- back on the anchor, or anywhere else -- is not classified as a
 rollback either: the attempt and the checkout are kept, and the issue parks with the same repair notice, the reply left
-pending.
+pending. Nor is a HEAD the retry's transport could not read just before its push
+(`rewrite_fix_hold.holds_an_unread_push`) a failed push: nothing was sent, so nothing is reset, parked or announced, and
+the next poll pays the debt the size gate recorded ahead of the push with the same replay. A retry whose verified report
+could not be re-read ahead of the size gate, or whose pin moved during that read, decided nothing and writes nothing, so
+the reply that released it stays pending for the poll that can.
 
 `late_exempt_sha` and `implementing_published_sha` freeze the branch too, but on conditions rather than on their
 presence: neither is ended by a write — the exemption is never cleared at all and the publication record is

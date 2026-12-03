@@ -11,7 +11,9 @@ after its fetch, before classifying it, since that snapshot reads HEAD a
 second time and the reading can fail, or find the checkout moved, where the
 first did not. A checkout whose lag against base did not read is asked
 `holds_an_uncompared_replay` instead, since the road behind it aborts with
-no comparison at all.
+no comparison at all. The retry (`rewrite_retry`) asks `holds_an_unread_push`
+of a publication its transport refused, since that transport reads HEAD a
+third time, just before the push.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
+from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _RewriteRefusal
 from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_FAILED
 from orchestrator.git.verification import probes
 from orchestrator.workflow.engine import repair_parks, report_delivery, rewrite_landing_moved as _landing_moved
@@ -96,10 +99,8 @@ def holds_the_fetched_replay(context: _AutoRebaseRecoveryContext, observed: _Aut
     mismatch the coordinator parks for, with the anchor kept and its one
     repair notice posted or recovered.
     """
-    if context.label != WorkflowLabel.FIXING or not late_approval_reading.report_required(context.state):
-        return False
     replay = context.pending_rewrite.sha
-    if observed.local_head == replay or not _describes_the_replay(context, replay):
+    if observed.local_head == replay or not _holds_the_reported_replay(context):
         return False
     log.info(
         "issue=#%d holding the recovery of replay %.8s: the checkout's HEAD read %r behind the fetch, "
@@ -108,6 +109,34 @@ def holds_the_fetched_replay(context: _AutoRebaseRecoveryContext, observed: _Aut
     if observed.local_head:
         _park_for_held_fix(context)
     return True
+
+
+def holds_an_unread_push(context: _AutoRebaseRecoveryContext, landing: _LandedRewrite | None) -> bool:
+    """Whether a retry whose transport could not read HEAD keeps a held fix's replay for the next poll.
+
+    The transport reads the checkout once more just before the push
+    (`rewrite_publication.CandidatePush.reads`), and a HEAD that reading could
+    not take sends nothing. Answered as a push that failed, the recovery
+    resets the checkout onto its anchor and parks; for a fix whose report
+    describes the replay that discards the very work the report is about, on
+    no evidence the replay was lost. So the tick holds with nothing reset,
+    written, parked or announced, and the next poll reads HEAD again.
+    """
+    unread = landing is not None and landing.refusal is _RewriteRefusal.UNREADABLE_HEAD
+    if not unread or not _holds_the_reported_replay(context):
+        return False
+    log.info(
+        "issue=#%d holding the retry of replay %.8s: the checkout's HEAD did not read before the push, "
+        "and the fix report describes that replay", context.issue.number, context.pending_rewrite.sha,
+    )
+    return True
+
+
+def _holds_the_reported_replay(context: _AutoRebaseRecoveryContext) -> bool:
+    """Whether the recovery is of a fixing replay the fix's pinned report describes, with a report required."""
+    if context.label != WorkflowLabel.FIXING or not late_approval_reading.report_required(context.state):
+        return False
+    return _describes_the_replay(context, context.pending_rewrite.sha)
 
 
 def _describes_the_replay(context: _AutoRebaseContext | _AutoRebaseRecoveryContext, replay: str) -> bool:

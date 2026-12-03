@@ -76,6 +76,7 @@ from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
+    rewrite_fix_hold as _fix_hold,
     rewrite_publication as _rewrite_publication,
     rewrite_replies as _rewrite_replies,
     rewrite_takeover as _takeover,
@@ -157,7 +158,15 @@ def _publishes(
     The reply that released this recovery, where it only asked for the
     retry, is staged read before the gate, so it rides the gate's own write --
     the one that takes its park down -- and no crash can leave the park gone
-    with the reply still waiting for the adjudication as guidance.
+    with the reply still waiting for the adjudication as guidance. A hold
+    that decided nothing -- a verified report's re-read that did not return,
+    or a pin that moved under it, before anything was measured -- writes
+    nothing, so the reply stays pending and the next poll retries on it.
+
+    A fixing replay whose report describes it is not reset as a failed push
+    where the transport could not read HEAD before the push
+    (`rewrite_fix_hold.holds_an_unread_push`): nothing was sent, and the
+    anchor, the report and the checkout are kept for the next poll.
     """
     _rewrite_replies.records_the_retry(
         context.gh, context.issue, context.state,
@@ -174,14 +183,28 @@ def _publishes(
     if published.refused:
         return _replay_transfer_parks._park_refused_permit_recovery(context, completed)
     if published.held:
-        if _checkpoints._lands_the_checkpoint(context.gh, context.issue, context.state, "recording the gate's hold"):
-            _takeover.takes_over(context.gh, context.issue, context.state)
-        return True
+        return _keeps_the_hold(context, published)
     landing = push.landing
     if landing is None or not published.landed:
-        return _outcomes._park_failed_recovery_push(context, completed)
+        held = _fix_hold.holds_an_unread_push(context, landing)
+        return held or _outcomes._park_failed_recovery_push(context, completed)
     if entered.permit_only and not _transfers._rotated_onto(context.state, completed.head):
         return _replay_transfer_parks._park_unfinished_recovery(
             context, completed, _recovery_push._UNROTATED.format(published=completed.head),
         )
     return _finish.finishes_the_recovery(context, landing)
+
+
+def _keeps_the_hold(context: _AutoRebaseRecoveryContext, published: _late_push._PushedCandidate) -> bool:
+    """Land the gate's hold as the attempt's checkpoint, and offer the attempt to an adjudication it left.
+
+    A hold that decided nothing (`undecided`) is not landed at all: its write
+    would spend the reply staged for the decision, and the park it would
+    leave standing would have nothing left to release it.
+    """
+    landed = not published.undecided and _checkpoints._lands_the_checkpoint(
+        context.gh, context.issue, context.state, "recording the gate's hold",
+    )
+    if landed:
+        _takeover.takes_over(context.gh, context.issue, context.state)
+    return True

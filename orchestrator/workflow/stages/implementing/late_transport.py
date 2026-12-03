@@ -103,7 +103,9 @@ def checked_checkout(gate: _late_gate_models._Gate, branch: str, revision: str, 
     return push_questions.asked_before_the_push(_prove_push, gate, branch, revision, rebasing=rebasing)
 
 
-def report_refusal(gate: _late_gate_models._Gate, branch: str, revision: str) -> PushOutcome | None:
+def report_refusal(
+    gate: _late_gate_models._Gate, branch: str, revision: str, *, rebasing: bool = True,
+) -> PushOutcome | None:
     """Decide the verified report the publication will settle; None where it stands or none is recorded.
 
     Decided on the outstanding report the pinned comment records rather than
@@ -114,12 +116,17 @@ def report_refusal(gate: _late_gate_models._Gate, branch: str, revision: str) ->
     that no longer closes the issue and names the session is MISSING_REPORT;
     a reading that did not return is HELD for the next poll.
 
-    A refusal is only decided behind the publication's own recheck
-    (`_requires_the_same_publication`), because the location read is time
-    for an operator to withdraw the report from the pinned comment, the pull
-    request to close, or the tree to dirty. Parked from the state read before
-    it, the refusal would write the withdrawn report back over the operator;
-    so where the publication moved the push is HELD, silently.
+    The location read is time for an operator to withdraw the report from
+    the pinned comment, the pull request to close, or the tree to dirty or
+    switch branch. So a report the re-read accepted stands only while the pin
+    is still the one it was decided on: one that moved is HELD, with the
+    tick's state withheld (`late_fix_report.still_current`), so nothing this
+    tick holds -- the size gate's records included -- is written back over
+    the withdrawal. A refusal is only decided behind the publication's own
+    recheck (`_requires_the_same_publication`), where a move is HELD
+    silently, and behind the checkout's proof (`creation._proven_checkout`,
+    `naming.BranchRefused` where the tree is no longer the issue's), so the
+    park it earns is never taken over a withdrawn report or a foreign tree.
 
     `late_push` asks this before the size gate measures, so an oversized fix
     whose report cannot settle is neither routed nor charged its round, and
@@ -127,14 +134,18 @@ def report_refusal(gate: _late_gate_models._Gate, branch: str, revision: str) ->
     """
     stands = late_fix_report_records.verified_report_stands(gate.gh, gate.issue, gate.state)
     if stands:
-        return None
+        reread = late_fix_report_records.verified_on_this_pr(gate.state)
+        return PushOutcome.HELD if reread and not late_fix_report.still_current(gate) else None
     try:
         _requires_the_same_publication(gate, branch, revision)
     except late_fix_report.MissingFixReport:
-        return PushOutcome.MISSING_REPORT
+        stands = False
     except late_fix_report.FixPublicationChanged:
         return PushOutcome.HELD
-    return PushOutcome.HELD if stands is None else PushOutcome.MISSING_REPORT
+    if stands is None:
+        return PushOutcome.HELD
+    _creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=rebasing)
+    return PushOutcome.MISSING_REPORT
 
 
 def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, rebasing: bool) -> None:
@@ -147,7 +158,7 @@ def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, re
     under that request, and again where a poll latched the issue closed while
     the checkout was proved the last time.
     """
-    refused = report_refusal(gate, branch, revision)
+    refused = report_refusal(gate, branch, revision, rebasing=rebasing)
     if refused is PushOutcome.MISSING_REPORT:
         raise late_fix_report.MissingFixReport
     if refused is not None:

@@ -26,6 +26,7 @@ from tests.workflow.engine import (
     rewrite_publication_test_support as world,
     rewrite_retry_test_support as retry,
 )
+from tests.workflow.engine.held_fix_replay_support import fix_report_on as _fix_report_on
 from tests.workflow.fixtures import LABEL_FIXING
 from tests.workflow.report_values import _recovered_report
 
@@ -37,18 +38,6 @@ MOVES = (
     ("somebody's push to the branch", moves.PUSHED_OVER, world.FOREIGN),
     ("a remote that stops answering", moves.silences_the_remote, retry.ANCHOR),
 )
-
-
-def _fix_report_on(case: retry.RetryCase, source: str) -> None:
-    """Park an interrupted fixing replay with a report written on the given commit."""
-    case._fresh(
-        label=LABEL_FIXING, pending_auto_base_rebase_rewrite_stage=LABEL_FIXING,
-        awaiting_human=True, park_reason="report_undeliverable", last_action_comment_id=1,
-    )
-    issue = case.gh.get_issue(retry.ISSUE)
-    state = case.gh.read_pinned_state(issue)
-    state.state_data.update(_recovered_report(issue, route=LABEL_FIXING, source_sha=source))
-    case.gh.write_pinned_state(issue, state)
 
 
 class RetriedReplayTest(retry.RetryCase):

@@ -113,6 +113,12 @@ _UNPROVED_BRANCH_PARK = (
     "your words instead."
 )
 
+_UNREPORTED_STRANDED_PARK = (
+    "{mentions} commit `{commit}` is still in the worktree and was not pushed: "
+    "no developer report this workflow could use describes it for PR #{pr}. "
+    "Reply to have the developer write a fresh report or verify the correct report on that PR."
+)
+
 
 def _park_fixing_without_pr(gh: GitHubClient, issue: Issue, state) -> None:
     """Park a `fixing` issue that carries no pinned `pr_number`.
@@ -224,6 +230,15 @@ def _publish_stranded_fix(
     has moved the issue to the adjudication, and relabeling over that would
     publish the very question it just opened.
 
+    A stranded fix is still a developer fix, so the push asks the same report
+    decision the live one does (`check_fix_report`): a report still owed, or
+    a commit other than the one the outstanding report proves -- an
+    uncaptured delivery's `source_sha` included -- keeps the candidate local.
+    Pushed, the binding behind it would refuse that report with the pull
+    request already moved. Where the decision holds for a report it is
+    announced, as the live fix's is (`report_undeliverable`), since this is
+    the last road of the tick and nothing else would ever say so.
+
     `pushed` is True only when the branch actually moved, so the caller counts
     a reviewer round for a fix the reviewer can now see. `spends` is that same
     round handed to the gate up front, for the exit where the caller never
@@ -293,7 +308,14 @@ def _publish_stranded_fix(
             # else refuses.
             candidate=evidence.candidate,
         ),
+        check_fix_report=True,
     )
+    if published.needs_report:
+        _report_delivery.parks_an_undeliverable_report(
+            gh, issue, state, _UNREPORTED_STRANDED_PARK.format(
+                mentions=config.HITL_MENTIONS, commit=evidence.candidate, pr=state.get(_PR_NUMBER),
+            ),
+        )
     if published.held:
         return _models._StrandedPublication(held=True)
     if published.landed:

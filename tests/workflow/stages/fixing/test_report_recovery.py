@@ -25,6 +25,7 @@ import unittest
 from functools import partial
 from unittest.mock import patch
 
+from orchestrator.git.measurement.models import FrozenCommit
 from orchestrator.git.worktrees import evidence as _evidence, models as _worktree_models, naming as _naming
 from orchestrator.workflow.engine import (
     report_binding as _report_binding,
@@ -62,6 +63,11 @@ _DIRTY = partial(crash.a_checkout, tree=crash.a_tree(paths=("stray.py",)))
 _UNREAD_TREE = partial(crash.a_checkout, tree=crash.a_tree(readable=False))
 
 _UNREAD_HEAD = partial(crash.a_checkout, head="")
+
+# The commits the no-feedback bounce finds stranded in the checkout beside an
+# uncaptured report: one off the commit its delivery names, and that very
+# commit, with the work flagged unreported.
+_STRANDED_FIXES = ((drift_reports.STRANDED_HEAD, False), (fix_reports.FIXED_HEAD, True))
 
 
 def recovered(case) -> bool:
@@ -504,6 +510,36 @@ class UncapturedFixReportTest(unittest.TestCase, fix_reports._FixReportMixin):
         self.parked_resume("", committed=False)
         self.assertIsNotNone(self.records()["delivered"])
         self.assertFalse(self.published_reports())
+
+    def test_a_stranded_fix_asks_the_fix_decision(self) -> None:
+        # The no-feedback bounce finds a commit stranded in the checkout. It is
+        # a developer fix, so its push asks the decision the live fix's does: a
+        # commit other than the one the uncaptured delivery's `source_sha`
+        # names stays local, since the binding behind the push would refuse
+        # the report with the pull request already moved; and a fix whose work
+        # is flagged unreported parks for its report, said once, naming the
+        # commit.
+        for stranded, unreported in _STRANDED_FIXES:
+            with self.subTest(stranded=stranded, unreported=unreported):
+                self.setUp()
+                self._leave_uncaptured_report()
+                if unreported:
+                    self._flag_unreported_work()
+                posted = len(self.github.posted_comments)
+                self.parked_resume("", candidate_commit=FrozenCommit(sha=stranded), **{
+                    **drift_reports.STRANDED, fix_reports.HEAD_SHAS: (stranded, stranded),
+                })
+                self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+                self.assertEqual(self.records()["delivered"].source_sha, fix_reports.FIXED_HEAD)
+                if unreported:
+                    self.assertEqual(self.pinned()["park_reason"], _report_delivery.UNDELIVERABLE_REPORT)
+                    notices = self.github.posted_comments[posted:]
+                    self.assertEqual(len(notices), 1)
+                    self.assertIn(f"commit `{stranded}`", notices[0][1])
+
+    def _flag_unreported_work(self) -> None:
+        """An operator flags the checkout's work as unreported on the pinned comment."""
+        self.github._pinned[support.ISSUE_NUMBER].set(_report_delivery.UNREPORTED_WORK, True)
 
     def _leave_uncaptured_report(self) -> None:
         self.requested_fix(fix_reports.QUESTION_REPLY)

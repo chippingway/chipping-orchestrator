@@ -76,7 +76,11 @@ class _PushedCandidate:
     Two holds return a decision to the caller. `refused` lets a rewrite
     caller handle a declined permit. `needs_report` lets a fix's caller park
     for the report its developer still owes. A stale or unreadable pin earns
-    a silent hold because it cannot justify a notice.
+    a silent hold because it cannot justify a notice. `undecided` is the
+    silent hold a verified report's re-read takes before anything is
+    measured -- the read did not return, or the pin moved under it -- with
+    nothing decided or written, so a caller that staged a reply as read for
+    the decision leaves it unwritten for the poll that decides.
     With all flags clear, the caller handles the failed publication.
     """
 
@@ -84,6 +88,7 @@ class _PushedCandidate:
     landed: bool = False
     refused: bool = False
     needs_report: bool = False
+    undecided: bool = False
 
 
 def _publishes(
@@ -105,14 +110,18 @@ def _publishes(
     clean-rebase conflict publications, the base-sync auto rebase and its own
     crash recovery, and the final documentation pass.
 
-    Callers publishing or recovering a developer fix set `check_fix_report`,
-    which holds the fix before anything is measured where its report is still
-    owed (`late_fix_report.needs_report`) and holds the checkout to the commit
-    the outstanding report proves. A base rebase asks the same decision before
-    it changes the checkout (`engine/rewrite_fix_hold.py`). On every route a
-    report VERIFIED on this pull request is decided before the gate measures
+    Callers publishing or recovering a developer fix -- the live fix, the
+    no-feedback bounce's stranded fix, and the retry of a fixing replay -- set
+    `check_fix_report`, which holds the fix before anything is measured where
+    its report is still owed (`late_fix_report.needs_report`) and holds the
+    checkout to the commit the outstanding report proves. A base rebase asks
+    the same decision before it changes the checkout
+    (`engine/rewrite_fix_hold.py`). On every route a report VERIFIED on this
+    pull request is decided before the gate measures
     (`late_transport.report_refusal`): one that cannot settle is a hold the
-    size gate never routes and charges a round for.
+    size gate never routes and charges a round for, and one the re-read
+    accepted while the pin moved is an `undecided` hold, with the tick's
+    state withheld from the gate's writes.
 
     `entered` is what the caller already established and this owner may not
     re-read: a stage a same-tick relabel wrote, and the head the caller pinned
@@ -191,7 +200,11 @@ def _publishes(
     )
     refused = late_transport.report_refusal(gate, branch, gate.candidate)
     if refused is not None:
-        return _PushedCandidate(held=True, needs_report=refused is late_transport.PushOutcome.MISSING_REPORT)
+        return _PushedCandidate(
+            held=True,
+            needs_report=refused is late_transport.PushOutcome.MISSING_REPORT,
+            undecided=refused is late_transport.PushOutcome.HELD,
+        )
     published = _publication_gate._holds_published_work(gate, _replace(entered, branch=branch))
     if published.held:
         return _PushedCandidate(held=True, refused=published.refused)

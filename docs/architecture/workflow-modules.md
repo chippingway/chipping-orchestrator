@@ -2473,7 +2473,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             read off the replay the report describes keeps the attempt with the same repair notice
                             rather than resetting as a rollback, and a lag against base that would not resolve holds a
                             replay the report describes the same way, whatever HEAD reads, since the abort behind it
-                            compares nothing
+                            compares nothing; a HEAD the retry's transport could not read before its push
+                            (`holds_an_unread_push`, asked by `rewrite_retry.py`) holds the same way rather than
+                            resetting as a failed push
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads
                             (`git/base_sync/rewrite_facts.py`) to the shared finish: an unreadable head reset and
                             parked and a rebase that moved nothing cleared, both before the replay is recorded --
@@ -2539,7 +2541,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             with no grant before the crash, whose refused evidence is a changed contribution the
                             gate measures as the publication would have; an ordinary replay measured; the
                             exact candidate pushed under the anchor's lease through `rewrite_publication.py`'s
-                            transport, a refused or unlanded push reset and parked `auto_base_rebase_push_failed`, a
+                            transport, a refused or unlanded push reset and parked `auto_base_rebase_push_failed` --
+                            save a fixing replay its report describes whose HEAD the transport could not read
+                            (`rewrite_fix_hold.py`), held for the next poll -- a gate's hold that decided nothing
+                            (`undecided`) left unwritten, so the reply that released it stays pending, any other
                             gate's hold landed as it left it as the attempt's checkpoint, the reply that brought the
                             attempt back recorded read in that write where it only asked for the retry
                             (`rewrite_replies.py`), and offered to the adjudication it may have left
@@ -4373,7 +4378,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             missing-`pr_number` park, and the commit the no-feedback bounce publishes -- measured by
                             the same size gate the shared dev-fix publication passes, named BOTH ends of the
                             reading that placed it so a checkout something moved refuses instead of having
-                            whatever it points at pushed, and a held candidate stops the
+                            whatever it points at pushed, held to the fix-report decision the live fix asks
+                            (`check_fix_report`) and parked `report_undeliverable` naming the commit where that
+                            decision holds it for a report, and a held candidate stops the
                             bounce rather than being relabelled over -- before it hands the PR back to the reviewer,
                             with the branch resolved ahead of all of it, an absent checkout included, so a record
                             naming none live work may use is never handed back, and a standing checkout proven the
@@ -5189,8 +5196,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and gated against the commit the outstanding report proves (`_Gate.report_source`);
                             the hold says `needs_report` where the pin still shows the debt. A report VERIFIED
                             on this pull request is decided (`late_transport.report_refusal`) before the size gate
-                            measures, so a fix it refuses is neither routed nor charged its round. Every gated
-                            publication delegates its send to `late_transport.py`
+                            measures, so a fix it refuses is neither routed nor charged its round, and one it holds
+                            -- a read that did not return, or a pin that moved under it -- is an `undecided` hold
+                            with nothing measured or written. Every gated publication delegates its send to
+                            `late_transport.py`
       late_transport.py     sends every gated push after checking that the publication is still open and the checkout
                             belongs to the issue. The ordinary branch push and the base rebase's candidate transport --
                             the two-step push whose reading precedes the ending barrier, which only the base refresh's
@@ -5198,15 +5207,18 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             behind its preparation: a verified report decided first (`report_refusal`, which
                             `late_push.py` also asks before the size gate measures), on the recorded report rather than
                             the label -- one on another pull request refused, one on this pull request re-read as its
-                            settlement will -- a refusal decided only once the pin, the pull request's open state and
-                            the clean tree are read again behind that request; behind an accepted report, for a review
+                            settlement will -- an accepted re-read standing only while the pin is the one it was
+                            decided on, the tick's state withheld where it moved, and a refusal decided only once the
+                            pin, the pull request's open state and the clean tree are read again behind that request
+                            and the checkout is proved the issue's own; behind an accepted report, for a review
                             fix and for any publication whose report it re-read, the same are read, a review fix's
                             report rechecked against the outgoing commit, ahead of the checkout proof, and the close
                             latch asked again after it. A refused report comes back as a missing one for the caller to
                             park; a pin, pull request or tree that moved, or a re-read that did not return, holds the
                             push silently
       late_fix_report.py    the decision whether a reviewer-requested fix may be pushed, asked by the live fix
-                            (`stages/validating/dev_fix.py`) and the base refresh's retry of a fixing replay: work no
+                            (`stages/validating/dev_fix.py`), the no-feedback bounce's stranded fix
+                            (`stages/fixing/handler.py`) and the base refresh's retry of a fixing replay: work no
                             report describes, or an obligation -- the report debt, or one the size gate's
                             measurement or approval records -- no report answers, holds it, save a report already
                             settled on the approved commit and pull request with nothing recorded since. The
