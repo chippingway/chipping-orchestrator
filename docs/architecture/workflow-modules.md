@@ -1906,8 +1906,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             never one of them -- the developer report contract spelled from the report vocabulary with
                             its fresh-respawn counterpart, both scoping the report to the final change, its rationale,
                             and unresolved risks with verification left out and forbidding the receipt prefix
-                            `github/comments.py` refuses anywhere in a report, and the continuation notes for a
-                            session-limit retry
+                            `github/comments.py` refuses anywhere in a report, the continuation notes for a
+                            session-limit retry, and the `Follow-ups:` heading and `Needs a human decision:` opener
+                            the reviewer and fix prompts both name
     prompts.py              implementation, documentation, fixing, conflict-resolution, fresh-session, and
                             report-refresh prompt builders; each response marker agrees with the parser that settles
                             its stage, and the report refresh asks for a `REPORT: READY` report of the rewritten head

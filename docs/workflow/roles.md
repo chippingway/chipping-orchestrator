@@ -27,7 +27,9 @@ is attributed to — while `workflow:<tag>` is the **wire label** the GitHub iss
   resume + validating-route awaiting-human rescan), `_handle_resolving_conflict` (conflict resume + awaiting-human
   resume). Session: locked per issue after first spawn.
 - **Reviewer** (`REVIEW_AGENT`, default `codex`) — spawned by `_handle_validating` (fresh every round). Session: fresh
-  per round; current config always wins.
+  per round; current config always wins. It requests changes only for findings that block the issue, and lists the rest
+  under a `Follow-ups:` heading that does not change the verdict; the
+  [`review` skill](../../.agents/skills/review/SKILL.md#blocking-findings-and-follow-ups) says which findings block.
 
 The defaults (`claude` decomposes, `claude` implements, `codex` reviews) require those two CLIs; both need to be
 authenticated on the host before the orchestrator starts.

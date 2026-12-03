@@ -278,6 +278,22 @@ class FixPromptTest(unittest.TestCase):
         prompt = prompts._build_fix_prompt("   ")
         self.assertIn("(reviewer left no detail)", prompt)
 
+    def test_items_are_weighed_against_the_issue(self) -> None:
+        # The feedback names neither label, so only the instructions around it
+        # can: a follow-up changes nothing, an item needing a human decision is
+        # handed to the human, and the rest are not all to be addressed alike.
+        prompt = prompts._build_fix_prompt("please fix the typo")
+        for fragment in (
+            "read each numbered item below against the issue's requirements and constraints",
+            "narrow the claim instead of adding code",
+            "Anything under a `Follow-ups:` heading is a note for a later issue: change nothing for it.",
+            "Leave un-fixed an item that opens with `Needs a human decision:`",
+            "end your final message with a question for the human that quotes it",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, prompt)
+        self.assertNotIn("address all items", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,38 @@ description: >-
 
 # Reviewer skill — chipping-orchestrator
 
+## Blocking findings and follow-ups
+
+The issue decides the verdict: its goal, acceptance criteria, constraints, and out-of-scope list. Request changes
+only for a blocking finding:
+
+- an acceptance criterion the change does not meet, or a constraint of the issue it breaks;
+- a regression: a scenario that passes on the base branch and fails on the reviewed commit, starting from state
+  the reviewed commit itself writes. Name the function that writes that state, run the reproduction on both
+  commits, and report both results;
+- a red check under [CI / lint](#ci--lint), or a rule another section of this skill tells you to reject on.
+
+Everything else worth recording goes under a `Follow-ups:` heading below the numbered items. Follow-ups never
+change the verdict, and a review whose only findings are follow-ups is `VERDICT: APPROVED`:
+
+- behavior that fails the same way on the base branch;
+- state only an earlier build wrote, which
+  [C-03](../../../docs/contracts.md#c-03-persisted-and-externally-consumed-formats) promises no continuity, and
+  state a probe seeded by hand when you cannot name the function in the reviewed commit that writes it;
+- a scenario that needs two independent outside events -- a relabel and a checkout reset, say -- unless an
+  acceptance criterion names it;
+- hardening, tests, or documentation the issue did not ask for.
+
+Three rules bound what a blocking item may ask for:
+
+- Where a contract, docstring, comment, or developer report claims more than the code does, and the code meets
+  the issue, ask for the sentence to be narrowed to what the code and its tests show. Do not ask for code that
+  makes the sentence true.
+- Where closing an item needs behavior the issue did not ask for, or cannot be done within the issue's
+  constraints, open the item with `Needs a human decision:`, state the defect and its evidence, and prescribe no
+  code. The developer hands that item to a human instead of implementing it.
+- A human's answer on the issue thread to an earlier item settles that item. Do not raise it again.
+
 ## CI / lint
 
 Run `env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync` in a fresh review worktree before checks; `poetry run` does not
@@ -112,6 +144,7 @@ reading it and hold it through their last write
 - Do request handling for what still happens under the claim: a process lost between two writes, a write refused or
   whose answer was lost, a comment with no room left, and changes from outside the orchestrator -- humans, labels,
   issue text, pull requests, remote branches, configuration, and checkouts.
+  [Blocking findings and follow-ups](#blocking-findings-and-follow-ups) decides whether such a finding blocks.
 - A successor or replacement another orchestrator operation wrote between two separately claimed operations is real;
   the reading taken once the claim is held is what sees it, so do not dismiss that scenario as an excluded writer.
 
@@ -231,3 +264,4 @@ these names" — with suspicion; verify literally against the code, since an att
 - Dependencies outside the issue's stated scope.
 - Reformatting of files outside the change's blast radius.
 - Abstractions or generality added for hypothetical future features. The issue's stated scope is the source of truth.
+- Behavior, hardening, or tests the issue did not ask for: record them under `Follow-ups:`, not as numbered items.
