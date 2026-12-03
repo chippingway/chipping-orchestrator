@@ -5116,9 +5116,14 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             onto one the remote already carries: a field that is gone and one that will not type
                             are the same refusal, and reading the second as "nothing to check" is how the barrier
                             would skip its request altogether and force-push onto a publication somebody ended
-      late_push.py          the one call every gated push onto a pull request the remote already carries goes
-                            through -- the checkout proven the issue's own before anything else, then measure, push
-                            named against the measured candidate and leased against the
+      late_push.py          the one call the gated pushes onto a pull request the remote already carries go
+                            through, the three C-07 names aside -- held ahead of everything while the state the
+                            caller handed in records work
+                            no report describes (`developer_report_unreported_work`), with nothing proved,
+                            measured, pushed, charged, or written and no label read, so no caller has to remember
+                            to ask -- the checkout proven the issue's own before anything else, then measure
+                            where measurement applies (for what the pull request would come to), push named
+                            against the candidate the gate hands back where it names one, and leased against the
                             frozen head, spend the debt it paid, close what the route owed for it (in that same
                             write, since past it neither the approval nor the generation is left to say a round was
                             owed, while the caller still has a relabel and a write to make), record what reached the
@@ -6917,14 +6922,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             to the remote tip it counted that commit against -- pinned to the anchor instead, the
                             push names a head the publication never carried and is refused unmeasured, parking a
                             human over work the branch is holding. On the requirements-drift road that commit is
-                            also work no report describes, and which run made it decides: one the KILLED run made
-                            publishes with the debt staged into the write the push makes, since nothing here can
-                            ask a session that is gone, and the review hold asks a human before any reviewer
-                            reads that head, while one an earlier resume stranded leaves the park standing for
-                            the reply that reports it. A reading nobody could take holds, because a clear taken
-                            on one sends the next reviewer to a checkout with no receipt and no gate debt behind
-                            it. Both holds answer in a word of their own rather than as a condition that has not
-                            cleared, which is what keeps the branch reading out of the fixing stage's worktree-drift
+                            also work no report describes, and it goes out only with a report that does: where
+                            the KILLED run made it the debt is staged, since nothing here can ask a session that
+                            is gone, and the push holds on it, so the hold's write records the debt and the park
+                            stands for the reply whose report publishes the commit, while one an earlier resume
+                            stranded leaves the park standing for that same reply. A reading nobody could take
+                            holds, because a clear taken on one sends the next reviewer to a checkout with no
+                            receipt and no gate debt behind it. Both holds answer in a word of their own rather
+                            than as a condition that has not cleared, which is what keeps the branch reading out
+                            of the fixing stage's worktree-drift
                             reroute: relabelled there, the park comes down and the checkout is published by a road
                             that stages nothing for it -- the debt the push that lands pays, the round `rounds.py` says that push spends, which
                             is none where the park was delaying a publication an `in_review` hand-back had already

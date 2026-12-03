@@ -16,10 +16,13 @@ that landed commit is a head the reviewer has not seen.
 
 A commit an `agent_timeout` left is also work no report describes, where the
 park it is clearing came off the requirements-drift road: the run that made it
-was killed before it could report. It is published all the same -- nothing here
-can ask a session that is gone -- with the debt for it staged into the write
-the push makes, so the review hold reads it and asks a human before any
-reviewer sees the head this leaves.
+was killed before it could report. Nothing here can ask a session that is
+gone, so the debt for it is staged, and the push onto the pull request holds
+on that very debt (`late_push._publishes`): nothing is measured, pushed, or
+counted, this recovery's own write behind the hold records the debt, and the
+park stands for
+the human the timeout already asked -- whose reply resumes the session that
+can write the report the commit goes out with.
 
 A timeout that committed NOTHING is the same question asked of the branch
 rather than of the run: an earlier resume can have committed and been
@@ -215,8 +218,8 @@ def _answers_the_branch_the_run_left(
       * PROVED carrying nothing unpublished -- the ordinary answer -- clears
         the park, which is what the retry was for.
       * PROVED carrying a commit the pull request has not got is work to
-        publish, and it goes out through the same size gate every other seam
-        onto an open pull request passes, named by the commit the reading
+        publish, and it goes out through the shared publication seam's size
+        gate (`late_push._publishes`), named by the commit the reading
         froze and leased to the remote tip it counted that commit against.
         Both ends come off the reading for the same reason: they are the two
         halves of one push, and each read anywhere else is a claim about a
@@ -229,21 +232,25 @@ def _answers_the_branch_the_run_left(
         reviewer sent to a head nothing on the pull request carries.
 
     `committed` decides one thing, and only on the requirements-drift road,
-    where an unpublished commit is also work no report describes. Where the
-    killed run MADE it, refusing to publish is the disposition's answer rather
-    than this one's -- nothing here can ask a session that is gone, and a park
-    whose whole purpose is to clear without a human would strand the work --
-    so the debt is staged into the write the push itself makes and the review
-    hold behind it asks a human for the report. Where the run committed
-    nothing, the commit belongs to a resume that already ended: the edit's
-    obligation would go with the park, so the park stands and the reply it
-    already asked for is what resumes the road that reports and publishes.
+    where an unpublished commit is also work no report describes and goes out
+    only with a report that does. Where the killed run MADE it, the debt is
+    staged here -- nothing here can ask a session that is gone -- and the
+    push behind refuses on it (`late_push._publishes`), so the retry answers
+    `held` with the debt written and the park standing for the reply the
+    timeout already asked for: that reply resumes the developer, and the
+    report the run writes is what publishes the commit. Where the run
+    committed nothing, the commit belongs to a resume that already ended:
+    the edit's obligation would go with the park, so the park stands and the
+    reply it already asked for is what resumes the road that reports and
+    publishes.
 
-    Both holds answer `unsettled`, and that is the whole difference between
-    them and a transient condition that merely has not cleared: what stands
-    here is the branch reading, so the drift reroute a `stuck` retry falls
-    through to may not reinterpret it as a base advance, clear the park, and
-    publish the checkout through a road that stages no report debt for it.
+    The reading's holds answer `unsettled`, and that is the whole difference
+    between them and a transient condition that merely has not cleared: what
+    stands here is the branch reading, so the drift reroute a `stuck` retry
+    falls through to may not reinterpret it as a base advance, clear the park,
+    and publish the checkout through a road that stages no report debt for
+    it. The killed run's `held` is kept out of that reroute too, as every
+    hold the push answers is.
 
     The gate subject is built by the caller and handed over whole, because the
     reading below and the publication behind it have to be taken in the same
@@ -344,7 +351,9 @@ def _publish_recovered_fix(
         # held recovery writes it: they clear nothing and announce nothing,
         # which is right, and would leave a posted notice with the OLD reason
         # and watermark still durable -- so the same retry fires next tick and
-        # the human is asked again.
+        # the human is asked again. A hold over work no report describes
+        # parks nothing, and this write is what records the debt the drift
+        # road staged for it.
         gate.gh.write_pinned_state(gate.issue, gate.state)
         return _state._OUTCOME_HELD
     if not published.landed:
@@ -373,12 +382,18 @@ def _try_recover_validating_transient_park(
         drift park standing over a commit the pull request has not got, since
         clearing there drops the edit's obligation with it -- and a reroute
         taken over either publishes that checkout with no debt staged for it.
-      * ``"held"`` -- the size gate took the candidate this retry was about,
-        so nothing was published and the tick is over. The gate has already
-        parked the issue or handed it to the adjudication and written its own
-        state, so the caller clears nothing, announces nothing, and moves no
-        label: a follow-up would say a recovery happened and a relabel would
-        move the issue off the state the gate just put it in.
+      * ``"held"`` -- the publication seam held the candidate this retry was
+        about, which ends the recovery tick, and the recovery has already
+        written the pinned state that hold left (`_publish_recovered_fix`).
+        That is all the caller may conclude: among others the seam parked the
+        issue, handed it to the adjudication, held the handoff behind a push
+        that landed, or refused work no report describes. So the caller
+        clears nothing, announces nothing, and moves no label: a follow-up
+        would say a recovery happened and a relabel would move the issue off
+        the state the tick ended on. The refusal over unreported work
+        (`developer_report_unreported_work`) publishes nothing: the pull
+        request head stays where it was, the recovery's write records the
+        debt, and the park is left standing.
       * ``"cleared"`` -- the park can be cleared, and the branch carries
         nothing the pull request is short of (reviewer-only crash, or a
         dev-timeout that produced no commit over a branch in sync). Caller

@@ -371,16 +371,20 @@ class InReviewParkedDriftTest(unittest.TestCase, world._DriftReportMixin):
     def test_a_recovered_timeout_ends_the_owed_budget(self) -> None:
         # The resume was killed by its own timeout, so the edit is answered
         # with nothing and the hand-back gives the requirements a fresh
-        # budget for whatever that park still owes. The silent retry on
-        # `validating` is what answers it -- pushing the commit the kill left
-        # behind, or reading the branch and finding none -- so the record of
-        # that reset comes down with the park. Left standing, the next
-        # unrelated publication this stage owes would spend nothing.
-        for retry, options in (
+        # budget for whatever that park still owes. Where the branch the kill
+        # left carries nothing, the silent retry on `validating` answers it by
+        # reading the branch, and the record of that reset comes down with the
+        # park. Where it carries a commit, nothing describes that commit: the
+        # retry publishes nothing and the record stands beside the park, until
+        # the reply's report publishes the commit on the budget the edit
+        # already bought and the record comes down with that publication.
+        # Left standing past either, the next unrelated publication this stage
+        # owes would spend nothing.
+        for retry, options, standing, published in (
             (_NOTHING_TO_PUSH, {
                 "head_shas": (world.PUBLISHED_HEAD,), "committed": False,
-            }),
-            (_A_COMMIT_TO_PUSH, dict(world.STRANDED)),
+            }, None, world.PUBLISHED_HEAD),
+            (_A_COMMIT_TO_PUSH, dict(world.STRANDED), True, world.FIXED_HEAD),
         ):
             with self.subTest(retry=retry):
                 self.seeded(
@@ -395,9 +399,23 @@ class InReviewParkedDriftTest(unittest.TestCase, world._DriftReportMixin):
                 self.drift(REVIEW_REPLY, committed=False)
 
                 self.drift(REVIEW_REPLY, **options)
-
-                self.assertIsNone(
+                retried = (
                     self.pinned()[_report_delivery.OWED_ROUND_RESET],
+                    self.pull_request.head.sha,
+                )
+                world.human_reply(self)
+                self.drift(world.reported(), **options)
+                self.reconcile()
+
+                self.assertEqual(retried, (standing, world.PUBLISHED_HEAD))
+                self.assertEqual(
+                    (
+                        self.pinned()[_report_delivery.OWED_ROUND_RESET],
+                        self.pull_request.head.sha,
+                        self.pinned()[REVIEW_ROUND],
+                        len(self.published_reports()),
+                    ),
+                    (None, published, 0, 1),
                 )
 
     def test_a_retry_keeps_an_interrupted_commit_owed(self) -> None:

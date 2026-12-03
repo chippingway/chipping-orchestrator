@@ -710,18 +710,31 @@ capture to its road's owner, whose publication keeps every gate above, and the b
 rebase's recovery included -- rewrites no captured source before that recovery has decided on it. While a report a
 capture handed off is owed, the size gate holds the head to the commit that capture reported on, beside any candidate
 a record names, so a checkout moved off it -- or a recorded candidate naming another commit -- is neither measured,
-pushed, nor opened as a pull request.
+pushed, nor opened as a pull request. Work the pinned comment records as unreported -- commits a run made and no report
+describes -- is not pushed through the shared publication seam (`late_push._publishes`) onto a pull request the remote
+already carries: the seam holds every caller while the state it handed in carries that flag, ahead of any proof,
+measurement, push, or charge, reading no label, so neither a silent retry nor a stage a human relabelled the issue onto
+publishes it or spends a round on it until a report written over the branch retires the flag, and the seam writes an
+approval or freezes a pair only past that hold. This contract promises nothing about a leased approval or a frozen pair
+that stands beside the flag. Three pushes onto an open pull request do not go through the seam and are not held by the
+flag: the authorized size settlement (`late_accepted`), the implementing stage's own publication
+(`implementing/publication`), which pushes onto an open pull request when an issue that has one is relabelled to
+`workflow:implementing`, and the discussion stage's plan publication (`discussion/publication`), which pushes onto the
+plan pull request it reuses.
 Credential filtering does not enforce push authority; see [C-11].
 
 **Specs:** [pushes](architecture.md#push-path-gitbranch_transport_push_branch),
 [human merges](state-machine.md#_handle_in_review-label-in_review),
-[branch refusal](state-machine/labels-and-state.md#branch-refusal).
+[branch refusal](state-machine/labels-and-state.md#branch-refusal),
+[held work](state-machine/delivery-stages.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr).
 
 **Checks:** [transport](../tests/git/test_push.py),
 [rewrite publication](../tests/workflow/engine/test_rewrite_publication.py),
 [human merge handoff](../tests/workflow/stages/in_review/test_routing.py),
 [refused publication](../tests/workflow/stages/implementing/test_pr_reuse.py),
 [refused seam push](../tests/workflow/stages/fixing/test_bounce.py),
+[unreported timeout commit](../tests/workflow/stages/validating/test_report_hold.py),
+[unreported work across a relabel](../tests/workflow/stages/validating/test_drift_reports.py),
 [refused resume](../tests/workflow/stages/implementing/test_resume_checkout.py),
 [refused refresh](../tests/workflow/engine/test_base_refresh_branch_refusal.py),
 [refused adjudication](../tests/workflow/stages/decomposition/test_late_charged_run.py),

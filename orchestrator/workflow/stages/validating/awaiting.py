@@ -244,9 +244,10 @@ def _transient_awaiting_action(
     )
     # Every outcome that healed nothing owes the thread nothing: the size gate
     # took the candidate and has already parked the issue or moved it to the
-    # adjudication, or the reading of the branch withheld the clear. Announced
+    # adjudication, or held work no report describes under the park standing,
+    # or the reading of the branch withheld the clear. Announced
     # here, a recovery that did not happen would be claimed, and the state the
-    # gate just wrote stepped on.
+    # recovery just wrote stepped on.
     if recovery not in _state._RECOVERY_HOLDS_THE_PARK:
         followup = _recovery._recovery_followup_comment(
             context.gh,

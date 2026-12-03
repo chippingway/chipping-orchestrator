@@ -360,12 +360,13 @@ def _push_branch(
     size gate measured or an authorized settlement accepted, or the one the checkout is
     standing on where the gate proved none -- and names the push, the receipt
     it records, and the proof it takes once the pull request is open against
-    that same commit. Every push onto a pull request the remote ALREADY
-    carries names one too, and for the same reason: the size gate measures
-    before each of them and hands back the commit it measured -- the dev-fix
-    publication and the bounce behind it, both validating recoveries, the
-    three conflict publications, the base sync's auto-rebase and its crash
-    recovery, and the final docs pass.
+    that same commit. Every push the shared publication seam makes onto a
+    pull request the remote ALREADY carries names one too, and for the same
+    reason: the size gate hands back the commit each of them is to publish
+    -- the dev-fix publication and the bounce behind it, both validating
+    recoveries, the three conflict publications, the base sync's auto-rebase
+    and its crash recovery, and the final docs pass among them -- save the one
+    push below that cannot name one.
     `HEAD` between the reading and the push is not necessarily what was proven
     -- another tick, an operator, or a stray agent can move it -- and pushing
     whatever HEAD says would publish work no check ever saw while the record

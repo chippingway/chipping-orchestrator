@@ -169,18 +169,20 @@ def _dispatch_validating_recovery(
         ctx.gh, ctx.spec, ctx.issue, ctx.state,
     )
     if recovery in _ENDS_THE_TICK_AS_FOUND:
-        # `held` is the size gate having taken the candidate this retry was
-        # about: it has already parked the issue or handed it to the
-        # adjudication and written its own state, so a clear here would
-        # announce a recovery that did not happen and a relabel would move a
-        # label the gate has just set. `unsettled` is the reading of the BRANCH
-        # having withheld the clear -- nothing could place the checkout against
-        # its pull request, or a drift park stands over a commit the pull
-        # request has not got -- so the park stays exactly as it was filed, and
-        # the notice that filed it says what a second one would. Neither may
-        # reach the drift reroute below: the first would step on the state the
-        # gate just wrote, the second would hand `resolving_conflict` a
-        # checkout it publishes with no report debt staged for it.
+        # `held` is the publication seam having held the candidate this retry
+        # was about, and the recovery having written the state that hold left
+        # -- a park, a hand-off to the adjudication, or work no report
+        # describes refused under the park standing for the reply that brings
+        # one, among others -- so a clear here would announce a recovery that
+        # did not happen and a relabel would move a label the tick ended on.
+        # `unsettled` is the reading of the BRANCH having withheld the clear --
+        # nothing could place the checkout against its pull request, or a
+        # drift park stands over a commit the pull request has not got -- so
+        # the park stays exactly as it was filed, and the notice that filed it
+        # says what a second one would. Neither may reach the drift reroute
+        # below: the first would step on the state the recovery just wrote,
+        # the second would hand `resolving_conflict` a checkout it publishes
+        # with no report debt staged for it.
         return _HANDLED
     if recovery == _validating_state._OUTCOME_STUCK:
         # The transient condition has not resolved on its own (e.g.

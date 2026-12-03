@@ -808,11 +808,14 @@ flow: [`state-machine/delivery-stages.md`][validating].
 
 ### The size gate on a published pull request (every push onto an open PR)
 
-Ten pushes reach a pull request the remote already carries — the shared dev-fix publication, the fixing handler's
-no-feedback bounce, the two validating recoveries, the three conflict publications (agent-resolved, clean rebase, and
-recovered commits), the base sync's own auto-rebase and crash recovery, the final docs pass, and the squash on
-approval — and the same late size gate stands in front of every one of them, through one call that measures, pushes,
-and spends the debt the push pays. What it measures is what the pull request would **come to** — three-dot from the
+The pushes the shared publication seam (`implementing/late_push._publishes`) makes onto a pull request the remote
+already carries — the shared dev-fix publication, the fixing handler's no-feedback bounce, the two validating
+recoveries, the three conflict publications (agent-resolved, clean rebase, and recovered commits), the base sync's own
+auto-rebase and crash recovery, the final docs pass, and the squash on approval among them — all pass the same late
+size gate, through that one call that measures, pushes, and spends the debt the push pays. The three pushes onto an
+open pull request that do not go through it are named in
+[C-07](contracts.md#c-07-publication-authority-and-exact-revisions). What the gate measures is what the pull request
+would **come to** — three-dot from the
 base the remote names to the candidate, so the whole pull request rather than the diff this one push adds — and a
 candidate strictly past `MAX_ADDED_LINES` is held off the branch and routed to `workflow:decomposing` from whichever
 of `workflow:validating` / `workflow:documenting` / `in_review` / `workflow:fixing` / `workflow:resolving_conflict`

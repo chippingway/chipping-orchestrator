@@ -119,10 +119,12 @@ taken past publication has to freeze before it may measure at all -- the
 stage, the pull request, the head it stands on, and the seven refusals that
 make freezing them fail closed -- is `late_overflow`; the switch, the record,
 and the count asked in one place so the seam that reached the gate makes no
-difference to the answer is `late_publication`; the one call every push onto a
-pull request the remote already carries goes through -- measure, push named
-and leased, spend the debt, prove the checkout again -- is `late_push`, so a
-pull request cannot be grown past the ceiling a commit at a time; the push a
+difference to the answer is `late_publication`; the one call the pushes onto
+a pull request the remote already carries go through -- measure, push named
+and leased, spend the debt, prove the checkout again -- save the accepted push
+below, this stage's own publication, and the discussion stage's plan
+publication, is `late_push`, so a pull request cannot be grown past the
+ceiling a commit at a time; the push a
 human's adjudication already accepted, taken with no measurement but over a
 checkout re-proved, is `late_accepted`; the push a squash-on-approval makes
 over the branch it just rewrote -- entered on that publication before anything

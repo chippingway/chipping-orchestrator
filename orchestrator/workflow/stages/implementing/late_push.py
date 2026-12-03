@@ -2,14 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """The push a gated publication makes, and everything it spends.
 
-The effect half. Every push onto a pull request the remote already carries
-goes through the one call here -- the dev-fix publication and the bounce
-behind it, both validating recoveries, the conflict resolution, the
-recovered-commit and clean-rebase conflict publications, the base-sync auto
-rebase and its own crash recovery, and the final documentation pass -- because
-the three steps are one decision and splitting them across nine seams is how
-one of them ends up measuring and not pinning, or pushing and not clearing the
-debt.
+The effect half. The gated pushes onto a pull request the remote already
+carries go through the one call here -- among them the dev-fix publication and
+the bounce behind it, both validating recoveries, the three conflict
+publications, the base-sync auto rebase and its own crash recovery, the squash
+on approval, and the final documentation pass -- because the three steps are
+one decision and splitting them across the callers is how one of them ends up
+measuring and not pinning, or pushing and not clearing the debt. Three
+pushes onto an open pull request are not among them: the authorized size
+settlement (`late_accepted`), the implementing stage's own publication, and
+the discussion stage's plan publication push outside it.
+
+Ahead of all three steps, work the pinned comment records as unreported --
+commits a run made and no report describes -- is held, read off the state the
+caller handed in and nothing else. One question at the one seam, so none of
+its callers has to remember to ask it for itself; the three pushes outside it
+are not held by it.
 
 What the answer hands back is spent rather than merely obeyed: the push is
 NAMED against the commit that was measured, so a checkout something moved
@@ -52,6 +60,7 @@ from dataclasses import dataclass, replace as _replace
 from orchestrator.git import branch_transport as _branch_transport, push_questions as _push_questions
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import report_delivery as _report_delivery
 from orchestrator.workflow.stages.implementing import (
     checkout_guards as _checkout,
     late_approval_reading as _late_approval_reading,
@@ -73,8 +82,10 @@ class _PushedCandidate:
     """What one gated publication did with the candidate it was handed.
 
     Three answers rather than two, because each owes its caller something
-    different. `held` is a tick this gate finished -- parked, or handed to the
-    adjudication -- and the caller stops without pushing, relabelling, or
+    different. `held` is a tick this gate finished -- among others parked,
+    handed to the adjudication, or refused over work no report describes,
+    which parks nothing and leaves the debt and any park the caller's state
+    already carries -- and the caller stops without pushing, relabelling, or
     announcing anything. `landed` is the push that went out, with the debt it
     paid already spent. Neither is the push that was allowed and then failed,
     which is the caller's own to park for: only it knows what a failed push
@@ -101,13 +112,14 @@ def _publishes(
     """Measure this candidate, push what it earned, and spend what it paid.
 
     The whole of one gated publication behind a single call, because the three
-    steps are one decision and splitting them across nine seams is how one of
+    steps are one decision and splitting them across the callers is how one of
     them ends up measuring and not pinning, or pushing and not clearing the
-    debt. Every push onto a pull request the remote already carries goes
-    through here: the dev-fix publication and the bounce behind it, both
-    validating recoveries, the conflict resolution, the recovered-commit and
-    clean-rebase conflict publications, the base-sync auto rebase and its own
-    crash recovery, and the final documentation pass.
+    debt. The gated pushes onto a pull request the remote already carries go
+    through here -- among them the dev-fix publication and the bounce behind
+    it, both validating recoveries, the three conflict publications, the
+    base-sync auto rebase and its own crash recovery, the squash on approval,
+    and the final documentation pass. The three pushes onto an open pull
+    request named in the module docstring push outside it.
 
     `entered` is what the caller already established and this owner may not
     re-read: a stage a same-tick relabel wrote, and the head the caller pinned
@@ -170,7 +182,26 @@ def _publishes(
     of the handoff's questions (`_unproven_checkout`), and it is asked once
     more behind the settlement's write (`_publication_paid`), which a tree can
     be switched during as well.
+
+    Ahead of all of it, work the pinned comment records as UNREPORTED is held
+    (`report_delivery.UNREPORTED_WORK`): commits a run made and no report
+    describes. Only a report written over the branch as it stands retires
+    that flag, and every road that records one does so before it publishes,
+    so a push asked for while the flag stands would hand a reviewer commits
+    nobody described. Asked here rather than by
+    each road, a caller that forgets to ask -- a silent recovery, a relabel
+    onto a stage whose bounce publishes -- cannot get past it. It reads the
+    state the caller handed in and nothing else, no label included, so the
+    refusal is the same whichever stage asks; nothing is measured, pushed,
+    charged, or written, and the caller's own held road keeps the debt and
+    the park it already carries.
     """
+    if gate.state.get(_report_delivery.UNREPORTED_WORK):
+        log.info(
+            "issue=#%d holds a publication over work no report describes; "
+            "pushing nothing until one is recorded", gate.issue.number,
+        )
+        return _PushedCandidate(held=True)
     _worktree_creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=True)
     gate = _replace(
         gate,
@@ -205,10 +236,10 @@ def _publishes(
         return _PushedCandidate()
     # The proof comes first and its answer rides the settlement's own write,
     # so no window exists in which the branch is published and the record
-    # owes the checkout nothing.
-    if _publication_paid(gate, published, _unproven_checkout(gate, published.revision)):
-        return _PushedCandidate(held=True)
-    return _PushedCandidate(landed=True)
+    # owes the checkout nothing. A push whose handoff that proof refuses is
+    # held rather than landed.
+    landed = not _publication_paid(gate, published, _unproven_checkout(gate, published.revision))
+    return _PushedCandidate(held=not landed, landed=landed)
 
 
 def _repinned(

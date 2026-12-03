@@ -11,6 +11,7 @@ behind it, gets no handoff -- the push and its receipt stand, nothing is
 parked, and the claim it owes is recorded for the tick that finds the
 checkout restored. A push nobody could name its commit for is held to the
 same proof, since whose checkout it is needs no commit to compare against.
+Work no report describes is held ahead of the entry proof, reading nothing.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ PR_NUMBER = 42
 _FLAT_BRANCH = f"orchestrator/issue-{ISSUE}"
 _RECEIPT = "implementing_published_sha"
 _INTENT = "late_approved_sha"
+_UNREPORTED = "developer_report_unreported_work"
 
 # The windows past the push a tree is switched in: the push itself, the write
 # that carries its receipt, and the post-push head read onto a branch carrying
@@ -248,6 +250,29 @@ class UnpinnedPushCheckoutTest(unittest.TestCase):
 
         self.assertRaises(naming.BranchRefused, self._pushed)
 
+        self.push.assert_not_called()
+
+    def test_undescribed_work_is_held_unread(self) -> None:
+        # Asked over a checkout the entry proof would refuse, the hold comes
+        # first: nothing on GitHub is read, the label included, nothing is
+        # pushed, and the record is left exactly as it was found.
+        repo = self.repo
+        _switch(repo.worktree)
+        self.gate.state.set(_UNREPORTED, True)
+        found = dict(self.gate.state.state_data)
+        github = MagicMock(wraps=self.gate.gh)
+        gate = _Gate(
+            github, repo.spec, self.gate.issue, self.gate.state, repo.worktree,
+        )
+
+        held = late_push._publishes(
+            gate, self.branch, _Entered(candidate=repo.published, head=repo.amended),
+        )
+
+        self.assertEqual(
+            (held, github.mock_calls, gate.state.state_data),
+            (late_push._PushedCandidate(held=True), [], found),
+        )
         self.push.assert_not_called()
 
     def _pushed(self) -> bool:

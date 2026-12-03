@@ -216,19 +216,24 @@ def _publish_stranded_fix(
     and no later run rediscovers it. Probing here is what makes the bounce
     honor that promise instead of relabeling over a head the fix never reached.
 
-    It is one of the seams a candidate reaches a published pull request
-    through, so the size gate stands in front of this push exactly as it does
-    in front of the shared dev-fix one -- a stranded commit is work nobody
-    measured, and a bounce that pushed it would be the way past a gate every
-    other route passes. A held candidate stops the bounce outright: the gate
-    has moved the issue to the adjudication, and relabeling over that would
-    publish the very question it just opened.
+    It reaches a published pull request through the shared publication seam
+    (`late_push._publishes`), so the size gate stands in front of this push
+    exactly as it does in front of the shared dev-fix one -- a stranded commit
+    is work nobody measured, and a bounce that pushed it some other way would
+    be the way past the gate that seam holds its callers to. Any `held`
+    answer ends the bounce outright: a hold that moved the issue to the
+    adjudication is one, and relabeling over it
+    would publish the very question it just opened. A hold over work no
+    report describes measures, pushes and charges nothing, and leaves the
+    label, `review_round`, the debt and any park the state carries where they
+    were: the commit goes out only with the report that retires the flag.
 
     `pushed` is True only when the branch actually moved, so the caller counts
     a reviewer round for a fix the reviewer can now see. `spends` is that same
     round handed to the gate up front, for the exit where the caller never
-    gets to count it: a hold relabels, so bookkeeping applied afterwards is
-    lost to any crash in that window and no later tick goes back for it.
+    gets to count it: a hold that routes to the adjudication relabels, so
+    bookkeeping applied afterwards is lost to any crash in that window and no
+    later tick goes back for it.
 
     The worktree may be gone (a terminal cleanup, a fresh host) and a failed
     push leaves the commit on disk for the next round's push to carry rather
@@ -416,10 +421,12 @@ def _bounce_without_feedback(
 
     A report the issue still OWES changes every one of those answers, because
     the record is already carrying this route's bookkeeping for the write that
-    completes its publication. The push is still made -- this bounce is the one
-    tick that republishes a stranded commit, so a delivery left unbound here
-    would never become a transaction anything could finish -- and nothing is
-    spent, cleared or relabelled until the report is really there.
+    completes its publication. The push is still made unless the gate holds
+    it, as it holds every candidate while the pinned comment records
+    `developer_report_unreported_work` -- this bounce is the one tick that
+    republishes a stranded commit, so a delivery left unbound here would never
+    become a transaction anything could finish -- and nothing is spent,
+    cleared or relabelled until the report is really there.
 
     Only a report of THIS route's changes them, though, and one that settled
     somewhere else drops this exit back onto its own pushed road: what the
@@ -459,12 +466,13 @@ def _bounce_without_feedback(
         _late_gate_models._SPENDS_NOTHING if reporting else owed,
     )
     if stranded.held:
-        # The gate owns the issue from here -- parked, or handed to the
-        # adjudication -- and the relabel below belongs to a bounce that is
-        # not happening. The round it would have counted was spent inside the
-        # gate's own write, ahead of the label it moved. The write still is
-        # this caller's: a park posts its notice and leaves the flags in
-        # memory for its caller to persist.
+        # Every held answer ends the bounce here, and the relabel below
+        # belongs to a bounce that is not happening. Handed to the
+        # adjudication, the round it would have counted was spent inside the
+        # gate's own write, ahead of the label it moved; held over work no
+        # report describes, it spends none and `review_round` stays where it
+        # was. The write still is this caller's: a park posts its notice and
+        # leaves the flags in memory for its caller to persist.
         gh.write_pinned_state(issue, state)
         return
     if stranded.pushed:
