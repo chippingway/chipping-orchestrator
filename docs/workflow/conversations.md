@@ -551,15 +551,17 @@ division of labour between the developer and the orchestrator never changes.
   or edit a report on the pull request themselves, and the developer's part is then to read it and verify it.
 - **What identifies a report.** A report is recorded with a *receipt* naming its publication transaction
   (`issue-<n>-report-<revision>`), a *report revision* minted one past every report the issue has recorded, and the
-  *requirements revision* the developer run was handed. The *source commit* it describes joins them when the
-  delivery is bound to the publication carrying the code. The *content revision* — the SHA-256 of the report's exact
-  text — depends on the outcome: a `REPORT: READY` delivery and its pending transaction carry the text itself, its
-  digest is written into the published comment's header, and the settled `developer_report_current` records it
-  beside the exact location; a `REPORT: VERIFIED` outcome carries the location and the content revision it asserts
-  from the start. One developer result is one revision, so several reports can stand on one commit, while a retry
-  under the same receipt finds what an earlier attempt landed instead of posting again. The requirements revision is
-  the one the run was given and never the one current when publication finally lands, so a delayed report is not
-  stamped as answering an edit it never saw.
+  *requirements revision* the developer run was handed. The *source commit* it describes joins them when the delivery is
+  bound to the publication carrying the code — save for an uncaptured reviewer-requested fix, whose delivery records the
+  commit its run left (`source_sha`) as it is recorded, the one proof of that fix no capture holds, and the binding
+  refuses it on any other commit; a captured fix's is proved by the handoff naming its receipt. The *content revision* —
+  the SHA-256 of the report's exact text — depends on the outcome: a `REPORT: READY` delivery and its pending
+  transaction carry the text itself, its digest is written into the published comment's header, and the settled
+  `developer_report_current` records it beside the exact location; a `REPORT: VERIFIED` outcome carries the location and
+  the content revision it asserts from the start. One developer result is one revision, so several reports can stand on
+  one commit, while a retry under the same receipt finds what an earlier attempt landed instead of posting again. The
+  requirements revision is the one the run was given and never the one current when publication finally lands, so a
+  delayed report is not stamped as answering an edit it never saw.
 - **Where it lives.** A published report is a comment of its own on the pull request, rendered under a header naming
   that identity and ending on the orchestrator's comment marker; the pull-request description is never rewritten to
   carry one. Its comment id joins `orchestrator_comment_ids` — including a post whose response was lost, once the
@@ -572,12 +574,15 @@ division of labour between the developer and the orchestrator never changes.
   developer named, and settled with nothing posted; a location that changed, went missing, or could not be read is
   not the verified revision. Neither is read out of a run that did not complete, and neither is an `ACK:`, a question,
   or no-change prose, each of which keeps its own road.
-- **Evidence before anything goes out.** The report is recorded before the size gate and the push, and published
-  only over proof: a readable, clean worktree standing on the recorded commit; the pull request the record names,
-  open on the recorded branch of this repository and standing on that commit; a fetched branch with nothing
-  unpushed and a remote that has not moved; a code-publication receipt naming that commit and that pull request; and
-  requirements that still hash to the revision the run was handed. Nothing completes on an absence, and committed
-  work nobody published still passes the size gate whatever the latest run ended on.
+- **Evidence before anything goes out.** The report is recorded before the size gate and the push, and published only
+  over proof: a readable, clean worktree standing on the recorded commit; the pull request the record names, open on the
+  recorded branch of this repository and standing on that commit; a fetched branch with nothing unpushed and a remote
+  that has not moved; a code-publication receipt naming that commit and that pull request; and requirements that still
+  hash to the revision the run was handed. Nothing completes on an absence, and committed work nobody published still
+  passes the size gate whatever the latest run ended on — save a reviewer-requested fix held for its report. The
+  fix-report decision (`stages/implementing/late_fix_report.py`) holds work no report describes, or an obligation no
+  report answers, before anything is measured, so that fix is neither measured, routed, nor charged its round; a report
+  VERIFIED on this pull request is decided before the size gate measures and again as the push's last question.
 - **Recovery.** `developer_report_delivery` holds what the run wrote until a publication is bound to it,
   `developer_report_pending` holds that transaction until it lands, and one write then settles the report, its
   handoff receipt, the readers the run consumed, and the round its route owes. Each window an interruption can leave

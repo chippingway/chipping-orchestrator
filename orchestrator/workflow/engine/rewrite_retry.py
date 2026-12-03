@@ -59,6 +59,8 @@ before the issue is read and holds through the route.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from orchestrator.git.base_sync import (
     attempts as _attempts,
     checkpoints as _checkpoints,
@@ -74,6 +76,7 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
+from orchestrator.git.base_sync.state import _AWAITING_HUMAN, _PARK_REASON
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
@@ -88,6 +91,24 @@ from orchestrator.workflow.stages.implementing import (
     late_records as _late_records,
 )
 from orchestrator.workflow.state import WorkflowLabel
+
+# The fields staging a released retry touches: the reply read on the shared
+# watermark and the requirements baseline, and the park that reply answered.
+_RELEASE_FIELDS = (_rewrite_replies._FLOOR, _rewrite_replies._BASELINE, _AWAITING_HUMAN, _PARK_REASON)
+
+
+@dataclass(frozen=True)
+class _StagedRelease:
+    """The pin a released retry was staged over, and the fields as they stood before the staging."""
+
+    synced: str | None
+    fields: tuple[tuple[str, object], ...]
+
+    def unstages(self, state) -> None:
+        """Put the staged fields back, where no write has landed them since."""
+        if state.synced == self.synced:
+            for key, before in self.fields:
+                state.set(key, before)
 
 
 def retries(
@@ -172,12 +193,14 @@ def _publishes(
     A fixing replay whose report describes it is not reset as a failed push
     where the transport could not read HEAD before the push
     (`rewrite_fix_hold.holds_an_unread_push`): nothing was sent, and the
-    anchor, the report and the checkout are kept for the next poll.
+    anchor, the report and the checkout are kept for the next poll. One whose
+    report the fix decision refused (`needs_report`) is not a hold to land:
+    the anchor keeps the fixing stage from the developer who could report, so
+    it parks for the anchor's repair (`rewrite_fix_hold.parks_the_held_fix`),
+    one notice per anchor, with the staged reply put back where nothing has
+    landed it, so the reply stays pending.
     """
-    released = _rewrite_replies.released_by(context.state, context.unparking_consumed_max)
-    _rewrite_replies.records_the_retry(context.gh, context.issue, context.state, released)
-    if released is not None:
-        _attempts._retires_its_park(context.state)
+    release = _stages_the_release(context)
     push = _rewrite_publication.CandidatePush(candidate)
     published = _late_push._publishes(
         _late_records._gate(context.gh, context.spec, context.issue, context.state, context.worktree),
@@ -189,7 +212,7 @@ def _publishes(
     if published.refused:
         return _replay_transfer_parks._park_refused_permit_recovery(context, completed)
     if published.held:
-        return _keeps_the_hold(context, published)
+        return _keeps_the_hold(context, published, release)
     landing = push.landing
     if landing is None or not published.landed:
         held = _fix_hold.holds_an_unread_push(context, landing)
@@ -201,13 +224,33 @@ def _publishes(
     return _finish.finishes_the_recovery(context, landing)
 
 
-def _keeps_the_hold(context: _AutoRebaseRecoveryContext, published: _late_push._PushedCandidate) -> bool:
+def _stages_the_release(context: _AutoRebaseRecoveryContext) -> _StagedRelease:
+    """Stage the reply that released this retry read, with its park down; what the staging was over."""
+    state = context.state
+    before = tuple((key, state.get(key)) for key in _RELEASE_FIELDS)
+    release = _StagedRelease(state.synced, before)
+    released = _rewrite_replies.released_by(state, context.unparking_consumed_max)
+    _rewrite_replies.records_the_retry(context.gh, context.issue, state, released)
+    if released is not None:
+        _attempts._retires_its_park(state)
+    return release
+
+
+def _keeps_the_hold(
+    context: _AutoRebaseRecoveryContext, published: _late_push._PushedCandidate, release: _StagedRelease,
+) -> bool:
     """Land the gate's hold as the attempt's checkpoint, and offer the attempt to an adjudication it left.
 
     A hold that decided nothing (`undecided`) is not landed at all: its write
     would spend the reply staged for the decision, and the park it would
-    leave standing would have nothing left to release it.
+    leave standing would have nothing left to release it. A hold for the
+    fix's report (`needs_report`) parks for the anchor's repair instead, with
+    the `release` staged for the decision put back where nothing landed it.
     """
+    if published.needs_report:
+        release.unstages(context.state)
+        _fix_hold.parks_the_held_fix(context)
+        return True
     landed = not published.undecided and _checkpoints._lands_the_checkpoint(
         context.gh, context.issue, context.state, "recording the gate's hold",
     )

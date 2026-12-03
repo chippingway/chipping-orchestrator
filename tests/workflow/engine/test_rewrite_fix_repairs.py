@@ -5,7 +5,8 @@
 The notice is adopted on a later poll only by the hidden receipt it carries,
 never by its words, and the reply it asks for -- once the operator has
 cleared the anchor's fields -- is the fixing stage's, which resumes the
-developer on it.
+developer on it. A retry whose verified report the fix decision refuses
+parks for the same repair, with the reply that released it left unread.
 """
 from __future__ import annotations
 
@@ -18,8 +19,15 @@ from orchestrator import config
 from orchestrator.workflow.engine import issue_processing
 from tests.git.base_sync import refresh_test_support as base
 from tests.workflow import drift_reports
-from tests.workflow.engine import rewrite_gate_holds_support as replies, rewrite_retry_test_support as retry
+from tests.workflow.engine import (
+    held_fix_replay_support as held,
+    rewrite_gate_holds_support as replies,
+    rewrite_retry_test_support as retry,
+)
 from tests.workflow.fixtures import LABEL_FIXING, _agent, _PatchedWorkflowMixin
+
+# The park the notice is posted under, which a reply to it releases.
+PARK_REPAIR = "auto_base_rebase_failed"
 
 # The fix the notice parks, owing its report beside the anchor.
 DEV_SESSION = "dev-session"
@@ -43,6 +51,27 @@ class RepairNoticeTest(retry.RetryCase):
         self._ticks()
         self.assertEqual(len(self.gh.posted_comments), 1)
         self.assertGreater(quote, retry.watermark(self.gh) or 0)
+
+    def test_a_refused_report_parks_for_repair(self) -> None:
+        # A reply releases the parked retry, and the report VERIFIED on PR #42
+        # was edited since. The decision refuses it ahead of the gate, so the
+        # retry is no hold to land: it parks for the anchor's repair, the
+        # attempt and the pull request kept, one notice over two polls, and
+        # the reply left unread for the operator's answer.
+        held.fix_report_on(self, retry.REPLAY)
+        held.verified_on_the_pr(self, park_reason=retry.PARK_PUSH_FAILED)
+        verified = self.gh.get_pr(base.PR_NUMBER).issue_comments[-1]
+        verified.body = f"{verified.body}\n\nEdited after verification."
+        attempt = retry.attempt(self.gh)
+        reply = replies.replies(self, "please retry")
+        with patch.object(config, "ALLOWED_ISSUE_AUTHORS", (base.HUMAN_LOGIN,)):
+            self._ticks()
+            self._ticks()
+        self.assertEqual(retry.attempt(self.gh), attempt)
+        self.assertEqual(retry.head(self.gh), retry.ANCHOR)
+        self.assertEqual(retry.parked(self.gh), (True, PARK_REPAIR))
+        self.assertEqual(len(self.gh.posted_comments), 1)
+        self.assertGreater(reply, retry.watermark(self.gh) or 0)
 
     def test_a_cleared_anchor_hands_the_reply_on(self) -> None:
         # The operator clears the anchor's fields as the notice asks, and

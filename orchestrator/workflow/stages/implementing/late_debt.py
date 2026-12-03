@@ -24,6 +24,7 @@ from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow import transitions as _transitions
+from orchestrator.workflow.engine import report_delivery as _report_delivery
 from orchestrator.workflow.late_split import (
     payloads as _payloads,
     state as _late_state,
@@ -96,6 +97,17 @@ _UNPUBLISHED_DEBT_PARK = (
     "which means something landed on that pull request while the publication "
     "was outstanding. Reconcile the branch with what landed and `{candidate}` "
     "is published from there, without re-running any agent."
+)
+
+
+# The park a fix held for its report takes where the label has left the
+# fixing stage, the one stage that can resume its developer for the report.
+_FIX_REPORT_HOLD_PARK = (
+    "{mentions} the approved fix `{candidate}` for PR #{pr} is held for its "
+    "developer report, and this issue is on `{label}`, where no developer can "
+    "write one. Put `{fixing}` back and reply here: the developer is resumed "
+    "for the report, and the fix is published behind it without being "
+    "measured again."
 )
 
 
@@ -274,15 +286,20 @@ def _publishes_the_debt(
     moment the commit reaches the pull request, and a park nobody clears is an
     issue waiting on a human for a failure that has already healed.
 
-    On `workflow:fixing` the commit is a reviewer-requested fix, so the push
-    asks the fix-report decision every fix publication does
-    (`check_fix_report`): an approval does not license a fix whose report was
-    withdrawn or refused since. A fix held for its report is the fixing
-    stage's to answer -- its report park, the reply that resumes its developer
-    for a fresh report, the bounce that announces the wait -- so that hold
-    hands the tick to the stage with the approval left standing for the push
-    behind the report, rather than stopping it ahead of the only road that can
-    supply one.
+    On `workflow:fixing` the commit is a reviewer-requested fix, and so it is
+    under any label where the pin records the fix's own report obligation
+    (`late_approval_reading.records_a_fix_obligation`), since a relabel takes
+    none of it off. Either way the push asks the fix-report decision every fix
+    publication does (`check_fix_report`): an approval does not license a fix
+    whose report was withdrawn or refused since. A fix held for its report is
+    the fixing stage's to answer -- its report park, the reply that resumes
+    its developer for a fresh report, the bounce that announces the wait -- so
+    on `workflow:fixing` that hold hands the tick to the stage with the
+    approval left standing for the push behind the report, rather than
+    stopping it ahead of the only road that can supply one. Off it, no stage
+    can, and the one running would work from a publication the fix never
+    reached: the tick stops under the report park, announced once, asking for
+    `workflow:fixing` back.
     """
     if not _transitions.publishes_onto_a_pull_request(label):
         return _moved_stage_debt(gate, label)
@@ -322,11 +339,16 @@ def _publishes_the_debt(
             # not.
             spends=_owed_by_the_route(gate.state),
         ),
-        check_fix_report=label == WorkflowLabel.FIXING,
+        check_fix_report=label == WorkflowLabel.FIXING or _late_approval_reading.records_a_fix_obligation(gate.state),
     )
-    if published.landed or published.needs_report:
+    if published.landed or (published.needs_report and label == WorkflowLabel.FIXING):
         return False
-    if published.held or _unpublished_debt(gate):
+    if published.needs_report:
+        _report_delivery.parks_an_undeliverable_report(gate.gh, gate.issue, gate.state, _FIX_REPORT_HOLD_PARK.format(
+            mentions=config.HITL_MENTIONS, candidate=approved, pr=gate.state.get(_state._PR_NUMBER),
+            label=label, fixing=WorkflowLabel.FIXING,
+        ))
+    elif published.held or _unpublished_debt(gate):
         gate.gh.write_pinned_state(gate.issue, gate.state)
     return True
 

@@ -713,41 +713,48 @@ a record names, so a checkout moved off it -- or a recorded candidate naming ano
 pushed, nor opened as a pull request.
 A reviewer-requested fix is pushed only on one report decision (`late_fix_report`), asked by the live fix, by the
 no-feedback bounce's push of a stranded fix, by the base refresh's retry of a fixing replay, and by the recovery of a
-size-gate approval on `workflow:fixing`, which hands any report hold to the fixing stage with the approval standing:
-work no report describes, or a report obligation -- the report debt, or one a size measurement or approval records --
-that no report answers, keeps the commit in the worktree, and the commit the outstanding report is about holds the
-checkout beside the caller's candidate; where the bounce is held for a report it parks under `report_undeliverable`
-naming the commit. An uncaptured fix report records its post-run commit (`source_sha`); a captured one is proved by the
-handoff naming its receipt, a bound transaction by its subject, and a settled one by its handoff, so a fix report none
-of them identifies binds to no publication, work already on the pull request included. A report-only fix is recorded
-only where the head proved published is the commit observed when its developer finished. Every gated push onto an open
-pull request decides a report VERIFIED on this pull request as its settlement will -- the location against the digest
-verified, its author under the trust rule, and a description that still closes the issue and names the session -- before
-the size gate measures, so an oversized fix whose report cannot settle is neither routed nor charged its round, and
-again as the push's last question. A report that read accepted stands only while the pin is the one it was decided on:
-one that moved during the read withholds the tick's state, so no size-gate record is written back over a withdrawal, and
-holds the push. A refusal is decided only behind the pin, the pull request's open state and close latch, and the clean
-issue checkout read again after the location, and over a checkout proved the issue's own (`naming.BranchRefused`
-otherwise), so an operator's withdrawal or a switched tree during that read is never parked over; for a fix and for any
-push whose report it re-read, the same are read behind an accepted report, ahead of the checkout proof, and the close
-latch is asked again after it. The recorded report decides it, not the label, so a fix relabelled to
-`workflow:validating` is held the same way. A report verified on another pull request, gone, edited, written by a
-refused author, or on a description missing either line refuses the push with the pull request's head and the review
-round unchanged, and the live fix parks under `report_undeliverable` naming the commit; a re-read that does not return,
-or a publication that moved under it, holds the push for the next poll, and where that happens before anything is
-measured the hold writes nothing, so the reply that released a rebase retry stays pending. The retry stages that reply's
-consumption and its park's release together, so a hold behind the size gate's write leaves the attempt released, and the
-next poll retries it with no further reply. The remote-head and lease checks stay at publication. The base refresh
-starts no rebase of a fix that owes its report and retries an interrupted one only where the report describes the replay
-in the checkout; otherwise it keeps the attempt and posts one repair notice per anchor, recovered after a pin write that
-did not land only by the hidden receipt it carries under the orchestrator's account, never by its words, with the reply
-left pending -- as does a recovery whose HEAD, read behind its fetch, moved off that replay on `workflow:fixing`. Once
-the operator clears the anchor's fields, the reply is the fixing stage's, which resumes the developer for the report. A
-HEAD that does not read, ahead of the recovery, behind its fetch, or as the retry's transport reads it before the push,
-and a lag against base that does not resolve keep a matching replay report, its anchor and the checkout for the next
-poll, with nothing reset, parked, or announced; the lag holds by the stage the attempt recorded, so a relabel since does
-not release the replay. Only the debt record the size gate writes ahead of every push may have landed, with any reply it
-consumed and the park that reply released, and the next poll's push pays it.
+size-gate approval -- on `workflow:fixing`, and under any label while the pin records the fix's own obligation
+(`late_approval_reading.records_a_fix_obligation`), which a relabel does not take off -- whose report hold on
+`workflow:fixing` is handed to the fixing stage with the approval standing, and off it stops the tick under
+`report_undeliverable`, announced once, asking for `workflow:fixing` back, so no other stage runs over a head the fix
+never reached: work no report describes, or a report obligation -- the report debt, or one a size measurement or
+approval records -- that no report answers, keeps the commit in the worktree, and the commit the outstanding report is
+about holds the checkout beside the caller's candidate; where the bounce is held for a report it parks under
+`report_undeliverable` naming the commit. The optional report requirement an approval carries
+(`late_approved_fix_report`) belongs to its approval group and is retired with it. An uncaptured fix report records its
+post-run commit (`source_sha`); a captured one is proved by the handoff naming its receipt, a bound transaction by its
+subject, and a settled one by its handoff, so a fix report none of them identifies binds to no publication, work already
+on the pull request included. A report-only fix is recorded only where the head proved published is the commit observed
+when its developer finished. Every gated push onto an open pull request decides a report VERIFIED on this pull request
+as its settlement will -- the location against the digest verified, its author under the trust rule, and a description
+that still closes the issue and names the session -- before the size gate measures, so an oversized fix whose report
+cannot settle is neither routed nor charged its round, and again as the push's last question. A report that read
+accepted stands only while the pin is the one it was decided on: one that moved during the read withholds the tick's
+state, so no size-gate record is written back over a withdrawal, and holds the push. A refusal is decided only behind
+the pin, the pull request's open state and close latch, and the clean issue checkout read again after the location, and
+over a checkout proved the issue's own (`naming.BranchRefused` otherwise), with the close latch asked again behind that
+proof, so an operator's withdrawal or a switched tree during that read is never parked over; for a fix and for any push
+whose report it re-read, the same are read behind an accepted report, ahead of the checkout proof, and the close latch
+is asked again after it. The recorded report decides it, not the label, so a fix relabelled to `workflow:validating` is
+held the same way. A report verified on another pull request, gone, edited, written by a refused author, or on a
+description missing either line refuses the push with the pull request's head and the review round unchanged, and the
+live fix parks under `report_undeliverable` naming the commit; a re-read that does not return, or a publication that
+moved under it, holds the push for the next poll, and where that happens before anything is measured the hold writes
+nothing, so the reply that released a rebase retry stays pending. The retry stages that reply's consumption and its
+park's release together, so a hold behind the size gate's write leaves the attempt released, and the next poll retries
+it with no further reply. A retry whose report the decision refuses is no hold to land: it parks for the anchor's repair
+notice, with the reply and park release put back where nothing landed them, so the reply stays pending. The remote-head
+and lease checks stay at publication. The base refresh starts no rebase of a fix that owes its report and retries an
+interrupted one only where the report describes the replay in the checkout; otherwise it keeps the attempt and posts one
+repair notice per anchor, recovered after a pin write that did not land only by the hidden receipt it carries under the
+orchestrator's account, never by its words, with the reply left pending -- as does a recovery whose HEAD, read behind
+its fetch, moved off that replay on `workflow:fixing`. Once the operator clears the anchor's fields, the reply is the
+fixing stage's, which resumes the developer for the report. A HEAD that does not read, ahead of the recovery, behind its
+fetch, or as the retry's transport reads it before the push, and a lag against base that does not resolve keep a
+matching replay report, its anchor and the checkout for the next poll, with nothing reset, parked, or announced; the lag
+holds by the stage the attempt recorded, so a relabel since does not release the replay. Only the debt record the size
+gate writes ahead of every push may have landed, with any reply it consumed and the park that reply released, and the
+next poll's push pays it.
 Credential filtering does not enforce push authority; see [C-11].
 
 **Specs:** [pushes](architecture.md#push-path-gitbranch_transport_push_branch),

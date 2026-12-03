@@ -74,11 +74,13 @@ AUTHORIZED_BASES = frozenset((
 
 
 # Everything one standing debt goes down as, taken as one group: the commit a
-# push is owed for, the head that push is pinned to, and the grounds the debt
-# rests on. Spelled once so the reader that refuses a half-written group and
-# the write that ends one cannot come to disagree about what the group is.
+# push is owed for, the head that push is pinned to, the grounds the debt
+# rests on, and whether the approved fix carries its report requirement. Spelled
+# once so the reader that refuses a half-written group and the write that ends
+# one cannot come to disagree about what the group is.
 _APPROVAL_KEYS = (
     _state._APPROVED_SHA, _state._APPROVED_LEASE, _state._APPROVED_BASIS,
+    _state._APPROVED_FIX_REPORT,
 )
 
 
@@ -86,14 +88,24 @@ def report_required(state: _pinned_state.PinnedState) -> bool:
     """Whether this issue's fix must carry a developer report to its publication.
 
     The report debt the pinned comment records answers it, and so does the
+    fix's own obligation (`records_a_fix_obligation`).
+    """
+    return records_a_fix_obligation(state) or report_delivery.owes_a_report(state)
+
+
+def records_a_fix_obligation(state: _pinned_state.PinnedState) -> bool:
+    """Whether the pin records a report obligation of the fix itself, whatever the label.
+
+    Work no report describes (`developer_report_unreported_work`), the
     obligation a size measurement froze for a fixing candidate
-    (`late_fix_report_required`) or an approval carried past it
-    (`late_approved_fix_report`), so an obligation a maintainer's withdrawal
-    or a relabel has taken off the report records still holds the fix.
+    (`late_fix_report_required`), or one an approval carried past it
+    (`late_approved_fix_report`): a maintainer's withdrawal or a relabel
+    takes none of them off, so each still holds the fix wherever it is
+    published from.
     """
     return bool(
         state.get(_late_keys.FIX_REPORT_REQUIRED) is True or state.get(_state._APPROVED_FIX_REPORT)
-        or state.get(report_delivery.UNREPORTED_WORK) or report_delivery.owes_a_report(state)
+        or state.get(report_delivery.UNREPORTED_WORK),
     )
 
 
@@ -169,8 +181,8 @@ def _unreadable_approval(state: _pinned_state.PinnedState) -> bool:
     the record cannot show.
 
     False for the ordinary comment, which carries a group of nulls: the write
-    that ends a debt blanks these fields rather than removing them, so all
-    three absent is the record nobody wrote -- no transaction at all, rather
+    that ends a debt blanks these fields rather than removing them, so all of
+    them absent is the record nobody wrote -- no transaction at all, rather
     than one claimed and incomplete.
     """
     if all(state.get(key) is None for key in _APPROVAL_KEYS):

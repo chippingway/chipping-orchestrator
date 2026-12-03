@@ -11,9 +11,9 @@ from unittest.mock import Mock, patch
 from orchestrator import config
 from orchestrator.git import push_questions
 from orchestrator.git.verification import status
-from orchestrator.git.worktrees import evidence, models as worktree_models, naming
+from orchestrator.git.worktrees import creation, evidence, models as worktree_models, naming
 from orchestrator.workflow.engine import report_delivery, report_delivery_state
-from tests.workflow import drift_reports, fix_reports, git_owners, interleaving
+from tests.workflow import drift_reports, fix_reports, git_owners, interleaving, observation_support
 from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING
 
 ISSUE = 1_794
@@ -134,10 +134,11 @@ class VerifiedReportReadTest(unittest.TestCase, fix_reports._FixReportMixin):
 
 
 
-class ReportDecisionTest(unittest.TestCase, fix_reports._FixReportMixin):
+class ReportDecisionTest(observation_support.ObservedCloseCase, unittest.TestCase, fix_reports._FixReportMixin):
     """The read ahead of the size gate, and the checkout a refusal is decided over."""
 
     def setUp(self) -> None:
+        self._fresh_process()
         self.seeded(ISSUE, PR, LABEL_VALIDATING)
         self.requested_fix("Which cases should the report explain?")
         fix_reports.replied(self)
@@ -175,6 +176,23 @@ class ReportDecisionTest(unittest.TestCase, fix_reports._FixReportMixin):
             self.parked_resume(self._verified(), **drift_reports.STRANDED, push_branch=self._switched_during_the_read)
         self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
         self.assertNotEqual(self.pinned().get("park_reason"), report_delivery.UNDELIVERABLE_REPORT)
+
+    def test_a_close_during_the_refusal_proof_holds(self) -> None:
+        # The last read finds the report edited, and a poll latches the issue
+        # closed while the refusal proves the checkout. The close is asked
+        # behind that proof, as it is behind an accepted report: the push
+        # holds, and no report park is taken on an issue being closed.
+        self.parked_resume(self._verified(), **drift_reports.STRANDED, push_branch=self._closed_during_the_proof)
+        self.assertEqual(self.pull_request.head.sha, fix_reports.PUBLISHED_HEAD)
+        self.assertNotEqual(self.pinned().get("park_reason"), report_delivery.UNDELIVERABLE_REPORT)
+
+    def _closed_during_the_proof(self, spec, *_args, **_kwargs) -> None:
+        """The push's final question, with the report edited and a close latched during the refusal's proof."""
+        latch = partial(self._latch_close, spec.slug, self.issue.number)
+        closes = interleaving._RacesPastTheStep(creation._proven_checkout, latch)
+        with patch.object(creation, "_proven_checkout", side_effect=closes):
+            _edits_then(self.report, push_questions._asks)
+        self.fail("The push went out over a report edited since it was verified")
 
     def _switched_during_the_read(self, *_args, **_kwargs) -> None:
         """The push's final question, with the report edited and the checkout switched as it is re-read."""

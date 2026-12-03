@@ -13,7 +13,9 @@ first did not. A checkout whose lag against base did not read is asked
 `holds_an_uncompared_replay` instead, since the road behind it aborts with
 no comparison at all. The retry (`rewrite_retry`) asks `holds_an_unread_push`
 of a publication its transport refused, since that transport reads HEAD a
-third time, just before the push.
+third time, just before the push, and parks a replay whose report the fix
+decision refused through `parks_the_held_fix`, the same repair the
+coordinator parks a mismatched anchor for.
 """
 from __future__ import annotations
 
@@ -58,7 +60,7 @@ def held_for_fix_report(context: _AutoRebaseContext) -> bool:
         if head == replay:
             return False
     if head != "":
-        _park_for_held_fix(recovery)
+        parks_the_held_fix(recovery)
     return True
 
 
@@ -112,7 +114,7 @@ def holds_the_fetched_replay(context: _AutoRebaseRecoveryContext, observed: _Aut
         "and the fix report describes that replay", context.issue.number, replay, observed.local_head,
     )
     if observed.local_head:
-        _park_for_held_fix(context)
+        parks_the_held_fix(context)
     return True
 
 
@@ -157,8 +159,14 @@ def _describes_the_replay(context: _AutoRebaseContext | _AutoRebaseRecoveryConte
     return late_fix_report.describes_candidate(state, context.spec.slug, state.get("branch"), replay)
 
 
-def _park_for_held_fix(context: _AutoRebaseRecoveryContext) -> None:
+def parks_the_held_fix(context: _AutoRebaseRecoveryContext) -> None:
     """Keep the operator's reply pending while this anchor still owns the checkout.
+
+    Asked by the coordinator for an anchor its report does not match, by the
+    recovery for a replay moved behind its fetch, and by the retry for a
+    replay whose report the fix decision refused -- edited, withdrawn, or no
+    longer verifiable -- with the reply that released it unstaged where
+    nothing landed (`rewrite_retry`).
 
     Parked only once the verification a finish of the attempt captured is
     proved or abandoned (`rewrite_landing_moved.abandons_unproved`), and not

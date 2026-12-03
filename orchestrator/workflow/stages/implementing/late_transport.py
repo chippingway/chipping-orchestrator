@@ -127,6 +127,9 @@ def report_refusal(
     silently, and behind the checkout's proof (`creation._proven_checkout`,
     `naming.BranchRefused` where the tree is no longer the issue's), so the
     park it earns is never taken over a withdrawn report or a foreign tree.
+    The close latch is asked once more behind that proof, as it is behind an
+    accepted report, so an issue a poll read closed during the proof is HELD
+    rather than parked.
 
     `late_push` asks this before the size gate measures, so an oversized fix
     whose report cannot settle is neither routed nor charged its round, and
@@ -145,7 +148,7 @@ def report_refusal(
     if stands is None:
         return PushOutcome.HELD
     _creation._proven_checkout(gate.spec, gate.issue.number, gate.worktree, rebasing=rebasing)
-    return PushOutcome.MISSING_REPORT
+    return PushOutcome.HELD if gate.close_was_observed else PushOutcome.MISSING_REPORT
 
 
 def _prove_push(gate: _late_gate_models._Gate, branch: str, revision: str, *, rebasing: bool) -> None:
