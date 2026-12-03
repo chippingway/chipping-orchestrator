@@ -529,11 +529,12 @@ What the number earns:
   between the write and the label leaves a live generation under `workflow:implementing`, which the dispatcher's
   relabel guard puts back.
 
-The same three answers stand one seam later, where a pull request already carries the work. Every push onto one is
-measured first — the reviewer's requested changes, a human's reply, a body edit, a stranded commit a bounce
+The same three answers stand one seam later, where a pull request already carries the work. Where a candidate the
+shared publication seam (`implementing/late_push._publishes`) would push onto one has to be measured — the reviewer's
+requested changes, a human's reply, a body edit, a stranded commit a bounce
 republishes, a deferred push or a timeout's commit a recovery finishes, all three conflict publications, the base
 sync's own auto-rebase and crash recovery, and the final docs pass —
-and measured for what the pull request would **come to** rather than for what that push adds: the pair is the frozen
+it is measured for what the pull request would **come to** rather than for what that push adds: the pair is the frozen
 remote base and the candidate, so what a reviewer would open and read is the number the ceiling is applied to, and no
 branch can be grown past it one small fix at a time. What such a call has to freeze first, and could re-derive from
 nothing afterwards, is which publication it was entered on: the stage the gate is taking the issue out of, the pull

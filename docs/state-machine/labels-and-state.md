@@ -162,8 +162,9 @@ Fourteen of those edges belong to the late size gate and are declared ahead of t
 `workflow:implementing → workflow:decomposing` is the route a clean committed candidate measured past the threshold
 takes instead of publishing — adjudication runs under the existing decomposing label rather than a state of its own.
 `workflow:validating`, `workflow:documenting`, `in_review`, `workflow:fixing`, and `workflow:resolving_conflict` each
-own the same edge, and they own it because the gate stands in front of every push onto a pull request the remote
-already carries: a commit joining a branch a pull request is open on is measured for what that pull request would COME
+own the same edge, and they own it because the gate stands in front of every push the shared publication seam
+(`implementing/late_push._publishes`) makes onto a pull request the remote already carries: where a candidate joining
+a branch a pull request is open on is measured, it is measured for what that pull request would COME
 TO, and one past the ceiling is held off it and adjudicated from whichever of the five states that push was reached
 under. A candidate an exemption nothing authorized names takes none of those edges at any of the six: the change has
 been ruled one change already, so it is held where it stands under `late_unauthorized_exemption` and waits for the
@@ -568,8 +569,8 @@ spends its marker and before the move that resets the tree, an interrupted squas
 or recommits anything, a settled squash handoff before it settles, drops, or spends its record on the move to
 `workflow:documenting`, a recovered plan publication before it reads or pushes the artifact, a documenting drift
 unwind before its notice, a late adjudication at its admission gate, the base refresh before any route, the initial
-publication before its intent, and the publication
-seam every push onto a pull request goes through (`implementing/late_push._publishes`) before it measures anything.
+publication before its intent, and the shared publication
+seam (`implementing/late_push._publishes`) before it measures anything.
 Where no tree stands, the issue's path itself has to resolve to its layout location before anything is created there,
 so a symlinked per-repository directory cannot send a new checkout into the flat layout.
 Only that checkout's unpushed commits are reused as an interrupted run's work, and only that checkout is force-removed
@@ -1896,21 +1897,24 @@ The keys that matter for the state machine fall into a few groups:
   rides that write, and skipping it would leave the caller told the tick ended over a comment that never changed.
 
   `developer_report_unreported_work` is the narrower fact beside it: a run committed work and no record of
-  this issue's describes it. Every road that holds such work writes it — one whose report this build cannot record,
+  this issue's describes it. The roads that currently record it are these — one whose report this build cannot record,
   one that handed over no usable report at all, one whose run never finished, a commit an earlier run stranded that
-  the reply in hand does not describe, the timeout retry that publishes a commit the run it is finishing was
-  killed before reporting, and the rewritten-head report refresh whose run committed when it was asked for a report
+  the reply in hand does not describe, the timeout retry over a commit the run it is finishing was killed before
+  reporting, and the rewritten-head report refresh whose run committed when it was asked for a report
   alone — and only a report recorded afterwards retires it, since only a
   report written over the branch as it stands describes those commits. The debt alone cannot say this, because a
   record an EARLIER run left is still a record: a reply that publishes the newer commits under it would settle a
   report of work it was written before, and the reviewer would read it as the account of the whole branch. So while
   this flag stands, a reply that brings no report publishes nothing and the review is held for the one the work is
-  missing — and it answers that on its own, ahead of the debt it is normally written beside, so the answer cannot
-  turn on which key an owner cleared first. A settlement retires nothing at all while it stands, for the same
-  reason: an earlier transaction can settle long after those commits were made, and taking the debt, the park
-  asking for their report, and the budget their publication is owed off with it would hand the next reply exactly
-  the publication this flag exists to stop. Additive: an issue without it has no undescribed commits on that
-  account.
+  missing — and it answers that on its own, ahead of the debt it is normally written beside, so the answer cannot turn
+  on which key an owner cleared first. The shared seam its callers push onto an open pull request through
+  (`implementing/late_push._publishes`) reads it too, off the state its caller handed in and no label, and holds every
+  caller before anything is measured, pushed, or charged; the authorized size settlement, the implementing stage's own
+  publication, and the discussion stage's plan publication push outside that seam and are not held by it. A settlement
+  retires nothing at all while it stands, for the same reason: an earlier transaction can settle long after those
+  commits were made, and taking the debt, the park asking for their report, and the budget their publication is owed off
+  with it would hand the next reply exactly the publication this flag exists to stop. Additive: an issue without it has
+  no undescribed commits on that account.
 
   `developer_report_owed_round_reset` is the fresh review budget an `in_review` requirements edit earned, written
   beside the debt where the publication that edit produced is still owed as the hand-back moves the label. That stage
@@ -5113,10 +5117,12 @@ rather than preserving.
   to, and which stage to hand the issue back to, entirely from this group — so a partial one there would settle a
   post-publication candidate as though nothing had published it, route it to `workflow:implementing`, and retire the
   evidence behind it.
-  What writes them is the gate standing in front of every push onto a pull request the remote already carries — the
+  What writes them is the gate standing in front of every push the shared publication seam
+  (`implementing/late_push._publishes`) makes onto a pull request the remote already carries — among them the
   shared dev-fix publication and the no-feedback bounce behind it, both validating recoveries, the three conflict
-  publications, the base sync's auto-rebase and its crash recovery, and the final docs pass; the implementing seam,
-  which opens the pull request rather than pushing onto one, writes none of them. They are additive inside an additive
+  publications, the base sync's auto-rebase and its crash recovery, and the final docs pass; the implementing seam
+  writes none of them, whether it opens the pull request or pushes onto the one an issue relabelled to
+  `workflow:implementing` already has. They are additive inside an additive
   group, and their absence is the answer rather than a gap: a generation carrying none of them was entered *before*
   the work was published, which is what every record written without this group describes — so a live pinned comment
   answers the question with no migration having reached it, and the write leaves the group off rather than spelling

@@ -30,7 +30,7 @@ from orchestrator.github import developer_reports as _developer_reports
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import report_delivery as _report_delivery
 from tests.workflow import drift_reports as world
-from tests.workflow.fixtures import LABEL_VALIDATING, TEST_REPO_SLUG, _agent, _named_description
+from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING, TEST_REPO_SLUG, _agent, _named_description
 
 ISSUE = 1_793
 
@@ -535,7 +535,29 @@ class DriftReportRecoveryTest(unittest.TestCase, world._DriftReportMixin):
     reads the head exactly where that resume put it, and "this run committed
     nothing" -- a fact about the run alone -- is true while the branch still
     carries work the pull request has not got.
+
+    A commit the timed-out run DID make is work no report describes, and the
+    retry records that debt and publishes nothing, whichever stage's poll runs
+    it: the hold is read off the pinned comment rather than the label.
     """
+
+    def test_a_relabel_publishes_no_unreported_work(self) -> None:
+        # The killed resume left its own commit, and the first poll records
+        # the debt for it beside the timeout's park. A human then moves the
+        # issue between `validating` and `fixing`, in either direction, while
+        # that debt stands: each poll retries the same park on the stage it
+        # lands on and holds the same way, with the label left where the
+        # human put it.
+        for moves in (
+            (LABEL_VALIDATING, LABEL_FIXING),
+            (LABEL_FIXING, LABEL_VALIDATING),
+        ):
+            with self.subTest(onto=moves[-1]):
+                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.drift(_agent(session_id=world.DEV_SESSION, timed_out=True))
+                for label in moves:
+                    self.github.apply_foreign_label(self.issue, label)
+                    self._assert_held_on(label, self.drift(REVIEW_REPLY, stage=label, **world.STRANDED))
 
     def test_a_clear_reads_the_branch_it_leaves(self) -> None:
         # The first resume commits and the shutdown sweep kills it, so
@@ -592,3 +614,19 @@ class DriftReportRecoveryTest(unittest.TestCase, world._DriftReportMixin):
                 self.assertEqual(
                     self.pull_request.head.sha, world.PUBLISHED_HEAD,
                 )
+
+    def _assert_held_on(self, label: str, polled) -> None:
+        """Nothing measured, pushed, or run; no round spent, no label moved, the debt and park standing."""
+        for seam in (RUN_AGENT, PUSH_BRANCH, *world.GATE_READINGS):
+            polled[seam].assert_not_called()
+        self.assertEqual(
+            (
+                self.github.workflow_label(self.issue),
+                self.pull_request.head.sha,
+                self.pinned()[REVIEW_ROUND],
+                self.pinned()[_report_delivery.UNREPORTED_WORK],
+                self.pinned()[_report_delivery.OWED_REPORT],
+                self.pinned()[PARK_REASON],
+            ),
+            (label, world.PUBLISHED_HEAD, 0, True, True, AGENT_TIMEOUT),
+        )

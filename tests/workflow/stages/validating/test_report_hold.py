@@ -25,7 +25,10 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator import config
+from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import report_delivery as _report_delivery
+from orchestrator.workflow.late_split import state as _late_state
+from orchestrator.workflow.stages.implementing import late_approval_reading as _late_approval_reading
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow import drift_reports as world
 from tests.workflow.engine import report_commit_test_support as commit_support
@@ -73,6 +76,19 @@ LOOSE_WORK = ("scratch.txt",)
 # landed as, and take back out of it when they put the report back.
 REWRITTEN = "a human's own words"
 
+PUSH_BRANCH = "_push_branch"
+
+REVIEW_ROUND = "review_round"
+
+AGENT_TIMEOUT = "agent_timeout"
+
+# More than one, so a retry that recorded the debt on the poll before is seen
+# holding over it rather than only recording it.
+QUIET_POLLS = 2
+
+# Who is waiting on the issue and for what, and how far its thread was read.
+PARK_FIELDS = (AWAITING_HUMAN, PARK_REASON, WATERMARK)
+
 
 class _HeldReview(world._DriftReportMixin):
     """What every case here asks of a tick the hold did or did not stop."""
@@ -94,6 +110,29 @@ class _HeldReview(world._DriftReportMixin):
         self.drift(world.reported(world.LATER_REPORT_TEXT), committed=False)
         self.assertEqual(len(self.published_reports(world.LATER_REPORT_TEXT)), 1)
         self.assert_reviewed(self.drift(REVIEW_REPLY, committed=False))
+
+    def assert_held_for_the_report(self, polled) -> None:
+        """Nothing measured, pushed, or run; the debt recorded, and the timeout's park standing."""
+        for seam in (RUN_AGENT, PUSH_BRANCH, *world.GATE_READINGS):
+            polled[seam].assert_not_called()
+        self.assertEqual(
+            (
+                self.pull_request.head.sha,
+                self.pinned()[REVIEW_ROUND],
+                self.pinned()[_report_delivery.UNREPORTED_WORK],
+                self.pinned()[_report_delivery.OWED_REPORT],
+                self.pinned()[AWAITING_HUMAN],
+                self.pinned()[PARK_REASON],
+            ),
+            (world.PUBLISHED_HEAD, 0, True, True, True, AGENT_TIMEOUT),
+        )
+
+    def answered_with_a_report(self, **run_options) -> tuple:
+        """A human's reply, the report its resume writes, and its settlement; the park fields left."""
+        world.human_reply(self)
+        self.drift(world.reported(), **run_options)
+        self.reconcile()
+        return tuple(self.pinned().get(field) for field in PARK_FIELDS)
 
 
 class ReportHoldTest(unittest.TestCase, _HeldReview):
@@ -133,22 +172,45 @@ class ReportHoldTest(unittest.TestCase, _HeldReview):
 
     def test_a_recovered_timeout_owes_its_report(self) -> None:
         # The resume was killed by its own timeout with a commit already
-        # made, so nothing described it. The silent retry finishes that
-        # publication -- it cannot ask a session that is gone, and the park
-        # it clears exists to clear without a human -- and records the debt
-        # for it in the same write. So no reviewer runs over the head it
-        # leaves: the hold parks for the report, and the reply that brings
-        # one settles it before the reviewer is spawned.
+        # made, so nothing describes it. However many polls the silent retry
+        # runs, it records that debt and publishes nothing -- nothing
+        # measured or pushed, no round spent, no reviewer -- and the park
+        # stands for the human the timeout already asked. Their reply resumes
+        # the developer, and the report that run writes publishes the commit,
+        # retires the debt, and spends one round, leaving the park exactly as
+        # the same reply leaves it over a timeout that committed nothing.
         self.seeded(ISSUE, PR, LABEL_VALIDATING)
         self.drift(_agent(session_id=world.DEV_SESSION, timed_out=True))
-        self.drift(REVIEW_REPLY, **world.STRANDED)
-        self.assertEqual(self.pull_request.head.sha, world.FIXED_HEAD)
 
-        held = self.drift(REVIEW_REPLY, head_shas=(world.FIXED_HEAD,))
+        for _ in range(QUIET_POLLS):
+            self.assert_held_for_the_report(self.drift(REVIEW_REPLY, **world.STRANDED))
+        # The held polls write no approval and freeze no pair beside the
+        # debt: the gate that writes either sits behind the hold.
+        quiet = PinnedState(state_data=self.pinned())
+        self.assertEqual(
+            (
+                quiet.get(_report_delivery.UNREPORTED_WORK),
+                _late_approval_reading._approved_commit(quiet),
+                _late_state.read_late_generation(quiet).is_present,
+            ),
+            (True, "", False),
+        )
+        answered = self.answered_with_a_report(**world.STRANDED)
 
-        held[RUN_AGENT].assert_not_called()
-        self.assert_parked()
-        self.assert_recovered_by_a_fresh_report()
+        self.assertEqual(
+            (
+                self.pull_request.head.sha,
+                self.pinned()[REVIEW_ROUND],
+                len(self.published_reports()),
+                self.pinned()[_report_delivery.UNREPORTED_WORK],
+                self.pinned()[_report_delivery.OWED_REPORT],
+            ),
+            (world.FIXED_HEAD, 1, 1, None, None),
+        )
+        self.assert_reviewed(self.drift(REVIEW_REPLY, head_shas=(world.FIXED_HEAD,)))
+        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.drift(_agent(session_id=world.DEV_SESSION, timed_out=True), committed=False)
+        self.assertEqual(self.answered_with_a_report(committed=False), answered)
 
     def test_a_report_on_moved_requirements_parks(self) -> None:
         # The report was written against the first edit and a second landed

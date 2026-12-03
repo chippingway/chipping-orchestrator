@@ -157,8 +157,10 @@ REPORT_DEBT = (
 # cannot tell an issue whose report is merely undelivered from one whose newest
 # commits nobody has described at all. Only a fresh report retires it, since
 # only a report written over the branch as it stands describes them -- and
-# while it stands, the reply a park earns publishes nothing and the review is
-# held for the report the work is missing.
+# while it stands, the reply a park earns publishes nothing, the review is
+# held for the report the work is missing, and the shared seam its callers
+# push onto an open pull request through (`stages/implementing/late_push`)
+# refuses every one of them.
 UNREPORTED_WORK = "developer_report_unreported_work"
 
 # The fresh review budget a requirements edit earned on an approved pull

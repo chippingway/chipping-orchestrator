@@ -319,8 +319,8 @@ def _on_commits(
     owed. `push_barrier` owns both readings and the one ending that is not an
     ending for this push.
 
-    The checkout is proven the issue's own before any of it, as at the seam
-    every push onto an existing pull request goes through
+    The checkout is proven the issue's own before any of it, as at the entry
+    of the shared publication seam, `late_push._publishes`
     (`creation._proven_checkout`): a tree at the issue's path on any other
     branch raises `naming.BranchRefused` with no intent recorded and nothing
     pushed, whatever its commits are. It is proven again behind every reading

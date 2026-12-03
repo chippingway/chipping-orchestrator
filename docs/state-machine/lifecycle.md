@@ -649,7 +649,7 @@ than a second source of truth: where the two disagree, the handler pages are aut
      to act on, publish any commit an earlier round stranded in the worktree
      (`validating/stranded.py`'s typed placement of the branch against
      its remote, the one the fix disposition and the ACK fast path ask
-     too, through the same size gate every push onto an open PR passes;
+     too, through the same size gate `late_push._publishes` applies;
      a push that lands adjusts review_round per pending_fix_at), bind
      the report that push is the publication for, then
      clear pending_fix_* and bounce to workflow:validating. While a
@@ -669,8 +669,9 @@ than a second source of truth: where the two disagree, the handler pages are aut
      write that relabels -- publishing the commit, binding a report owed
      for it, and handing the round back on the first poll that places the
      branch. A candidate
-     the gate HELD stops the bounce instead: the issue is already on
-     workflow:decomposing and this tick relabels nothing;
+     the gate HELD stops the bounce instead and this tick relabels
+     nothing -- one the gate handed to the adjudication is already
+     on workflow:decomposing;
      otherwise honour IN_REVIEW_DEBOUNCE_SECONDS. Past the window,
      resume the dev with a `_build_pr_comment_followup` prompt and
      dispose of what it hands back through this stage's own report road

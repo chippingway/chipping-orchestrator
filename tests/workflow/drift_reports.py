@@ -104,6 +104,11 @@ RETRY_OVER_STRANDED = MappingProxyType({
     FETCHED_TIP: PUBLISHED_HEAD,
 })
 
+# The gate's own readings of a candidate, by the seams a tick's mocks name them:
+# proving the commit, freezing the base it is measured against, and counting
+# what it adds. A publication held ahead of the gate takes none of them.
+GATE_READINGS = ("_prove_candidate_commit", "_freeze_base_commit", "_count_added_lines")
+
 # A checkout path that exists, so the reconciliation's own reading of the
 # worktree is taken rather than deferred as a checkout on another host.
 _EXISTING_WORKTREE = Path("/tmp")
@@ -116,6 +121,14 @@ _WORKTREE_PATH = "orchestrator.git.worktrees.paths._worktree_path"
 _STAGE_RUNNERS = MappingProxyType({
     WorkflowLabel.IN_REVIEW: "_run_in_review",
     WorkflowLabel.RESOLVING_CONFLICT: "_run_resolving_conflict",
+})
+
+# The handlers a case may name for its tick instead. `fixing` is not among the
+# labels above, since the fix loop's own world is what drives that stage; a
+# case that moves the label by hand names the handler of the stage it moved to.
+_NAMED_RUNNERS = MappingProxyType({
+    WorkflowLabel.FIXING: "_run_fixing",
+    WorkflowLabel.VALIDATING: "_run_validating",
 })
 
 
@@ -251,13 +264,14 @@ class _DriftReportMixin(_fixtures._PatchedWorkflowMixin):
             **extra,
         })
 
-    def drift(self, run_agent, **run_options):
+    def drift(self, run_agent, *, stage: str = "", **run_options):
         """Run one tick of the issue's stage over a checkout on this host.
 
         `run_agent` is a reply, or the run itself. A resume that `committed`
         leaves the checkout on `FIXED_HEAD`; one that did not leaves it where
         the pull request stands. The push moves the pull request onto the
-        commit it sends, as GitHub would answer it.
+        commit it sends, as GitHub would answer it. `stage` runs that label's
+        handler rather than the one the issue's label selects.
         """
         if isinstance(run_agent, str):
             run_agent = _fixtures._agent(session_id=DEV_SESSION, last_message=run_agent)
@@ -271,7 +285,9 @@ class _DriftReportMixin(_fixtures._PatchedWorkflowMixin):
             FETCHED_TIP: after,
             **run_options,
         }
-        runner = _STAGE_RUNNERS.get(self.github.workflow_label(self.issue), "_run_validating")
+        runner = _NAMED_RUNNERS[stage] if stage else _STAGE_RUNNERS.get(
+            self.github.workflow_label(self.issue), "_run_validating",
+        )
         with patch(_WORKTREE_PATH, return_value=_EXISTING_WORKTREE):
             return getattr(self, runner)(self.github, self.issue, run_agent=run_agent, **options)
 

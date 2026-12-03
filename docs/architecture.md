@@ -1069,9 +1069,11 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   around it with no commit to compare against. Implementing additionally refuses the handoff when the checkout has
   left that commit — before the push and again once the pull request is open, since every stage past it works from
   the checkout rather than from the refspec.
-- Every push onto a pull request the remote ALREADY carries names its commit too, and the size gate is what names
-  it: the gate measures before each of them and hands back the commit it measured, which is what the push publishes,
-  what the receipt records, and what the proof behind it compares against. Those are the docs pass, the `validating`
+- Every push the shared publication seam (`implementing/late_push._publishes`) makes onto a pull request the remote
+  ALREADY carries names its commit too, and the size gate is what names it: it hands back the commit each of them is
+  to publish (the one push that cannot name one is below). That commit is what the push
+  publishes, what the receipt records, and what the proof behind it compares against. Among them are the docs pass,
+  the `validating`
   dev-fix and both its transient-park recoveries, the `fixing` bounce, the three `conflicts` publications, the squash
   rewrite, and the base-sync auto rebase and its crash recovery. Each of them refuses a moved REMOTE as well — the
   rewrite, the conflict publications, and the base-sync rebases pin `force_with_lease` to the SHA they observed
