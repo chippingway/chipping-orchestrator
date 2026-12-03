@@ -57,7 +57,9 @@ while `workflow:<tag>` is the **wire label** the GitHub issue carries. `in_revie
 - **Implementer / dev** — `DEV_AGENT` (default `claude`), spawned by implementing and resumed by documenting,
   validating, fixing, and conflicts; locked per issue after the first spawn.
 - **Reviewer** — `REVIEW_AGENT` (default `codex`), spawned fresh by validating every round, so the current config
-  always wins, and handed the developer report the pull request carries, quoted whole in its prompt.
+  always wins, and handed the developer report the pull request carries, quoted whole in its prompt. It requests
+  changes only for findings that block the issue, and lists the rest under a `Follow-ups:` heading that does not
+  change the verdict.
 
 The defaults (`claude` decomposes, `claude` implements, `codex` reviews) require those two CLIs; both need to be
 authenticated on the host before the orchestrator starts. Per-role detail:
