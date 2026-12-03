@@ -294,6 +294,32 @@ Install the export plugin only when exporting for an audit, a release, or the fu
 [vulnerability-scan workflow](../../../.github/workflows/vulnerability-scan.yml).
 Anything else needs justification.
 
+## Review feedback
+
+Before changing anything, place each numbered review item against the issue's acceptance criteria, constraints,
+and out-of-scope list:
+
+- It restores an acceptance criterion or a constraint, or repairs something your change broke: fix it, with the
+  smallest change that closes the case the reviewer raised. Do not extend the fix to sibling cases the reviewer
+  did not raise.
+- It says a contract, docstring, comment, or your report claims more than the code does: narrow the sentence. Do
+  not add code to make the sentence true.
+- It opens with `Needs a human decision:`, asks for behavior the issue did not ask for, concerns state only an
+  earlier build wrote, or cannot be closed within the issue's constraints: do not implement it. End your final
+  message with a question for the human that quotes the item and the line of the issue it runs against. Ask in
+  the round the item first appears.
+- It stands under `Follow-ups:`: change nothing for it.
+
+A review fix is a change of scope when it adds a module, a parameter threaded through callers, a pinned-state
+field, or a new hold or park, or when it would more than double the pull request's added lines. Stop and ask
+before committing it unless an acceptance criterion requires it.
+
+## Claims in contracts, docstrings, comments, and reports
+
+Write what a named test shows, about the code the change touches. A sentence about code the change does not touch
+-- "every caller", "no other road", "always" -- is a claim the next review will test: back it with a search or a
+test you can name, or leave it out. Say in the developer report what the change deliberately leaves uncovered.
+
 ## Out of scope without explicit ask
 
 - Adding dependencies that the current issue did not request.

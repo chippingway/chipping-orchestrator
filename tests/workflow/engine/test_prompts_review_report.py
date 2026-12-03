@@ -7,7 +7,9 @@ between the issue and the commands that inspect the branch, named by its
 revision and location, and said to be the complete, current report. Where the
 thread the reviewer reads has moved on since the report was written, the prompt
 says so; where no report is recorded, it says that instead. None of it teaches
-the reviewer a report outcome of the developer's own.
+the reviewer a report outcome of the developer's own. Beside the report, the
+prompt says what alone requests changes, and where the findings that do not
+block the verdict go.
 """
 from __future__ import annotations
 
@@ -155,6 +157,27 @@ class ReviewPromptReportTest(unittest.TestCase):
                 prompt = _prompt(subject)
                 self.assertTrue(_ordered(prompt, _NO_REPORT, _INSPECTION))
                 self.assertNotIn(_COMPLETE_AND_CURRENT, prompt)
+
+
+
+class ReviewPromptBlockingTest(unittest.TestCase):
+    """Which findings the reviewer's prompt lets request changes."""
+
+    def test_only_blocking_findings_request_changes(self) -> None:
+        # Built with no report, so no quoted text can carry a label the
+        # instructions themselves have to name.
+        prompt = _prompt(None)
+        for fragment in (
+            "Request changes only for what blocks this issue",
+            "ask for the claim to be narrowed, not for code that makes it true",
+            "open it with `Needs a human decision:` and prescribe no code",
+            "under a `Follow-ups:` heading below the numbered items",
+            "follow-ups do not change the verdict",
+            "a review with nothing but follow-ups is APPROVED",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, prompt)
+        self.assertNotIn("block a human approver", prompt)
 
 
 if __name__ == "__main__":

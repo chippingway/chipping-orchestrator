@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Shared prompt placeholders, foreground-run instructions, and commit and report contracts.
+"""Shared prompt placeholders, foreground-run instructions, commit and report contracts, and review-item labels.
 
 Foreground instructions spell out the one-shot execution model and the AGY
 asynchronous-command contract (waiting within the current response via tools
@@ -12,7 +12,9 @@ rationale, and unresolved risks, with no account of the verification run --
 narrows what a report says and nothing a developer runs. The content restriction
 is spelled from the receipt prefix `github.comments.carries_reserved_marker`
 refuses by substring, so the text a developer is warned off is the text a report
-record refuses, wherever in the report it sits."""
+record refuses, wherever in the report it sits. The two review-item labels are
+spelled here once, so the fix prompt names the heading and the opener the
+reviewer's prompt asked for."""
 from __future__ import annotations
 
 from orchestrator.github import comments as _github_comments
@@ -23,6 +25,14 @@ _NO_BODY = "(no body)"
 _NO_PRIOR_COMMENTS = "(no prior comments)"
 
 _DEVELOPER_REPORT_CHAR_BUDGET = 4000
+
+# A reviewer lists what does not block the verdict under this heading, and a
+# developer resumed on the review changes nothing for what stands under it.
+_FOLLOW_UPS_HEADING = "Follow-ups:"
+
+# A review item opening on this needs behavior the issue did not ask for; a
+# developer resumed on it hands it to the human instead of implementing it.
+_HUMAN_DECISION_OPENER = "Needs a human decision:"
 
 _FOREGROUND_ONLY_NOTE = (
     "IMPORTANT: your session terminates the moment you finish responding -- "

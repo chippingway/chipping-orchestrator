@@ -735,6 +735,22 @@ class DeclarationFindingsTest(unittest.TestCase):
             with self.subTest(findings=findings):
                 _assert_shown(self, findings, shown)
 
+    def test_follow_ups_and_human_decisions_stay(self) -> None:
+        # The two labels a reviewer is taught to write are prose to the
+        # formatter: the numbered item opening on one, and the heading over
+        # the list the other names, reach the developer as written.
+        review = (
+            f"{_FINDINGS}\n"
+            "\n"
+            "3. Needs a human decision: retrying a lost relabel needs a hold the issue did not ask for.\n"
+            "\n"
+            "Follow-ups:\n"
+            "\n"
+            "- the base branch drops the same reply on a restart\n"
+            "- the hand-seeded record has no test"
+        )
+        _assert_shown(self, f"{review}\n\n{_PASSING_BLOCK}", review)
+
     def test_verdict_body_keeps_its_declaration(self) -> None:
         message = f"{_FINDINGS}\n\n{_PASSING_BLOCK}\n\nVERDICT: CHANGES_REQUESTED\n"
         verdict, body = completion_verdicts._parse_review_verdict(message)
