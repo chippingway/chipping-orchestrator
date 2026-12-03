@@ -60,6 +60,7 @@ before the issue is read and holds through the route.
 from __future__ import annotations
 
 from orchestrator.git.base_sync import (
+    attempts as _attempts,
     checkpoints as _checkpoints,
     outcomes as _outcomes,
     recovery_push as _recovery_push,
@@ -156,22 +157,27 @@ def _publishes(
     that hold from a park.
 
     The reply that released this recovery, where it only asked for the
-    retry, is staged read before the gate, so it rides the gate's own write --
-    the one that takes its park down -- and no crash can leave the park gone
-    with the reply still waiting for the adjudication as guidance. A hold
-    that decided nothing -- a verified report's re-read that did not return,
-    or a pin that moved under it, before anything was measured -- writes
-    nothing, so the reply stays pending and the next poll retries on it.
+    retry, is staged read before the gate, and the park it answered is
+    staged down beside it (`attempts._retires_its_park`), so whichever write
+    lands first -- the gate's approval ahead of the push included -- carries
+    both: no crash can leave the park gone with the reply still waiting for
+    the adjudication as guidance, and no write can spend the reply with the
+    park still standing, which nothing would release again. A hold that
+    decided nothing -- a verified report's re-read that did not return, or a
+    pin that moved under it, before anything was measured -- writes nothing,
+    so the reply stays pending and the next poll retries on it; one behind
+    the gate's write leaves the attempt released, and the next poll retries
+    it with no reply needed.
 
     A fixing replay whose report describes it is not reset as a failed push
     where the transport could not read HEAD before the push
     (`rewrite_fix_hold.holds_an_unread_push`): nothing was sent, and the
     anchor, the report and the checkout are kept for the next poll.
     """
-    _rewrite_replies.records_the_retry(
-        context.gh, context.issue, context.state,
-        _rewrite_replies.released_by(context.state, context.unparking_consumed_max),
-    )
+    released = _rewrite_replies.released_by(context.state, context.unparking_consumed_max)
+    _rewrite_replies.records_the_retry(context.gh, context.issue, context.state, released)
+    if released is not None:
+        _attempts._retires_its_park(context.state)
     push = _rewrite_publication.CandidatePush(candidate)
     published = _late_push._publishes(
         _late_records._gate(context.gh, context.spec, context.issue, context.state, context.worktree),

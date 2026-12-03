@@ -13,19 +13,31 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import comments, guards, park_watermarks, record_admission, report_delivery
 
+# The hidden receipt a repair notice carries, naming the anchor it was posted
+# for. Closed right after the anchor, so a notice for one anchor claims no
+# comment about another; hidden, so a reply quoting the notice's words -- even
+# one written under the orchestrator's own account -- carries no receipt.
+_RECEIPT = "<!--orchestrator-fix-report-repair:anchor={anchor}-->"
+
 
 @dataclass(frozen=True)
 class FixReportRepair:
-    """The operator message and the marker that identifies it across polls."""
+    """The operator message, and the anchor whose hidden receipt identifies it across polls."""
 
     reason: str
-    marker: str
+    anchor: str
     message: str
+
+    @property
+    def marker(self) -> str:
+        """The receipt the posted notice carries, and the one a later poll adopts it by."""
+        return _RECEIPT.format(anchor=self.anchor)
 
     def park(self, gh: GitHubClient, issue: Issue, state: PinnedState) -> None:
         """Recover or post the notice before checkpointing all staged changes over the original pin."""
         if not self._recover_notice(gh, issue, state):
-            guards._park_awaiting_human(gh, issue, state, self.message, reason=self.reason, bounded=True)
+            notice = f"{self.message}\n\n{self.marker}"
+            guards._park_awaiting_human(gh, issue, state, notice, reason=self.reason, bounded=True)
         state.set(report_delivery.OWED_REPORT, True)
         state.set("awaiting_human", True)
         state.set("park_reason", self.reason)

@@ -64,6 +64,7 @@ from orchestrator.workflow.stages.fixing import (
     state as _state,
 )
 from orchestrator.workflow.stages.implementing import (
+    late_fix_report as _late_fix_report,
     late_publication_state as _late_publication_state,
 )
 from orchestrator.workflow.stages.validating import recovery as _validating_recovery, state as _validating_state
@@ -338,6 +339,19 @@ def _retries_an_unproved_branch(
     return _models._ParkedFixingDecision(stop=False)
 
 
+def _handed_to_the_fix(state) -> bool:
+    """Whether a refresh park's reply is this stage's: no anchor stands, and the fix still owes its report.
+
+    The repair park a held fix's interrupted rebase takes
+    (`engine/rewrite_fix_hold.py`) asks the operator to clear the anchor's
+    fields and reply so the developer can finish its report. Once the anchor
+    is gone the refresh holds the branch for that report
+    (`rewrite_fix_hold.held_for_fix_report`) and never reads the reply, so it
+    falls to this stage, which resumes the developer on it like any reply.
+    """
+    return not state.get(_base_sync_state._PENDING_PUSH_SHA) and _late_fix_report.needs_report(state)
+
+
 def _dispatch_parked_fixing(
     ctx: _models._FixingContext, feedback: _models._FixingFeedback,
 ) -> _models._ParkedFixingDecision:
@@ -365,8 +379,9 @@ def _dispatch_parked_fixing(
     # the "retry the rebase" signal, NOT fresh PR feedback for the dev
     # fix-loop. Stay silent so the refresh keeps ownership of the comment;
     # resuming the dev here would spawn it on a prompt that has nothing to do
-    # with the outstanding fix.
-    if park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS:
+    # with the outstanding fix -- save where the refresh has handed it over
+    # (`_handed_to_the_fix`).
+    if park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS and not _handed_to_the_fix(ctx.state):
         return _HANDLED
 
     # `/orchestrator continue` operator command (exact line, so a comment

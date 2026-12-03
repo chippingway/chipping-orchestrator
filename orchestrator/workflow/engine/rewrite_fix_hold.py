@@ -70,16 +70,17 @@ def holds_an_uncompared_replay(context: _AutoRebaseContext) -> bool:
     the checkout back on the anchor and takes the anchor down. A HEAD that
     reads as the replay does not make that safe: for a fix whose report
     describes the replay, the reset displaces the very work the report is
-    about. So the tick holds, whatever HEAD reads, with nothing reset,
-    abandoned, parked or announced, and the next poll compares it. Any other
-    attempt is asked as `held_for_fix_report` asks it.
+    about. So the tick holds, whatever HEAD reads and whatever label the
+    issue wears since the attempt recorded its fixing replay, with nothing
+    reset, abandoned, parked or announced, and the next poll compares it. Any
+    other attempt is asked as `held_for_fix_report` asks it.
     """
-    if context.label == WorkflowLabel.FIXING and context.pending_pre_rebase_sha:
-        replay = _recovery._recovery_context(context).pending_rewrite.sha
-        if late_approval_reading.report_required(context.state) and _describes_the_replay(context, replay):
+    if context.pending_pre_rebase_sha:
+        recovery = _recovery._recovery_context(context)
+        if _holds_the_reported_replay(recovery):
             log.info(
                 "issue=#%d holding replay %.8s: the checkout's lag against base did not read, "
-                "and the fix report describes that replay", context.issue.number, replay,
+                "and the fix report describes that replay", context.issue.number, recovery.pending_rewrite.sha,
             )
             return True
     return held_for_fix_report(context)
@@ -97,10 +98,14 @@ def holds_the_fetched_replay(context: _AutoRebaseRecoveryContext, observed: _Aut
     reset or abandoned. A head that did not read is announced to nobody and
     read again by the next poll; one that moved off the replay is the
     mismatch the coordinator parks for, with the anchor kept and its one
-    repair notice posted or recovered.
+    repair notice posted or recovered -- on `workflow:fixing`, whose stage
+    that notice hands the reply to; under another label it is classified as
+    before.
     """
     replay = context.pending_rewrite.sha
     if observed.local_head == replay or not _holds_the_reported_replay(context):
+        return False
+    if observed.local_head and context.label != WorkflowLabel.FIXING:
         return False
     log.info(
         "issue=#%d holding the recovery of replay %.8s: the checkout's HEAD read %r behind the fetch, "
@@ -133,8 +138,15 @@ def holds_an_unread_push(context: _AutoRebaseRecoveryContext, landing: _LandedRe
 
 
 def _holds_the_reported_replay(context: _AutoRebaseRecoveryContext) -> bool:
-    """Whether the recovery is of a fixing replay the fix's pinned report describes, with a report required."""
-    if context.label != WorkflowLabel.FIXING or not late_approval_reading.report_required(context.state):
+    """Whether the recovery is of a fixing replay the fix's pinned report describes, with a report required.
+
+    A fixing replay is one the attempt recorded for `workflow:fixing`
+    (`pending_rewrite.stage`) or one whose issue still wears that label, so a
+    relabel since the attempt does not turn the work the report describes
+    into a checkout a reset may displace.
+    """
+    fixing = WorkflowLabel.FIXING in {context.label, context.pending_rewrite.stage}
+    if not fixing or not late_approval_reading.report_required(context.state):
         return False
     return _describes_the_replay(context, context.pending_rewrite.sha)
 
@@ -160,7 +172,7 @@ def _park_for_held_fix(context: _AutoRebaseRecoveryContext) -> None:
     state = context.state
     state.set(report_delivery.UNREPORTED_WORK, True)
     notice = repair_parks.FixReportRepair(
-        _REASON_AUTO_BASE_REBASE_FAILED, anchor,
+        _REASON_AUTO_BASE_REBASE_FAILED, context.pending_pre_rebase_sha,
         f"{config.HITL_MENTIONS} the fix for PR #{context.pr_number} is waiting for its developer report. "
         f"{anchor} Check the local branch and PR head against that attempt. Preserve the unpublished fix, "
         "clear the reconciled `pending_auto_base_rebase_*` fields on the pinned issue comment, "

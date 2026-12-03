@@ -660,9 +660,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and identity; a debt noted anew dropped where its write was refused outright
                             (`rewrite_finish_events.py`)
     repair_parks.py         the repair park a held fix's interrupted rebase takes: a notice an earlier park posted
-                            adopted by its marker where the pin write behind it did not land, unread replies kept
-                            unread, and the park checkpointed only over the pinned state it was decided on
-                            (`record_admission.strictly_written`)
+                            adopted where the pin write behind it did not land, only by the hidden receipt naming
+                            its anchor under the orchestrator's own account -- never by a comment quoting its
+                            words -- unread replies kept unread, and the park checkpointed only over the pinned
+                            state it was decided on (`record_admission.strictly_written`)
     park_watermarks.py      the bounded answer to how far a park ending an agent run may record the thread read,
                             taken by the funnel's `bounded=True` -- or by any funnel park inside `bounded_parks`, the
                             per-execution-context scope an initial decomposition's disposition opens over a run handed
@@ -2470,10 +2471,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             that would not read -- ahead of the recovery, or in the snapshot the recovery reads behind
                             its fetch, which `rewrite_recovery.py` asks before classifying it -- holding the tick with
                             the report, the anchor and the checkout kept and nothing announced; that snapshot's HEAD
-                            read off the replay the report describes keeps the attempt with the same repair notice
-                            rather than resetting as a rollback, and a lag against base that would not resolve holds a
-                            replay the report describes the same way, whatever HEAD reads, since the abort behind it
-                            compares nothing; a HEAD the retry's transport could not read before its push
+                            read off the replay the report describes on `workflow:fixing` keeps the attempt with the
+                            same repair notice rather than resetting as a rollback, and a lag against base that would
+                            not resolve holds a replay the report describes the same way, whatever HEAD reads and
+                            whatever label the issue wears since the attempt recorded its fixing replay
+                            (`pending_rewrite.stage`), since the abort behind it compares nothing; a HEAD the retry's
+                            transport could not read before its push
                             (`holds_an_unread_push`, asked by `rewrite_retry.py`) holds the same way rather than
                             resetting as a failed push
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads
@@ -2544,7 +2547,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             transport, a refused or unlanded push reset and parked `auto_base_rebase_push_failed` --
                             save a fixing replay its report describes whose HEAD the transport could not read
                             (`rewrite_fix_hold.py`), held for the next poll -- a gate's hold that decided nothing
-                            (`undecided`) left unwritten, so the reply that released it stays pending, any other
+                            (`undecided`) left unwritten, so the reply that released it stays pending; the reply
+                            that released an auto-rebase park staged read together with that park's release
+                            (`attempts._retires_its_park`), so whichever write lands first carries both and a hold
+                            behind the gate's write leaves the attempt released for the next poll; any other
                             gate's hold landed as it left it as the attempt's checkpoint, the reply that brought the
                             attempt back recorded read in that write where it only asked for the retry
                             (`rewrite_replies.py`), and offered to the adjudication it may have left
@@ -4645,7 +4651,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             which is what keeps a reading that refuses again from announcing itself twice. An
                             accepted `/orchestrator continue` is
                             resolved here rather than falling through, since the stay-parked default behind it
-                            would refuse the operator's retry as "nothing new"
+                            would refuse the operator's retry as "nothing new". A base-refresh park's reply stays
+                            the refresh's, save where no anchor stands and the fix still owes its report
+                            (`_handed_to_the_fix`): the refresh then holds the branch for that report and never
+                            reads the reply, so the developer resumes on it here
       continue_command.py   `/orchestrator continue` on a parked fix: the replay and what it may hand the dev --
                             guidance, never the command itself -- plus the two refusals and the guidance passthrough
                             for retryable session failures (`agent_silent`, `agent_timeout`, `agent_execution_failed`).
@@ -5400,7 +5409,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             adjudication -- `ready`, `blocked`, and `umbrella` each have one for reasons of their
                             own, none of them a pull request -- and a debt whose label has moved to one of those
                             stops the tick rather than being ignored, since the stage behind it would run over a
-                            publication the approved commit never reached
+                            publication the approved commit never reached. On `workflow:fixing` the push asks the
+                            fix-report decision (`check_fix_report`), and a fix held for its report hands the tick
+                            to the fixing stage with the approval left standing
       late_gate_models.py   frozen gate calls, publication provenance, caller-owned route spending, and gate verdicts;
                             publication ids distinguish absence from damaged claims, and the close latch stays shared;
                             a squash recovery's gate can be bound to the one commit it may publish as a no-op

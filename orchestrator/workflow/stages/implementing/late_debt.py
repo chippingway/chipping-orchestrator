@@ -273,6 +273,16 @@ def _publishes_the_debt(
     failed push left goes with them -- the condition it names is over the
     moment the commit reaches the pull request, and a park nobody clears is an
     issue waiting on a human for a failure that has already healed.
+
+    On `workflow:fixing` the commit is a reviewer-requested fix, so the push
+    asks the fix-report decision every fix publication does
+    (`check_fix_report`): an approval does not license a fix whose report was
+    withdrawn or refused since. A fix held for its report is the fixing
+    stage's to answer -- its report park, the reply that resumes its developer
+    for a fresh report, the bounce that announces the wait -- so that hold
+    hands the tick to the stage with the approval left standing for the push
+    behind the report, rather than stopping it ahead of the only road that can
+    supply one.
     """
     if not _transitions.publishes_onto_a_pull_request(label):
         return _moved_stage_debt(gate, label)
@@ -312,8 +322,9 @@ def _publishes_the_debt(
             # not.
             spends=_owed_by_the_route(gate.state),
         ),
+        check_fix_report=label == WorkflowLabel.FIXING,
     )
-    if published.landed:
+    if published.landed or published.needs_report:
         return False
     if published.held or _unpublished_debt(gate):
         gate.gh.write_pinned_state(gate.issue, gate.state)

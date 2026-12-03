@@ -825,20 +825,26 @@ anchor recorded and the checkout's HEAD reads as that replay, and the retry push
 report withdrawn while the push is prepared stops it with the anchor kept. Any other anchor keeps the attempt and the
 checkout as they stand, and the issue parks once per anchor under `auto_base_rebase_failed`, asking the operator to
 check the local branch and the pull request head against that attempt, clear the reconciled `pending_auto_base_rebase_*`
-fields, and reply. That notice is adopted by its marker where the pin write behind it did not land rather than posted
-twice (`workflow/engine/repair_parks.py`), the park lands only over the pinned comment it was decided on, so a report
-restored while the notice posts is kept, and the reply stays pending, since the refresh stands down ahead of the retry
-decision that would spend it. A HEAD that would not read is no evidence the replay was lost: read ahead of the recovery,
-or in the snapshot the recovery takes behind its fetch, it holds the tick with the matching report, its anchor and the
-checkout untouched -- nothing reset, abandoned, parked, or announced -- and so does a lag against base that would not
-resolve over a replay the report describes, whatever HEAD reads, since the abort behind it compares nothing. A HEAD that
-snapshot reads off the replay the report describes -- back on the anchor, or anywhere else -- is not classified as a
-rollback either: the attempt and the checkout are kept, and the issue parks with the same repair notice, the reply left
-pending. Nor is a HEAD the retry's transport could not read just before its push
-(`rewrite_fix_hold.holds_an_unread_push`) a failed push: nothing was sent, so nothing is reset, parked or announced, and
-the next poll pays the debt the size gate recorded ahead of the push with the same replay. A retry whose verified report
-could not be re-read ahead of the size gate, or whose pin moved during that read, decided nothing and writes nothing, so
-the reply that released it stays pending for the poll that can.
+fields, and reply. That notice is adopted where the pin write behind it did not land rather than posted twice, only by
+the hidden receipt naming its anchor under the orchestrator's own account, never by a comment quoting its words
+(`workflow/engine/repair_parks.py`); the park lands only over the pinned comment it was decided on, so a report restored
+while the notice posts is kept, and the reply stays pending, since the refresh stands down ahead of the retry decision
+that would spend it. Once the operator has cleared the anchor's fields, the refresh holds the branch for the report and
+never reads the reply, so the reply is the fixing stage's, which resumes the developer on it (`fixing/parked.py`). A
+HEAD that would not read is no evidence the replay was lost: read ahead of the recovery, or in the snapshot the recovery
+takes behind its fetch, it holds the tick with the matching report, its anchor and the checkout untouched -- nothing
+reset, abandoned, parked, or announced -- and so does a lag against base that would not resolve over a replay the report
+describes, whatever HEAD reads and whatever label the issue wears since the attempt recorded its fixing replay, since
+the abort behind it compares nothing. On `workflow:fixing`, a HEAD that snapshot reads off the replay the report
+describes -- back on the anchor, or anywhere else -- is not classified as a rollback either: the attempt and the
+checkout are kept, and the issue parks with the same repair notice, the reply left pending. Nor is a HEAD the retry's
+transport could not read just before its push (`rewrite_fix_hold.holds_an_unread_push`) a failed push: nothing was sent,
+so nothing is reset, parked or announced, and the next poll retries the same replay, paying the debt the size gate
+recorded ahead of the push. A retry a reply released stages that reply read together with its park's release, so where
+the size gate's write lands and the push then holds -- HEAD unread by the transport, or the verified report's last
+re-read not returning -- the attempt stays released, and that next poll needs no further reply. A retry whose verified
+report could not be re-read ahead of the size gate, or whose pin moved during that read, decided nothing and writes
+nothing, so the reply that released it stays pending for the poll that can.
 
 `late_exempt_sha` and `implementing_published_sha` freeze the branch too, but on conditions rather than on their
 presence: neither is ended by a write — the exemption is never cleared at all and the publication record is

@@ -4314,32 +4314,36 @@ transport, rather than leaving the reading to the push. There are nine such push
 **The fix-report decision at the push.** `implementing/late_fix_report.py` decides whether a reviewer-requested fix may
 go out, and the transport every push above sends through (`implementing/late_transport.send`) asks again last. The live
 fix -- `dev_fix._publish_dev_fix` under `workflow:fixing` --, the no-feedback bounce's stranded fix
-(`fixing/handler._publish_stranded_fix`) and the base refresh's retry of a fixing replay enter the gate with
-`check_fix_report`: work no report describes, or an obligation no report answers, holds before anything is measured, and
-the commit the outstanding report proves -- its delivery's `source_sha`, the capture handed off under its receipt, or
-its bound transaction's subject -- holds the checkout beside the caller's candidate, so a stranded commit off an
-uncaptured delivery's `source_sha` stays local rather than reaching a pull request its report then refuses to bind to.
-The bounce, the last road of its tick, announces a hold for a report under `report_undeliverable`, naming the commit.
-Every push above decides a report VERIFIED on this pull request as its settlement will (`late_transport.report_refusal`,
-over `workflow/engine/report_publishing.reads_the_verification`) before the size gate measures, and again as the final
-question the transport asks behind its own preparation: its location against the digest verified, its author under the
-trust rule, and, for a report that is the pull request's description, a body that still closes the issue and names the
-session (`report_locations.costs_the_description`, `describes_the_issue`). Decided on the recorded report rather than
-the label, a report verified on another pull request, gone, edited, written by a refused author, or on a description
-missing either line refuses the push as a missing report -- the pull request's head and the review round as they were,
-an oversized fix neither routed to adjudication nor charged, a fix relabelled to `workflow:validating` included -- and
-the live fix parks under `report_undeliverable` naming the commit and the pull request; a re-read that did not return
-holds the push for the next poll. A report the read ahead of the size gate accepted stands only while the pin is still
-the one it was decided on (`late_fix_report.still_current`): a withdrawal landing during the read withholds the tick's
-state, so the gate's records are not written back over it, and the push holds. That hold, like an unreturned read there,
-decided nothing and is reported `undecided`, so a caller that staged a reply as read for the decision -- the base
-refresh's retry -- writes nothing and leaves the reply pending. A refusal is decided only once the pin is read again,
-the pull request asked whether it is still open and the issue unlatched, and the tree whether it is still clean -- one
-that moved during the location read holds the push silently, so a report an operator withdrew then is not parked back
-over the withdrawal -- and once the checkout is proved the issue's own, so a tree switched off its branch during the
-read raises `naming.BranchRefused` rather than parking. Behind an accepted report the same is asked for a fix and for
-any push whose report it re-read (a fix's report verified against the outgoing commit as well), before the checkout
-proof, and the close latch once more after it. The remote head and the lease stay the transport's own checks.
+(`fixing/handler._publish_stranded_fix`), the base refresh's retry of a fixing replay, and the recovery of a size-gate
+approval under `workflow:fixing` (`implementing/late_debt.py`) enter the gate with `check_fix_report`: work no report
+describes, or an obligation no report answers, holds before anything is measured, and the commit the outstanding report
+proves -- its delivery's `source_sha`, the capture handed off under its receipt, or its bound transaction's subject --
+holds the checkout beside the caller's candidate, so a stranded commit off an uncaptured delivery's `source_sha` stays
+local rather than reaching a pull request its report then refuses to bind to. The bounce, the last road of its tick,
+announces a hold for a report under `report_undeliverable`, naming the commit; the approval's recovery hands such a hold
+to the fixing stage with the approval left standing, since that stage's report park, reply and bounce are the roads that
+can supply the report. Every push above decides a report VERIFIED on this pull request as its settlement will
+(`late_transport.report_refusal`, over `workflow/engine/report_publishing.reads_the_verification`) before the size gate
+measures, and again as the final question the transport asks behind its own preparation: its location against the digest
+verified, its author under the trust rule, and, for a report that is the pull request's description, a body that still
+closes the issue and names the session (`report_locations.costs_the_description`, `describes_the_issue`). Decided on the
+recorded report rather than the label, a report verified on another pull request, gone, edited, written by a refused
+author, or on a description missing either line refuses the push as a missing report -- the pull request's head and the
+review round as they were, an oversized fix neither routed to adjudication nor charged, a fix relabelled to
+`workflow:validating` included -- and the live fix parks under `report_undeliverable` naming the commit and the pull
+request; a re-read that did not return holds the push for the next poll. A report the read ahead of the size gate
+accepted stands only while the pin is still the one it was decided on (`late_fix_report.still_current`): a withdrawal
+landing during the read withholds the tick's state, so the gate's records are not written back over it, and the push
+holds. That hold, like an unreturned read there, decided nothing and is reported `undecided`, so a caller that staged a
+reply as read for the decision -- the base refresh's retry -- writes nothing and leaves the reply pending; where the
+size gate's own write landed first, that reply went read with the park it released, so the retry stays released. A
+refusal is decided only once the pin is read again, the pull request asked whether it is still open and the issue
+unlatched, and the tree whether it is still clean -- one that moved during the location read holds the push silently, so
+a report an operator withdrew then is not parked back over the withdrawal -- and once the checkout is proved the issue's
+own, so a tree switched off its branch during the read raises `naming.BranchRefused` rather than parking. Behind an
+accepted report the same is asked for a fix and for any push whose report it re-read (a fix's report verified against
+the outgoing commit as well), before the checkout proof, and the close latch once more after it. The remote head and the
+lease stay the transport's own checks.
 
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
 `decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:
