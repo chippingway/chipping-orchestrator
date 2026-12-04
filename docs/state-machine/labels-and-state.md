@@ -71,7 +71,11 @@ Three non-workflow **control labels** modify behavior without occupying the work
   spawn landed as the run returned, before the pause is asked, and which buys the run no replay -- so a dev stage's
   committed
   work stays on the branch and republishes through the normal recovered-worktree / stranded-fix path once the label is
-  removed, while the read-only decomposer / reviewer / question runs simply re-run from durable state on the next
+  removed -- except a reviewer-requested fix that captured no report and left a commit the recovery's branch reading
+  (`stranded._stranded_evidence`) finds missing from the pull request, its change request still handed: the
+  handed-request recovery retires that request only in the `report_undeliverable` park recording
+  the report the commit owes, nothing pushed and no review round spent -- while the read-only decomposer / reviewer /
+  question runs simply re-run from durable state on the next
   tick. The `discussion` run is read-only only until the humans confirm the design: a confirmed round commits
   `plans/issue-<number>.md`, so a pause can leave that commit on the branch with no disposition, exactly as a crash
   can. It is not re-run — the pre-spawn write (the round anchor, `discussion_round_open`, and `discussion_base_sha`)
@@ -1283,13 +1287,18 @@ anchor, `awaiting_human` and `park_reason`, and the run ledger, and is prepared 
 waiting verdict (`stages/validating/review_resume.py`) writes back a cleared anchor decided on the records the request
 stands on, the anchor still cleared, and the park's flags -- writing nothing where the reading it is decided over shows
 a park standing -- drops a verdict for good over the comment read afresh with nothing of the
-tick's own beside it -- a handed one whose developer may have run only where that reading's run ledger still shows the
-launch not owed, and decided on that ledger too -- and settles a round a reply bought decided on the verdict and the
-park's flags. A change request's developer run retires it only in a guarded commit decided on it, `pr_number`,
+tick's own beside it -- a handed one whose developer may have run, over a subject that still stands, only where that
+reading's run ledger still shows the launch not owed, and decided on that ledger too, while a moved subject's drop is
+decided on the records the verdict stands on alone -- retires a handed one over a commit its branch reading finds its
+pull request has not got only in the developer report's debt edit, captured over the tick's own reading and decided on
+the records the verdict
+stands on and the run ledger as that reading spells them, and settles a round a reply bought decided on the verdict and
+the park's flags. A change request's developer run retires it only in a guarded commit decided on it, `pr_number`,
 `agent_run_owed_started`, `pending_fix_reviewer_comment_id`, and the park's flags: the commit recording its report, the
 park the round takes, or the hand-back behind the relabel. Any of them refused writes nothing over the other road's
-write and nothing behind it -- no feedback post, relabel, notice, or launch -- and withholds the tick's state; one sent
-and never confirmed is finished by the next tick from what the comment carries -- a handoff found handed and resumed, a
+write and nothing behind it -- no feedback post, relabel, notice, or launch -- and withholds the tick's state; one that
+landed and was never confirmed is finished by the next tick from what the comment carries -- a handoff found handed
+and resumed, a
 post found by its words and receipt, or by its place in the thread (`feedback_posts.finds`), a drop, retirement, park,
 or settlement found landed -- with no second post, developer, or charge, and no review round but the one the confirmed
 write itself leads to: a pushed fix's or a report's hand-back, a timeout park's recovery, the round a reply bought, or a
@@ -1896,8 +1905,9 @@ The keys that matter for the state machine fall into a few groups:
   is a notice withheld rather than a write: whatever the road staged beside the flag, a record it released among it,
   rides that write, and skipping it would leave the caller told the tick ended over a comment that never changed.
 
-  `developer_report_unreported_work` is the narrower fact beside it: a run committed work and no record of
-  this issue's describes it. The roads that currently record it are these — one whose report this build cannot record,
+  `developer_report_unreported_work` is the narrower fact beside it: the branch carries committed work no record of
+  this issue's describes -- a run's, or a commit the handed-request recovery's branch reading found, which its
+  developer may have left. The roads that currently record it include these — one whose report this build cannot record,
   one that handed over no usable report at all, one whose run never finished, a commit an earlier run stranded that
   the reply in hand does not describe, the timeout retry over a commit the run it is finishing was killed before
   reporting, and the rewritten-head report refresh whose run committed when it was asked for a report
@@ -3501,8 +3511,11 @@ The keys that matter for the state machine fall into a few groups:
   kept -- and ends the tick, for the next tick's fresh reviewer, and a reading nobody could take writes nothing. A
   record already `handed` -- its relabel never landed -- is relabelled and its developer
   launched, its feedback not posted again, while that launch is owed, and set to `null` the same way otherwise -- once
-  its subject is resolved again, a reading nobody could take writing nothing -- since only a relabel from outside brings
-  back one whose developer may have been launched; so is any record on a tick an awaiting-human park was cleared into,
+  its subject is resolved again, a reading nobody could take writing nothing, and over a commit the branch reading
+  finds the pull request has not got only in the park recording the report it owes, as on `workflow:fixing`
+  (below) -- since only a relabel from
+  outside brings back one whose developer may have been launched; so is any record on a tick an awaiting-human park
+  was cleared into,
   whose reply bought a round of its own -- where the report hold stops that round or a record waits, the tick ends in
   one guarded commit captured over the comment read afresh against the tick's own reading, keeping the cleared park and
   carrying what another road wrote meanwhile, the record set to `null` only where that comment still carries it, and
@@ -3515,8 +3528,9 @@ The keys that matter for the state machine fall into a few groups:
   tick answers the reply again over the comment as it stands, as does a thread that will not read; a comment naming
   nobody is no park. A subject or thread nobody could read holds the tick. The issue's checkout is restored only behind
   the subject's reading, before a record not yet `handed` is finished and behind a `handed` one's relabel, so a record
-  whose subject moved is set to `null` over GitHub's readings alone, and a checkout that will not restore ends the tick,
-  the record kept, only where its subject still stands.
+  whose subject moved is set to `null` with no checkout restored -- over GitHub's readings alone, except a `handed` one
+  whose launch may have started, which is held to one reading of the branch first, as on `workflow:fixing` (below) --
+  and a checkout that will not restore ends the tick, the record kept, only where its subject still stands.
   A record no reader takes is left as it stands. `workflow:fixing` asks behind the report recovery and ahead of the
   feedback scan, whose no-feedback bounce would pay a second reviewer for a round already reviewed: a `handed` record
   whose launch is owed has its one developer launched, the issue not relabelled onto the label it is on, and one whose
@@ -3532,12 +3546,18 @@ The keys that matter for the state machine fall into a few groups:
   `agent_runs_used` and the `issue_agent_runs` usage meter beneath it -- below `handed`, which only ever rises; an
   unstarted `reserved` charge under the launch's own fingerprint is the run circuit's to honor rather than charge
   again. A
-  launch that may have started is held to the subject resolved again, the evidence it claims, and the branch: a subject
-  that moved, a claim no longer the settled evidence, a commit the pull request has not got, loose work in the checkout,
-  or a remote that moved past it sets the record to `null` the same way, the anchor kept, and the next tick's own road
-  publishes that work, or holds its bounce over it, and hands the pull request back, while a subject or branch nobody
-  could read -- a fetch, a status, or a count that did not return -- writes nothing, the record kept for a later
-  reading. Anything else parks under `agent_execution_failed` in one guarded commit, prepared before its notice as the
+  launch that may have started is held to the subject resolved again, the evidence it claims, and the branch: a commit
+  the branch reading (`stranded._stranded_evidence`) finds the pull request has not got sets the record to `null` only
+  in the guarded commit recording the report that commit
+  owes -- `developer_report_unreported_work` and `developer_report_owed` set, parked under `report_undeliverable` with
+  its notice -- captured over the tick's own reading and decided on what the record stands on and the run ledger as
+  that reading spells them, nobody launched, and the polls behind it leave that commit parked for its report;
+  otherwise a subject that moved, a claim no longer the settled evidence, loose work in the checkout, or a remote that
+  moved past it sets the record to `null` the same way, the anchor kept, and the next tick's own road takes the branch
+  as it stands -- handing the pull request back on the head it stands on, or holding its bounce, parked, over loose
+  work or a remote that moved past it -- while a subject or branch nobody could read -- a fetch, a status, or a count
+  that did not return -- writes nothing, the record kept for a later reading.
+  Anything else parks under `agent_execution_failed` in one guarded commit, prepared before its notice as the
   record's own parks are (above), landing only behind an identified notice over the subject resolved again, the branch
   read again, and the comment read again behind that -- the last reading before the park's commit, so a record another
   road put in place
@@ -3556,8 +3576,8 @@ The keys that matter for the state machine fall into a few groups:
   that reads there as the launch owed again, its start written away and its charge standing unstarted under the
   launch's own fingerprint, which the next tick launches, honoring that charge. That commit is decided
   on those records, the anchor, `awaiting_human` and `park_reason`, and the run ledger as that reading spells them, so
-  one another road moves after it refuses it with nothing written or reported, and one GitHub never confirmed is found
-  by the next tick, standing or not, with no second notice or developer. Before either hook
+  one another road moves after it refuses it with nothing written or reported, and one that landed and GitHub never
+  confirmed is found standing by the next tick, with no second notice or developer. Before either hook
   launches a record's developer, a `pending_fix_reviewer_comment_id` something cleared since -- the fixing stage's
   bookmark clear, a report settlement writing the bookkeeping it froze -- is written back from the record's `anchor`,
   once the subject is established -- a subject nobody could read writes nothing -- in a guarded commit over the comment

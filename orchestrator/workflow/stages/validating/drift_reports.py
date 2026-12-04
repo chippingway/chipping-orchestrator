@@ -266,8 +266,11 @@ def _withholds_the_stranded(state: PinnedState, run: _models._DevFixRun) -> bool
 def _owes_an_unrecorded_report(state: PinnedState) -> bool:
     """Whether the issue owes a report no record of this issue's describes.
 
-    Work a COMPLETED run committed and nobody described is the first reading,
-    and it is the only one that survives a record left by an EARLIER run: that
+    Committed work nobody described -- a completed run's, or a commit the
+    handed-request recovery's branch reading found the pull request has not
+    got, which a launch that may have run may have left -- is the first
+    reading, and it is
+    the only one that survives a record left by an EARLIER run: that
     record is an account of the branch before those commits, so publishing
     them under it would settle a report of work it never saw and send the
     reviewer the whole branch under it. It is retired by a report written over

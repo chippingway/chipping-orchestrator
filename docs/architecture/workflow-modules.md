@@ -1119,7 +1119,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             commit it stood on, so the initial wording there would deny an open pull request its
                             human is reading. A run that did
                             NOT complete is left
-                            alone: a launch nothing invoked (which is every synthesis an implementing recovery
+                            alone by the recorder, which returns early, recording and parking nothing for it: a
+                            launch nothing invoked (which is every synthesis an implementing recovery
                             makes for a publication no developer ran), a shutdown kill, a timeout, a provider
                             refusal, a nonzero exit -- `INCOMPLETE_RUNS`, public for the stage that remembers which
                             commit such a run left. The park is announced once per attempt -- while it still STANDS -- with
@@ -6558,10 +6559,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             owned field another road moved, a comment that will not read, parse, or is not the one
                             read, or a candidate past what one comment holds refuses the write with nothing written,
                             and nothing that depends on it is made; an edit never confirmed acts on nothing either, the
-                            records it may have left settling it on a later tick. `lands` is the commit a change
-                            request's handoff, the drop, retirement, and park of a handed one, and the recovery of a
-                            waiting verdict land through as well, each with the `ReportWrite` its own owner declares
-                            (`review_handoffs.py`, `review_launch_park.py`, `review_resume.py`)
+                            records it may have left settling it on a later tick. Where a change request's handoff,
+                            the drop, retirement, or park of a handed one, or the recovery of a waiting verdict lands
+                            through `lands`, it carries a `ReportWrite` its own owner declares
+                            (`review_handoffs.py`, `review_launch_park.py`, `review_resume.py`) or one declared here
+                            for a write more than one owner shares, such as `DROP`, which `review_disposition.py` and
+                            `review_resume.py` both land
       review_evidence.py    the current verification evidence a reviewer is handed, asked by `reviewer.py` once the
                             launch has recorded the round's subject: only a record bound to exactly the subject it is
                             about to review -- pull request, head, requirements, and the report's revision and digest,
@@ -6794,9 +6797,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             or a thread that would not read,
                             holds the tick -- and a handed one whose relabel never landed is relabelled and its owed
                             developer launched, one whose developer may have run dropped the same way over its subject
-                            resolved again -- only while the comment read for the drop still shows that launch not owed,
-                            decided on its run ledger too (`_LAUNCHED_DROP`), so a start written away with its charge
-                            left unstarted drops nothing and the next tick launches the developer owed -- and one on a
+                            resolved again -- where that subject still stands, only while the comment read for the drop
+                            still shows that launch not owed, decided on its run ledger too (`_LAUNCHED_DROP`), so a
+                            start written away with its charge
+                            left unstarted drops nothing and the next tick launches the developer owed; where its
+                            branch, read once for that drop, is found by that reading carrying a commit the pull
+                            request has not got, the verdict
+                            is retired only in the park recording the report that work owes (`_OWES_ITS_REPORT`,
+                            `report_delivery.parks_the_unreported_work`), nobody launched, and a branch that did not
+                            read holds the tick with nothing written -- and one on a
                             tick a park was cleared into settled instead of run where the report hold stops the reply's
                             round or a verdict waits (`settles_a_bought_round`): one guarded commit captured over the
                             comment read afresh against the tick's own reading and decided on the verdict and the park's
@@ -6810,9 +6819,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             where the comment still carries it, the round running next tick. On `workflow:fixing`, ahead
                             of the feedback scan (`finishes_a_handed_request`) and standing down while a park stands:
                             the owed developer launched, or a launch that may have started held to the subject resolved
-                            again, its claimed evidence, and the branch -- a move, a commit the pull request has not
-                            got, loose work, or a remote that moved past it dropping the verdict the same way for the
-                            next tick's own road to publish or hold over and hand back, an unread subject or branch --
+                            again, its claimed evidence, and the branch -- a commit the pull request has not got, found
+                            by the one branch reading that drop takes, retiring the verdict only in that same park, a
+                            move, loose work, or a remote that moved past it dropping the verdict the same way for the
+                            next tick's own road to hold over or hand back, an unread subject or branch --
                             `stranded._StrandedEvidence.unread` -- holding the tick (`review_launch_park.has_moved_on`),
                             and anything else parked (`review_launch_park.parks`). A pinned feedback anchor something
                             cleared is written back from the record's `anchor` before the launch, once the subject is
@@ -6821,9 +6831,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the anchor, or the park's flags moved under its commit -- ends the tick with nothing written
                             or handed over. Both hooks admit the branch and checkout the developer would be handed
                             first (`review_handoffs.HandedLaunch.of`), so a refused one writes nothing here at all.
-                            Every write here lands through
-                            `review_writes.lands`, so a refusal withholds the tick's state and an edit never confirmed
-                            is finished by the next tick from what the comment carries, with no second reviewer, post,
+                            Every write here but that debt park, which lands through
+                            `report_delivery.parks_the_unreported_work`, lands through
+                            `review_writes.lands`, so a refusal withholds the tick's state and an edit that landed and
+                            was never confirmed is finished by the next tick from what the comment carries, with no
+                            second reviewer, post,
                             developer, or charge, and no review round but the one the confirmed write leads to -- the
                             round a reply bought, or the fresh one a dropped verdict leaves its subject for. Either road
                             resolves the subject before it

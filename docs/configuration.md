@@ -1324,7 +1324,11 @@ pinned into an in-flight session — are in
   `validating`, `documenting`, `in_review`, `fixing`, `resolving_conflict`) re-reads the label after the run returns,
   before any post-agent side effect, and discards the result rather than pushing, opening a PR, relabeling,
   advancing watermarks, or posting comments, so the committed work stays on the branch and republishes once the label
-  is removed. The two conversation stages honor it on the same terms: a `paused` that lands while a `question` or
+  is removed -- except a reviewer-requested fix that captured no report and left a commit the recovery's branch reading
+  finds missing from the pull request, its change request still handed, which is parked for the report that commit
+  owes instead, nothing pushed. The two conversation stages
+  honor it on the same terms: a `paused`
+  that lands while a `question` or
   `discussion` round is running suppresses every disposition below it, so nothing is posted, parked, or written to
   pinned state. The one write a paused run still leaves, in every stage, is its own usage accounting: the exit is
   counted on the per-issue usage counters once as it returns, before the pause is read, and buys the run no replay.

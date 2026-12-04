@@ -5586,10 +5586,16 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      feedback left as persisted and no post made again. A subject that moved and a handed verdict
      whose developer may have run, its subject resolved again, drop the verdict, restoring no checkout, so one that will
      not restore holds nothing up, in a guarded commit over the comment read afresh -- only while it still carries that
-     verdict, nothing of the tick's own beside it, and the latter only while that reading's run ledger still shows the
-     launch not owed, decided on that ledger too, so a start written away with its charge left unstarted drops nothing
-     and the next tick launches the developer owed -- and end the tick, for the next tick's round; a verdict another
-     road put in place of a handed one while its cleared anchor is written back, or a park another road recorded --
+     verdict, nothing of the tick's own beside it, and the latter, its subject still standing, only while that reading's
+     run ledger still shows the launch not owed, decided on that ledger too, so a start written away with its charge
+     left unstarted drops nothing and the next tick launches the developer owed, while a moved subject's drop is decided
+     on the records the verdict stands on alone (`review_writes.DROP`) -- and end the tick, for the next tick's round,
+     save that a handed
+     verdict whose branch -- read once for that drop, a reading that did not return holding it with nothing written --
+     that reading finds carrying a commit the pull request has not got is retired only in the `report_undeliverable`
+     park recording the
+     report that work owes (`engine/report_delivery.parks_the_unreported_work`), nobody launched; a verdict another road
+     put in place of a handed one while its cleared anchor is written back, or a park another road recorded --
      before the guarded commit writing it back or under it -- ends the tick with nothing written or handed over; a
      tick a reply cleared a park into, where the report hold stops that round or a verdict waits, ends in one guarded
      commit captured over the comment read afresh against the tick's own reading and decided on the verdict and the
@@ -5598,8 +5604,8 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      comment still carries it -- the round running next tick (`review_resume.settles_a_bought_round`); a verdict or park
      another road moves after that reading
      refuses it,
-     and the next tick answers the reply again. Each of those commits GitHub took and never confirmed is found by the
-     next tick as it landed or did not, and finished from there with no second reviewer, post, or developer, and no
+     and the next tick answers the reply again. Each of those commits that landed and GitHub never confirmed is found
+     landed by the next tick, and finished from there with no second reviewer, post, or developer, and no
      review round but the one the confirmed commit itself leads to -- the round a reply bought, or a fresh one a
      dropped verdict leaves its subject for. A
      park recorded again for the same reason moves no flag and shows only in its notice, so a comment another road
@@ -6195,9 +6201,11 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      label is removed, a capture is finished by the
      [captured-completion recovery](#the-captured-completion-recovery-every-dispatch) ahead of `_handle_fixing`, with
      no developer launched; a run that finished on no report captured nothing, and `_handle_fixing` owns the issue --
-     its handed-request recovery drops the request whose developer ran, and its no-feedback exit (step 7 there) is what
-     publishes the discarded run's commit, since the reviewer comment that started the round is filtered out of every
-     later rescan.
+     where the recovery's branch reading (`validating/stranded._stranded_evidence`) finds the discarded run's commit
+     missing from the pull request, the
+     handed-request recovery retires the request whose developer ran only in the `report_undeliverable` park
+     recording the report that commit owes, so the next tick runs, pushes, and relabels nothing and spends no review
+     round over that commit.
 - **Output**: label moved to `workflow:documenting` (approval after verify + squash) OR `workflow:fixing`
   (CHANGES_REQUESTED, then back to `workflow:validating` with `review_round` bumped on the round's handover — a
   pushed fix or a report delivered with no commit) OR `workflow:decomposing` (the size gate held a fix or a
@@ -6701,13 +6709,16 @@ of those recoverable without telling a human twice
      formatted is answered on the concise findings, and one handed before leads on its checks led, while the post it
      was handed over with stays as it was posted --
      the `/orchestrator continue` replaying it quotes its findings formatted too (`validating/feedback_posts.py`). One
-     that may have started is held to the subject resolved
-     again, the evidence its request claims, and the branch: a move, a commit the pull request has not got, loose work
-     in the checkout, or a remote that moved past it (`validating/review_launch_park.has_moved_on`) drops the verdict in
-     a guarded commit over the comment read afresh -- only while it still carries that verdict -- and the next tick's
-     bounce publishes that work, or holds over it, and hands
-     the pull request back, while a subject or branch nobody could read -- a fetch, a status, or a count that did not
-     return -- holds the tick with the verdict kept. Anything else parks under `agent_execution_failed`
+     that may have started is held to the subject resolved again, the evidence its request claims, and the branch: a
+     commit the pull request has not got -- one its developer may have left, which no report describes, found by the
+     one branch reading that drop takes -- retires the verdict only in the `report_undeliverable` park recording the
+     report that commit owes, as on `workflow:validating`, nobody launched and nothing published; a move, loose work in
+     the checkout,
+     or a remote that moved past it (`validating/review_launch_park.has_moved_on`) drops the verdict in a guarded commit
+     over the comment read afresh -- only while it still carries that verdict -- and the next tick's bounce holds over
+     that work, or hands the pull request back, while a subject or branch nobody could read -- a fetch, a status, or a
+     count that did not return -- holds the tick with the verdict kept. Anything else parks under
+     `agent_execution_failed`
      (`validating/review_launch_park.parks`) in one guarded commit, prepared before its notice as the verdict parks are,
      and held to the subject and the comment's
      report, pull-request, verdict, and evidence records, and to the branch, once more behind its notice, the comment
@@ -6719,8 +6730,8 @@ of those recoverable without telling a human twice
      written away, its charge standing unstarted under the launch's own fingerprint -- lands no park either, and the
      request waits handed for the next tick to launch, honoring that charge. That commit is decided on those records,
      the anchor, the park's flags, and the run ledger as the reading behind the notice spells them, so a move after it
-     refuses the park with nothing written or reported, and one GitHub never confirmed is found standing, or not, by
-     the next tick, which posts no second notice.
+     refuses the park with nothing written or reported, and one that landed and GitHub never confirmed is found
+     standing by the next tick, which posts no second notice.
      A cleared anchor an owed launch needs is written back ahead of it in a guarded commit of its own, decided on the
      park's flags too and never made over a reading that shows a park standing, and every write here refused withholds
      the tick's state.
@@ -6846,7 +6857,10 @@ of those recoverable without telling a human twice
      `/orchestrator continue` still replays) — publish any **stranded fix** first —
      `validating/stranded._stranded_evidence` against the worktree the issue already has on disk, i.e. a commit
      an earlier run left unpushed (a dev run whose outcome the live-pause guard discarded, a run killed before its
-     push) — through the same [size gate](#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr)
+     push; a discarded reviewer-requested fix that captured no report, its request still handed, whose commit the
+     handed-request recovery's own branch reading finds missing from the pull request, is held before any
+     publication, parked ahead of this step by that recovery for the report it owes) — through the same
+     [size gate](#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr)
      the shared dev-fix publication passes, through the same shared publication seam
      (`implementing/late_push._publishes`), since a bounce that pushed unmeasured would be the way past a ceiling
      that seam holds its callers to. The gate is named

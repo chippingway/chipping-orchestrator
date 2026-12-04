@@ -12,8 +12,10 @@ first whether the request has moved on with nothing on the comment to show it
 (`has_moved_on`): the evidence it claims no longer the settled evidence, a
 commit the checkout carries that its pull request has not got, loose work in
 the checkout, or a remote that moved past it -- a review nobody is asking
-about any more, or a developer's work the stage's own bounce publishes or
-holds over. A branch nobody could read proves nothing either way.
+about any more, or work a developer may have left, which the recovery's drop holds for
+the report a commit owes (`review_resume._drops_it`) and the stage's own
+bounce holds over otherwise. A branch nobody could read proves nothing either
+way.
 
 Where nothing shows the work, the launch parks under `agent_execution_failed`
 (`parks`), the verdict dropped in the park's own write, so `/orchestrator
@@ -40,24 +42,21 @@ could read holds it, and a park another road recorded there is kept as it
 wrote it, with the verdict waiting. That write is committed over the reading
 behind the notice, so a record another road moves after it, or a field it
 owns that another road moved, refuses it with nothing written, as does a
-comment that moved under the edit; an edit GitHub never confirmed lands
-nothing anyone acts on. The run ledger read behind the notice is asked again
+comment that moved under the edit; an edit that did not land writes nothing
+anyone acts on. The run ledger read behind the notice is asked again
 whether the launch may have started (`review_handoffs.HandedLaunch.owed`): one
 that reads as the launch owed again parks nothing, so the request waits handed
 beside the charge that ledger carries, for the next entry to launch. The park's event goes out only once its record is
-down, and a refused or unconfirmed park leaves the verdict for a later tick,
-whose notice asks again.
+down. A refused park, or one whose edit did not land, writes no park, and a
+later tick that still reaches the notice for that same request asks again;
+an edit that landed and lost its response leaves the park standing and the
+verdict dropped, and the next tick posts no second notice.
 """
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from pathlib import Path
 
-from github.Issue import Issue
-
-from orchestrator.config import models as _config_models
-from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -103,39 +102,48 @@ _UNFINISHED = (
 
 
 def has_moved_on(
-    spec: _config_models.RepoSpec,
-    issue: Issue,
-    state: PinnedState,
-    handed: _verdicts.ReturnedVerdict,
-    wt: Path,
-) -> bool | None:
-    """Whether a handed request whose launch may have run has moved on: its claim superseded, or work on the branch.
+    launch: _handoffs.HandedLaunch, *, claimed: bool = True,
+) -> tuple[bool | None, _stranded._StrandedEvidence | None]:
+    """Whether a handed request whose launch may have run has moved on, and the branch reading that said so.
 
     The evidence it claims no longer the settled evidence is a review nobody
-    is asking about any more, and a commit the checkout at `wt` carries that
-    its pull request has not got is work a developer did, which the stage's
-    own bounce publishes -- and so is loose work in the checkout, or a remote
-    that moved past it, which that bounce holds over with a notice of its own.
-    False only where the branch is proved to carry nothing unpublished, and
-    None where it could not be read (`stranded._StrandedEvidence.unread`): a
-    fetch, a status, or a count that did not return proves nothing either
-    way, so the verdict waits, with nothing written, for a later reading.
+    is asking about any more -- asked first, where `claimed`, and answered
+    with no reading of the branch at all -- and a commit the checkout the
+    launch was handed carries that its pull request has not got is work a
+    developer may have left -- and so is loose work in the checkout, or a
+    remote that moved past it. False only where the branch is proved to carry nothing
+    unpublished, and None where it could not be read (`stranded.
+    _StrandedEvidence.unread`): a fetch, a status, or a count that did not
+    return proves nothing either way, so the verdict waits, with nothing
+    written, for a later reading.
+
+    Beside that answer, the one `stranded._stranded_evidence` reading it
+    took, or None where the claim answered alone, so a caller dropping the
+    request over that reading (`review_resume._drops_it`) takes no second
+    one. `claimed` False asks the branch alone, for a drop already decided on
+    something else that has to know what the branch carries.
     """
-    claim = handed.evidence
-    if claim is not None and _claims.claim_standing(state, claim) is not _claims.ClaimStanding.SETTLED:
-        return True
-    branch = _stranded._stranded_evidence(spec, wt, state, issue)
-    return None if branch.unread else not branch.settled
+    context, claim = launch.context, launch.handed.evidence
+    if claimed and claim is not None and _claims.claim_standing(
+        context.state, claim,
+    ) is not _claims.ClaimStanding.SETTLED:
+        return True, None
+    branch = _stranded._stranded_evidence(context.spec, context.wt, context.state, context.issue)
+    return (None if branch.unread else not branch.settled), branch
 
 
-def parks(launch: _handoffs.HandedLaunch, moved_on: Callable[[], bool | None]) -> None:
+def parks(
+    launch: _handoffs.HandedLaunch,
+    moved_on: Callable[[], tuple],
+) -> None:
     """Park `launch`, which may have run and left nothing to show, under `agent_execution_failed`, in one commit.
 
     `moved_on` is the caller's reading of whether the request has moved on
-    with nothing on the comment to show it (`has_moved_on`) -- its claim
-    superseded, or a commit on the branch its pull request has not got -- or
-    None where the branch could not be read, which the caller took ahead of
-    the park and which is taken again behind its notice.
+    with nothing on the comment to show it (`has_moved_on`, whose answer
+    leads what it returns) -- its claim superseded, or a commit on the branch
+    its pull request has not got -- or None where the branch could not be
+    read, which the caller took ahead of the park and which is taken again
+    behind its notice.
 
     Only behind the feedback anchor `/orchestrator continue` replays: the
     pinned one naming the post the verdict records, or none -- something
@@ -235,7 +243,7 @@ def _lands(
     launch: _handoffs.HandedLaunch,
     measured: dict,
     posted: int | None,
-    moved_on: Callable[[], bool | None],
+    moved_on: Callable[[], tuple],
 ) -> bool | None:
     """Settle the park's write behind its notice, which was `posted` as that id or None; whether it lands.
 
@@ -270,7 +278,7 @@ def _lands(
     # The branch is read ahead of the comment: its own requests are long
     # enough for another road to write there, so the reading the park's
     # commit is captured over has to be the last request before it.
-    moved = moved_on()
+    moved = moved_on()[0]
     reread = _review_comment._records_stand(context.gh, context.issue, context.state, measured, persisted=True)
     if reread is None:
         return None

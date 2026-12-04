@@ -558,6 +558,10 @@ delivery stands unbound, which holds the delivery the same way and, invalidated,
 capture's settlement of what its tick staged rides its transfer's own commit, so neither lands without the other. A
 transfer's read-back or retry, and a capture's or
 retirement's retry finding the capture past pending, hands its caller the delivery that landed.
+The quiet polls behind a reviewer-requested fix whose timeout park was lost, where the branch reading
+(`stranded._stranded_evidence`) finds a commit the pull request has not got, [retire the handed change request only in
+the write recording the report that commit owes](../tests/workflow/stages/fixing/test_unreported_fix_holds.py) and
+parking it, so a debt write that did not land retires nothing and no poll publishes that commit unreported.
 A pending capture is handed on only over readings that admit it, its road's own prerequisites included, and its
 road's own reading of the recorded pull request -- a `discussion` plan the implementing road reads as one is none of
 the run's, merged or not -- retired only by a guarded invalidation a reading proved, held to that very reading whole
