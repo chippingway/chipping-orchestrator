@@ -81,7 +81,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
-    drift as _drift,
+    content_hash as _content_hash,
     pinned_commit_models as _commit_models,
     record_admission as _record_admission,
     report_commits as _commits,
@@ -104,8 +104,8 @@ PICKUP_NOTICE = ":robot: orchestrator picking this up; starting implementation."
 # says whether a missing one may stand in, and the reroute a crash may have
 # left owed. Each has to read as the claimed reading did for either to land.
 DECIDED_ON = frozenset((
-    _drift._USER_CONTENT_HASH,
-    _drift._OBSERVED_USER_CONTENT_HASH,
+    _content_hash.USER_CONTENT_HASH,
+    _content_hash.OBSERVED_USER_CONTENT_HASH,
     _state._PARENT_NUMBER,
     _state._READY_REROUTE,
 ))
@@ -115,7 +115,7 @@ DECIDED_ON = frozenset((
 # which says whether a pickup is owed at all.
 _HANDING_OFF = _commits.ReportWrite(
     owned=frozenset((
-        _drift._USER_CONTENT_HASH,
+        _content_hash.USER_CONTENT_HASH,
         _PICKUP_COMMENT_ID,
         _state._CREATED_AT,
         _state._LAST_ACTION_COMMENT_ID,

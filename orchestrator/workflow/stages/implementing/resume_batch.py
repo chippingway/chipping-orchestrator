@@ -48,8 +48,6 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    comments as _comments,
-    content_hash as _content_hash,
     conversation_prompts as _conversation_prompts,
     messages as _messages,
     prompt_context as _prompt_context,
@@ -114,9 +112,9 @@ class _ReplyBatch:
     state: PinnedState
     delivery: _delivery.PromptDeliverySnapshot
     comments: tuple
-    regrounding: _delivery.PromptDeliverySnapshot = _DELIVERED_NOTHING
+    regrounding: _delivery.IssuePromptDelivery
+    retrying: _delivery.IssuePromptDelivery
     reserved: bool = False
-    retrying: _delivery.PromptDeliverySnapshot = _DELIVERED_NOTHING
     read: tuple = ()
     floor: int | None = None
 
@@ -126,16 +124,6 @@ class _ReplyBatch:
         return _conversation_prompts._build_human_reply_followup(
             list(self.comments),
         )
-
-    @property
-    def thread_text(self) -> str:
-        """The re-grounding conversation, as the snapshot rendered it."""
-        return self.regrounding.rendered_text
-
-    @property
-    def retry_thread_text(self) -> str:
-        """The re-grounding conversation an explicit retry is handed."""
-        return self.retrying.rendered_text
 
     @property
     def answered(self) -> tuple:
@@ -159,8 +147,7 @@ class _ReplyBatch:
         delivery: _delivery.PromptDeliverySnapshot,
         quoted: tuple,
         *,
-        thread: list,
-        issue: Issue,
+        read: _prompt_context.IssueRequirements,
     ) -> _ReplyBatch:
         """This batch, with both conversations a fresh spawn is re-grounded on.
 
@@ -175,14 +162,10 @@ class _ReplyBatch:
         and the next drift check -- on this stage or the one a handoff reaches
         -- answers them again as an edit to the issue.
         """
-        spoken = cls.for_the_developer(thread, state)
+        spoken = cls.for_the_developer(read.comments, state)
         delivered_ids = {seen.id for seen in quoted}
         regrounding, retrying = (
-            _prompt_context._thread_delivery(
-                conversation,
-                retained_ids=frozenset(_comments._orchestrator_ids(state)),
-                state_comment_id=state.comment_id,
-            )
+            read.delivery(issue_comments=conversation)
             for conversation in (
                 spoken,
                 [seen for seen in spoken if seen.id not in delivered_ids],
@@ -191,15 +174,11 @@ class _ReplyBatch:
         through = max(delivered_ids, default=0)
         return cls(
             state,
-            replace(delivery, requirements_revision=_content_hash._compute_user_content_hash(
-                issue,
-                _comments._orchestrator_ids(state),
-                comments=[seen for seen in thread if seen.id <= through],
-            )) if delivered_ids else delivery,
+            replace(delivery, requirements_revision=read.revision(through)) if delivered_ids else delivery,
             quoted,
             regrounding,
             retrying=retrying,
-            read=tuple(thread),
+            read=read.comments,
             floor=state.get(_state._LAST_ACTION_COMMENT_ID),
         )
 
@@ -266,16 +245,17 @@ def _freeze(
     developer is handed as well, so a command something demoted is neither
     acted on nor delivered as prose.
     """
-    ours = frozenset(_comments._orchestrator_ids(state))
-    thread = gh.comments_after(issue, None, state_comment_id=state.comment_id)
+    read = _prompt_context.IssueRequirements.read(
+        issue, state, comments=gh.comments_after(issue, None, state_comment_id=state.comment_id),
+    )
     unclaimed = [
-        seen for seen in filter_trusted(_since(thread, state))
-        if seen.id not in ours
+        seen for seen in filter_trusted(_since(read.comments, state))
+        if seen.id not in read.retained_ids
     ]
     delivery = _delivery.create_prompt_delivery_snapshot(
         issue_comments=_ReplyBatch.for_the_developer(unclaimed, state),
         max_chars=_UNBOUNDED_EXCERPT,
-        retained_ids=ours,
+        retained_ids=read.retained_ids,
         state=state,
         state_comment_id=state.comment_id,
     )
@@ -284,12 +264,13 @@ def _freeze(
         _reserved_elsewhere(quoted, state, continue_claimed=continue_claimed)
         or _last_word_reserved(unclaimed, state)
     ):
+        empty = read.delivery(entries=())
         return _ReplyBatch(
-            state, _DELIVERED_NOTHING, (), reserved=True,
-            read=tuple(thread), floor=state.get(_state._LAST_ACTION_COMMENT_ID),
+            state, _DELIVERED_NOTHING, (), empty, empty, reserved=True,
+            read=read.comments, floor=state.get(_state._LAST_ACTION_COMMENT_ID),
         )
     return _ReplyBatch.delivering(
-        state, delivery, quoted, thread=thread, issue=issue,
+        state, delivery, quoted, read=read,
     )
 
 

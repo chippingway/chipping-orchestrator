@@ -60,12 +60,11 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
-    comments as _comments,
     completion_checkpoint as _checkpoint,
     completion_records as _records,
     completion_routes as _routes,
-    content_hash as _content_hash,
     prompt_delivery as _prompt_delivery,
+    prompt_inputs as _inputs,
     thread_delivery as _thread_delivery,
 )
 from orchestrator.workflow.stages.implementing import resume_batch as _resume_batch, session_read as _session_read
@@ -90,14 +89,14 @@ class Attempt:
     """One actual attempt the coordinator made: what it returned, and what it ran as.
 
     `command` is the full developer command it ran under, `prompt` the text
-    it was handed, and `resumed` the conversation the coordinated run
-    resumed -- None where it opened a fresh one, a continuation of that one
-    included.
+    and requirements revision it was handed, and `resumed` the conversation
+    the coordinated run resumed. An attempt that opened a fresh conversation
+    and a continuation of that conversation both carry None.
     """
 
     agent_result: AgentResult
     command: str
-    prompt: str
+    prompt: _inputs.DeveloperPrompt
     resumed: str | None
 
 
@@ -136,7 +135,7 @@ class CompletionRoad:
             return False
         completion = _checkpoint.captured(attempt.agent_result, handoff, _records.CompletionRun(
             command=attempt.command,
-            prompt_revision=hashlib.sha256(attempt.prompt.encode()).hexdigest(),
+            prompt_revision=hashlib.sha256(attempt.prompt.text.encode()).hexdigest(),
             worktree=str(self.checkout.worktree),
             branch=self.checkout.branch,
             before_sha=self.checkout.before_sha,
@@ -188,12 +187,12 @@ def implementation_road(
     ), checkout)
 
 
-def reply_road(issue: Issue, batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> CompletionRoad:
+def reply_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> CompletionRoad:
     """A human reply's resume, frozen over the one read its batch was cut from: it settles the batch it delivers."""
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.RESUME,
         origin=_IMPLEMENTING,
-        requirements_revision=_requirements(issue, batch),
+        requirements_revision=batch.regrounding.requirements_revision,
         watermarks=batch.delivery.consumed_pairs(batch.state),
     ), checkout)
 
@@ -217,14 +216,3 @@ def retry_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> Comp
         requirements_revision=baseline if isinstance(baseline, str) else "",
         watermarks=((_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, consumed),),
     ), checkout)
-
-
-def _requirements(issue: Issue, batch: _resume_batch._ReplyBatch) -> str:
-    """The requirements the batch's one read fingerprints, as a developer prompt's read of the whole thread would.
-
-    The admission of the capture reads the thread whole and compares that
-    fingerprint (`completion_admission`), so a reply landing after this read
-    is an edit the capture is no longer the answer to.
-    """
-    ours = _comments._orchestrator_ids(batch.state)
-    return _content_hash._compute_user_content_hash(issue, ours, comments=list(batch.read))

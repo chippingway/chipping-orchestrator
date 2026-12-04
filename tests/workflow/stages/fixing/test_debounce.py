@@ -337,7 +337,7 @@ class FixingDebounceAndAckTest(unittest.TestCase, _FixingFixtureMixin):
                         head_shas=(SHA_SAME, SHA_SAME),  # no new commit
                     )
 
-                self.assertEqual(only_prompt(mocks), pr_feedback_prompt((comment,)))
+                self.assertEqual(only_prompt(mocks), pr_feedback_prompt((comment,), issue=scenario.issue))
                 mocks[PUSH_BRANCH].assert_not_called()
                 self.assertEqual(scenario.github.label_history, [])
                 self.assertEqual(scenario.github.posted_comments, [])
@@ -382,7 +382,7 @@ class FixingDebounceAndAckTest(unittest.TestCase, _FixingFixtureMixin):
                 head_shas=(SHA_BEFORE, SHA_AFTER),  # HEAD advanced
             )
 
-        self.assertEqual(only_prompt(mocks), pr_feedback_prompt((comment,)))
+        self.assertEqual(only_prompt(mocks), pr_feedback_prompt((comment,), issue=scenario.issue))
         # The interrupted commit is NOT pushed and nothing is consumed.
         mocks[PUSH_BRANCH].assert_not_called()
         self.assertEqual(scenario.github.label_history, [])

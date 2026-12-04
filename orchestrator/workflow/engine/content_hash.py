@@ -13,21 +13,45 @@ comment, as that child's first baseline."""
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Container
 
 from github.Issue import Issue
 from github.IssueComment import IssueComment
 
 from orchestrator.github.comments import is_trusted_author
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER
+from orchestrator.github.pinned_state import PINNED_STATE_MARKER, PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
     run_grant_request as _run_grant_request,
 )
+from orchestrator.workflow.engine.prompt_inputs import Comment
+
+USER_CONTENT_HASH = "user_content_hash"
+OBSERVED_USER_CONTENT_HASH = "observed_user_content_hash"
+
+
+def recorded_revision(state: PinnedState) -> str | None:
+    """The fingerprint the issue settled, or the observed one until its first settlement."""
+    for key in (USER_CONTENT_HASH, OBSERVED_USER_CONTENT_HASH):
+        revision = state.get(key)
+        if isinstance(revision, str):
+            return revision
+    return None
+
+
+def unbaselined(state: PinnedState) -> bool:
+    """Whether a record carries neither a settled nor an observed requirements fingerprint.
+
+    A split child reaching `ready` needs one of those readings to establish
+    the requirements it was created with. Without it, the child is decomposed
+    again before its current requirements can become a baseline.
+    """
+    return recorded_revision(state) is None
 
 
 def _is_hidden_comment(
-    issue_comment: IssueComment, orchestrator_ids: set[int],
+    issue_comment: IssueComment | Comment, orchestrator_ids: Container[int],
 ) -> bool:
     """True for comments that never count as user-authored requirements:
     orchestrator markers, orchestrator-authored IDs, bots, and untrusted
@@ -44,7 +68,7 @@ def _is_hidden_comment(
     return not is_trusted_author(user)
 
 
-def _is_operator_control(issue_comment: IssueComment) -> bool:
+def _is_operator_control(issue_comment: IssueComment | Comment) -> bool:
     """Whether this whole comment is a command rather than requirements text.
 
     A bare `/orchestrator continue` is the retry a parked stage offered: each
@@ -70,7 +94,7 @@ def _is_operator_control(issue_comment: IssueComment) -> bool:
 
 
 def _comment_body_for_hash(
-    issue_comment: IssueComment, orchestrator_ids: set[int],
+    issue_comment: IssueComment | Comment, orchestrator_ids: Container[int],
 ) -> str | None:
     """Return user-authored requirements text, or None for filtered content."""
     if _is_hidden_comment(issue_comment, orchestrator_ids):
@@ -81,7 +105,7 @@ def _comment_body_for_hash(
 
 
 def _compute_user_content_hash(
-    issue: Issue, orchestrator_ids: set[int], *, comments=None,
+    issue: Issue, orchestrator_ids: Container[int], *, comments=None,
 ) -> str:
     """SHA-256 over title + body + human-authored comments.
 
@@ -138,7 +162,7 @@ def _compute_user_content_hash(
 
 
 def _hash_requirements(
-    title: str, body: str, comments, orchestrator_ids: set[int],
+    title: str, body: str, comments, orchestrator_ids: Container[int],
 ) -> str:
     """The user-content hash of a title, a body, and a comment batch already read.
 

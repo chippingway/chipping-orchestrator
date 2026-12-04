@@ -171,7 +171,7 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
 
         # One run, handed exactly this batch: the pause refuses what the run
         # produced, never the delivery that reached it.
-        self.assertEqual(only_prompt(mocks), pr_feedback_prompt([FEEDBACK]))
+        self.assertEqual(only_prompt(mocks), pr_feedback_prompt([FEEDBACK], issue=issue))
         get_issue_mock.assert_called_with(ISSUE)
         _assert_fixing_pause_preserves_state(
             self,

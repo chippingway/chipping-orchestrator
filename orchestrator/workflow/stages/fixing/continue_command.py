@@ -39,8 +39,8 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.github.comments import filter_trusted
 from orchestrator.workflow.engine import comments as _comments, messages as _messages
+from orchestrator.workflow.engine.prompt_inputs import Comment
 from orchestrator.workflow.stages.fixing import (
     bookmarks as _bookmarks,
     feedback as _feedback,
@@ -112,12 +112,12 @@ def _reconstruct_pending_fix_batch(
     )
     inline, summaries = _bookmarks._reconstruct_review_surfaces(gh, pr, state)
     return _models._FixingFeedback(
-        issue_thread=filter_trusted(thread),
+        issue_thread=Comment.trusted(thread),
         pr_conversation=_anchored(
-            gh, pr, state, filter_trusted(conversation),
+            gh, pr, state, Comment.trusted(conversation),
         ),
-        review_comments=filter_trusted(inline),
-        review_summaries=filter_trusted(summaries),
+        review_comments=Comment.trusted(inline),
+        review_summaries=Comment.trusted(summaries),
     )
 
 
@@ -141,7 +141,7 @@ def _anchored(gh, pr, state, rebuilt: list) -> list:
         feedback_item.id == anchor.id for feedback_item in rebuilt
     ):
         return rebuilt
-    return [_feedback_posts.ShownPost(anchor)] + rebuilt
+    return [Comment.read(_feedback_posts.ShownPost(anchor))] + rebuilt
 
 
 def _carried_fresh_feedback(
@@ -250,10 +250,9 @@ def _handle_continue_command(
         the dev.
     """
     park_reason = ctx.state.get(_state._PARK_REASON)
+    read = feedback.thread.comments if feedback.thread else ()
     batch = (
-        _reconstruct_pending_fix_batch(
-            ctx.gh, ctx.issue, ctx.pr, ctx.state, feedback.read,
-        )
+        _reconstruct_pending_fix_batch(ctx.gh, ctx.issue, ctx.pr, ctx.state, read)
         if park_reason in _messages._CONTINUE_PARK_REASONS
         else _models._no_fixing_feedback()
     )

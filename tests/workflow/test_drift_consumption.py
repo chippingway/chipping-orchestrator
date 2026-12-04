@@ -284,7 +284,8 @@ class DriftResumeConsumptionTest(_RebasedUnderAnEdit, unittest.TestCase):
         # Asserted whole rather than searched, because what the crossing is
         # about is the batch: a second copy of the instruction reads as a
         # substring hit and does not survive this comparison.
-        self.assertEqual(self._fix_round(), pr_feedback_prompt(self._unread()))
+        expected = pr_feedback_prompt(self._unread(), issue=self.issue)
+        self.assertEqual(self._fix_round(), expected)
 
     def test_what_the_excerpt_cut_is_still_owed(self) -> None:
         # A reply long enough that the excerpt keeps its tail and nothing

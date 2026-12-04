@@ -82,11 +82,6 @@ _reported = support._reported
 
 GET_ISSUE = "get_issue"
 
-# The live thread reader a fresh respawn's preamble would take a SECOND read
-# through, and what it would carry if it ever ran on this road.
-RECENT_COMMENTS = "_recent_comments_text"
-A_SECOND_READ = "@alice: a comment this tick never froze"
-
 # How far the issue had already read its thread when the edit arrived: below
 # every reply these cases go on to write, which is what the fake client's own
 # ascending ids guarantee.
@@ -353,17 +348,16 @@ class ImplementingDriftSettlementTest(_EditedThread, unittest.TestCase):
         # its own. Read live it would be a SECOND reading of the thread,
         # newer than the record this tick settles: a comment written in
         # between would reach the agent and be handed to it again on the next
-        # poll. So the frozen words are handed over, and the live reader --
-        # seeded here with words nothing froze -- is not called at all.
+        # poll. The tick reads the thread for detection, delivery, and the
+        # question park's watermark. Re-grounding uses the delivery read.
         self._seed(dev_session_id=None)
         spoke = self._they_say(GUIDANCE)
 
-        with patch.object(
-            _prompt_context, RECENT_COMMENTS, MagicMock(return_value=A_SECOND_READ),
-        ):
+        with patch.object(self.issue, "get_comments", wraps=self.issue.get_comments) as reads:
             quoted = _the_one_prompt(self._drifts(
                 _agent(session_id=FRESH_SESSION, last_message=QUESTION_REPLY),
             ))
+            self.assertEqual(reads.call_count, 3)
 
         self.assertEqual(
             quoted,

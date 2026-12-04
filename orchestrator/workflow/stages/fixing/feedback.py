@@ -76,6 +76,7 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    prompt_context as _prompt_context,
     prompt_delivery as _delivery,
     report_consumed_values as _consumed,
     report_delivery_state as _delivery_state,
@@ -83,6 +84,7 @@ from orchestrator.workflow.engine import (
     run_grant_request as _run_grant_request,
     thread_delivery as _thread_delivery,
 )
+from orchestrator.workflow.engine.prompt_inputs import Comment
 from orchestrator.workflow.stages.fixing import models as _models
 from orchestrator.workflow.stages.in_review import (
     surfaces as _in_review_surfaces,
@@ -148,8 +150,9 @@ def _reviewed(read) -> list:
     orchestrator posts no review and no inline comment -- the same empty set
     the settlement derives for them.
     """
+    frozen = Comment.read_all(read)
     return [
-        found for found in sorted(read, key=lambda seen: seen.id)
+        found for found in sorted(frozen, key=lambda seen: seen.id)
         if _delivery.classify_review_trust(found) == _ADMITTED
     ]
 
@@ -206,12 +209,12 @@ def _rescan_fixing_feedback(
     watermarks settled here stop below it and hand it to a second developer on
     the next poll.
     """
-    thread = list(issue.get_comments())
-    conversation = _in_review_surfaces._unread_pr_conversation(gh, pr, state)
+    thread = _prompt_context.IssueRequirements.read(issue, state)
+    conversation = Comment.read_all(_in_review_surfaces._unread_pr_conversation(gh, pr, state))
     return _models._FixingFeedback(
         issue_thread=_unclaimed(
             _in_review_surfaces._unread_issue_thread(
-                gh, issue, state, comments=thread,
+                gh, issue, state, comments=thread.comments,
             ),
             state,
         ),
@@ -222,15 +225,11 @@ def _rescan_fixing_feedback(
         review_summaries=_reviewed(gh.pr_reviews_after(
             pr, state.get("pr_last_review_summary_id"),
         )),
-        read=tuple(thread),
-        # What the re-grounding conversation cut from that read may keep
-        # whatever the author allowlist says: the ids this orchestrator wrote
-        # down as it posted them, which is the only evidence a body is its own.
-        retained=frozenset(_comments._orchestrator_ids(state)),
+        thread=thread,
         known_through=_thread_delivery.known_through_both(
             gh,
             issue,
-            thread,
+            thread.comments,
             conversation,
             state.get(_delivery.PINNED_PR_LAST_COMMENT_ID),
             state.get(_delivery.PINNED_LAST_ACTION_COMMENT_ID),

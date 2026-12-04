@@ -42,6 +42,7 @@ developer was out.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -63,24 +64,12 @@ class _FixingFeedback:
     the batch a prompt quotes and the batch a settlement records cannot part
     company the way two separately-built lists can.
 
-    `read` is the issue-thread read those lists were CUT from, kept whole
-    because the round owes that surface more answers than the batch: the
-    conversation a retired session is re-grounded on, and the requirements
-    fingerprint its report is stamped with. Taken again later in the tick,
-    each of those is a newer read than the batch -- so a comment landing in
-    between reaches the agent, or is recorded as requirements somebody
-    answered, while the watermarks this batch settles stop below it and hand
-    it to a second developer on the next poll. Empty is a batch no thread read
-    produced: a replay rebuilt from pinned ids, which is merged into one that
-    did.
-
-    `retained` rides beside it because the second of those answers needs it:
-    the comment ids this orchestrator recorded at the moment it POSTED them,
-    which is the only admissible evidence that a body is its own. A
-    re-grounding conversation is a thread the orchestrator is half of, so with
-    `ALLOWED_ISSUE_AUTHORS` set and the bot's login absent from it -- the shape
-    a deployment lands on by writing down only its humans -- a spawn would
-    otherwise read the answers without the questions they answer.
+    `thread` holds the issue text and comments from the scan that selected
+    the feedback. A replacement session's conversation and the report's
+    requirements fingerprint both use those values. The recorded ids in
+    that read let a replacement quote the orchestrator's questions alongside
+    the human answers. A replay reconstructed from bookmarked ids takes its
+    thread from the rescan it merges with.
 
     `known_through` is the newest IssueComment id the scan's two reads prove
     complete beneath (`engine/thread_delivery.known_through`), which the
@@ -92,9 +81,13 @@ class _FixingFeedback:
     pr_conversation: list
     review_comments: list
     review_summaries: list
-    read: tuple = ()
-    retained: frozenset = frozenset()
+    thread: _prompt_context.IssueRequirements | None = None
     known_through: int | None = None
+
+    @cached_property
+    def issue_thread_ids(self) -> frozenset[int]:
+        """Issue replies handled by this batch, excluded from either session's history excerpt."""
+        return frozenset(reply.id for reply in self.issue_thread)
 
     @property
     def issue_space(self) -> list:
@@ -112,23 +105,11 @@ class _FixingFeedback:
         )
 
     @property
-    def thread_text(self) -> str:
-        """The conversation a fresh spawn is re-grounded on, off this read.
-
-        Rendered here rather than by the resume, so the prompt a retired
-        session earns and the batch that prompt answers come off the one
-        reading: taken again at spawn time it is minutes newer, and the
-        comment written in between reaches the agent under watermarks that
-        stop below it -- which is a second developer paid for it next poll.
-
-        Our OWN posts are kept in it by recorded id, whatever the allowlist
-        says about the account this token belongs to: an agent re-grounded on
-        the answers without the questions they answer is re-grounded on half a
-        thread.
-        """
-        return _prompt_context._thread_text(
-            self.read, retained_ids=self.retained,
-        )
+    def requirements(self) -> _prompt_context.IssueRequirements:
+        """The scan that selected this feedback and supplies the issue text for either session."""
+        if self.thread is None:
+            raise ValueError("A fixing resume needs the rescan that read the issue")
+        return self.thread
 
     def merged_with(self, other: _FixingFeedback) -> _FixingFeedback:
         """Two readings of one round, joined on the surface each was read from.
@@ -162,8 +143,7 @@ class _FixingFeedback:
             # The rescan's, because it is the one of the two that a thread
             # read produced: a replay is rebuilt from pinned ids and has none,
             # and the ids retained for that read belong to it.
-            read=other.read or self.read,
-            retained=other.retained or self.retained,
+            thread=other.thread or self.thread,
             known_through=self._bound(other),
         )
 

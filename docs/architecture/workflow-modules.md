@@ -117,10 +117,13 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the artifact's entry alone, over the comment as it stands, for a settlement that did not
                             land, and answers whether the tick holds -- a comment unreadable, replaced, or no longer
                             parsing, or a write nobody confirmed
-    prompt_context.py       trusted-author thread reads, retained orchestrator comment ids, quoted comment lines, and
-                            bounded tracked-repository awareness for agent prompts; marker text alone cannot admit a
-                            comment, and a delivery snapshot over a read taken by the pinned comment's id is handed
-                            that id too. `_delivered_thread` takes the read ITSELF for the prompts whose delivery is
+    prompt_inputs.py        immutable issue text, comment values and authors, and a developer attempt's prompt and
+                            requirements revision. `_prompt_comment_chunk` renders a comment admitted by its author
+                            or retained orchestrator id
+    prompt_context.py       `IssueRequirements` freezes the issue and comments for rendering and hashing. This
+                            module builds conversation excerpts and bounded tracked-repository context. A snapshot
+                            over a read taken by the pinned comment's id receives that id. `_delivered_thread`
+                            takes the read for the prompts whose delivery is
                             recorded -- the text, the entries it is made of, and the revision that read fingerprints
                             to, so a prompt and the mark taken for it cannot be two readings; the comments a caller
                             already answered as controls -- the bare continue a retry spent -- come out of that read,
@@ -129,6 +132,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             exact delivered issue-thread, PR-conversation, inline-review, and review-summary inputs;
                             preserves distinct namespaces, watermark fields, bounded-excerpt omissions, filtering decisions,
                             and requirements revisions without copying live thread tips or taking unrestricted maximums.
+                            `IssuePromptDelivery` carries the frozen issue text and builds a developer prompt with
+                            the revision of that read.
                             A caller that names the pinned state comment has it excluded by id on the issue thread, so a
                             reply quoting its marker is still a reply; one that does not keeps the marker test. The
                             forged-marker refusal is the two IssueComment surfaces' alone, because those are the two
@@ -599,7 +604,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             authors, and whole-comment operator commands, over the live thread or a read the caller
                             already holds -- the title and body included, for a caller that digests them too, or a
                             split child's create answer with no comment; one algorithm, so a recorded value it does
-                            not reproduce is no reading of the thread, whoever wrote it
+                            not reproduce is no reading of the thread, whoever wrote it. `recorded_revision` reads
+                            the settled or observed fingerprint. `unbaselined` identifies an issue with neither,
+                            so `ready` can reroute a split child whose original requirements cannot be established
     drift.py                baseline persistence, the dev resume a requirements edit earns, and the
                             pre-implementation decomposition reset; no road here marks a thread read to its tip,
                             since a tip crosses what a bounded excerpt dropped and what landed while an agent was
@@ -610,9 +617,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             asked over a thread reading its caller holds (`reading`), it fingerprints that reading and
                             stages a first baseline, or one the observed reading confirmed, for the caller's own
                             checkpoint to land. A recorded value no current reading reproduces is drift, left as
-                            recorded and never rewritten in the current spelling.
-                            `_unbaselined` is what a missing baseline is: a record carrying neither reading as a
-                            string, which `ready` reroutes a split's child on. An issue whose workflow label reads
+                            recorded and never rewritten in the current spelling. A report refresh passes its
+                            frozen fingerprint to `compare_requirements_revision`. An issue whose workflow label reads
                             `workflow:blocked` is answered with nothing done -- no fingerprint, no baseline recorded
                             or initialized, no drift -- since its requirements wait for `ready`
     drift_delivery.py       the prompt a requirements edit is answered with and the record of what it quoted, frozen
@@ -4413,6 +4419,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             deleted between two reads would reach the developer in the prompt while the requirements
                             fingerprint beside it never saw it, and the report that round writes is then one no
                             settlement can place
+      requirements.py       the frozen issue title, body, and earlier human guidance accompanying PR feedback
+                            on an existing developer session
       resume.py             the dev run — routing through `implementing/execution.py`'s bounded coordinator to
                             recover premature AGY command exits before disposition — whose head is read on BOTH sides
                             of it however the run ended -- a timeout is a way to commit like any other, and the road
@@ -4747,7 +4755,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             (`completion_roads.py`), as named fields, so a mistyped option fails where the request
                             is built; beside them, the
                             split rationale a fresh spawn is re-grounded with, read off the resumed issue's pinned
-                            state and never a caller's
+                            state
+      fresh_retry.py        checkpoints the failed session's removal and any replacement a handed request owes.
+                            Uses the selected delivery or reads comments on the issue fetched by the pause guard,
+                            fetching the issue itself when the guard was disabled
       execution.py          one resume, the command its plan locked pinned to `dev_agent` before its first attempt,
                             its poisoned-session retry -- withheld on an issue a poll observed closed,
                             since that retry is a SECOND agent -- and what each attempt is allowed to persist; the

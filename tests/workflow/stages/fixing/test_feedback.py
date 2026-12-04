@@ -523,7 +523,7 @@ class FixingDeliverySettlementTest(unittest.TestCase, _FixingFixtureMixin):
 
                 # One developer, handed exactly this batch and nothing else.
                 self.assertEqual(
-                    only_prompt(mocks), pr_feedback_prompt(list(ON_ONE_REPLY)),
+                    only_prompt(mocks), pr_feedback_prompt(ON_ONE_REPLY, issue=self._issue),
                 )
                 settled = self._readers()
                 # The thread reader covers the reply, so a route change out of
@@ -571,7 +571,7 @@ class FixingDeliverySettlementTest(unittest.TestCase, _FixingFixtureMixin):
                 # -- and none of it is recorded: what the guards refuse is the
                 # RESULT, not the delivery attempt.
                 self.assertEqual(
-                    only_prompt(mocks), pr_feedback_prompt(list(ON_ONE_REPLY)),
+                    only_prompt(mocks), pr_feedback_prompt(ON_ONE_REPLY, issue=self._issue),
                 )
                 self.assertEqual(self._readers(), SEEDED_READERS)
                 self.assertEqual(self._github.label_history, [])
@@ -594,7 +594,7 @@ class FixingDeliverySettlementTest(unittest.TestCase, _FixingFixtureMixin):
             push_branch=False,
         )
 
-        self.assertEqual(only_prompt(mocks), pr_feedback_prompt(list(ON_ONE_REPLY)))
+        self.assertEqual(only_prompt(mocks), pr_feedback_prompt(ON_ONE_REPLY, issue=self._issue))
         self.assertEqual(self._readers(), SEEDED_READERS)
         self.assertEqual(
             crash.frozen_record(
@@ -618,7 +618,7 @@ class FixingDeliverySettlementTest(unittest.TestCase, _FixingFixtureMixin):
             placed={ON_THE_THREAD: ON_ONE_REPLY},
         )
 
-        self.assertEqual(only_prompt(mocks), pr_feedback_prompt(list(ON_ONE_REPLY)))
+        self.assertEqual(only_prompt(mocks), pr_feedback_prompt(ON_ONE_REPLY, issue=self._issue))
         self.assertEqual(self._readers(), _readers_after(**{
             LAST_ACTION_COMMENT_ID: TRIGGER_ID,
             PR_LAST_COMMENT_ID: TRIGGER_ID,
@@ -634,6 +634,7 @@ class FixingDeliverySettlementTest(unittest.TestCase, _FixingFixtureMixin):
             extra_state=dict(SEEDED_READERS),
         ))
         self._github = scenario.github
+        self._issue = scenario.issue
 
         with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
             return self._run_fixing(

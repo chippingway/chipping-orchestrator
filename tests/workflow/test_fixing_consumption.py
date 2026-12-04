@@ -209,7 +209,7 @@ class DeliveredFixFeedbackTest(unittest.TestCase, _FixRoundFixtureMixin):
         # them survives this comparison.
         self.assertEqual(
             fixing_prompts,
-            [pr_feedback_prompt([self._authorization(issue)])],
+            [pr_feedback_prompt([self._authorization(issue)], issue=issue)],
         )
         self.assertTrue(gh.pinned_data(ISSUE).get(AWAITING_HUMAN))
         self.assertGreaterEqual(

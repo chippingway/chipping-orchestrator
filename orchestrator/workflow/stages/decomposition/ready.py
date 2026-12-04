@@ -18,7 +18,7 @@ the issue goes back to `decomposing`. A thread nobody could read holds the
 decision with nothing done.
 
 A split's child carrying no baseline at all -- neither its creation's nor an
-observed reading standing in for it (`engine/drift._unbaselined`) -- takes the
+observed reading standing in for it (`engine/content_hash.unbaselined`) -- takes the
 same route. A child is created to carry the requirements its split cut for it,
 and its seed records them off the create itself; one seeded without them, by a
 recovery or a resumed walk, has nothing proving it still says what it was cut
@@ -104,7 +104,7 @@ _WIPED = frozenset((
 # relabel is owed, decided on what the decision read and on what it wipes. The
 # consumer ledger the accounting extends is the tick's own move, owned with it.
 _REROUTING = _commits.ReportWrite(
-    owned=_WIPED | {_drift._USER_CONTENT_HASH, _state._READY_REROUTE},
+    owned=_WIPED | {_content_hash.USER_CONTENT_HASH, _state._READY_REROUTE},
     decided_on=_handoff.DECIDED_ON | _WIPED,
 )
 
@@ -148,7 +148,7 @@ def _compared(
     baseline, or one an observed reading confirmed, it stages on `state` lands
     in the handoff's own checkpoint.
     """
-    if _state._names_an_issue(state.get(_state._PARENT_NUMBER)) and _drift._unbaselined(state):
+    if _state._names_an_issue(state.get(_state._PARENT_NUMBER)) and _content_hash.unbaselined(state):
         ids = _comments._orchestrator_ids(state)
         return _content_hash._compute_user_content_hash(issue, ids, comments=comments), True
     return _drift._detect_user_content_change(gh, issue, state, reading=comments), False

@@ -108,7 +108,7 @@ def _run_validating_drift(
         # The frozen conversation the fresh-respawn preamble is re-grounded
         # with, so a rotated or retired session is handed this tick's one
         # read rather than a newer one the settlement never saw.
-        thread_text=answered.delivery.rendered_text,
+        delivery=answered.delivery,
         # Frozen over that same reading, beside the round this stage stood
         # down for, so a held return is captured with its report.
         completion=_drift_road.road(

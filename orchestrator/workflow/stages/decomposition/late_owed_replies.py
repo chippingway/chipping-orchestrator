@@ -29,7 +29,7 @@ from dataclasses import replace
 
 from github.Issue import Issue
 
-from orchestrator.workflow.engine import prompt_context as _prompt_context
+from orchestrator.workflow.engine import prompt_context as _prompt_context, prompt_inputs as _inputs
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 
@@ -78,7 +78,7 @@ def _conversation(generation: LateGeneration, issue: Issue) -> str:
     read = list(issue.get_comments())
     excerpt = _prompt_context._thread_text(read)
     owed = [
-        _prompt_context._prompt_comment_chunk(issue_comment)
+        _inputs._prompt_comment_chunk(issue_comment)
         for issue_comment in read
         if issue_comment.id in generation.owed_replies
     ]

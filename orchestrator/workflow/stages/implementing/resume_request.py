@@ -27,9 +27,15 @@ from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow import state as _workflow_state
-from orchestrator.workflow.engine import decomposition_prompts as _decomposition_prompts
+from orchestrator.workflow.engine import (
+    decomposition_prompts as _decomposition_prompts,
+    prompt_delivery as _delivery,
+)
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
-from orchestrator.workflow.stages.implementing import completion_roads as _roads, state as _state
+from orchestrator.workflow.stages.implementing import (
+    completion_roads as _roads,
+    state as _state,
+)
 
 
 @dataclass(frozen=True)
@@ -45,15 +51,10 @@ class _DevResumeRequest:
     # them a second time.
     followup_has_tracked_repos: bool = False
     pause_guard: bool = False
-    # The conversation a FRESH spawn is re-grounded with, where the caller
-    # froze one. A retired session turns a resume into a spawn with no
-    # transcript, so its prompt quotes the thread -- and read at spawn time
-    # that is a second reading minutes newer than the batch the caller will
-    # settle, which delivers a comment nothing records. None is every caller
-    # holding no frozen read, where the prompt builder takes its own; an
-    # empty string is a frozen conversation with nothing in it, and is quoted
-    # as that.
-    thread_text: str | None = None
+    # The requirements delivered with the followup. A bare retry resumes
+    # its transcript and carries only the context for a replacement session.
+    delivery: _delivery.PromptDeliverySnapshot | None = None
+    regrounding: _delivery.IssuePromptDelivery | None = None
     # The launch the resume is, where it is owed exactly once -- a handed
     # change request's developer: the lifetime run count it is owed at and
     # what else it stands on, which the run circuit holds it to on the
@@ -70,6 +71,24 @@ class _DevResumeRequest:
     # developer revision's (`decomposition/late_revision_road`). None for
     # every other resume, which captures nothing.
     completion: _roads.CompletionRoad | None = None
+    # Current requirements to put ahead of the followup on an existing session.
+    # A fresh session receives its issue context in the respawn preamble.
+    resume_context: str = ""
+
+    @property
+    def fresh_delivery(self) -> _delivery.IssuePromptDelivery | None:
+        if self.regrounding is not None:
+            return self.regrounding
+        return self.delivery if isinstance(self.delivery, _delivery.IssuePromptDelivery) else None
+
+    @property
+    def resumed_requirements(self) -> str | None:
+        if self.delivery is not None:
+            return self.delivery.requirements_revision
+        if self.completion is not None:
+            return self.completion.handoff.requirements_revision or None
+        baseline = self.state.get(_delivery.PINNED_USER_CONTENT_HASH)
+        return baseline if isinstance(baseline, str) else None
 
     @property
     def resolved_stage(self) -> str:
