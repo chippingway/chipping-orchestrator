@@ -18,6 +18,8 @@ extra run is a second answer to a prompt somebody has already answered.
 from __future__ import annotations
 
 from orchestrator.workflow.engine import conversation_prompts as _conversation_prompts
+from orchestrator.workflow.engine.prompt_inputs import IssueText
+from orchestrator.workflow.stages.fixing import requirements as _requirements
 
 # The rule `_build_fresh_respawn_preamble` closes its re-grounding block with,
 # and the join the task below it is added on.
@@ -25,9 +27,13 @@ _RESPAWN_DIVIDER = "----------------------------------------"
 _TASK_JOIN = "\n\n"
 
 
-def pr_feedback_prompt(comments) -> str:
-    """The whole prompt this batch earns, built as the resume builds it."""
-    return _conversation_prompts._build_pr_comment_followup(list(comments))
+def pr_feedback_prompt(comments, *, issue=None, guidance=()) -> str:
+    """The feedback task, with current requirements when resuming an existing session."""
+    task = _conversation_prompts._build_pr_comment_followup(list(comments))
+    if issue is None:
+        return task
+    requirements = _requirements.issue_context(IssueText.read(issue), list(guidance))
+    return f"{requirements}\n\n{task}"
 
 
 def replayed_task(prompt: str) -> str:

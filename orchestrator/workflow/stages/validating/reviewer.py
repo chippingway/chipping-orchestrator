@@ -116,6 +116,7 @@ from orchestrator.workflow.engine import (
     completion_verdicts as _completion_verdicts,
     guards as _guards,
     prompt_context as _prompt_context,
+    prompt_delivery as _delivery,
     review_prompts as _review_prompts,
     run_charge_state as _run_charge_state,
     usage as _usage,
@@ -175,7 +176,7 @@ def _run_reviewer_round(
         stage="validating",
         backend=config.REVIEW_AGENT,
         prompt=_review_prompt(
-            spec, issue, state, delivered.rendered_text, handover,
+            spec, state, delivered, handover,
         ),
         cwd=wt,
         agent_spec=config.REVIEW_AGENT_SPEC,
@@ -327,15 +328,14 @@ def _read_again_on_return(
 
 def _review_prompt(
     spec: _config_models.RepoSpec,
-    issue: Issue,
     state: PinnedState,
-    thread_text: str,
+    delivered: _delivery.IssuePromptDelivery,
     handover: _review_comment._ResolvedSubject,
 ) -> str:
     """The prompt one round's reviewer is handed, over the subject and evidence the round resolved."""
     _, dev_backend, _, _ = _dev_session_read._read_dev_session(state)
     return _review_prompts._build_review_prompt(
-        spec, issue, thread_text, config.default_repo_specs(),
+        spec, delivered.issue_text, delivered.rendered_text, config.default_repo_specs(),
         _review_prompts.ReviewHandover(
             dev_backend=dev_backend, subject=handover.subject, evidence=handover.evidence,
         ),

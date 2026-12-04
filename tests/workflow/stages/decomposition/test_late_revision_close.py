@@ -44,6 +44,7 @@ from tests.workflow.stages.decomposition.late_observation_seams import (
 from tests.workflow.stages.decomposition.late_requirements_support import KEY_USER_CONTENT_HASH
 from tests.workflow.stages.decomposition.late_revision_support import (
     DEV_ACK,
+    DEV_SESSION_ID,
     RevisionCase,
 )
 from tests.workflow.stages.decomposition.late_run_support import agent_reply
@@ -159,6 +160,21 @@ class LatchedDuringTheResumeTest(
     def setUp(self) -> None:
         self._fresh_process()
         self._seed_drifted()
+
+    def test_close_during_removal_stops_the_retry(self) -> None:
+        stale = agent_reply("", stderr="No conversation found with session ID")
+        with latches_on_call(
+            self.github, REPO_SLUG, LATE_ISSUE_NUMBER, "edit_pinned_state",
+            when=lambda args: not args[1].get(DEV_SESSION_ID),
+        ):
+            outcome, spawn = self._revise(reply=stale)
+
+        spawn.assert_called_once()
+        pinned = self._pinned()
+        self.assertEqual(outcome.disposition, _LateDisposition.CANCELLED)
+        self.assertTrue(pinned[KEYS.cancelled])
+        self.assertFalse(pinned.get(DEV_SESSION_ID))
+        self.assertEqual(pinned["agent_runs_used"], 1)
 
     def test_the_candidate_is_not_remeasured(self) -> None:
         with self.assertLogs(_WORKFLOW_LOG):

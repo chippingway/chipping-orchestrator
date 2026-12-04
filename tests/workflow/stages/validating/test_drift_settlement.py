@@ -92,10 +92,6 @@ OVERSIZED_REPLY = f"{_BEYOND_THE_BOUND} {OVERSIZED_TAIL}"
 
 GET_ISSUE = "get_issue"
 COMMENT = "comment"
-# The live thread reader a fresh respawn's preamble would take a SECOND read
-# through, and what it would carry if it ever ran on this road.
-RECENT_COMMENTS = "_recent_comments_text"
-A_SECOND_READ = "@alice: a comment this tick never froze"
 RUN_AGENT = "run_agent"
 LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 USER_CONTENT_HASH = "user_content_hash"
@@ -350,18 +346,18 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
         # a transcript the backend lost -- and what runs then is a fresh spawn
         # re-grounded with a conversation of its own. Read live that would be
         # a SECOND reading, newer than the record this tick settles, so the
-        # frozen words are handed over and the live reader is never called.
+        # frozen words are handed over. The tick reads the thread for
+        # detection, delivery, and the question park's watermark.
         self.github.seed_state(
             self.issue, **{**self._pinned(), "dev_session_id": None},
         )
         spoke = self._they_say(GUIDANCE)
 
-        with patch.object(
-            _prompt_context, RECENT_COMMENTS, MagicMock(return_value=A_SECOND_READ),
-        ):
+        with patch.object(self.issue, "get_comments", wraps=self.issue.get_comments) as reads:
             quoted = _the_one_prompt(self._drifts(
                 _agent(session_id="fresh-sess", last_message=QUESTION_REPLY),
             ))
+            self.assertEqual(reads.call_count, 3)
 
         self.assertEqual(
             quoted,

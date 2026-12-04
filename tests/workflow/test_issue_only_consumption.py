@@ -224,6 +224,15 @@ class DeliveredIssueReplyTest(unittest.TestCase, _ConsumptionFixtureMixin):
         self.assertIsNone(self._state(gh).get(PENDING_FIX_ISSUE_MAX_ID))
 
     def test_relabel_routes_the_unread_surface(self) -> None:
+        for edit in (None, "Make the SQLite cache read-only."):
+            with self.subTest(edit=edit):
+                prompt = self._routed_prompt(edit)
+                self.assertIn(PR_CONVERSATION_BODY, prompt)
+                self.assertNotIn(DELIVERED_REPLY, prompt)
+                if edit is not None:
+                    self.assertIn(edit, prompt)
+
+    def _routed_prompt(self, edit: str | None) -> str:
         # Back in review over an approval of the requirements the resume left,
         # which is what a stage reading the thread past the reply stands on.
         gh, issue = self._deliver_through_validating()[:2]
@@ -241,16 +250,16 @@ class DeliveredIssueReplyTest(unittest.TestCase, _ConsumptionFixtureMixin):
             PR_CONVERSATION_ID,
         )
 
+        if edit is not None:
+            reply = next(comment for comment in issue.comments if comment.id == ISSUE_REPLY_ID)
+            reply.edit(edit)
         fixing_mocks = self._run_dev_stage(LABEL_FIXING, gh, issue)
 
-        prompt = "\n".join(self._prompts(fixing_mocks))
-        self.assertIn(PR_CONVERSATION_BODY, prompt)
-        self.assertNotIn(DELIVERED_REPLY, prompt)
-        # Only what this prompt carried is consumed, so the issue thread is
-        # still answered by the cursor the validating resume settled.
+        # A change in the wording of an existing reply does not move its id.
         self.assertEqual(
             self._state(gh).get(PR_LAST_COMMENT_ID), PR_CONVERSATION_ID,
         )
+        return "\n".join(self._prompts(fixing_mocks))
 
     def _approved_meanwhile(self, gh) -> None:
         """Record the approval of the requirements the baseline now holds, as a reviewer's leaves it."""

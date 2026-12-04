@@ -48,6 +48,11 @@ AGENT_RUN_FINGERPRINT = "agent_run_fingerprint"
 # such launch has started.
 AGENT_RUN_OWED_STARTED = "agent_run_owed_started"
 
+# The handed developer whose confirmed session failure still owes a fresh start.
+AGENT_RUN_OWED_REPLACEMENT = "agent_run_owed_replacement"
+
+OWED_START_FIELDS = frozenset((AGENT_RUN_OWED_STARTED, AGENT_RUN_OWED_REPLACEMENT))
+
 # The per-issue meter the usage accounting counts every parsed agent exit on
 # (`usage_checkpoint`), a current producer of its own. Read here as the floor
 # of the count above, never written.

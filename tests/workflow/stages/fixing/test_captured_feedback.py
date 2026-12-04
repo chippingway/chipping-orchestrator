@@ -55,6 +55,7 @@ PR = 24_320
 DELIVERED_AFTER = "delivered_after_comment_id"
 DELIVERED_THROUGH = "delivered_through_comment_id"
 PARK_REASON = "park_reason"
+_UNRECORDED_NOTICE = "Obsolete bot guidance.\n<!--orchestrator-comment-->"
 
 # What a held round leaves standing while its capture waits or once it is
 # retired: nothing on the pull request, the round unspent, and the label on
@@ -119,9 +120,60 @@ _UNAVAILABLE = "the pull request could not be read"
 _CONTINUE = "/orchestrator continue"
 _SILENT = "agent_silent"
 
+_HISTORY_BOUND = 4000
+
 
 class HeldFeedbackTest(unittest.TestCase, support.FeedbackTicks):
     """A held feedback round's report settles exactly what its run was handed, once the recovery finishes it."""
+
+    def test_resume_receives_the_edit_it_reports(self) -> None:
+        self.opened(ISSUE, PR, committed=False)
+        body = _drift_world.edits(self, "Keep the original output format when the input is empty.")
+        self.comments_on_the_pull_request()
+        revision = _drift_world.handed_revision(self.issue)
+        runner = self.held_round(committed=False)[_held.RUN_AGENT]
+
+        self.assertEqual(runner.call_args.kwargs["options"].resume_session_id, world.DEV_SESSION)
+        prompt = runner.call_args.args[1]
+        self.assertIn(body, prompt)
+        self.assertIn(self.later.body, prompt)
+        self.assertEqual(_held.capture_of(self.pinned()).handoff.requirements_revision, revision)
+        self.unheld(**_held.UNMOVED)
+        self.assertEqual(self.records()["current"].subject.requirements_revision, revision)
+        self.assertEqual(self.pinned()[BASELINE], revision)
+
+    def test_only_historical_guidance_is_bounded(self) -> None:
+        through = self.opened(ISSUE, PR, committed=False)
+        self.hand_edit(pr_last_comment_id=through)
+        history = next(reply for reply in self.issue.comments if reply.id == through)
+        history.edit(".".rjust(2 * _HISTORY_BOUND, "~"))
+        self.comments_on_the_pull_request()
+        self.later.edit("!" * (_HISTORY_BOUND + 1))
+        prompt = self.held_round(committed=False)[_held.RUN_AGENT].call_args.args[1]
+        self.assertEqual(prompt.count("~"), _HISTORY_BOUND - 1)
+        self.assertIn(self.later.body, prompt)
+
+    def test_stale_retry_keeps_earlier_guidance(self) -> None:
+        self.hand_edit(pr_last_comment_id=self.opened(ISSUE, PR, committed=False))
+        self.github.comment(self.issue, _UNRECORDED_NOTICE)
+        fresh = "Check the empty case.".rjust(_HISTORY_BOUND + 1, "x")
+        world.replied(self, fresh)
+        revision = _drift_world.handed_revision(self.issue)
+        calls = self.dispatched([
+            _agent(exit_code=1, stderr="No conversation found with session ID"),
+            _agent(session_id="replacement", last_message=world.reported()),
+        ], committed=False)[_held.RUN_AGENT].call_args_list
+        self.assertEqual(
+            [attempt.kwargs["options"].resume_session_id for attempt in calls],
+            [world.DEV_SESSION, None],
+        )
+        for attempt in calls:
+            prompt = attempt.args[1]
+            self.assertIn(human.HUMAN_REPORT_FEEDBACK, prompt)
+            self.assertIn(fresh, prompt)
+            self.assertEqual(prompt.count("Check the empty case."), 1)
+            self.assertNotIn(_UNRECORDED_NOTICE, prompt)
+        self.assertEqual(self.records()["current"].subject.requirements_revision, revision)
 
     def test_each_hold_is_finished_once(self) -> None:
         # Under either control, committed or answered in the report alone:

@@ -78,7 +78,9 @@ completion, prepared before its notice and landed before its relabel
 no-change one whose evidence does not prove (`stages/documenting/retention.py`),
 the retirement of a failed developer conversation, landed alone over a
 fresh reading for a tick whose own write may never happen
-(`stages/implementing/session_retirement.py`), the in_review ready ping's
+(`stages/implementing/session_retirement.py`), the removal of a stale or
+overflowed session before its replacement prompt is read
+(`stages/implementing/resume_request.py`), the in_review ready ping's
 arming, landed before its post, and its settlement, prepared before the post
 and landed behind it (`stages/in_review/ready_ping.py`), and the `ready`
 decision's reroute and its handoff -- prepared before its pickup -- each read

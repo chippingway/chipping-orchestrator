@@ -61,7 +61,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     completion_spelling as _spelling,
     completion_values as _bounds,
-    drift as _engine_drift,
+    content_hash as _content_hash,
     invocations as _invocations,
     report_record_values as _record_values,
     run_ledger_values as _run_ledger_values,
@@ -145,7 +145,7 @@ class CorrectionSource:
         digest.
         """
         pins = [self._pin_moved(reading, pin) for pin in _PINS]
-        recorded = reading.get(_engine_drift._USER_CONTENT_HASH)
+        recorded = reading.get(_content_hash.USER_CONTENT_HASH)
         baseline = _payloads.as_hex(recorded, _formats.DIGEST_LENGTHS)
         if True in pins or baseline not in {None, self.requirements}:
             return False

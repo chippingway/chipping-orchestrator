@@ -255,12 +255,22 @@ class FrozenReadTest(_ParkedThread):
 
     def test_a_reply_after_the_read_stays_unread(self) -> None:
         spoke = self._seed(_GUIDANCE)
+        revision = _content_hash._compute_user_content_hash(self.issue, set())
         batch = self._freeze()
+        reply = next(seen for seen in self.issue.comments if seen.id == spoke)
+        reply.body = _LATE_REPLY
+        reply.user.login = _OUTSIDER
+        self.issue.title = _LATE_REPLY
+        self.issue.body = _LATE_REPLY
         landed = self._seed(_LATE_REPLY)
 
         batch.settle()
 
-        self.assertNotIn(_LATE_REPLY, batch.followup + batch.thread_text)
+        self.assertNotIn(_LATE_REPLY, batch.followup + batch.regrounding.rendered_text)
+        self.assertIn(f"@{_TRUSTED_AUTHOR}: {_GUIDANCE}", batch.followup)
+        self.assertEqual(batch.regrounding.requirements_revision, revision)
+        self.assertEqual(self.state.get(_delivery.PINNED_USER_CONTENT_HASH), revision)
+        self.assertNotIn(_LATE_REPLY, (batch.regrounding.issue_text.title, batch.regrounding.issue_text.body))
         self.assertEqual(self._watermark(), spoke)
         self.assertLess(spoke, landed)
 
@@ -320,7 +330,10 @@ class ClassificationTest(_ParkedThread):
                 batch.settle()
 
                 self.assertEqual(tuple(seen.body for seen in batch.comments), delivered)
-                self.assertEqual(list(batch.comments), fresh)
+                self.assertEqual(
+                    [seen.id for seen in batch.comments],
+                    [seen.id for seen in fresh],
+                )
                 self.assertEqual(
                     self._watermark(),
                     max((seen.id for seen in batch.comments), default=self.floor),
@@ -336,7 +349,7 @@ class ClassificationTest(_ParkedThread):
         ):
             self._seed(said)
 
-        conversation = self._freeze().thread_text
+        conversation = self._freeze().regrounding.rendered_text
 
         for kept in (_SAID_BEFORE, _NOTICE, _QUOTES_THE_RECORD):
             self.assertIn(kept, conversation)
@@ -352,9 +365,9 @@ class ClassificationTest(_ParkedThread):
 
         batch = self._freeze()
 
-        self.assertIn(_CONTINUE, batch.thread_text)
-        self.assertNotIn(_CONTINUE, batch.retry_thread_text)
-        self.assertIn(_SAID_BEFORE, batch.retry_thread_text)
+        self.assertIn(_CONTINUE, batch.regrounding.rendered_text)
+        self.assertNotIn(_CONTINUE, batch.retrying.rendered_text)
+        self.assertIn(_SAID_BEFORE, batch.retrying.rendered_text)
 
 
 class OwnershipTest(_ParkedThread):
@@ -378,11 +391,11 @@ class OwnershipTest(_ParkedThread):
                     tuple(seen.body for seen in batch.comments), case.delivered or (),
                 )
                 self.assertNotIn(
-                    _AUTHORIZE, batch.followup + batch.thread_text + batch.retry_thread_text,
+                    _AUTHORIZE, batch.followup + batch.regrounding.rendered_text + batch.retrying.rendered_text,
                 )
                 if case.delivered is None:
                     self.assertEqual(batch.delivery.entries, ())
-                    self.assertEqual(batch.thread_text, "")
+                    self.assertEqual(batch.regrounding.rendered_text, "")
                     self.assertEqual(self._watermark(), self.floor)
 
 

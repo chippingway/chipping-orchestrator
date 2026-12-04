@@ -12,17 +12,21 @@ settled from it is one fact rather than two readings that have to agree.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
+from functools import cached_property
+
 from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.comments import is_trusted_author
+from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     prompt_delivery,
+    prompt_inputs,
 )
 
 # The blank line between quoted comments is the paragraph break the prompt
@@ -100,35 +104,6 @@ def _quote_comment_line(comment: object, label: str = "") -> str:
     return f"@{author}{label}: {body}"
 
 
-def _prompt_comment_chunk(
-    issue_comment: object, retained_ids: frozenset = _NO_RETAINED_IDS,
-) -> str | None:
-    """Format one non-state issue comment for an agent prompt, or drop it.
-
-    `retained_ids` are comment ids this orchestrator recorded at the moment it
-    posted them, so a body they name is one it wrote itself and is kept
-    whatever the allowlist says about the account the token belongs to. That
-    matters for a prompt rebuilding a conversation the orchestrator is half of:
-    with `ALLOWED_ISSUE_AUTHORS` set and the bot's own login absent from it --
-    the shape a deployment lands on by writing down only its humans -- an
-    agent would otherwise read the answers without the questions they answer.
-
-    Recorded ids are the only admissible evidence here. The `_ORCH_COMMENT_MARKER`
-    that identifies the same comments to the scans that DROP them is an HTML
-    comment anyone can paste, which is harmless when it only silences the
-    pasted comment and an allowlist bypass when it admits one.
-    """
-    body = getattr(issue_comment, "body", None) or ""
-    if "<!--orchestrator-state" in body:
-        return None
-    user = getattr(issue_comment, "user", None)
-    posted_here = getattr(issue_comment, "id", None) in retained_ids
-    if not (posted_here or is_trusted_author(user)):
-        return None
-    login = user.login if user else "user"
-    return f"@{login}: {body}"
-
-
 def _thread_text(
     issue_comments,
     max_chars: int = _EXCERPT_CHARS,
@@ -145,7 +120,7 @@ def _thread_text(
     """
     chunks: list[str] = []
     for issue_comment in issue_comments:
-        chunk = _prompt_comment_chunk(issue_comment, retained_ids)
+        chunk = prompt_inputs._prompt_comment_chunk(issue_comment, retained_ids)
         if chunk is not None:
             chunks.append(chunk)
     text = _SECTION_SEP.join(chunks)
@@ -154,7 +129,7 @@ def _thread_text(
 
 def _recent_comments_text(issue: Issue, max_chars: int = _EXCERPT_CHARS) -> str:
     """Conversation text fed to the agent prompts that settle nothing by it
-    (documentation, decompose, question, and discussion).
+    (question and decomposition when it has no frozen thread).
 
     The validating reviewer is a prompt of the other kind: a round a park's
     reply bought records that reply, so it builds from `_delivered_thread`
@@ -206,7 +181,7 @@ def _delivered_thread(
     max_chars: int = _EXCERPT_CHARS,
     *,
     answering: frozenset | None = None,
-) -> prompt_delivery.PromptDeliverySnapshot:
+) -> prompt_delivery.IssuePromptDelivery:
     """One read of an issue thread: the text a prompt quotes, and its record.
 
     Taking the read here is what keeps those from being two questions.
@@ -233,39 +208,69 @@ def _delivered_thread(
 
     `answering` is set where the read answers a parked reply batch, to the
     comments that batch spent as controls rather than as words -- the bare
-    `/orchestrator continue` a retry consumed. They come out of the read by id,
-    so neither the text nor its record names them: quoted, they would hand an
-    agent a command it has no context for as the last thing a human said, and
-    the fingerprint does not count a bare command, so it reads the same with
-    them gone. Every other comment past the issue watermark is kept WHOLE,
+    `/orchestrator continue` a retry consumed. Exclude those ids before
+    rendering and hashing. If a command was edited into guidance after the
+    batch was classified, the next drift check can still see that edit.
+    Every other comment past the issue watermark is kept WHOLE,
     whatever the bound, since what such a read delivers is what the batch is
     consumed by: cut, a reply would hold the watermark below it, and the next
     tick would resume the developer over that same reply on a prompt bounded
     the same way. Only the context ahead of the batch is bounded.
     """
-    ours = _comments._orchestrator_ids(state)
-    read = [
-        seen
-        for seen in gh.comments_after(issue, None, state_comment_id=state.comment_id)
-        if seen.id not in (answering or _NOTHING_LEFT_OUT)
-    ]
-    bound = max_chars
+    thread = gh.comments_after(issue, None, state_comment_id=state.comment_id)
+    if answering:
+        thread = [seen for seen in thread if seen.id not in answering]
+    read = IssueRequirements.read(issue, state, comments=thread)
     if answering is not None:
         cursor = state.get(prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID)
-        replies = [
-            seen for seen in read
-            if not isinstance(cursor, int) or seen.id > cursor
-        ]
-        bound = max(bound, len(_thread_delivery(
-            replies, None, retained_ids=frozenset(ours), state_comment_id=state.comment_id,
+        replies = read.comments
+        if isinstance(cursor, int):
+            replies = [seen for seen in read.comments if seen.id > cursor]
+        max_chars = max(max_chars, len(_thread_delivery(
+            replies, None, retained_ids=read.retained_ids, state_comment_id=state.comment_id,
         ).rendered_text))
-    return _thread_delivery(
-        read,
-        bound,
-        retained_ids=frozenset(ours),
-        state=state,
-        state_comment_id=state.comment_id,
-        requirements_revision=_content_hash._compute_user_content_hash(
-            issue, ours, comments=read,
-        ),
-    )
+    return read.delivery(issue_comments=read.comments, max_chars=max_chars, state=state)
+
+
+@dataclass(frozen=True)
+class IssueRequirements:
+    """Values from one issue read, before any excerpt or watermark cuts the thread."""
+
+    issue: prompt_inputs.IssueText
+    comments: tuple[prompt_inputs.Comment, ...]
+    retained_ids: frozenset[int]
+    state_comment_id: int | None
+
+    @classmethod
+    def read(cls, issue: Issue, state: PinnedState, *, comments=None) -> IssueRequirements:
+        issue_text = prompt_inputs.IssueText.read(issue)
+        read = issue.get_comments() if comments is None else comments
+        retained_ids = frozenset(_comments._orchestrator_ids(state))
+        return cls(issue_text, prompt_inputs.Comment.read_all(read), retained_ids, state.comment_id)
+
+    @cached_property
+    def requirements_revision(self) -> str:
+        return self.revision()
+
+    def revision(self, through: int | None = None) -> str:
+        read = self.comments
+        if through is not None:
+            read = tuple(seen for seen in read if seen.id <= through)
+        return _content_hash._hash_requirements(self.issue.title, self.issue.body, read, self.retained_ids)
+
+    def delivery(self, **options) -> prompt_delivery.IssuePromptDelivery:
+        """Fingerprint the whole issue read, including context the prompt's excerpt may omit."""
+        return prompt_delivery.IssuePromptDelivery.from_read(
+            self.issue, self.requirements_revision,
+            retained_ids=self.retained_ids, state_comment_id=self.state_comment_id, **options,
+        )
+
+    def conversation(self, *, excluding: frozenset = _NOTHING_LEFT_OUT) -> prompt_delivery.IssuePromptDelivery:
+        """A re-grounding excerpt that settles no watermarks."""
+        quoted = (seen for seen in self.comments if seen.id not in excluding)
+        history = self.delivery(issue_comments=quoted, max_chars=_EXCERPT_CHARS)
+        return replace(history, entries=())
+
+    def trusted_after(self, gh: GitHubClient, issue: Issue, cursor: int | None) -> list:
+        replies = gh.comments_after(issue, cursor, comments=self.comments)
+        return [seen for seen in filter_trusted(replies) if seen.id not in self.retained_ids]

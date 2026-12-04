@@ -8,7 +8,7 @@ conditions retire it -- the resume budget (`DEV_SESSION_MAX_RESUMES`), the
 silent-park streak, a poisoned-session marker the run itself returned, and the
 continuation a human buys a spent spawn budget out of (`retry_cap`), whose
 whole purchase is a fresh attempt -- and all four end in the same
-`_drop_poisoned_dev_session`, because the fresh spawn that follows must keep
+`session_retirement._clear_dev_session_pins`, because the fresh spawn that follows must keep
 the pinned `dev_agent` spec (neither a transcript problem nor a spent budget is
 a backend-selection problem) while clearing the id and both counters.
 Retirement drops the id BEFORE the spawn so a spawn that returns no id of its
@@ -53,6 +53,8 @@ from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     prompts as _prompts,
 )
+from orchestrator.workflow.engine.prompt_delivery import IssuePromptDelivery
+from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
 from orchestrator.workflow.stages.implementing import (
     models as _models,
     resume_request as _resume_request,
@@ -81,12 +83,9 @@ def _is_poisoned_session_failure(
 def _drop_poisoned_dev_session(state: PinnedState) -> None:
     """Clear the pinned dev session id.
 
-    One retirement for every reason there is to stop replaying a transcript:
-    the three the callers here decide, plus the continuation that buys a spent
-    budget one more attempt, which is a fresh spawn by definition and so may
-    not leave the retired session pinned for the next reply to resume -- and
-    the drop a conversation pinned under no command takes as a command is
-    pinned (`_pin_dev_command`).
+    Used when rotating a conversation, granting a fresh attempt, or pinning
+    a command over a conversation with no command of its own. A replacement
+    after a failed resume checkpoints the same pin changes in `FreshRetry`.
 
     It keeps the pinned `dev_agent` command and zeroes both per-session
     counters (`session_retirement._clear_dev_session_pins`, which says why),
@@ -200,11 +199,12 @@ def _build_dev_spawn_prompt(
     split_rationale: str | None,
     *,
     fresh: bool,
-) -> str:
+    delivery: IssuePromptDelivery | None = None,
+) -> DeveloperPrompt:
     """Prompt text for a dev resume/spawn.
 
-    A resume already carries the issue requirements + conversation in its
-    replayed transcript, so it gets the bare followup. A fresh spawn has no
+    An existing session gets the followup and any current issue requirements
+    the caller supplies to update its transcript. A fresh spawn has no
     transcript, so it is re-grounded with `_build_fresh_respawn_preamble`
     (issue body + recent comments) pointed at the committed branch where the
     retired session's work survives. When the followup already embeds the
@@ -219,7 +219,9 @@ def _build_dev_spawn_prompt(
     reaches the agent and is handed to it again on the next poll. An EMPTY
     frozen conversation is still the caller's answer -- a retry whose only
     fresh words were the commands it consumes freezes one -- so only a caller
-    with no frozen read at all (None) gets the read taken here.
+    with no frozen read at all gets the read taken here. A replacement after
+    a failed resume uses the issue checked as the first attempt returned and
+    the comment values captured for the replacement.
 
     The split rationale the preamble quotes is the one the resume read off
     the issue's record (`resume_request._DevResumeRequest.split_rationale`)
@@ -229,17 +231,18 @@ def _build_dev_spawn_prompt(
     it replays already holds it.
     """
     if not fresh:
-        return request.followup_text
+        text = "\n\n".join(filter(None, (request.resume_context, request.followup_text)))
+        return DeveloperPrompt(text, request.resumed_requirements)
     preamble_specs = (
         [] if request.followup_has_tracked_repos else config.default_repo_specs()
     )
-    conversation = request.thread_text
-    if conversation is None:
-        conversation = _prompt_context._recent_comments_text(request.issue)
+    delivery = delivery or request.fresh_delivery
+    if delivery is None:
+        delivery = _prompt_context.IssueRequirements.read(request.issue, request.state).conversation()
     preamble = _prompts._build_fresh_respawn_preamble(
-        request.spec, request.issue, conversation, preamble_specs, split_rationale,
+        request.spec, delivery.issue_text, delivery.rendered_text, preamble_specs, split_rationale,
     )
-    return f"{preamble}\n\n{request.followup_text}"
+    return delivery.prompt(f"{preamble}\n\n{request.followup_text}")
 
 
 def _persist_dev_session_after_run(

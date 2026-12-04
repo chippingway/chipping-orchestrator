@@ -123,7 +123,7 @@ def _run_implementing_drift_resume(
         # taken there it would be a second reading, minutes newer than the
         # record this tick settles, and the comment written in between would
         # reach the agent and be handed to it again on the next poll.
-        thread_text=answered.delivery.rendered_text,
+        delivery=answered.delivery,
         # Frozen over that same reading, so a return a live hold, a lost
         # write, or a restart discards is captured with the report it wrote.
         completion=_drift_road.road(

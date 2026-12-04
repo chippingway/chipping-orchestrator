@@ -115,7 +115,7 @@ def _retry_parked_dev_session(
     wt, agent_result, paused = _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
         gh, spec, issue, state, _prompt_notes._DEVELOPER_CONTINUE_RETRY_PROMPT,
         pause_guard=True,
-        thread_text=batch.retry_thread_text,
+        regrounding=batch.retrying,
         completion=retry_road(batch, checkout),
     ))
     state.set("last_agent_action_at", _usage._now_iso())

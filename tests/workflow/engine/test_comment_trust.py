@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the allowlist filter is worth once it reaches its two consumers.
 
-`_recent_comments_text` is the single choke point every conversation-carrying
-prompt (implement, review, documentation, decompose, question, drift-resume)
-reads from, and `_compute_user_content_hash` is the drift signal. Both must
+`_recent_comments_text` renders the excerpt used in these prompt-builder
+tests, and `_compute_user_content_hash` is the drift signal. Both must
 drop an untrusted author's comment whole once `ALLOWED_ISSUE_AUTHORS` is set,
 so an outsider on a public repo can neither inject workflow-driving text into a
 coding agent nor shift the drift hash to re-trigger the workflow.
@@ -54,10 +53,7 @@ def _content_hash(issue) -> str:
 
 
 class PromptBuilderTrustFilterTest(unittest.TestCase):
-    """Each named prompt builder gets its conversation text from
-    `_recent_comments_text`, so with the allowlist set none of them can
-    surface the outsider's URL or instructions, while the allowed comment
-    still reaches every one of them."""
+    """Each builder quotes the allowed guidance in the excerpt it receives."""
 
     def test_only_allowed_content_reaches_prompts(self) -> None:
         issue = trust.issue_with_comments()

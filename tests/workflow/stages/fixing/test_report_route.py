@@ -220,7 +220,7 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         )
 
         self.assertEqual(
-            only_prompt(mocks), pr_feedback_prompt([triggering, later]),
+            only_prompt(mocks), pr_feedback_prompt([triggering, later], issue=scenario.issue),
         )
 
     def test_an_ack_does_not_discharge_the_debt(self) -> None:
