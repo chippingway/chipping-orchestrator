@@ -35,8 +35,12 @@ A run that produced no report outcome records nothing at all where it did not
 COMPLETE: a result no process produced -- what a caller synthesizes to publish
 committed work an earlier run left is the orchestrator's own sentence, not a
 developer's -- and every launch a shutdown, a timeout, a provider refusal or a
-nonzero exit ended. Nothing here holds such a run, and a report an earlier run
-delivered is still there to be bound onto the pull request its code reaches.
+nonzero exit ended. The recorder holds no such run (`recording_stops_the_tick`
+answers False), and a report an earlier run delivered is still there to be
+bound onto the pull request its code reaches. Where the recovery of a handed
+change request whose launch may have run (`validating/review_resume`) takes a
+branch reading that returns a commit the pull request has not got, it parks
+that commit for the report it owes (`parks_the_unreported_work`).
 
 A run that DID complete and handed over no usable report is not that. Every
 developer prompt teaches the contract, so what a finished run with no report
@@ -151,9 +155,13 @@ REPORT_DEBT = (
     OWED_REPORT,
 )
 
-# Work a COMPLETED run committed that no record of this issue's describes.
-# Kept apart from the debt above, which any road that cannot deliver a report
-# writes: a record of an EARLIER run is still a record, so the debt alone
+# Committed work on the issue's branch that no record of this issue's
+# describes: a completed run's, or a commit the handed-request recovery's
+# branch reading found the pull request has not got, behind a launch that may
+# have run, which its developer may have left (`parks_the_unreported_work`).
+# Kept apart from the
+# debt above, which any road that cannot deliver a report writes: a record of
+# an EARLIER run is still a record, so the debt alone
 # cannot tell an issue whose report is merely undelivered from one whose newest
 # commits nobody has described at all. Only a fresh report retires it, since
 # only a report written over the branch as it stands describes them -- and
@@ -230,8 +238,12 @@ _UNDER_REVIEW = frozenset((
 # The refusals that are not a contract violation: no process produced the
 # result at all, or the one that did never got to the end of its own run. Each
 # is a failure answered elsewhere, and none of them is a developer declining to
-# report. Public for the stage that has to remember which commit such a run
-# left, since a recovery of that commit later is owed no report either.
+# report, so the recorder returns early on them, recording and parking nothing.
+# Public for the implementing stage, which remembers which commit such a run
+# left, since its own recovery of that commit later is owed no report either.
+# The recovery of a handed change request parks a commit such a run may have
+# left for the report it owes only where its branch reading returned and found
+# that commit missing from the pull request (`parks_the_unreported_work`).
 INCOMPLETE_RUNS = frozenset((
     _outcome_models._ReportRefusal.NOT_INVOKED,
     _outcome_models._ReportRefusal.INTERRUPTED,
@@ -356,12 +368,32 @@ def recording_stops_the_tick(
     And both carry the input the caller said this run's prompt delivered into
     the park's own write, so an issue left awaiting a human is never left
     awaiting one over feedback that still reads as unanswered.
+
+    A run that did NOT complete and left no report is left alone here: the
+    recorder answers False, recording and parking nothing. A launch nothing
+    invoked, a shutdown kill, a timeout, a provider refusal and a nonzero exit
+    are failures other roads answer -- among them the handed-request recovery,
+    which parks a commit such a run may have left for the report it owes where
+    its branch reading returned and found that commit missing from the pull
+    request (`parks_the_unreported_work`). A result no process produced is the first of
+    those: the contract has nobody to hold to it, since a caller that
+    synthesizes one to publish committed work an earlier run left is writing
+    the orchestrator's own sentence rather than reading a developer declining
+    to report.
     """
     handed = route if isinstance(route, _records.HandedRun) else _records.HandedRun(route)
     commit = _commits.ReportCommit(gh, issue, state)
     delivered = _minting.delivered_report(gh, issue, state, agent_result, handed)
     if delivered is None:
-        return _unreported_run_holds(commit, agent_result, handed)
+        if _outcomes._report_outcome_of_run(agent_result) in INCOMPLETE_RUNS:
+            return False
+        log.error(
+            "issue=#%d finished a developer run with committed work and no "
+            "report this workflow can publish; publishing nothing and holding "
+            "for a human", issue.number,
+        )
+        parks_the_unreported_work(commit, handed)
+        return True
     refusal = records_the_report(commit, delivered, handed)
     if refusal is None:
         return False
@@ -455,28 +487,30 @@ def records_the_report(
     return landed
 
 
-def _unreported_run_holds(
-    commit: _commits.ReportCommit,
-    agent_result: AgentResult,
-    handed: _records.HandedRun,
-) -> bool:
-    """Hold a completed run that handed over no report, or let the tick carry on.
+def parks_the_unreported_work(commit: _commits.ReportCommit, handed: _records.HandedRun) -> None:
+    """Hold committed work no report describes, parked for a human to have its developer write one.
 
-    The contract every developer prompt teaches is that finished work ends on
-    a report outcome, and that a run with a question, a disagreement, or
-    nothing to say emits none and makes no commit. So a run that COMPLETED,
-    left commits, and handed over no usable report is a contract violation
-    rather than a road this workflow has an answer for -- and published
-    anyway, the reviewer at the end of it is handed an implementation nobody
-    described, with no record of what was done and no way to ask for one: the
-    session is over.
+    A completed run that left commits and handed over no usable report
+    (`recording_stops_the_tick`) is held here: the contract every developer
+    prompt teaches is that finished work ends on a report outcome, and that a
+    run with a question, a disagreement, or nothing to say emits none and
+    makes no commit. So such a run is a contract violation rather than a road
+    this workflow has an answer for -- and published anyway, the reviewer at
+    the end of it is handed an implementation nobody described, with no record
+    of what was done and no way to ask for one: the session is over. Public
+    for the recovery of a reviewer's change request whose developer launch may
+    have run, where the one branch reading its drop takes returned and found a
+    commit the pull request has not got (`stages/validating/review_resume.py`):
+    it retires that request in this park's own write (`HandedRun.retires`).
 
     Held, nothing is published at all and a reply resumes the developer, which
     can write the report the work is missing. The park is what remembers the
     debt, since there is no report to record, and `UNREPORTED_WORK` beside it
-    is what remembers that the commits this run made are the undescribed ones:
-    a report an earlier run left describes the branch before them, so a road
-    reading the debt alone would publish them under it.
+    is what remembers that the newest commits on the branch are the
+    undescribed ones -- those a completed run made, or the one the recovery's
+    branch reading found, which its developer may have left: a report an
+    earlier run left describes the branch before them, so a road reading the
+    debt alone would publish them under it.
 
     What the notice says was withheld is the ROAD's, since the two roads hold
     back different things: a pull request that was never opened, and one that
@@ -484,22 +518,7 @@ def _unreported_run_holds(
     prompt delivered, which rides the park's own write: a park durable over
     feedback still marked unread is one the next tick resumes the developer
     over again, with no human having said anything.
-
-    A run that did NOT complete is left alone. A launch nothing invoked, a
-    shutdown kill, a timeout, a provider refusal and a nonzero exit are
-    failures other roads answer, and a report is not what any of them is
-    missing. A result no process produced is the first of those: the contract
-    has nobody to hold to it, since a caller that synthesizes one to publish
-    committed work an earlier run left is writing the orchestrator's own
-    sentence rather than reading a developer declining to report.
     """
-    if _outcomes._report_outcome_of_run(agent_result) in INCOMPLETE_RUNS:
-        return False
-    log.error(
-        "issue=#%d finished a developer run with committed work and no "
-        "report this workflow can publish; publishing nothing and holding "
-        "for a human", commit.issue.number,
-    )
     staged = commit.staging()
     staged.set(UNREPORTED_WORK, True)
     handed.retired_onto(staged)
@@ -510,7 +529,6 @@ def _unreported_run_holds(
             else _NOTHING_OPENED
         ),
     ), handed.watermarks, parking=PARKING.behind(handed))
-    return True
 
 
 def parks_an_undeliverable_report(
@@ -609,17 +627,18 @@ def parks_the_debt(
     that notice adds reserved at their widest: a comment that will not read,
     was replaced, moved under the report records the refusal was decided on,
     or has no room for the park and its notice both posts nothing. Preparing
-    is not landing, though. A comment another road moves between the two, or
-    an edit GitHub refuses or never confirms, leaves the notice on the thread
-    and no park recorded behind it; the tick still ends, with nothing it holds
-    written (`report_commits`), and the road that took the park meets the
-    same refusal again on a later tick and parks then.
+    is not landing, though: an edit that did not land behind the notice
+    leaves that notice on the thread and no park recorded behind it, a handed
+    request the park would have retired (`HandedRun.retires`) still handed;
+    the tick still ends, with nothing it holds written (`report_commits`).
 
     `parking` is the write the park lands as, `PARKING` unless the road
     behind it writes more. A road that retires something with what its run
     left (`HandedRun.retires`) stages it on `staged` and parks as
     `PARKING.behind` that road, so the park and the retirement land together
-    or not at all -- a response lost on the park leaves both. A binding's park is decided on the publication the
+    or not at all: an edit that landed writes both, its response lost or not,
+    and one that did not land writes neither, leaving what it would have
+    retired standing. A binding's park is decided on the publication the
     binding was made against as well as on the report records
     (`ReportWrite.on_the_publication`): one another road has since pointed at
     another pull request or receipt is a refusal of a publication that is no

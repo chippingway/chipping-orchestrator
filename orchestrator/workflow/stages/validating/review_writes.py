@@ -49,14 +49,16 @@ tick: a launch's records written again over themselves with nothing sent, a
 verdict and its transaction finished by that tick's reconciliation and
 recovery with no second reviewer, artifact, count, charge, or round.
 
-A change request's handoff, the retirement or drop of a handed one, the park
-its launch takes, and the recovery's own writes -- an anchor written back, a
-verdict dropped for good, a bought round settled -- land through `lands` as
-well, each declaring its own `ReportWrite` beside the owner that makes it
-(`review_handoffs`, `review_launch_park`, `review_resume`). The one write two
-owners share is declared here: a request answered by its developer's run
-(`ANSWERED`), which the handoff prepares behind the run and the round that
-run finishes (`requested_changes`) lands its park or its hand-back through.
+Where a change request's handoff, the retirement or drop of a handed one,
+the park its launch takes, or one of the recovery's own writes -- an anchor
+written back, a verdict dropped for good, a bought round settled -- lands
+through `lands`, it carries a `ReportWrite` declared beside the owner that
+makes it (`review_handoffs`, `review_launch_park`, `review_resume`) or here.
+Writes more than one owner shares are declared here, among them a verdict
+dropped for good (`DROP`), which `review_disposition` and `review_resume`
+both land, and a request answered by its developer's run (`ANSWERED`), which
+the handoff prepares behind the run and the round that run finishes
+(`requested_changes`) lands its park or its hand-back through.
 
 The launch is captured over the reading its subject was bound to rather than
 the tick's state (`lands_the_launch`): that state carries what the tick

@@ -52,11 +52,20 @@ is still owed (`review_handoffs.HandedLaunch.owed`). One whose developer may
 have been launched is dropped the same way instead, for the next tick's round,
 once its subject is read afresh -- a reading nobody could take holds it: the
 relabel is made before the launch, so only a relabel from outside brings such
-a verdict back. That drop rests on the run ledger, so the comment read for it
-has to show the launch not owed still, and its commit is decided on the
-ledger as well (`_LAUNCHED_DROP`): a start written away, its charge left
-unstarted, drops nothing, and the next tick launches the developer owed,
-honoring that charge. Nor is a verdict finished on a tick an awaiting-human park was
+a verdict back. Its drop, for a moved subject as well, reads the branch once
+first, and a commit there its pull request has not got -- work that developer
+may have left, which no report describes -- retires it only in the write that
+records the report that work owes and parks it
+(`report_delivery.parks_the_unreported_work`), nobody launched; a branch
+nobody could read holds it with nothing written. That write is decided on
+the run ledger as the tick read it (`_OWES_ITS_REPORT`). The drop of a
+subject resolved again and still standing rests on that ledger too: the
+comment read for it has to show the launch not owed still, and its commit
+is decided on the ledger as well (`_LAUNCHED_DROP`): a start written away,
+its charge left unstarted, drops nothing, and the next tick launches the
+developer owed, honoring that charge. Any other drop of a moved subject is
+decided on the records the verdict stands on, not on the ledger
+(`review_writes.DROP`). Nor is a verdict finished on a tick an awaiting-human park was
 cleared into: that reply bought a fresh round of its own, so the verdict the
 park outlived is dropped, only where the comment still carries it, in the one
 guarded commit that settles the tick -- captured over the comment read afresh,
@@ -79,15 +88,21 @@ has that one developer launched, with no relabel: the issue is on
 `workflow:fixing` already. One whose launch may have run is never launched
 again, and is held to what it was reviewed on first: the subject resolved again
 as the validating tick resolves it, the evidence it claims still the settled
-evidence, and the branch read against its pull request. A moved subject or
-claim, a commit the pull request has not got, loose work in the checkout, or a
-remote that moved past it -- the developer's own work, or a review nobody is
-asking about any more -- drops the verdict for good, the same way and on the
-same ledger, and the next
-tick's own road publishes that work, or holds its bounce over it, and hands the
-pull request back for review; a reading nobody could take -- the branch's
-included: a fetch, a status, or a count that did not return -- holds the tick,
-the verdict kept for a later reading (`review_launch_park.has_moved_on`); and
+evidence, and the branch read against its pull request. A commit the pull
+request has not got -- one the developer may have left, which no report describes,
+found by the one branch reading the drop takes, the reading the check above
+took where it took one -- retires the verdict only in the write that records
+the report it owes and parks it, the same park as on `workflow:validating`,
+decided on the run ledger as the tick read it (`_OWES_ITS_REPORT`), nobody
+launched. A moved claim, loose work in the checkout, or a remote that moved
+past it -- work the developer may have left, or a review nobody is asking about any
+more -- drops the verdict for good, the same way and on the same ledger
+(`_LAUNCHED_DROP`); a moved subject drops it on the records the verdict
+stands on alone (`review_writes.DROP`); and the next tick's own road holds
+its bounce over that work, or hands the pull request back for review; a
+reading nobody could take -- the branch's included: a
+fetch, a status, or a count that did not return -- holds the tick, the
+verdict kept for a later reading (`review_launch_park.has_moved_on`); and
 anything else parks the launch for `/orchestrator continue`
 (`review_launch_park.parks`). While a park
 stands -- the run circuit's over a spent allowance it refused the launch on,
@@ -115,11 +130,14 @@ before anything else (`implementing/worktree._admitted_resume`), so a record
 or a tree no live work may use raises `naming.BranchRefused` ahead of every
 drop, anchor write-back, park, relabel, and launch here.
 
-Every write here lands through that guarded commit under the tick-state guard
-the validating reviewer writes share (`review_writes.lands`), so a refusal
-writes nothing and withholds the tick's state from every whole-state write
-behind it, and a commit GitHub took and never confirmed is acted on no
-further: the next tick reads what the comment carries and finishes it from
+Every write here but that park lands through that guarded commit under the
+tick-state guard the validating reviewer writes share (`review_writes.lands`);
+the park lands through the delivery's own guarded commit
+(`report_delivery.parks_the_unreported_work`), the request retired in it, so
+the request is never retired without the debt. Through `review_writes.lands`
+a refusal writes nothing and withholds the tick's state from every
+whole-state write behind it, and a commit GitHub took and never confirmed is
+acted on no further: the next tick reads what the comment carries and finishes it from
 there -- the round run, the verdict found dropped, the anchor found written and
 the launch made -- with no second reviewer, post, developer, or charge, and no
 review round but the one the confirmed write itself leads to: the round a
@@ -129,7 +147,6 @@ from __future__ import annotations
 
 import logging
 from functools import partial
-from pathlib import Path
 
 from github.Issue import Issue
 
@@ -143,6 +160,8 @@ from orchestrator.workflow.engine import (
     completion_state as _completion_state,
     prompt_context as _prompt_context,
     report_commits as _commits,
+    report_delivery as _report_delivery,
+    report_records as _records,
 )
 from orchestrator.workflow.stages.validating import (
     models as _models,
@@ -154,6 +173,7 @@ from orchestrator.workflow.stages.validating import (
     review_verdicts as _verdicts,
     review_writes as _review_writes,
 )
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -176,6 +196,18 @@ _BOUGHT_ROUND = _commits.ReportWrite(
 # so a start written away -- its charge put back unstarted -- before the
 # commit refuses the drop, and the next tick launches the developer owed.
 _LAUNCHED_DROP = _review_writes.DROP.deciding_on(*_handoffs.RUN_LEDGER)
+
+# The drop of a handed request whose developer may have run, where the branch
+# carries a commit its pull request has not got: the request retired in the
+# park the delivery takes for work no report describes, which records that
+# work's report debt (`report_delivery.parks_the_unreported_work`), so the
+# debt lands in the very write that drops the request or neither lands.
+# Decided on what that drop is decided on, the run ledger included.
+_OWES_ITS_REPORT = _records.HandedRun(
+    WorkflowLabel.FIXING,
+    retires=((_verdicts.RETURNED_VERDICT, None),),
+    decided_on=_LAUNCHED_DROP.decided_on,
+)
 
 # The write-back of a handed request's anchor something cleared: decided on
 # what the request stands on, on that anchor, still cleared, and on the park's
@@ -271,7 +303,11 @@ def resumes_a_returned_verdict(
     checkout's restore, which only a verdict still standing is finished in. A
     handed one whose developer may have run is dropped so too, but only over
     its subject resolved again, like any other (`_resumed_run`): a reading
-    nobody could take holds it with nothing written.
+    nobody could take holds it with nothing written. Its drop -- for a moved
+    subject or behind one that stands -- reads the branch first, once, and
+    over a commit there the pull request has not got the verdict is retired
+    only in the park that records the report that commit owes, the commit
+    left in the checkout for the developer a reply resumes (`_drops_it`).
     """
     waiting = _verdicts.read_returned_verdict(state)
     if waiting is None:
@@ -279,7 +315,7 @@ def resumes_a_returned_verdict(
     launch = _handoffs.HandedLaunch.of(gh, spec, issue, state, waiting)
     if waiting.handed is not None and launch.owed():
         return _hands_over(launch)
-    held, run = _resumed_run(gh, issue, state, waiting, launch.context.wt)
+    held, run = _resumed_run(launch)
     if run is None:
         return held
     if waiting.handed is None:
@@ -295,7 +331,7 @@ def resumes_a_returned_verdict(
         "issue=#%d drops the reviewer verdict it had waiting: the developer "
         "it was handed to may have run", issue.number,
     )
-    _drops_it(gh, issue, state, waiting, launch)
+    _drops_it(launch, launched=True)
     return True
 
 
@@ -312,8 +348,12 @@ def finishes_a_handed_request(
     dispatch answers the reply it waits on -- a spent run allowance the launch
     was refused over, say -- with the launch asked again once it clears. One
     whose launch may have run and has moved on is dropped for good
-    (`_drops_it`), and the next tick's road publishes whatever work is there
-    and hands the pull request back.
+    (`_drops_it`) over one reading of the branch -- the reading
+    `review_launch_park.has_moved_on` took, or, where the claim moved and it
+    took none, one taken for the drop: over a commit there the pull request
+    has not got the verdict is retired only in the park that records the
+    report that commit owes, the commit left in the checkout, and a branch
+    that would not read holds the verdict with nothing written.
 
     A captured completion nothing has decided yet -- pending, or claimed in a
     shape nobody can read -- holds the tick with nothing written, ahead of all
@@ -334,11 +374,10 @@ def finishes_a_handed_request(
     launch = _handoffs.HandedLaunch.of(gh, spec, issue, state, handed)
     if launch.owed():
         return _hands_over(launch)
-    run = _resumed_run(gh, issue, state, handed, launch.context.wt)[1]
-    if run is None:
+    if _resumed_run(launch)[1] is None:
         return True
-    moved_on = partial(_launch_park.has_moved_on, spec, issue, state, handed, run.wt)
-    moved = moved_on()
+    moved_on = partial(_launch_park.has_moved_on, launch)
+    moved, branch = moved_on()
     if moved is None:
         log.warning(
             "issue=#%d could not read where the branch stands for the developer its "
@@ -351,7 +390,11 @@ def finishes_a_handed_request(
             "and left work, or its claim moved; dropping the verdict for the stage's road",
             issue.number,
         )
-        _drops_it(gh, issue, state, handed, launch)
+        _drops_it(
+            launch,
+            launched=True,
+            stranded=None if branch is None else bool(branch.stranded),
+        )
     else:
         _launch_park.parks(launch, moved_on)
     return True
@@ -376,9 +419,7 @@ def _hands_over(launch: _handoffs.HandedLaunch) -> bool:
     """
     context, handed = launch.context, launch.handed
     if handed.anchor is not None and context.state.get(_verdicts._FEEDBACK_ANCHOR) is None:
-        held, run = _resumed_run(
-            context.gh, context.issue, context.state, handed, context.wt,
-        )
+        held, run = _resumed_run(launch)
         if run is None:
             return held
         if not _writes_the_anchor_back(launch):
@@ -430,13 +471,9 @@ def _writes_the_anchor_back(launch: _handoffs.HandedLaunch) -> bool:
 
 
 def _drops_it(
-    gh: GitHubClient,
-    issue: Issue,
-    state: PinnedState,
-    waiting: _verdicts.ReturnedVerdict,
-    launched: _handoffs.HandedLaunch | None = None,
+    launch: _handoffs.HandedLaunch, *, launched: bool = False, stranded: bool | None = None,
 ) -> None:
-    """Drop `waiting` for good, in a guarded commit over the comment read afresh, only while it still carries it.
+    """Drop the verdict `launch` was built over for good, in a guarded commit over the comment read afresh.
 
     Staged on the state in hand instead, the drop would ride the writes of
     whatever runs behind it -- a fresh reviewer's round, the fixing stage's
@@ -445,77 +482,130 @@ def _drops_it(
     of this tick's in it but the drop (`review_writes.DROP`), decided on the
     records the verdict stands on as that reading spells them, and the caller
     ends the tick: the next one reads the comment as it stands. Nothing is
-    written where it will not read, where it carries another verdict than
-    `waiting`, or where one of those records moves before the commit lands.
+    written where it will not read, where it carries another verdict than the
+    one `launch` holds, or where one of those records moves before the commit
+    lands.
 
-    `launched` is the launch the request owes where the drop rests on its run
-    ledger showing that launch may have run. That reading has to show it
-    still: a launch owed there again -- its start written away, its charge
-    left standing unstarted -- drops nothing, and the next tick launches the
-    developer owed, honoring that charge. The commit is decided on the run
-    ledger too (`_LAUNCHED_DROP`), so a move of it after that reading refuses
-    the drop with nothing written.
+    `launched` is a drop that rests on the run ledger showing the launch the
+    request owes may have run. That reading has to show it still: a launch
+    owed there again -- its start written away, its charge left standing
+    unstarted -- drops nothing, and the next tick launches the developer
+    owed, honoring that charge. The commit is decided on the run ledger too
+    (`_LAUNCHED_DROP`), so a move of it after that reading refuses the drop
+    with nothing written.
+
+    A handed request whose launch the ledger in hand shows may have run is
+    dropped only over where its branch stands, read once before the comment
+    is read again (`review_launch_park.has_moved_on`, asking the branch
+    alone) -- or `stranded`, where the caller's own reading of it already
+    said whether the branch carries a commit its pull request has not got. A
+    reading that did not return (`stranded._StrandedEvidence.unread`) writes
+    nothing and retires nothing. Such a commit may be the developer's fix,
+    and the request the only record that it is: so the request is retired
+    only in the park that records the report that work owes
+    (`report_delivery.parks_the_unreported_work` -- `UNREPORTED_WORK` and
+    `OWED_REPORT` set, parked under `report_undeliverable` with its notice),
+    the drop riding that park's own guarded commit (`_OWES_ITS_REPORT`), so
+    the request is never retired without the debt: a commit that did not land
+    writes neither, and one that landed carries both, its response lost or not.
+    That commit is captured over the reading the tick decided on, decided on
+    the request and the run ledger as that reading spells them, so the park's
+    own preparation, which reads the comment afresh ahead of its notice,
+    takes the place of the drop's own reread: a request another road
+    replaced, or a launch owed there again, refuses it with nothing posted or
+    written. Its commit reads the comment once more before the edit, as every
+    guarded commit does. The developer is not launched.
     """
-    fresh = _review_comment._read(gh, issue, state, "drop the reviewer verdict it had waiting")
-    if fresh is None:
-        return
-    if launched is not None and launched.owed(fresh):
-        log.info(
-            "issue=#%d the run ledger read afresh owes the developer launch its "
-            "handed change request may have run; dropping nothing", issue.number,
+    context = launch.context
+    if stranded is None and launch.handed.handed is not None and not launch.owed():
+        branch = _launch_park.has_moved_on(launch, claimed=False)[1]
+        if branch.unread:
+            log.warning(
+                "issue=#%d could not read where the branch stands for the developer "
+                "its handed change request owed, which may have run; holding the verdict",
+                context.issue.number,
+            )
+            return
+        stranded = bool(branch.stranded)
+    if stranded:
+        log.warning(
+            "issue=#%d the branch carries a commit its pull request has not got, which the "
+            "developer its handed change request owed may have left; recording the report "
+            "that work owes in the write retiring the verdict", context.issue.number,
+        )
+        _report_delivery.parks_the_unreported_work(
+            _commits.ReportCommit(context.gh, context.issue, context.state), _OWES_ITS_REPORT,
         )
         return
-    if _verdicts.drops_the_verdict(fresh, only=waiting):
-        _review_writes.lands(gh, issue, fresh, _review_writes.DROP if launched is None else _LAUNCHED_DROP)
+    fresh = _review_comment._read(
+        context.gh, context.issue, context.state, "drop the reviewer verdict it had waiting",
+    )
+    if fresh is None:
+        return
+    if launched and launch.owed(fresh):
+        log.info(
+            "issue=#%d the run ledger read afresh owes the developer launch its "
+            "handed change request may have run; dropping nothing", context.issue.number,
+        )
+        return
+    if _verdicts.drops_the_verdict(fresh, only=launch.handed):
+        _review_writes.lands(
+            context.gh, context.issue, fresh, _LAUNCHED_DROP if launched else _review_writes.DROP,
+        )
 
 
-def _resumed_run(
-    gh: GitHubClient,
-    issue: Issue,
-    state: PinnedState,
-    waiting: _verdicts.ReturnedVerdict,
-    wt: Path,
-) -> tuple[bool, _models._ReviewerRun | None]:
-    """The run `waiting` is finished through in `wt`, rebuilt over the subject standing now, or why there is none.
+def _resumed_run(launch: _handoffs.HandedLaunch) -> tuple[bool, _models._ReviewerRun | None]:
+    """The run `launch`'s verdict is finished through, rebuilt over the subject standing now, or why there is none.
 
-    `(False, run)` where the subject the verdict records stands, and
-    `(True, None)` where the tick ends: a reading could not be taken, which
-    writes nothing, or the subject moved, which drops the verdict for good
-    (`_drops_it`) for the next tick's road to review the subject as it
-    stands -- the validating round, or the fixing stage's bounce back to it.
+    In the checkout `launch` would hand its developer. `(False, run)` where
+    the subject the verdict records stands, and `(True, None)` where the tick
+    ends: a reading could not be taken, which writes nothing, or the subject
+    moved, which drops the verdict for good (`_drops_it`). A verdict nobody
+    handed, or one whose launch is still owed, is dropped for the next tick's
+    road to review the subject as it stands -- the validating round, or the
+    fixing stage's bounce back to it. A handed verdict whose launch may have
+    run is dropped there only over where its branch stands, as `_drops_it`
+    reads it: a commit there its pull request has not got parks the issue for
+    the report that commit owes instead.
     """
+    context = launch.context
     # The requirements are read off the issue fetched afresh, as a returned
     # reviewer's subject is resolved again: the issue in hand was fetched
     # before anything else this tick asked, and an edit since is a subject
     # nobody reviewed.
     try:
-        delivered = _prompt_context._delivered_thread(gh, gh.get_issue(issue.number), state)
+        delivered = _prompt_context._delivered_thread(
+            context.gh, context.gh.get_issue(context.issue.number), context.state,
+        )
     except Exception:
         log.exception(
             "issue=#%d could not read the issue or its thread to resolve the "
             "subject its waiting reviewer verdict is about; holding the verdict",
-            issue.number,
+            context.issue.number,
         )
         return True, None
     subject, refusal = _review_report._reads_the_subject(
-        gh, issue, state, state.get(_PR_NUMBER), delivered.requirements_revision or "",
+        context.gh, context.issue, context.state, context.state.get(_PR_NUMBER),
+        delivered.requirements_revision or "",
     )
     if subject is None and not refusal:
         return True, None
-    if subject is None or subject.recorded() != waiting.subject:
+    if subject is None or subject.recorded() != launch.handed.subject:
         log.info(
             "issue=#%d the subject its waiting reviewer verdict is about no "
-            "longer stands; dropping it for a fresh review", issue.number,
+            "longer stands; dropping it for a fresh review", context.issue.number,
         )
-        _drops_it(gh, issue, state, waiting)
+        _drops_it(launch)
         return True, None
-    resolved_over = _review_comment._resolved_over(gh, issue, state, "finish the reviewer verdict it has waiting")
+    resolved_over = _review_comment._resolved_over(
+        context.gh, context.issue, context.state, "finish the reviewer verdict it has waiting",
+    )
     if resolved_over is None:
         return True, None
     return False, _models._ReviewerRun(
-        wt=wt,
-        round_n=waiting.round_n,
-        pr_number=state.get(_PR_NUMBER),
+        wt=context.wt,
+        round_n=launch.handed.round_n,
+        pr_number=context.state.get(_PR_NUMBER),
         agent_result=_RESUMED_RUN,
         delivery=delivered,
         subject=subject,

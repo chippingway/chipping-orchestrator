@@ -4,13 +4,16 @@
 
 Through `review_resume` on a `workflow:fixing` tick, over the launch the run
 ledger cannot rule out (`review_handoffs.HandedLaunch.owed`). Where the
-subject, the evidence the request claims, or the branch shows the developer's
-work or a move, the verdict is dropped and the next tick's own road publishes
-that work and hands the pull request back -- or, over loose work in the
-checkout or a remote that moved past it, holds its bounce with a park of its
-own -- nobody launched or charged either way. A branch nobody could read -- its
-fetch refused, ahead of the park's notice or behind it, or its status or count
-unread -- holds the verdict for a later tick. Anything else parks under
+developer's own push moved the pull request, or the evidence the request
+claims was superseded over a checkout in step with it, the verdict is dropped
+and the next tick's own road hands the pull request back; over loose work in
+the checkout or a remote that moved past it, it holds its bounce with a park
+of its own -- nobody launched or charged either way. A clean checkout standing
+on a commit its pull request has not got is held for its report instead
+(`test_review_resume_unreported.py`). A branch nobody could read -- its fetch
+refused, ahead of the park's notice or behind it, or its status or count
+unread -- holds the verdict for a later tick. A checkout in step with its pull
+request and nothing moved parks under
 `agent_execution_failed` (`review_launch_park.parks`) -- only behind the feedback
 anchor the request was handed over with, put back where something cleared it,
 and only where nothing moved behind the park's notice, the comment read behind
@@ -109,11 +112,9 @@ _PARKED = ((EXECUTION_FAILED, True), None, [EXECUTION_FAILED])
 _UNPARKED = (None, False)
 
 # Checkouts a launch that may have run left behind it: the pull request's
-# branch moved onto a push, a commit of its own the branch counts ahead,
-# loose work nothing has committed, and a remote that moved past it.
+# branch moved onto a push, loose work nothing has committed, and a remote
+# that moved past it.
 _PUSHED = MappingProxyType({_HEAD_SHAS: (_world.OTHER_HEAD,), "fetched_branch_tip": _world.OTHER_HEAD})
-
-_AHEAD = MappingProxyType({**_ON_THE_COMMIT, _AHEAD_BEHIND: (1, 0)})
 
 _LOOSE = MappingProxyType({**_IN_SYNC, "dirty_files": ("stray.py",)})
 
@@ -121,12 +122,11 @@ _BEHIND = MappingProxyType({**_IN_SYNC, _AHEAD_BEHIND: (0, 1)})
 
 # What moves a handed request whose launch may have run on, the checkout the
 # two fixing ticks behind it read, the park the second leaves, as `parked`
-# reads it, and the head the pull request stands on: its push, a commit the
-# pull request has not got, or a superseded claim, handed back; loose work in
-# the checkout, or a remote that moved past it, held over by the bounce.
+# reads it, and the head the pull request stands on: its push, or a
+# superseded claim, handed back; loose work in the checkout, or a remote that
+# moved past it, held over by the bounce.
 _MOVED_ON = (
     ("its push", _world.pushes, _PUSHED, _UNPARKED, _world.OTHER_HEAD),
-    ("a stranded commit", None, _AHEAD, _UNPARKED, MEASURED_CANDIDATE_SHA),
     ("its claim superseded", _read.settles_evidence, _IN_SYNC, _UNPARKED, _world.HEAD),
     ("loose work", None, _LOOSE, (_UNPROVED, True), _world.HEAD),
     ("a moved remote", None, _BEHIND, (_UNPROVED, True), _world.HEAD),
@@ -327,14 +327,13 @@ class UnaccountedLaunchTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                 self._parks_and_replays(how, meanwhile)
 
     def test_a_moved_on_launch_is_left_to_the_stage(self) -> None:
-        # Its developer pushed, or left a commit the pull request has not got,
-        # loose work in the checkout, or a remote that moved past it, or the
-        # evidence its request claims was superseded since: the verdict is
-        # retired for good, with nobody launched, nothing spent, and nobody
-        # parked, and the next tick's own road takes the branch as it stands
-        # -- publishing that work and handing the pull request back, or
-        # holding its bounce over a branch it cannot place, with a park of its
-        # own -- still launching and charging nobody.
+        # Its developer pushed, or left loose work in the checkout, or a
+        # remote that moved past it, or the evidence its request claims was
+        # superseded since: the verdict is retired for good, with nobody
+        # launched, nothing spent, and nobody parked, and the next tick's own
+        # road takes the branch as it stands -- handing the pull request
+        # back, or holding its bounce over a branch it cannot place, with a
+        # park of its own -- still launching and charging nobody.
         for name, meanwhile, checkout, park, head in _MOVED_ON:
             with self.subTest(name):
                 self.setUp()
@@ -734,7 +733,7 @@ class GuardedRecoveryTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                 _resumed.starts(self, how=_resumed.STARTED)
                 _world.pushes(self)
                 with _roads.AnotherRoadAhead(self, bool, partial(_roads.leaves, road)).patched():
-                    dropped = self.fixes(**_disposed.fixing()).call_count
+                    dropped = self.fixes(**{**_disposed.fixing(), **_PUSHED}).call_count
                 self.github.pinned_failures.lost.discard(_world.ISSUE)
                 left = (dropped, self.pinned() == self.left_behind, self.waiting())
 

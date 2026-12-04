@@ -40,11 +40,15 @@ work. It clears the route bookkeeping and bounces to `validating` for a fresh
 reviewer read of the current head -- after publishing whatever an earlier run
 committed and never pushed, because on the validating route this exit is the
 only tick left that can. That route's feedback is a reviewer comment the
-orchestrator authored itself, which the rescan filters out, so a run whose
-outcome was discarded (a `paused` label applied mid-run) is never re-run:
-without the publish here the reviewer would read a head that is missing the fix
-it asked for. While a report is still owed that same road holds the relabel
-instead, and announces the wait nothing left can end.
+orchestrator authored itself, which the rescan filters out, so no rescan sends
+a developer back over such a commit. A fix whose outcome was discarded (a
+`paused` label applied mid-run), that captured no report, and whose commit
+the branch reading (`stranded._stranded_evidence`) finds missing from the
+pull request is not published here: the handed change request its launch
+left standing is retired ahead of this exit only in the park recording the
+report that commit owes (`validating/review_resume`). While a
+report is still owed that same road holds the relabel instead, and announces
+the wait nothing left can end.
 
 The relabel is held on one more reading, and it is the one the publish above
 depends on: a branch nothing could place against its pull request. "Nothing to
@@ -209,12 +213,11 @@ def _publish_stranded_fix(
 ) -> _models._StrandedPublication:
     """Push a fix an earlier run committed to the worktree but never published.
 
-    The live-pause guard promises that work committed while `paused` was on
-    reaches the PR once the label comes off, and on the validating route the
-    bounce below is the only tick left to keep it: the reviewer feedback that
-    started the round is orchestrator-authored, so the rescan filters it out
-    and no later run rediscovers it. Probing here is what makes the bounce
-    honor that promise instead of relabeling over a head the fix never reached.
+    Where the bounce below is reached on the validating route, no rescan
+    finds feedback for a developer to rediscover such a commit over: the
+    reviewer feedback that started the round is orchestrator-authored, so the
+    rescan filters it out. Probing here is what keeps the bounce from
+    relabeling over a head the fix never reached.
 
     It reaches a published pull request through the shared publication seam
     (`late_push._publishes`), so the size gate stands in front of this push
