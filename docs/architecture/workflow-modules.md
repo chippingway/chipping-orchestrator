@@ -6735,7 +6735,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             ledger the launch is read off is spelled once (`RUN_LEDGER`) for the handoff and the park
                             to be decided on alike.
                             Whether that launch is still owed is read off the run ledger (`HandedLaunch.owed`): not
-                            where `agent_run_owed_started` records a start at or past the handed count or is spelled as
+                            where `agent_run_owed_started` records a start past the handed count, or one at it that no
+                            `agent_run_owed_replacement` at that count marks as a lost session's, or is spelled as
                             no count, `null` included, nor where the latest charge at or past that count -- one reserved
                             before the handoff is counted in it -- is STARTED under the fingerprint the developer's own
                             launch is charged under (`implementing/execution.py`), nor where it stands with a record no
@@ -6747,7 +6748,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             again of the comment read right before the launch (`HandedLaunch.stands`) and handed to
                             `review_launch_hold.py`, so a start of that identity landing behind the relabel launches
                             nobody. A launch that may have started and left nothing to show is parked by
-                            `review_launch_park.py`.
+                            `review_launch_park.py`. A replacement owed for a session lost after that start may have run
+                            too (`HandedLaunch.may_have_run`), since the lost session may have committed before it
+                            failed, and so has its branch read before it is launched (`review_resume.py`).
                             A later tick's handoff builds its launch over the issue's checkout where it stands and
                             restores that checkout only behind the relabel, once the launch is held to its subject, so a
                             moved subject drops the verdict with no checkout restored and one that will not restore
@@ -6768,8 +6771,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             ledger ruling out a start
                             of that launch as the handoff reads it (`review_handoffs.HandedLaunch.owed`), one of its
                             very identity STARTED with no owed count, or one whose record no reader takes, included,
-                            save where the state in hand already carries the launch's own start, so its poisoned-session
-                            retry or recovery prompt goes on.
+                            save where the state in hand already carries the launch's own start, so its recovery prompt
+                            goes on. A lost session's replacement is a fresh start of its own, refused while the state
+                            in hand or the reading pins a developer session.
                             Each reading it accepts is laid over the state the developer's run is written back from,
                             measured against the last one, so that run's writes keep what another road wrote there -- a
                             run allowance granted, a run's usage accounted. It writes nothing itself: a refusal launches
@@ -6835,8 +6839,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             move, loose work, or a remote that moved past it dropping the verdict the same way for the
                             next tick's own road to hold over or hand back, an unread subject or branch --
                             `stranded._StrandedEvidence.unread` -- holding the tick (`review_launch_park.has_moved_on`),
-                            and anything else parked (`review_launch_park.parks`). A pinned feedback anchor something
-                            cleared is written back from the record's `anchor` before the launch, once the subject is
+                            and anything else parked (`review_launch_park.parks`). A lost session's replacement, owed
+                            again behind a start (`HandedLaunch.may_have_run`), is held to the subject resolved again
+                            and to the branch read alone the same way (`_hands_over`), and launched where that branch
+                            reads clean under a standing subject, where a launch that may have started is parked.
+                            A pinned feedback anchor something cleared is written back from the record's `anchor`
+                            before the launch, once the subject is
                             established, in a guarded commit (`_ANCHOR_BACK`), and a verdict another road put in place
                             of the handed one, or a park another road recorded, on that write's reading -- or a record,
                             the anchor, or the park's flags moved under its commit -- ends the tick with nothing written
