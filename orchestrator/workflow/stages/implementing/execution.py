@@ -57,6 +57,8 @@ its road's report is captured whole as it returns, the poisoned attempt and
 an incomplete Antigravity exit never, so the report survives the hold the
 pause reading decided, and a capture that did not settle holds the tick as a
 pause does. A capture nothing has decided yet holds every later launch.
+Each attempt is launched on the prompt its road hands it (`asked`), which on
+an implementing road ends on the task snapshot request.
 """
 from __future__ import annotations
 
@@ -327,6 +329,9 @@ class _DevRunCoordinator:
     ) -> tuple[AgentResult, bool]:
         if self._launch_held(resume_session_id):
             return _run_circuit._refused_run(), False
+        road = self._options.get("completion")
+        if road is not None:
+            prompt = road.asked(prompt)
         agent_result = _usage._run_agent_tracked(
             self._gh,
             self._resolved_budget(),
@@ -346,7 +351,6 @@ class _DevRunCoordinator:
                 "retry_count", self._state().get(_state._RETRY_COUNT),
             ),
         )
-        road = self._options.get("completion")
         agent_result = _task_snapshots.receive(
             agent_result, self._options["stage"], road.handoff if road else None, prompt.requirements_revision,
             self._state(),

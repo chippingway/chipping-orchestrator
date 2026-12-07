@@ -14,10 +14,13 @@ is spelled from the receipt prefix `github.comments.carries_reserved_marker`
 refuses by substring, so the text a developer is warned off is the text a report
 record refuses, wherever in the report it sits. The two review-item labels are
 spelled here once, so the fix prompt names the heading and the opener the
-reviewer's prompt asked for."""
+reviewer's prompt asked for. The task snapshot request, which only the
+implementing roads append (`completion_roads`), is spelled from the analytics
+attachment vocabulary its reader reads."""
 from __future__ import annotations
 
 from orchestrator.github import comments as _github_comments
+from orchestrator.observability.analytics.observations import attachments as _attachments
 from orchestrator.workflow.engine import report_outcome_models as _report_models
 
 _NO_BODY = "(no body)"
@@ -163,6 +166,23 @@ _RESPAWN_REPORT_NOTE = (
     f"`{_report_models._REPORT_END_MARKER}` block or the "
     f"`{_report_models._REPORT_VERIFIED_MARKER} <location> <revision>` line.\n\n"
     f"{_REPORT_RECEIPT_NOTE}"
+)
+
+# Appended last to every attempt an implementing road makes, so the report
+# contract and the outcome it closes on stay as they are; placed above that
+# outcome, the line stays out of the report and its digest.
+_TASK_SNAPSHOT_NOTE = (
+    "Task snapshot: for the orchestrator's analytics, also describe this task "
+    "in your own words -- what the issue asks for, in one or two sentences and "
+    f"at most {_attachments.DESCRIPTION_REQUEST_CHARS} characters, with no "
+    "secrets in it. Write it as the JSON string on this single line, escaping "
+    "quotes and line breaks. Put the line ABOVE your report outcome, on a line "
+    "of its own outside any code fence or quote, indented no more than it is "
+    "here:\n\n"
+    f"  {_attachments.TASK_SNAPSHOT_TEMPLATE}\n\n"
+    "Write the line exactly once, never inside the report block or after the "
+    "outcome: the report outcome must still end your message. The orchestrator "
+    "takes the line out of the reply it posts."
 )
 
 _CONTINUE_RETRY_PROMPT = (

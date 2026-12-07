@@ -23,14 +23,26 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+PREFIX = "ANALYTICS:"
+
 TASK_SNAPSHOT = "task-snapshot"
 
 TASK_SNAPSHOT_VERSION = 1
 
 DESCRIPTION = "description"
 
+# What a prompt asks a description to stay within. The telemetry copy is
+# bounded more generously (`bounds.DESCRIPTION_CHARS`), so a description a
+# little past the request is kept whole rather than cut.
+DESCRIPTION_REQUEST_CHARS = 300
+
 # Bound the work required to decode one JSON payload.
 ATTACHMENT_CHARS = 4000
+
+# The line a prompt teaches, spelled from the vocabulary it is read by.
+TASK_SNAPSHOT_TEMPLATE = (
+    f'{PREFIX} {TASK_SNAPSHOT} v{TASK_SNAPSHOT_VERSION} {{"{DESCRIPTION}": "<one or two sentences>"}}'
+)
 
 # The fields following the reply's prefix, leaving the line break outside the span.
 HEADER_FIELDS = (

@@ -313,8 +313,13 @@ No other line may open on `REPORT:`, and an outcome never shares a message with 
 finished reply without a report on the prompts that offer it. A question, a disagreement, or work that could not
 finish ends on the question with neither outcome.
 
-Developers can supply a task snapshot without being prompted. Write the attachment on its own line above the
-outcome, for example `ANALYTICS: task-snapshot v1 {"description": "Add a retry limit."}`. The workflow sets aside
+The implementing stage asks for a task snapshot. The first implementation's prompt and its ordinary continuations — a
+human reply's resume, an `/orchestrator continue` retry, the fresh-session retry that replaces a lost conversation on
+either, and the Antigravity command recovery behind any of them — end with a request for one or two sentences, up to
+300 characters, describing the task on a single `ANALYTICS: task-snapshot v1` line above the report outcome, outside
+any code fence or quote. The request says the orchestrator takes that line out of the reply it posts. No other prompt
+asks, though any developer can supply a snapshot unprompted. Write the attachment on its own line above the outcome,
+for example `ANALYTICS: task-snapshot v1 {"description": "Add a retry limit."}`. The workflow sets aside
 an unfenced line with zero to three leading spaces and that exact kind and version followed by a space or tab,
 including a malformed or misplaced payload. Ordinary `ANALYTICS:` prose and other kinds and versions remain public.
 To publish a literal example, enclose it in a code fence or indent its line by four spaces or a tab. A closing run

@@ -53,8 +53,12 @@ _ATTACHMENT = task_snapshots.snapshot_line()
 _FINISHED = f"{_ATTACHMENT}\n{_reported()}"
 _UNFINISHED = (ToolLifecycle(step_index=1, tool_name="run_command", state="ACTIVE"),)
 
-# The digest of the prompt an Antigravity continuation is handed.
-_RECOVERY_PROMPT = hashlib.sha256(_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT.encode()).hexdigest()
+# The digest of the prompt an Antigravity continuation on the first
+# implementation's road is handed: the recovery, and the task snapshot request
+# that road asks every attempt.
+_RECOVERY_PROMPT = hashlib.sha256(
+    f"{_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT}\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}".encode(),
+).hexdigest()
 
 
 class CapturedAttemptTest(TestCase):
@@ -118,7 +122,7 @@ class CapturedAttemptTest(TestCase):
         )
         self.assertEqual(accounted(self.github.pinned_data(_ISSUE)), (2, 2))
         prompts = [call.args[1] for call in edits.attempts.call_args_list]
-        self.assertEqual(prompts[0], "go on")
+        self.assertEqual(prompts[0], f"go on\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}")
         self.assertEqual(
             captured.run.prompt_revision,
             hashlib.sha256(prompts[1].encode()).hexdigest(),
