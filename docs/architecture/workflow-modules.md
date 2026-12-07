@@ -845,9 +845,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             context, the public text and the original attachment spans. It owns the indentation
                             and the v1 task-snapshot header reserved from public text. READY takes its body from
                             public text. Both READY and VERIFIED check the ending in the original reply, and refuse
-                            a marker its Markdown reading or a possible fence puts in code. A backend's original
-                            spelling, where it keeps one beside a universal-newline `last_message`, is the reply
-                            framed, and the public text and READY body then read with universal newlines too.
+                            a marker its Markdown reading or a possible fence puts in code, or an `ACK:` line in the
+                            text the stage receives. A backend's original spelling, where it keeps one beside a
+                            universal-newline `last_message`, is the reply framed, and the public text and READY
+                            body then read with universal newlines too.
                             A reply it withholds nothing from stays `last_message`, its outcome read by
                             `report_markers.py`.
     report_markers.py       the report outcome a reply's own text closes with: the marker lines on line-feed lines,

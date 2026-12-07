@@ -1045,13 +1045,15 @@ before it -- shows no text, its record kept, as does one whose reading for such 
 reply with no text to show is not searched, and a record or fallback diagnostic whose serialized line holds such an
 escape or still holds a credential keeps no text, or is not written. The one
 warning a lost observation earns names only the issue number, the charge ordinal, and the failures' types, never a text
-field of the run, and cannot fail its caller. In either collection setting, one reading of the original lines
-determines the report markers, fences, and attachment spans. Publication, the content digest, and notices use the
-public text. A reply that reading withholds nothing from, from any agent, is its own public text, its outcome read
-by `report_markers`, so it is published, quoted, acknowledged, and settled exactly as before. The workflow reserves
-an unfenced `ANALYTICS: task-snapshot v1` header with zero to three leading spaces and a space or tab after the
-version, including an empty or malformed payload. Ordinary `ANALYTICS:` prose, other kinds and versions, and fenced
-or indented examples retain their original text. For attachments, a
+field of the run, and cannot fail its caller. In either collection setting, one framing of the original lines
+determines the attachment spans and what is withheld. Publication, the content digest, and notices use the public
+text. A reply that framing withholds nothing from, from any agent, is its own public text, its outcome read by
+`report_markers`, so it is published, quoted, acknowledged, and settled exactly as before. In a reply a snapshot is
+withheld from, the framing's report markers decide the outcome: a marker its Markdown reading puts in a fence, or one
+a possible fence may enclose, reads as code, and an `ACK:` line is read in the text the stage receives. The workflow
+reserves an unfenced `ANALYTICS: task-snapshot v1` header with zero to three leading spaces and a space or tab
+after the version, including an empty or malformed payload. Ordinary `ANALYTICS:` prose, other kinds and versions,
+and fenced or indented examples retain their original text. For attachments, a
 matching bare run closes a fence zero to three spaces past its container's margin. In a list item the margin is the
 item's content column. A nonblank line dedented out of the item ends its fence before that line. An item holding nothing
 past its marker has its content column one past the marker and ends at a blank line set left of it. A block quote whose
