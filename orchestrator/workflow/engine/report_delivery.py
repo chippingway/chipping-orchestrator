@@ -123,6 +123,7 @@ from orchestrator.workflow.engine.report_record_room import (
 )
 from orchestrator.workflow.engine.report_refusal_notices import (
     explains_the_refusal as _explains_the_refusal,
+    last_message_note,
     snapshot_placement_note,
 )
 from orchestrator.workflow.state import WorkflowLabel
@@ -370,6 +371,15 @@ def recording_stops_the_tick(
     the park's own write, so an issue left awaiting a human is never left
     awaiting one over feedback that still reads as unanswered.
 
+    The notice over a run that handed over no usable report ends with that
+    run's last message, quoted after any snapshot placement note
+    (`report_refusal_notices.last_message_note`): such a run may have stopped
+    on a question, and the reply the notice asks for answers it. The message
+    is the public reply this owner was handed, as `developer_reply` frames it:
+    a task-snapshot v1 attachment line withheld, every other `ANALYTICS:` line
+    (prose, another kind or version, a code example) kept. A reply that is
+    empty or only whitespace adds nothing.
+
     A run that did NOT complete and left no report is left alone here: the
     recorder answers False, recording and parking nothing. A launch nothing
     invoked, a shutdown kill, a timeout, a provider refusal and a nonzero exit
@@ -393,7 +403,9 @@ def recording_stops_the_tick(
             "report this workflow can publish; publishing nothing and holding "
             "for a human", issue.number,
         )
-        parks_the_unreported_work(commit, handed, note=snapshot_placement_note(agent_result))
+        parks_the_unreported_work(
+            commit, handed, note=snapshot_placement_note(agent_result) + last_message_note(agent_result),
+        )
         return True
     refusal = records_the_report(commit, delivered, handed)
     if refusal is None:
@@ -524,8 +536,10 @@ def parks_the_unreported_work(
 
     `note` is appended to the notice. The recorder passes the placement note
     for a task snapshot its run wrote after the last report marker
-    (`report_refusal_notices.snapshot_placement_note`); the handed-request
-    recovery has no run result to read and passes none.
+    (`report_refusal_notices.snapshot_placement_note`) followed by the run's
+    last message, quoted where it says anything
+    (`report_refusal_notices.last_message_note`); the handed-request recovery
+    has no run result to read and passes none.
     """
     staged = commit.staging()
     staged.set(UNREPORTED_WORK, True)
