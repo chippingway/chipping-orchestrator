@@ -185,7 +185,7 @@ class HandleDecomposingDecisionTest(
     def test_single_hands_off_collected_context(self) -> None:
         # A single decision must carry the decomposer's gathered context
         # (affected files + notes) into the issue thread so the implementer
-        # inherits it via `_recent_comments_text` at spawn.
+        # receives it in the initial implementation prompt.
         gh = FakeGitHubClient()
         issue = make_issue(CONTEXT_HANDOFF_ISSUE_NUMBER, label=_support.LABEL_DECOMPOSING)
         gh.add_issue(issue)

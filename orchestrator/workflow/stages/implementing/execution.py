@@ -12,16 +12,16 @@ The order the attempts and the writes are in is the contract. The command the
 plan locked is pinned before the first attempt, as the first spawn pins its
 own, so no conversation a resume opens is pinned under no command. The pause
 check runs after BOTH runs, because each opens its own live-pause window -- the
-first before the retry spawns a second agent, the second before anything is
-persisted -- and a fired guard returns before the session id is pinned and
-before `awaiting_human` is cleared, so the next tick re-derives the resume from
-untouched durable state. Two writes are not left to that. Each attempt's usage
-is accounted as it returns, at the tracked boundary ahead of everything here
+first before the retry spawns a second agent, the second before the replacement
+session is pinned or the park is cleared. Between attempts, `FreshRetry`
+checkpoints the failed session's removal before reading replacement requirements.
+If that read fails, the next tick can open a fresh conversation on the pending input.
+Each attempt's usage is accounted as it returns, at the tracked boundary
 (`usage._run_agent_tracked`), so a poisoned session's exit is counted though
 only its retry is handed back, and an attempt whose accounting stayed
-unresolved answers paused, so no retry is spawned behind it. The other is the
-retirement of a conversation an exhausted account quota stopped, which every
-attempt lands as it returns (`quota_retirement`), ahead of its pause check: a
+unresolved answers paused, so no retry is spawned behind it. A conversation an
+exhausted account quota stopped is retired as the attempt returns
+(`quota_retirement`), ahead of its pause check: a
 tick that writes nothing still never resumes it, and the post-run persistence
 refuses to pin it again. One the comment would not take answers paused too, so the tick
 is held as a pause holds it, and every launch after it -- a restarted poller's
@@ -57,35 +57,35 @@ pause does. A capture nothing has decided yet holds every later launch.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from github.Issue import Issue
 
 from orchestrator.agents.models import AgentResult, is_shutdown_sweep_interrupted
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.observability.usage import protocol as _protocol
 from orchestrator.workflow.engine import (
     completion_state as _completion_state,
     guards as _guards,
-    observations as _observations,
     prompt_notes as _prompt_notes,
     run_charge_state as _run_charge_state,
     run_circuit as _run_circuit,
     run_requests as _run_requests,
     usage as _usage,
 )
+from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
 from orchestrator.workflow.stages.implementing import (
     completion_roads as _roads,
+    fresh_retry,
     models as _models,
     quota_retirement as _quota_retirement,
-    resume_request as _resume_request,
     session as _session,
     session_retirement as _session_retirement,
     state as _state,
     worktree as _worktree,
 )
+from orchestrator.workflow.stages.implementing.resume_request import _DevResumeRequest
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -101,10 +101,12 @@ _BACKEND = "backend"
 
 _RESUMED = "resume_session_id"
 
+_UNKNOWN_PROMPT = DeveloperPrompt("", None)
+
 
 @dataclass(frozen=True)
 class _DevResumeContext:
-    request: _resume_request._DevResumeRequest
+    request: _DevResumeRequest
     worktree: Path
     plan: _models._DevResumePlan
     stage: str
@@ -115,7 +117,7 @@ class _DevResumeContext:
 
     @classmethod
     def build(
-        cls, request: _resume_request._DevResumeRequest,
+        cls, request: _DevResumeRequest,
     ) -> _DevResumeContext:
         split_rationale = request.split_rationale
         worktree = _worktree._ensure_resume_worktree(request.spec, request.issue, request.state)
@@ -136,7 +138,6 @@ class _DevResumeContext:
         )
 
     def execute(self) -> tuple[Path, AgentResult, bool]:
-        state = self.request.state
         # The command the plan locked is pinned before any attempt, as the
         # first spawn pins its own (`spawn`). Where no `dev_agent` was pinned
         # the plan read the configuration, and a fresh conversation pinned
@@ -145,29 +146,35 @@ class _DevResumeContext:
         # resolves no conversation without one. A pinned command is rewritten
         # as it reads; a conversation pinned under none, which this plan
         # does not resume, is dropped first.
-        _session._pin_dev_command(state, self.plan.session.spec)
+        _session._pin_dev_command(self.request.state, self.plan.session.spec)
+        retry = fresh_retry.FreshRetry(self.request)
         agent_result, paused = self._run_attempt(
             fresh=self.plan.fresh_spawn,
             session_id=self.plan.session.session_id,
+            observe=retry.observe,
         )
         if paused:
             return self.worktree, agent_result, True
         fresh_spawn = self.plan.fresh_spawn
-        if self._needs_fresh_retry(agent_result):
+        if retry.needed(self.plan, agent_result):
+            delivery = retry.prepare(self.plan.session.session_id)
+            if delivery is None:
+                return self.worktree, agent_result, True
+            if retry.issue_closed():
+                # The late revision's caller settles the observed close on this tick.
+                return self.worktree, agent_result, False
             log.info(
-                "issue=#%d dropping poisoned dev session %r after poisoned-session "
-                "marker (stale or context overflow); retrying once as a fresh spawn",
+                "issue=#%d cleared stale or overflowed dev session %r and prepared a fresh attempt",
                 self.request.issue.number, self.plan.session.session_id,
             )
-            _session._drop_poisoned_dev_session(state)
             fresh_spawn = True
             agent_result, paused = self._run_attempt(
-                fresh=True, session_id=None,
+                fresh=True, session_id=None, delivery=delivery,
             )
             if paused:
                 return self.worktree, agent_result, True
         _session._persist_dev_session_after_run(
-            state,
+            self.request.state,
             agent_result,
             fresh_spawn=fresh_spawn,
             resume_count=self.plan.resume_count,
@@ -175,11 +182,11 @@ class _DevResumeContext:
         )
         # A resume answers a fresh human signal, so the park it was waiting
         # on is over once the run is back.
-        state.set(_state._AWAITING_HUMAN, False)
+        self.request.state.set(_state._AWAITING_HUMAN, False)
         return self.worktree, agent_result, False
 
     def _run_attempt(
-        self, *, fresh: bool, session_id: str | None,
+        self, *, fresh: bool, session_id: str | None, delivery=None, observe=None,
     ) -> tuple[AgentResult, bool]:
         session = self.plan.session
         request = self.request
@@ -191,44 +198,17 @@ class _DevResumeContext:
             issue=request.issue,
             state=request.state,
             worktree=self.worktree,
-            prompt=_session._build_dev_spawn_prompt(request, self.split_rationale, fresh=fresh),
+            prompt=_session._build_dev_spawn_prompt(request, self.split_rationale, fresh=fresh, delivery=delivery),
             extra_args=session.extra_args,
             pause_guard=request.pause_guard,
+            observe_issue=observe,
             completion=request.completion,
             **_launch_identity(request.state, self.stage, session, session_id),
         )
 
-    def _needs_fresh_retry(self, agent_result: AgentResult) -> bool:
-        """Whether a poisoned session earns this issue a second spawn.
-
-        Not while a poll has this issue latched closed. The retry exists so a
-        session GitHub's own transcript lost does not cost the issue a park,
-        and an issue somebody has closed is owed neither: it is a second
-        agent, on somebody's repository, against work nobody wants. The
-        reading costs no request, and the poisoned session id is left where it
-        is -- dropping it is what authorizes the retry, and there is no retry.
-        """
-        if not (
-            self.plan.session.session_id is not None
-            and not self.plan.fresh_spawn
-            and _session._is_poisoned_session_failure(
-                self.plan.session.backend, agent_result,
-            )
-        ):
-            return False
-        slug, issue_number = self.request.spec.slug, self.request.issue.number
-        if not _observations.close_observed(slug, issue_number):
-            return True
-        log.warning(
-            "repo=%s issue=#%d was observed closed by a poll while its "
-            "developer ran; not retrying the poisoned session as a second "
-            "fresh spawn", slug, issue_number,
-        )
-        return False
-
 
 def _launch_identity(
-    state: PinnedState, stage: str, session: _models._DevSession, session_id: str | None,
+    state: _pinned_state.PinnedState, stage: str, session: _models._DevSession, session_id: str | None,
 ) -> dict:
     """Every field one developer attempt is fingerprinted by, beside its role."""
     return {
@@ -241,7 +221,7 @@ def _launch_identity(
     }
 
 
-def _first_launch_fingerprint(state: PinnedState, stage: str) -> str:
+def _first_launch_fingerprint(state: _pinned_state.PinnedState, stage: str) -> str:
     """The fingerprint a resume over `state` charges its first attempt under, read without resuming.
 
     The session is the one that resume opens with, retired where its budget or
@@ -262,7 +242,7 @@ def _should_recover_incomplete_agy(
     backend: str,
     agent_result: AgentResult,
     paused: bool,
-    state: PinnedState,
+    state: _pinned_state.PinnedState,
 ) -> bool:
     """Whether an incomplete AGY command outcome earns an immediate continuation.
 
@@ -293,15 +273,16 @@ def _should_recover_incomplete_agy(
 
 @dataclass(frozen=True)
 class _DevRunCoordinator:
-    _gh: GitHubClient
+    _gh: _client.GitHubClient
     _budget: _run_charge_state.AgentRunBudget | None
+    prompt: DeveloperPrompt
     _options: dict[str, object]
 
     def coordinate(self) -> tuple[AgentResult, bool]:
         initial_result = self._options.get("initial_result")
         if initial_result is None:
             agent_result, paused = self._run_agent(
-                str(self._options.get("prompt", "")),
+                self.prompt,
                 self._options.get(_RESUMED),
             )
         else:
@@ -317,7 +298,7 @@ class _DevRunCoordinator:
                 self._issue().number, agent_result.session_id,
             )
             return self._run_agent(
-                _prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT,
+                replace(self.prompt, text=_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT),
                 agent_result.session_id,
             )
         return agent_result, paused
@@ -325,7 +306,7 @@ class _DevRunCoordinator:
     def _issue(self) -> Issue:
         return self._options["issue"]
 
-    def _state(self) -> PinnedState:
+    def _state(self) -> _pinned_state.PinnedState:
         return self._options["state"]
 
     def _resolved_budget(self) -> _run_charge_state.AgentRunBudget:
@@ -337,7 +318,7 @@ class _DevRunCoordinator:
         )
 
     def _run_agent(
-        self, prompt: str, resume_session_id: str | None,
+        self, prompt: DeveloperPrompt, resume_session_id: str | None,
     ) -> tuple[AgentResult, bool]:
         if self._launch_held(resume_session_id):
             return _run_circuit._refused_run(), False
@@ -347,7 +328,7 @@ class _DevRunCoordinator:
             agent_role=_DEVELOPER,
             stage=self._options["stage"],
             backend=self._options[_BACKEND],
-            prompt=prompt,
+            prompt=prompt.text,
             cwd=self._options["worktree"],
             agent_spec=self._options.get("agent_spec"),
             resume_session_id=resume_session_id,
@@ -362,7 +343,7 @@ class _DevRunCoordinator:
         )
         paused = self._held_on_quota(agent_result, resume_session_id) or agent_result.unaccounted or (
             self._options.get("pause_guard", True)
-            and _guards._paused_during_agent_run(self._gh, self._issue())
+            and _guards._paused_during_agent_run(self._gh, self._issue(), observe=self._options.get("observe_issue"))
         )
         road = self._options.get("completion")
         if road is None:
@@ -433,8 +414,10 @@ class _DevRunCoordinator:
 
 
 def _coordinate_developer_run(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     budget: _run_charge_state.AgentRunBudget | None = None,
+    *,
+    prompt: DeveloperPrompt = _UNKNOWN_PROMPT,
     **kwargs: object,
 ) -> tuple[AgentResult, bool]:
     """Execute or recover a developer run with bounded AGY command continuation.
@@ -483,4 +466,4 @@ def _coordinate_developer_run(
     not settle answers held. Any launch while a capture nothing has decided
     stands is refused the same way, uncharged.
     """
-    return _DevRunCoordinator(gh, budget, kwargs).coordinate()
+    return _DevRunCoordinator(gh, budget, prompt, kwargs).coordinate()

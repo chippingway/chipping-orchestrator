@@ -31,6 +31,7 @@ _OWNERS = (
     "report_publication",
     "report_recovery",
     "reporting",
+    "requirements",
     "resume",
     "round_marks",
     "state",

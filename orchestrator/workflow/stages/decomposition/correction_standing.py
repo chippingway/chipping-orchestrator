@@ -50,7 +50,7 @@ from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    drift as _engine_drift,
+    content_hash as _content_hash,
     invocations as _invocations,
     run_ledger_values as _run_ledger_values,
     usage_receipts as _usage_receipts,
@@ -66,7 +66,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 # The fields a pending attempt's context is read off: the requirements
 # baseline and the two decomposer pins.
-CONTEXT = (_engine_drift._USER_CONTENT_HASH, _state._DECOMPOSER_AGENT, _state._DECOMPOSER_SESSION_ID)
+CONTEXT = (_content_hash.USER_CONTENT_HASH, _state._DECOMPOSER_AGENT, _state._DECOMPOSER_SESSION_ID)
 
 # The ledger fields its launch's start is read off.
 LEDGER = (

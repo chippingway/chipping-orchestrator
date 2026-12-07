@@ -19,8 +19,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from github.Issue import Issue
-
 from orchestrator.config import models as _config_models
 from orchestrator.workflow.engine import (
     messages as _messages,
@@ -29,6 +27,7 @@ from orchestrator.workflow.engine import (
     review_evidence_prompts as _evidence_prompts,
     review_subjects as _review_subjects,
 )
+from orchestrator.workflow.engine.prompt_inputs import IssueText
 
 
 @dataclass(frozen=True)
@@ -52,7 +51,7 @@ _NOTHING_HANDED = ReviewHandover()
 
 def _build_review_prompt(
     spec: _config_models.RepoSpec,
-    issue: Issue,
+    issue: IssueText,
     comments_text: str,
     specs: list[_config_models.RepoSpec],
     handover: ReviewHandover = _NOTHING_HANDED,

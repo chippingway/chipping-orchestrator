@@ -20,7 +20,7 @@ import unittest
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    drift as _drift,
+    content_hash as _content_hash,
     prompt_delivery as _delivery,
     report_consumed_values as _consumed,
     report_record_reading as _reading,
@@ -330,7 +330,7 @@ class BookkeepingVocabularyTest(unittest.TestCase):
             _in_review_state._PR_LAST_COMMENT_ID,
         )
         self.assertEqual(
-            _delivery.PINNED_USER_CONTENT_HASH, _drift._USER_CONTENT_HASH,
+            _delivery.PINNED_USER_CONTENT_HASH, _content_hash.USER_CONTENT_HASH,
         )
         self.assertEqual(support.PR_WATERMARK, _delivery.PINNED_PR_LAST_COMMENT_ID)
         self.assertEqual(support.BASELINE, _delivery.PINNED_USER_CONTENT_HASH)

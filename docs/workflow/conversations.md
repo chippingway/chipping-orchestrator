@@ -136,8 +136,9 @@ that batch uncapped so the record cannot name an omission the followup never mad
 whole. Two readers render the bounded text and they differ in one thing — whether anything is going to be recorded
 about it:
 
-- `_recent_comments_text` reads the thread and renders it, for the prompts whose stage settles nothing by them (the
-  documentation, question and discussion prompts, and the decomposer's on a tick that froze no read of its thread).
+- `_recent_comments_text` reads the thread for the question prompt and for a decomposition that has yet to
+  freeze its thread. Discussion renders its own thread read with `_thread_text`. A fresh documentation pass
+  uses the conversation from its captured `IssueRequirements`.
   A parked decomposition's tick, and one spending an attempt a `retry_cap` continuation bought, quotes its own frozen
   read instead (`DecomposerReplies.conversation`, built on `_thread_delivery`): the part the park had read under the
   same bound, the replies past it whole, and the record its run settles.
@@ -149,6 +150,23 @@ about it:
   recorded and nothing on that tick is owed an answer; and the reviewer round settles it only where a reply bought
   the round — a park's retry or an operator's grant — since an ordinary round reads the thread like any other
   reader and answers nobody.
+
+The developer prompt carries its requirements fingerprint from construction through the agent's return. The
+issue number, title, body, comment text, and author metadata are captured before rendering. Editing a comment
+during the run therefore leaves both the prompt and its fingerprint at the revision the developer saw.
+A bare retry of an existing session inherits its requirements. A replacement session gets its own prompt and
+fingerprint, using the stage's selected batch when it has one. Otherwise it uses the issue fetched by the
+failed attempt's pause check, or fetches the issue when that check was disabled, then reads the comments.
+The old session pin is cleared durably before the replacement is prepared. If the requirements cannot be
+read, the parked input is still pending, and a later tick can start fresh. For a handed change request, clearing the
+failed session also records that its reviewer feedback still needs a fresh developer. A later tick resolves the
+review subject and then reads the branch, a moved subject included. A reading that did not return holds the request.
+One that proves a commit the pull request has not got retires the request in the same write that parks it as
+`report_undeliverable` and records the report that commit owes. Loose work in the checkout, a remote that moved past
+it, or a moved subject drops the request, as for a developer that may have run. Only a branch proved clean under a
+standing subject gets the fresh developer. The coordinator checks the
+poll's close latch again after preparing the replacement, before charging or launching it. A command continuation in the
+same conversation keeps that conversation's fingerprint.
 
 The residual scope a split left its parent is read from neither. The first implementation spawn and the
 fresh-respawn preamble quote it off the issue's pinned `split_rationale` in a section of their own, ahead of the
@@ -505,6 +523,13 @@ replay an accepted `/orchestrator continue` rebuilds from pinned ids, the waterm
 requirements fingerprint its report is stamped with, and the conversation a retired session's fresh spawn is
 re-grounded on — which keeps this orchestrator's own posts by RECORDED id however the author allowlist is
 set, since a thread it is half of re-grounds nobody when only the answers survive.
+
+A fixing resume gives an existing session the frozen title and body alongside the PR feedback. Issue comments
+already quoted as feedback appear once. Earlier human guidance accompanies them when its revision differs from
+the settled report's. The prompt includes the last 4000 characters of this historical guidance and quotes the
+fresh feedback in full. A replacement session also excludes the issue replies in that batch from its conversation
+excerpt, leaving room for earlier questions and corrections. On an issue with no settled report, an approved
+revision and the developer's recorded delivery range together identify guidance the developer already received.
 
 A second read is newer, so a comment landing between them enters
 whichever of those answers was taken late and none taken early: an agent shown a comment no watermark records, or

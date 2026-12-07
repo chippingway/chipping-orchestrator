@@ -11,6 +11,7 @@ from orchestrator.workflow.stages.implementing import (
     resume_request as _resume_request,
     session_read as _session_read,
 )
+from tests.workflow.fixtures import accounted
 from tests.workflow.observation_support import ObservedCloseCase
 from tests.workflow.stages.implementing import retry_test_support as support
 
@@ -163,6 +164,68 @@ def _stale():
     )
 
 
+def _resumed_sessions(runner) -> list:
+    return [call.kwargs["options"].resume_session_id for call in runner.call_args_list]
+
+
+class ReplacementRequirementsTest(unittest.TestCase, _StaleSessionFixtureMixin):
+    """A failed replacement read spends one charge and the next tick opens a fresh session."""
+
+    def test_unreadable_replacement(self) -> None:
+        for surface in ("get_issue", "get_comments"):
+            for guarded in (True, False):
+                with self.subTest(surface=surface, pause_guard=guarded):
+                    self.scenario = IssueScenario(*self._seeded_issue())
+                    owner = self.scenario.github if surface == "get_issue" else self.scenario.issue
+                    self._retry_across_ticks(patch.object(owner, surface, side_effect=OSError("offline")), guarded)
+
+    def test_operator_edited_session_pin_survives(self) -> None:
+        """An operator edits the pinned comment while the failed resume is running."""
+        self.scenario = IssueScenario(*self._seeded_issue())
+        state = self.scenario.github.read_pinned_state(self.scenario.issue)
+        with (
+            patch.object(_worktree_creation, ENSURE_WORKTREE, return_value=_FAKE_WT),
+            patch.object(_agent_runner, RUN_AGENT, side_effect=self._replace_pin) as runner,
+        ):
+            self.assertTrue(self._held(state, True))
+            runner.assert_called_once()
+        saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
+        self.assertEqual(saved[KEY_DEV_SESSION_ID], FRESH_SESSION)
+        self.assertEqual(accounted(saved), (1, 1))
+
+    def _replace_pin(self, *args, **kwargs):
+        fresh = self.scenario.github.read_pinned_state(self.scenario.issue)
+        fresh.set(KEY_DEV_SESSION_ID, FRESH_SESSION)
+        self.scenario.github.write_pinned_state(self.scenario.issue, fresh)
+        return _stale()
+
+    def _retry_across_ticks(self, failed_read, guarded: bool) -> None:
+        runner = MagicMock(side_effect=[_stale(), _agent(session_id=FRESH_SESSION, last_message=OK_MESSAGE)])
+        with (
+            patch.object(_worktree_creation, ENSURE_WORKTREE, return_value=_FAKE_WT),
+            patch.object(_agent_runner, RUN_AGENT, runner),
+        ):
+            state = self.scenario.github.read_pinned_state(self.scenario.issue)
+            state.set(support.KEY_LAST_ACTION_COMMENT_ID, support.FIRST_REPLY_ID)
+            with failed_read:
+                self.assertTrue(self._held(state, guarded))
+            saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
+            self.assertIsNone(saved.get(KEY_DEV_SESSION_ID))
+            self.assertEqual(saved[KEY_DEV_AGENT], BACKEND_CLAUDE)
+            self.assertNotIn(support.KEY_LAST_ACTION_COMMENT_ID, saved)
+            self.assertEqual(accounted(saved), (1, 1))
+            refreshed = self.scenario.github.read_pinned_state(self.scenario.issue)
+            self.assertFalse(self._held(refreshed, guarded))
+        saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
+        self.assertEqual(accounted(saved), (2, 2))
+        self.assertEqual(_resumed_sessions(runner), [POISONED_SESSION, None])
+
+    def _held(self, state, guarded: bool) -> bool:
+        return _implementing_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
+            self.scenario.github, _TEST_SPEC, self.scenario.issue, state, RESUME_TEXT, pause_guard=guarded,
+        ))[2]
+
+
 class StaleSessionImmediateRetryTest(
     unittest.TestCase,
     _StaleSessionFixtureMixin,
@@ -195,7 +258,7 @@ class StaleSessionImmediateRetryTest(
                 scenario.github, _TEST_SPEC, scenario.issue, state, RESUME_TEXT,
             ))
 
-        resume_ids = [agent_call.kwargs["options"].resume_session_id for agent_call in run_agent.call_args_list]
+        resume_ids = _resumed_sessions(run_agent)
         self.assertEqual(
             resume_ids,
             [POISONED_SESSION, None],
@@ -264,7 +327,7 @@ class StaleSessionImmediateRetryTest(
                 RESUME_TEXT,
             ))
 
-        resume_ids = [agent_call.kwargs["options"].resume_session_id for agent_call in run_agent.call_args_list]
+        resume_ids = _resumed_sessions(run_agent)
         self.assertEqual(
             resume_ids,
             [POISONED_SESSION, None],

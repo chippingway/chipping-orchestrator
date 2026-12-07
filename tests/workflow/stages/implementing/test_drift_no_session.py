@@ -228,8 +228,7 @@ class AwaitingHumanNoSessionDriftTest(
         ONLY the new-comment text as the prompt, never quoting the
         updated body that triggered the drift.
     Fix: clear the park flags so the fresh-spawn path below fires with
-    the full implement prompt (which quotes `issue.body` and the
-    conversation via `_recent_comments_text`)."""
+    the full implement prompt built from the frozen issue and conversation."""
 
     def test_body_edit_clears_park_and_spawns_fresh(self) -> None:
         gh = FakeGitHubClient()
@@ -317,8 +316,7 @@ class AwaitingHumanNoSessionDriftTest(
             push_branch=True,
         )
 
-        # Fresh implement prompt with the updated body AND the new
-        # comment quoted via `_recent_comments_text`.
+        # The fresh implementation prompt quotes the updated body and reply.
         self._agent_args = self._mocks[RUN_AGENT].call_args[0]
         prompt = self._agent_args[1]
         self.assertIn(IMPLEMENTER_PROMPT_FRAGMENT, prompt)

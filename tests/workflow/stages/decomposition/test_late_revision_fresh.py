@@ -105,6 +105,7 @@ class _RepliedAsNoticed:
         sent = self._posts(issue, body)
         if _REVISING in body:
             self.arrived = _replies.reply(self._case.issue, _ARRIVED)
+            self._case.issue.title = _ARRIVED
         return sent
 
 
@@ -119,5 +120,6 @@ class _PoisonedAsReplied:
         """Fail the first attempt with a reply landed behind it; answer the replacement on its report."""
         if self.arrived is None:
             self.arrived = _replies.reply(self._case.issue, _ARRIVED)
+            self._case.issue.body = _ARRIVED
             return agent_reply("", exit_code=1, stderr=_STALE)
         return agent_reply(_captured.DEV_REPORT)

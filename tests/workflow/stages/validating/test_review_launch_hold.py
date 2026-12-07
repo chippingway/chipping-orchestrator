@@ -18,18 +18,25 @@ from __future__ import annotations
 
 import unittest
 from functools import partial
-from unittest.mock import patch
+from types import MappingProxyType
+from unittest.mock import Mock, patch
 
+from tests.workflow.fixtures import BACKEND_CLAUDE, LABEL_VALIDATING, _agent
 from tests.workflow.stages.validating import (
+    disposed_verdict_test_support as _disposed,
+    resumed_verdict_test_support as _resumed,
     review_handoff_test_support as _support,
     review_verdict_test_support as _world,
 )
+from tests.workflow.stages.validating.validating_review_test_support import FIX_HEAD_SHAS
 
 # Two fields nothing the launch stands on watches: the per-issue run
 # allowance, and the usage total every road's run adds up into.
 ALLOWANCE = "agent_run_allowance"
 
 TOKENS = "issue_total_tokens"
+
+DEV_SESSION_ID = "dev_session_id"
 
 GRANTED = 100
 
@@ -39,6 +46,15 @@ FOLDED = 1000
 RESERVED = "reserved"
 
 STARTED = "started"
+
+# A fix run's heads behind the branch a replacement's launch reads first, in
+# sync where that run begins.
+_READ_BEFORE_THE_FIX = MappingProxyType({"head_shas": (FIX_HEAD_SHAS[0],) * 2 + FIX_HEAD_SHAS})
+
+# What a resume onto a session whose transcript its backend lost returns.
+_LOST_SESSION = _agent(
+    session_id="", last_message="", stderr=f"Error: No conversation found with session ID: {_world.DEV_SESSION}\n",
+)
 
 
 def _grants_and_folds(case) -> None:
@@ -57,6 +73,18 @@ def _replaces_the_comment(case) -> None:
     """Another road pinning a new comment in place of `case`'s pinned comment, carrying the very same record."""
     state = case.github.read_pinned_state(case.issue)
     state.comment_id = None
+    case.github.write_pinned_state(case.issue, state)
+
+
+def _hold_while_repinned(case) -> None:
+    state = case.github.read_pinned_state(case.issue)
+    state.set(DEV_SESSION_ID, "operator-session")
+    case.github.write_pinned_state(case.issue, state)
+    attempts = case.fixes(run_agent=[_LOST_SESSION, _agent()], **_disposed.ON_THE_HEAD)
+    case.assertEqual(case._sessions_and_spend(attempts), ([], 1))
+    state = case.github.read_pinned_state(case.issue)
+    case.assertEqual(state.get(DEV_SESSION_ID), "operator-session")
+    state.set(DEV_SESSION_ID, None)
     case.github.write_pinned_state(case.issue, state)
 
 
@@ -169,6 +197,72 @@ class LaunchBoundaryTest(_support.HandoffWorld, unittest.TestCase):
             launched = self.hands_over(decision).call_count
         left = self.pinned()
         return launched, left[_world.AGENT_RUNS_USED] - used, left.get(_support.RESERVATION)
+
+
+class HandedReplacementTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
+    """A handed request replaces a lost Claude session once, including across fixing ticks."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        state = self.github.read_pinned_state(self.issue)
+        state.set("dev_agent", BACKEND_CLAUDE)
+        state.set(DEV_SESSION_ID, _world.DEV_SESSION)
+        self.github.write_pinned_state(self.issue, state)
+        self.hands_over_unstarted()
+        self.handed_at = self.pinned()[_world.RETURNED_VERDICT][_disposed.HANDED]
+
+    def test_an_unread_replacement_retries_next_tick(self) -> None:
+        with patch.object(self.issue, "get_comments", side_effect=self._comments_until_session_drop):
+            stale = self.fixes(run_agent=[_LOST_SESSION], **_disposed.ON_THE_HEAD)
+        self.assertEqual(self._sessions_and_spend(stale), ([_world.DEV_SESSION], 1))
+        self.assertIsNone(self.pinned().get(DEV_SESSION_ID))
+        _hold_while_repinned(self)
+
+        fresh = self.fixes(**{**_disposed.fixing(), **_READ_BEFORE_THE_FIX})
+        self.assertEqual(self._sessions_and_spend(fresh), ([None], 2))
+        self.assertIn(_world.REQUESTED, fresh.call_args.args[1])
+        self.assertIsNone(self.waiting())
+        self.assertEqual(self.github.workflow_label(self.issue), LABEL_VALIDATING)
+
+    def test_interrupted_replacement_is_spent(self) -> None:
+        interrupted = _agent(session_id="replacement", interrupted=True)
+        attempts = [_LOST_SESSION, interrupted]
+        runs = self.fixes(**{**_disposed.fixing(), _world.RUN_AGENT: attempts})
+        self.assertEqual(self._sessions_and_spend(runs), ([_world.DEV_SESSION, None], 2))
+        # A later charge leaves the owed start as the only evidence that this replacement ran.
+        _support.charges_a_run(self, owed=False)
+        recovered = self.fixes(**_disposed.ON_THE_HEAD)
+        self.assertEqual(self._sessions_and_spend(recovered), ([], 3))
+        self.assertEqual(self.pinned().get("park_reason"), "agent_execution_failed")
+
+    def test_changed_handoff_keeps_the_session(self) -> None:
+        for field in (
+            _world.RETURNED_VERDICT, _support.ANCHOR, "pr_number",
+            "agent_run_owed_started", "agent_run_owed_replacement",
+        ):
+            with self.subTest(field=field):
+                self.setUp()
+                changed = self.handed_at + 1
+                run = Mock(side_effect=partial(self._lose_session, field, changed))
+                self.fixes(run_agent=run, **_disposed.ON_THE_HEAD)
+                self.assertEqual(self._sessions_and_spend(run), ([_world.DEV_SESSION], 1))
+                self.assertEqual(self.pinned()[DEV_SESSION_ID], _world.DEV_SESSION)
+                self.assertEqual(self.pinned()[field], changed)
+
+    def _lose_session(self, field: str, changed: int, *_args, **_kwargs):
+        state = self.github.read_pinned_state(self.issue)
+        state.set(field, changed)
+        self.github.write_pinned_state(self.issue, state)
+        return _LOST_SESSION
+
+    def _comments_until_session_drop(self):
+        if self.pinned().get(DEV_SESSION_ID) is None:
+            raise OSError("replacement comments unavailable")
+        return type(self.issue).get_comments(self.issue)
+
+    def _sessions_and_spend(self, runs) -> tuple:
+        sessions = [call.kwargs["options"].resume_session_id for call in runs.call_args_list]
+        return sessions, self.pinned()[_world.AGENT_RUNS_USED] - self.handed_at
 
 
 if __name__ == "__main__":
