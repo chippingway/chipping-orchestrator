@@ -20,7 +20,9 @@ from __future__ import annotations
 import unittest
 
 from orchestrator import config
+from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
 from orchestrator.workflow.engine import report_delivery as _report_delivery
+from tests.support import task_snapshots
 from tests.workflow import (
     drift_reports as _drift_world,
     fix_report_crashes as crashes,
@@ -79,6 +81,59 @@ UNFINISHED_ROUNDS = (
         "did not finish",
     ),
     (agy_quota_stop(), "agent_silent", "account quota is exhausted"),
+)
+
+# The notice over unreported work on this road, after its mentions, as it
+# reads before anything a run said is quoted under it.
+UNREPORTED_NOTICE = (
+    "this issue's developer run finished with committed work and no "
+    "completion report this orchestrator can publish -- no report outcome at "
+    "all, one that reached for the contract and missed, or one naming a report "
+    "this orchestrator cannot hold against its own repository, whether because "
+    "it is somebody else's or because the reading that would have proved it "
+    "could not be taken. Nothing was published: whatever this run committed is "
+    "still in the worktree, the branch is untouched, and the pull request "
+    "still stands on the commit it already carried. Handing this work to "
+    "review would send a reviewer an implementation nobody described, with no "
+    "record of what was done and no session left to ask. Reply and the "
+    "orchestrator resumes the session; the report it writes then is the one "
+    "that gets published, and it needs no new commit to deliver it."
+)
+
+MARKED = f"\n\n{ORCHESTRATOR_COMMENT_MARKER}"
+
+LAST_MESSAGE_INTRO = (
+    "\n\nThe developer's last message follows; answer any question it asks "
+    "in your reply.\n\n"
+)
+
+PLACEMENT_NOTE = (
+    "\n\nA task snapshot followed the last report marker. Move it before the "
+    "first `REPORT:` line and resend the report."
+)
+
+QUESTION = (
+    "Which reading of the acceptance line applies?\n\n"
+    "1. The new test alone.\n"
+    "2. Every existing test as well."
+)
+
+QUOTED_QUESTION = (
+    "> Which reading of the acceptance line applies?\n> \n"
+    "> 1. The new test alone.\n"
+    "> 2. Every existing test as well."
+)
+
+# Committed rounds with no usable report, beside what the notice quotes of each
+# and what stands between the notice's own sentences and that quote: a question
+# behind its task snapshot, and a report a trailing snapshot withheld.
+QUOTED_REPLIES = (
+    (f"{task_snapshots.snapshot_line()}\n{QUESTION}", QUOTED_QUESTION, ""),
+    (
+        f"REPORT: READY\nFixed both.\nREPORT: END\n{task_snapshots.snapshot_line()}",
+        "> REPORT: READY\n> Fixed both.\n> REPORT: END",
+        PLACEMENT_NOTE,
+    ),
 )
 
 
@@ -255,6 +310,39 @@ class RequestedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
         self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
         self.assertNotIn((ISSUE, LABEL_VALIDATING), self.github.label_history)
 
+    def test_an_undescribed_question_is_quoted(self) -> None:
+        # A round that committed and asked which reading applies instead of
+        # reporting holds as any undescribed commit does, and its notice quotes
+        # the question with both options: the session log holding them is no
+        # human's to read. The task snapshot stays out of the quote, and a
+        # placement note keeps its place right after the notice's own sentences.
+        for reply, quoted, between in QUOTED_REPLIES:
+            with self.subTest(quoted=quoted):
+                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+
+                self.requested_fix(reply)[PUSH_BRANCH].assert_not_called()
+
+                self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
+                self.assertEqual(self.pinned()[PARK_REASON], _report_delivery.UNDELIVERABLE_REPORT)
+                self.assertTrue(self.pinned()[_report_delivery.UNREPORTED_WORK])
+                self.assertEqual(_unreported_notices(self), [
+                    f"{config.HITL_MENTIONS} {UNREPORTED_NOTICE}{between}{LAST_MESSAGE_INTRO}{quoted}{MARKED}",
+                ])
+
+    def test_a_silent_round_quotes_nothing(self) -> None:
+        # A round that committed and said nothing leaves no message to quote,
+        # so its one notice is posted exactly as it reads with nothing quoted.
+        for silent in ("", " \n\t "):
+            with self.subTest(reply=silent):
+                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+
+                self.requested_fix(silent)
+
+                self.assertEqual(self.pinned()[PARK_REASON], _report_delivery.UNDELIVERABLE_REPORT)
+                self.assertEqual(
+                    _unreported_notices(self), [f"{config.HITL_MENTIONS} {UNREPORTED_NOTICE}{MARKED}"],
+                )
+
     def test_an_unfinished_round_parks_for_a_report(self) -> None:
         # The engine exempts a run that did not COMPLETE from the report
         # contract, because the roads it serves publish nothing either way.
@@ -422,6 +510,14 @@ def _handover(case) -> tuple:
 def _round(case) -> int:
     """The reviewer round this issue's pinned comment says it has spent."""
     return case.pinned()[REVIEW_ROUND]
+
+
+def _unreported_notices(case) -> list[str]:
+    """Every notice over unreported work this case's issue was posted, in order."""
+    return [
+        body for number, body in case.github.posted_comments
+        if number == ISSUE and UNREPORTED_NOTICE in body
+    ]
 
 
 def _park_notice(case) -> str:

@@ -1170,7 +1170,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             names what its own road held back: the implementing seam publishes for the first time
                             and has no pull request yet, while a resume under review has one that stands on the
                             commit it stood on, so the initial wording there would deny an open pull request its
-                            human is reading. A run that did
+                            human is reading. The notice over a run that handed over no usable report ends with that
+                            run's public reply, quoted after any snapshot placement note and without its task snapshot,
+                            so a question the run stopped on reaches the human who replies; an empty or
+                            whitespace-only reply adds nothing. A run that did
                             NOT complete is left
                             alone by the recorder, which returns early, recording and parking nothing for it: a
                             launch nothing invoked (which is every synthesis an implementing recovery

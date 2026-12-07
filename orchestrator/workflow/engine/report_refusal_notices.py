@@ -32,10 +32,10 @@ Size is named only where a size was measured and failed. A notice guessing at
 length over a refusal no length decided sends the developer to shorten a report
 refused for something else, and the reply buys a run that is refused again.
 
-The refused text is never quoted back. A notice is a comment of this
-orchestrator's own, and receipts are found by searching raw comment text, so a
-marker quoted there would read as the step it names; it is described in prose
-instead, which is exactly what the report is asked to do.
+The text of a report refused for its record is never quoted back. A notice is a
+comment of this orchestrator's own, and receipts are found by searching raw
+comment text, so a marker quoted there would read as the step it names; it is
+described in prose instead, which is exactly what the report is asked to do.
 
 The log line carries the same cause beside its code -- the `RecordRefusal`
 value, or `comment_overflow` with the write measured and the later writes it
@@ -52,6 +52,7 @@ from types import MappingProxyType
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import (
+    messages as _messages,
     report_record_room as _room,
     report_record_values as _record_values,
     report_records as _records,
@@ -78,6 +79,11 @@ _RESUMED = (
 )
 
 _LOGGED = "issue=#%d %s; publishing nothing and holding for a human"
+
+_LAST_MESSAGE = (
+    "\n\nThe developer's last message follows; answer any question it asks "
+    "in your reply.\n\n{quoted}"
+)
 
 
 @dataclass(frozen=True)
@@ -222,6 +228,24 @@ def snapshot_placement_note(agent_result: AgentResult) -> str:
     return ""
 
 
+def last_message_note(agent_result: AgentResult) -> str:
+    """Quote a run's last message under the park over its unreported work, or add nothing.
+
+    The park over committed work no usable report describes asks for a reply,
+    and the run behind it may have ended on a question; quoted here, that
+    question reaches the human who writes the reply. The message is the run's
+    public reply as `developer_reply` frames it -- a task-snapshot v1
+    attachment line withheld, every other `ANALYTICS:` line (prose, another
+    kind or version, a code example) kept -- rendered through
+    `messages._as_blockquote` as the other park notices quote a last agent
+    message. A reply that is empty or only whitespace adds nothing.
+    """
+    said = (agent_result.last_message or "").strip()
+    if not said:
+        return ""
+    return _LAST_MESSAGE.format(quoted=_messages._as_blockquote(said))
+
+
 def explains_the_refusal(
     issue_number: int,
     delivered: _records.DeliveredReport,
@@ -312,24 +336,21 @@ def _room_recovery(
     if write is _room.MeasuredWrite.SETTLEMENT:
         return _NO_TEXT_ROOM.format(carried=_SETTLED_CARRIES, resumed=_RESUMED)
     text = delivered.report or ""
+    # What the text takes of an overflowing pinned comment, counted in the
+    # rendering the refused write was measured in, which is the only one a
+    # saving can be counted in too. A comment past the ceiling is rendered with
+    # the HTML-comment terminators in its payload left unescaped -- escaping
+    # them only adds, so `pinned_state_body` falls back to the plain payload --
+    # and a comment fits exactly when that plain rendering does. So what the
+    # text costs there, and what rewriting it saves, is its JSON escape alone:
+    # twelve characters for one outside the BMP, six for any other outside
+    # ASCII or a control character, two for a line break, a quote or a
+    # backslash. Rendered through `pinned_state_body` on its own, a short
+    # payload would take the terminator escape too and count five characters
+    # for every one in the text that the refused write never spent.
     return _TEXT_ROOM.format(
-        length=len(text), stored=_stored_length(text), over=over, resumed=_RESUMED,
+        length=len(text),
+        stored=len(json.dumps(text)) - len(json.dumps("")),
+        over=over,
+        resumed=_RESUMED,
     )
-
-
-def _stored_length(text: str) -> int:
-    """How many characters of an overflowing pinned comment this text takes.
-
-    Counted in the rendering the refused write was measured in, which is the
-    only one a saving can be counted in too. A comment past the ceiling is
-    rendered with the HTML-comment terminators in its payload left unescaped
-    -- escaping them only adds, so `pinned_state_body` falls back to the plain
-    payload -- and a comment fits exactly when that plain rendering does. So
-    what the text costs there, and what rewriting it saves, is its JSON escape
-    alone: twelve characters for one outside the BMP, six for any other outside
-    ASCII or a control character, two for a line break, a quote or a
-    backslash. Rendered through `pinned_state_body` on its own, a short payload
-    would take the terminator escape too and count five characters for every
-    one in the text that the refused write never spent.
-    """
-    return len(json.dumps(text)) - len(json.dumps(""))
