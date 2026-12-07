@@ -9,7 +9,8 @@ road before the launch (`CompletionRoad`) -- the route, the label its report
 is recorded under, the requirements the run is handed, the input its prompt
 delivers, and the checkout it runs in -- because none of that can be told
 afterwards from what the run left: the thread may have moved on, and the
-checkout is the run's own output.
+checkout is the run's own output. Every attempt on these three is handed its
+prompt ending on the task snapshot request (`asked`), and no other road's is.
 
 The shared coordinator (`execution`) asks the road about every actual
 attempt as it returns, behind the attempt's own accounting, quota retirement,
@@ -51,7 +52,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from github.Issue import Issue
@@ -65,6 +66,7 @@ from orchestrator.workflow.engine import (
     completion_routes as _routes,
     prompt_delivery as _prompt_delivery,
     prompt_inputs as _inputs,
+    prompt_notes as _prompt_notes,
     thread_delivery as _thread_delivery,
 )
 from orchestrator.workflow.stages.implementing import resume_batch as _resume_batch, session_read as _session_read
@@ -73,6 +75,10 @@ from orchestrator.workflow.state import WorkflowLabel
 log = logging.getLogger("orchestrator.workflow")
 
 _IMPLEMENTING = WorkflowLabel.IMPLEMENTING
+
+# The roads whose every attempt ends on the task snapshot request: the first
+# implementation and the resumes that continue it.
+_ASKING = frozenset((_routes.CompletionRoute.IMPLEMENTATION, _routes.CompletionRoute.RESUME))
 
 
 @dataclass(frozen=True)
@@ -106,6 +112,17 @@ class CompletionRoad:
 
     handoff: _records.CompletionHandoff
     checkout: RoadCheckout
+
+    def asked(self, prompt: _inputs.DeveloperPrompt) -> _inputs.DeveloperPrompt:
+        """`prompt` as this road hands it to an attempt, ending on the task snapshot request on an implementing road.
+
+        Asked of every attempt before it launches, a fresh retry and an
+        Antigravity command recovery included, so an attempt is captured with
+        the prompt it ran on.
+        """
+        if self.handoff.route not in _ASKING:
+            return prompt
+        return replace(prompt, text=f"{prompt.text}\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}")
 
     def captures(
         self, gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState, attempt: Attempt,
