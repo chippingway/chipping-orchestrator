@@ -25,7 +25,7 @@ also carries the configured base branch, remote, and mirror name, which no
 record keeps, so a child reading exactly as that manifest renders it now may
 be one edited to match a configuration changed since the create. What a
 missing baseline means is decided where the child reaches `ready`
-(`engine/drift._unbaselined`, `ready.py`), which decomposes it again rather
+(`engine/content_hash.unbaselined`, `ready.py`), which decomposes it again rather
 than take its current words as the baseline; here it holds nothing, since no
 seed, admission, or release reads it.
 """
@@ -34,7 +34,7 @@ from __future__ import annotations
 from github.Issue import Issue
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import content_hash as _content_hash, drift as _drift
+from orchestrator.workflow.engine import content_hash as _content_hash
 
 
 def at_creation(created: Issue) -> str:
@@ -54,5 +54,5 @@ def seed(child_state: PinnedState, baseline: str | None) -> None:
     Established is what the drift check reads as a baseline: a string. None
     -- nothing proved the creation content -- records nothing.
     """
-    if baseline is not None and not isinstance(child_state.get(_drift._USER_CONTENT_HASH), str):
-        child_state.set(_drift._USER_CONTENT_HASH, baseline)
+    if baseline is not None and not isinstance(child_state.get(_content_hash.USER_CONTENT_HASH), str):
+        child_state.set(_content_hash.USER_CONTENT_HASH, baseline)

@@ -22,7 +22,7 @@ reading it meets as the baseline -- or the observed reading a stage recorded in
 its place -- and persists it. The one is `ready`'s, on a split's child
 (`stages/decomposition/ready.py`): a child is created carrying the requirements
 its split cut for it, so a child whose record carries neither reading
-(`_unbaselined`) has nothing proving it still says what it was created saying,
+(`content_hash.unbaselined`) has nothing proving it still says what it was created saying,
 and is routed to decomposition rather than given its current content as an
 unchanged baseline. That decision consumes exactly the thread it compared, so
 it hands the check its own reading, and lands the baseline in the checkpoint
@@ -48,15 +48,8 @@ from orchestrator.workflow.engine import (
     messages as _messages,
     prompt_notes as _prompt_notes,
 )
+from orchestrator.workflow.engine.prompt_inputs import IssueText
 from orchestrator.workflow.state import WorkflowLabel
-
-_USER_CONTENT_HASH = "user_content_hash"
-
-# What a stage read and acted on without consuming any of it, on an issue with
-# no `user_content_hash` recorded: the reading a late adjudication carried on
-# over. Compared against in that hash's place until one is recorded, so what
-# was written after that reading is drift rather than the first baseline.
-_OBSERVED_USER_CONTENT_HASH = "observed_user_content_hash"
 
 # What a split writes beside its register, every one of them a claim about the
 # manifest a reroute throws away -- see `_clear_drift_manifest`.
@@ -122,45 +115,31 @@ def _detect_user_content_change(
         return None
     orchestrator_ids = _comments._orchestrator_ids(state)
     current = _content_hash._compute_user_content_hash(issue, orchestrator_ids, comments=reading)
-    # The recorded baseline, else the observed reading standing in for it, else
-    # none at all -- which the first encounter records as the reading it meets.
-    prior = next(
-        (
-            reading for reading in (state.get(_USER_CONTENT_HASH), state.get(_OBSERVED_USER_CONTENT_HASH))
-            if isinstance(reading, str)
-        ),
-        current,
-    )
-    if current == prior:
-        if state.get(_USER_CONTENT_HASH) != current:
-            state.set(_USER_CONTENT_HASH, current)
-            if reading is None:
-                gh.write_pinned_state(issue, state)
+    changed = compare_requirements_revision(gh, issue, state, requirements_revision=current, persist=reading is None)
+    if changed is None or answered is None:
+        return changed
+    answered_revision = _content_hash._compute_user_content_hash(issue, orchestrator_ids, comments=answered)
+    return None if answered_revision == _content_hash.recorded_revision(state) else changed
+
+
+def compare_requirements_revision(
+    gh: GitHubClient, issue: Issue, state: PinnedState, *, requirements_revision: str, persist: bool = True,
+) -> str | None:
+    """Compare a frozen revision to the recorded baseline, initializing the first reading when allowed."""
+    if gh.workflow_label(issue) == WorkflowLabel.BLOCKED:
         return None
-    if answered is not None and prior == _content_hash._compute_user_content_hash(
-        issue, orchestrator_ids, comments=answered,
-    ):
-        return None
-    return current
-
-
-def _unbaselined(state: PinnedState) -> bool:
-    """Whether the record carries no reading the drift check could compare against.
-
-    Neither a `user_content_hash` nor the observed reading a stage recorded in
-    its place, each held to its one spelling, a string: a value of any other
-    shape is no reading of the requirements. Asked of a split's child on
-    `ready`, where the check's first-encounter road would otherwise take
-    whatever the child says by then as the baseline it was created with.
-    """
-    return not any(
-        isinstance(state.get(key), str)
-        for key in (_USER_CONTENT_HASH, _OBSERVED_USER_CONTENT_HASH)
-    )
+    prior = _content_hash.recorded_revision(state)
+    if prior is not None and prior != requirements_revision:
+        return requirements_revision
+    if state.get(_content_hash.USER_CONTENT_HASH) != requirements_revision:
+        state.set(_content_hash.USER_CONTENT_HASH, requirements_revision)
+        if persist:
+            gh.write_pinned_state(issue, state)
+    return None
 
 
 def _build_user_content_change_prompt(
-    issue: Issue, comments_text: str,
+    issue: IssueText, comments_text: str,
 ) -> str:
     """Resume prompt that quotes the updated title, body, AND the current
     conversation so the dev session can re-evaluate against the new
@@ -230,7 +209,7 @@ def _reset_decomposition_for_drift(
     state: PinnedState, new_hash: str,
 ) -> None:
     """Clear manifest/session state while retaining the locked agent spec."""
-    state.set(_USER_CONTENT_HASH, new_hash)
+    state.set(_content_hash.USER_CONTENT_HASH, new_hash)
     # A fresh decomposer session must keep the pinned backend so an agent-spec
     # configuration change cannot retarget an issue already in flight.
     state.set("decomposer_session_id", None)

@@ -129,7 +129,9 @@ def _ignore_if_never_invoked(issue: Issue, agent_result: AgentResult) -> bool:
     return True
 
 
-def _paused_during_agent_run(gh: GitHubClient, issue: Issue) -> bool:
+def _paused_during_agent_run(
+    gh: GitHubClient, issue: Issue, *, observe=None,
+) -> bool:
     """True when a hard-skip control label (`paused` / `backlog`) was applied
     to `issue` while an agent run was in flight.
 
@@ -151,7 +153,8 @@ def _paused_during_agent_run(gh: GitHubClient, issue: Issue) -> bool:
     stale handler `issue` whose labels were snapshotted before the run -- the
     whole point is to catch a label applied mid-run. A fetch failure returns
     False (publish as before): the guard is an additive safety net and must not
-    itself strand a run that would otherwise have completed.
+    itself strand a run that would otherwise have completed. A developer
+    resume can retain the same issue via `observe` for a replacement prompt.
     """
     try:
         fresh = gh.get_issue(issue.number)
@@ -161,6 +164,8 @@ def _paused_during_agent_run(gh: GitHubClient, issue: Issue) -> bool:
             issue.number,
         )
         return False
+    if observe is not None:
+        observe(fresh)
     skip_label = hard_skip_control_label(fresh)
     if skip_label is None:
         return False

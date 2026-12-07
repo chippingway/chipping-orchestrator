@@ -218,6 +218,7 @@ from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     review_findings as _findings,
     review_subjects as _review_subjects,
+    run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,
     run_ledger_values as _run_ledger_values,
 )
@@ -245,7 +246,7 @@ RUN_LEDGER = frozenset((
     _run_ledger_values._METERED_RUNS,
     _run_ledger_values.AGENT_RUN_RESERVATION,
     _run_ledger_values.AGENT_RUN_FINGERPRINT,
-    _run_ledger_values.AGENT_RUN_OWED_STARTED,
+    *_run_ledger_values.OWED_START_FIELDS,
 ))
 
 # The verdict, and the feedback anchor written beside it as handed.
@@ -271,7 +272,7 @@ _HANDOFF = _commits.ReportWrite(
 # replay needs.
 _DROP = _commits.ReportWrite(
     owned=_ANCHORED,
-    decided_on=_review_writes.VERDICT_STANDS_ON | _ANCHORED | {_run_ledger_values.AGENT_RUN_OWED_STARTED},
+    decided_on=_review_writes.VERDICT_STANDS_ON | _ANCHORED | _run_ledger_values.OWED_START_FIELDS,
 )
 
 # A request retired as its developer was launched, found started by a later
@@ -279,7 +280,7 @@ _DROP = _commits.ReportWrite(
 # nothing its subject moves.
 _RETIRE = _commits.ReportWrite(
     owned=frozenset((_verdicts.RETURNED_VERDICT,)),
-    decided_on=frozenset((_verdicts.RETURNED_VERDICT, _run_ledger_values.AGENT_RUN_OWED_STARTED)),
+    decided_on=_run_ledger_values.OWED_START_FIELDS | {_verdicts.RETURNED_VERDICT},
 )
 
 # What the handoff's preparation answers where the comment has no room for
@@ -644,10 +645,10 @@ class HandedLaunch:
         """
         context, handed = self.context, self.handed
         state = context.state
-        stood = _run_ledger_values._owed_started(state) != handed.handed and _still_stands(
+        stood = not _run_ledger.owed_start_stands(state, handed.handed) and _still_stands(
             context, handed, dict(state.state_data), handed.anchor,
         )
-        if _run_ledger_values._owed_started(state) == handed.handed:
+        if _run_ledger.owed_start_stands(state, handed.handed):
             log.info(
                 "issue=#%d the developer its reviewer's change request was handed to "
                 "was already launched; retiring the verdict", context.issue.number,
@@ -678,6 +679,18 @@ class HandedLaunch:
         )
         return False
 
+    def may_have_run(self, reading: PinnedState | None = None) -> bool:
+        """Whether the developer this request owes may have run, so the branch may hold work no report describes.
+
+        A launch no longer owed may have, and so may one owed again only as
+        the replacement for a session lost after it started
+        (`run_ledger.replacement_owed`): that session may have committed
+        before it failed. Asked of `reading`, or of the state in hand where
+        there is none, as `owed` is.
+        """
+        state = self.context.state if reading is None else reading
+        return _run_ledger.replacement_owed(state, self.handed.handed) or not self.owed(reading)
+
     def owed(self, reading: PinnedState | None = None) -> bool:
         """Whether the run ledger on `reading` rules out every start of this launch, so it is still owed.
 
@@ -699,12 +712,16 @@ class HandedLaunch:
         None standing, an unstarted reservation under this launch's own
         fingerprint -- which the circuit honors rather than charging again --
         or a charge another road took under a fingerprint of its own -- a
-        reviewer's -- leaves it owed.
+        reviewer's -- leaves it owed. A matching start with a pending
+        replacement records the failed session. The fresh launch stays owed
+        until its own start consumes that marker.
         """
         state = self.context.state if reading is None else reading
         at = self.handed.handed
         started = _run_ledger_values._owed_started(state)
-        if state.carries(_run_ledger_values.AGENT_RUN_OWED_STARTED) and (started is None or started >= at):
+        if state.carries(_run_ledger_values.AGENT_RUN_OWED_STARTED) and (
+            started is None or started > at or _run_ledger.owed_start_stands(state, at)
+        ):
             return False
         if _run_ledger_values._runs_used(state) < at:
             return False
@@ -796,7 +813,7 @@ def _still_stands(
     stood = _review_coverage._verdict_still_stands(context.gh, context.issue, state, held.subject, measured_over)
     if stood and held.evidence is not None:
         stood = _claims.claim_standing(state, held.evidence) is _claims.ClaimStanding.SETTLED
-    launched = held.handed is not None and _run_ledger_values._owed_started(state) == held.handed
+    launched = _run_ledger.owed_start_stands(state, held.handed)
     if stood is False and not launched:
         log.info(
             "issue=#%d the subject, or the evidence, its reviewer's change request "

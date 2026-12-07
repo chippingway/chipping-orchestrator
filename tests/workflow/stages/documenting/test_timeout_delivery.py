@@ -88,6 +88,21 @@ class TimeoutParkDeliveryTest(unittest.TestCase, _DocumentingWorkflowMixin):
                 self.assertEqual(AUDIT_REPLY in prompt, quoted)
                 self.assertEqual(DURING_RUN_ID in unread, not quoted)
 
+    def test_docs_request_uses_its_captured_issue(self) -> None:
+        github, issue = self._parked_with("Document the retention period.")
+        context = _models._DocumentingContext(
+            github, _TEST_SPEC, issue, github.read_pinned_state(issue), "topic", PR_NUMBER,
+        )
+        delivery = _documenting_run._answered_reply(context)
+        issue.body = "Use the updated retention policy."
+        issue.comments[-1].edit("Document the deletion deadline.")
+
+        request = _documenting_run._documentation_request(context, delivery)
+        self.assertIn("Document the retention period.", request.followup_text)
+        self.assertNotIn(issue.body, request.followup_text)
+        self.assertNotIn(issue.comments[-1].body, request.followup_text)
+        self.assertEqual(request.resumed_requirements, delivery.requirements_revision)
+
     def test_a_reply_the_excerpt_cut_stays_unread(self) -> None:
         # Two replies answer the park, the second long enough to fill the
         # excerpt alone. The boundary goes over both; the first, which the

@@ -84,7 +84,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash, drift as _engine_drift
+from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition import late_content as _late_content
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
@@ -194,7 +194,7 @@ def _observed(state: PinnedState, signal: _LateContentSignal) -> None:
     no use for it, because its drift check compares against that.
     """
     if not isinstance(state.get(_USER_CONTENT_HASH), str):
-        state.set(_engine_drift._OBSERVED_USER_CONTENT_HASH, signal.requirements_hash)
+        state.set(_content_hash.OBSERVED_USER_CONTENT_HASH, signal.requirements_hash)
 
 
 def _baselined_on(

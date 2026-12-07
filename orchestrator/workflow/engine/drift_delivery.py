@@ -92,7 +92,7 @@ class _DriftPrompt:
     nothing invoked leaves the edit exactly as unanswered as it was.
     """
 
-    delivery: _delivery.PromptDeliverySnapshot
+    delivery: _delivery.IssuePromptDelivery
     text: str
 
 
@@ -120,7 +120,7 @@ def _drift_resume_prompt(
     )
     return _DriftPrompt(
         delivery,
-        _drift._build_user_content_change_prompt(issue, delivery.rendered_text),
+        _drift._build_user_content_change_prompt(delivery.issue_text, delivery.rendered_text),
     )
 
 
@@ -154,13 +154,11 @@ def _pr_drift_resume_prompt(
     appended = _delivered_pr_conversation(pr_conversation, state)
     quoted = _both_surfaces(issue_side, appended)
     return _DriftPrompt(
-        _delivery.create_prompt_delivery_snapshot(
-            entries=issue_side.entries + appended.entries,
-            requirements_revision=issue_side.requirements_revision,
+        replace(
+            issue_side, entries=issue_side.entries + appended.entries,
             rendered_text=quoted,
-            state=state,
         ),
-        _drift._build_user_content_change_prompt(issue, quoted),
+        _drift._build_user_content_change_prompt(issue_side.issue_text, quoted),
     )
 
 

@@ -271,15 +271,17 @@ class AcceptedRetryReadsOnceTest(unittest.TestCase, _FixingFixtureMixin):
 
     def test_a_replay_is_cut_from_the_scan_s_own_read(self) -> None:
         scenario = self._parked_with_a_batch()
+        self.bookmarked = scenario.issue.comments[0]
         finished = _agent(
             session_id=DEV_SESSION, last_message=PUSHED_MESSAGE,
         )
         counted = _CountsThreadReads(scenario.issue, finished)
 
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS), \
-                patch.object(
-                    scenario.issue, "get_comments", counted.reading,
-                ):
+        with (
+            patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
+            patch.object(scenario.issue, "get_comments", counted.reading),
+            patch.object(scenario.github, "pr_conversation_comments_after", side_effect=self._edit_bookmark),
+        ):
             mocks = self._run_fixing(
                 scenario.github,
                 scenario.issue,
@@ -291,6 +293,12 @@ class AcceptedRetryReadsOnceTest(unittest.TestCase, _FixingFixtureMixin):
         # And the replay really happened off it: the bookmarked comment the
         # advanced watermarks no longer surface is in the prompt.
         self.assertIn(_BOOKMARKED_FEEDBACK, only_prompt(mocks))
+        self.assertNotIn(_RUN_WINDOW_REPLY, only_prompt(mocks))
+
+    def _edit_bookmark(self, _pr, _floor):
+        """The issue comment is edited while the scan reads the empty PR conversation."""
+        self.bookmarked.edit(_RUN_WINDOW_REPLY)
+        return []
 
     def _parked_with_a_batch(self):
         """A session-failure park whose triggering batch is bookmarked.
@@ -573,9 +581,8 @@ class FixingContentHashAndConcurrencyTest(
                 head_shas=(SHA_BEFORE, SHA_AFTER),
             )
 
-        # The next resume is handed the concurrent comment and NOTHING else:
-        # the batch the first tick consumed is answered, so a prompt carrying
-        # it again is the replay this settlement exists to prevent.
+        # The concurrent comment is the only new feedback. The issue's earlier
+        # guidance still provides context for this session without a settled report.
         self.assertEqual(
-            only_prompt(self._mocks), pr_feedback_prompt([concurrent]),
+            only_prompt(self._mocks), pr_feedback_prompt([concurrent], issue=scenario.issue, guidance=[triggering]),
         )

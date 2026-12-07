@@ -22,9 +22,9 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.workflow.engine import prompt_notes as _prompt_notes
-from orchestrator.workflow.stages.implementing import session as _session, state as _state
-from tests.workflow.fixtures import _agent
+from orchestrator.workflow.engine import content_hash, prompt_notes as _prompt_notes
+from orchestrator.workflow.stages.implementing import resume_request, session as _session, state as _state
+from tests.workflow.fixtures import _TEST_SPEC, _agent
 from tests.workflow.stages.implementing import (
     late_consent_payloads as _consent_payloads,
     resume_batch_test_support as _support,
@@ -221,6 +221,30 @@ class FreshSpawnRegroundingTest(_support._ParkedThread, unittest.TestCase):
                 has_new_commits=False,
             )
         return mocks[_RUN_AGENT].call_args.args[1]
+
+
+class PromptRequirementsTest(_support._ParkedThread, unittest.TestCase):
+    """Each fresh prompt exposes the revision of the issue values it quotes."""
+
+    def test_edit_between_prompt_builds(self) -> None:
+        self._they_say(_SAID_BEFORE)
+        request = resume_request._DevResumeRequest(
+            self.github, _TEST_SPEC, self.issue, self.github.read_pinned_state(self.issue), _ASKS,
+        )
+        before = content_hash._compute_user_content_hash(self.issue, set())
+        first = _session._build_dev_spawn_prompt(request, None, fresh=True)
+        self.issue.body = "Document the export format."
+        self.issue.comments[-1].edit(_LATE_REPLY)
+        replacement = _session._build_dev_spawn_prompt(request, None, fresh=True)
+
+        self.assertIn(_SAID_BEFORE, first.text)
+        self.assertNotIn(self.issue.body, first.text)
+        self.assertEqual(first.requirements_revision, before)
+        for edited in (self.issue.body, _LATE_REPLY):
+            self.assertIn(edited, replacement.text)
+        self.assertNotIn(_SAID_BEFORE, replacement.text)
+        self.assertNotEqual(replacement.requirements_revision, before)
+        self.assertEqual(replacement.requirements_revision, content_hash._compute_user_content_hash(self.issue, set()))
 
 
 if __name__ == "__main__":

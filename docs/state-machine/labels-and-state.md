@@ -3537,6 +3537,9 @@ The keys that matter for the state machine fall into a few groups:
   launch may have started is never launched again (`stages/validating/review_handoffs.py`, `HandedLaunch`, and
   `stages/validating/review_launch_park.py`); while a park
   stands -- the run circuit's `agent_run_limit` over a launch it refused -- that park's own dispatch answers first. The
+  launch is still owed when the session drop recorded `agent_run_owed_replacement` at the matching started
+  `handed` count. Pinning another developer session holds the replacement until that pin is cleared.
+  The other ledger checks still apply to this fresh launch. Otherwise the
   launch is owed unless `agent_run_owed_started` records a start at or past `handed`, is present and spelled as no count
   -- `null` included -- or the latest charge at or past `handed` is `started` under the very `agent_run_fingerprint` the
   developer's own launch is charged under with no owed start recorded -- at `handed` too, since a charge reserved before
@@ -4375,7 +4378,14 @@ The keys that matter for the state machine fall into a few groups:
   decomposer manifest correction's, at its source's charge — written in the
   very write that moves that launch to `started` and by nothing else, so it says that launch reached a process whatever
   other runs were charged beside or after it; additive, absent until such a launch starts, and not kept by a
-  projection, which rebuilds an issue with no launch outstanding. This owner decides nothing and posts
+  projection, which rebuilds an issue with no launch outstanding. A confirmed stale or overflowed session on
+  a handed change request records `agent_run_owed_replacement` at that same count when it clears the session.
+  A later fixing tick can then retry the replacement requirements read once the review subject reads again and
+  its branch reading proves nothing unpublished: a proven commit the pull request has not got parks the report that
+  commit owes instead, and loose work or a remote that moved past it drops the request. The replacement spends its
+  own charge,
+  and its start clears the marker in the same write, so an interruption after that start cannot repeat it.
+  This owner decides nothing and posts
   nothing — the reading is taken and acted on at the tracked spawn boundary
   ([The agent-run circuit](#the-agent-run-circuit)), and the one writer of `agent_run_allowance` is the operator
   command below.
@@ -4772,8 +4782,9 @@ drives the real handlers against a spent ledger so an unwired road is caught as 
   already made by another road after the caller last looked: nothing is charged, written, or invoked, and the answer is
   `invoked=False`, as it is where the caller's hold says the launch no longer stands on that reading. A count merely
   past it proves nothing, since a reviewer or any other road's run moves it just the same. The starts this circuit
-  merged onto the caller's state are its own, so a continuation of the same launch — a poisoned session's fresh retry,
-  an AGY recovery prompt — is charged as usual, and a `reserved` charge taken for this very launch is still honored. The
+  merged onto the caller's state let an Antigravity recovery prompt recognize its own start. Dropping a lost session
+  marks its replacement as owed. The fresh process consumes another run when it starts. A `reserved` charge taken
+  for this very launch is still honored. The
   start is written over a reading of its own, taken behind the charge and behind the requests the caller's hold
   resolves, and only while that reading still carries this launch's `reserved` charge, records no start of it by another
   road, and still stands by the caller's hold: staged over the reading the charge was taken on, it would write back a

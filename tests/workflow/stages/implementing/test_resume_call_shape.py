@@ -72,9 +72,11 @@ class DevResumeOptionsTest(unittest.TestCase):
     def test_unset_options_default_to_a_plain_resume(self) -> None:
         request = _request(Mock())
         self.assertEqual(
-            (request.stage, request.followup_has_tracked_repos, request.pause_guard, request.thread_text),
-            (None, False, False, None),
+            (request.stage, request.followup_has_tracked_repos, request.pause_guard),
+            (None, False, False),
         )
+        self.assertIsNone(request.delivery)
+        self.assertIsNone(request.regrounding)
         self.assertIsNone(request.owed)
 
     def test_unknown_option_raises_typeerror(self) -> None:

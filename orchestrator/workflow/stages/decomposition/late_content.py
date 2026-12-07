@@ -96,6 +96,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     messages as _messages,
+    prompt_inputs as _inputs,
 )
 from orchestrator.workflow.late_split import formats as _formats, identity as _identity
 from orchestrator.workflow.late_split.models import LateGeneration
@@ -124,7 +125,7 @@ def _read_content_signal(
     """
     return _signal_of(
         (issue.title or "", issue.body or ""),
-        list(issue.get_comments()),
+        [_inputs.Comment.read(seen) for seen in issue.get_comments()],
         state,
         generation,
     )

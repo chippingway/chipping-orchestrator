@@ -21,7 +21,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     pinned_commit as _pinned_commit,
     record_admission as _record_admission,
-    run_ledger_values as _run_ledger_values,
+    run_ledger as _run_ledger,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -118,16 +118,16 @@ class AgentRunBudget:
         not merely a count past it, which a reviewer or any other road's run
         moves just the same -- save a start the caller's own state carries:
         every write this circuit takes is merged back onto that state, so a
-        continuation of the launch -- a poisoned session's fresh retry, a
-        recovery prompt -- is its own, not another road's. A charge standing
+        recovery prompt recognizes the caller's own start. Dropping a lost
+        session marks a replacement as owed and the fresh start pays its own charge. A charge standing
         unstarted recorded no start, and a reservation taken for this very
         launch is honored.
         """
         owed_at = self.owed_at
         if owed_at is None:
             return False
-        own = _run_ledger_values._owed_started(self.state) == owed_at
-        return not own and _run_ledger_values._owed_started(durable) == owed_at
+        own = _run_ledger.owed_start_stands(self.state, owed_at)
+        return not own and _run_ledger.owed_start_stands(durable, owed_at)
 
     @property
     def strict(self) -> bool:

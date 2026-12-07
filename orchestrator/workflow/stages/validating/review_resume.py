@@ -85,7 +85,14 @@ feedback is a comment this orchestrator posted, which the scan filters out, so
 the bounce would return an unchanged head to review and pay a second reviewer
 for a round already reviewed. A handed request whose developer is still owed
 has that one developer launched, with no relabel: the issue is on
-`workflow:fixing` already. One whose launch may have run is never launched
+`workflow:fixing` already. A replacement a later tick owes for a session lost
+after its launch started is launched only once its subject is resolved again
+and the branch is proved to carry nothing unpublished: a reading proving a
+commit there the pull request has not got parks the report it owes, loose work
+in the checkout or a remote that moved past it drops the request as for a
+launch that may have run, and a reading that did not return holds it
+(`_hands_over`).
+One whose launch may have run is never launched
 again, and is held to what it was reviewed on first: the subject resolved again
 as the validating tick resolves it, the evidence it claims still the settled
 evidence, and the branch read against its pull request. A commit the pull
@@ -180,6 +187,8 @@ log = logging.getLogger("orchestrator.workflow")
 _PR_NUMBER = "pr_number"
 
 _AWAITING_HUMAN = "awaiting_human"
+
+_ANCHOR = _verdicts._FEEDBACK_ANCHOR
 
 # The write that settles a tick a reply bought a fresh round on: the round,
 # the cleared park, and whatever else the tick staged, and the verdict the
@@ -416,14 +425,36 @@ def _hands_over(launch: _handoffs.HandedLaunch) -> bool:
     handoff holds the launch to what stands itself -- the subject, the
     claimed evidence, the run ledger, and the anchor -- and drops, retires, or
     holds the verdict as what moved says.
+
+    A replacement owed for a session lost after its launch started
+    (`HandedLaunch.may_have_run`) is resolved against its subject first, and
+    its branch is then read alone, as for a launch that may have run -- for a
+    moved subject, by `_drops_it` ahead of the drop: a reading that did not
+    return holds the verdict with nothing written, one proving a commit the
+    pull request has not got retires it only in the park recording the report
+    that commit owes, and loose work in the checkout, a remote that moved past
+    it, or a moved subject drops it for good for the stage's road, nobody
+    launched.
     """
     context, handed = launch.context, launch.handed
-    if handed.anchor is not None and context.state.get(_verdicts._FEEDBACK_ANCHOR) is None:
-        held, run = _resumed_run(launch)
-        if run is None:
-            return held
-        if not _writes_the_anchor_back(launch):
+    cleared = handed.anchor is not None and context.state.get(_ANCHOR) is None
+    if cleared or launch.may_have_run():
+        resolved = _resumed_run(launch)
+        if resolved[1] is None:
+            return resolved[0]
+    if launch.may_have_run():
+        branch = _launch_park.has_moved_on(launch, claimed=False)[1]
+        if branch.unread:
+            log.warning(
+                "issue=#%d could not read where the branch stands for the lost developer session "
+                "its handed change request owes a replacement for; holding the verdict", context.issue.number,
+            )
             return True
+        if not branch.settled:
+            _drops_it(launch, launched=True, stranded=bool(branch.stranded))
+            return True
+    if cleared and not _writes_the_anchor_back(launch):
+        return True
     log.info(
         "issue=#%d hands its waiting change request to the developer it owes, "
         "without a second reviewer", context.issue.number,
@@ -487,15 +518,17 @@ def _drops_it(
     lands.
 
     `launched` is a drop that rests on the run ledger showing the launch the
-    request owes may have run. That reading has to show it still: a launch
-    owed there again -- its start written away, its charge left standing
-    unstarted -- drops nothing, and the next tick launches the developer
-    owed, honoring that charge. The commit is decided on the run ledger too
+    request owes may have run (`HandedLaunch.may_have_run`). That reading has
+    to show it still: a launch owed there again -- its start written away,
+    its charge left standing unstarted -- drops nothing, and the next tick
+    launches the developer owed, honoring that charge; a lost session's
+    replacement owed there is a launch that may have run, and is dropped.
+    The commit is decided on the run ledger too
     (`_LAUNCHED_DROP`), so a move of it after that reading refuses the drop
     with nothing written.
 
-    A handed request whose launch the ledger in hand shows may have run is
-    dropped only over where its branch stands, read once before the comment
+    A handed request whose launch the ledger in hand shows may have run
+    (`HandedLaunch.may_have_run`) is dropped only over where its branch stands, read once before the comment
     is read again (`review_launch_park.has_moved_on`, asking the branch
     alone) -- or `stranded`, where the caller's own reading of it already
     said whether the branch carries a commit its pull request has not got. A
@@ -517,7 +550,7 @@ def _drops_it(
     guarded commit does. The developer is not launched.
     """
     context = launch.context
-    if stranded is None and launch.handed.handed is not None and not launch.owed():
+    if stranded is None and launch.handed.handed is not None and launch.may_have_run():
         branch = _launch_park.has_moved_on(launch, claimed=False)[1]
         if branch.unread:
             log.warning(
@@ -542,7 +575,7 @@ def _drops_it(
     )
     if fresh is None:
         return
-    if launched and launch.owed(fresh):
+    if launched and not launch.may_have_run(fresh):
         log.info(
             "issue=#%d the run ledger read afresh owes the developer launch its "
             "handed change request may have run; dropping nothing", context.issue.number,

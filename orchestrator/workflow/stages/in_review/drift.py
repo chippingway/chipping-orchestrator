@@ -189,7 +189,7 @@ def _resume_dev_for_drift(
         # respawn is re-grounded with, handed over rather than read again:
         # taken there it would be a second reading, newer than the record this
         # tick settles, carrying a comment the settlement would leave unread.
-        thread_text=answered.delivery.rendered_text,
+        delivery=answered.delivery,
         # Frozen over that same reading, settled as this road settles it --
         # the issue thread's half, and the stretch of the pull request's
         # conversation it quoted for the carry to vouch for -- so a held

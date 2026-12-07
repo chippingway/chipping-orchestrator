@@ -55,6 +55,7 @@ from types import MappingProxyType
 from orchestrator.github import comments as _trust
 from orchestrator.github.comments import is_trusted_author
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine.prompt_inputs import Comment, DeveloperPrompt, IssueText
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -130,7 +131,6 @@ _DEFAULT_MAX_CHARS = 4000
 _ATTR_BODY = "body"
 _ATTR_ID = "id"
 _ATTR_USER = "user"
-_ATTR_LOGIN = "login"
 
 # What `classify_comment` answers for a comment somebody outside this process
 # wrote and nothing here refuses: admitted, with no filtering reason recorded
@@ -283,6 +283,21 @@ class PromptDeliverySnapshot:
     def settle(self, state: PinnedState) -> tuple[tuple[str, int | str], ...]:
         """Directly and idempotently apply forward updates into `state`."""
         return _DeliverySettlement.settle(state, self)
+
+
+@dataclass(frozen=True, kw_only=True)
+class IssuePromptDelivery(PromptDeliverySnapshot):
+    """A delivery with the issue text used to render and fingerprint its prompt."""
+
+    issue_text: IssueText
+    requirements_revision: str = field()
+
+    def prompt(self, text: str) -> DeveloperPrompt:
+        return DeveloperPrompt(text, self.requirements_revision)
+
+    @classmethod
+    def from_read(cls, issue: IssueText, revision: str, **options) -> IssuePromptDelivery:
+        return cls(issue_text=issue, requirements_revision=revision, **_SnapshotAssembler.build(None, options))
 
 
 class _DeliverySettlement:
@@ -575,35 +590,28 @@ class _CandidateClassifier:
         pat_login: str | None,
         state_comment_id: int | None = None,
     ) -> tuple[DeliveredInput, bool]:
+        comment = Comment.read(raw_entry)
         if surface in (SURFACE_REVIEW_SUMMARY, SURFACE_INLINE_REVIEW):
             is_ok, reason = cls.classify_review(
-                raw_entry, retained_ids, pat_login,
+                comment, retained_ids, pat_login,
             )
         else:
             is_ok, reason = cls.classify_comment(
-                raw_entry, retained_ids, pat_login, state_comment_id,
+                comment, retained_ids, pat_login, state_comment_id,
             )
 
-        user_obj = getattr(raw_entry, _ATTR_USER, None)
-        author = (
-            getattr(user_obj, _ATTR_LOGIN, _DEFAULT_AUTHOR)
-            if user_obj
-            else _DEFAULT_AUTHOR
-        )
+        author = getattr(comment.user, "login", None) or _DEFAULT_AUTHOR
         return (
             DeliveredInput(
                 surface=surface,
-                id=getattr(raw_entry, _ATTR_ID, 0),
+                id=comment.id,
                 author=author,
-                body=getattr(raw_entry, _ATTR_BODY, "") or "",
-                created_at=(
-                    getattr(raw_entry, "created_at", None)
-                    or getattr(raw_entry, "submitted_at", None)
-                ),
+                body=comment.body,
+                created_at=comment.created_at,
                 status=STATUS_DELIVERED if is_ok else STATUS_FILTERED,
                 filter_reason=reason,
                 rendered_line=DeliveredInput.render_line(
-                    surface, raw_entry, author,
+                    surface, comment, author,
                 ),
             ),
             is_ok,
@@ -670,26 +678,21 @@ class _SnapshotAssembler:
         cls,
         surface_batches: Batches | None,
         options: dict,
-    ) -> PromptDeliverySnapshot:
+    ) -> dict:
         cursors = cls.freeze_cursors(options)
-        provided = options.get("entries")
-        if provided is not None:
-            return PromptDeliverySnapshot(
-                entries=tuple(provided),
-                requirements_revision=options.get("requirements_revision"),
-                # The text a caller assembling entries from SEVERAL reads
-                # hands over, since nothing here can render it: a prompt that
-                # quotes one surface under a heading it writes itself is text
-                # only that caller knows the shape of, and a record left
-                # without it would re-ground a respawn on half a prompt.
-                rendered_text=options.get("rendered_text", ""),
-                tracked_repos_text=options.get("tracked_repos_text", ""),
-                issue_watermark_field=options.get("issue_watermark_field"),
-                initial_cursors=cursors,
-                known_through=options.get("known_through"),
-            )
-        batches = cls.normalize_batches(surface_batches, options)
-        return cls._assemble_from_batches(batches, options, cursors)
+        entries = options.get("entries")
+        text = options.get("rendered_text", "")
+        if entries is None:
+            entries, text = cls._collect_and_bound(cls.normalize_batches(surface_batches, options), options)
+            _CandidateClassifier.append_unseen(entries, options)
+        return {
+            "entries": tuple(entries),
+            "rendered_text": text,
+            "tracked_repos_text": options.get("tracked_repos_text", ""),
+            "issue_watermark_field": options.get("issue_watermark_field"),
+            "initial_cursors": cursors,
+            "known_through": options.get("known_through"),
+        }
 
     @classmethod
     def freeze_cursors(cls, options: dict) -> dict[str, int]:
@@ -778,42 +781,19 @@ class _SnapshotAssembler:
             for entry in evaluated
         ], text
 
-    @classmethod
-    def _assemble_from_batches(
-        cls,
-        batches: list[tuple[str, Iterable]],
-        options: dict,
-        cursors: dict[str, int],
-    ) -> PromptDeliverySnapshot:
-        evaluated, text = cls._collect_and_bound(batches, options)
-        _CandidateClassifier.append_unseen(evaluated, options)
-        return PromptDeliverySnapshot(
-            entries=tuple(evaluated),
-            requirements_revision=options.get("requirements_revision"),
-            rendered_text=text,
-            tracked_repos_text=options.get("tracked_repos_text", ""),
-            issue_watermark_field=options.get("issue_watermark_field"),
-            initial_cursors=cursors,
-            known_through=options.get("known_through"),
-        )
-
-
-def settle_delivery(
-    state: PinnedState,
-    snapshot: PromptDeliverySnapshot,
-) -> tuple[tuple[str, int | str], ...]:
-    """Rachet consumed fields forward into pinned state without regression."""
-    return _DeliverySettlement.settle(state, snapshot)
-
 
 def create_prompt_delivery_snapshot(
     surface_batches: Batches | None = None,
     **options,
 ) -> PromptDeliverySnapshot:
     """Build process-local record of exact inputs delivered to a prompt."""
-    return _SnapshotAssembler.build(surface_batches, options)
+    return PromptDeliverySnapshot(
+        requirements_revision=options.get("requirements_revision"),
+        **_SnapshotAssembler.build(surface_batches, options),
+    )
 
 
+settle_delivery = _DeliverySettlement.settle
 classify_comment_trust = _CandidateClassifier.classify_comment
 classify_review_trust = _CandidateClassifier.classify_review
 human_replies = _CandidateClassifier.human_replies

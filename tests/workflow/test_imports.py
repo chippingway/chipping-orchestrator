@@ -49,6 +49,7 @@ _ENGINE_OWNERS = (
 
     "prompt_context",
     "prompt_delivery",
+    "prompt_inputs",
     "park_watermarks",
     "content_hash",
     "prompt_notes",

@@ -19,18 +19,23 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.observability.usage import protocol as _protocol
-from orchestrator.workflow.engine import completion_routes as _routes, guards as _guards, prompt_notes as _prompt_notes
+from orchestrator.workflow.engine import (
+    completion_routes as _routes,
+    guards as _guards,
+    prompt_inputs as _inputs,
+    prompt_notes as _prompt_notes,
+)
 from orchestrator.workflow.stages.implementing import (
     execution as _execution,
     resume as _resume,
     resume_request as _resume_request,
 )
-from tests.support.fakes import FakeGitHubClient, make_issue
+from tests.support.fakes import FakeComment, FakeGitHubClient, make_issue
 from tests.workflow.fixtures import _FAKE_WT, _TEST_SPEC, _agent, _reported, accounted
 from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 _ISSUE = 742
-_PROMPT = "Implement the issue."
+_PROMPT = _inputs.DeveloperPrompt("Implement the issue.", None)
 _SPEC = "claude --model claude-opus-5-5"
 _AGY_SPEC = "agy:gemini-3.8-flash"
 _POISONED = "poisoned-sess"
@@ -66,6 +71,7 @@ class CapturedAttemptTest(unittest.TestCase):
         # first implementation's road under its own charge, with the recovery
         # prompt it was handed and the command that ran it -- a continuation
         # of the fresh conversation the spawn opened, resuming none before it.
+        capture = _held.road(_ISSUE, _routes.CompletionRoute.IMPLEMENTATION)
         continued, paused = self._coordinated(
             [
                 _agent(session_id=_CONVERSATION, last_message="", exit_code=1, unfinished_steps=_UNFINISHED),
@@ -73,7 +79,7 @@ class CapturedAttemptTest(unittest.TestCase):
             ],
             backend=_protocol.AGY,
             agent_spec=_AGY_SPEC,
-            completion=_held.road(_ISSUE, _routes.CompletionRoute.IMPLEMENTATION),
+            completion=capture,
         )
         captured = _held.capture_of(self.github.pinned_data(_ISSUE))
         self.assertEqual(
@@ -92,20 +98,26 @@ class CapturedAttemptTest(unittest.TestCase):
         # Resuming the pinned conversation fails as one the backend lost:
         # accounted, never captured. The fresh retry it buys reports, and is
         # captured on the resume's road as the fresh conversation it opened.
-        attempts = MagicMock(side_effect=[
-            _agent(session_id="", last_message="", stderr=f"No conversation found with session ID: {_POISONED}"),
-            _agent(session_id=_FRESH, last_message=_FINISHED),
-        ])
-        with self._seams(attempts), patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
+        capture = _held.road(_ISSUE)
+        edits = _EditedRetry(self.github)
+        with self._seams(edits.attempts), patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
             _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-                self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=_held.road(_ISSUE),
+                self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=capture, pause_guard=True,
             ))
         captured = _held.capture_of(self.github.pinned_data(_ISSUE))
         self.assertEqual(
-            (attempts.call_count, captured.invocation.ordinal, captured.session_id, captured.run.resumed),
+            (edits.attempts.call_count, captured.invocation.ordinal, captured.session_id, captured.run.resumed),
             (2, 2, _FRESH, None),
         )
         self.assertEqual(accounted(self.github.pinned_data(_ISSUE)), (2, 2))
+        prompts = [call.args[1] for call in edits.attempts.call_args_list]
+        self.assertEqual(prompts[0], "go on")
+        self.assertEqual(
+            captured.run.prompt_revision,
+            hashlib.sha256(prompts[1].encode()).hexdigest(),
+        )
+        for expected in edits.handed:
+            self.assertIn(expected, prompts[1])
 
     def test_a_held_capture_holds_every_later_launch(self) -> None:
         # The report is captured though a live pause holds its return, and
@@ -152,6 +164,24 @@ class CapturedAttemptTest(unittest.TestCase):
         seams.enter_context(patch(_RUNNER, attempts))
         seams.enter_context(patch(_HEAD, return_value=_held.SOURCE))
         return seams
+
+
+class _EditedRetry:
+    """The server-side issue changes during the failed resume."""
+
+    handed = ("Include archived records", "Export archives on request.", "Keep the default export unchanged.")
+
+    def __init__(self, github) -> None:
+        self.github = github
+        title, body, reply = self.handed
+        comments = [FakeComment(_ISSUE, reply)]
+        self.issue = make_issue(_ISSUE, title=title, body=body, comments=comments)
+        self.attempts = MagicMock(side_effect=self.replies())
+
+    def replies(self):
+        self.github.add_issue(self.issue)
+        yield _agent(session_id="", last_message="", stderr=f"No conversation found with session ID: {_POISONED}")
+        yield _agent(session_id=_FRESH, last_message=_FINISHED)
 
 
 class _LosesTheCapture:

@@ -87,6 +87,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     drift as _drift,
     guards as _guards,
+    prompt_context as _prompt_context,
     prompt_delivery as _prompt_delivery,
     prompts as _prompts,
     report_docs_lineage as _docs_lineage,
@@ -194,19 +195,20 @@ def _answers_the_debt(
     if not paying and (debt is None or not debt.owes_a_refresh(state, head)):
         squashed = debt is not None and debt.owes_a_refresh(state, head, squashed=True)
         return squashed and _refreshes_a_squashed_report(gh, spec, issue, state, debt)
-    if _waits_for_the_drift_road(gh, issue, state):
-        return True
     if paying:
-        return _pays_the_debt(gh, issue, state, head)
+        return _waits_for_the_drift_road(gh, issue, state) or _pays_the_debt(gh, issue, state, head)
+    delivery = _prompt_context.IssueRequirements.read(issue, state).conversation()
+    if _waits_for_the_drift_road(gh, issue, state, delivery):
+        return True
     _refreshes_the_report(_models._ReportRefresh(
         gh, spec, issue, state, debt,
-        requirements=str(state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH) or ""),
-    ))
+        requirements=delivery.requirements_revision,
+    ), delivery)
     return True
 
 
 def _waits_for_the_drift_road(
-    gh: GitHubClient, issue: Issue, state: PinnedState,
+    gh: GitHubClient, issue: Issue, state: PinnedState, delivery: _prompt_delivery.IssuePromptDelivery | None = None,
 ) -> bool:
     """Hold for requirements the drift check stood down for, dropping the note it stood down for.
 
@@ -214,7 +216,13 @@ def _waits_for_the_drift_road(
     has to be answered before any report pays for this head or is asked about
     it -- dropped, the next tick's drift resume answers it.
     """
-    if _drift._detect_user_content_change(gh, issue, state) is None:
+    if delivery is None:
+        change = _drift._detect_user_content_change(gh, issue, state)
+    else:
+        change = _drift.compare_requirements_revision(
+            gh, issue, state, requirements_revision=delivery.requirements_revision,
+        )
+    if change is None:
         return False
     _validating_state._discharges_the_owed_round(state)
     gh.write_pinned_state(issue, state)
@@ -284,7 +292,8 @@ def _refreshes_a_squashed_report(
                 "holding the review", issue.number, proof.refusal,
             )
         return proof.holds
-    if _waits_for_the_drift_road(gh, issue, state):
+    delivery = _prompt_context.IssueRequirements.read(issue, state).conversation()
+    if _waits_for_the_drift_road(gh, issue, state, delivery):
         return True
     report, refusal = _review_report._settled_report(
         gh, state, _rewrite_debt.pinned_pull_request(state),
@@ -293,14 +302,14 @@ def _refreshes_a_squashed_report(
         return not refusal
     _refreshes_the_report(_models._ReportRefresh(
         gh, spec, issue, state, debt,
-        requirements=str(state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH) or ""),
+        requirements=delivery.requirements_revision,
         approved=report.source_sha,
         documented=documented,
-    ))
+    ), delivery)
     return True
 
 
-def _refreshes_the_report(refresh: _models._ReportRefresh) -> None:
+def _refreshes_the_report(refresh: _models._ReportRefresh, delivery: _prompt_delivery.IssuePromptDelivery) -> None:
     """Ask the developer for a fresh report of the rewritten head, over a world frozen first.
 
     A refusal parks before anything runs; a reading nobody could take holds.
@@ -323,9 +332,11 @@ def _refreshes_the_report(refresh: _models._ReportRefresh) -> None:
     worktree, agent_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
         refresh.gh, refresh.spec, refresh.issue, refresh.state,
         _prompts._build_report_refresh_prompt(
-            refresh.issue, refresh.debt.previous_head, refresh.head, refresh.approved, documented=refresh.documented,
+            delivery.issue_text, refresh.debt.previous_head, refresh.head, refresh.approved,
+            documented=refresh.documented,
         ),
         pause_guard=True,
+        delivery=delivery,
         completion=road,
     ))
     if _guards._ignore_if_never_invoked(refresh.issue, agent_result) or paused:

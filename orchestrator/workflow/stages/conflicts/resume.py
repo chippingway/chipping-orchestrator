@@ -52,7 +52,6 @@ from dataclasses import replace
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
-from orchestrator.github.comments import filter_trusted
 from orchestrator.workflow.engine import (
     comments as _comments,
     drift_delivery as _drift_delivery,
@@ -206,7 +205,6 @@ def _run_drift_resume(
     settled = _drift_road.DriftReading.settled_by(answered.delivery, ctx.state)
     return _run_conflict_resume(
         ctx, prompt,
-        thread_text=answered.delivery.rendered_text,
         delivered=answered.delivery,
         completion=_drift_road.road(
             WorkflowLabel.RESOLVING_CONFLICT,
@@ -299,7 +297,7 @@ def _resume_awaiting_human(
     entered_head = pr.head.sha
     run = (
         _run_drift_resume(ctx, entered_head or "", reply) if owes
-        else _run_conflict_resume(ctx, reply.followup, thread_text=reply.thread_text)
+        else _run_conflict_resume(ctx, reply.followup, reply=reply)
     )
     # Live pause applied mid-run: honor the helper's decision and return
     # before `_post_conflict_resolution_result` (which parses the result,
@@ -343,12 +341,8 @@ def _awaiting_human_followup(
     # human comment that landed ahead of it, so its notice can stand above the
     # watermark, and read as a reply it would resume the developer with nobody
     # having said anything.
-    ours = frozenset(_comments._orchestrator_ids(ctx.state))
-    new_comments = [
-        comment
-        for comment in filter_trusted(ctx.gh.comments_after(ctx.issue, ctx.state.get("last_action_comment_id")))
-        if comment.id not in ours
-    ]
+    thread = _prompt_context.IssueRequirements.read(ctx.issue, ctx.state)
+    new_comments = thread.trusted_after(ctx.gh, ctx.issue, ctx.state.get("last_action_comment_id"))
     if not new_comments:
         return None  # no human reply yet
     # `/orchestrator continue` on a parked rebase, BEFORE the generic comment
@@ -376,13 +370,11 @@ def _awaiting_human_followup(
             f"{_prompt_notes._CONTINUE_RETRY_PROMPT}\n\n{_prompt_notes._FOREGROUND_ONLY_NOTE}",
             through,
             retried,
-            _prompt_context._thread_text(
-                [seen for seen in ctx.issue.get_comments() if seen.id not in retried],
-                retained_ids=ours,
-            ),
+            thread.conversation(excluding=retried),
         )
     return _models._ParkedReply(
         _quoted_reply(new_comments), through, quoted=frozenset(comment.id for comment in new_comments),
+        grounding=thread.conversation(),
     )
 
 
@@ -400,19 +392,17 @@ def _run_conflict_resume(
     ctx: _models._ConflictContext,
     followup: str,
     *,
-    thread_text: str | None = None,
-    delivered: _delivery.PromptDeliverySnapshot | None = None,
+    reply: _models._ParkedReply | None = None,
+    delivered: _delivery.IssuePromptDelivery | None = None,
     completion: CompletionRoad | None = None,
 ) -> _models._ConflictResumeRun:
     """Resume the locked dev session over `followup` and stamp the agent
     action time. Shared by the drift, awaiting-human, and fresh-conflict
     resume paths.
 
-    `thread_text` is the frozen conversation a fresh respawn is re-grounded
-    with, for the caller that holds one: a rotated, retired or poisoned
-    session turns this resume into a spawn, and the preamble that spawn is
-    given would otherwise read the thread a second time -- newer than the
-    record the caller settles, carrying a comment nothing would record.
+    A parked reply carries the frozen conversation for a replacement session.
+    An existing session answering the reply keeps its requirements revision
+    because a locally ahead checkout can defer an edit to the issue.
     `delivered` is that record itself, carried back on the run for the road
     that settles it, and `completion` the drift road a caller froze over it
     -- none for the conflict resolution, whose outcome is no report and is
@@ -420,7 +410,8 @@ def _run_conflict_resume(
     """
     wt, conflict_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
         ctx.gh, ctx.spec, ctx.issue, ctx.state, followup, pause_guard=True,
-        thread_text=thread_text,
+        delivery=delivered,
+        regrounding=reply.grounding if reply else None,
         completion=completion,
     ))
     ctx.state.set("last_agent_action_at", _usage._now_iso())

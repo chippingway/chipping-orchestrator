@@ -211,7 +211,7 @@ class ReadyBaselineDecisionTest(unittest.TestCase):
         ):
             with self.subTest(record=record):
                 state = support.PinnedState(state_data=dict(record))
-                self.assertEqual(drift._unbaselined(state), unbaselined)
+                self.assertEqual(_content_hash.unbaselined(state), unbaselined)
 
 
 class ReadyChildDispatchTest(unittest.TestCase, support._PatchedWorkflowMixin):

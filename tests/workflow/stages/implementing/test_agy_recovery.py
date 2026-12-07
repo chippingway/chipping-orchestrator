@@ -14,6 +14,7 @@ from orchestrator.observability.usage import protocol as _protocol
 from orchestrator.observability.usage.metrics import UsageMetrics
 from orchestrator.workflow.engine import (
     guards as _guards,
+    prompt_inputs as _inputs,
     prompt_notes as _prompt_notes,
     run_charge_state as _run_charge_state,
     run_circuit as _run_circuit,
@@ -29,7 +30,7 @@ from tests.workflow.fixtures import accounted
 _ISSUE_NUMBER = 42
 _STAGE = "implementing"
 _LABEL = "workflow:implementing"
-_PROMPT = "Implement feature XYZ"
+_PROMPT = _inputs.DeveloperPrompt("Implement feature XYZ", None)
 _AGENT_SPEC = "agy:gemini-3.8-flash"
 _SESSION_ID = "agy-convo-42"
 _CLAUDE_BACKEND = "claude"
@@ -186,7 +187,7 @@ class _AGYRecoveryBase(TestCase):
         second_call = tracked_mock.call_args_list[1]
         self._assert_call_invariants(first_call)
         self._assert_call_invariants(second_call)
-        self.assertEqual(first_call.kwargs[_PROMPT_KEY], _PROMPT)
+        self.assertEqual(first_call.kwargs[_PROMPT_KEY], _PROMPT.text)
         self.assertIsNone(first_call.kwargs[_RESUME_SESSION_KEY])
         self.assertEqual(
             second_call.kwargs[_PROMPT_KEY],

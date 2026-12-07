@@ -184,15 +184,14 @@ Non-human content is filtered eight ways:
   requirements text, shifts the hash, and reaches the developer as the guidance it is;
 - untrusted authors via `github.comments.is_trusted_author` against `ALLOWED_ISSUE_AUTHORS`, so an outsider's
   comment cannot shift the hash and re-trigger drift on a public repo.
-  The same trust helpers filter agent-prompt text in `workflow/engine/prompt_context.py`: `_recent_comments_text`
-  (documentation / decompose / question — the prompts whose stage settles
-  nothing by what they quote, the decompose prompt only on a tick that froze no read of its thread, since the
-  fresh decomposition a parked tick's edit or a `retry_cap` continuation buys quotes and settles its tick's frozen
-  read through `_thread_delivery`), `_delivered_thread` beside it (the implementing fresh spawn, the validating reviewer
-  round, and every drift resume, which render the same filtered text and keep the record of which
-  comments it was made of), and `drift_delivery._delivered_pr_conversation` for the one prompt that reads the pull
-  request's conversation too. Beneath `_recent_comments_text` sits `_thread_text`, which the `discussion`
-  stage calls directly over its own thread snapshot — with one documented retention, the orchestrator's own comments
+  The same trust helpers filter conversation excerpts. In `workflow/engine/prompt_context.py`, `_recent_comments_text`
+  renders the question and decomposition excerpts when those stages read a thread live. A fresh documentation pass
+  renders the conversation captured by `IssueRequirements`. A decomposition triggered by a parked issue's edit or a
+  `retry_cap` continuation quotes and settles its frozen read through `_thread_delivery`.
+  The implementing fresh spawn, the validating reviewer round, and drift resumes
+  use `_delivered_thread` to render the text and record which comments it contains. Drift on an open pull request
+  also uses `drift_delivery._delivered_pr_conversation`. The `discussion` stage calls `_thread_text` directly
+  over its own thread snapshot, retaining the orchestrator's own comments
   by recorded `orchestrator_comment_ids`, since that stage's full-context prompt rebuilds a conversation the
   orchestrator is half of (see
   [the trust boundary](../security.md#comment-trust-boundary-allowed_issue_authors)); the awaiting-human resume paths
@@ -940,7 +939,7 @@ because there it is the claim that this stage has already rerouted rather than a
      - no fenced block → treat as a question; park.
      - `decision == "single"` → post the collected-context comment (rationale plus the manifest's optional
        `affected_files` / `notes`, built by `_build_single_decision_comment`) so the implementer inherits the
-       decomposer's groundwork via `_recent_comments_text`; label `workflow:ready`, stamp `decomposed_at`. The
+       decomposer's groundwork in its issue-thread excerpt; label `workflow:ready`, stamp `decomposed_at`. The
        decision supersedes any split the issue recorded, so a `split_rationale` still standing is cleared to `null`
        in a write of its own ahead of the flip — the flip sets the label before it writes — and an issue recording
        none costs no extra write.
@@ -6466,7 +6465,7 @@ ordinary pinned ratchet (the report transaction a run may record carries no cons
 authorization or the measurement park reserves is neither resumed on nor consumed. An explicit `/orchestrator continue`
 retry keeps its own semantics — it consumes the command and re-issues the orchestrator's continue prompt — and where its
 session is missing or retired it is re-grounded off the conversation the SAME freeze took less the commands it consumes
-(`_ReplyBatch.retry_thread_text`), so a comment written after the classification is neither quoted nor crossed. A launch
+(`_ReplyBatch.retrying`), so a comment written after the classification is neither quoted nor crossed. A launch
 the lifetime agent-run circuit refuses keeps the batch unread end to end: its notice is bounded, the repair of its lost
 write walks rather than ratchets, and the `/orchestrator add-agent-runs` grant puts back the park the refusal displaced,
 so its own tick is that resume, run on the same reply. The REFUSAL that answers a bare continue on a park needing real

@@ -144,22 +144,20 @@ def _prepare_documenting_worktree(ctx: _models._DocumentingContext, wt):
     return (divergence.ahead, divergence.tip)
 
 
-def _documentation_prompt(ctx: _models._DocumentingContext, conversation: str | None = None) -> str:
-    """Build the FULL documentation prompt (issue body + recent comments +
-    the `DOCS: NO_CHANGE` marker contract) shared by the resume and fresh
-    docs runs.
-
-    `conversation` is the thread as a resume's recorded read rendered it; the
-    fresh pass, which records nothing, reads the thread itself.
-    """
-    if conversation is None:
-        conversation = _prompt_context._recent_comments_text(ctx.issue)
-    return _prompts._build_documentation_prompt(
-        ctx.spec, ctx.issue, conversation, config.default_repo_specs(),
+def _documentation_request(
+    ctx: _models._DocumentingContext, delivery: _prompt_delivery.IssuePromptDelivery,
+) -> _dev_resume_request._DevResumeRequest:
+    """Render the documentation instructions over the issue and thread captured together."""
+    prompt = _prompts._build_documentation_prompt(
+        ctx.spec, delivery.issue_text, delivery.rendered_text, config.default_repo_specs(),
+    )
+    return _dev_resume_request._DevResumeRequest(
+        ctx.gh, ctx.spec, ctx.issue, ctx.state, prompt, followup_has_tracked_repos=True, pause_guard=True,
+        delivery=delivery,
     )
 
 
-def _answered_reply(ctx: _models._DocumentingContext) -> _prompt_delivery.PromptDeliverySnapshot | None:
+def _answered_reply(ctx: _models._DocumentingContext) -> _prompt_delivery.IssuePromptDelivery | None:
     """Move the reply boundary over the new trusted replies, and read the thread the resume's prompt quotes.
 
     None, moving nothing, where no trusted reply has arrived.
@@ -232,11 +230,7 @@ def _resume_documenting_dev(
     ctx.state.set(_state._CHECKED_DOCS_SHA, before_sha or "")
     if not _failed_pass._armed(ctx, before_sha or ""):
         return None
-    wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, _documentation_prompt(ctx, delivered.rendered_text),
-        followup_has_tracked_repos=True,
-        pause_guard=True,
-    ))
+    wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_documentation_request(ctx, delivered))
     if documentation_result.invoked:
         _thread_delivery.records_delivery(ctx.state, delivered)
     return _models._DocumentingRun(
@@ -307,10 +301,8 @@ def _fresh_documenting_run(
     _dev_session._pin_dev_command(ctx.state, dev_spec)
     if not _failed_pass._armed(ctx, before_sha or ""):
         return None
-    wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, _documentation_prompt(ctx),
-        followup_has_tracked_repos=True,
-        pause_guard=True,
+    wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_documentation_request(
+        ctx, _prompt_context.IssueRequirements.read(ctx.issue, ctx.state).conversation(),
     ))
     ctx.state.set("branch", ctx.branch)
     return _models._DocumentingRun(

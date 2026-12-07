@@ -33,8 +33,8 @@ BRANCH_DELETE = "delete_remote_branch"
 _CYCLE_ID = "late_cycle_id"
 
 
-def latches_on_call(github, repo_slug: str, issue_number: int, seam: str):
-    """Latch a close from inside one client call the run makes exactly once.
+def latches_on_call(github, repo_slug: str, issue_number: int, seam: str, *, when=None):
+    """Latch a close from inside a client call, optionally selected by its arguments.
 
     Reaching the seam IS the trigger, which is what every window but two is
     shaped like: the orphan walk, the pull-request search, the create, the
@@ -42,7 +42,7 @@ def latches_on_call(github, repo_slug: str, issue_number: int, seam: str):
     asked once on the path a case is about.
     """
     return _LatchingSeam(
-        github, seam, repo_slug, issue_number, _always,
+        github, seam, repo_slug, issue_number, when or _always,
     ).answering()
 
 
