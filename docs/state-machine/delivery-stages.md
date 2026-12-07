@@ -6703,7 +6703,9 @@ of those recoverable without telling a human twice
      already, and writing it again would emit a `stage_enter` nothing made, and its checkout is restored only once
      the launch is held to its subject, so a moved subject drops the verdict with no checkout restored; one that may
      have started -- a run ledger
-     whose record of that launch no reader takes included -- is never made again. The owed launch resumes its developer
+     whose record of that launch no reader takes included -- is never made again, save as the fresh developer a
+     confirmed stale or overflowed session's drop owes (`agent_run_owed_replacement`,
+     `HandedLaunch.may_have_run`), charged and started as a launch of its own. The owed launch resumes its developer
      on the record's feedback as `engine/review_findings.py` shows it, so a request handed before findings were
      formatted is answered on the concise findings, and one handed before leads on its checks led, while the post it
      was handed over with stays as it was posted --
@@ -6716,7 +6718,9 @@ of those recoverable without telling a human twice
      or a remote that moved past it (`validating/review_launch_park.has_moved_on`) drops the verdict in a guarded commit
      over the comment read afresh -- only while it still carries that verdict -- and the next tick's bounce holds over
      that work, or hands the pull request back, while a subject or branch nobody could read -- a fetch, a status, or a
-     count that did not return -- holds the tick with the verdict kept. Anything else parks under
+     count that did not return -- holds the tick with the verdict kept. That replacement is held the same way, to the
+     subject resolved again and the branch read alone, and is launched only where the branch reads clean under a
+     standing subject. Anything else parks under
      `agent_execution_failed`
      (`validating/review_launch_park.parks`) in one guarded commit, prepared before its notice as the verdict parks are,
      and held to the subject and the comment's
