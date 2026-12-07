@@ -239,17 +239,22 @@ earlier build counted keep no evidence and read as one record without it, their 
 completeness and their overlap unknown, nothing inferred from `issue_cost_sources`; the first run counted over them
 folds that reading in once and keeps their number in `issue_unevidenced_runs`, so no later run makes them known, and no
 posted receipt is rewritten.
-A task snapshot attachment is read only in its current form, off the reply exactly as written: one
-`ANALYTICS: task-snapshot v1` line outside any code fence, running to the next line feed, ending before the report
-outcome its caller locates, over a JSON object holding one non-blank `description` written once. Another kind, version,
-or shape, a key written twice, a line past 4,000 characters, the line reaching past where the outcome begins, two
-lines anywhere, or none at all is a diagnostic naming why, never a guessed, repaired, or merged observation. The
+A task snapshot attachment occupies one `ANALYTICS: task-snapshot v1` line outside a fence, with zero to three
+leading spaces. It runs to the next line feed and ends before the first report marker outside a Markdown fence.
+The same boundary applies when the conservative report check refuses that marker. The snapshot's JSON object
+holds one non-blank `description` written once. Two task-snapshot lines at any versions produce a duplicate
+diagnostic. Other kinds with an object payload opener can be diagnosed when the reply supplies no task-snapshot
+line. An unsupported version, malformed payload, repeated key, line past 4,000 characters, or line reaching
+past the start of the report outcome produces a diagnostic naming the problem. The
 `task_snapshot` and `observation_diagnostic` records carry `observation_version: 1` and their source invocation's
 `AgentInvocation` identity whole; a text says how long it was and whether it was cut, a character `jsonb` refuses is
 written as the replacement character, a record past its limit drops its texts rather than cutting an identifier, and
 nothing backfills a snapshot for a run that recorded none. A snapshot's `task_ref` is spelled by the one task-reference
-formatter from the revision its run's report is stamped with, and its `requirements_revision` names what its
-conversation was handed. No producer calls the recorder yet, so no current build writes either record.
+formatter from the revision its run's report is stamped with. Both use the pinned requirements baseline when
+the handoff supplies no revision. The snapshot's `requirements_revision` names what its conversation was
+handed when known. A completed, identified developer run sends supplied
+versioned attachment lines to the recorder. Live collection skips replies without one. A direct recorder call with
+zero spans produces a `missing` diagnostic.
 A recorded requirements fingerprint
 (`user_content_hash`, `observed_user_content_hash`) is compared with the current fingerprint alone, which leaves bare
 operator controls out: a value no current reading reproduces -- one an earlier producer wrote counting a bare
@@ -424,6 +429,8 @@ or lost write interrupted are current state, not historical compatibility.
 [Claude request records](../tests/observability/analytics/trajectories/test_request_usage_claude.py),
 [Codex request records](../tests/observability/analytics/trajectories/test_request_usage_codex.py),
 [task snapshot attachments](../tests/observability/analytics/observations/test_attachments.py),
+[developer reply framing](../tests/workflow/engine/test_developer_reply.py),
+[public replies and their observations](../tests/workflow/stages/implementing/test_reply_attachments.py),
 [task snapshot records](../tests/observability/analytics/observations/test_recording.py),
 [task snapshot bounds](../tests/observability/analytics/observations/test_bounds.py),
 [verification artifacts](../tests/github/test_verification_artifacts.py),
@@ -795,9 +802,10 @@ pass, or ready ping over it. The ready ping announces an approval only over curr
 evidence proved at the ping, or, over a final docs pass's recorded completion, only over that completion proved whole
 at the ping. Evidence is what an artifact comment of ours carries in its hidden payload, the whole body re-rendering
 exactly in the current format; the commands a comment shows count for nothing, and one without the payload binds no
-approval and settles no transaction. A developer report, captured or not, names the requirements revision its run was
-handed -- a `/orchestrator continue` retry, which hands none, the baseline the issue records -- never an edit the run
-did not see.
+approval and settles no transaction. A developer report, captured or not, names the requirements revision its
+handoff carried -- a `/orchestrator continue` retry, which hands none, the baseline the issue records -- never an edit
+the run did not see. A fresh retry handed an edited issue keeps that stamp; only its task snapshot names the newer
+revision the attempt received.
 
 An ordinary parked conflict can receive a reply while local commits defer a requirements edit. Its existing
 session keeps the pinned revision. A fresh session receives the frozen issue and its revision.
@@ -806,6 +814,8 @@ prompt renders and hashes the same frozen title, body, and comment values. A rep
 fingerprint of its own re-grounding prompt. Existing and replacement fixing sessions reserve their history excerpt
 for earlier issue guidance and receive fresh feedback in full. A conflict retry excludes the comments it already
 consumed as commands from both its prompt and its fingerprint. An edit to one of them remains detectable as drift.
+The reviewer's task reference identifies the issue at the revision stamped on the developer report, including
+when the issue has changed since the report was written.
 
 The final-documentation exception records a docs pass apart from the approval it followed: the approved review
 subject, the settled report and its source commit, and the evidence the approval rests on stay as they were, and the
@@ -838,6 +848,8 @@ and a docs commit the configured run does not pass on is offered to nobody.
 [final-docs completion](../tests/workflow/stages/validating/test_changed_docs_journey.py),
 [captured retry requirements](../tests/workflow/stages/implementing/test_captured_retry_edit.py),
 [prompt text and revision across edits](../tests/workflow/stages/implementing/test_resume_regrounding.py),
+[recorded attempt revisions](../tests/workflow/stages/implementing/test_captured_attempts.py),
+[reviewer task references](../tests/workflow/engine/test_prompts_review_report.py),
 [edited conflict retry commands](../tests/workflow/stages/conflicts/test_reply_delivery.py),
 [replacement read failures](../tests/workflow/stages/implementing/test_stale_session.py),
 [frozen replies](../tests/workflow/stages/implementing/test_frozen_reply_batch.py),
@@ -1013,7 +1025,7 @@ the usage parser refuses still writes no `agent_exit` record and publishes no to
 recorded, on a trajectory record marked `stream_refused`. A task snapshot and its diagnostics are observation alone:
 no usage total, accounting, completion capture, report settlement, or workflow decision reads one. Their recorder
 writes only where the analytics sink is on, needing no usage parse, trajectory sink, or database, behind one failure
-boundary from the caller's framing of the reply through the append, behind a guarded read of where the sink is:
+boundary from decoding the attachment spans through the append, behind a guarded read of where the sink is:
 settings that will not read, a refused append, or a diagnostic that cannot be written is one warning, a step that
 fails before the append is a diagnostic, and a lost observation owes no export, checkpoint, or agent run. Only the
 telemetry copy is redacted, with the credential redactor, before it is made storable, cut, or serialized: every
@@ -1033,7 +1045,37 @@ before it -- shows no text, its record kept, as does one whose reading for such 
 reply with no text to show is not searched, and a record or fallback diagnostic whose serialized line holds such an
 escape or still holds a credential keeps no text, or is not written. The one
 warning a lost observation earns names only the issue number, the charge ordinal, and the failures' types, never a text
-field of the run, and cannot fail its caller. No producer calls that recorder yet.
+field of the run, and cannot fail its caller. In either collection setting, one reading of the original lines
+determines the report markers, fences, and attachment spans. Publication, the content digest, and notices use the
+public text. A reply that reading withholds nothing from, from any agent, is its own public text, its outcome read
+by `report_markers`, so it is published, quoted, acknowledged, and settled exactly as before. The workflow reserves
+an unfenced `ANALYTICS: task-snapshot v1` header with zero to three leading spaces and a space or tab after the
+version, including an empty or malformed payload. Ordinary `ANALYTICS:` prose, other kinds and versions, and fenced
+or indented examples retain their original text. For attachments, a
+matching bare run closes a fence zero to three spaces past its container's margin. In a list item the margin is the
+item's content column. A nonblank line dedented out of the item ends its fence before that line. An item holding nothing
+past its marker has its content column one past the marker and ends at a blank line set left of it. A block quote whose
+line holds a heading, thematic break, or nothing leaves no paragraph, nor does quoted indented code, nor any line from a
+quoted fence's opening through its closing run set behind as many quote markers -- a line behind fewer ends the fence --
+nor any line from a quoted raw HTML block's opening, such as a comment, through its end condition set behind as many,
+nor a Setext underline in the same container as the paragraph above it, nor a GFM table's delimiter row or rows, so a
+numbered line below any of them opens a list item, as does an unquoted one below a quoted paragraph, which it ends with
+the quote. A link reference definition is paragraph text, and so is an underline below definitions alone, however many
+lines they span. An underline outside the quote continues a quoted paragraph lazily. Runs inside raw HTML blocks are
+literal. An unfenced snapshot following the block is withheld in either collection setting.
+Codex reads its last-message file with universal newlines into `last_message`, which every other reader takes, and
+keeps the file's own LF, CRLF, and lone carriage returns beside it for this framing alone. The framing reads that
+original and hands the stage its public text and READY body with universal newlines again. Each original break ends a
+line, as in Markdown, so an attachment header may follow a lone carriage return, and so may a report marker in a
+reply a snapshot is withheld from. A report marker occupies its whole line, on the last one up to the spaces, tabs,
+and line breaks that end the reply. A v1 payload runs on to its LF or CRLF, keeping any lone carriage return inside
+it, and is withheld through that break.
+An attachment after the final marker still invalidates the outcome. The developer question park, the unreported-work
+park, the fixing stage's misread- or undescribed-report park, and the late-revision reconciliation park explain
+where the snapshot belongs; other parks over that reply, such as a dirty checkout's, withhold it without that note.
+A READY block containing only v1 attachments is empty. Recovering a captured completion uses the outcome its
+capture recorded and records no second snapshot or diagnostic. With the sink disabled or a recorder step failing, the
+report settles and the run is counted as it would be without an attachment.
 
 **Specs:** [audit recovery](observability/event-streams.md#audit-event-log-event_log_path),
 [request usage](observability/usage.md#request-usage-observations),
@@ -1048,6 +1090,9 @@ field of the run, and cannot fail its caller. No producer calls that recorder ye
 [Claude request records](../tests/observability/analytics/trajectories/test_request_usage_claude.py),
 [Codex request records](../tests/observability/analytics/trajectories/test_request_usage_codex.py),
 [trajectory parsing](../tests/observability/usage/test_usage.py),
+[live task snapshot eligibility](../tests/workflow/engine/test_task_snapshots.py),
+[settlement beside the recorder](../tests/workflow/stages/implementing/test_reply_attachments.py),
+[captured completion recovery](../tests/workflow/stages/implementing/test_captured_resumes.py),
 [observation failures](../tests/observability/analytics/observations/test_failures.py),
 [observation redaction](../tests/observability/analytics/observations/test_redaction.py).
 

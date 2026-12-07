@@ -105,6 +105,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
     report_outcomes as _report_outcomes,
+    report_refusal_notices,
 )
 from orchestrator.workflow.late_split import (
     events as _events,
@@ -258,7 +259,8 @@ def _quoted_reply(agent_result) -> str:
     question, and a question paraphrased is one the human answers wrong.
     """
     said = (agent_result.last_message or "").strip() if agent_result else ""
-    return _messages._as_blockquote(said or _SAID_NOTHING)
+    quoted = _messages._as_blockquote(said or _SAID_NOTHING)
+    return quoted + report_refusal_notices.snapshot_placement_note(agent_result)
 
 
 def _remeasured(

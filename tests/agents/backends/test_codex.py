@@ -20,8 +20,13 @@ from tests.agents import (
     agent_test_values as _agent_cases,
     codex_stream_cases as _streams,
 )
+from tests.support import codex_returns
 
 _LAST_MESSAGE_PATH = Path("/tmp/codex-last-message-doesnt-matter.txt")
+
+# A reply as Codex wrote it, a lone carriage return inside the payload, and as universal newlines read it.
+_WRITTEN_REPLY = 'Which flag?\r\nANALYTICS: task-snapshot v1 {"description":\r"Fixture task."}\n'
+_UNIVERSAL_REPLY = 'Which flag?\nANALYTICS: task-snapshot v1 {"description":\n"Fixture task."}\n'
 
 
 def _codex_argv(
@@ -285,9 +290,19 @@ class CodexLastMessageTest(unittest.TestCase):
             self.assertTrue(scratch_path.name.endswith(".txt"))
 
     def test_read_returns_written_contents(self) -> None:
+        # Every reader takes the reply with universal newlines; the original
+        # spelling is the developer reply framing's alone.
         with _codex.codex_last_message_file() as scratch_path:
-            scratch_path.write_text("final answer")
-            self.assertEqual(_codex.read_last_message(scratch_path), "final answer")
+            scratch_path.write_bytes(_WRITTEN_REPLY.encode())
+            self.assertEqual(_codex.read_last_message(scratch_path), _UNIVERSAL_REPLY)
+            self.assertEqual(_codex.read_original_message(scratch_path), _WRITTEN_REPLY)
+
+    def test_run_keeps_a_differing_original(self) -> None:
+        for written, original in ((_WRITTEN_REPLY, _WRITTEN_REPLY), (_UNIVERSAL_REPLY, None)):
+            with self.subTest(written=written):
+                agent_result = codex_returns.completed(written)
+                self.assertEqual(agent_result.last_message, _UNIVERSAL_REPLY)
+                self.assertEqual(agent_result.original_message, original)
 
     def test_spent_scratch_removed_and_reads_empty(self) -> None:
         # The per-spawn scratch file must not outlive the run; a later read of

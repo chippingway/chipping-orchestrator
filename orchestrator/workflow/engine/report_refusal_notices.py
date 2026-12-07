@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a human and the log are told about a report this build would not record.
 
+A withheld snapshot following a report marker has a placement note so the park
+can identify the offending line without disclosing its contents.
+
 A finished run's report that cannot be recorded holds the tick, and the notice
 announcing the hold is the whole of what the human who answers it is told: the
 report was published nowhere, and the session that wrote it is resumed only by
@@ -47,11 +50,13 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from orchestrator import config
+from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import (
     report_record_room as _room,
     report_record_values as _record_values,
     report_records as _records,
 )
+from orchestrator.workflow.engine.report_outcomes import DeveloperResult
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -201,6 +206,20 @@ _LATER = MappingProxyType({
         "stale-approval hand-back"
     ),
 })
+
+
+def snapshot_placement_note(agent_result: AgentResult) -> str:
+    """Explain a withheld trailer in a park notice without quoting its payload."""
+    if (
+        isinstance(agent_result, DeveloperResult)
+        and agent_result.refusal is None
+        and agent_result.reply.trailing_snapshot
+    ):
+        return (
+            "\n\nA task snapshot followed the last report marker. Move it before the first `REPORT:` line "
+            "and resend the report."
+        )
+    return ""
 
 
 def explains_the_refusal(

@@ -13,11 +13,9 @@ start to each end, overlapping ones included, and the work is bounded: past a
 fixed amount per character of the text searched, the whole text counts as the
 credential. A credential's line breaks are each read as any line break -- a
 carriage return, a line feed, or the two in turn, written or escaped -- since
-a reply's line breaks need not be the credential's: an agent may write it with
-CRLF, and a backend may read the reply back with universal newlines, as Codex's
-last-message file is. Only the search reads them alike: the reply itself is
-never normalized, so the reader's offsets and categories stand. The credential
-redactor (`config.credentials.redact_secrets`)
+a reply and a credential can spell the same break differently. The search
+treats those spellings alike and preserves the reply's original offsets for
+the attachment reader. The credential redactor (`config.credentials.redact_secrets`)
 replaces one value at a time, so where one credential sits inside another,
 replacing the first would leave the other's ends behind; here every match is
 found first, and each place one sits is kept as a span, touching spans made

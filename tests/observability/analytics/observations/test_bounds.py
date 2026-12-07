@@ -12,6 +12,7 @@ import json
 
 from orchestrator.observability.analytics.observations import bounds, records
 from tests.observability.analytics.observations import observation_test_support as _support
+from tests.support import task_snapshots
 
 # The published limits, written out rather than read off the owner, so a
 # limit that moves fails here instead of moving the boundary with it.
@@ -70,7 +71,7 @@ class FieldLimitTest(_support.SinkCase):
         for length, cut in _boundaries(_DESCRIPTION_CHARS):
             with self.subTest(length=length):
                 self.path.unlink(missing_ok=True)
-                recorded = self.record(_support.reply(_support.snapshot_line("d" * length)))
+                recorded = self.record(_support.reply(task_snapshots.snapshot_line("d" * length)))
                 self.assertEqual(_cut(recorded[0][_support.DESCRIPTION_FIELD]), cut)
 
     def test_an_excerpt_is_cut_at_its_limit(self) -> None:

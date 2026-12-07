@@ -33,14 +33,25 @@ def codex_last_message_file() -> Iterator[Path]:
         last_message_path.unlink(missing_ok=True)
 
 
-def read_last_message(last_message_path: Path) -> str:
-    """Read Codex's last-message file, or empty text when unavailable."""
+def read_original_message(last_message_path: Path) -> str:
+    """Read Codex's last-message file with the line breaks it wrote, or empty text when unavailable."""
     if not last_message_path.exists():
         return ""
     try:
-        return last_message_path.read_text(errors="replace")
+        with last_message_path.open(errors="replace", newline="") as reply:
+            return reply.read()
     except OSError:
         return ""
+
+
+def read_last_message(last_message_path: Path) -> str:
+    """Read Codex's last-message file with universal newlines, or empty text when unavailable."""
+    return _universal_newlines(read_original_message(last_message_path))
+
+
+def _universal_newlines(original: str) -> str:
+    """`original` as text-mode reading takes it: each CRLF pair or lone carriage return a line feed."""
+    return original.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def codex_command(
@@ -93,8 +104,12 @@ def run_codex(
             _agent_environment.agent_env(options.extra_env),
             options.timeout_seconds,
         )
-        return _agent_runner.build_agent_result(
+        original = read_original_message(last_message_path)
+        agent_result = _agent_runner.build_agent_result(
             options,
             process_result,
-            read_last_message(last_message_path),
+            _universal_newlines(original),
         )
+    if original != agent_result.last_message:
+        agent_result.original_message = original
+    return agent_result

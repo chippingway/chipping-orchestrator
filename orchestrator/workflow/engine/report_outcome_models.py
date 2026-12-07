@@ -13,9 +13,10 @@ published.
 
 Everything else a run can end in is a refusal, and the refusals stay apart
 because their callers route them differently: five are the run itself falling
-short and are decided before its message is read, two are about the message of
-a run that completed. The spellings live here so the prompts that teach them and
-the parser that reads them name one source.
+short and take precedence over its message, two describe the message of a run
+that completed. The spellings live here so the prompts that teach them and
+the parser that reads them name one source. PublicReport pairs the public
+message with the outcome established on the original framing.
 """
 from __future__ import annotations
 
@@ -93,3 +94,12 @@ class _VerifiedReport:
 
 
 _ReportOutcome = _ReadyReport | _VerifiedReport | _ReportRefusal
+
+
+@dataclass(frozen=True)
+class PublicReport:
+    """The public message, its original outcome, and any withheld trailer a park should explain."""
+
+    text: str
+    outcome: _ReportOutcome
+    trailing_snapshot: bool = False

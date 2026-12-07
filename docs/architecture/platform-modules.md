@@ -758,8 +758,9 @@ orchestrator/
                         (`verification_compact_artifacts.py`)
   agents/               publishes the run/result models, runner entry point, and process shutdown hook
     models.py           the agent result with its unfinished-step and terminal-failure diagnostics, the
-                        identity of the process invocation it came from, and whether its usage accounting is
-                        unresolved, and the run-option and subprocess-result models
+                        identity of the process invocation it came from, whether its usage accounting is
+                        unresolved, and any original spelling of its reply the developer reply framing alone
+                        reads, and the run-option and subprocess-result models
     environment.py      credential and virtualenv filtering and the injected git identity
     session_ids.py      the backend-agnostic session-id walk: a UUID-shaped value at a known key, anywhere in
                         any CLI's event tree, so a resume is issued against what the run actually reported
@@ -805,7 +806,8 @@ orchestrator/
     runner.py           `run_agent`: backend dispatch handing each backend the caller's `AgentRunOptions`
                         unchanged, result assembly, and spawn logging
     backends/
-      codex.py          Codex command construction, scratch output, and execution
+      codex.py          Codex command construction, scratch output, and execution; its last-message file read
+                        with universal newlines, its original line breaks kept beside where they differ
       claude.py         Claude command construction and execution
       agy.py            Antigravity command construction, terminal-result gating, the failure record a
                         failed run carries, and conversation resumes

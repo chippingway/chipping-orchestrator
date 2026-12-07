@@ -123,6 +123,7 @@ from orchestrator.workflow.engine.report_record_room import (
 )
 from orchestrator.workflow.engine.report_refusal_notices import (
     explains_the_refusal as _explains_the_refusal,
+    snapshot_placement_note,
 )
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -392,7 +393,7 @@ def recording_stops_the_tick(
             "report this workflow can publish; publishing nothing and holding "
             "for a human", issue.number,
         )
-        parks_the_unreported_work(commit, handed)
+        parks_the_unreported_work(commit, handed, note=snapshot_placement_note(agent_result))
         return True
     refusal = records_the_report(commit, delivered, handed)
     if refusal is None:
@@ -487,7 +488,9 @@ def records_the_report(
     return landed
 
 
-def parks_the_unreported_work(commit: _commits.ReportCommit, handed: _records.HandedRun) -> None:
+def parks_the_unreported_work(
+    commit: _commits.ReportCommit, handed: _records.HandedRun, *, note: str = "",
+) -> None:
     """Hold committed work no report describes, parked for a human to have its developer write one.
 
     A completed run that left commits and handed over no usable report
@@ -518,17 +521,25 @@ def parks_the_unreported_work(commit: _commits.ReportCommit, handed: _records.Ha
     prompt delivered, which rides the park's own write: a park durable over
     feedback still marked unread is one the next tick resumes the developer
     over again, with no human having said anything.
+
+    `note` is appended to the notice. The recorder passes the placement note
+    for a task snapshot its run wrote after the last report marker
+    (`report_refusal_notices.snapshot_placement_note`); the handed-request
+    recovery has no run result to read and passes none.
     """
     staged = commit.staging()
     staged.set(UNREPORTED_WORK, True)
     handed.retired_onto(staged)
-    parks_the_debt(commit, staged, _UNREPORTED_PARK.format(
+    notice = _UNREPORTED_PARK.format(
         mentions=config.HITL_MENTIONS,
         withheld=(
             _NOTHING_ADDED if handed.route in _UNDER_REVIEW
             else _NOTHING_OPENED
         ),
-    ), handed.watermarks, parking=PARKING.behind(handed))
+    )
+    parks_the_debt(
+        commit, staged, notice + note, handed.watermarks, parking=PARKING.behind(handed),
+    )
 
 
 def parks_an_undeliverable_report(

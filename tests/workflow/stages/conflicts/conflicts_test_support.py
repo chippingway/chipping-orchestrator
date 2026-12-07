@@ -176,7 +176,7 @@ def _build_conflict_mocks(context: _ConflictRunContext) -> _ConflictMocks:
     )
 
 
-def _run_conflict_merge(owner, github, issue, context):
+def _run_conflict_merge(owner, github, issue, context, analytics_log_path):
     agent_result = context.run_agent_result or _agent(
         session_id="dev-sess",
         last_message="resolved",
@@ -191,6 +191,7 @@ def _run_conflict_merge(owner, github, issue, context):
             github,
             issue,
             run_agent=agent_result,
+            analytics_log_path=analytics_log_path,
             push_branch=context.push_branch,
             head_shas=context.head_shas,
             dirty_files=context.dirty_files,
@@ -241,12 +242,13 @@ class _ResolvingConflictMixin(_PatchedWorkflowMixin):
             _ConflictSeedContext(**seed_options),
         )
 
-    def _run_with_merge(self, github, issue, **run_options):
+    def _run_with_merge(self, github, issue, *, analytics_log_path=None, **run_options):
         return _run_conflict_merge(
             self,
             github,
             issue,
             _ConflictRunContext(**run_options),
+            analytics_log_path,
         )
 
     def _seed_with_baseline_hash(self, github, issue, **extra):

@@ -34,6 +34,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
     park_watermarks as _park_watermarks,
+    report_refusal_notices,
 )
 from orchestrator.workflow.stages.implementing import (
     park_correlation as _park_correlation,
@@ -171,13 +172,13 @@ def _park_provider_unavailable(
 
 
 def _park_real_question(
-    gh: GitHubClient, issue: Issue, state: PinnedState, raw: str
+    gh: GitHubClient, issue: Issue, state: PinnedState, raw: str, note: str,
 ) -> str:
     """Park a genuine agent clarification question awaiting a human reply."""
     quoted = _session_read._as_blockquote(raw)
     _comments._post_issue_comment(
         gh, issue, state,
-        f"{config.HITL_MENTIONS} agent needs your input to proceed:\n\n{quoted}",
+        f"{config.HITL_MENTIONS} agent needs your input to proceed:\n\n{quoted}{note}",
     )
     state.set(_state._AWAITING_HUMAN, True)
     # Real question parks are not transient: they need a human reply before the
@@ -300,7 +301,9 @@ def _on_question(
     elif _provider_failures.is_transient_provider_failure(agent_result):
         park_reason = _park_provider_unavailable(gh, issue, state, raw)
     elif raw:
-        park_reason = _park_real_question(gh, issue, state, raw)
+        park_reason = _park_real_question(
+            gh, issue, state, raw, report_refusal_notices.snapshot_placement_note(agent_result),
+        )
     else:
         park_reason = _park_silent_failure(gh, issue, state, agent_result)
     _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)

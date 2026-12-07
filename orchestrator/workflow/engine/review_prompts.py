@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from orchestrator.config import models as _config_models
+from orchestrator.observability.analytics.observations.records import task_reference
 from orchestrator.workflow.engine import (
     messages as _messages,
     prompt_context as _prompt_context,
@@ -77,7 +78,7 @@ def _build_review_prompt(
         f"Issue body:\n{body}\n\n"
         f"Conversation so far:\n{convo}\n\n"
         f"{tracked_block}"
-        f"{_review_report_block(handover.subject)}\n\n"
+        f"{_review_report_block(handover.subject, spec.slug, issue.number)}\n\n"
         "Inspect the change with:\n"
         f"  git log --oneline {base_ref}..HEAD\n"
         f"  git diff {base_ref}...HEAD\n\n"
@@ -109,7 +110,7 @@ def _build_review_prompt(
     )
 
 
-def _review_report_block(subject: _review_subjects.ReviewSubject | None) -> str:
+def _review_report_block(subject: _review_subjects.ReviewSubject | None, repo: str, issue: int) -> str:
     """The developer report a reviewer is handed, or the note that there is none.
 
     Quoted whole and never cut: a subject's report is the text its caller
@@ -127,6 +128,9 @@ def _review_report_block(subject: _review_subjects.ReviewSubject | None) -> str:
         )
     report = subject.report
     notes = [_review_report_heading(report)]
+    reference = task_reference(repo, issue, report.requirements_revision)
+    if reference:
+        notes.append(f"Task reference: `{reference}`. It identifies the issue and requirements covered by this report.")
     if (
         subject.requirements_revision
         and subject.requirements_revision != report.requirements_revision

@@ -381,13 +381,13 @@ class SettledDocsProofTest(
 
         mocks = self._run_documenting(
             gh, issue,
-            run_agent=MagicMock(),
+            run_agent=_agent(interrupted=True),
             head_shas=[MOVED_HEAD],
             branch_ahead_behind=IN_SYNC,
             candidate_commit=FrozenCommit(sha=MOVED_HEAD),
         )
 
-        self._assert_unclaimed(gh, mocks)
+        self._assert_unclaimed(gh, mocks, SETTLED_SHA)
 
     def test_an_unreadable_head_leaves_the_receipt(self) -> None:
         # A revision this host cannot peel is not a head anything may be
@@ -397,13 +397,13 @@ class SettledDocsProofTest(
 
         mocks = self._run_documenting(
             gh, issue,
-            run_agent=MagicMock(),
+            run_agent=_agent(interrupted=True),
             head_shas=[MOVED_HEAD],
             branch_ahead_behind=IN_SYNC,
             candidate_commit=FrozenCommit(failure=CANDIDATE_ABSENT),
         )
 
-        self._assert_unclaimed(gh, mocks)
+        self._assert_unclaimed(gh, mocks, SETTLED_SHA)
 
     def test_a_receipt_that_is_no_id_is_refused(self) -> None:
         # Read fail-closed like every other commit field: a hand-edited value
@@ -413,16 +413,18 @@ class SettledDocsProofTest(
 
         mocks = self._run_documenting(
             gh, issue,
-            run_agent=MagicMock(),
+            run_agent=_agent(interrupted=True),
             head_shas=[SETTLED_SHA],
             branch_ahead_behind=IN_SYNC,
         )
 
-        self._assert_unclaimed(gh, mocks)
+        self._assert_unclaimed(gh, mocks, NOT_A_COMMIT)
 
-    def _assert_unclaimed(self, gh, mocks) -> None:
-        """The receipt stands and nothing is handed on behind it."""
+    def _assert_unclaimed(self, gh, mocks, receipt: str) -> None:
+        """The receipt stands and the interrupted docs pass leaves no checked head or verdict."""
         state = gh.pinned_data(self.issue_number)
         self.assertNotIn(DOCS_CHECKED_SHA, state)
+        self.assertEqual(state.get(SETTLED_DOCS_SHA), receipt)
+        self.assertIsNone(state.get(DOCS_VERDICT))
         self.assertFalse(HANDED_ON & {label for _, label in gh.label_history})
         mocks[PUSH_BRANCH].assert_not_called()
