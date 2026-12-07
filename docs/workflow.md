@@ -119,8 +119,9 @@ complete, current report, the orchestrator publishes it as routine work that nee
 the developer to keep the report at or below 4,000 characters by describing the final branch state rather than repeating
 the issue, prior review rounds, every file, or every test. The report covers the final change, its rationale, and
 unresolved risks, and leaves out verification sections, command inventories, and run-result summaries; that narrows what
-the report says, not the checks the developer still runs, and a check still failing is named as a risk. The parser and
-publication path enforce neither that writing budget nor that scope: the report is published as the developer wrote it.
+the report says, not the checks the developer still runs, and a check still failing is named as a risk. The writing
+budget and scope are prompt guidance. Publication preserves the public report body verbatim after the workflow sets
+aside a task snapshot attachment. A snapshot example in a fence or indented by four spaces or a tab remains public.
 A report that needs no repository change needs no commit, and finished work ends on exactly one outcome — either the
 report between `REPORT: READY` and `REPORT: END` lines or a `REPORT: VERIFIED <location> <revision>` line naming a
 report already on the pull request. The report may not contain this orchestrator's receipt prefix anywhere — not even in
@@ -139,9 +140,11 @@ request, branch and commit the code reaches and publishes it there before the is
 `workflow:validating`. Every road of the fix loop on an open pull request acts on one as well -- a
 requirements-drift resume, a reviewer-requested round on either side of the park it may end on, and the
 human-feedback round `in_review` routes to `workflow:fixing`: the report is recorded before the size gate, stamped
-with the requirements revision the run was handed, bound once the code is out (or at once, for a report alone, which
-spends the round a pushed fix spends because the next reviewer reads it), and the reviewer waits until the pull
-request carries it. So does the report refresh `workflow:validating` runs for a head this orchestrator's own push
+with the requirements revision the run's handoff carried (the pinned baseline where it carries none; a fresh retry
+handed an edited issue keeps that stamp, and only its task snapshot's `requirements_revision` names the newer
+revision the attempt received), bound once the code is out (or at once, for a report alone, which spends the round a
+pushed fix spends because the next reviewer reads it), and the reviewer waits until the pull request carries it. So
+does the report refresh `workflow:validating` runs for a head this orchestrator's own push
 rewrote -- a rebase, a conflict resolution, or commits an earlier tick left unpushed, and an auto-rebase replay a
 late adjudication took over, once its authorized settlement publishes it (a claimed
 `developer_report_rewrite_debt`): before any reviewer, the claim is cleared at once where a published report of that

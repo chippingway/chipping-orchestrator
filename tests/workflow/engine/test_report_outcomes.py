@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import unittest
 
+from orchestrator.agents.backends import codex
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import messages, report_outcomes
 from orchestrator.workflow.engine.report_outcome_models import (
@@ -29,6 +30,7 @@ _REPORT = "## Summary\n\nAdds the foo flag.\n\n- verified with `pytest tests/foo
 _READY_MESSAGE = f"All done.\n\nREPORT: READY\n{_REPORT}\nREPORT: END\n"
 _FENCED_COMMAND = "```sh\npytest tests/foo\n```"
 _LISTED_COMMAND = "- ```sh\n  pytest tests/foo\n  ```"
+_AFTER_NUMBERED_FENCE = "2. Second option\n   ```\n   example\n```\nREPORT: READY\nbody\nREPORT: END"
 # A report that opens on an indented code block and ends on a hard line break.
 _INDENTED_REPORT = "    pytest tests/foo\n\nAdds the flag.  "
 # Text to Markdown, never a blank.
@@ -103,8 +105,12 @@ _MALFORMED_MESSAGES = (
     # -- and a line holding only a no-break space is not blank, so it leaves.
     f"Read it:\n- ```text\n  {_VERIFIED_LINE}",
     f"1. ```\n   notes\n2. ```\n   {_VERIFIED_LINE}",
+    f"Options\n===\n{_AFTER_NUMBERED_FENCE}",
+    f"| a | b |\n|---|---|\n| 1 | 2 |\n{_AFTER_NUMBERED_FENCE}",
     f"- notes\n  ```\nsh\n  ```\n{_VERIFIED_LINE}",
     f"- ```\n{_NO_BREAK_SPACE}\n  ```\n{_VERIFIED_LINE}",
+    # A possible list fence still excludes a report marker after a run at another column.
+    f"- notes\n  ```\n   ```\n{_VERIFIED_LINE}",
     # Four columns in, or behind a tab, a marker line may be indented code.
     f"Read it.\n\n    {_VERIFIED_LINE}",
     f"\t{_VERIFIED_LINE}",
@@ -175,7 +181,7 @@ class VerifiedReportTest(unittest.TestCase):
             f"Read it.\n\nREPORT: VERIFIED {_PULL_URL} {_REVISION}": _ReportLocation(
                 _SLUG, _PULL_NUMBER,
             ),
-            _VERIFIED_LINE: _ReportLocation(_SLUG, _PULL_NUMBER, _COMMENT_ID),
+            f"{_VERIFIED_LINE}\r\n": _ReportLocation(_SLUG, _PULL_NUMBER, _COMMENT_ID),
             f"~~~\nRead it.\n~~~~\n{_VERIFIED_LINE}": _ReportLocation(
                 _SLUG, _PULL_NUMBER, _COMMENT_ID,
             ),
@@ -197,6 +203,25 @@ class VerifiedReportTest(unittest.TestCase):
                     report_outcomes._parse_report_outcome(message),
                     _VerifiedReport(location, _DIGEST),
                 )
+
+
+class CodexReplyTest(unittest.TestCase):
+    """Codex's reply with universal newlines, as its readers take it: a lone carriage return ends a line."""
+
+    def test_final_carriage_return_trails_the_outcome(self) -> None:
+        verified = _VerifiedReport(_ReportLocation(_SLUG, _PULL_NUMBER, _COMMENT_ID), _DIGEST)
+        expected = {
+            "REPORT: READY\nAdds the flag.\nREPORT: END\r": _ReadyReport("Adds the flag."),
+            # A lone carriage return ends a line, as Markdown reads one.
+            "REPORT: READY\rAdds the flag.\rREPORT: END\r": _ReadyReport("Adds the flag."),
+            "REPORT: READY\rnot a marker\nbody\nREPORT: END": _ReadyReport("not a marker\nbody"),
+            f"{_VERIFIED_LINE}\r": verified,
+            f"{_VERIFIED_LINE} \r\r\n": verified,
+        }
+        for message, outcome in expected.items():
+            with self.subTest(message=message), codex.codex_last_message_file() as scratch:
+                scratch.write_bytes(message.encode())
+                self.assertEqual(report_outcomes._parse_report_outcome(codex.read_last_message(scratch)), outcome)
 
 
 class RefusedMessageTest(unittest.TestCase):
@@ -235,6 +260,28 @@ class CompletedRunTest(unittest.TestCase):
             _ReadyReport(_REPORT),
         )
 
+    def test_copy_keeps_the_original_framing(self) -> None:
+        line = 'ANALYTICS: task-snapshot v1 {"description": "Verify the report."}'
+        returned = dataclasses.replace(_COMPLETED_RUN, last_message=f"{_VERIFIED_LINE}\n{line}")
+        public, _attachment = report_outcomes.public_run(returned)
+        copied = dataclasses.replace(public, session_id="continued")
+        self.assertIsNone(report_outcomes.public_run(copied)[1])
+        self.assertEqual(copied.last_message, f"{_VERIFIED_LINE}\n")
+        self.assertIs(report_outcomes._report_outcome_of_run(copied), _ReportRefusal.MALFORMED)
+
+    def test_copies_use_their_own_message_and_status(self) -> None:
+        public = report_outcomes.public_run(_COMPLETED_RUN)[0]
+        verified = _VerifiedReport(_ReportLocation(_SLUG, _PULL_NUMBER, _COMMENT_ID), _DIGEST)
+        for changes, outcome in (
+            ({"last_message": ""}, _ReportRefusal.NO_MARKER),
+            ({"timed_out": True}, _ReportRefusal.TIMED_OUT),
+            ({"last_message": _VERIFIED_LINE}, verified),
+        ):
+            with self.subTest(changes=changes):
+                copied = dataclasses.replace(public, **changes)
+                self.assertEqual(report_outcomes._report_outcome_of_run(copied), outcome)
+        self.assertEqual(report_outcomes._report_outcome_of_run(public), _ReadyReport(_REPORT))
+
     def test_unfinished_run_is_refused_unread(self) -> None:
         # Each run still carries a well-formed report, and each earlier
         # shortfall wins over the ones listed after it.
@@ -256,6 +303,7 @@ class CompletedRunTest(unittest.TestCase):
         for refusal, run in unfinished:
             with self.subTest(refusal=refusal):
                 self.assertIs(report_outcomes._report_outcome_of_run(run), refusal)
+                self.assertIsNone(report_outcomes.public_run(run)[1])
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition
+from tests.support import task_snapshots
 from tests.workflow.stages.decomposition import (
     captured_revision_support as _captured,
     late_content_replies as _content_replies,
@@ -52,6 +53,10 @@ _SPENT = 4
 _ROOM_FOR_NEITHER = 1800
 _OWED_REPORT = "developer_report_owed"
 _UNDELIVERABLE = "report_undeliverable"
+
+# A question opening on an indented fence, quoted stripped as any reply is once the snapshot before it is set aside.
+_EXAMPLE = task_snapshots.snapshot_line("Public example")
+_FENCED_QUESTION = f"   ~~~text\n   {_EXAMPLE}\n   ~~~\nWhich form should the docs use?"
 
 # Every way a developer's CLI stops before it reads its prompt, each as the
 # reply it hands back: on its quota, with the notice or without it, on a
@@ -237,6 +242,20 @@ class RevisedCandidateTest(RevisionCase):
         self.assertEqual(pinned[_support.KEY_GENERATION], NEXT_GENERATION)
         self.assertFalse(pinned[KEYS.awaiting])
         self.assertEqual(len(self._events_named(_support.EVENT_LATE_MEASUREMENT)), 1)
+
+    def test_misplaced_snapshot_explained_at_park(self) -> None:
+        self._seed_drifted()
+        self._revise(f"{_captured.DEV_REPORT}\n{task_snapshots.snapshot_line()}", seed=_stage_support.UNCHANGED)
+        self.assertEqual(self._pinned()[KEYS.park_reason], _support.PARK_REVISION_UNANSWERED)
+        self.assertIn(task_snapshots.PLACEMENT_NOTE, self._bodies()[-1])
+
+    def test_park_quotes_the_public_reply(self) -> None:
+        self._seed_drifted()
+        self._revise(f"{task_snapshots.snapshot_line()}\n\n{_FENCED_QUESTION}", seed=_stage_support.UNCHANGED)
+        self.assertEqual(self._pinned()[KEYS.park_reason], _support.PARK_REVISION_UNANSWERED)
+        notice = self._bodies()[-1]
+        self.assertNotIn(task_snapshots.snapshot_line(), notice)
+        self.assertIn(f"> {_FENCED_QUESTION.strip()}".replace("\n", "\n> "), notice)
 
     def test_a_tree_it_cannot_vouch_for_parks(self) -> None:
         # Uncommitted work is in the checkout a publication pushes from and

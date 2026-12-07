@@ -1752,9 +1752,10 @@ The keys that matter for the state machine fall into a few groups:
   carries the receipt the transaction will be named by, the report revision, whether a publication or a
   verification is owed, the route that produced it, the complete report text or the exact location and content
   revision a verification asserts, the feedback watermarks the run consumed, the bookkeeping its route closes, and
-  the requirements revision the run was actually handed — for a drift resume on either review stage, the fingerprint
-  of the read its own prompt was built from, and for a fix round the
-  revision its own spawn was given — carried with the run rather
+  the requirements revision the run's handoff carried — for a drift resume on either review stage, the fingerprint
+  of the read its own prompt was built from, for a fix round the revision its own spawn was given, and the pinned
+  baseline where the handoff carries none; a fresh retry handed an edited issue keeps that stamp, and only its task
+  snapshot's `requirements_revision` names the newer revision the attempt received — carried with the run rather
   than read back off the comment, which on a fixing tick is a baseline that same tick rewrites minutes later and
   would fold in every reply that arrived while the developer worked. The bookkeeping is what a
   fix round freezes there as well as handing to the size gate, because the one handover with no code in it — a report

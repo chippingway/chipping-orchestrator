@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import unittest
-from unittest.mock import MagicMock, patch
+from unittest import TestCase, main, mock
 
 from orchestrator.agents.models import ToolLifecycle
+from orchestrator.observability.analytics import settings as analytics_settings
 from orchestrator.observability.usage import protocol as _protocol
 from orchestrator.workflow.engine import (
     completion_routes as _routes,
+    content_hash as _content_hash,
     guards as _guards,
     prompt_inputs as _inputs,
     prompt_notes as _prompt_notes,
@@ -30,7 +31,7 @@ from orchestrator.workflow.stages.implementing import (
     resume as _resume,
     resume_request as _resume_request,
 )
-from tests.support.fakes import FakeComment, FakeGitHubClient, make_issue
+from tests.support import fakes, task_snapshots
 from tests.workflow.fixtures import _FAKE_WT, _TEST_SPEC, _agent, _reported, accounted
 from tests.workflow.stages.implementing import held_capture_test_support as _held
 
@@ -48,19 +49,22 @@ _ENSURE_WORKTREE = "orchestrator.git.worktrees.creation._ensure_worktree"
 
 # What a run that finished on its report, and an Antigravity exit that left
 # a command running, come back as.
-_FINISHED = _reported()
+_ATTACHMENT = task_snapshots.snapshot_line()
+_FINISHED = f"{_ATTACHMENT}\n{_reported()}"
 _UNFINISHED = (ToolLifecycle(step_index=1, tool_name="run_command", state="ACTIVE"),)
 
 # The digest of the prompt an Antigravity continuation is handed.
 _RECOVERY_PROMPT = hashlib.sha256(_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT.encode()).hexdigest()
 
 
-class CapturedAttemptTest(unittest.TestCase):
+class CapturedAttemptTest(TestCase):
     """One issue's coordinated developer runs, each attempt's capture read back off its pinned comment."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(_ISSUE, label="workflow:implementing")
+        self.sink = self.enterContext(task_snapshots.collection(True))
+        self.enterContext(mock.patch.object(analytics_settings, "ANALYTICS_LOG_PATH", self.sink))
+        self.github = fakes.FakeGitHubClient()
+        self.issue = fakes.make_issue(_ISSUE, label="workflow:implementing")
         self.github.add_issue(self.issue)
         self.github.seed_state(_ISSUE, dev_agent=_SPEC, dev_session_id=_POISONED)
         self.state = self.github.read_pinned_state(self.issue)
@@ -72,14 +76,16 @@ class CapturedAttemptTest(unittest.TestCase):
         # prompt it was handed and the command that ran it -- a continuation
         # of the fresh conversation the spawn opened, resuming none before it.
         capture = _held.road(_ISSUE, _routes.CompletionRoute.IMPLEMENTATION)
+        revision = _content_hash._compute_user_content_hash(self.issue, set())
         continued, paused = self._coordinated(
             [
-                _agent(session_id=_CONVERSATION, last_message="", exit_code=1, unfinished_steps=_UNFINISHED),
+                _agent(session_id=_CONVERSATION, last_message=_ATTACHMENT, exit_code=1, unfinished_steps=_UNFINISHED),
                 _agent(session_id=_CONVERSATION, last_message=_FINISHED),
             ],
             backend=_protocol.AGY,
             agent_spec=_AGY_SPEC,
             completion=capture,
+            prompt=_inputs.DeveloperPrompt(_PROMPT.text, revision),
         )
         captured = _held.capture_of(self.github.pinned_data(_ISSUE))
         self.assertEqual(
@@ -93,6 +99,7 @@ class CapturedAttemptTest(unittest.TestCase):
             (False, continued.invocation, _AGY_SPEC, _RECOVERY_PROMPT, None),
         )
         self.assertEqual(accounted(self.github.pinned_data(_ISSUE)), (2, 2))
+        _assert_attempt_snapshot(self, captured.invocation, revision, capture.handoff.requirements_revision)
 
     def test_only_the_fresh_retry_is_captured(self) -> None:
         # Resuming the pinned conversation fails as one the backend lost:
@@ -100,7 +107,7 @@ class CapturedAttemptTest(unittest.TestCase):
         # captured on the resume's road as the fresh conversation it opened.
         capture = _held.road(_ISSUE)
         edits = _EditedRetry(self.github)
-        with self._seams(edits.attempts), patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
+        with self._seams(edits.attempts), mock.patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
             _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
                 self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=capture, pause_guard=True,
             ))
@@ -118,13 +125,14 @@ class CapturedAttemptTest(unittest.TestCase):
         )
         for expected in edits.handed:
             self.assertIn(expected, prompts[1])
+        _assert_attempt_snapshot(self, captured.invocation, edits.revision, capture.handoff.requirements_revision)
 
     def test_a_held_capture_holds_every_later_launch(self) -> None:
         # The report is captured though a live pause holds its return, and
         # the pause read as the run returned is the one answered. Nothing
         # decided that capture yet, so the next launch -- on any road -- is
         # refused uncharged rather than run beside it.
-        with patch.object(_guards, "_paused_during_agent_run", return_value=True):
+        with mock.patch.object(_guards, "_paused_during_agent_run", return_value=True):
             _held_return, paused = self._coordinated(
                 [_agent(session_id=_FRESH, last_message=_FINISHED)], pause_guard=True, completion=_held.road(_ISSUE),
             )
@@ -139,7 +147,7 @@ class CapturedAttemptTest(unittest.TestCase):
         # The capture landed and its answer was lost: nothing can say it did
         # until a reading, so the attempt answers held and the caller's state
         # is withheld from every whole-state write, though nothing paused it.
-        losing = patch.object(self.github, "edit_pinned_state", _LosesTheCapture(self.github))
+        losing = mock.patch.object(self.github, "edit_pinned_state", _LosesTheCapture(self.github))
         with losing:
             _finished, paused = self._coordinated(
                 [_agent(session_id=_FRESH, last_message=_FINISHED)], completion=_held.road(_ISSUE),
@@ -155,32 +163,49 @@ class CapturedAttemptTest(unittest.TestCase):
             "issue": self.issue, "state": self.state, "worktree": _FAKE_WT,
             "backend": "claude", "stage": "implementing", "prompt": _PROMPT, "agent_spec": _SPEC,
         }
-        with self._seams(MagicMock(side_effect=attempts)):
+        with self._seams(mock.MagicMock(side_effect=attempts)):
             return _execution._coordinate_developer_run(self.github, **{**launch, **options})
 
-    def _seams(self, attempts: MagicMock) -> contextlib.ExitStack:
+    def _seams(self, attempts: mock.MagicMock) -> contextlib.ExitStack:
         """The runner answering as `attempts`, and the checkout's head the commit the run left."""
         seams = contextlib.ExitStack()
-        seams.enter_context(patch(_RUNNER, attempts))
-        seams.enter_context(patch(_HEAD, return_value=_held.SOURCE))
+        seams.enter_context(mock.patch(_RUNNER, attempts))
+        seams.enter_context(mock.patch(_HEAD, return_value=_held.SOURCE))
         return seams
 
 
+def _assert_attempt_snapshot(case, source, revision: str, report_revision: str) -> None:
+    recorded = task_snapshots.observations(case.sink)
+    case.assertEqual(len(recorded), 1)
+    snapshot = recorded[0]
+    case.assertNotEqual(revision, report_revision)
+    case.assertEqual(snapshot["event"], "task_snapshot")
+    case.assertEqual(snapshot["source"]["ordinal"], source.ordinal)
+    case.assertEqual(snapshot["requirements_revision"], revision)
+    case.assertEqual(snapshot["task_ref"], f"{source.repo}#{source.issue}@{report_revision}")
+
+
 class _EditedRetry:
-    """The server-side issue changes during the failed resume."""
+    """The server-side issue moves once during each agent attempt."""
 
     handed = ("Include archived records", "Export archives on request.", "Keep the default export unchanged.")
 
     def __init__(self, github) -> None:
         self.github = github
         title, body, reply = self.handed
-        comments = [FakeComment(_ISSUE, reply)]
-        self.issue = make_issue(_ISSUE, title=title, body=body, comments=comments)
-        self.attempts = MagicMock(side_effect=self.replies())
+        comments = [fakes.FakeComment(_ISSUE, reply)]
+        self.issue = fakes.make_issue(_ISSUE, title=title, body=body, comments=comments)
+        self.revision = _content_hash._compute_user_content_hash(self.issue, set())
+        self.attempts = mock.MagicMock(side_effect=self.replies())
 
     def replies(self):
         self.github.add_issue(self.issue)
-        yield _agent(session_id="", last_message="", stderr=f"No conversation found with session ID: {_POISONED}")
+        yield _agent(
+            session_id="", last_message=_ATTACHMENT, exit_code=1,
+            stderr=f"No conversation found with session ID: {_POISONED}",
+        )
+        self.issue.body = "Use a different export format."
+        self.issue.comments[0].body = "Change the default too."
         yield _agent(session_id=_FRESH, last_message=_FINISHED)
 
 
@@ -198,4 +223,4 @@ class _LosesTheCapture:
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

@@ -198,6 +198,11 @@ _ORDERED_FINDING = (
     "   ```"
 )
 _ORDERED_SHOWN = _ORDERED_FINDING.replace("COMMAND: echo fixture\nEXIT: 0\n", "")
+# The same prose quoted, with an underline below it the findings reader does not read as a heading.
+_PROSE = "The error happens at step\n"
+_UNDERLINED_PROSE = f"> {_PROSE}=======\n"
+_UNDERLINED_FINDING = _ORDERED_FINDING.replace(_PROSE, _UNDERLINED_PROSE)
+_UNDERLINED_SHOWN = _ORDERED_SHOWN.replace(_PROSE, _UNDERLINED_PROSE)
 _PASSING_BLOCK = f"{_RUN_LINE}\n{_RUFF_STEP}\n{_PYTEST_STEP}\n{_END_LINE}"
 _STALE_BLOCK = f"VERIFICATION: RUN {_OTHER_HEAD}\n{_PYTEST_STEP}\n{_END_LINE}"
 _ABBREVIATED_HEAD = "0123456"
@@ -729,6 +734,10 @@ class DeclarationFindingsTest(unittest.TestCase):
             (f"{_FINDINGS}\n\n{_PASSING_BLOCK}", _FINDINGS),
             (f"{_FINDINGS}\n\n{_PASSING_BLOCK}\n\n{_CLOSING}\n", f"{_FINDINGS}\n\n{_CLOSING}"),
             (f"{_FINDINGS}\n{_REUSED_LINE}", _FINDINGS),
+            (
+                f"{_FINDINGS}\n\n<details>\n```\n{_RUN_LINE}\n{_LINT}\nEXIT: 0\n```\n</details>\n\n{_CLOSING}",
+                f"{_FINDINGS}\n\n<details>\n\n</details>\n\n{_CLOSING}",
+            ),
             (f"{_FINDINGS}\n\n{_REUSED_LINE}\n\n{_CLOSING}", f"{_FINDINGS}\n\n{_CLOSING}"),
         )
         for findings, shown in cases:
@@ -951,8 +960,9 @@ class FenceFindingsTest(unittest.TestCase):
     def test_ordered_marker_after_prose_opens_no_list(self) -> None:
         # Only a bullet or a marker numbered 1 interrupts a paragraph, so a later number goes on with the
         # prose, and the fence below is read at the top level with its fixture quoted.
-        _assert_shown(self, _ORDERED_FINDING, _ORDERED_SHOWN)
-        _assert_malformed_shown(self, (f"{_RUN_LINE}\n{_LINT}\nEXIT: 0\n\n{_ORDERED_FINDING}", _ORDERED_SHOWN))
+        for finding, shown in ((_ORDERED_FINDING, _ORDERED_SHOWN), (_UNDERLINED_FINDING, _UNDERLINED_SHOWN)):
+            _assert_shown(self, finding, shown)
+            _assert_malformed_shown(self, (f"{_RUN_LINE}\n{_LINT}\nEXIT: 0\n\n{finding}", shown))
 
     def test_dropped_check_shows_failing_quoted_steps(self) -> None:
         # A fence below a check that passed, or said nothing, may list the block's next checks, so

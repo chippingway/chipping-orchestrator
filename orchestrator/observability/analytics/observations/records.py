@@ -12,8 +12,9 @@ written on, the workflow cycle, the charge's lifetime ordinal, and the
 random nonce -- so a record joins the run's own records by identity rather
 than by a session id or a round counter, neither of which names one
 process. `route` is the road the run came down, and `report_outcome` the
-verdict the workflow reached on the reply it reads -- `ready`, `verified`,
-`malformed`, or `no_marker` -- where the recording got as far as reading it.
+verdict the workflow already established on the original reply. Every live record,
+including a diagnostic for a decoding failure, carries that verdict (`ready`,
+`verified`, `malformed`, or `no_marker`).
 
 * `task_snapshot` is a developer's description of its task, bounded, beside
   the requirements revision its conversation was handed and the task
@@ -63,7 +64,7 @@ class ObservedRun:
     in was handed -- None where the road holds none. `report_requirements`
     is the revision the run's report is stamped with, and spells the task
     reference. `report_outcome` is the verdict the workflow reached on the
-    reply it reads, set once the recorder has framed it and None before.
+    reply and hands to the recorder alongside the attachment.
     """
 
     invocation: AgentInvocation

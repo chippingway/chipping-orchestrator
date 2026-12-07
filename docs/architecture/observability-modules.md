@@ -70,12 +70,12 @@ orchestrator/
                         knobs, the process-wide holder bound over it and the view an adapter reads one back
                         through, the record envelope and locked line both sinks reach disk through, and the by-age
                         prune that bounds each of them
-      observations/     what an agent reply carries for analytics beside its workflow outcome: the one attachment
-                        vocabulary prompts teach and the reader that types it off the reply as written, the bounds a
+      observations/     what an agent reply carries for analytics beside its workflow outcome: the shared attachment
+                        header fields and the reader that decodes the candidates the workflow located, the bounds a
                         telemetry copy of text is held to and the redaction that masks every credential in it, the
                         versioned task snapshot and diagnostic payloads, and the best-effort recorder whose one failure
-                        boundary covers a reply from its caller's framing of it through its append, behind a guarded
-                        read of where the sink is; no producer calls the recorder yet
+                        boundary covers decoding through append. The workflow records attachments developers supply
+                        on completed runs when the analytics sink is enabled.
       recording/        the append side, publishing the seven recorders a producer appends through (`__all__`): the
                         envelope and the append beneath them, and the token, cost, skill, and catalog steps a
                         finished agent run is summarized by before one of them writes

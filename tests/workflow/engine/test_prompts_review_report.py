@@ -145,6 +145,8 @@ class ReviewPromptReportTest(unittest.TestCase):
 
         self.assertIn(_EDITED_NOTE, prompt)
         self.assertIn(f"PR #{_PR_NUMBER}, its description", prompt)
+        self.assertIn(f"Task reference: `{_TEST_SPEC.slug}#{_ISSUE_NUMBER}@{_REQUIREMENTS}`", prompt)
+        self.assertNotIn(f"{_TEST_SPEC.slug}#{_ISSUE_NUMBER}@{_EDITED_REQUIREMENTS}`", prompt)
 
     def test_no_report_is_said_to_be_none(self) -> None:
         no_report = review_subjects.ReviewSubject(
@@ -157,6 +159,7 @@ class ReviewPromptReportTest(unittest.TestCase):
                 prompt = _prompt(subject)
                 self.assertTrue(_ordered(prompt, _NO_REPORT, _INSPECTION))
                 self.assertNotIn(_COMPLETE_AND_CURRENT, prompt)
+                self.assertNotIn("Task reference:", prompt)
 
 
 

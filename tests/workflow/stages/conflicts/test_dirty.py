@@ -8,7 +8,9 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git import commands as _git_commands
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.workflow.engine import guards as _guards
+from tests.support import task_snapshots
 from tests.workflow.fixtures import (
+    _TEST_SPEC,
     _agent,
 )
 from tests.workflow.stages.conflicts.conflicts_test_support import (
@@ -25,6 +27,12 @@ PARK_AWAITING_HUMAN = "park_awaiting_human"
 ROUTE_KEY = "route"
 CONFLICT_ROUND_KEY = "conflict_round"
 PR_NUMBER_KEY = "pr_number"
+
+
+_LINE = task_snapshots.snapshot_line("Resolve the conflict.")
+_EXAMPLE = task_snapshots.snapshot_line("A quoted task description.")
+# A question opening on an indented fence, quoted stripped as any reply is once the snapshot before it is set aside.
+_QUESTION = f"   ```text\n   {_EXAMPLE}\n   ```\nWhich change should I keep?"
 
 
 class ResolvingConflictDirtyParkingTest(unittest.TestCase, _ResolvingConflictMixin):
@@ -69,28 +77,7 @@ class ResolvingConflictDirtyParkingTest(unittest.TestCase, _ResolvingConflictMix
         self._assert_refusal_correlated(gh)
 
     def test_rebase_in_progress_parks_without_push(self) -> None:
-        gh, issue, _ = self._seed()
-        mocks, _, _ = self._run_with_merge(
-            gh,
-            issue,
-            merge_succeeded=False,
-            conflicted_files=["a.py"],
-            head_shas=["beforehead", "after"],
-            push_branch=True,
-            run_agent_result=_agent(
-                session_id="dev-sess",
-                last_message="I resolved one stop but another remains",
-            ),
-            rebase_in_progress=True,
-        )
-
-        mocks[PUSH_BRANCH].assert_not_called()
-        state = gh.pinned_data(CONFLICT_ISSUE)
-        self.assertTrue(state.get(AWAITING_HUMAN))
-        self.assertNotIn((CONFLICT_ISSUE, LABEL_VALIDATING), gh.label_history)
-        last_comment = gh.posted_comments[-1][1]
-        self.assertIn("rebase is still in progress", last_comment)
-        self.assertIn("I resolved one stop", last_comment)
+        task_snapshots.check_collection(self, self._assert_rebase_park)
 
     def test_recovered_commits_park_without_push(self) -> None:
         # Crash recovery with leftover dirty files: a previous tick
@@ -158,6 +145,25 @@ class ResolvingConflictDirtyParkingTest(unittest.TestCase, _ResolvingConflictMix
         state = gh.pinned_data(CONFLICT_ISSUE)
         self.assertTrue(state.get(AWAITING_HUMAN))
 
+    def _assert_rebase_park(self, path):
+        gh, issue, _ = self._seed()
+        self._seed_with_baseline_hash(gh, issue)
+        mocks, _, _ = self._run_with_merge(
+            gh, issue, merge_succeeded=False, conflicted_files=["a.py"],
+            head_shas=["beforehead", "after"], push_branch=True, rebase_in_progress=True,
+            run_agent_result=_agent(session_id="dev-sess", last_message=f"{_LINE}\n\n{_QUESTION}"),
+            analytics_log_path=path,
+        )
+        mocks[PUSH_BRANCH].assert_not_called()
+        pinned = gh.pinned_data(CONFLICT_ISSUE)
+        self.assertTrue(pinned.get(AWAITING_HUMAN))
+        self.assertNotIn((CONFLICT_ISSUE, LABEL_VALIDATING), gh.label_history)
+        notice = gh.posted_comments[-1][1]
+        self.assertIn("rebase is still in progress", notice)
+        self.assertIn(f"> {_QUESTION.strip()}".replace("\n", "\n> "), notice)
+        self.assertNotIn(_LINE, notice)
+        _assert_rebase_snapshot(self, path, pinned["user_content_hash"])
+
     def _assert_refusal_correlated(self, gh) -> None:
         """The refusal names the road that reached it and the round it ran in.
 
@@ -172,6 +178,15 @@ class ResolvingConflictDirtyParkingTest(unittest.TestCase, _ResolvingConflictMix
         self.assertEqual(park[ROUTE_KEY], _guards._ROUTE_CONFLICT_RESUME)
         self.assertEqual(park[CONFLICT_ROUND_KEY], 0)
         self.assertEqual(park[PR_NUMBER_KEY], self.pr_number)
+
+
+def _assert_rebase_snapshot(case, path, baseline: str) -> None:
+    expected = [("task_snapshot", "no_marker")] if path else []
+    case.assertEqual(task_snapshots.verdicts(path), expected)
+    for record in task_snapshots.observations(path):
+        case.assertEqual(record["stage"], "resolving_conflict")
+        case.assertEqual(record["route"], "resolving_conflict")
+        case.assertEqual(record["task_ref"], f"{_TEST_SPEC.slug}#{CONFLICT_ISSUE}@{baseline}")
 
 
 if __name__ == "__main__":

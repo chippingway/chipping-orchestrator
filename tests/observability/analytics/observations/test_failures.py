@@ -1,8 +1,8 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One failure boundary around a reply's whole recording, from its framing through its append.
+"""One failure boundary around a reply's whole recording, from decoding the attachment through its append.
 
-Whatever step fails before the append -- framing the reply, redacting, or
+Whatever step fails before the append -- decoding the attachment, redacting, or
 serializing -- the recorder raises nothing, writes no partial record, and
 records a diagnostic naming the step, the counts it had reached, and the
 failure's type, never the text the step could not finish with. Where that
@@ -20,15 +20,16 @@ from types import MappingProxyType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from orchestrator.observability.analytics import settings as analytics_settings, sink
-from orchestrator.observability.analytics.observations import bounds, recorder, records
+from orchestrator.observability.analytics.observations import attachments, bounds, recorder, records
 from tests.observability.analytics.observations import observation_test_support as _support
+from tests.support import task_snapshots
 
 _CHANNEL = "orchestrator.analytics"
 
 _REDACTOR = "orchestrator.config.credentials.redact_secrets"
 
 # A reply whose snapshot reads: whatever is recorded instead is the failure's.
-_REPLY = _support.reply(f"Done.\n{_support.snapshot_line()}")
+_REPLY = _support.reply(f"Done.\n{task_snapshots.snapshot_line()}")
 
 _READ = MappingProxyType({"found": 1, "readable": 1})
 
@@ -37,7 +38,7 @@ _UNREAD = MappingProxyType({})
 # Each step's failure: its category, the counts it had reached, the type it
 # failed with, and the test's method failing it.
 _STEP_FAILURES = (
-    ("parse_failed", _UNREAD, "RuntimeError", "_outcome_fails"),
+    ("parse_failed", _UNREAD, "RuntimeError", "_decode_fails"),
     ("redaction_failed", _READ, "RuntimeError", "_redaction_fails"),
     ("serialization_failed", _READ, "TypeError", "_serialization_fails"),
 )
@@ -58,10 +59,6 @@ class _FailsOnce:
         if self._errors:
             raise self._errors.pop()
         return self._real(*args, **kwargs)
-
-
-def _outcome_unfound(message: str) -> int:
-    raise RuntimeError(f"cannot find an outcome in {len(message)} characters")
 
 
 def _diagnosed(record: dict) -> dict:
@@ -92,10 +89,11 @@ class StepFailureTest(_support.SinkCase):
                 getattr(self, failing)()
                 diagnosed = [_diagnosed(record) for record in self.written()]
                 self.assertEqual(diagnosed, [_expected(category, counts, error)])
-                self.assertNotIn(_support.DESCRIPTION, self.path.read_text(encoding="utf-8"))
+                self.assertNotIn(task_snapshots.DESCRIPTION, self.path.read_text(encoding="utf-8"))
 
-    def _outcome_fails(self) -> None:
-        recorder.record_task_snapshot(_support.RUN, recorder.ObservedReply(_REPLY, _outcome_unfound), self.path)
+    def _decode_fails(self) -> None:
+        with patch.object(attachments, "read_task_snapshot", side_effect=RuntimeError("cannot decode attachment")):
+            self.record(_REPLY)
 
     def _redaction_fails(self) -> None:
         with patch(_REDACTOR, side_effect=RuntimeError("redactor unavailable")):

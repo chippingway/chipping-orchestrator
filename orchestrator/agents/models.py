@@ -117,6 +117,12 @@ class AgentResult:
     # result whose usage is accounted or owed nothing, and for every result
     # no checkpoint was asked for.
     unaccounted: bool = False
+    # The reply with its line breaks as the backend wrote them, where
+    # `last_message` is that text read with universal newlines; None where
+    # the backend keeps no other spelling. Only the developer reply framing
+    # reads it, so a task snapshot's payload keeps a lone carriage return
+    # between its JSON tokens while every other reader sees LF lines.
+    original_message: str | None = None
 
 
 @dataclass(frozen=True)

@@ -21,6 +21,21 @@ with it, before that line. One never closed runs to the end. Indented code
 opens on a non-blank line set four spaces or more past that column, where no
 paragraph goes on -- Markdown reads such a line as more of the paragraph --
 and holds every line so set, blank ones between, up to its last non-blank one.
+Developer replies alone treat fence runs inside raw HTML as literal, and read
+where a paragraph ends past a Setext underline, a block quote, or a GFM table:
+a quote line holding a heading, thematic break, or nothing leaves no
+paragraph, nor does any line of a quoted fence or quoted raw HTML block
+(`markdown_quoted_fences`), nor an underline below a paragraph in the same
+container, nor a table's delimiter row or rows (`markdown_paragraphs`), so a
+numbered line below any of them opens a list item. A link reference
+definition, like any line opening nothing, is paragraph text, and so is an
+underline below definitions alone. An unquoted underline, like any unquoted
+line opening nothing, continues a quoted paragraph lazily, but a line opening a
+list item, whatever its number, has left the quote. A reply's line opening or
+ending a list item ends the paragraph above it, and its indented code holds
+text past the indentation. Reviewer findings read none of these, as they
+always have, and can wrap a verification declaration in a fence directly
+under `<details>`.
 
 Which list item holds a line is read line by line, as far as Markdown's
 nesting can be without a parser. A line opening on a list marker, at most
@@ -33,8 +48,10 @@ content after it, interrupts a paragraph. A non-blank line set in less than
 an item's content column ends that item, except where it continues a
 paragraph lazily, as Markdown lets a line opening no block do: then every item
 stays open, and a block below is read in the item it would be read in without
-that line. A tab advances to the next multiple of four columns, as Markdown
-counts it.
+that line. In a reply, an item whose line holds nothing past its marker has
+its content column one past the marker, and ends at a blank line set in less
+than that column before any line set in it. A tab advances to the next
+multiple of four columns, as Markdown counts it.
 """
 from __future__ import annotations
 
@@ -42,7 +59,12 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
-from orchestrator.workflow.engine import report_fences as _fences
+from orchestrator.workflow.engine import (
+    markdown_html_blocks,
+    markdown_paragraphs,
+    markdown_quoted_fences,
+    report_fences as _fences,
+)
 
 # What may make up a blank line or trail a closing run, a CRLF line's carriage
 # return included.
@@ -66,9 +88,24 @@ _WIDEST_GAP = 4
 _THEMATIC_BREAK = r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r]*\Z"
 _THEMATIC_BREAK_RE = re.compile(_THEMATIC_BREAK)
 
+# A block quote line, at most three spaces in.
+_QUOTE_RE = re.compile(" {0,3}>")
+
 # What ends a paragraph rather than continuing it, at most three spaces in: a
 # blank line, a thematic break, or a heading.
-_NO_PARAGRAPH_RE = re.compile(rf"[ \t\r]*\Z|{_THEMATIC_BREAK}| {{0,3}}#{{1,6}}(?:[ \t]|\r?\Z)")
+_NO_PARAGRAPH = rf"[ \t\r]*\Z|{_THEMATIC_BREAK}| {{0,3}}#{{1,6}}(?:[ \t]|\r?\Z)"
+_NO_PARAGRAPH_RE = re.compile(_NO_PARAGRAPH)
+
+# In a reply, a block quote line whose content leaves no paragraph open -- a
+# blank quoted line, a thematic break, or a heading; a quoted fence or raw HTML
+# block is `markdown_quoted_fences`' -- so the next line that is not quoted ends
+# the quote instead of continuing it lazily, and may open a list item with any
+# number.
+_QUOTE_MARKERS = r"(?: {0,3}> ?)++"
+_QUOTE_WITHOUT_PARAGRAPH_RE = re.compile(rf"{_QUOTE_MARKERS}(?:{_NO_PARAGRAPH})")
+
+# What leaves no paragraph open in a reply, by whether the line is quoted.
+_PARAGRAPH_ENDS = (_NO_PARAGRAPH_RE, _QUOTE_WITHOUT_PARAGRAPH_RE)
 
 # What a line opens, at its own indentation, that interrupts a paragraph
 # instead of continuing it lazily: a list item, a thematic break, a fence, a
@@ -86,10 +123,15 @@ _INTERRUPTING_MARKER_RE = re.compile(r" {0,3}(?:[-+*]|0{0,8}1[.)])(?P<gap> +)(?=
 # Four spaces past the content column: indented code, unless a paragraph goes on.
 _CODE_INDENT = " " * 4
 
+# A line holding text past that indentation: a blank one opens no indented code.
+_INDENTED_TEXT_RE = re.compile(rf"{_CODE_INDENT}[ \t\r]*+[^ \t\r]")
+
 # As far past the content column of the innermost item it keeps open as a line
 # may still open a block: a column more, and it is indented code, which
 # interrupts no paragraph.
 _BLOCK_INDENT = 3
+
+_FenceLine = tuple[re.Match[str], int | None]
 
 
 @dataclass(frozen=True)
@@ -130,6 +172,15 @@ def markdown_code_blocks(lines: Sequence[str]) -> Iterator[CodeBlock]:
             yield ended
     if reading.block is not None:
         yield reading.block.ended(len(lines))
+
+
+def fence_columns(text: str) -> Iterator[_FenceLine]:
+    """Each original line and the content column of any Markdown fence it leaves open."""
+    reading = _Reading(reply=True)
+    for number, line in enumerate(_fences._LINE_RE.finditer(text)):
+        reading.after(number, line.group().expandtabs(_TAB_STOP))
+        block = reading.block
+        yield line, block.column if isinstance(block, _Fence) else None
 
 
 @dataclass(frozen=True)
@@ -198,10 +249,17 @@ class _Code:
 class _Reading:
     """Findings read line by line: the code block open, and the content column of each list item holding the line."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, reply: bool = False) -> None:
         self.block: _Fence | _Code | None = None
         self._columns: list[int] = []
         self._paragraph = False
+        # Whether the open paragraph sits in a block quote, read in a reply only.
+        self._quoted = False
+        self._html = markdown_html_blocks.HTMLBlocks() if reply else None
+        self._quoted_fences = markdown_quoted_fences.QuotedFences()
+        self._paragraphs = markdown_paragraphs.Paragraphs()
+        # Whether the innermost list item has held nothing past its marker yet: a reply's ends at a blank line.
+        self._empty = False
 
     def after(self, number: int, line: str) -> CodeBlock | None:
         """The code block line `number`, reading as `line`, closes or ends, if any, once it is read."""
@@ -219,11 +277,25 @@ class _Reading:
     def _outside(self, number: int, line: str) -> None:
         """Read `line`, outside any code: the list items it ends and opens, and the code block it opens."""
         self.block = None
-        if self._continues(line):
+        if (self._html and self._html.continues(line)) or self._continues(line):
+            self._paragraphs.follow(line)
             return
         column = self._column_of(line)
-        self.block = self._opened(number, line, column)
-        self._paragraph = self.block is None and not _NO_PARAGRAPH_RE.match(line, column)
+        if self._html is None:
+            self.block = self._opened(number, line, column)
+            self._paragraph = self.block is None and not _NO_PARAGRAPH_RE.match(line, column)
+            return
+        quoted = _QUOTE_RE.match(line, column) is not None
+        headed = self._paragraph and quoted == self._quoted
+        literal = (
+            self._quoted_fences.holds(line, column, paragraph=headed)
+            or self._html.opens(line, column, paragraph=headed)
+        )
+        self.block = None if literal else self._opened(number, line, column)
+        text = not (literal or self.block or _PARAGRAPH_ENDS[quoted].match(line, column))
+        self._paragraph = self._paragraphs.paragraph(line, column, text=text, headed=headed)
+        # A line that is not quoted and opens nothing continues a quoted paragraph lazily.
+        self._quoted = self._paragraph and (quoted or self._quoted)
 
     def _opened(self, number: int, line: str, column: int) -> _Fence | _Code | None:
         """The fence or indented code `line`, read from `column`, opens, if any.
@@ -235,7 +307,11 @@ class _Reading:
         margin = _FENCE_INDENT_RE.match(line, column).end()
         if opening is not None and opening.start("run") == margin:
             return _Fence(number, opening.group("run"), column)
-        indented = line.startswith(_CODE_INDENT, column) and bool(line.strip(_BLANKS))
+        if self._html is None:
+            # Findings take a line that far in for code wherever it is not blank, as they always have.
+            indented = line.startswith(_CODE_INDENT, column) and bool(line.strip(_BLANKS))
+        else:
+            indented = _INDENTED_TEXT_RE.match(line, column) is not None
         if self._paragraph or not indented:
             return None
         return _Code(number, number + 1, column)
@@ -254,31 +330,56 @@ class _Reading:
         if not unindented.strip(_BLANKS):
             return False
         kept = max((column for column in self._columns if column <= indent), default=0)
-        return indent - kept > _BLOCK_INDENT or _INTERRUPTION_RE.match(unindented) is None
+        return indent - kept > _BLOCK_INDENT or (
+            _INTERRUPTION_RE.match(unindented) is None
+            and (self._html is None or markdown_html_blocks.end_condition(unindented, 0, paragraph=True) is None)
+        )
 
     def _column_of(self, line: str) -> int:
         """The content column of the innermost list item holding `line`, once the items it ends and opens are read.
 
         Where the line keeps the innermost item open and a paragraph runs in
-        it, its first marker has to be one that may interrupt the paragraph.
+        it, its first marker has to be one that may interrupt the paragraph --
+        unless that paragraph is quoted: a line opening on a marker has left
+        the quote, and its paragraph with it.
         """
         ended = self._end_items(line)
         column = self._columns[-1] if self._columns else 0
-        marker = _list_marker(line, column, interrupting=self._paragraph and not ended)
+        marker = _list_marker(
+            line, column, interrupting=self._paragraph and not (ended or self._quoted),
+        )
+        if ended or marker is not None:
+            # Findings keep the paragraph above for indented code to continue, as they always have.
+            self._paragraph = self._paragraph and self._html is None
+            self._quoted = False
+            self._paragraphs.close()
         while marker is not None:
             gap = len(marker.group("gap"))
-            width = gap if 0 < gap <= _WIDEST_GAP else 1
+            self._empty = not line[marker.end():].strip(_BLANKS)
+            # Findings start an item's content past its marker's spaces, as they always have.
+            self._empty = self._empty and self._html is not None
+            width = gap if 0 < gap <= _WIDEST_GAP and not self._empty else 1
             column = marker.start("gap") + width
             self._columns.append(column)
             marker = _list_marker(line, column)
         return column
 
     def _end_items(self, line: str) -> bool:
-        """Forget each list item a non-blank `line` is set in less than the content column of, if any, saying so."""
+        """Forget each list item a non-blank `line` is set in less than the content column of, if any, saying so.
+
+        A blank line set in less than its content column, in a reply, forgets
+        an innermost item that has held nothing past its marker, as Markdown
+        ends one.
+        """
         unindented = line.lstrip(" ")
-        if not unindented.strip(_BLANKS):
-            return False
         indent = len(line) - len(unindented)
+        if not unindented.strip(_BLANKS):
+            closing = self._empty and indent < self._columns[-1]
+            if closing and self._html is not None:
+                self._columns.pop()
+                self._empty = False
+            return False
+        self._empty = False
         ended = bool(self._columns) and self._columns[-1] > indent
         while self._columns and self._columns[-1] > indent:
             self._columns.pop()

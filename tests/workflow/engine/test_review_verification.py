@@ -26,6 +26,7 @@ from orchestrator.workflow.engine.review_verification_models import (
     _VerificationRefusal,
     _VerificationSubject,
 )
+from tests.support import codex_returns
 from tests.workflow.agent_failure_values import PROVIDER_OVERLOAD_MESSAGE
 from tests.workflow.verdict_values import VERDICT_APPROVED, VERDICT_CHANGES_REQUESTED
 
@@ -340,6 +341,11 @@ class ReviewerRunTest(unittest.TestCase):
         outcome = review_verification._verification_outcome_of_run(_COMPLETED_RUN, _SUBJECT)
         self.assertEqual(outcome, _FRESH)
         self.assertEqual(outcome.source.provenance, "reviewer_reported")
+
+    def test_codex_run_ends_lines_at_carriage_returns(self) -> None:
+        # Codex hands every reader but the developer reply framing its reply with universal newlines.
+        run = codex_returns.completed(_REVIEW.replace("\n", "\r"), session_id=_SESSION)
+        self.assertEqual(review_verification._verification_outcome_of_run(run, _SUBJECT), _FRESH)
 
     def test_run_without_session_is_sourced_to_none(self) -> None:
         run = dataclasses.replace(_COMPLETED_RUN, session_id=None, last_message=_REUSED_LINE)

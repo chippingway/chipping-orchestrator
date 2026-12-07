@@ -8,6 +8,10 @@ to drop the pinned id and spawn fresh in the same worktree. That retry happens
 here rather than a tick later so a Claude session GC'd between polls does not
 park the issue for two ticks before recovering.
 
+On each tracked return, `task_snapshots.receive` frames the public reply and sends
+any supplied attachment from an eligible invocation to the recorder. This happens
+before quota retirement and the live pause check on that attempt.
+
 The order the attempts and the writes are in is the contract. The command the
 plan locked is pinned before the first attempt, as the first spawn pins its
 own, so no conversation a resume opens is pinned under no command. The pause
@@ -72,6 +76,7 @@ from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     run_circuit as _run_circuit,
     run_requests as _run_requests,
+    task_snapshots as _task_snapshots,
     usage as _usage,
 )
 from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
@@ -341,11 +346,15 @@ class _DevRunCoordinator:
                 "retry_count", self._state().get(_state._RETRY_COUNT),
             ),
         )
+        road = self._options.get("completion")
+        agent_result = _task_snapshots.receive(
+            agent_result, self._options["stage"], road.handoff if road else None, prompt.requirements_revision,
+            self._state(),
+        )
         paused = self._held_on_quota(agent_result, resume_session_id) or agent_result.unaccounted or (
             self._options.get("pause_guard", True)
             and _guards._paused_during_agent_run(self._gh, self._issue(), observe=self._options.get("observe_issue"))
         )
-        road = self._options.get("completion")
         if road is None:
             return agent_result, bool(paused)
         attempt = _roads.Attempt(
