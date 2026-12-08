@@ -19,9 +19,7 @@ anchor the request was handed over with, put back where something cleared it,
 and only where nothing moved behind the park's notice, the comment read behind
 the branch so a verdict another road put in place there is kept, and its run
 ledger still says the launch may have started -- and
-`/orchestrator continue` replays that feedback to one fresh developer: a post
-made before findings were formatted, its declaration raw, is replayed with its
-findings concise and left on the pull request as it was posted.
+`/orchestrator continue` replays that feedback to one fresh developer.
 
 The park (`review_launch_park.parks`), the write-back of a cleared anchor
 ahead of an owed launch, and the drop of a request that moved on are each a
@@ -46,7 +44,6 @@ from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING, MEASURED_CANDIDATE_SHA
 from tests.workflow.stages.validating import (
     disposed_verdict_test_support as _disposed,
-    raw_feedback_test_support as _raw,
     resumed_verdict_test_support as _resumed,
     review_handoff_test_support as _handoff,
     review_park_test_support as _parked,
@@ -146,29 +143,6 @@ _UNACCOUNTED = (
     ("under its identity, in a phase no reader takes", _resumed.UNREAD_PHASE, None),
     ("its run count unread and the other meter behind", _resumed.UNREAD_COUNT, None),
     ("reserved under a fingerprint no reader takes", _resumed.RESERVED_UNREAD, None),
-)
-
-# Each request a tick persisted and posted before findings were formatted --
-# or before failing checks were led, in that tick's concise layout -- what it
-# posted, and the findings a continue of its launch's park quotes of that
-# post: a passing run's, the reviewer's words alone, or a failed run's, the
-# failed check kept as their diagnostic, led by the test that failed.
-_POSTED_RAW = (
-    (
-        "a passing run",
-        _raw.leaves_raw,
-        _world.PASSED_REQUEST,
-        _raw.as_persisted(_world.PASSED_REQUEST),
-        _world.REQUESTED,
-    ),
-    ("a failed run", _raw.leaves_raw, _world.FAILED_REQUEST, _raw.RAW_FAILURE, _world.CONCISE_FAILURE),
-    (
-        "a failed run before leads",
-        _raw.leaves_previous,
-        _world.FAILED_REQUEST,
-        _world.PREVIOUS_CONCISE_FAILURE,
-        _world.CONCISE_FAILURE,
-    ),
 )
 
 # Where another write points a handed request's pinned anchor: at another
@@ -778,56 +752,6 @@ class GuardedRecoveryTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                     ),
                 )
 
-
-class RawReplayTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
-    """A launch handed over behind a post made before findings were formatted parks; a continue replays it concise."""
-
-    def test_a_continue_replays_a_raw_post_concise(self) -> None:
-        # A request persisted and posted with its declaration raw, or in the
-        # concise layout before leads, its developer's launch started: the
-        # launch parks, and `/orchestrator continue` hands one fresh developer
-        # the anchored post's findings formatted -- the declaration set aside,
-        # a failed check kept as its diagnostic, led by the test that failed --
-        # while the post stays on the pull request as posted.
-        for name, *posted in _POSTED_RAW:
-            with self.subTest(name):
-                self.setUp()
-                self._replays(*posted)
-
-    def _replays(self, leaves, reply: str, posted: str, concise: str) -> None:
-        """Park the launch of the request `reply` asks for, left as `leaves` did, posting `posted`, then continue it.
-
-        The launch parks, the continue runs one developer on a replay quoting
-        `concise` and carrying no declaration, the post stays as posted, and
-        the issue is back on validating.
-        """
-        parked = self._parks_raw(reply, leaves)
-        self.asks_to_continue()
-
-        replayed = self.fixes(**_disposed.fixing())
-
-        quoted = _raw.quotes(replayed.call_args.args[1], concise)
-        self.assertEqual(
-            (
-                parked,
-                replayed.call_count,
-                _raw.posted(self),
-                quoted,
-                self.github.label_history[-1],
-            ),
-            ((0, _PARKED), 1, (posted,), (True, False), VALIDATING),
-        )
-
-    def _parks_raw(self, reply: str, leaves) -> tuple:
-        """Hand over the request `reply` asks for as `leaves` did, start its launch, and park it.
-
-        What the fixing tick that parks it left: the developers it ran, and
-        the park as `parked` reads it.
-        """
-        leaves(self, _resumed.ResumedVerdictWorld.hands_over_unstarted, reply)
-        _resumed.starts(self, how=_resumed.STARTED)
-        ran = self.fixes(**{**_disposed.fixing(), **_IN_SYNC})
-        return ran.call_count, self.parked()
 
 if __name__ == "__main__":
     unittest.main()

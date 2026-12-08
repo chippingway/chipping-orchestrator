@@ -5577,12 +5577,8 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      spending no round: one not yet handed through a run rebuilt of its round over the subject resolved again, in a
      checkout restored only behind that reading, one handed whose relabel never landed by that relabel and the launch of
      its one owed developer, its checkout restored only behind the relabel. A change request is finished from its
-     record as persisted -- round, subject, evidence claim and its receipt, and anchor -- and only the words it posts
-     and resumes its developer on are formatted (`engine/review_findings.py`): one persisted before findings were
-     formatted, its verification declaration still raw, posts the concise findings where its feedback was never
-     posted and hands them to its developer, each check not shown passing kept as its diagnostic, led by what failed --
-     as is each check of one persisted in the concise layout before leads -- with the record's own
-     feedback left as persisted and no post made again. A subject that moved and a handed verdict
+     record as persisted -- round, subject, evidence claim and its receipt, and anchor.
+     A subject that moved and a handed verdict
      whose developer may have run, its subject resolved again, drop the verdict, restoring no checkout, so one that will
      not restore holds nothing up, in a guarded commit over the comment read afresh -- only while it still carries that
      verdict, nothing of the tick's own beside it, and the latter, its subject still standing, only while that reading's
@@ -6095,12 +6091,8 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        subject's pull request -- or, on a later tick, the post an earlier one made for this very request is found there
        -- in the words it posts, the line naming the review held to the request's round alone whichever reviewer and
        round cap it names, and the hidden receipt below them naming the request's round, subject, and evidence claim, so
-       another request's receipted post in the same findings is never taken, or in the words a tick before receipts
-       posted it in, raw or
-       concise, or a tick before failing checks were led by what failed posted a raw request's findings in, receipted
-       or not -- one with no receipt
-       only where that post stands behind the report and evidence the request was reviewed over and no landed
-       handoff's ledger entry accounts for it -- this orchestrator's own and no copy another author wrote, read off the
+       another request's receipted post in the same findings is never taken -- this orchestrator's own and no copy
+       another author wrote, read off the
        whole thread so findings quoting the pinned state's marker are found too, and taken instead
        (`validating/feedback_posts.py`) -- and a post that failed, left no positive whole id, or had no such pull
        request to go on holds the verdict unhanded with nothing written; the subject -- with the pull request the issue
@@ -6706,10 +6698,7 @@ of those recoverable without telling a human twice
      whose record of that launch no reader takes included -- is never made again, save as the fresh developer a
      confirmed stale or overflowed session's drop owes (`agent_run_owed_replacement`,
      `HandedLaunch.may_have_run`), charged and started as a launch of its own. The owed launch resumes its developer
-     on the record's feedback as `engine/review_findings.py` shows it, so a request handed before findings were
-     formatted is answered on the concise findings, and one handed before leads on its checks led, while the post it
-     was handed over with stays as it was posted --
-     the `/orchestrator continue` replaying it quotes its findings formatted too (`validating/feedback_posts.py`). One
+     on the record's feedback as persisted (`validating/feedback_posts.py`). One
      that may have started is held to the subject resolved again, the evidence its request claims, and the branch: a
      commit the pull request has not got -- one its developer may have left, which no report describes, found by the
      one branch reading that drop takes -- retires the verdict only in the `report_undeliverable` park recording the
@@ -6778,10 +6767,7 @@ of those recoverable without telling a human twice
      `pending_fix_*` bookmarks, or the validating route's `pending_fix_reviewer_comment_id` anchor): drop the poisoned
      dev session (`_drop_poisoned_dev_session` — so the retry re-grounds a fresh session on the committed branch), clear
      the park, and **replay the preserved feedback batch** (`_reconstruct_pending_fix_batch`) — the validating route's
-     anchor quoted as `validating/feedback_posts.ShownPost` shows it, its findings formatted and everything else, its
-     id included, the posted comment's, so a post made before findings were formatted reaches the fresh developer
-     concise, and one made before leads led, while it stays on the pull request as posted, and the batch settles
-     exactly as over it — carrying the fresh
+     anchor quoted as posted — carrying the fresh
      feedback that says something (`_carried_fresh_feedback`) — any guidance posted with or beside the command,
      verbatim — but NEVER the bare command itself: a replay renders what it is handed as PR feedback to implement, so
      the command line would read as work to do. The rebuilt issue-thread half is cut from the SCAN's own read of that

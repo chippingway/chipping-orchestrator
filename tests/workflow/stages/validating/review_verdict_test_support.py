@@ -106,12 +106,6 @@ CONCISE_FAILURE = (
     f"`{SUITE}` exited with status 1:\n\n```\n{FAILURE_OUTPUT}\n```"
 )
 
-# The findings a tick before each failing check was led by what failed showed
-# of that change request -- the check's sentence over its output alone --
-# spelled out as such a tick posted them, so a post it made stays found
-# whatever the formatting shows now.
-PREVIOUS_CONCISE_FAILURE = f"{REQUESTED}\n\n`{SUITE}` exited with status 1:\n\n```\n{FAILURE_OUTPUT}\n```"
-
 # A stdin command a reviewer ran two probes of its own through, each probe's
 # scenario name and the error its run printed, and the change request entering
 # each failure in the findings by that name, error, and snippet above the
@@ -148,8 +142,7 @@ CONCISE_PROBES = "\n\n".join((
 
 # The same probes printing their errors in the shape pytest refuses a run in,
 # `ERROR:` and a message, as their entries give them: each run is still led by
-# its own scenario, never as a run pytest refused -- and so is each where a
-# tick before leads showed the request, each run's sentence over its output.
+# its own scenario, never as a run pytest refused.
 REFUSAL_RUNS = tuple(
     (scenario, error.replace("AssertionError:", "ERROR:")) for scenario, error in PROBE_RUNS
 )
@@ -157,12 +150,6 @@ REFUSAL_RUNS = tuple(
 REFUSAL_PROBED_REQUEST, CONCISE_REFUSAL_PROBES = (
     shown.replace("AssertionError: a ", "ERROR: a ") for shown in (PROBED_REQUEST, CONCISE_PROBES)
 )
-
-PREVIOUS_REFUSAL_PROBES = "\n\n".join((
-    REQUESTED,
-    PROBE_ENTRIES.replace("AssertionError: a ", "ERROR: a "),
-    *(f"`{PROBE}` exited with status 1:\n\n```\n{error}\n```" for _scenario, error in REFUSAL_RUNS),
-))
 
 # What findings that are a declaration and nothing else read as.
 NO_FINDINGS = _findings._NO_FINDINGS

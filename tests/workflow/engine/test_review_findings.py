@@ -15,8 +15,7 @@ stdin command each lead with their own scenario -- and otherwise a line saying
 nothing names it, beside any error or reproduction the check leaves missing.
 An entry leaving out its name, error, or reproduction says so where it
 stands -- its labels read across the findings whole, the declaration's place
-aside, up to the next finding -- and a check the concise layout before leads
-showed is led as if read off the declaration it came from.
+aside, up to the next finding.
 A declaration out of shape, or about something else, goes all the same,
 without taking the findings written below a block cut short or below a fence
 Markdown ends, and what is shown declares nothing the verification reader
@@ -1268,13 +1267,8 @@ class FailureNamesTest(unittest.TestCase):
                 step = f"{_PROBE}\nEXIT: 1\n{output}".rstrip("\n")
                 _assert_shown(self, f"{written}{_RUN_LINE}\n{step}\n{_END_LINE}", shown)
 
-    def test_previous_layout_is_led(self) -> None:
-        # Feedback a tick before leads formatted holds no declaration, so each
-        # check is read off the paragraph its sentence opens -- over its fenced
-        # output, or alone -- and led as a live round's is. A sentence that
-        # opens no paragraph, goes on with one, or a code block holds is the
-        # reviewer's own text.
-        previous = f"{_FINDINGS}\n\n`uv run pytest tests` exited with status 1:\n\n```\n{_SUMMARY}\n```"
+    def test_a_check_sentence_in_prose_stays(self) -> None:
+        # A check's sentence opening no paragraph, going on with one, or in a code block is the reviewer's own text.
         bare = "`make lint` exited with status 2."
         kept = (
             f"{_FINDINGS}\n{bare}",
@@ -1282,8 +1276,6 @@ class FailureNamesTest(unittest.TestCase):
             f"```text\n{bare}\n```",
             f"{_FINDINGS}\n\n`uv run pytest tests` exited with status 1:\n\n```text\n{_SUMMARY}\n```",
         )
-        _assert_shown(self, previous, previous.replace("\n\n`uv", f"\n\n{_SUMMARY_LEAD}`uv", 1))
-        _assert_shown(self, bare, f"{_UNNAMED}{_NO_OUTPUT}{bare}")
         for written in kept:
             with self.subTest(written=written):
                 _assert_shown(self, written, written)
@@ -1441,16 +1433,9 @@ def _assert_malformed_shown(case: unittest.TestCase, *cases: tuple[str, str]) ->
 
 
 def _assert_shown(case: unittest.TestCase, findings: str, shown: str) -> None:
-    """`findings` are shown as `shown`, which formats to itself and declares nothing.
-
-    The layout before leads showed `findings` as is shown as `shown` too, so
-    feedback a tick of that layout persisted or posted is shown as a live
-    round's is.
-    """
-    previous = review_findings._unled_findings(findings)
+    """`findings` are shown as `shown`, which formats to itself and declares nothing."""
     case.assertEqual(review_findings._concise_findings(findings), shown)
     case.assertEqual(review_findings._concise_findings(shown), shown)
-    case.assertEqual(review_findings._concise_findings(previous), shown)
     case.assertIsNone(_PROTOCOL_LINE_RE.search(shown))
     case.assertIs(
         review_verification._parse_verification_outcome(shown, _SUBJECT),

@@ -6,14 +6,7 @@ A post closes on a receipt naming the request it was posted for -- its round,
 subject, and evidence claim -- so the same findings returned again over
 another subject, the round reset, never take the earlier request's post,
 which stands above the report and the evidence the later request was
-reviewed over. A tick before receipts posted a request with none -- in its
-findings concise, or, one persisted before findings were formatted, raw: such
-a post, whose response was lost, is found in those words all the same and
-anchored rather than posted twice, but only where it stands in the thread
-behind everything the request was reviewed over, and is no post another
-request's landed handoff already accounts for. A request persisted raw is
-found too, receipted or not, in the concise layout a tick before each failing
-check was led by what failed posted it in, spelled out as that tick wrote it.
+reviewed over.
 
 Of the line a post opens on, only the round is held to the request's: the
 reviewer it names and the round cap it counts to are configuration, so a post
@@ -33,9 +26,8 @@ from itertools import product
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.workflow.engine import comments as _comments, verification_settlement_state as _settlement_state
-from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts, review_verdicts as _verdicts
-from tests.workflow.fixtures import LABEL_FIXING
+from orchestrator.workflow.engine import verification_settlement_state as _settlement_state
+from tests.workflow.fixtures import LABEL_FIXING, _agent
 from tests.workflow.stages.validating import (
     disposed_verdict_test_support as _disposed,
     raw_feedback_test_support as _raw,
@@ -59,32 +51,6 @@ def _loses_the_post(case, reply: str) -> None:
         case.returns(reply, **_disposed.fixing())
 
 
-def _posts_findings(case, findings: str, *, receipted: bool = False) -> None:
-    """A feedback post of `findings` in the review's first round, as a tick before posts carried a receipt made it.
-
-    Where `receipted`, it carries the receipt naming the request waiting, as a
-    tick since receipts made it before its response was lost.
-    """
-    words = _feedback_posts.posted(0, findings)
-    if receipted:
-        held = _verdicts.read_returned_verdict(case.github.read_pinned_state(case.issue))
-        words = _feedback_posts.receipted(words, held)
-    case.github.pr_comment(_world.PR, _comments._with_orch_marker(words))
-
-
-def _anchors_it(case) -> None:
-    """The comment ledger of `case`'s issue accounting for every feedback post, as another request's handoff left it."""
-    posted = [said.id for said in case.feedback_posts()]
-    _roads.Writes({"orchestrator_comment_ids": posted})(case)
-
-
-def _returns_again_raw(case) -> None:
-    """`_returns_again`, the request it leaves waiting rewritten as a tick before formatting persisted it: raw."""
-    _returns_again(case)
-    waiting = case.github.read_pinned_state(case.issue).get(_world.RETURNED_VERDICT)
-    _roads.Writes({_world.RETURNED_VERDICT: {**waiting, "feedback": _raw.RAW_FAILURE}})(case)
-
-
 def _returns_again(case) -> int:
     """The same findings returned over another subject, the round reset, their post refused; the evidence's comment.
 
@@ -103,71 +69,15 @@ def _returns_again(case) -> int:
     return _settlement_state.read_current_evidence(case.github.read_pinned_state(case.issue)).comment_id
 
 
-# The pinned comment remembered right behind the relabel to `workflow:fixing`.
-_REMEMBERS_BEHIND_THE_RELABEL = partial(
-    _world.AnotherRoadBehind,
-    request=SET_LABEL,
-    when=partial(operator.eq, LABEL_FIXING),
-    road=_support.HandoffWorld.remembers,
-)
-
-# A request a tick persisted -- with its findings raw, or concise -- and how a
+# A request a tick persisted, and how a
 # tick before this one left its feedback post: taken, its response lost, and
-# receipted -- raw, or concise; or posted before posts carried a receipt --
-# raw, or concise as a recovery or the live round formatted it -- and left
-# unanchored, its own tick's post refused. A request persisted raw may have
-# been posted too, receipted or not, in the concise layout of a tick before
-# each failing check was led by what failed. Then how the post is left, beside
+# receipted. Then how the post is left, beside
 # the tick's own, and the findings that post quotes.
-_RAW_POST_REFUSED = partial(_raw.leaves_raw, leaves=_resumed.refuses_the_post)
-
 _UNANCHORED = (
-    (
-        "persisted raw, posted raw and receipted, its response lost",
-        partial(_raw.leaves_raw, leaves=_loses_the_post),
-        None,
-        _raw.RAW_FAILURE,
-    ),
     (
         "persisted concise, posted receipted, its response lost",
         partial(_loses_the_post, reply=_world.FAILED_REQUEST),
         None,
-        _world.CONCISE_FAILURE,
-    ),
-    (
-        "persisted and posted in the previous concise layout and receipted, its response lost",
-        partial(_raw.leaves_previous, leaves=_loses_the_post),
-        None,
-        _world.PREVIOUS_CONCISE_FAILURE,
-    ),
-    (
-        "persisted raw, posted in the previous concise layout and receipted, its response lost",
-        _RAW_POST_REFUSED,
-        partial(_posts_findings, findings=_world.PREVIOUS_CONCISE_FAILURE, receipted=True),
-        _world.PREVIOUS_CONCISE_FAILURE,
-    ),
-    (
-        "persisted raw, posted raw with no receipt",
-        _RAW_POST_REFUSED,
-        partial(_posts_findings, findings=_raw.RAW_FAILURE),
-        _raw.RAW_FAILURE,
-    ),
-    (
-        "persisted raw, posted concise with no receipt",
-        _RAW_POST_REFUSED,
-        partial(_posts_findings, findings=_world.CONCISE_FAILURE),
-        _world.CONCISE_FAILURE,
-    ),
-    (
-        "persisted raw, posted in the previous concise layout with no receipt",
-        _RAW_POST_REFUSED,
-        partial(_posts_findings, findings=_world.PREVIOUS_CONCISE_FAILURE),
-        _world.PREVIOUS_CONCISE_FAILURE,
-    ),
-    (
-        "persisted concise, posted with no receipt",
-        partial(_resumed.refuses_the_post, message=_world.FAILED_REQUEST),
-        partial(_posts_findings, findings=_world.CONCISE_FAILURE),
         _world.CONCISE_FAILURE,
     ),
 )
@@ -179,17 +89,6 @@ _RESTARTS = (
     ("as posted", contextlib.nullcontext),
     ("the round cap raised", partial(patch.object, config, "MAX_REVIEW_ROUNDS", config.MAX_REVIEW_ROUNDS + 1)),
     ("another reviewer named", partial(patch.object, config, "REVIEW_AGENT", "another-reviewer")),
-)
-
-# A post with no receipt in the request's words -- concise, or raw for a
-# request persisted raw -- that is another request's: one made before a later
-# report, fresh evidence, and the round reset; or one made over the very
-# subject the request stands on that another request's landed handoff
-# accounts for in the comment ledger.
-_ANOTHER_REQUESTS = (
-    ("concise, above a later report and fresh evidence", _world.REQUESTED, _returns_again),
-    ("raw, above a later report and fresh evidence", _raw.RAW_FAILURE, _returns_again_raw),
-    ("concise, accounted for by another request's handoff", _world.REQUESTED, _anchors_it),
 )
 
 
@@ -218,40 +117,14 @@ class AnotherRequestTest(_support.HandoffWorld, unittest.TestCase):
             (1, 2, posted[-1], True),
         )
 
-    def test_an_unreceipted_post_is_bound_too(self) -> None:
-        # A post with no receipt, in the very words the request posts, as a
-        # tick before receipts made it for another request: standing above a
-        # later report and fresh evidence the request was reviewed over, or
-        # accounted for in the comment ledger by that request's landed
-        # handoff. A later tick does not take it: it posts this request's own
-        # and hands the request over beside that post.
-        for name, findings, meanwhile in _ANOTHER_REQUESTS:
-            with self.subTest(name):
-                self.setUp()
-                self.seeds()
-                _posts_findings(self, findings)
-                meanwhile(self)
 
-                with _REMEMBERS_BEHIND_THE_RELABEL(self).patched():
-                    ran = self.hands_over()
-
-                posted = [said.id for said in self.feedback_posts()]
-                self.assertEqual(
-                    (ran.call_count, len(posted), self.remembered[_support.ANCHOR]),
-                    (1, 2, posted[-1]),
-                )
-
-
-class LegacyPostTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
+class LegacyPostTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
     """A request is found in the words a tick before this one posted it in, and never posted twice."""
 
     def test_a_legacy_post_is_found(self) -> None:
-        # The request was persisted with its findings raw or concise, and its
+        # The request was persisted with its findings concise, and its
         # feedback post is on the pull request with no id anchored: receipted,
-        # its response lost, or raw or concise with no receipt at all, behind
-        # the report and the evidence it was reviewed over -- a raw request's
-        # post in the concise layout of a tick before failures were led by
-        # name either way -- and a restart
+        # its response lost -- and a restart
         # may since have configured another reviewer or round cap than the
         # line the post opens on names. The tick finishing it posts nothing
         # again: it hands the request over beside that post, and resumes the
@@ -260,6 +133,21 @@ class LegacyPostTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
             with self.subTest(name, restart=restart):
                 self.setUp()
                 self._finds_it(reconfigures, left)
+
+    def test_the_feedback_goes_out_as_persisted(self) -> None:
+        # Findings a reply indents persist unindented, words a second formatting would change: they go out so.
+        persisted = "Failure: example log line\n\n1. Preserve the format of that log line."
+        _loses_the_post(self, _world.DECLARED_ALONE.replace("\n\nVERDICT:", f"\n\n    {persisted}\n\nVERDICT:"))
+        self.assertEqual(self.pinned()[_world.RETURNED_VERDICT]["feedback"], persisted)
+        post = self.feedback_posts()[-1]
+        times_out = _disposed.fixing()
+        times_out[_world.RUN_AGENT] = [_agent(session_id=_world.DEV_SESSION, timed_out=True)]
+
+        handed = self.finishes(**times_out)[_world.RUN_AGENT].call_args.args[1]
+        self.asks_to_continue()
+        replayed = self.fixes(**_disposed.fixing()).call_args.args[1]
+        self.assertEqual(_raw.handed(self, handed, persisted), ((persisted,), True))
+        self.assertEqual(_raw.quotes(replayed, post), (True, False))
 
     def _finds_it(self, reconfigures, left) -> None:
         """Leave the post `left` describes, and finish its request under what `reconfigures` sets; it is found."""

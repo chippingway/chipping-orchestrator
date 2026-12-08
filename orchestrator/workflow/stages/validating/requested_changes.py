@@ -37,8 +37,7 @@ the record and are closed by the write that settles the report.
 
 The reviewer-feedback comment's id is recorded because a session-failure park
 on this route has to be retryable by `/orchestrator continue`, and the fixing
-handler replays that exact comment to reconstruct the batch, quoting its
-findings formatted (`feedback_posts`) whatever words it was posted in. It is
+handler replays that exact comment to reconstruct the batch, quoting it as posted (`feedback_posts`). It is
 the one durable copy of the feedback once the persisted verdict is handed on,
 so the handoff (`review_handoffs`) goes on only behind a post whose id it read
 -- or, on a later tick, that it found by the words and the receipt it posts
@@ -211,8 +210,7 @@ def _post_reviewer_feedback(
     """Post the reviewer's feedback on the PR for the persisted request `held`; the id it landed as, or None.
 
     The post is in the words `feedback_posts.posted` writes, below them the
-    receipt naming `held` (`feedback_posts.receipted`), which that owner also
-    reads back where a replay shows the post (`feedback_posts.ShownPost`).
+    receipt naming `held` (`feedback_posts.receipted`).
     The id is the replay anchor a `/orchestrator continue` on a later park of
     this route hands a fresh developer, and it is its caller's to stage: this
     route stages it at once, while a persisted verdict's handoff goes on only
@@ -226,8 +224,7 @@ def _post_reviewer_feedback(
     have posted for -- its response lost, or its handoff refused behind it --
     so the pull request is read for that post first (`feedback_posts.finds`)
     and one found is taken, its ledger entry staged, with nothing posted: one
-    receipted for `held` itself, or one a tick before receipts posted that
-    stands where `held`'s own would (`feedback_posts.finds`). A thread that
+    receipted for `held` itself. A thread that
     will not read posts nothing either, and answers None.
     """
     if context.pr_number is None:
@@ -235,9 +232,7 @@ def _post_reviewer_feedback(
     words = _feedback_posts.posted(context.round_n, context.feedback)
     pr_number = int(context.pr_number)
     try:
-        found = _feedback_posts.finds(
-            context.gh, pr_number, words, held, context.state,
-        ) if finds else None
+        found = _feedback_posts.finds(context.gh, pr_number, held) if finds else None
     except Exception:
         log.exception(
             "issue=#%s could not read PR #%s for the review an earlier tick may have posted",
