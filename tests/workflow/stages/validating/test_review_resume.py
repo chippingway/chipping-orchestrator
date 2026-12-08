@@ -14,10 +14,7 @@ the launch's very identity charged behind the handoff's checks launches
 nobody. A subject that moved drops the verdict -- only while the comment still
 carries it, so a verdict another road put in its place stands -- for a fresh
 reviewer on the next tick, and a subject, issue, or thread nobody could read
-holds it, a handed one whose developer may have run included. A request
-persisted before findings were formatted, its declaration raw, is posted where
-it never was and its developer resumed on the concise findings, a post already
-made left as it was posted. A reply that
+holds it, a handed one whose developer may have run included. A reply that
 bought a fresh round where a verdict waits, or the report hold stops that
 round, settles the tick in one write over the comment read afresh -- keeping
 the cleared park and what another road wrote meanwhile, a park of its own
@@ -154,43 +151,8 @@ _HANDED_REQUEST = "changes_requested"
 
 # What a recovered request's feedback posts quote, oldest first, beside the
 # findings its developer is resumed on: the reviewer's words, persisted as
-# they are posted; a failed run's findings persisted raw and posted only by
-# the recovery, concise, the failed check kept as their diagnostic; or that
-# raw feedback posted ahead of the recovery, left as it was, while the
-# developer is resumed on the concise findings all the same.
+# they are posted.
 _AS_PERSISTED = ((_world.REQUESTED,), _world.REQUESTED)
-
-_POSTED_CONCISE = ((_world.CONCISE_FAILURE,), _world.CONCISE_FAILURE)
-
-_POSTED_RAW = ((_raw.RAW_FAILURE,), _world.CONCISE_FAILURE)
-
-_PROBES_POSTED_CONCISE = ((_world.CONCISE_PROBES,), _world.CONCISE_PROBES)
-
-_REFUSAL_PROBES_POSTED = ((_world.CONCISE_REFUSAL_PROBES,), _world.CONCISE_REFUSAL_PROBES)
-
-# Where a tick that persisted a failed run's request raw stopped: on its
-# evidence's publication, its feedback post, or its relabel behind a raw post.
-_OWES_ITS_EVIDENCE_RAW = partial(_raw.leaves_raw, leaves=_raw.owes_its_evidence)
-
-_REFUSES_THE_POST_RAW = partial(_raw.leaves_raw, leaves=_resumed.refuses_the_post)
-
-_REFUSES_THE_PROBES_POST_RAW = partial(_REFUSES_THE_POST_RAW, reply=_world.PROBED_REQUEST)
-
-_REFUSES_THE_POST_PREVIOUS = partial(_raw.leaves_previous, leaves=_resumed.refuses_the_post)
-
-# The same, of probes printing errors of the shape pytest refuses a run in.
-_REFUSAL_PROBES_RAW, _REFUSAL_PROBES_PREVIOUS = (
-    partial(stops, reply=_world.REFUSAL_PROBED_REQUEST) for stops in (_REFUSES_THE_POST_RAW, _REFUSES_THE_POST_PREVIOUS)
-)
-
-_REFUSES_THE_RELABEL_RAW = partial(_raw.leaves_raw, leaves=_resumed.refuses_the_relabel)
-
-# The tick handing over a request beside a passing run, persisted raw and
-# posted so, whose developer's start is refused: its findings concise are the
-# reviewer's words alone, as an undeclared request's are.
-_HANDS_OVER_RAW = partial(
-    _raw.leaves_raw, leaves=_resumed.ResumedVerdictWorld.hands_over_unstarted, reply=_world.PASSED_REQUEST,
-)
 
 
 
@@ -249,26 +211,13 @@ class ValidatingResumeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         )
 
     def test_a_waiting_request_reaches_one_developer(self) -> None:
-        # Its feedback post refused, or its relabel after the handed write --
-        # or, a failed run's request persisted before findings were formatted,
-        # either of those or its evidence's publication: the handler posts the
-        # feedback only where none was anchored, concise where the record is
-        # raw, and launches and charges the one developer -- never a reviewer
-        # -- on the concise findings, with the reviewer's usage still folded
-        # once and a raw post already made left as it was posted. Two probes
-        # one stdin command ran go out each led by its own scenario, whatever
-        # shape their errors take, and a request persisted before leads goes
-        # out led.
+        # Its feedback post refused, or its relabel after the handed write:
+        # the handler posts the feedback only where none was anchored, and
+        # launches and charges the one developer -- never a reviewer -- on
+        # the persisted findings, with the reviewer's usage still folded once.
         for name, stops, handed in (
             ("its feedback post refused", _resumed.refuses_the_post, _AS_PERSISTED),
             ("its relabel refused", _resumed.refuses_the_relabel, _AS_PERSISTED),
-            ("raw, its evidence owed", _OWES_ITS_EVIDENCE_RAW, _POSTED_CONCISE),
-            ("raw, its feedback post refused", _REFUSES_THE_POST_RAW, _POSTED_CONCISE),
-            ("raw named probes, their feedback post refused", _REFUSES_THE_PROBES_POST_RAW, _PROBES_POSTED_CONCISE),
-            ("before leads, its feedback post refused", _REFUSES_THE_POST_PREVIOUS, _POSTED_CONCISE),
-            ("raw probes printing refusals, their post refused", _REFUSAL_PROBES_RAW, _REFUSAL_PROBES_POSTED),
-            ("probes printing refusals before leads, post refused", _REFUSAL_PROBES_PREVIOUS, _REFUSAL_PROBES_POSTED),
-            ("raw, its relabel refused", _REFUSES_THE_RELABEL_RAW, _POSTED_RAW),
         ):
             with self.subTest(name):
                 self.setUp()
@@ -413,14 +362,10 @@ class FixingResumeTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         # ahead of the launch rather than holding the request for good. The
         # issue is on `workflow:fixing` already, so no label is written ahead
         # of the launch: the one label written, and the one stage entered, is
-        # the hand-back to review. A request persisted before findings were
-        # formatted, handed over behind its raw post, posts nothing again and
-        # leaves that post as it was, its developer resumed on the reviewer's
-        # words alone, the declaration set aside.
+        # the hand-back to review.
         for name, hands_over, meanwhile in (
             ("its charge reserved", _resumed.ResumedVerdictWorld.hands_over_unstarted, None),
             ("its anchor cleared", _resumed.ResumedVerdictWorld.hands_over_unstarted, _resumed.clears_the_anchor),
-            ("its findings persisted raw", _HANDS_OVER_RAW, None),
         ):
             with self.subTest(name):
                 self.setUp()

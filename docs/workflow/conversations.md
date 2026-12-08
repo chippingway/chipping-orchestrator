@@ -866,25 +866,13 @@ splits it, after no program given inline (`-c`, `-e`), by module (`-m`), or as a
 says, of each entry its output backs that gives no snippet as a code block holding code below its `Reproduce:` line,
 that none was recorded for it, whatever the entry names as its command, one entry's snippet being no other's, and, where
 no entry backs it, that none was recorded. A lead by entries names every entry its output backs. No lead line opens on a
-declaration keyword, so formatting the shown feedback again changes nothing, and what a lead says is read from the text
+declaration keyword, and what a lead says is read from the text
 alone: the evidence, statuses, and provenance stay those the declaration recorded.
 
 Findings that are a declaration and nothing else read as a sentence saying the reviewer stated none, never as the raw
 message they sit in. The transaction keeps every command, exit status, and output exactly, and the formatting decides
 nothing: a missing, malformed, stale, failing, or incomplete declaration is disposed of exactly as it would be
 unformatted, and no approval rests on what the findings show.
-
-A request persisted before that formatting still carries its declaration raw. Its record stays exactly as written, since
-every comparison its recovery makes is against it, and so does any feedback post an earlier handoff made. Only the words
-that go out are formatted: the post a recovery makes where none was made, the fix prompt it resumes the developer on
-(`stages/validating/review_handoffs.py`), and the anchored post an accepted `/orchestrator continue` replays, whose
-findings are quoted formatted while the comment and its id stay as posted (`stages/validating/feedback_posts.py`). A
-post an earlier tick made of such a request before each failing check was led by what failed — its own concise layout,
-each check's sentence over its output, receipted or not — is found by those words too and anchored, never posted again,
-though the formatting shows each check led. A request persisted, or a post made, in that layout holds no declaration to
-read a check from again, so each check is read off the paragraph it stands as — its sentence opening the paragraph,
-closing it on a period, or on a colon over the fenced output — and the words that go out, and the replay, lead it as a
-live round's check is led, while the record and the post stay as they were.
 
 A change request stands without evidence: its failed run is published before its feedback, and it is handed to the one
 developer it owes behind that feedback posted and anchored (`stages/validating/review_handoffs.py`), keeping its

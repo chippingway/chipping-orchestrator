@@ -16,15 +16,7 @@ on the pull request its subject names.
 
 Either way the words posted and handed on are the reviewer's findings as a
 human is shown them (`review_findings`): the decision's, formatted as the
-request was persisted, or the record's, formatted again on a later tick
-(`HandedLaunch.of`). A request persisted before its findings were formatted
-still carries its verification declaration raw, so recovering it posts --
-where its feedback was never posted -- and resumes its developer on the
-concise findings, each check not shown passing kept as its diagnostic. The
-record's feedback stays exactly as persisted, and the record is what every
-comparison here is made against; a post an earlier handoff made stays as it
-was posted, and the `/orchestrator continue` replaying it quotes its findings
-formatted (`feedback_posts`).
+request was persisted, or the record's, as it reads (`HandedLaunch.of`).
 
 It starts with the feedback post, and the handoff's own write is prepared
 before it: the guarded commit (`engine/pinned_commit.py`) that writes the
@@ -38,11 +30,8 @@ no pull request to go on relabels and launches nothing, and the verdict is
 left waiting, never handed, for whatever finishes it to post again. A later
 tick's handoff, which holds no decision, first looks for the post an earlier
 one made on the pull request for this very request -- in the words it posts,
-or those an earlier formatting of its findings posted (`feedback_posts`),
-below them the receipt naming its round, subject, and evidence claim, or in
-the words a tick before receipts posted it in, only where such a post stands
-behind the report and evidence the request was reviewed over and no landed
-handoff accounts for it (`feedback_posts.finds`) -- one GitHub accepted whose
+below them the receipt naming its round, subject, and evidence claim
+(`feedback_posts.finds`) -- one GitHub accepted whose
 response was lost, or one a refused handoff left unanchored -- and takes it
 rather than posting twice.
 The whole subject is held to what stands once more behind that post, the
@@ -216,7 +205,6 @@ from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     report_record_values as _record_values,
-    review_findings as _findings,
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,
@@ -344,10 +332,6 @@ def hands_the_waiting_request_over(
     the post an earlier tick made in the same words is found and taken, its
     response lost or its handoff refused behind it -- and one already handed
     resumes where that handoff stopped, without posting again.
-    What is posted and handed on is the record's findings as shown
-    (`HandedLaunch.of`), so one persisted with its declaration raw reaches
-    the pull request and its developer concise, its recorded feedback left as
-    it reads.
     That checkout is restored only once the handoff has held the request to
     what stands (`_hands_it_off`): a request whose subject moved is dropped
     over GitHub's readings alone, so a checkout that will not restore never
@@ -568,16 +552,9 @@ class HandedLaunch:
         """The launch `handed` owes, on the pull request its subject names, handing on its findings as shown.
 
         The feedback posted and the words its developer is resumed on are the
-        record's feedback as a human is shown it (`review_findings`): a record
-        persisted before its findings were formatted still carries the raw
-        slice, verification declaration and all, one persisted in the
-        concise layout before leads goes out with each check led, and
-        formatting findings shown as now changes nothing. `handed` itself is kept exactly as
+        record's feedback as persisted (`feedback_posts`). `handed` itself is kept exactly as
         read -- the handoff, the launch hold, and every drop compare the
-        pinned record against it -- so its feedback is never rewritten on the
-        comment, and the claim, its receipt, and the anchor stay the ones that
-        record was persisted and handed with, never read again off the
-        formatted words.
+        pinned record against it.
 
         Every road that builds one goes on to post, record, relabel, drop,
         park, or launch over it, so the branch and the checkout it hands on
@@ -592,7 +569,7 @@ class HandedLaunch:
             wt=_worktree_paths._worktree_path(spec, issue.number),
             round_n=handed.round_n,
             pr_number=_review_subjects.ReviewSubject.identity_recorded_in(handed.subject)[0],
-            feedback=_findings._concise_findings(handed.feedback),
+            feedback=handed.feedback,
         ), handed)
 
     def stands(self) -> bool:

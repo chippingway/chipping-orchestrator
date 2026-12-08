@@ -32,20 +32,7 @@ said where the entry stands (`review_findings_entries`).
 The disposition of a verdict a live reviewer round returns
 (`stages/validating/review_disposition.py`) formats its feedback here once the
 declaration is read, and that is the feedback a change request is persisted
-with, posted as, and handed to its developer as. A later tick's handoff of a
-persisted request (`stages/validating/review_handoffs.py`) formats the
-record's feedback here again where it posts it and resumes the developer on
-it: a record persisted before that formatting still carries its declaration
-raw, and one persisted concise goes out as it was, save what the layout
-before leads left out. The post a `/orchestrator continue` replays has its
-findings formatted here too, as the replay quotes it
-(`stages/validating/feedback_posts.py`). That layout -- each check its
-sentence over its output, nothing leading it, kept here as `_unled_findings`
--- holds no declaration to read its checks from again, so each is read off
-the paragraph it stands as and led as a live round's check is
-(`review_findings_failures`); and a tick of that layout may have posted a
-record persisted raw in it, so a later tick still finds that post by its
-words.
+with, posted as, and handed to its developer as.
 
 Display is read apart from validation, and more loosely, since nothing here is
 accepted -- there is only text to show. A line opening on a marker or step
@@ -93,10 +80,7 @@ open on its own labels -- so it declares nothing a reader of declarations
 would take as evidence; what a run earned is read from its own message alone,
 and formatting makes nothing acceptable. Findings with nothing left -- none at
 all, or a declaration whose checks all passed or wrote nothing -- read as a
-sentence saying so, never as the raw message. Findings with no protocol line
-come back as written, leads and all, but for a check the layout before leads
-left unled and an entry leaving something out, which are led and said once;
-so formatting twice changes nothing.
+sentence saying so, never as the raw message.
 """
 from __future__ import annotations
 
@@ -263,22 +247,6 @@ def _concise_findings(findings: str) -> str:
         for chunk in chunks
     )
     return "\n\n".join(chunk for chunk in shown if chunk) or _NO_FINDINGS
-
-
-def _unled_findings(findings: str) -> str:
-    """`findings` as formatting showed them before each check was led by what failed.
-
-    Each check not shown passing is its sentence over its output alone. A tick
-    of that layout posted a request persisted raw in these words, so a later
-    tick finding that post reads them (`feedback_posts`), and they stay as
-    that tick wrote them.
-    """
-    shown = (
-        chunk if isinstance(chunk, str) else chunk.shown(None)
-        for chunk in _chunks(findings)
-    )
-    unled = "\n\n".join(chunk for chunk in shown if chunk)
-    return unled or _NO_FINDINGS
 
 
 def _chunks(findings: str) -> Iterator[str | _Check]:
@@ -481,16 +449,13 @@ class _Check:
             return
         yield self
 
-    def shown(self, entries: Sequence[_entries.FailureEntry] | None) -> str:
+    def shown(self, entries: Sequence[_entries.FailureEntry]) -> str:
         """The check as a developer needs it: the failures it records by name,
         then its command and how it ended, over the output it quoted. The
         findings' failure `entries` name those its output does not
-        (`review_findings_failures`); with None for them, nothing leads, as
-        the layout before leads showed it (`_unled_findings`)."""
+        (`review_findings_failures`)."""
         sentence = f"{self._subject()} {self._ending()}"
-        lead: tuple[str, ...] = ()
-        if entries is not None:
-            lead = _failures.lead(self.command, self.output, entries)
+        lead = _failures.lead(self.command, self.output, entries)
         said = "\n".join((*lead, sentence))
         if not self.output:
             return f"{said}."

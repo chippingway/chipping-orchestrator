@@ -226,9 +226,8 @@ any diagnostic the reviewer could not obtain. The entries stay in the findings, 
 names each command exactly as it ran. The feedback a request is posted, recovered, and replayed as leads each failed
 check with what failed — the test ID pytest's summary reports, the collection that failed, or the entry whose error the
 check's output shows, never matched by command — or says nothing names it, its command and exit status following as
-supporting details, and says where an entry leaves out its name, error, or reproduction. Feedback persisted or posted
-in the layout before leads is shown led too, its record and post kept as they were. The ready ping that tells a human
-the pull request is ready rests on that evidence as well: on either ordinary route to it, a docs stamp or a GitHub
+supporting details, and says where an entry leaves out its name, error, or reproduction. The ready ping that tells a
+human the pull request is ready rests on that evidence as well: on either ordinary route to it, a docs stamp or a GitHub
 approval, the current evidence is proved whole again at the ping and has to pass with every configured command
 covered, a record that nothing ran never counting. A final docs pass's recorded completion is the one exception: it
 qualifies exactly the head the pass completed on, and the ping over it waits on that completion proved whole instead

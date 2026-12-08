@@ -233,20 +233,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             line, only blank lines between; outside a check's output, where it holds nothing but
                             protocol; or where the findings declare nothing outside fences and it holds one whole
                             declaration, a RUN line through the closing line or a lone marker line: its fence lines go
-                            while what it held stays with its check. What is shown declares nothing and formats to
-                            itself, and findings with nothing left read as a sentence saying so rather than as the raw
+                            while what it held stays with its check. What is shown declares nothing, and findings with
+                            nothing left read as a sentence saying so rather than as the raw
                             message. `stages/validating/review_disposition.py` formats the feedback of every verdict a
                             live reviewer round returns here, once the declaration is read, and that is the feedback a
-                            change request is persisted with, posted as, and handed to its developer as;
-                            `stages/validating/review_handoffs.py` formats a persisted request's feedback here again
-                            where a later tick posts it and resumes its developer on it, so a record persisted before
-                            that formatting, its declaration raw, goes out concise, one concise in the layout before
-                            leads goes out led, and one formatted since goes out as persisted;
-                            `stages/validating/feedback_posts.py` formats here the findings an anchored feedback post
-                            quotes where a `/orchestrator continue` replays it, a post in the layout before leads
-                            replayed led, and reads here (`_unled_findings`) that layout -- each check its sentence
-                            over its output, nothing leading it -- a tick of it posted a raw record in, to find that
-                            post by its words
+                            change request is persisted with, posted as, and handed to its developer as
     review_findings_entries.py
                             the failure entries a reviewer writes in its findings, for `review_findings_failures` and
                             `review_findings`: an entry runs from one `Failure:` line to the next, or to the next
@@ -293,10 +284,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             as a shell splits it, after no program given inline, by module, or as a script -- of each
                             entry it backs giving no snippet as a code block holding code below its `Reproduce:` line,
                             or of the check where none backs it. No lead line opens on a declaration keyword, and the
-                            names and errors it takes from output stand in code spans. The reviewer's own text is shown
-                            through here too (`said`), each check the concise layout before leads showed -- a sentence
-                            opening a paragraph at the margin, outside any code block, closing on a period or on a colon
-                            over a bare backtick fence holding the output -- led as a check read off a declaration is
+                            names and errors it takes from output stand in code spans
     review_findings_fences.py
                             where the code of a reviewer's findings -- fences and indented code -- opens and ends as
                             Markdown renders it, for `review_findings`: a fence opens on a run at most three spaces
@@ -4677,10 +4665,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       continue_command.py   `/orchestrator continue` on a parked fix: the replay and what it may hand the dev --
                             guidance, never the command itself -- plus the two refusals and the guidance passthrough
                             for retryable session failures (`agent_silent`, `agent_timeout`, `agent_execution_failed`).
-                            The validating route's anchor joins the replay as `validating/feedback_posts.py` shows it:
-                            the findings it quotes formatted, its id and every other attribute the posted comment's,
-                            so a post made before findings were formatted reaches the fresh developer concise while
-                            the comment stays as posted and the batch settles exactly as over it
+                            The validating route's anchor joins the replay as posted (`validating/feedback_posts.py`)
       drift.py              the `workflow:resolving_conflict` reroute a stuck validating-route park earns when its
                             worktree has fallen behind base. Only a condition that has not resolved reaches it: a
                             park the branch READING withheld the clear from answers in a word of its own, since the
@@ -6146,24 +6131,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             names are configuration a restart may change: the newest
                             comment this orchestrator wrote on the pull request so, by its whole id, never one another
                             author copied, since the anchor is replayed as this orchestrator's own words, and never
-                            another request's receipted post in the same findings; a request is found too in the words
-                            a tick before receipts, or before formatting, posted it in -- concise or raw with no
-                            receipt, raw with one -- and a request persisted raw in the concise layout of a tick before
-                            each failing check was led by what failed (`engine/review_findings.py`'s
-                            `_unled_findings`), receipted or not, but a post with no receipt only where it stands
-                            behind the developer report and the evidence artifact the request was reviewed over and is
-                            no comment the ledger of the orchestrator's own accounts for, so another request's post,
-                            above a later report or fresh evidence or anchored by its own landed handoff, is never
-                            taken.
+                            another request's receipted post in the same findings.
                             The thread is read whole (`pr_conversation_thread`) so findings quoting the pinned state's
-                            marker are found too. And the post as a `/orchestrator continue` replay quotes it
-                            (`ShownPost`, asked by `fixing/continue_command.py`): the same comment, its id, author, and
-                            every other attribute its own, whose body has the findings formatted through
-                            `engine/review_findings.py` between that line and the receipt and hidden marker, all kept as
-                            posted. A post made before findings were formatted, its declaration raw, is replayed concise
-                            -- a declaration alone as the sentence saying there are no findings -- one made in the
-                            concise layout before leads with each check led and what an entry leaves out said, one
-                            made since as posted, and a body of no post's shape reads as findings whole
+                            marker are found too
       dev_fix.py            what a finished dev fix leaves behind: the publishable reading and the proved remote
                             head it carries on as the lease, taken for a run that committed as well as for one
                             that did not -- a tick committing over work an earlier one stranded begins at a
@@ -6807,12 +6777,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             restores that checkout only behind the relabel, once the launch is held to its subject, so a
                             moved subject drops the verdict with no checkout restored and one that will not restore
                             keeps no stale verdict pinned. What a later tick posts and resumes the developer on is the
-                            record's feedback formatted through `engine/review_findings.py` (`HandedLaunch.of`): a
-                            record persisted before findings were formatted, its declaration raw, goes out concise --
-                            each check not shown passing kept as its diagnostic -- while the record itself, its claim,
-                            receipt, and anchor, is what every comparison is made against as read, its feedback never
-                            rewritten on the pinned comment, and a post already made stays as it was posted, the
-                            `/orchestrator continue` replaying it quoting its findings formatted (`feedback_posts.py`)
+                            record's feedback as persisted (`HandedLaunch.of`)
       review_launch_hold.py the hold a handed change request's developer launch is made behind at the run circuit
                             (`owed_launch`): the launch owed once at the count the request was handed at, the whole
                             subject resolved again right behind its charge, and every reading its charge and start are
@@ -6912,11 +6877,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             resolves the subject before it
                             restores the checkout the verdict is finished or launched in, so a checkout that will not
                             restore never keeps a stale verdict pinned. A change request is finished from its record as
-                            written -- round, subject, claim, receipt, and anchor -- with only the words it posts and
-                            resumes its developer on formatted (`review_handoffs.HandedLaunch.of`), so one persisted
-                            before findings were formatted -- waiting on its evidence's publication or its feedback
-                            post, or handed and stopped on its relabel or launch -- goes out concise with no second
-                            reviewer, its recorded feedback never rewritten, and no second post
+                            written -- round, subject, claim, receipt, and anchor (`review_handoffs.HandedLaunch.of`)
       review_parks.py       the two parks a verdict takes instead of being acted on, which the disposition asks for:
                             `reviewer_unverified` for an approval relying on no valid evidence (`parks_unverified`,
                             measured against the state it began over) and `reviewer_unrecorded` for a verdict that could
