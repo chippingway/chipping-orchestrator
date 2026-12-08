@@ -4,7 +4,8 @@
 
 A text is cut at its field limit with the cut stated -- its whole length
 and that it was cut -- and a record past its limit drops its texts whole,
-each still stating its length, while every identifier stays whole.
+each still stating its length, while every identifier stays whole. A review
+batch counts the findings past its item limit as omitted.
 """
 from __future__ import annotations
 
@@ -18,6 +19,8 @@ from tests.support import task_snapshots
 # limit that moves fails here instead of moving the boundary with it.
 _DESCRIPTION_CHARS = 1000
 _EXCERPT_CHARS = 500
+_FINDING_CHARS = 6000
+_FINDINGS_PER_BATCH = 20
 _RECORD_BYTES = 8192
 
 # The widest character the sink escapes: twelve bytes for one character.
@@ -65,7 +68,7 @@ def _record_of_length(length: int) -> dict:
 
 
 class FieldLimitTest(_support.SinkCase):
-    """Each text's limit, at and one past its boundary."""
+    """Each text's limit, and a review batch's, at and one past its boundary."""
 
     def test_a_description_is_cut_at_its_limit(self) -> None:
         for length, cut in _boundaries(_DESCRIPTION_CHARS):
@@ -82,6 +85,29 @@ class FieldLimitTest(_support.SinkCase):
                 excerpt = self.record(_support.reply(line))[0][_support.EXCERPT_FIELD]
                 self.assertEqual(_cut(excerpt), cut)
                 self.assertTrue(line.startswith(excerpt[_support.TEXT]))
+
+    def test_a_finding_is_cut_at_its_limit(self) -> None:
+        for length, cut in _boundaries(_FINDING_CHARS):
+            with self.subTest(length=length):
+                self.path.unlink(missing_ok=True)
+                batch, finding = self.record_review("1. ".ljust(length, "f"))
+                self.assertEqual(_cut(finding["finding"]), cut)
+                self.assertEqual((batch["count"], batch["omitted"]), (1, 0))
+
+    def test_a_batch_records_findings_to_its_limit(self) -> None:
+        # Every item past the limit is counted, and omitted rather than recorded.
+        recorded = list(range(1, _FINDINGS_PER_BATCH + 1))
+        for past in (0, 1):
+            with self.subTest(past=past):
+                self.path.unlink(missing_ok=True)
+                numbered = _FINDINGS_PER_BATCH + past
+                self.assertEqual(self._batch_of(numbered), (numbered, past, recorded))
+
+    def _batch_of(self, numbered: int) -> tuple:
+        """What the batch of `numbered` items counts and omits, and the positions of the findings it records."""
+        lines = map("{0}. Finding.".format, range(1, numbered + 1))
+        batch, *found = self.record_review("\n".join(lines))
+        return batch["count"], batch["omitted"], [finding["position"] for finding in found]
 
 
 class RecordLimitTest(_support.SinkCase):

@@ -52,6 +52,7 @@ _OWNERS = (
     "review_handoffs",
     "review_launch_hold",
     "review_launch_park",
+    "review_observations",
     "review_parks",
     "review_resume",
     "review_verdicts",

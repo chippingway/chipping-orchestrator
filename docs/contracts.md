@@ -263,7 +263,9 @@ formatter from the revision its run's report is stamped with. Both use the pinne
 the handoff supplies no revision. The snapshot's `requirements_revision` names what its conversation was
 handed when known. A completed, identified developer run sends supplied
 versioned attachment lines to the recorder. Live collection skips replies without one. A direct recorder call with
-zero spans produces a `missing` diagnostic.
+zero spans produces a `missing` diagnostic. A `review_batch` record, `observation_version: 1`, names the receipt digest
+of the verdict's feedback post as `review_ref` -- except a `parse_failed` batch whose digest could not be computed,
+which carries none -- and each `review_finding` names `<review_ref>#<item number>`.
 A recorded requirements fingerprint
 (`user_content_hash`, `observed_user_content_hash`) is compared with the current fingerprint alone, which leaves bare
 operator controls out: a value no current reading reproduces -- one an earlier producer wrote counting a bare
@@ -378,6 +380,7 @@ or lost write interrupted are current state, not historical compatibility.
 [request usage](observability/usage.md#request-usage-observations),
 [trajectory records](observability/trajectories.md#trajectory-sink-trajectory_log_path),
 [task snapshot records](observability/event-streams.md#task-snapshot-records),
+[review batch records](observability/event-streams.md#review-batch-records),
 [run identity](observability/event-streams.md#agent_exit-records),
 [requirements baselines](state-machine/delivery-stages.md#user-content-drift-detection),
 [watermark initialization](state-machine/delivery-stages.md#_handle_in_review-label-in_review),
@@ -445,6 +448,7 @@ or lost write interrupted are current state, not historical compatibility.
 [public replies and their observations](../tests/workflow/stages/implementing/test_reply_attachments.py),
 [task snapshot records](../tests/observability/analytics/observations/test_recording.py),
 [task snapshot bounds](../tests/observability/analytics/observations/test_bounds.py),
+[review batch records](../tests/observability/analytics/observations/test_review_batches.py),
 [verification artifacts](../tests/github/test_verification_artifacts.py),
 [requirements baselines](../tests/workflow/engine/test_drift.py),
 [late first baselines](../tests/workflow/stages/decomposition/test_late_first_baseline.py),
@@ -1089,12 +1093,15 @@ park, the fixing stage's misread- or undescribed-report park, and the late-revis
 where the snapshot belongs; other parks over that reply, such as a dirty checkout's, withhold it without that note.
 A READY block containing only v1 attachments is empty. Recovering a captured completion uses the outcome its
 capture recorded and records no second snapshot or diagnostic. With the sink disabled or a recorder step failing, the
-report settles and the run is counted as it would be without an attachment.
+report settles and the run is counted as it would be without an attachment. A review batch and its findings are
+observation alone too, behind the same boundary: only a tracked reviewer return records one, never a recovered
+handoff, replay, or restart, and with the sink disabled or the recorder failing the verdict is handled as without it.
 
 **Specs:** [audit recovery](observability/event-streams.md#audit-event-log-event_log_path),
 [request usage](observability/usage.md#request-usage-observations),
 [request collection](observability/trajectories.md#trajectory-sink-trajectory_log_path),
-[task snapshot records](observability/event-streams.md#task-snapshot-records).
+[task snapshot records](observability/event-streams.md#task-snapshot-records),
+[review batch records](observability/event-streams.md#review-batch-records).
 
 **Checks:** [rewrite events](../tests/workflow/engine/test_rewrite_finish_event_stream.py),
 [rotation](../tests/github/test_event_log.py),
@@ -1108,7 +1115,9 @@ report settles and the run is counted as it would be without an attachment.
 [settlement beside the recorder](../tests/workflow/stages/implementing/test_reply_attachments.py),
 [captured completion recovery](../tests/workflow/stages/implementing/test_captured_resumes.py),
 [observation failures](../tests/observability/analytics/observations/test_failures.py),
-[observation redaction](../tests/observability/analytics/observations/test_redaction.py).
+[observation redaction](../tests/observability/analytics/observations/test_redaction.py),
+[live review observation](../tests/workflow/stages/validating/test_review_observations.py),
+[one review through recovery and replay](../tests/workflow/stages/validating/test_review_feedback_recovery.py).
 
 ## C-13: Module ownership and public surfaces
 

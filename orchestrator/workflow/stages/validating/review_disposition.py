@@ -146,8 +146,7 @@ from dataclasses import dataclass, replace
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.workflow.engine import (
     review_findings as _findings,
     verification_records as _records,
@@ -165,6 +164,7 @@ from orchestrator.workflow.stages.validating import (
     unverified_approvals as _unverified,
 )
 from orchestrator.workflow.stages.validating.models import _ReviewerDecision, _ReviewerRun
+from orchestrator.workflow.stages.validating.review_observations import records_the_review as _records_the_review
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -201,9 +201,15 @@ class VerdictInHand:
         read as a sentence saying so and never fall back to the raw message
         their declaration sits in. The claim, its refusal, and its
         transaction are `claimed`'s as they stand: formatting decides nothing.
+
+        It is the one place a review is observed (`review_observations`); a
+        verdict a later tick finds waiting is put in hand by `replayed` and
+        records nothing.
         """
         concise = replace(decision, body=_findings._concise_findings(decision.feedback))
-        return cls(concise, claimed.claim, claimed.refusal, claimed.pending)
+        in_hand = cls(concise, claimed.claim, claimed.refusal, claimed.pending)
+        _records_the_review(concise, in_hand.returned())
+        return in_hand
 
     @classmethod
     def replayed(cls, run: _ReviewerRun, returned: _verdicts.ReturnedVerdict) -> VerdictInHand | None:

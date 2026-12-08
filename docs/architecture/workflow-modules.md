@@ -6124,9 +6124,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             returns, live hold or not. The post is in the words `feedback_posts.py` writes
       feedback_posts.py     a change request's reviewer-feedback post: the words it is posted in (`posted`) -- a line
                             naming the review and its round, then the feedback -- below them a hidden receipt naming
-                            the persisted request it was posted for, a digest of its round, recorded subject, and
-                            evidence claim (`receipted`); the post a later tick's handoff finds in those words and
-                            that receipt, the orchestrator's marker included, before it posts (`finds`), the line
+                            the persisted request it was posted for, a digest of its round, recorded subject,
+                            evidence claim, verdict, and feedback (`receipted`), spelled once (`receipt_digest`) so
+                            the review's analytics
+                            records (`review_observations.py`) name the same review; the post a later tick's handoff
+                            finds in those words and that receipt, the orchestrator's marker included, before it posts
+                            (`finds`), the line
                             naming the review held to the request's round alone, since the reviewer and round cap it
                             names are configuration a restart may change: the newest
                             comment this orchestrator wrote on the pull request so, by its whole id, never one another
@@ -6682,7 +6685,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the transaction carries every command, exit status, and output exactly. The raw feedback is
                             chosen before it is formatted, and the formatting never answers empty, so findings it left
                             nothing of read as a sentence saying so rather than falling back to the raw message; it
-                            decides no claim, refusal, or approval
+                            decides no claim, refusal, or approval. That is also the one place a review is observed:
+                            the verdict in hand goes to `review_observations.py` before anything is persisted
+      review_observations.py
+                            the analytics observation of a verdict a tracked reviewer run returned
+                            (`records_the_review`), named by its receipt digest (`feedback_posts.receipt_digest`), its
+                            findings read with `engine/review_findings_fences.py`; nothing reads it back
       review_handoffs.py    a persisted change request handed to the one developer it owes, behind the branch and
                             the standing checkout it hands admitted (`implementing/worktree._admitted_resume`) before
                             any feedback, record, or relabel, a recovery's anchor write-back and drop included, since

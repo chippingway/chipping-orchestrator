@@ -175,6 +175,7 @@ class ReviewPromptBlockingTest(unittest.TestCase):
             "ask for the claim to be narrowed, not for code that makes it true",
             "open it with `Needs a human decision:` and prescribe no code",
             "under a `Follow-ups:` heading below the numbered items",
+            "Number the items from 1, each number at the very start of its line.",
             "follow-ups do not change the verdict",
             "a review with nothing but follow-ups is APPROVED",
         ):

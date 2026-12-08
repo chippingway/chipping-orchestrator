@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Task snapshot lines and the observation records a test sink received."""
+"""Task snapshot lines, and the observation and review records a test sink received."""
 from __future__ import annotations
 
 import json
@@ -50,3 +50,11 @@ def verdicts(path: Path | None) -> list[tuple[str, str]]:
         kind = row.get("category", row["event"])
         outcomes.append((kind, row["report_outcome"]))
     return outcomes
+
+
+def reviews(path: Path | None) -> list[dict]:
+    """The review batch and finding records on the sink at `path`, oldest first."""
+    if path is None or not path.exists():
+        return []
+    records = map(json.loads, path.read_text(encoding="utf-8").splitlines())
+    return [record for record in records if record["event"] in {"review_batch", "review_finding"}]

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One developer invocation's reply, recorded onto an analytics sink of the test's own."""
+"""One developer invocation's reply, or one reviewer's verdict, recorded onto an analytics sink of the test's own."""
 from __future__ import annotations
 
 import json
@@ -13,7 +13,8 @@ from unittest.mock import patch
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.observations import attachments, recorder, records
+from orchestrator.observability.analytics.observations import attachments, recorder, records, reviews
+from orchestrator.workflow.engine import review_findings_fences
 
 REPO = "owner/repo"
 
@@ -72,6 +73,30 @@ SOURCE = MappingProxyType({
 })
 
 
+# A reviewer's verdict on the report stamped `REPORTED`: the receipt digest
+# naming it, which the recorder computes (`named_review`), the head and report
+# it was handed, and the verdict it returned.
+REVIEW_REF = "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+REVIEWED_HEAD = "abababababababababababababababababababab"
+REVIEWED_REPORT = (7, 2, "1212121212121212121212121212121212121212121212121212121212121212")
+REVIEW = reviews.ObservedReview(
+    records.ObservedRun(INVOCATION, "validating", "validating", HANDED, report_requirements=REPORTED),
+    None,
+    "changes_requested",
+    REVIEWED_HEAD,
+    REVIEWED_REPORT,
+)
+
+# The events a review is recorded as.
+BATCH = "review_batch"
+FINDING = "review_finding"
+
+
+def named_review() -> str:
+    """The reference `REVIEW` is named by, as the recorder asks for it."""
+    return REVIEW_REF
+
+
 def reply(preamble: str, outcome: str = OUTCOME) -> str:
     """A reply: `preamble`, then its outcome."""
     return f"{preamble}\n\n{outcome}"
@@ -106,6 +131,16 @@ class SinkCase(unittest.TestCase):
         """Record `message` as `run`'s reply; every record the sink holds afterwards."""
         attachment = supplied(message, len(message.partition(OUTCOME)[0]))
         recorder.record_task_snapshot(run, attachment, recorder.sink_path())
+        return self.written()
+
+    def record_review(
+        self, feedback: str, review: reviews.ObservedReview = REVIEW, reference=named_review,
+    ) -> list[dict]:
+        """Record `review` over `feedback`, named by what `reference` answers; every record the sink holds.
+
+        The feedback's code is read as the workflow reads it.
+        """
+        recorder.record_review(review, reference, feedback, review_findings_fences.markdown_code_blocks)
         return self.written()
 
     def written(self) -> list[dict]:

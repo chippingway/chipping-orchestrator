@@ -261,6 +261,9 @@ class AnotherRoadBehind:
 class ReviewVerdictWorld(_review_world.ReviewWorld):
     """An issue on `workflow:validating` whose reviewer is about to return."""
 
+    # The analytics sink every tick writes to; None, as the suite runs, collects nothing.
+    analytics_sink = None
+
     def setUp(self) -> None:
         super().setUp()
         # The decision the last returned run was handed over as, what its
@@ -297,6 +300,11 @@ class ReviewVerdictWorld(_review_world.ReviewWorld):
         handover = _review_report._resolves_the_subject(self.github, self.issue, state, PR, delivered)
         _review_records._records_the_launch(state, handover.subject)
         return handover
+
+    def _run(self, callable_, *, run_agent, **run_options):
+        """A tick of the world, onto the case's own analytics sink where it has one."""
+        run_options.setdefault("analytics_log_path", self.analytics_sink)
+        return super()._run(callable_, run_agent=run_agent, **run_options)
 
     def _prepares(self, message: str) -> None:
         """The returned round, as the live one records it, handed to the preparation."""

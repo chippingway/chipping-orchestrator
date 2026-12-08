@@ -3,7 +3,7 @@
 """A later tick's handoff takes the feedback post an earlier one made for the very request it hands over, and only it.
 
 A post closes on a receipt naming the request it was posted for -- its round,
-subject, and evidence claim -- so the same findings returned again over
+subject, evidence claim, verdict, and feedback -- so the same findings returned again over
 another subject, the round reset, never take the earlier request's post,
 which stands above the report and the evidence the later request was
 reviewed over.
@@ -27,6 +27,7 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import verification_settlement_state as _settlement_state
+from tests.support import task_snapshots
 from tests.workflow.fixtures import LABEL_FIXING, _agent
 from tests.workflow.stages.validating import (
     disposed_verdict_test_support as _disposed,
@@ -40,6 +41,12 @@ from tests.workflow.stages.validating import (
 
 PR_COMMENT = "pr_comment"
 
+# The one numbered finding of the feedback whose post is lost, that feedback
+# as persisted, and the records its review is: one batch, and that finding's.
+_PRESERVE = "1. Preserve the format of that log line."
+_PERSISTED = f"Failure: example log line\n\n{_PRESERVE}"
+_ONE_REVIEW = ("review_batch", "review_finding")
+
 SET_LABEL = "set_workflow_label"
 
 
@@ -49,6 +56,11 @@ def _loses_the_post(case, reply: str) -> None:
     loses = _support.RefusesOnce(case.github.pr_comment, _support.FEEDBACK_NOTICE, lands=True, answers=lost)
     with patch.object(case.github, PR_COMMENT, loses):
         case.returns(reply, **_disposed.fixing())
+
+
+def _review_events(case) -> tuple:
+    """The events of the review records on `case`'s analytics sink, oldest first."""
+    return tuple(record["event"] for record in task_snapshots.reviews(case.analytics_sink))
 
 
 def _returns_again(case) -> int:
@@ -136,18 +148,62 @@ class LegacyPostTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
 
     def test_the_feedback_goes_out_as_persisted(self) -> None:
         # Findings a reply indents persist unindented, words a second formatting would change: they go out so.
-        persisted = "Failure: example log line\n\n1. Preserve the format of that log line."
-        _loses_the_post(self, _world.DECLARED_ALONE.replace("\n\nVERDICT:", f"\n\n    {persisted}\n\nVERDICT:"))
-        self.assertEqual(self.pinned()[_world.RETURNED_VERDICT]["feedback"], persisted)
-        post = self.feedback_posts()[-1]
+        # The one review batch the live return recorded names its finding by
+        # the receipt the post carries and the item's number, through the
+        # recovered handoff and the replay to a fresh developer.
+        post = self._loses_a_review()
+        self.assertEqual(self.pinned()[_world.RETURNED_VERDICT]["feedback"], _PERSISTED)
         times_out = _disposed.fixing()
         times_out[_world.RUN_AGENT] = [_agent(session_id=_world.DEV_SESSION, timed_out=True)]
 
         handed = self.finishes(**times_out)[_world.RUN_AGENT].call_args.args[1]
         self.asks_to_continue()
         replayed = self.fixes(**_disposed.fixing()).call_args.args[1]
-        self.assertEqual(_raw.handed(self, handed, persisted), ((persisted,), True))
+        self.assertEqual(_raw.handed(self, handed, _PERSISTED), ((_PERSISTED,), True))
         self.assertEqual(_raw.quotes(replayed, post), (True, False))
+        self.assertIn(self._names_the_finding(post, replayed), replayed)
+
+    def test_a_handoff_to_a_fresh_developer(self) -> None:
+        # The one developer's session retired by its silent parks, the
+        # recovered handoff launches a fresh one directly beside the post
+        # already made: handed the finding the live return's one batch names
+        # by that post's receipt.
+        post = self._loses_a_review()
+        _roads.Writes({"silent_park_count": 2})(self)
+
+        ran = self.finishes(**_disposed.fixing())[_world.RUN_AGENT]
+        resumed = ran.call_args.kwargs["options"].resume_session_id
+        self.assertEqual((ran.call_count, resumed), (1, None))
+        self.assertEqual(self.feedback_posts(), [post])
+        self._names_the_finding(post, ran.call_args.args[1])
+
+    def _loses_a_review(self) -> str:
+        """A live change request recorded on the sink, its findings indented in the reply, its post's response lost.
+
+        The answer is that post, the one the request was given.
+        """
+        self.analytics_sink = self.enterContext(task_snapshots.collection(True))
+        _loses_the_post(self, _world.DECLARED_ALONE.replace("\n\nVERDICT:", f"\n\n    {_PERSISTED}\n\nVERDICT:"))
+        self.assertEqual(_review_events(self), _ONE_REVIEW)
+        posts = self.feedback_posts()
+        self.assertEqual(len(posts), 1)
+        return posts[0]
+
+    def _names_the_finding(self, post: str, handed: str) -> str:
+        """Still the one review batch the live return recorded, its finding named by `post`'s receipt and its number.
+
+        The finding reaches the developer `handed` was given, so the reference
+        names the very finding that developer reads, and nothing after the
+        live return recorded another. The answer is the receipt.
+        """
+        receipt = post.partition("sha256=")[2].partition("-->")[0]
+        self.assertIn(_PRESERVE, handed)
+        self.assertEqual(_review_events(self), _ONE_REVIEW)
+        batch, finding = task_snapshots.reviews(self.analytics_sink)
+        self.assertEqual((batch["review_ref"], batch["count"]), (receipt, 1))
+        self.assertEqual(finding["finding_ref"], f"{receipt}#1")
+        self.assertEqual(finding["finding"]["text"], _PRESERVE)
+        return receipt
 
     def _finds_it(self, reconfigures, left) -> None:
         """Leave the post `left` describes, and finish its request under what `reconfigures` sets; it is found."""

@@ -407,6 +407,8 @@ foundation layer for the Postgres aggregation step.
 - `task_snapshot` — the description supplied by a completed, identified developer invocation.
 - `observation_diagnostic` — the problem found in a supplied attachment or while recording it. Both observation
   kinds carry the invocation identity and report outcome. [Task snapshot fields](#task-snapshot-records).
+- `review_batch` / `review_finding` — a live reviewer's verdict and each numbered item of its feedback.
+  [Review batch fields](#review-batch-records).
 - `park_awaiting_human` — `GitHubClient.emit_event` (and the in-memory fake client) alongside the audit
   `park_awaiting_human`; one record per human-wait transition; carries `stage`, `reason`, and structured extras (e.g.
   `route`, `agent_role`, `session_id`, `backend`, `review_round`, `retry_count`, `pr_number`, `conflict_round`,
@@ -933,6 +935,47 @@ charge ordinal, and the failures' types — no field a refused line could have h
 is written or tried again. The warning is attempted once inside the recorder's guard: a logger that fails loses it
 with the observation, never the caller's run. A lost record owes no export queue, checkpoint, or agent
 run, and the recorder needs no usage parse, no trajectory sink, and no database.
+
+### Review batch records
+
+One record per verdict a tracked reviewer invocation returns that `VerdictInHand.returned_by` puts in hand, written
+there before the verdict is persisted, and one per numbered finding of its feedback. A verdict the stage drops before
+then records nothing: one naming another pull request than its subject's, one whose comment or subject will not read,
+and one whose subject, evidence, or standing moved during the run, as a head pushed while it reviewed moves it. One
+whose persisting write is refused after it is in hand is recorded all the same. A verdict a later tick finds waiting,
+a recovered handoff, a
+`/orchestrator continue` replay, and a restart record nothing. Both kinds carry `observation_version`, `source`,
+`route`, `requirements_revision`, and `task_ref` as [task snapshot records](#task-snapshot-records) do, and
+`review_ref`: the digest the verdict's feedback post closes on as its receipt, an approval's included, computed
+only with the sink on and inside the recorder's guard, and dropped from a batch where computing it failed. The digest
+covers the round, subject, evidence claim, verdict, and the feedback as persisted, so the same findings in a later
+round, subject, or evidence claim are another review. A fresh reviewer retried after the verdict's write was refused
+records its own batch under its own `source`, and is the same review only where all five match: the same feedback over
+the same evidence claim reuses the reference, while changed feedback, or a verification declaration that mints fresh
+evidence under its own receipt, makes another review even in the same words. Only the retry's feedback is posted, so a
+finding's number names the words the developer saw.
+
+`review_batch` adds `verdict`, `head` (the commit reviewed), `report` (`pr_number`, `report_revision`,
+`content_revision`), `count` (the items the feedback numbers; `0` for an approval), `omitted` (those past the 20 a
+batch records, or every one where redaction or serialization failed), and `diagnostics` where there are any, each
+naming its `category`: `unnumbered` or `fenced` (only a code block holds a `1.` line), with nothing more;
+`out_of_order` or `malformed` (a marker Markdown lists but the review was not asked for: `3)`, `03.`, a number set in
+from the margin short of the item above's text, or a bullet the list runs into with no blank line above it), with
+`line`, `expected`, and any `found` -- reading stops there and keeps the items above; or a step failing before the
+append (`parse_failed`, `redaction_failed`, `serialization_failed`), with `error`, which tries to write the batch alone;
+where that write fails too, or the append itself is refused, the loss is one warning. Where the reference or the reading
+failed, nothing was read, so the batch carries neither `count` nor `omitted`: an absent count is unknown, never an
+approval's explicit `0`. `review_finding` adds `finding_ref` (`<review_ref>#<position>`), `position`, and `finding`,
+bounded like a description at 6,000 characters and redacted against the whole feedback. The record limit applies
+apart from that: some 300 characters past ASCII, escaped, take a finding at 6,000 characters past 8,192 bytes, and its
+text is dropped whole.
+
+An item opens on `1.`, `2.`, … in ASCII digits at the very start of a line outside a code block, read with the fences
+review findings are displayed by -- a marker before a fence opening on its line still opens one -- and runs to the
+next item, to a heading or a divider (`---`, `- - -`) at the margin, or to a non-indented line below a blank line or a
+block. A line ends where Markdown ends one: at an LF, a CRLF, or a lone carriage return. Only the telemetry copy is
+bounded; the reviewer's reply, the post, and the developer's handoff are unchanged, and the sink's best-effort boundary
+is the task snapshot's.
 
 ## Agent-run budget records (both sinks)
 
