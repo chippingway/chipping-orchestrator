@@ -123,7 +123,10 @@ orchestrator/
   sink's locked write itself, so a refused append reaches its own failure boundary rather than the sink's warning.
   The invocation identity sits beside the sink for the same reason: the observation payloads, the `agent_exit`
   record, and the trajectory record each spell the run's process through it, and `query/`'s recent-runs read and the
-  trajectory viewer's parse each take it back through it, while it names none of them.
+  trajectory viewer's parse each take it back through it, while it names none of them. The rows those two reads
+  return — `query/`'s `AgentExitRow` and the viewer's `TrajectoryRun` — name its `RecordedInvocation` at import, so
+  their annotations resolve at runtime; the owner is plain code, so that reach costs a caller no driver or optional
+  group.
   Each sink's lock is minted on that shared owner once per process, which is what makes an append and the
   prune that rewrites the file under it serialize against each other without either sink blocking on the other's
   file.
