@@ -104,7 +104,8 @@ def _build_review_prompt(
         "  VERDICT: CHANGES_REQUESTED\n\n"
         "If CHANGES_REQUESTED, list the specific items above the verdict line as a numbered "
         "list so the implementer can address them one by one, every failure an item rests on "
-        "entered under it in the layout described above. If the change is acceptable as "
+        "entered under it in the layout described above. Number the items from 1, each "
+        "number at the very start of its line. If the change is acceptable as "
         "is, write VERDICT: APPROVED with a one-line justification above it. Either way, the "
         "verification declaration described above goes above the verdict line."
     )

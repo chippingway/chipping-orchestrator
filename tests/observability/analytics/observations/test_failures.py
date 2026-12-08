@@ -9,7 +9,7 @@ failure's type, never the text the step could not finish with. Where that
 diagnostic cannot be written either, or the append itself is refused --
 taking a snapshot or a refused reply's diagnostic with it -- it warns once
 and writes nothing more; and so it does where the sink's settings will not
-read at all.
+read at all. A review's failed step tries to write its batch alone, naming the step.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from types import MappingProxyType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from orchestrator.observability.analytics import settings as analytics_settings, sink
-from orchestrator.observability.analytics.observations import attachments, bounds, recorder, records
+from orchestrator.observability.analytics.observations import attachments, bounds, findings, recorder, records
 from tests.observability.analytics.observations import observation_test_support as _support
 from tests.support import task_snapshots
 
@@ -103,6 +103,68 @@ class StepFailureTest(_support.SinkCase):
         encoder = SimpleNamespace(dumps=_FailsOnce(json.dumps, TypeError("not serializable")))
         with patch.object(records, "json", encoder):
             self.record(_REPLY)
+
+
+# A change request numbering one finding, and each step's failure recording
+# it: the category, whether the batch is named and what it counts and omits,
+# the type it failed with, and the test's method failing it.
+_FINDING_TEXT = "1. The flag is never read."
+
+_REVIEW_FAILURES = (
+    ("parse_failed", (False, None, None), OSError.__name__, "_review_reference_fails"),
+    ("parse_failed", (True, None, None), RuntimeError.__name__, "_review_read_fails"),
+    ("redaction_failed", (True, 1, 1), RuntimeError.__name__, "_review_redaction_fails"),
+    ("serialization_failed", (True, 1, 1), TypeError.__name__, "_review_serialization_fails"),
+)
+
+
+class ReviewFailureTest(_support.SinkCase):
+    """A review whose recording fails: the batch alone, naming the step, or one warning where it cannot land."""
+
+    def test_each_failed_step_leaves_the_batch_alone(self) -> None:
+        for category, counted, error, failing in _REVIEW_FAILURES:
+            with self.subTest(failing):
+                self.path.unlink(missing_ok=True)
+                getattr(self, failing)()
+                diagnosed = [{"category": category, "error": error}]
+                self.assertEqual(self._batch_alone(), (*counted, diagnosed))
+                self.assertNotIn(_FINDING_TEXT, self.path.read_text(encoding="utf-8"))
+
+    def test_a_refused_append_warns_once(self) -> None:
+        with (
+            patch.object(analytics_settings, "ANALYTICS_LOG_PATH", self.path.parent),
+            self.assertLogs(_CHANNEL, level="WARNING") as logged,
+        ):
+            self.record_review(_FINDING_TEXT)
+            self.assertEqual(len(logged.output), 1)
+            self.assertIn("lost the review batch", logged.output[0])
+            self.assertIn("to append_failed", logged.output[0])
+        self.assertEqual(self.written(), [])
+
+    def _batch_alone(self) -> tuple:
+        """Whether the one record on the sink, the batch, is named, what it counts and omits, and its diagnostics."""
+        written = self.written()
+        self.assertEqual([record["event"] for record in written], [_support.BATCH])
+        batch = written[0]
+        named = "review_ref" in batch
+        return named, batch.get("count"), batch.get("omitted"), batch["diagnostics"]
+
+    def _review_reference_fails(self) -> None:
+        fails = MagicMock(side_effect=OSError("no digest"))
+        self.record_review(_FINDING_TEXT, reference=fails)
+
+    def _review_read_fails(self) -> None:
+        with patch.object(findings, "read_findings", side_effect=RuntimeError("cannot read the findings")):
+            self.record_review(_FINDING_TEXT)
+
+    def _review_redaction_fails(self) -> None:
+        with patch(_REDACTOR, side_effect=RuntimeError("redactor unavailable")):
+            self.record_review(_FINDING_TEXT)
+
+    def _review_serialization_fails(self) -> None:
+        encoder = SimpleNamespace(dumps=_FailsOnce(json.dumps, TypeError("not serializable")))
+        with patch.object(records, "json", encoder):
+            self.record_review(_FINDING_TEXT)
 
 
 class LostDiagnosticTest(_support.SinkCase):

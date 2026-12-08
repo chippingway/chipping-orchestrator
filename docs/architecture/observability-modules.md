@@ -74,9 +74,11 @@ orchestrator/
       observations/     what an agent reply carries for analytics beside its workflow outcome: the shared attachment
                         header fields and the reader that decodes the candidates the workflow located, the bounds a
                         telemetry copy of text is held to and the redaction that masks every credential in it, the
-                        versioned task snapshot and diagnostic payloads, and the best-effort recorder whose one failure
-                        boundary covers decoding through append. The workflow records attachments developers supply
-                        on completed runs when the analytics sink is enabled.
+                        versioned task snapshot and diagnostic payloads, the numbered-item reader of a reviewer's
+                        feedback and the review batch and finding payloads, and the best-effort recorder whose one
+                        failure boundary covers decoding or reading through append. The workflow records attachments
+                        developers supply on completed runs, and the verdicts live automated reviewers return, when
+                        the analytics sink is enabled.
       recording/        the append side, publishing the seven recorders a producer appends through (`__all__`): the
                         envelope and the append beneath them, and the token, cost, skill, and catalog steps a
                         finished agent run is summarized by before one of them writes

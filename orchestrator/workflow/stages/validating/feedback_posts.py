@@ -22,10 +22,17 @@ included, is that post, and is anchored rather than posted twice. Of the line
 naming the review only the round is held to the verdict's: which reviewer it
 names, and how many rounds it counts to, are configuration a restart between
 the post and its recovery may change, and a post passed over for either would
-be posted twice. The receipt is a digest of the verdict's round, subject, and
-evidence claim, so the same findings returned again over another subject -- a
-later report, a push, an edited issue, fresh evidence, the round reset --
-never take the earlier verdict's receipted post. The thread is read whole
+be posted twice. The receipt is a digest of the verdict's round, subject,
+evidence claim, verdict, and the feedback as persisted, so the same findings
+returned again over another subject -- a later report, a push, an edited
+issue, fresh evidence, the round reset -- never take the earlier verdict's
+receipted post. Analytics names the review by that digest too
+(`receipt_digest`): a reviewer retried after its verdict's write was refused
+is the same review only where its feedback and evidence claim are too -- a
+retry whose verification declaration mints fresh evidence is another, even in
+the same words -- and another where its feedback changed, so a finding's
+number names the words its developer was shown.
+The thread is read whole
 for it, since findings may quote the pinned state's marker. The author is part
 of it: the anchor is replayed to a developer as this orchestrator's own words,
 outside the author allowlist, so a comment anybody else wrote in them is never
@@ -44,8 +51,8 @@ from orchestrator.workflow.engine import comments as _comments, report_record_va
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 
 # The receipt a post closes on above the orchestrator's marker: the digest of
-# the verdict it was posted for -- its round, recorded subject, and evidence
-# claim, as canonical JSON.
+# the verdict it was posted for -- its round, recorded subject, evidence claim,
+# verdict, and feedback, as canonical JSON.
 _RECEIPT = "<!--orchestrator-review-feedback:sha256={digest}-->"
 
 # The line a post opens on, as `posted` writes it: the review and its round,
@@ -73,15 +80,28 @@ def posted(round_n: int, feedback: str) -> str:
     )
 
 
-def receipted(words: str, held: _verdicts.ReturnedVerdict) -> str:
-    """`words` with the receipt below them naming `held`, the persisted verdict they are posted for."""
+def receipt_digest(held: _verdicts.ReturnedVerdict) -> str:
+    """The digest naming `held`, a verdict as persisted: its round, subject, evidence claim, verdict, and feedback.
+
+    The receipt a post closes on (`receipted`), and the review reference its
+    analytics records carry (`review_observations`), an approval's included.
+    The feedback is the formatted text persisted and posted, so a retry that
+    returns other words is another review.
+    """
     claim = None if held.evidence is None else held.evidence.recorded()
     identity = json.dumps(
-        {"round": held.round_n, "subject": held.subject, "evidence": claim},
+        {
+            "round": held.round_n, "subject": held.subject, "evidence": claim,
+            "verdict": held.verdict, "feedback": held.feedback,
+        },
         sort_keys=True, separators=(",", ":"),
     )
-    digest = hashlib.sha256(identity.encode()).hexdigest()
-    return f"{words}\n\n{_RECEIPT.format(digest=digest)}"
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def receipted(words: str, held: _verdicts.ReturnedVerdict) -> str:
+    """`words` with the receipt below them naming `held`, the persisted verdict they are posted for."""
+    return f"{words}\n\n{_RECEIPT.format(digest=receipt_digest(held))}"
 
 
 def finds(gh: GitHubClient, pr_number: int, held: _verdicts.ReturnedVerdict) -> int | None:

@@ -6090,9 +6090,9 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        comment another road filled, moved, parked, or replaced posts nothing; then the feedback is posted on that
        subject's pull request -- or, on a later tick, the post an earlier one made for this very request is found there
        -- in the words it posts, the line naming the review held to the request's round alone whichever reviewer and
-       round cap it names, and the hidden receipt below them naming the request's round, subject, and evidence claim, so
-       another request's receipted post in the same findings is never taken -- this orchestrator's own and no copy
-       another author wrote, read off the
+       round cap it names, and the hidden receipt below them naming the request's round, subject, evidence claim,
+       verdict, and feedback, so another request's receipted post in the same findings is never taken -- this
+       orchestrator's own and no copy another author wrote, read off the
        whole thread so findings quoting the pinned state's marker are found too, and taken instead
        (`validating/feedback_posts.py`) -- and a post that failed, left no positive whole id, or had no such pull
        request to go on holds the verdict unhanded with nothing written; the subject -- with the pull request the issue

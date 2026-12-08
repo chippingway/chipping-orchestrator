@@ -32,8 +32,11 @@ shows no text: each keeps its length alone, and its record its category. So
 does a reply whose reading for one runs past the work bound. A reply with no
 text to show -- no description and no refused line -- is not searched at all.
 
-A shown text -- the refused lines of an excerpt joined, or a description
-decoded from where the reply writes its JSON string
+A review's feedback is searched whole the same way, and each finding's span
+of it shown as an excerpt's lines are (`Credentials.passages`).
+
+A shown text -- the refused lines of an excerpt joined, a finding, or a
+description decoded from where the reply writes its JSON string
 (`SnapshotReading.written_at`) -- is searched once more as assembled, since
 joining refused lines can bring a credential's parts together. What the reply
 search found in it and what this search finds are masked together, so neither
@@ -204,6 +207,19 @@ class Credentials:
         reply = _Masker.over(message, self)
         description = self._kept(reply, reply.described(reading), bounds.DESCRIPTION_CHARS)
         return Telemetry(description, self._excerpts(reply, shown))
+
+    def passages(self, message: str, spans: _Spans, limit: int) -> tuple[_Kept, ...]:
+        """Each of the ordered `spans` of `message` as a record keeps it, cut to `limit` characters.
+
+        `message` is searched whole first, as a reply is for its excerpts, so
+        a credential running across the edge of a span is masked in the part
+        of it the span holds; each span is then kept as an excerpt is.
+        """
+        if not spans:
+            return ()
+        whole = _Masker.over(message, self)
+        shown = (whole.excerpt((span,)) for span in spans)
+        return tuple(self._kept(whole, text, limit) for text in shown)
 
     def admits(self, line: str) -> bool:
         """Whether `line`, as the sink writes it, holds no credential in any spelling at any level searched."""

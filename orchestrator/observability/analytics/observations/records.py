@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The versioned JSONL payloads an observation and its diagnostics are written as.
 
-Two event kinds share the analytics envelope (`sink.build_record`) and one
-payload version, `observation_version`, which moves whenever a field here
-changes meaning; the attachment a snapshot was read from carries its own
+Two event kinds here, and the review kinds `reviews` builds on them, share
+the analytics envelope (`sink.build_record`) and one payload version,
+`observation_version`, which moves whenever a field here changes meaning;
+the attachment a snapshot was read from carries its own
 (`attachment_version`). Every record names its `source`: the agent
 invocation the reply came back from, in the one encoding
 (`analytics/invocation_identity.py`) the run's own `agent_exit` and
@@ -14,9 +15,9 @@ charge's lifetime ordinal, and the random nonce -- so a record joins the
 run's own records by identity rather than by a session id or a round
 counter, neither of which names one process. `route` is the road the run
 came down, and `report_outcome` the verdict the workflow already established
-on the original reply. Every live record, including a diagnostic for a
-decoding failure, carries that verdict (`ready`, `verified`, `malformed`, or
-`no_marker`).
+on a developer's original reply. Every live task snapshot and diagnostic,
+including one for a decoding failure, carries that verdict (`ready`,
+`verified`, `malformed`, or `no_marker`); a review record carries none.
 
 * `task_snapshot` is a developer's description of its task, bounded, beside
   the requirements revision its conversation was handed and the task
@@ -53,7 +54,7 @@ DIAGNOSTIC_EVENT = "observation_diagnostic"
 OBSERVATION_VERSION = 1
 
 # The fields a record carries a bounded text in, which the record limit drops.
-_TEXTS = (attachments.DESCRIPTION, "excerpt")
+_TEXTS = (attachments.DESCRIPTION, "excerpt", "finding")
 
 
 @dataclass(frozen=True)

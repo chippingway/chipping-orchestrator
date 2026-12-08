@@ -27,7 +27,7 @@ _RECORDER = "recorder"
 # The declared inventory. A new owner is a deliberate edit here and a
 # paragraph in the module map, which is what the inventory check compares the
 # directory against.
-_OWNERS = ("attachments", "bounds", "records", _RECORDER, "redaction")
+_OWNERS = ("attachments", "bounds", "findings", "records", _RECORDER, "redaction", "reviews")
 
 # What an import of any owner here costs before it names anything: the root
 # package and the chain down to this one.
@@ -37,8 +37,10 @@ _ALWAYS_PLANTED = frozenset((
     "orchestrator.observability.analytics",
 ))
 
-# What each owner may reach beyond its own siblings. The reader, the bounds,
-# and the redaction are leaves; the payloads build on the shared envelope and
+# What each owner may reach beyond its own siblings. The readers, the bounds,
+# and the redaction are leaves -- the findings reader is handed the workflow's
+# Markdown reading rather than importing it; the payloads, the review's among
+# them, build on the shared envelope and
 # the one invocation encoding every run record shares; the recorder adds the
 # configuration owner the sink knob is read through. The
 # credential redactor and the policy it masks by are reached inside the call
@@ -48,9 +50,11 @@ _ALWAYS_PLANTED = frozenset((
 _REACHABLE = MappingProxyType({
     "attachments": (),
     "bounds": (),
+    "findings": (),
     "records": (_IDENTITY, _SINK),
     _RECORDER: (_CONFIG, _IDENTITY, _SINK),
     "redaction": (),
+    "reviews": (_IDENTITY, _SINK),
 })
 
 
