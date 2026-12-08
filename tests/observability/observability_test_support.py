@@ -53,14 +53,16 @@ _PUBLISHING_PACKAGES = frozenset((
 
 # What a publishing package pays for beyond its own owners: the siblings it
 # composes. Recording is configured by the analytics `config` owner, writes its
-# lines through the shared `sink` owner, meters a finished run through the
-# `usage` parsers, and hands that run's second record to the `trajectories`
-# writers, so naming it buys those four chains as well -- and nothing else,
-# which is what keeps the query, sync, and page graphs out of the one analytics
-# path the orchestrator process runs.
+# lines through the shared `sink` owner, names the run's process by the shared
+# `invocation_identity` encoding, meters a finished run through the `usage`
+# parsers, and hands that run's second record to the `trajectories` writers,
+# so naming it buys those five chains as well -- and nothing else, which is
+# what keeps the query, sync, and page graphs out of the one analytics path
+# the orchestrator process runs.
 _COMPOSED_PACKAGES = MappingProxyType({
     f"{_ANALYTICS}.recording": (
         f"{_ANALYTICS}.config",
+        f"{_ANALYTICS}.invocation_identity",
         f"{_ANALYTICS}.sink",
         f"{_ANALYTICS}.trajectories",
         f"{_ROOT}.usage",

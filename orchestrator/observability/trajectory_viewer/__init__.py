@@ -13,14 +13,16 @@ field passes through, so a hand-edited or damaged record costs a smaller row
 rather than a failed read. ``models`` owns the frozen pieces a record is read
 back as -- the step, the timeline entry, and the two usage summaries with the
 cost and token evidence beside their counters -- with the constructor
-signatures they are published under. ``runs`` is the record itself, and it
-defines no view of its own: ``usage_views`` answers for a run's tallies and its
-money, and ``timeline_views`` for the one ordered sequence it renders as, the
-labels it is picked by, and the tells that mark it a fixture. ``parsing`` is
-what turns a decoded line into one of those records -- the event it is
-accepted for, the position it is stamped with, the narrowing every field goes
-through, and the usage owner's readers every usage record's evidence is read
-with.
+signatures they are published under. ``runs`` is the record itself, naming at
+import the analytics owner's identity its process is typed by, so
+``get_type_hints`` on a run resolves, and it defines no view of its own:
+``usage_views`` answers for a run's tallies and its money, and
+``timeline_views`` for the one ordered sequence it renders as, the labels it
+is picked by, and the tells that mark it a fixture. ``parsing`` is what turns
+a decoded line into one of those records -- the event it is accepted for, the
+position it is stamped with, the narrowing every field goes through, the usage
+owner's readers every usage record's evidence is read with, and the analytics
+owner's reader the process a record names is read with.
 
 The read over them arrives with it. ``reading`` is the whole of one pass over
 the file: the blank, malformed, and foreign lines skipped rather than raised

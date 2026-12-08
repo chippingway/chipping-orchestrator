@@ -47,6 +47,7 @@ AgentExitQueryRow = NamedTuple("AgentExitQueryRow", (
     ("output_tokens", Any),
     ("total_tokens", Any),
     ("unpriced_reasons", Any),
+    ("invocation", Any),
     (_COST_FIELD, tuple),
 ))
 IssueSummaryQueryRow = NamedTuple("IssueSummaryQueryRow", (

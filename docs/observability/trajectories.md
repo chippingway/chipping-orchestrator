@@ -44,16 +44,19 @@ whole lines the session's log already holds, read once within the lookup and rea
 CLI is launched with; the run's own lines are the ones past that count. A stream the usage parser refuses -- a line
 the JSON decoder refuses although it parses -- still writes no `agent_exit` record and publishes no total, and nothing
 is reconstructed from it; the block then writes a
-record carrying only the run's context, its `user_input`, the request usage the collector read past the refusal -- its
+record carrying only the run's context -- its `invocation` included, so the process is named even where no baseline
+record is -- its `user_input`, the request usage the collector read past the refusal -- its
 requests naming no trajectory turn, since the record has none -- and a `stream_refused` flag set to true, with no
 `run_usage` and no steps. With the sink off (the default) the block is a no-op before any parse work or request
 collection — no Codex launch is observed and no native session log is looked up or read, the prompt is never read into
-a record, and the `agent_exit` shape is byte-for-byte unchanged. `runtime.ticks.run_tick` does not yet call
+a record, and the `agent_exit` shape is byte-for-byte unchanged: whichever this sink's setting, that record is written
+only where the usage parse was accepted and carries the run's `invocation`. `runtime.ticks.run_tick` does not yet call
 `prune_trajectory_records`, so trajectory retention stays operator-driven for now.
 
 **Record shape.** One `agent_trajectory` record per tracked run carries the standard envelope (`ts`, `repo`, `issue`,
-`event`, `stage`) plus correlation context (`agent_role`, `backend`, `session_id`, `review_round`, `retry_count`) and
-the redacted trajectory: `user_input` (the orchestrator prompt), `system_prompt`, `tools` (the offered-tools set — read
+`event`, `stage`) plus correlation context (`agent_role`, `backend`, `session_id`, `invocation`, `review_round`,
+`retry_count`) and the redacted trajectory: `user_input` (the orchestrator prompt), `system_prompt`, `tools` (the
+offered-tools set — read
 from claude's or agy's stream, and for codex backfilled with `skills.discovery.discover_codex_tools()` as a baseline
 since its stream carries no offered-tools frame), `skills_triggered` / `skills_available` (names-only — for codex the
 `skills_available` set is backfilled from the out-of-band
@@ -131,10 +134,20 @@ prompt, response or tool text, or reasoning, and every string in the field passe
 text before it is charged. Nothing reads the field back into a decision: `run_usage`, the cost evidence, the per-issue
 accounting and pinned totals, the claude `turns`, and the timeline are what they would be without it.
 
-**Join keys.** The envelope and correlation context double as join keys back to the numeric sinks. `session_id` (the
-live `result.session_id`) is the per-run key onto the
+**Join keys.** The envelope and correlation context double as join keys back to the numeric sinks. `invocation` is
+the exact one: the identity the tracked spawn minted for the process and stamped on its result, written whole in the
+encoding (`analytics/invocation_identity.py`) the same run's
+[`agent_exit`](event-streams.md#agent_exit-records) analytics record carries under the same name and an
+[observation](event-streams.md#task-snapshot-records) of its reply as `source` -- repository, issue, the pinned
+comment its charge was written on, the workflow cycle (`0` where the record named none, `null` where it was damaged),
+the charge's lifetime ordinal, and the random nonce. Two runs resuming one session, or carrying the round number a
+reset counter started over at, are told apart by it alone, and a `stream_refused` record carries it though no
+baseline record was written. A result no tracked spawn stamped an identity on leaves the key off, and a record an
+earlier build wrote carries none: neither names a process, and no reader infers one. `session_id` (the
+live `result.session_id`) is a looser key onto the
 [`agent_exit`](event-streams.md#agent_exit-records) analytics record and the
-`agent_exit` audit event from the same run — both carry that same result id. The shared context `(repo, issue, stage,
+`agent_exit` audit event from the same run — both carry that same result id, as does every other resume of the
+session. The shared context `(repo, issue, stage,
 agent_role, backend, review_round, retry_count)` lines up field-for-field with the analytics `agent_exit` record (the
 audit events carry the same context under their own names, with backend as `agent`). The paired `agent_spawn` audit
 event is **not** keyed by this `session_id`: its `session_id` is the *resume* session id, which is omitted entirely on a
@@ -448,7 +461,11 @@ once — as the single call its frames fold into — rather than once per frame.
 badge for — `unsupported_item` today — falls back to rendering its own kind as the badge text, which is why a new
 kind needs no viewer change. `is_fixture` flags the synthetic test-suite records an inherited file may
 carry (the sentinel prompt `ignored`, a `sess-*` session id, or a `Skill`-only run), which
-`filter_runs(exclude_fixtures=True)` drops. Each run also exposes the record's usage: a `run_usage` (`RunUsageView`) run
+`filter_runs(exclude_fixtures=True)` drops. Each run names the process its record names as `invocation`, a
+`RecordedInvocation` read through the one reader of that encoding (`analytics/invocation_identity.py`), the one the
+analytics read of recent runs uses too: `None` for a record without one — every one an earlier build wrote — or one in
+any other shape, never an identity guessed from its session id or round. Each run also exposes the record's usage: a
+`run_usage` (`RunUsageView`) run
 summary and a claude-only per-turn `turns` tuple (`TurnUsageView`), with convenience accessors `model` (first of
 `run_usage.models`), `cost_evidence` (the run's own cost), `total_tokens`, and an O(1)
 `usage_for_turn(idx)` lookup so a `TimelineEntry` (which now carries the producing step's `turn` index) can find its

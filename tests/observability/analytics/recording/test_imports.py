@@ -73,13 +73,15 @@ _PRODUCERS = (
 
 # What an owner here is allowed to reach: its siblings, the configuration
 # owner every knob is read through, the shared sink owner the envelope and the
-# JSONL line come from, the parsers a finished run is metered by, and the
-# trajectory writers an `agent_exit` hands that run's second record to. The
-# query, sync, and page graphs are deliberately absent -- this is the one
-# analytics path the orchestrator process itself runs.
+# JSONL line come from, the one encoding a run's process is named by, the
+# parsers a finished run is metered by, and the trajectory writers an
+# `agent_exit` hands that run's second record to. The query, sync, and page
+# graphs are deliberately absent -- this is the one analytics path the
+# orchestrator process itself runs.
 _REACHABLE = (
     _PACKAGE,
     "orchestrator.observability.analytics.config",
+    "orchestrator.observability.analytics.invocation_identity",
     _SINK,
     "orchestrator.observability.analytics.trajectories",
     "orchestrator.observability.usage",

@@ -6,7 +6,8 @@ A run's cost is the evidence the sync filed on its row, read back as it was file
 its record ranked ahead of any estimate, an estimate keeps the dates its rates were verified on, and a row an earlier
 build stored with no evidence reads `unknown`, its amount under that basis -- none of it repriced from the tokens beside
 it. Why an unpriced run has no amount is the reasons its record carried into `extras`, read for only the entries the
-current vocabulary writes, and a row recorded without them states none.
+current vocabulary writes, and a row recorded without them states none. Which process a run was is the identity its
+record carried into `extras`, read only in the shape the current writer spells: a row recorded without one names none.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import unittest
 from datetime import UTC, datetime
 from types import MappingProxyType
 
+from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
 from orchestrator.observability.analytics.query.raw_reads import get_recent_agent_exits
 from orchestrator.observability.usage import unpriced as usage_unpriced
 from tests.observability.analytics import analytics_usage_cases as cases
@@ -90,11 +92,45 @@ _EXIT_COLUMNS = (
 
 _UNPRICED_CELLS = run_cost_cells(cases.UNPRICED)
 
-# A priced run's row: its columns, no unpriced reasons, then its cost cells.
-_EXIT_ROW = (*_EXIT_COLUMNS, None, *run_cost_cells(cases.REPORTED))
+_REPORTED_CELLS = run_cost_cells(cases.REPORTED)
 
-# The same columns for a run whose token total its evidence left unknown, and no unpriced reasons.
-_UNTOTALLED_COLUMNS = (*_EXIT_COLUMNS[:-1], None, None)
+# A priced run's row: its columns, no unpriced reasons, no invocation identity, then its cost cells.
+_EXIT_ROW = (*_EXIT_COLUMNS, None, None, *_REPORTED_CELLS)
+
+# The same columns for a run whose token total its evidence left unknown, with no unpriced reasons or identity.
+_UNTOTALLED_COLUMNS = (*_EXIT_COLUMNS[:-1], None, None, None)
+
+_COMMENT = 9001
+
+_ORDINAL = 3
+
+_NONCE = "0123456789abcdef"
+
+# The process a run's record names, as the sink spells it, and as the read hands it back.
+_ENCODED_INVOCATION = MappingProxyType({
+    "repo": _REPO, "issue": _ISSUE, "comment": _COMMENT, "cycle": None, "ordinal": _ORDINAL, "nonce": _NONCE,
+})
+
+_INVOCATION = RecordedInvocation(**_ENCODED_INVOCATION)
+
+_INVOCATION_TEXT = (
+    '{"comment": 9001, "cycle": null, "issue": 7, "nonce": "0123456789abcdef", "ordinal": 3, "repo": "owner/r"}'
+)
+
+# The text Postgres casts a JSONB string holding that same object to: the string, quoted and escaped.
+_INVOCATION_STRING_TEXT = (
+    r'"{\"comment\": 9001, \"cycle\": null, \"issue\": 7, \"nonce\": \"0123456789abcdef\", '
+    r'\"ordinal\": 3, \"repo\": \"owner/r\"}"'
+)
+
+# The `invocation` cell a run's row can hold -- the JSON text the read casts the stored value to -- and the process it
+# reads back as: the object, a JSONB string spelling that object, the object damaged in a field, and none at all.
+_STORED_INVOCATIONS = (
+    ("object", _INVOCATION_TEXT, _INVOCATION),
+    ("string", _INVOCATION_STRING_TEXT, None),
+    ("damaged", _INVOCATION_TEXT.replace('"ordinal": 3', '"ordinal": "3"'), None),
+    ("recorded without one", None, None),
+)
 
 _ASTRA = "gpt-6-astra"
 
@@ -255,11 +291,24 @@ class RecentRunCostTest(unittest.TestCase):
     def test_an_unpriced_run_reads_back_its_reasons(self) -> None:
         for name, stored, reasons in _STORED_REASONS:
             with self.subTest(stored=name):
-                conn = FakeConnection(rows=((*_EXIT_COLUMNS, stored, *_UNPRICED_CELLS),))
+                conn = FakeConnection(rows=((*_EXIT_COLUMNS, stored, None, *_UNPRICED_CELLS),))
                 with configured_db_url():
                     run = get_recent_agent_exits(connect=conn.as_connect)[0]
                 self.assertEqual((run.cost, run.unpriced_reasons), (cases.UNPRICED, reasons))
                 self.assertIn("extras->'unpriced_reasons'", conn.executed[0][0])
+
+    def test_a_run_reads_back_the_process_it_was(self) -> None:
+        # The identity is read only as the writer spells it: a row an earlier
+        # build stored without one, one damaged in transit, or one stored as a
+        # JSON string spelling it names no process, whatever session id or
+        # round counter stands beside it.
+        for name, stored, invocation in _STORED_INVOCATIONS:
+            with self.subTest(stored=name):
+                conn = FakeConnection(rows=((*_EXIT_COLUMNS, None, stored, *_REPORTED_CELLS),))
+                with configured_db_url():
+                    run = get_recent_agent_exits(connect=conn.as_connect)[0]
+                self.assertEqual((run.invocation, run.cost), (invocation, cases.REPORTED))
+                self.assertIn("(extras->'invocation')::text", conn.executed[0][0])
 
     def test_a_row_of_another_width_raises(self) -> None:
         # The cost cells close the SELECT list, so a row short of one is a

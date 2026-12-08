@@ -10,13 +10,16 @@ them, a subtotal ranks at its known part, an amount an earlier build stored with
 complete zero above every issue stating nothing, and the issues stating nothing last. The dashboard draws those rows
 where SQL put them -- a tie between two repositories whose names a punctuation-skipping collation orders differently
 from Python's code points included. The recent-runs and trace reads then hand each run back with the evidence its
-record stated -- a CLI-reported amount as reported, an estimate with its rate dates -- never re-priced.
+record stated -- a CLI-reported amount as reported, an estimate with its rate dates -- never re-priced. The
+recent-runs read names a run's process only from the object its record stored: an identity in the writer's shape
+stored as a JSON string, which decoding an adapted JSONB string a second time would turn back into one, names none.
 """
 from __future__ import annotations
 
 import unittest
 from operator import itemgetter
 
+from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
 from orchestrator.observability.analytics.query import issue_summaries, raw_reads
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.dashboard import kpis
@@ -48,6 +51,30 @@ _NO_USAGE = 50
 _COMPLETE_ZERO = 51
 
 _COLLATED_TIE = 61
+
+_IDENTIFIED = 71
+
+_STRING_IDENTIFIED = 72
+
+_UNIDENTIFIED = 73
+
+_NONCE = "0123456789abcdef"
+
+# An identity in the writer's shape, stored as a JSON string rather than an object.
+_IDENTITY_STRING = (
+    '{"repo": "owner/repo", "issue": 72, "comment": null, "cycle": 0, "ordinal": 1, '
+    '"nonce": "0123456789abcdef"}'
+)
+
+# A run naming its process as the writer spells it, a run whose record holds an identity only as a JSON string, and a
+# run an earlier build recorded without one. Only the first names a process.
+_IDENTITY_RECORDS = (
+    cases.usage_record(_IDENTIFIED, cases.REPORTED, cases.DISJOINT, invocation={
+        "repo": cases.REPO, "issue": _IDENTIFIED, "comment": None, "cycle": 0, "ordinal": 1, "nonce": _NONCE,
+    }),
+    cases.usage_record(_STRING_IDENTIFIED, cases.REPORTED, cases.DISJOINT, invocation=_IDENTITY_STRING),
+    cases.usage_record(_UNIDENTIFIED, cases.REPORTED, cases.DISJOINT),
+)
 
 # Two issues tying on amount and activity whose repositories the `postgres:16` image's default `en_US.utf8` collation
 # orders by their letters, skipping the dot -- `owner/ab` first -- where Python's code-point order puts `owner/a.c`
@@ -196,6 +223,30 @@ class LiveIssueReadsTest(unittest.TestCase):
 
     def _issues(self, *, limit: int) -> list:
         return raw_reads.get_issues(db_url=self.database.db_url, limit=limit, sort_by=issue_summaries.SORT_BY_COST)
+
+
+class LiveRunIdentityTest(unittest.TestCase):
+    """Opted into with `ANALYTICS_TEST_DB_URL=<libpq URL>` naming a disposable database."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.database = live.LiveDatabase.from_environment()
+
+    def test_a_run_names_only_the_process_it_stored(self) -> None:
+        self.database.reset()
+        with jsonl_log(list(_IDENTITY_RECORDS)) as path:
+            run.sync_jsonl_to_postgres(log_path=path, db_url=self.database.db_url)
+        runs = raw_reads.get_recent_agent_exits(db_url=self.database.db_url, repo=cases.REPO)
+        self.assertEqual(
+            {run_row.issue: run_row.invocation for run_row in runs},
+            {
+                _IDENTIFIED: RecordedInvocation(
+                    repo=cases.REPO, issue=_IDENTIFIED, comment=None, cycle=0, ordinal=1, nonce=_NONCE,
+                ),
+                _STRING_IDENTIFIED: None,
+                _UNIDENTIFIED: None,
+            },
+        )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,13 @@ is the sequence and the value the caller gets back, which is the list the
 `skill_triggered` audit events are driven by rather than a second pass over
 stdout.
 
+Both records name the process they are about by the identity the tracked
+spawn stamped on its result, under `invocation`, in the one encoding an
+observation names its `source` by (`analytics/invocation_identity.py`), so
+the baseline record, the trajectory beside it, and any observation of the
+same reply carry an equal object. A refused stream writes no baseline
+record, and its trajectory still names the process.
+
 The producer-facing recorder is here rather than beside its four siblings on
 ``events`` because this is the only family with a sequence to own. The
 envelope and the append it ends with are the ``events`` owner's, imported at
@@ -24,6 +31,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from orchestrator.observability.analytics import invocation_identity
 from orchestrator.observability.analytics.recording import events
 from orchestrator.observability.analytics.recording.catalog import discover_codex_catalog
 from orchestrator.observability.analytics.recording.models import (
@@ -55,7 +63,9 @@ def build_agent_exit_record(
 
     The cost and token evidence ride as the same objects `UsageMetrics.to_dict()` serializes them as, and metrics
     holding none leave both keys off, so the record reads back as one stating no basis. The reasons an unpriced
-    cost has no amount ride the same way, and only on a run they explain.
+    cost has no amount ride the same way, and only on a run they explain. `invocation` is the process the result
+    came from, encoded as every record about that process carries it, and left off a result no tracked spawn
+    stamped one on.
     """
     usage_fields = metrics.to_dict()
     return events.build_record(
@@ -68,6 +78,7 @@ def build_agent_exit_record(
         agent_spec=context.agent_spec,
         resume_session_id=context.resume_session_id,
         session_id=context.agent_result.session_id,
+        invocation=invocation_identity.invocation_fields(context.agent_result.invocation),
         review_round=context.review_round,
         retry_count=context.retry_count,
         duration_s=context.duration_s,

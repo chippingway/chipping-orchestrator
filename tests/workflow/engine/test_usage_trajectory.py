@@ -10,7 +10,11 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orchestrator.agents.models import AgentResult
-from orchestrator.observability.analytics import settings as analytics_settings, sink as analytics_sink
+from orchestrator.observability.analytics import (
+    invocation_identity,
+    settings as analytics_settings,
+    sink as analytics_sink,
+)
 from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
 from orchestrator.workflow.engine import usage as engine_usage
 from tests.support import agy_stream as _agy_stream
@@ -311,17 +315,20 @@ class TrajectoryRecordingTest(unittest.TestCase):
 
     def test_a_refused_codex_stream_without_a_session(self) -> None:
         # A Codex run whose stdout the decoder refused returned no session, so its native log is looked up nowhere:
-        # its record carries no total and no timeline, only a request usage field saying why it holds nothing.
+        # its record carries no total and no timeline, only a request usage field saying why it holds nothing. The
+        # refusal writes no baseline exit either, so with no session id the identity the run was stamped with is what
+        # names its process.
         gh = FakeGitHubClient()
-        budget = _tracked_budget(gh, _REFUSED_LINE_ISSUE_NUMBER)
         trajectory_path = _analytics_path(self, "refused-codex-", "refused-trajectory.jsonl")
+        analytics_path = _analytics_path(self, "refused-codex-analytics-")
         with (
+            patch.object(analytics_settings, _ANALYTICS_PATH_ATTR, analytics_path),
             patch.object(analytics_settings, _TRAJECTORY_PATH_ATTR, trajectory_path),
             patch.object(_agent_runner, _RUN_AGENT_ATTR, return_value=_REFUSED_CODEX_RUN),
             self.assertLogs(analytics_sink.log, level=_ERROR_LEVEL),
         ):
             agent_result = engine_usage._run_agent_tracked(
-                gh, budget,
+                gh, _tracked_budget(gh, _REFUSED_LINE_ISSUE_NUMBER),
                 agent_role=ROLE_DEVELOPER,
                 stage=STAGE_IMPLEMENTING,
                 backend=_BACKEND_CODEX,
@@ -330,10 +337,13 @@ class TrajectoryRecordingTest(unittest.TestCase):
                 agent_spec=_BACKEND_CODEX,
             )
         self.assertIsNone(agent_result.usage)
+        self.assertEqual(_analytics_records(analytics_path, event=EVENT_AGENT_EXIT), [])
         record = _analytics_records(trajectory_path)[0]
         self.assertTrue(record["stream_refused"])
         self.assertNotIn("run_usage", record)
         self.assertEqual(record[_REQUEST_USAGE_KEY]["coverage"]["reasons"], {"no-session-identity": 1})
+        self.assertIsNotNone(agent_result.invocation)
+        self.assertEqual(record["invocation"], invocation_identity.invocation_fields(agent_result.invocation))
 
     def test_failure_keeps_skill_events(self) -> None:
         # A trajectory-parse failure must not cost the `skill_triggered`

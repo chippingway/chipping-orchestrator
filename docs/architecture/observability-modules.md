@@ -29,7 +29,7 @@ guard for the first, and the owner's own tests for each channel of the second, s
   each is reached through its package rather than through an owner, and the check that excuses them is keyed on
   their `__all__`, so a third publisher is a deliberate edit rather than a silent one. What a publisher may charge
   for beyond its own owners is declared per package: recording buys the analytics configuration, the shared sink,
-  the usage parsers, and the trajectory writers, and nothing else.
+  the shared invocation identity, the usage parsers, and the trajectory writers, and nothing else.
 - **No second site.** Nothing under the tree carries an export manifest, a resolver hook, or a `.pyi` stub — a
   re-export is the owner's own object, bound once at import, so a lookup lands on the module that defines the name
   rather than on something answering for it. The same check holds the declared package inventory against what is on
@@ -68,8 +68,9 @@ orchestrator/
                         beside them
     analytics/          the JSONL sink and everything downstream of it: the parse of the six sink and database
                         knobs, the process-wide holder bound over it and the view an adapter reads one back
-                        through, the record envelope and locked line both sinks reach disk through, and the by-age
-                        prune that bounds each of them
+                        through, the record envelope and locked line both sinks reach disk through, the one encoding
+                        of the agent process a run record names and its reading, and the by-age prune that bounds
+                        each of them
       observations/     what an agent reply carries for analytics beside its workflow outcome: the shared attachment
                         header fields and the reader that decodes the candidates the workflow located, the bounds a
                         telemetry copy of text is held to and the redaction that masks every credential in it, the
@@ -120,6 +121,9 @@ orchestrator/
   than back through the recorders that called it, and the direction runs one way — recording names the trajectory
   writers, never the reverse. `observations/` names neither: its recorder writes the lines it serialized through the
   sink's locked write itself, so a refused append reaches its own failure boundary rather than the sink's warning.
+  The invocation identity sits beside the sink for the same reason: the observation payloads, the `agent_exit`
+  record, and the trajectory record each spell the run's process through it, and `query/`'s recent-runs read and the
+  trajectory viewer's parse each take it back through it, while it names none of them.
   Each sink's lock is minted on that shared owner once per process, which is what makes an append and the
   prune that rewrites the file under it serialize against each other without either sink blocking on the other's
   file.

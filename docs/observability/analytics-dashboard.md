@@ -213,7 +213,10 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   estimate with the dates its rates were verified on, and a row stored with no evidence `unknown`, its `cost_usd`
   under that basis — never repriced from its tokens or read off `cost_source`. Each run also carries the
   `unpriced_reasons` its record wrote into `extras`, read through `usage.unpriced.stated_reasons`, so only an entry
-  the current vocabulary writes is a reason and a row recorded without them states none.
+  the current vocabulary writes is a reason and a row recorded without them states none, and the process its record
+  named as `invocation`, read through `analytics/invocation_identity.py` as a `RecordedInvocation`: `None` for a row
+  recorded without one or whose stored JSONB value is in any shape but the current writer's, never inferred from its
+  session or round ([`event-streams.md`](event-streams.md#agent_exit-records)).
 - `get_skill_trigger_rates` (base table) — per-`(agent_role, backend)` skill-trigger aggregate: `runs`, `skill_runs`
   (rows whose `extras` carries a `skills_triggered` key), and `total_triggers` (`SUM` of `skills_triggered_count`), with
   a derived `rate` property. Reads the base table because the skill fields live in `extras JSONB`, which the rollup does

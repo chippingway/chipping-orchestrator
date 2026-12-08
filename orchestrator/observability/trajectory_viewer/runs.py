@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 
+from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
 from orchestrator.observability.trajectory_viewer import timeline_views, usage_views
 from orchestrator.observability.trajectory_viewer.models import (
     RunUsageView,
@@ -30,7 +31,13 @@ from orchestrator.observability.trajectory_viewer.models import (
 
 @dataclass(frozen=True)
 class TrajectoryRun:
-    """One parsed and normalized agent-trajectory record."""
+    """One parsed and normalized agent-trajectory record.
+
+    `invocation` is the process the record names, the identity the same run's
+    `agent_exit` record carries; None where the record names none -- every
+    one an earlier build wrote -- or holds one in no shape the current writer
+    spells.
+    """
 
     seq: int
     ts: str
@@ -52,6 +59,7 @@ class TrajectoryRun:
     run_usage: RunUsageView | None = None
     turns: tuple[TurnUsageView, ...] = ()
     truncated: bool = False
+    invocation: RecordedInvocation | None = None
 
     tool_calls = property(usage_views.tool_calls)
     step_count = property(usage_views.step_count)

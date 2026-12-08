@@ -130,16 +130,24 @@ deprecation policy for later releases.
 Historical forms the runtime still reads stay documented in their specifications until their owners remove them.
 Analytics and trajectory readers interpret only what current producers write: a field a producer did not report is
 unknown rather than inferred from another (a skill load is no evidence of its offer), and a row narrower than its
-query's SELECT list raises rather than reading as NULL. A current optional field's absence, an ID-less CLI run, an
-unpriced cost, and a malformed record's containment remain current answers. A trajectory record's `request_usage` is
-read only as its collector wrote it: absent is a run whose requests were not collected -- every record an earlier build
-wrote, a Codex run's included -- never an empty breakdown, and nothing infers or backfills one. The Codex request
-collector reads only the native session log the trajectory sink's reader hands it, which looks a log up by the session
-id the run returned alone, under the `CODEX_HOME` the launch's effective environment named, and adopts one regular file
-of exactly that session's name -- a resume's only the very file its launch counted, neither replaced nor shorter --
-never a nearby name, a worktree, a branch, or another session: a run that returned no id, or whose launch was not
-observed, is looked up nowhere, and a lookup or read bound reached, or a log missing, unreadable, or found twice under
-any dates, is stated as such, never filled in. It attributes only what it proves: a sample is a `token_count` the
+query's SELECT list raises rather than reading as NULL. A run's `agent_exit` record and its trajectory record name
+the process it was by `invocation`, the identity the tracked spawn stamped on its result, written whole -- repository,
+issue, pinned comment, cycle, charge ordinal, and nonce -- in the one encoding the recent-runs read and the trajectory
+viewer take back: exactly those six fields, typed as written. A record without it, every one an earlier build wrote,
+or one holding it in any other shape names no process, and no reader infers one from a session id, a review round, or
+the issue; a refused usage parse writes no `agent_exit` record, and its trajectory still names the process. The viewer
+checks the decoded JSONL line and the recent-runs read the JSONB value Postgres stored, which may have normalized a
+number, so the two agree on every identity the current writer emits rather than on every hand-edited spelling. A current
+optional field's absence, an ID-less CLI run, an unpriced cost, and a malformed record's containment remain current
+answers. A trajectory record's
+`request_usage` is read only as its collector wrote it: absent is a run whose requests were not collected -- every
+record an earlier build wrote, a Codex run's included -- never an empty breakdown, and nothing infers or backfills one.
+The Codex request collector reads only the native session log the trajectory sink's reader hands it, which looks a log
+up by the session id the run returned alone, under the `CODEX_HOME` the launch's effective environment named, and adopts
+one regular file of exactly that session's name -- a resume's only the very file its launch counted, neither replaced
+nor shorter -- never a nearby name, a worktree, a branch, or another session: a run that returned no id, or whose launch
+was not observed, is looked up nowhere, and a lookup or read bound reached, or a log missing, unreadable, or found twice
+under any dates, is stated as such, never filled in. It attributes only what it proves: a sample is a `token_count` the
 invocation's own lines of a native session log reported, and its scope attributes a line to an invocation only under
 proof: the log's
 first line a `session_meta` naming the session the run returned, and the launch facts the tracked spawn observed just
@@ -247,7 +255,8 @@ diagnostic. Other kinds with an object payload opener can be diagnosed when the 
 line. An unsupported version, malformed payload, repeated key, line past 4,000 characters, or line reaching
 past the start of the report outcome produces a diagnostic naming the problem. The
 `task_snapshot` and `observation_diagnostic` records carry `observation_version: 1` and their source invocation's
-`AgentInvocation` identity whole; a text says how long it was and whether it was cut, a character `jsonb` refuses is
+`AgentInvocation` identity whole, in the encoding a run's own `agent_exit` record and optional trajectory record carry
+as `invocation`; a text says how long it was and whether it was cut, a character `jsonb` refuses is
 written as the replacement character, a record past its limit drops its texts rather than cutting an identifier, and
 nothing backfills a snapshot for a run that recorded none. A snapshot's `task_ref` is spelled by the one task-reference
 formatter from the revision its run's report is stamped with. Both use the pinned requirements baseline when
@@ -369,6 +378,7 @@ or lost write interrupted are current state, not historical compatibility.
 [request usage](observability/usage.md#request-usage-observations),
 [trajectory records](observability/trajectories.md#trajectory-sink-trajectory_log_path),
 [task snapshot records](observability/event-streams.md#task-snapshot-records),
+[run identity](observability/event-streams.md#agent_exit-records),
 [requirements baselines](state-machine/delivery-stages.md#user-content-drift-detection),
 [watermark initialization](state-machine/delivery-stages.md#_handle_in_review-label-in_review),
 [replay batches](state-machine/labels-and-state.md#pinned-state),
@@ -403,6 +413,8 @@ or lost write interrupted are current state, not historical compatibility.
 [recorded evidence](../tests/workflow/engine/test_usage_metrics.py),
 [issue totals](../tests/workflow/engine/test_usage_accumulator.py),
 [trajectory evidence](../tests/observability/analytics/trajectories/test_record.py),
+[run identity](../tests/observability/analytics/test_invocation_identity.py),
+[identity in both streams](../tests/workflow/engine/test_invocation_identity.py),
 [viewer evidence](../tests/observability/trajectory_viewer/test_usage_parsing.py),
 [dashboard costs](../tests/observability/dashboard/test_spend_text.py),
 [cost details](../tests/observability/dashboard/test_cost_details.py),
