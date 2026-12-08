@@ -50,8 +50,10 @@ how long a socket lives: the thread-local entry, the URL it is keyed on, the two
 `analytics_connection` / `close_thread_local_connection` pair over them. `execution.py` decides whose connection a
 SELECT runs on, and closes only the descriptor it opened itself.
 
-**Result owners.** One module per result family, each a plain frozen-dataclass module that reaches nothing — importing
-a row never costs a connection factory, the configuration behind an omitted `db_url=`, or the driver behind those.
+**Result owners.** One module per result family, each a plain frozen-dataclass module that reaches only other plain
+code — the cost-cohort and token-share owners, the `usage/` package, and, for the process a run names, the analytics
+owner's `RecordedInvocation` — so importing a row never costs a connection factory, the configuration behind an
+omitted `db_url=`, or the driver behind those.
 `activity_models.py` owns the time-bucketed cells (`BackendDailyTokensRow`, `HourlyHeatmapPoint`, `ThroughputDayRow`);
 `overview_models.py` what a page frames a window with — `FilterOptions`, `DataExtent`, and `Summary` construct bare so
 an unset `ANALYTICS_DB_URL` still renders a page, while `TimeSeriesPoint` requires the `(day, event, count)` key its
