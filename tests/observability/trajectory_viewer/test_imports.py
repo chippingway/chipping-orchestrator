@@ -479,6 +479,8 @@ _DASHBOARD_TREE = "orchestrator.observability.dashboard"
 
 _ANALYTICS_CONFIG = f"{_ANALYTICS_TREE}.config"
 
+_INVOCATION_IDENTITY = f"{_ANALYTICS_TREE}.invocation_identity"
+
 _DASHBOARD_FORMATTING = f"{_DASHBOARD_TREE}.formatting"
 
 _DASHBOARD_COST_TEXT = f"{_DASHBOARD_TREE}.cost_text"
@@ -491,14 +493,21 @@ _COST_TEXT_CHAIN = (_DASHBOARD_TREE, _DASHBOARD_COST_TEXT)
 # What a rendering owner that spells a count beside a money figure reaches.
 _FORMATTING_CHAIN = (_DASHBOARD_TREE, _DASHBOARD_COST_TEXT, _DASHBOARD_FORMATTING)
 
+# What an owner that names the run record reaches: the one reader of the
+# invocation identity the record names its process by, which types its
+# `invocation` field at import and which the parse and the analytics read of
+# recent runs both take it back through.
+_RECORD_CHAIN = (_ANALYTICS_TREE, _INVOCATION_IDENTITY)
+
 # What a page owner that names both the sink's knob and the shared stylesheet
-# reaches: the configuration owner behind `log_paths`, and the analytics page's
-# own sheet with the palette and geometry it is interpolated from. `picker` and
-# `page_render` pay the same list because they compose the owner that names
-# them.
+# reaches: the configuration owner behind `log_paths`, the identity reader the
+# parse behind its read names, and the analytics page's own sheet with the
+# palette and geometry it is interpolated from. `picker` and `page_render` pay
+# the same list because they compose the owner that names them.
 _PAGE_CHROME_CHAIN = (
     _ANALYTICS_TREE,
     _ANALYTICS_CONFIG,
+    _INVOCATION_IDENTITY,
     _DASHBOARD_TREE,
     _DASHBOARD_COST_TEXT,
     f"{_DASHBOARD_TREE}.css",
@@ -521,7 +530,9 @@ _PAGE_CHROME_CHAIN = (
 # owner showing money reads -- the tile on `summary_html`, the table row on
 # `run_html`, and the run row and turn strip on `usage_html` -- so a basis reads
 # alike on both pages. All three are plain code, so none costs the optional
-# dashboard dependency group.
+# dashboard dependency group. Every owner that names the run record pays for
+# the identity reader its `invocation` field is typed by, since the record
+# names it at import so `typing.get_type_hints` on a run resolves.
 # `controls` names that theme's filter-state owner for one thing: the parse
 # that reads `#123` and `123` as the same issue, so both pages accept the
 # spelling an operator types. That owner is typed by the window it also holds,
@@ -531,6 +542,7 @@ _PAGE_CHROME_CHAIN = (
 _EXTERNAL_CHAINS = MappingProxyType({
     _CONTROLS_OWNER: (
         _ANALYTICS_TREE,
+        _INVOCATION_IDENTITY,
         f"{_ANALYTICS_TREE}.query",
         f"{_ANALYTICS_TREE}.query.cost_cohorts",
         f"{_ANALYTICS_TREE}.query.overview_models",
@@ -540,14 +552,22 @@ _EXTERNAL_CHAINS = MappingProxyType({
         f"{_DASHBOARD_TREE}.windows",
     ),
     _CSS_OWNER: (_DASHBOARD_TREE, f"{_DASHBOARD_TREE}.tokens"),
+    _FILTER_VALUES_OWNER: _RECORD_CHAIN,
+    _FILTERING_OWNER: _RECORD_CHAIN,
     _LOG_PATHS_OWNER: (_ANALYTICS_TREE, _ANALYTICS_CONFIG),
+    _PAGE_MODELS_OWNER: _RECORD_CHAIN,
     _PAGE_RENDER_OWNER: _PAGE_CHROME_CHAIN,
     _PAGE_SETUP_OWNER: _PAGE_CHROME_CHAIN,
+    _PARSING_OWNER: _RECORD_CHAIN,
     _PICKER_OWNER: _PAGE_CHROME_CHAIN,
-    _RUN_HTML_OWNER: _COST_TEXT_CHAIN,
-    _RUN_RENDER_OWNER: _FORMATTING_CHAIN,
-    _SUMMARY_HTML_OWNER: _FORMATTING_CHAIN,
-    _USAGE_HTML_OWNER: _FORMATTING_CHAIN,
+    _READING_OWNER: _RECORD_CHAIN,
+    _RUN_HTML_OWNER: (*_RECORD_CHAIN, *_COST_TEXT_CHAIN),
+    _RUN_RENDER_OWNER: (*_RECORD_CHAIN, *_FORMATTING_CHAIN),
+    _RUNS_OWNER: _RECORD_CHAIN,
+    _SUMMARIES_OWNER: _RECORD_CHAIN,
+    _SUMMARY_HTML_OWNER: (*_RECORD_CHAIN, *_FORMATTING_CHAIN),
+    _TIMELINE_HTML_OWNER: _RECORD_CHAIN,
+    _USAGE_HTML_OWNER: (*_RECORD_CHAIN, *_FORMATTING_CHAIN),
 })
 
 def _qualified(owner: str) -> str:

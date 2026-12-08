@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import patch
 
-from orchestrator.agents.models import AgentResult
+from orchestrator.agents.models import AgentInvocation, AgentResult
 from orchestrator.observability.analytics import settings as analytics_settings
 from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
@@ -124,10 +124,31 @@ TRAJECTORY_REVIEW_ROUND = 2
 
 TRAJECTORY_RETRY_COUNT = 1
 
+IDENTITY_COMMENT = 9001
+
+IDENTITY_ORDINAL = 4
+
+IDENTITY_NONCE = "fedcba9876543210"
+
+# A process identity the tracked spawn could have stamped on a run's result,
+# its cycle damaged and so none.
+IDENTITY = AgentInvocation(
+    repo=REPO,
+    issue=AGENT_EXIT_ISSUE_NUMBER,
+    comment=IDENTITY_COMMENT,
+    cycle=None,
+    ordinal=IDENTITY_ORDINAL,
+    nonce=IDENTITY_NONCE,
+)
+
 
 @dataclass(frozen=True)
 class TrajectoryExitCase:
-    """One finished agent run as the two sinks are pointed at it."""
+    """One finished agent run as the two sinks are pointed at it.
+
+    `identity` is the process identity the tracked spawn stamped on the
+    result, None for a result no spawn stamped one on.
+    """
 
     stdout: str
     prompt: str | None = None
@@ -141,6 +162,7 @@ class TrajectoryExitCase:
     fallback_model: str | None = None
     resume_session_id: str | None = None
     launch_observation: object = None
+    identity: AgentInvocation | None = None
 
 
 @contextlib.contextmanager
@@ -191,6 +213,7 @@ class RecordAgentExitTrajectorySupport(unittest.TestCase):
                     timed_out=case.timed_out,
                     stdout=case.stdout,
                     stderr="",
+                    invocation=case.identity,
                 ),
                 duration_s=float(0),
                 review_round=TRAJECTORY_REVIEW_ROUND,

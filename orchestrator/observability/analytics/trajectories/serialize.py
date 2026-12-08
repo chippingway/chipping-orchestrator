@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING, Any
 
-from orchestrator.observability.analytics import sink
+from orchestrator.observability.analytics import invocation_identity, sink
 from orchestrator.observability.analytics.trajectories import models, requests, sanitize
 from orchestrator.observability.usage import (
     metrics as usage_metrics,
@@ -175,6 +175,12 @@ def build_trajectory_record(
     caller's trajectory holds -- the request usage collected beside the
     refusal.
 
+    `invocation` is the process the run's result came from, in the one
+    encoding (`invocation_identity`) the same run's `agent_exit` record
+    and any observation of its reply carry, so the three join on an equal
+    object; a refused stream's record names it too. A result no tracked spawn
+    stamped an identity on leaves the key off.
+
     `prompt` becomes the redacted `user_input`; `system_prompt`, each
     step's content, and the final `output` are redacted the same way.
     `metrics` (the same `UsageMetrics` the baseline `agent_exit` record
@@ -233,6 +239,7 @@ def build_trajectory_record(
         agent_role=context.agent_role,
         backend=context.backend,
         session_id=context.agent_result.session_id,
+        invocation=invocation_identity.invocation_fields(context.agent_result.invocation),
         review_round=context.review_round,
         retry_count=context.retry_count,
         user_input=headline.user_input,

@@ -20,6 +20,8 @@ _CONFIG = "orchestrator.observability.analytics.config"
 
 _SINK = "orchestrator.observability.analytics.sink"
 
+_IDENTITY = "orchestrator.observability.analytics.invocation_identity"
+
 _USAGE = "orchestrator.observability.usage"
 
 _API_OWNER = "api"
@@ -54,9 +56,10 @@ _ALWAYS_PLANTED = frozenset((
 # because the direction is the point. The two leaves reach nothing; the
 # request usage field names only the usage records it bounds, and the Codex
 # session read only the collector it hands the log to; the serializer names
-# the shared write owner for the record envelope and the parsers a run is
-# metered by; the append, the write, and the launch observation add the
-# configuration owner the knob is read through. The recording package is
+# the shared write owner for the record envelope, the one invocation encoding
+# every run record shares, and the parsers a run is metered by; the append,
+# the write, and the launch observation add the configuration owner the knob
+# is read through. The recording package is
 # deliberately absent from all of them: an `agent_exit` composes this write,
 # so a trajectory owner importing the recorders that call it is the cycle this
 # rejects.
@@ -65,10 +68,10 @@ _REACHABLE = MappingProxyType({
     _LAUNCH_OWNER: (_CONFIG, _SINK, _USAGE),
     "codex_sessions": (_USAGE,),
     "models": (),
-    _PERSISTENCE_OWNER: (_CONFIG, _SINK, _USAGE),
+    _PERSISTENCE_OWNER: (_CONFIG, _IDENTITY, _SINK, _USAGE),
     "requests": (_USAGE,),
     "sanitize": (),
-    "serialize": (_SINK, _USAGE),
+    "serialize": (_IDENTITY, _SINK, _USAGE),
 })
 
 # Every caller that has to obtain a trajectory owner from this package: the

@@ -119,7 +119,11 @@ matching `ANALYTICS_LOG_PATH`.
   unpriced run has no amount is a seventh: its `unpriced_reasons` ride in `extras` as the record wrote them, with no
   column of their own and no view or rollup carrying them, and the read model reads them there, entry by entry, for
   the recent-run listing and the count of a window's unpriced runs by model and reason
-  ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)).
+  ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)). The
+  process a run was is an eighth: its `invocation` identity rides in `extras` as the JSONB value Postgres stores for
+  the object the record wrote, the same object an observation of its reply carries as `source`, and the recent-run
+  listing reads it there; a row an earlier build stored has none
+  ([`event-streams.md`](event-streams.md#agent_exit-records)).
   `source_path` / `source_line` are
   forensic context; the authoritative dedup key is `content_hash` — SHA-256 over the canonical (`sort_keys=True`)
   JSON form of the record.

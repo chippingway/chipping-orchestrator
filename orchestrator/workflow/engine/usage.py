@@ -75,24 +75,27 @@ def _run_agent_tracked(
     exit, which is intentional (the per-issue `tick()` catch above logs
     the traceback).
 
-    After the audit `agent_exit` is emitted, an analytics record is
-    appended to `ANALYTICS_LOG_PATH` via the recording owner's
-    `append_record` (a no-op when the sink is disabled). The record carries
-    the same contextual fields (`repo`, `issue`, `stage`, `agent_role`, `backend`,
-    `agent_spec`, `resume_session_id` / `session_id`, `review_round`,
-    `retry_count`, `duration_s`, `exit_code`, `timed_out`) plus parsed
-    token counts, model list, `cost_usd`, and `cost_source` extracted
-    from `result.stdout` by `observability/usage/metrics.py`'s
-    `parse_agent_usage`. The configured model is pulled out of
-    `extra_args` (via `_configured_model`) and passed as the parser's
-    `fallback_model` so a codex run whose stdout omits the model name
-    still records the configured model and an estimated cost when the
-    SKU is in the price table. Prompts, raw stdout/stderr, secrets, and
-    worktree contents are intentionally NOT stored in this `agent_exit`
-    record -- the analytics sink is a foundation for usage / cost
-    aggregation, not a debugging mirror, and `result.stdout` may contain
-    user-issue text. A parser failure or a sink IO error is swallowed so
-    an analytics misconfiguration cannot stop the per-issue tick.
+    After the audit `agent_exit` is emitted, and only when the usage parse of
+    `result.stdout` is accepted, an analytics record is appended to
+    `ANALYTICS_LOG_PATH` via the recording owner's `append_record` (a no-op
+    when the sink is disabled). The record carries the same contextual fields
+    (`repo`, `issue`, `stage`, `agent_role`, `backend`, `agent_spec`,
+    `resume_session_id` / `session_id`, `review_round`, `retry_count`,
+    `duration_s`, `exit_code`, `timed_out`), the `invocation` identity stamped
+    on the result -- whether the trajectory sink is on or off -- plus parsed
+    token counts, model list, `cost_usd`, and `cost_source` extracted from
+    `result.stdout` by `observability/usage/metrics.py`'s `parse_agent_usage`.
+    The configured model is pulled out of `extra_args` (via
+    `_configured_model`) and passed as the parser's `fallback_model` so a codex
+    run whose stdout omits the model name still records the configured model
+    and an estimated cost when the SKU is in the price table. Prompts, raw
+    stdout/stderr, secrets, and worktree contents are intentionally NOT stored
+    in this `agent_exit` record -- the analytics sink is a foundation for usage
+    / cost aggregation, not a debugging mirror, and `result.stdout` may contain
+    user-issue text. A refused usage parse writes no such record at all -- the
+    opt-in trajectory, where enabled, still names the process -- and it and a
+    sink IO error are swallowed so an analytics misconfiguration cannot stop
+    the per-issue tick.
 
     The returned `AgentResult` additionally carries the parsed run usage on its
     `usage` field -- `record_agent_exit` attaches the `UsageMetrics` it parsed
@@ -129,11 +132,12 @@ def _run_agent_tracked(
     parse, owe nothing and hold nothing.
 
     The `prompt` is forwarded to `record_agent_exit` so it can land as the
-    redacted `user_input` of the separate, opt-in trajectory record -- and
-    ONLY when `TRAJECTORY_LOG_PATH` is enabled. With the trajectory sink off
-    (the default) the prompt is never stored and the `agent_exit` record
-    shape is unchanged. That trajectory parse / redact / write rides its own
-    fail-open guard inside `record_agent_exit`, so it never disturbs the
+    redacted `user_input` of the separate, opt-in trajectory record -- and ONLY
+    when `TRAJECTORY_LOG_PATH` is enabled. With the trajectory sink off (the
+    default) the prompt is never stored and the `agent_exit` record shape is
+    unchanged: it carries the same fields, `invocation` among them, with the
+    trajectory sink on or off. That trajectory parse / redact / write rides its
+    own fail-open guard inside `record_agent_exit`, so it never disturbs the
     baseline record or the `skill_triggered` events below.
 
     Just before the process starts, the launch is observed for the opt-in

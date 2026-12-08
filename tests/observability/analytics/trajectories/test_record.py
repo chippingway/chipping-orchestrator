@@ -144,6 +144,9 @@ _EVIDENCE_TURN_COUNT = 3
 _COST_PLACES = 12
 
 
+_INVOCATION_KEY = "invocation"
+
+
 def _discover_codex_tools() -> list[str]:
     from orchestrator.skills import discovery
 
@@ -447,6 +450,36 @@ class RecordAgentExitTrajectoryTimelineTest(_support.RecordAgentExitTrajectorySu
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecordAgentExitInvocationTest(_support.RecordAgentExitTrajectorySupport):
+    """Both records of one run name the process it was, in the one encoding, or leave the field off together."""
+
+    def test_both_records_name_the_stamped_process(self) -> None:
+        # Every field is written whole under the name the current format
+        # spells it by, a damaged cycle as null.
+        trajectory, baseline = self._written_records(stdout=_claude_trajectory_stdout(), identity=_support.IDENTITY)
+        encoded = {
+            "repo": _support.REPO,
+            "issue": _support.AGENT_EXIT_ISSUE_NUMBER,
+            "comment": _support.IDENTITY_COMMENT,
+            "cycle": None,
+            "ordinal": _support.IDENTITY_ORDINAL,
+            "nonce": _support.IDENTITY_NONCE,
+        }
+        self.assertEqual(
+            [record[_INVOCATION_KEY] for record in (trajectory, *baseline)],
+            [encoded, encoded],
+        )
+
+    def test_an_unstamped_result_names_no_process(self) -> None:
+        # Nothing is minted in a result's place: with no identity on it, both
+        # records leave the field off rather than writing a null or a guess.
+        trajectory, baseline = self._written_records(stdout=_claude_trajectory_stdout())
+        self.assertEqual(
+            [_INVOCATION_KEY in record for record in (trajectory, *baseline)],
+            [False, False],
+        )
 
 
 class RecordAgentExitUsageEvidenceTest(_support.RecordAgentExitTrajectorySupport):

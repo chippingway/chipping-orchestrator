@@ -401,8 +401,9 @@ foundation layer for the Postgres aggregation step.
   decision rather than an execution error: it never turns an evaluation into `"error"`, and every failed-run count
   the read side reports is taken over `agent_exit` rows alone, so a park carrying the `exit_code` of the run it
   followed is not counted as a second failure.
-- `agent_exit` — `_run_agent_tracked` (in `workflow/engine/usage.py`); one record per tracked agent invocation; agent
-  context + parsed token / model / cost details (see below).
+- `agent_exit` — `_run_agent_tracked` (in `workflow/engine/usage.py`); one record per tracked agent invocation whose
+  stdout the usage parser accepted, none for a stream it refuses; agent context + parsed token / model / cost details
+  (see below).
 - `task_snapshot` — the description supplied by a completed, identified developer invocation.
 - `observation_diagnostic` — the problem found in a supplied attachment or while recording it. Both observation
   kinds carry the invocation identity and report outcome. [Task snapshot fields](#task-snapshot-records).
@@ -478,13 +479,30 @@ time.
 ### `agent_exit` records
 
 `_run_agent_tracked` (in `workflow/engine/usage.py`) appends a single `event="agent_exit"` analytics record after
-every tracked agent run, distinct from (and in addition to) the audit `agent_spawn` / `agent_exit` events on
-`EVENT_LOG_PATH`. Each record carries:
+every tracked agent run whose stdout the usage parser accepted, distinct from (and in addition to) the audit
+`agent_spawn` / `agent_exit` events on `EVENT_LOG_PATH`. A run whose stream the parser refuses gets no such record
+(see **Invocation** below). Each record carries:
 
 - **Context** — `repo`, `issue`, `stage`, `agent_role`, `backend`, `review_round`, `retry_count`, `duration_s`,
   `exit_code`, `timed_out`.
 - **Spec / session** — the configured `agent_spec` (the role's full `*_AGENT_SPEC` string, e.g. `claude --model
   claude-opus-4-7`), both the `resume_session_id` passed into the spawn and the live `session_id` from the result.
+- **Invocation** — `invocation`, the process the record is about: the identity the tracked spawn minted and stamped
+  on the run's result, every field of its `AgentInvocation` whole — `repo`, `issue`, `comment` (the pinned comment its
+  charge was written on), `cycle` (`0` where the record named none, `null` where it was damaged), `ordinal` (the
+  lifetime charge it was started under), and `nonce`. It is the one encoding an observation names its `source` by
+  (`analytics/invocation_identity.py`), so the run's
+  [trajectory record](trajectories.md#trajectory-sink-trajectory_log_path) and any
+  [observation](#task-snapshot-records) of its reply carry an equal object, while a session id is shared by every
+  resume and a review round starts over after a reset, so neither names one process. The sync stores it in the JSONB
+  `extras`, and the recent-runs read hands it back as `AgentExitRow.invocation`, taken back only in the shape written
+  here. A record without it — every one an earlier build wrote — or holding it in any other shape names no process:
+  the read gives `None`, and nothing infers one from the session, round, or issue beside it. Each reader checks that
+  shape on the representation it is handed: the trajectory viewer on the decoded JSONL line, the recent-runs read on
+  the JSONB value Postgres stored, rendered as text so an object and a string stay apart. Postgres may normalize a
+  number on the way in (`1e20` is stored as the integer `100000000000000000000`), so the two agree on every identity
+  the current writer emits, while a hand-edited number it never spells can read differently on each. A stream the
+  usage parser refuses writes no `agent_exit` record at all; its optional trajectory still names the process.
 - **Usage parser output** — `input_tokens`, `output_tokens`, `cached_tokens`, `cache_read_tokens`,
   `cache_write_tokens`, the distinct `models` observed in the stream, `turns`, `cost_usd`, and `cost_source`, beside
   the two evidence objects that say what they mean: `cost_evidence` (the run's monetary contributions by basis —
@@ -830,7 +848,8 @@ written raw inside the JSON leaves the line as malformed as it was written.
 - `source` — the invocation the reply came back from, every field of its `AgentInvocation` identity whole: `repo`,
   `issue`, `comment` (the pinned comment its charge was written on), `cycle` (`0` where the record named none, `null`
   where it was damaged), `ordinal` (the lifetime charge it was started under), and `nonce`. That is what joins the
-  record to its run's own records, since a session id is shared by every resume and a round counter resets.
+  record to its run's own records, since a session id is shared by every resume and a round counter resets: it is
+  the same object the run's [`agent_exit`](#agent_exit-records) record and optional trajectory carry as `invocation`.
 - `route` — the completion route when the caller supplied one, otherwise the run's stage.
 - `report_outcome` — the verdict the caller's report reader reaches on the reply: `ready`, `verified`, `malformed`,
   or `no_marker`. A diagnostic retains this verdict if decoding the attachment fails.

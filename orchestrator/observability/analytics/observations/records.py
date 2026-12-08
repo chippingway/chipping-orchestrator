@@ -6,15 +6,17 @@ Two event kinds share the analytics envelope (`sink.build_record`) and one
 payload version, `observation_version`, which moves whenever a field here
 changes meaning; the attachment a snapshot was read from carries its own
 (`attachment_version`). Every record names its `source`: the agent
-invocation the reply came back from, encoded field for field as the tracked
-spawn minted it -- repository, issue, the pinned comment its charge was
-written on, the workflow cycle, the charge's lifetime ordinal, and the
-random nonce -- so a record joins the run's own records by identity rather
-than by a session id or a round counter, neither of which names one
-process. `route` is the road the run came down, and `report_outcome` the
-verdict the workflow already established on the original reply. Every live record,
-including a diagnostic for a decoding failure, carries that verdict (`ready`,
-`verified`, `malformed`, or `no_marker`).
+invocation the reply came back from, in the one encoding
+(`analytics/invocation_identity.py`) the run's own `agent_exit` and
+`agent_trajectory` records carry as their `invocation` -- repository, issue,
+the pinned comment its charge was written on, the workflow cycle, the
+charge's lifetime ordinal, and the random nonce -- so a record joins the
+run's own records by identity rather than by a session id or a round
+counter, neither of which names one process. `route` is the road the run
+came down, and `report_outcome` the verdict the workflow already established
+on the original reply. Every live record, including a diagnostic for a
+decoding failure, carries that verdict (`ready`, `verified`, `malformed`, or
+`no_marker`).
 
 * `task_snapshot` is a developer's description of its task, bounded, beside
   the requirements revision its conversation was handed and the task
@@ -38,7 +40,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from orchestrator.observability.analytics import sink
+from orchestrator.observability.analytics import invocation_identity, sink
 from orchestrator.observability.analytics.observations import attachments, bounds
 
 if TYPE_CHECKING:
@@ -73,18 +75,6 @@ class ObservedRun:
     requirements_revision: str | None
     report_requirements: str | None = None
     report_outcome: str | None = None
-
-
-def source_fields(invocation: AgentInvocation) -> dict:
-    """An invocation identity as a record carries it: each field whole, a damaged one as null."""
-    return {
-        "repo": invocation.repo,
-        "issue": invocation.issue,
-        "comment": invocation.comment,
-        "cycle": invocation.cycle,
-        "ordinal": invocation.ordinal,
-        "nonce": invocation.nonce,
-    }
 
 
 def task_reference(repo: str, issue: int, requirements_revision: str | None) -> str | None:
@@ -159,7 +149,7 @@ def _observation(run: ObservedRun, event: str, **fields: object) -> dict:
         event=event,
         stage=run.stage,
         observation_version=OBSERVATION_VERSION,
-        source=source_fields(invocation),
+        source=invocation_identity.invocation_fields(invocation),
         route=run.route,
         report_outcome=run.report_outcome,
         requirements_revision=run.requirements_revision,

@@ -20,6 +20,8 @@ _CONFIG = "orchestrator.observability.analytics.config"
 
 _SINK = "orchestrator.observability.analytics.sink"
 
+_IDENTITY = "orchestrator.observability.analytics.invocation_identity"
+
 _RECORDER = "recorder"
 
 # The declared inventory. A new owner is a deliberate edit here and a
@@ -36,8 +38,9 @@ _ALWAYS_PLANTED = frozenset((
 ))
 
 # What each owner may reach beyond its own siblings. The reader, the bounds,
-# and the redaction are leaves; the payloads build on the shared envelope; the
-# recorder adds the configuration owner the sink knob is read through. The
+# and the redaction are leaves; the payloads build on the shared envelope and
+# the one invocation encoding every run record shares; the recorder adds the
+# configuration owner the sink knob is read through. The
 # credential redactor and the policy it masks by are reached inside the call
 # that redacts, so no import plants them, and the agent identity is a type
 # alone: an owner here importing the agents package would charge every
@@ -45,8 +48,8 @@ _ALWAYS_PLANTED = frozenset((
 _REACHABLE = MappingProxyType({
     "attachments": (),
     "bounds": (),
-    "records": (_SINK,),
-    _RECORDER: (_CONFIG, _SINK),
+    "records": (_IDENTITY, _SINK),
+    _RECORDER: (_CONFIG, _IDENTITY, _SINK),
     "redaction": (),
 })
 

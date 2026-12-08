@@ -21,6 +21,8 @@ _CONFIG_OWNER = "config"
 
 _ENVIRONMENT_OWNER = "environment"
 
+_INVOCATION_IDENTITY_OWNER = "invocation_identity"
+
 _RETENTION_OWNER = "retention"
 
 _RETENTION_REWRITE_OWNER = "retention_rewrite"
@@ -37,6 +39,7 @@ _SINK_OWNER = "sink"
 _OWNERS = (
     _CONFIG_OWNER,
     _ENVIRONMENT_OWNER,
+    _INVOCATION_IDENTITY_OWNER,
     _RETENTION_OWNER,
     _RETENTION_REWRITE_OWNER,
     _RETENTION_SCAN_OWNER,
@@ -67,7 +70,9 @@ _KNOBS = (
 # -- over a scan that decides what is expired and a rewrite that swaps the file
 # out from under it. The `sink` owner is what every write path shares: the
 # record envelope, the JSONL line under it, and the locked write of lines a
-# writer serialized inside its own failure boundary.
+# writer serialized inside its own failure boundary. The invocation identity
+# is the one encoding a run record names its process by, the form a reader
+# takes it back as, and that reading.
 _SURFACES = MappingProxyType({
     _CONFIG_OWNER: (
         "Settings",
@@ -82,6 +87,11 @@ _SURFACES = MappingProxyType({
         "parse_track_skill_triggers",
         "parse_trajectory_log_path",
         "parse_trajectory_retention_days",
+    ),
+    _INVOCATION_IDENTITY_OWNER: (
+        "RecordedInvocation",
+        "invocation_fields",
+        "recorded_invocation",
     ),
     _RETENTION_OWNER: (
         "prune_old_records",
@@ -136,6 +146,18 @@ _CONFIG_ADAPTERS = (
 # The one adapter of the parse, which is what makes a knob's spelling answer
 # the same way for every reader downstream of the holder.
 _ENVIRONMENT_ADAPTERS = ("orchestrator.observability.analytics.settings",)
+
+# Every writer and reader of a run record's invocation identity: the
+# observation payloads, the `agent_exit` record, the trajectory record, the
+# recent-runs read, and the trajectory viewer's parse. Each names the one
+# owner of that encoding, so no two of them can spell or read it apart.
+_IDENTITY_ADAPTERS = (
+    "orchestrator.observability.analytics.observations.records",
+    "orchestrator.observability.analytics.recording.agent_exit",
+    "orchestrator.observability.analytics.trajectories.serialize",
+    "orchestrator.observability.analytics.query.agent_exits",
+    "orchestrator.observability.trajectory_viewer.parsing",
+)
 
 # The one owner allowed outside the observability tree, and what it reaches:
 # the default analytics sink lives under `config.LOG_DIR`, so the module that
@@ -238,6 +260,14 @@ class LayeringTest(unittest.TestCase):
             with self.subTest(adapter=adapter):
                 self.assertIn(
                     _qualified(_CONFIG_OWNER),
+                    _imported_orchestrator_modules(adapter),
+                )
+
+    def test_every_identity_adapter_names_its_owner(self) -> None:
+        for adapter in _IDENTITY_ADAPTERS:
+            with self.subTest(adapter=adapter):
+                self.assertIn(
+                    _qualified(_INVOCATION_IDENTITY_OWNER),
                     _imported_orchestrator_modules(adapter),
                 )
 

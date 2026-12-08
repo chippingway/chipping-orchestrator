@@ -7,6 +7,7 @@ import unittest
 from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
+from typing import get_type_hints
 
 from orchestrator.observability.analytics import query as _package
 from tests.observability.observability_test_support import (
@@ -485,10 +486,14 @@ _COSTED_SIBLINGS = frozenset((f"{_PACKAGE}.{_COST_COHORTS_OWNER}",))
 
 _SPLIT_SIBLINGS = _COSTED_SIBLINGS | {f"{_PACKAGE}.{_CACHE_SHARES_OWNER}"}
 
+# A run is also typed by the process it names, which is the analytics owner's
+# identity reader: plain code that names nothing behind it.
+_RUN_SIBLINGS = _SPLIT_SIBLINGS | {"orchestrator.observability.analytics.invocation_identity"}
+
 _MODEL_SIBLINGS = MappingProxyType({
     _COST_MODELS_OWNER: _SPLIT_SIBLINGS,
     _OVERVIEW_MODELS_OWNER: _COSTED_SIBLINGS,
-    _RUN_MODELS_OWNER: _SPLIT_SIBLINGS,
+    _RUN_MODELS_OWNER: _RUN_SIBLINGS,
 })
 
 _USAGE_TREE = "orchestrator.observability.usage"
@@ -577,8 +582,8 @@ class ResultModelImportCostTest(unittest.TestCase):
     that cohort's evidence, which is the usage owner's -- plain code with none
     of the three behind it -- and a stage's or a review round's split by token
     share is the token-share owner's bands, so those families pay for the
-    cohort owner, the token-share owner where they split, and the usage package
-    and nothing else.
+    cohort owner, the token-share owner where they split, the identity owner a
+    run's process is typed by, and the usage package and nothing else.
     """
 
     def test_a_model_owner_costs_its_chain_only(self) -> None:
@@ -591,6 +596,25 @@ class ResultModelImportCostTest(unittest.TestCase):
                     _PACKAGE_CHAIN | {_qualified(owner)} | _MODEL_SIBLINGS.get(owner, frozenset()),
                 )
                 self.assertEqual(bool(usage), owner in _MODEL_SIBLINGS)
+
+
+
+class ResultModelAnnotationTest(unittest.TestCase):
+    """A result model's annotations resolve at runtime, a sibling's type included.
+
+    A caller reading a row back may resolve its annotations with
+    `typing.get_type_hints`, which evaluates their postponed text in the
+    defining module's globals: a name bound only for a type checker surfaces
+    there as a NameError, so every type a model is annotated in -- a run's
+    process identity among them -- is bound at import.
+    """
+
+    def test_every_result_model_resolves_its_hints(self) -> None:
+        for owner in _MODEL_OWNERS:
+            module = import_module(_qualified(owner))
+            for name in _defined_here(owner):
+                with self.subTest(model=f"{owner}.{name}"):
+                    self.assertIsInstance(get_type_hints(getattr(module, name)), dict)
 
 
 if __name__ == "__main__":

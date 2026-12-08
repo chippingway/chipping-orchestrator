@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
 from orchestrator.observability.analytics.query.cache_shares import NO_TOKEN_SHARE, TokenShareBands
 from orchestrator.observability.analytics.query.cost_cohorts import EMPTY_COST_COHORT, CostCohort
 from orchestrator.observability.usage.cost_evidence import CostEvidence
@@ -102,7 +103,11 @@ class AgentExitRow:
     `unpriced_reasons` is why its record says an unpriced cost has no
     amount, each reason beside its model, read off the record as stored;
     an unpriced run an earlier build recorded states none, and nothing
-    re-estimates it to find one.
+    re-estimates it to find one. `invocation` is the process the run was,
+    as its record named it; None where the row names none -- every run an
+    earlier build recorded -- or holds an identity in no shape the current
+    writer spells, so a reused session id or a reset round never stands in
+    for it.
     """
 
     ts: datetime
@@ -121,6 +126,7 @@ class AgentExitRow:
     total_tokens: int | None
     cost: CostEvidence
     unpriced_reasons: tuple[UnpricedReason, ...] = ()
+    invocation: RecordedInvocation | None = None
 
 
 @dataclass(frozen=True)
