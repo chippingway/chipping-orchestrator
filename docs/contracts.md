@@ -265,7 +265,9 @@ handed when known. A completed, identified developer run sends supplied
 versioned attachment lines to the recorder. Live collection skips replies without one. A direct recorder call with
 zero spans produces a `missing` diagnostic. A `review_batch` record, `observation_version: 1`, names the receipt digest
 of the verdict's feedback post as `review_ref` -- except a `parse_failed` batch whose digest could not be computed,
-which carries none -- and each `review_finding` names `<review_ref>#<item number>`.
+which carries none -- and each `review_finding` names `<review_ref>#<item number>`. That receipt digests the
+request's round, subject, evidence claim, verdict, and feedback as persisted; a post an earlier build left unanchored,
+receipted over the first three alone, is not found, and the handoff posts the feedback again.
 A recorded requirements fingerprint
 (`user_content_hash`, `observed_user_content_hash`) is compared with the current fingerprint alone, which leaves bare
 operator controls out: a value no current reading reproduces -- one an earlier producer wrote counting a bare

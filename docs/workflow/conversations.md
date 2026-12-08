@@ -781,6 +781,11 @@ The reviewer prompt (`workflow/engine/review_prompts.py`, with its verification 
   not ask a developer or a human to copy a commit SHA, a test count, or a command into the description or the report.
   A failed check, verification the change still needs, a report claiming what did not happen, and evidence about
   another commit or subject remain changes to request.
+- **How it lists a change request.** Its items go above the verdict line as a numbered list, numbered from 1, each
+  number at the very start of its line; an approval gives a one-line justification instead. A live reviewer's numbered
+  items are also recorded for analytics, each named by its feedback post's receipt and its number
+  ([review batch records](../observability/event-streams.md#review-batch-records)), so the post, its recovered handoff,
+  and a replay name the same findings; no workflow decision reads them.
 - **How it reports a failure.** Every failure a change request rests on — a test that failed, a check that failed with
   no test to name, or a probe of the reviewer's own that showed a defect — gets an entry of its own under the numbered
   item it supports, each label on a line of its own: `Failure:` naming it, `Error:` with the relevant error or
