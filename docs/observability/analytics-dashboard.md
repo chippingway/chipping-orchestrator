@@ -114,7 +114,7 @@ keeps `unknown-price` distinct from `unknown`), `unpriced_reasons.py` (the unpri
 reason), `backend_tokens.py` (the per-`(day, backend)` token cell), and `hourly_heatmaps.py` (the UTC normalization
 and the bound offset).
 
-**Skill-read owners.** `skill_reads.py` owns the last three — `get_skill_trigger_rates`, `get_skill_trigger_matrix`,
+**Skill-read owners.** `skill_reads.py` owns three more — `get_skill_trigger_rates`, `get_skill_trigger_matrix`,
 and `get_skill_adoption`. Their fact is not a column: a skill name, a repository's offered set, and one run's load
 count ride in an `agent_exit` row's `extras` JSONB, which neither the rollup nor the agent-run view carries. All three
 therefore scan `analytics_events` and pin `conditions.py`'s `AGENT_EXIT_CONDITION` themselves, so an events selection
@@ -145,11 +145,12 @@ second scan. `observation_scans.py` owns its two scans — the observation recor
 version 1, and the `agent_exit` rows whose stored `invocation` one of them names as its `source`, matched as JSONB and
 not bounded by the window. `observation_rows.py` owns which records make up a developer's answer, what a record must
 name to be linked, and the reading each linked kind becomes; `review_occurrences.py` groups batches and findings into
-one review per repository, issue, and receipt digest, `review_responses.py` scores and diagnostics into one answer per
-responding process, and `usefulness_links.py` assembles them with every diagnostic, a review batch's included, the
-scores grouped by rubric version, the collection gaps, and each named run folded once. `review_models.py` and
-`usefulness_models.py` are its result owners, plain frozen dataclasses like the five above. What it links, counts, and
-leaves unknown, and how to compare a sample of its scores with human ratings, is on
+one review per repository, issue, and receipt digest, reading the head and pull request of one no batch arrived for off
+the scores naming it, `review_responses.py` scores and diagnostics into one answer per responding process, and
+`usefulness_links.py` assembles them with every diagnostic, a review batch's included, the scores grouped by rubric
+version, the collection gaps, and each named run folded once. `review_models.py` and `usefulness_models.py` are its
+result owners, plain frozen dataclasses like the five above. What it links, counts, and leaves unknown, and how to
+compare a sample of its scores with human ratings, is on
 [`analytics-database.md`](analytics-database.md#review-usefulness-read). No workflow or recording module imports it,
 which `tests/repository/test_layering.py` checks.
 

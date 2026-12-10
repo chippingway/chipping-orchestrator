@@ -1116,9 +1116,10 @@ capture recorded and records no second snapshot, score, or diagnostic. With the 
 failing, the report settles and the run is counted as it would be without an attachment. A review batch and its
 findings are observation alone too, behind the same boundary: only a tracked reviewer return records one, never a
 recovered handoff, replay, or restart, and with the sink disabled or the recorder failing the verdict is handled as
-without it. The review usefulness read that links those records to their reviews and runs is named only by the
-analytics read side and the dashboard, never by a workflow or recording module, so no score it answers decides
-anything; it reads `observation_version: 1` alone and counts any other version as unsupported.
+without it. The review usefulness read that links those records to their reviews and runs may be named only by the
+analytics read side and the dashboard, which draws no page of it, and never by a workflow or recording module, so no
+score it answers decides anything; it reads `observation_version: 1` alone and counts any other version as
+unsupported.
 
 **Specs:** [audit recovery](observability/event-streams.md#audit-event-log-event_log_path),
 [request usage](observability/usage.md#request-usage-observations),
