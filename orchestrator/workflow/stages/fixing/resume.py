@@ -80,6 +80,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.fixing import (
     bookmarks as _bookmarks,
+    continue_command as _continue_command,
     feedback as _feedback,
     models as _models,
     report_recovery as _report_recovery,
@@ -155,6 +156,7 @@ def _run_fixing_resume(
     followup: str,
     delivered: _models._FixingFeedback,
     owed: _late_gate_models._Spends,
+    findings=None,
 ) -> _models._FixingResumeRun:
     """Ensure the worktree, resume the locked dev session over `followup`,
     fingerprint the requirements it is handed, and read HEAD before/after.
@@ -202,7 +204,9 @@ def _run_fixing_resume(
     feedback's on the in_review route (`feedback_road`), each frozen over that
     same fingerprint, the batch, and `owed`, the round settlement the route's
     report rides, so a return that finished on its report is captured as it
-    comes back.
+    comes back. `findings` is what the followup delivers of a reviewer's
+    change request -- a replay's anchored post -- which the road asks the
+    developer to score, and None for any other followup.
     """
     wt = _dev_worktree._ensure_resume_worktree(ctx.spec, ctx.issue, ctx.state)
     checkout = _completion_roads.RoadCheckout(
@@ -216,6 +220,7 @@ def _run_fixing_resume(
         resume_context=_requirements.resume_context(read, delivered.issue_thread_ids, ctx.state),
         delivery=read.conversation(excluding=delivered.issue_thread_ids),
         completion=_resume_road(ctx, delivered, checkout, read.requirements_revision, owed),
+        findings=findings,
     ))
     ctx.state.set("last_agent_action_at", _usage._now_iso())
     ctx.state.set("user_content_hash", read.requirements_revision)
@@ -472,6 +477,8 @@ def _resume_fixing_and_dispatch_result(
         # is the surface as this tick found it.
         delivered,
         owed,
+        # A replay's anchored post delivers the reviewer's findings again.
+        None if replay_batch is None else _continue_command._replayed_findings(ctx.state, replay_batch),
     )
 
     # The three finished runs that put this batch in front of nobody, and

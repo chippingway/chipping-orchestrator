@@ -10,12 +10,15 @@ from unittest.mock import patch
 from orchestrator.agents.models import AgentInvocation, AgentResult, TerminalFailure, ToolLifecycle
 from orchestrator.observability.analytics import settings
 from orchestrator.workflow.engine import report_minting, report_records, task_snapshots
+from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
 from tests.support import task_snapshots as fixtures
 from tests.workflow.engine import completion_test_support as completions
 
 _STAGE = "resolving_conflict"
 _LINE = fixtures.snapshot_line()
 _REPLY = "Which change should I keep?"
+# A prompt handing the run no requirements and no finding.
+_UNASKED = DeveloperPrompt("", None)
 _RUN = AgentResult(
     None, f"{_LINE}\n{_REPLY}", 0, False, "", "ANALYTICS: CLI diagnostics",
     invocation=AgentInvocation("org/repo", 1, 2, 0, 3, "0123456789abcdef"),
@@ -74,11 +77,11 @@ class TaskSnapshotsTest(unittest.TestCase):
         self.assertEqual(fixtures.verdicts(self.sink), [("task_snapshot", "verified")])
 
     def _receive(self, returned):
-        return task_snapshots.receive(returned, _STAGE, None, None, self.world.state)
+        return task_snapshots.receive(returned, _STAGE, None, _UNASKED, self.world.state)
 
     def _record_report(self, road):
         world = self.world
         returned = completions.returned(world.invocation(), f"{_LINE}\n{completions.READY}")
-        public = task_snapshots.receive(returned, "implementing", road, None, world.state)
+        public = task_snapshots.receive(returned, "implementing", road, _UNASKED, world.state)
         handed = report_records.HandedRun(completions.IMPLEMENTATION.origin)
         return report_minting.delivered_report(world.github, world.issue, world.state, public, handed)

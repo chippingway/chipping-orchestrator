@@ -16,11 +16,12 @@ record refuses, wherever in the report it sits. The two review-item labels are
 spelled here once, so the fix prompt names the heading and the opener the
 reviewer's prompt asked for. The task snapshot request, which only the
 implementing roads append (`completion_roads`), is spelled from the analytics
-attachment vocabulary its reader reads."""
+attachment vocabulary its reader reads, as is the score request and its rubric
+(`_finding_assessments_note`), spelled here alone."""
 from __future__ import annotations
 
 from orchestrator.github import comments as _github_comments
-from orchestrator.observability.analytics.observations import attachments as _attachments
+from orchestrator.observability.analytics.observations import assessments as _assessments, attachments as _attachments
 from orchestrator.workflow.engine import report_outcome_models as _report_models
 
 _NO_BODY = "(no body)"
@@ -184,6 +185,57 @@ _TASK_SNAPSHOT_NOTE = (
     "outcome: the report outcome must still end your message. The orchestrator "
     "takes the line out of the reply it posts."
 )
+
+# The usefulness rubric, spelled once; a change to its meaning is another `RUBRIC_VERSION`.
+_RUBRIC = (
+    ("1", "Incorrect, wrong proposal"),
+    ("2", "No useful contribution"),
+    ("3", "Minor improvement, low-level rare edge case bug"),
+    ("4", "Meaningful improvement, correction or simplification, found minor bug"),
+    ("5", "High-value improvement, significant simplification, found critical bug"),
+)
+
+
+# Where a finding-assessments line goes, said by each request for one.
+_ASSESSMENTS_PLACED = (
+    "Write the line exactly once, never inside the report block or after "
+    "the outcome: the report outcome must still end your message. The "
+    "orchestrator takes the line out of the reply it posts."
+)
+
+
+def _finding_assessments_note(count: int) -> str:
+    """The request a prompt delivering a change request of `count` numbered items ends on: those items alone.
+
+    A request numbering none is answered with the line's empty object.
+    """
+    if not count:
+        return (
+            "Finding assessments: the reviewer's change request above numbers "
+            "no item, so there is nothing to score. For the orchestrator's "
+            "analytics, still put this line ABOVE your report outcome, on a "
+            "line of its own outside any code fence or quote, indented no more "
+            "than it is here:\n\n"
+            f"  {_attachments.PREFIX} {_attachments.FINDING_ASSESSMENTS} "
+            f"v{_attachments.FINDING_ASSESSMENTS_VERSION} {{}}\n\n{_ASSESSMENTS_PLACED}"
+        )
+    rubric = "\n".join(f"  {score} -- {meaning}" for score, meaning in _RUBRIC)
+    return (
+        "Finding assessments: for the orchestrator's analytics, also score how "
+        "useful each numbered item of the reviewer's change request above was "
+        f"-- items 1 to {count}, and only those; human comments quoted beside "
+        "them are not scored. Give each an integer score from 1 to 5 on this "
+        f"rubric (version {_assessments.RUBRIC_VERSION}):\n\n{rubric}\n\n"
+        "Write the scores as one JSON object on this single line, one entry "
+        "per item keyed by the item's number, each holding its integer "
+        f"`{_assessments.SCORE}` and a brief `{_assessments.EXPLANATION}` of "
+        f"at most {_assessments.EXPLANATION_REQUEST_CHARS} characters, with no "
+        "secrets in it, escaping quotes and line breaks. Put the line ABOVE "
+        "your report outcome, on a line of its own outside any code fence or "
+        "quote, indented no more than it is here:\n\n"
+        f"  {_assessments.TEMPLATE}\n\n{_ASSESSMENTS_PLACED}"
+    )
+
 
 _CONTINUE_RETRY_PROMPT = (
     "Resuming after a session/usage limit, execution failure "

@@ -54,6 +54,9 @@ FINDING_CHARS = 6000
 # Findings of one review a batch records.
 FINDINGS_PER_BATCH = 20
 
+# Characters of one finding assessment's explanation the record keeps.
+EXPLANATION_CHARS = 1000
+
 # Bytes one serialized record may take, its line break aside. The sink
 # escapes everything past ASCII, so a line's bytes are its characters.
 RECORD_BYTES = 8192

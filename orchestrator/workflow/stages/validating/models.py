@@ -48,7 +48,7 @@ swallowing a mistyped `after_sha=`.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +127,9 @@ class _ReviewerDecision:
     run: _ReviewerRun
     verdict: str
     body: str
+    # The one reading of the numbered findings of a live verdict's feedback (`findings.FindingsRead`), taken at its
+    # first ask and shared by its review batch and its handoff's prompt; None where no live round took one.
+    findings: Any = field(default=None, compare=False)
 
     @property
     def feedback(self) -> str:
@@ -266,6 +269,8 @@ class _RequestedChanges:
     round_n: int
     pr_number: Any
     feedback: str
+    # The live decision's reading of that feedback's findings; None where a later tick reads the record instead.
+    findings: Any = None
 
     def in_checkout(self, wt: Path) -> _RequestedChanges:
         """This handoff, its developer resuming in the checkout `wt` restored for it."""

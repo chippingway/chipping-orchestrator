@@ -43,6 +43,7 @@ the rotation decision made above it, not of the caller that asked for a resume.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from github.Issue import Issue
 
@@ -228,11 +229,12 @@ def _build_dev_spawn_prompt(
     rather than off this conversation, so a replacement session is handed the
     residual scope its predecessor's first spawn was, however far back on the
     thread the split summary sits. A resume is handed nothing: the transcript
-    it replays already holds it.
+    it replays already holds it. Either prompt carries the change request
+    the followup delivers (`_DevResumeRequest.findings`).
     """
     if not fresh:
         text = "\n\n".join(filter(None, (request.resume_context, request.followup_text)))
-        return DeveloperPrompt(text, request.resumed_requirements)
+        return DeveloperPrompt(text, request.resumed_requirements, request.findings)
     preamble_specs = (
         [] if request.followup_has_tracked_repos else config.default_repo_specs()
     )
@@ -242,7 +244,8 @@ def _build_dev_spawn_prompt(
     preamble = _prompts._build_fresh_respawn_preamble(
         request.spec, delivery.issue_text, delivery.rendered_text, preamble_specs, split_rationale,
     )
-    return delivery.prompt(f"{preamble}\n\n{request.followup_text}")
+    prompt = delivery.prompt(f"{preamble}\n\n{request.followup_text}")
+    return replace(prompt, findings=request.findings)
 
 
 def _persist_dev_session_after_run(

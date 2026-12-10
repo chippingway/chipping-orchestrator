@@ -13,6 +13,7 @@ from datetime import datetime
 from github.Issue import Issue
 
 from orchestrator.github.comments import filter_trusted, is_trusted_author
+from orchestrator.observability.analytics.observations.assessments import DeliveredFindings
 
 _NO_RETAINED_IDS: frozenset[int] = frozenset()
 
@@ -73,10 +74,15 @@ class IssueText:
 
 @dataclass(frozen=True, slots=True)
 class DeveloperPrompt:
-    """One attempt's prompt and the requirements its conversation received."""
+    """One attempt's prompt, the requirements its conversation received, and the change request it delivered.
+
+    `findings` is set on a handed request's fix, its replacement session, its
+    `/orchestrator continue` replay, and their continuations; None elsewhere.
+    """
 
     text: str
     requirements_revision: str | None
+    findings: DeliveredFindings | None = None
 
 
 def _prompt_comment_chunk(

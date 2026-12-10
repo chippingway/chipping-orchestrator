@@ -251,9 +251,9 @@ A task snapshot attachment occupies one `ANALYTICS: task-snapshot v1` line outsi
 leading spaces. It runs to the next line feed and ends before the first report marker outside a Markdown fence.
 The same boundary applies when the conservative report check refuses that marker. The snapshot's JSON object
 holds one non-blank `description` written once. Two task-snapshot lines at any versions produce a duplicate
-diagnostic. Other kinds with an object payload opener can be diagnosed when the reply supplies no task-snapshot
-line. An unsupported version, malformed payload, repeated key, line past 4,000 characters, or line reaching
-past the start of the report outcome produces a diagnostic naming the problem. The
+diagnostic. Other kinds but finding assessments, with an object payload opener, can be diagnosed when the reply
+supplies no task-snapshot line. An unsupported version, malformed payload, repeated key, line past 4,000
+characters, or line reaching past the start of the report outcome produces a diagnostic naming the problem. The
 `task_snapshot` and `observation_diagnostic` records carry `observation_version: 1` and their source invocation's
 `AgentInvocation` identity whole, in the encoding a run's own `agent_exit` record and optional trajectory record carry
 as `invocation`; a text says how long it was and whether it was cut, a character `jsonb` refuses is
@@ -262,9 +262,12 @@ nothing backfills a snapshot for a run that recorded none. A snapshot's `task_re
 formatter from the revision its run's report is stamped with. Both use the pinned requirements baseline when
 the handoff supplies no revision. The snapshot's `requirements_revision` names what its conversation was
 handed when known. A completed, identified developer run sends supplied
-versioned attachment lines to the recorder. Live collection skips replies without one. A direct recorder call with
-zero spans produces a `missing` diagnostic. A `review_batch` record, `observation_version: 1`, names the receipt digest
-of the verdict's feedback post as `review_ref` -- except a `parse_failed` batch whose digest could not be computed,
+versioned attachment lines to the recorder. Live collection skips replies without one, unless the prompt delivered a
+change request. A direct recorder call with zero spans produces a `missing` diagnostic. A `finding_assessment`,
+`observation_version: 1`, `rubric_version: 1`, is one valid entry of an `ANALYTICS: finding-assessments v1` line,
+naming its `finding_ref` as a `review_finding` does; each invalid entry is a `finding-assessments` diagnostic. A
+`review_batch` record, `observation_version: 1`, names the receipt digest of the verdict's feedback post as
+`review_ref` -- except a `parse_failed` batch whose digest could not be computed,
 which carries none -- and each `review_finding` names `<review_ref>#<item number>`. That receipt digests the
 request's round, subject, evidence claim, verdict, and feedback as persisted; a post an earlier build left unanchored,
 receipted over the first three alone, is not found, and the handoff posts the feedback again.
@@ -383,6 +386,7 @@ or lost write interrupted are current state, not historical compatibility.
 [trajectory records](observability/trajectories.md#trajectory-sink-trajectory_log_path),
 [task snapshot records](observability/event-streams.md#task-snapshot-records),
 [review batch records](observability/event-streams.md#review-batch-records),
+[finding assessment records](observability/event-streams.md#finding-assessment-records),
 [run identity](observability/event-streams.md#agent_exit-records),
 [requirements baselines](state-machine/delivery-stages.md#user-content-drift-detection),
 [watermark initialization](state-machine/delivery-stages.md#_handle_in_review-label-in_review),
@@ -451,6 +455,7 @@ or lost write interrupted are current state, not historical compatibility.
 [task snapshot records](../tests/observability/analytics/observations/test_recording.py),
 [task snapshot bounds](../tests/observability/analytics/observations/test_bounds.py),
 [review batch records](../tests/observability/analytics/observations/test_review_batches.py),
+[finding assessment records](../tests/observability/analytics/observations/test_assessments.py),
 [verification artifacts](../tests/github/test_verification_artifacts.py),
 [requirements baselines](../tests/workflow/engine/test_drift.py),
 [late first baselines](../tests/workflow/stages/decomposition/test_late_first_baseline.py),
@@ -796,8 +801,9 @@ Credential filtering does not enforce push authority; see [C-11].
 manifest the parser refuses with a concrete error, from a completed, accounted, read-only run, earns one correction
 asked under the very output contract the decompose prompt closes on, beside that exact error, and the correction's
 answer is read by the same parser and earns none of its own; a question, silence, or a failed, incomplete, timed-out,
-interrupted, or dirty run earns none, and no dependency list is inferred from a child's prose. Session identity is
-covered by [C-14].
+interrupted, or dirty run earns none, and no dependency list is inferred from a child's prose. A developer handed
+a change request scores its items on one line the same framing reads, against what its prompt delivered; a malformed
+or unrequested line is a diagnostic and changes nothing else. Session identity is covered by [C-14].
 
 **Specs:** [reply protocols](workflow.md).
 
@@ -805,7 +811,8 @@ covered by [C-14].
 [manifest contract](../tests/workflow/stages/decomposition/test_manifest.py),
 [correction eligibility](../tests/workflow/stages/decomposition/test_correction_eligibility.py),
 [manifest corrections](../tests/workflow/stages/decomposition/test_correction_road.py),
-[fuzzed manifests](../tests/repository/test_fuzz_targets.py).
+[fuzzed manifests](../tests/repository/test_fuzz_targets.py),
+[finding assessment requests](../tests/workflow/stages/validating/test_finding_assessments.py).
 
 ## C-09: Reports, review subjects, and verification
 
@@ -1040,12 +1047,12 @@ run's accounting. The tracked spawn observes a Codex launch for that collection 
 behind a fail-open guard, changing nothing the CLI is launched with; with the trajectory sink off no launch is
 observed, no native log is looked up or read, and no collector runs. A stream
 the usage parser refuses still writes no `agent_exit` record and publishes no total; its request usage alone is
-recorded, on a trajectory record marked `stream_refused`. A task snapshot and its diagnostics are observation alone:
-no usage total, accounting, completion capture, report settlement, or workflow decision reads one. Their recorder
-writes only where the analytics sink is on, needing no usage parse, trajectory sink, or database, behind one failure
-boundary from decoding the attachment spans through the append, behind a guarded read of where the sink is:
-settings that will not read, a refused append, or a diagnostic that cannot be written is one warning, a step that
-fails before the append is a diagnostic, and a lost observation owes no export, checkpoint, or agent run. Only the
+recorded, on a trajectory record marked `stream_refused`. A task snapshot, a finding assessment, and their diagnostics
+are observation alone: no usage total, accounting, completion capture, report settlement, or workflow decision reads
+one. Their recorders write only where the analytics sink is on, needing no usage parse, trajectory sink, or database,
+behind one failure boundary from decoding the attachment spans through the append, behind a guarded read of where the
+sink is: settings that will not read, a refused append, or a diagnostic that cannot be written is one warning, a step
+that fails before the append is a diagnostic, and a lost observation owes no export, checkpoint, or agent run. Only the
 telemetry copy is redacted, with the credential redactor, before it is made storable, cut, or serialized: every
 spelling of a credential is found, from each place it starts to each place it ends, overlapping ones included, before
 any text is replaced, in work bounded by a fixed amount per character searched -- a search stops once nothing can
@@ -1068,10 +1075,14 @@ determines the attachment spans and what is withheld. Publication, the content d
 text. A reply that framing withholds nothing from, from any agent, is its own public text, its outcome read by
 `report_markers`, so it is published, quoted, acknowledged, and settled exactly as before. In a reply a snapshot is
 withheld from, the framing's report markers decide the outcome: a marker its Markdown reading puts in a fence, or one
-a possible fence may enclose, reads as code, and an `ACK:` line is read in the text the stage receives. The workflow
-reserves an unfenced `ANALYTICS: task-snapshot v1` header with zero to three leading spaces and a space or tab
-after the version, including an empty or malformed payload. Ordinary `ANALYTICS:` prose, other kinds and versions,
-and fenced or indented examples retain their original text. For attachments, a
+a possible fence may enclose, reads as code, and an `ACK:` line is read in the text the stage receives. A reply only
+finding-assessments lines are withheld from has its public text read by `report_markers`, as it would be without
+them, and those lines are placed by the marker lines that reader takes in that text and no others: one Markdown
+puts in a fence counts, and one behind a lone carriage return the text keeps does not.
+The workflow
+reserves an unfenced `ANALYTICS: task-snapshot v1` or `finding-assessments v1` header with zero to three leading
+spaces and a space or tab after the version, including an empty or malformed payload. Ordinary `ANALYTICS:` prose,
+other kinds and versions, and fenced or indented examples retain their original text. For attachments, a
 matching bare run closes a fence zero to three spaces past its container's margin. In a list item the margin is the
 item's content column. A nonblank line dedented out of the item ends its fence before that line. An item holding nothing
 past its marker has its content column one past the marker and ends at a blank line set left of it. A block quote whose
@@ -1089,21 +1100,30 @@ original and hands the stage its public text and READY body with universal newli
 line, as in Markdown, so an attachment header may follow a lone carriage return, and so may a report marker in a
 reply a snapshot is withheld from. A report marker occupies its whole line, on the last one up to the spaces, tabs,
 and line breaks that end the reply. A v1 payload runs on to its LF or CRLF, keeping any lone carriage return inside
-it, and is withheld through that break.
+it, and is withheld through that break, no line inside it read for a fence or a marker, nor its header for locating
+the attachments after it. A withheld finding-assessments header is not read for a possible fence or the markers after
+it either, nor is the empty line whose line feed its removal pairs with a lone carriage return before it, so one
+before the final marker leaves the outcome the reply without it has. After a withheld snapshot header, alone or with
+finding-assessments headers right behind it, that empty line is left out only where the attachments after it are
+located. Past a withheld snapshot header, that reading for attachments reads the lines it holds only once a later
+attachment header asks where it stands, so such a line is read twice only where one follows it, even in a fenced
+example, and a report no such header follows is read once.
 An attachment after the final marker still invalidates the outcome. The developer question park, the unreported-work
 park, the fixing stage's misread- or undescribed-report park, and the late-revision reconciliation park explain
 where the snapshot belongs; other parks over that reply, such as a dirty checkout's, withhold it without that note.
 A READY block containing only v1 attachments is empty. Recovering a captured completion uses the outcome its
-capture recorded and records no second snapshot or diagnostic. With the sink disabled or a recorder step failing, the
-report settles and the run is counted as it would be without an attachment. A review batch and its findings are
-observation alone too, behind the same boundary: only a tracked reviewer return records one, never a recovered
-handoff, replay, or restart, and with the sink disabled or the recorder failing the verdict is handled as without it.
+capture recorded and records no second snapshot, score, or diagnostic. With the sink disabled or a recorder step
+failing, the report settles and the run is counted as it would be without an attachment. A review batch and its
+findings are observation alone too, behind the same boundary: only a tracked reviewer return records one, never a
+recovered handoff, replay, or restart, and with the sink disabled or the recorder failing the verdict is handled as
+without it.
 
 **Specs:** [audit recovery](observability/event-streams.md#audit-event-log-event_log_path),
 [request usage](observability/usage.md#request-usage-observations),
 [request collection](observability/trajectories.md#trajectory-sink-trajectory_log_path),
 [task snapshot records](observability/event-streams.md#task-snapshot-records),
-[review batch records](observability/event-streams.md#review-batch-records).
+[review batch records](observability/event-streams.md#review-batch-records),
+[finding assessment records](observability/event-streams.md#finding-assessment-records).
 
 **Checks:** [rewrite events](../tests/workflow/engine/test_rewrite_finish_event_stream.py),
 [rotation](../tests/github/test_event_log.py),

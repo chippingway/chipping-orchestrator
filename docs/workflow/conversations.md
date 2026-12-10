@@ -307,7 +307,8 @@ any code fence and with nothing after it:
   that text as GitHub returns it.
 
 Each report marker occupies a whole line. In a reply the workflow withholds a task snapshot from, LF, CRLF, and a
-lone carriage return each end a line, as Markdown reads them. Every other reply, from any agent, is read, published,
+lone carriage return each end a line, as Markdown reads them. Withheld finding-assessments lines before the final
+marker change nothing about how a reply is read, and any agent's reply nothing is withheld from is read, published,
 and quoted exactly as before.
 No other line may open on `REPORT:`, and an outcome never shares a message with an `ACK:` line, which stays the one
 finished reply without a report on the prompts that offer it. A question, a disagreement, or work that could not
@@ -320,8 +321,9 @@ either, and the Antigravity command recovery behind any of them — end with a r
 any code fence or quote. The request says the orchestrator takes that line out of the reply it posts. No other prompt
 asks, though any developer can supply a snapshot unprompted. Write the attachment on its own line above the outcome,
 for example `ANALYTICS: task-snapshot v1 {"description": "Add a retry limit."}`. The workflow sets aside
-an unfenced line with zero to three leading spaces and that exact kind and version followed by a space or tab,
-including a malformed or misplaced payload. Ordinary `ANALYTICS:` prose and other kinds and versions remain public.
+an unfenced `task-snapshot v1` or `finding-assessments v1` line with zero to three leading spaces and a space or tab
+after the version, including a malformed or misplaced payload. Ordinary `ANALYTICS:` prose and every other kind and
+version remain public.
 To publish a literal example, enclose it in a code fence or indent its line by four spaces or a tab. A closing run
 can have zero to three spaces of indentation from the left margin or, inside a list item, from its content column.
 A snapshot line dedented out of that item is outside its fence. Notices quote the public reply, and the published
@@ -332,6 +334,18 @@ The developer question park, the unreported-work park, the fixing stage's misrea
 the late-revision reconciliation park explain that the snapshot belongs above the first report marker; other parks,
 such as a dirty checkout's, withhold it without that note. These rules apply with analytics collection enabled or
 disabled.
+
+A prompt quoting a reviewer's change request — the direct fix, its replacement session, the `/orchestrator continue`
+replay of its post, and their ordinary continuations — ends asking for a 1-to-5 score of each of that request's
+numbered items alone, on the rubric `workflow/engine/prompt_notes.py` spells, on one `ANALYTICS: finding-assessments v1`
+line above the outcome; a request numbering no item asks for that line with an empty object `{}`, which scores
+nothing. A continuation that carries the request forward, such as the Antigravity recovery of a
+stopped command, asks again. Human pull-request feedback, a report-only refresh, a drift resume, and other stages ask
+nothing; so does the resume that carries only a human's answer to the developer's question, which delivers no findings
+even while the review anchor waits, so scores supplied there are recorded as `unrequested` and none is awarded. The
+line is withheld, placed, and noted as a snapshot is, except that in a reply only such lines are withheld from it is
+placed by the marker lines `report_markers` takes in the public text, and a malformed one changes nothing else
+([records](../observability/event-streams.md#finding-assessment-records)).
 
 The report may not contain the literal text `<!--orchestrator-` anywhere, not even inside inline code, a fenced code
 block, or a quotation; the prompt asks a developer who needs to discuss a receipt or marker to describe its format in

@@ -376,9 +376,9 @@ def recording_stops_the_tick(
     (`report_refusal_notices.last_message_note`): such a run may have stopped
     on a question, and the reply the notice asks for answers it. The message
     is the public reply this owner was handed, as `developer_reply` frames it:
-    a task-snapshot v1 attachment line withheld, every other `ANALYTICS:` line
-    (prose, another kind or version, a code example) kept. A reply that is
-    empty or only whitespace adds nothing.
+    a task-snapshot v1 or finding-assessments v1 attachment line withheld,
+    every other `ANALYTICS:` line (prose, another kind or version, a code
+    example) kept. A reply that is empty or only whitespace adds nothing.
 
     A run that did NOT complete and left no report is left alone here: the
     recorder answers False, recording and parking nothing. A launch nothing

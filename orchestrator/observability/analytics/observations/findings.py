@@ -98,6 +98,10 @@ class FindingsReading:
     problems: tuple[Problem, ...]
 
 
+# The reading of one feedback's findings, taken where it is asked for, as a caller shares it.
+FindingsRead = Callable[[], FindingsReading]
+
+
 def read_findings(feedback: str, code_blocks: CodeBlocks) -> FindingsReading:
     """The numbered findings of `feedback`, whose code `code_blocks` reads, and why any did not read."""
     if not feedback.strip():

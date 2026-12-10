@@ -212,6 +212,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import execution as _execution, worktree as _dev_worktree
 from orchestrator.workflow.stages.validating import (
+    feedback_posts as _feedback_posts,
     models as _models,
     requested_changes as _requested_changes,
     review_claims as _claims,
@@ -306,7 +307,7 @@ def hands_the_request_over(
     if ours and on_its_own:
         _dev_worktree._admitted_resume(spec, issue, state)
         _hands_it_off(_models._RequestedChanges(
-            gh, spec, issue, state, run.wt, run.round_n, run.pr_number, decision.feedback,
+            gh, spec, issue, state, run.wt, run.round_n, run.pr_number, decision.feedback, decision.findings,
         ), owned)
         return
     log.warning(
@@ -512,7 +513,10 @@ def _launches_the_developer(
     that result is written, posted, or pushed where another road moved what
     the retirement is decided on. Where
     `restores`, the checkout the developer resumes in is restored first -- a
-    request of its own, which that last check reads behind.
+    request of its own, which that last check reads behind. The prompt names
+    the findings it delivers (`feedback_posts.delivered`), counted off the
+    reading the live decision took, or read off `handed` where none was, so
+    its developer, or a replacement session, is asked to score them.
     """
     if restores:
         restored = _dev_worktree._ensure_resume_worktree(context.spec, context.issue, context.state)
@@ -521,7 +525,9 @@ def _launches_the_developer(
     if not launch.stands():
         return
     owed = _launch_hold.owed_launch(context, handed, launch.owed)
-    attempt = _requested_changes._run_requested_fix(context, owed=owed)
+    attempt = _requested_changes._run_requested_fix(
+        context, owed=owed, findings=_feedback_posts.delivered(handed, context.findings),
+    )
     if launch.retires(attempt):
         _requested_changes._finish_requested_fix(context, attempt, handed)
 

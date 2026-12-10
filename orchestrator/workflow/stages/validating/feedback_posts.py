@@ -37,17 +37,31 @@ for it, since findings may quote the pinned state's marker. The author is part
 of it: the anchor is replayed to a developer as this orchestrator's own words,
 outside the author allowlist, so a comment anybody else wrote in them is never
 taken.
+
+A developer prompt quoting the request delivers that digest and the items the
+feedback numbers, counted as the review batch counts them: off the reading
+the live round's review batch shares, or read once off the persisted request
+(`delivered`) or the anchored post a replay quotes (`delivered_by`), a count
+of none included, beside the head and report that review read.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+from functools import partial
 
 from orchestrator import config
 from orchestrator.github import comments as _github_comments
 from orchestrator.github.client import GitHubClient
-from orchestrator.workflow.engine import comments as _comments, report_record_values as _record_values
+from orchestrator.observability.analytics.observations import findings
+from orchestrator.observability.analytics.observations.assessments import DeliveredFindings
+from orchestrator.workflow.engine import (
+    comments as _comments,
+    report_record_values as _record_values,
+    review_findings_fences as _fences,
+    review_subjects as _review_subjects,
+)
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 
 # The receipt a post closes on above the orchestrator's marker: the digest of
@@ -64,7 +78,7 @@ _HEAD_RE = re.compile(r"\A:eyes: [^\n]* review \(round (?P<round>\d+)/\d+\) requ
 # findings optional, so any body reads as findings at least.
 _POST_RE = re.compile(
     "(?P<head>:eyes: [^\n]* requested changes:\n\n)?(?P<findings>.*?)"
-    "(?P<receipt>\n\n<!--orchestrator-review-feedback:sha256=[0-9a-f]{64}-->)?"
+    "(?P<receipt>\n\n<!--orchestrator-review-feedback:sha256=(?P<digest>[0-9a-f]{64})-->)?"
     f"(?P<marker>\n\n{re.escape(_comments._ORCH_COMMENT_MARKER)})?",
     re.DOTALL,
 )
@@ -97,6 +111,39 @@ def receipt_digest(held: _verdicts.ReturnedVerdict) -> str:
         sort_keys=True, separators=(",", ":"),
     )
     return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def delivered(
+    held: _verdicts.ReturnedVerdict, read: findings.FindingsRead | None = None,
+) -> DeliveredFindings | None:
+    """What a prompt quoting `held`'s feedback delivers: its digest, its items, and the head and report it reviewed.
+
+    Its items are counted off `read`, the reading of that feedback the live
+    round took, or read off `held` where there is none.
+    """
+    reviewed = _review_subjects.ReviewSubject
+    return DeliveredFindings.of(
+        partial(receipt_digest, held),
+        read or partial(findings.read_findings, held.feedback, _fences.markdown_code_blocks),
+        head=reviewed.commit_recorded_in(held.subject),
+        report=reviewed.identity_recorded_in(held.subject),
+    )
+
+
+def delivered_by(body: str, reviewed: object) -> DeliveredFindings | None:
+    """What a prompt quoting the post `body` delivers: its receipt's digest and its items; None with no receipt.
+
+    The head and report beside them are those of the subject `reviewed` records.
+    """
+    post = _POST_RE.fullmatch(body)
+    digest = post["digest"]
+    if digest is None:
+        return None
+    subject = _review_subjects.ReviewSubject
+    return DeliveredFindings.of(
+        partial(str, digest), partial(findings.read_findings, post["findings"], _fences.markdown_code_blocks),
+        head=subject.commit_recorded_in(reviewed), report=subject.identity_recorded_in(reviewed),
+    )
 
 
 def receipted(words: str, held: _verdicts.ReturnedVerdict) -> str:
