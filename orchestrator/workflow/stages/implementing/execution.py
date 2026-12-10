@@ -9,8 +9,9 @@ here rather than a tick later so a Claude session GC'd between polls does not
 park the issue for two ticks before recovering.
 
 On each tracked return, `task_snapshots.receive` frames the public reply and sends
-any supplied attachment from an eligible invocation to the recorder. This happens
-before quota retirement and the live pause check on that attempt.
+any supplied attachment from an eligible invocation to the recorder, beside the
+change request the attempt's prompt delivered. This happens before quota
+retirement and the live pause check on that attempt.
 
 The order the attempts and the writes are in is the contract. The command the
 plan locked is pinned before the first attempt, as the first spawn pins its
@@ -58,7 +59,8 @@ an incomplete Antigravity exit never, so the report survives the hold the
 pause reading decided, and a capture that did not settle holds the tick as a
 pause does. A capture nothing has decided yet holds every later launch.
 Each attempt is launched on the prompt its road hands it (`asked`), which on
-an implementing road ends on the task snapshot request.
+an implementing road ends on the task snapshot request, and on one delivering
+a change request -- its Antigravity continuation's too -- on the score request.
 """
 from __future__ import annotations
 
@@ -352,8 +354,7 @@ class _DevRunCoordinator:
             ),
         )
         agent_result = _task_snapshots.receive(
-            agent_result, self._options["stage"], road.handoff if road else None, prompt.requirements_revision,
-            self._state(),
+            agent_result, self._options["stage"], road.handoff if road else None, prompt, self._state(),
         )
         paused = self._held_on_quota(agent_result, resume_session_id) or agent_result.unaccounted or (
             self._options.get("pause_guard", True)

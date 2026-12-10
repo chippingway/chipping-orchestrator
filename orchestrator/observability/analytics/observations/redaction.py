@@ -166,6 +166,12 @@ _Redactor = Callable[[str], str]
 # A text as a record keeps it, or None for no text.
 _Kept = bounds.BoundedText | None
 
+# A text a reading decoded, beside the span of the reply its JSON string is written in.
+_Written = tuple[str, _Span]
+
+# Texts as records keep them, in order.
+_KeptTexts = tuple[_Kept, ...]
+
 
 class Telemetry(NamedTuple):
     """A reading's texts as a record keeps them: masked, redacted, and only then bounded.
@@ -202,11 +208,29 @@ class Credentials:
     def sanitized(self, message: str, reading: SnapshotReading) -> Telemetry:
         """The texts `reading` of `message` yields, every credential masked, bounded and storable."""
         shown = tuple(problem.spans for problem in reading.problems)
-        if reading.written_at is None and not any(shown):
-            return Telemetry(None, (None,) * len(shown))
+        written: tuple[_Written, ...] = ()
+        if reading.written_at is not None:
+            written = ((reading.description, reading.written_at),)
+        decoded, excerpts = self.decoded(message, written, shown, bounds.DESCRIPTION_CHARS)
+        return Telemetry(next(iter(decoded), None), excerpts)
+
+    def decoded(
+        self,
+        message: str,
+        written: tuple[_Written, ...],
+        shown: tuple[_Spans, ...],
+        limit: int,
+    ) -> tuple[_KeptTexts, _KeptTexts]:
+        """Each decoded text of `written`, cut to `limit`, and each excerpt of `shown` lines, every credential masked.
+
+        `written` pairs each text with the span of the reply it is written in, quotes aside.
+        """
+        if not written and not any(shown):
+            return (), (None,) * len(shown)
         reply = _Masker.over(message, self)
-        description = self._kept(reply, reply.described(reading), bounds.DESCRIPTION_CHARS)
-        return Telemetry(description, self._excerpts(reply, shown))
+        texts = (reply.decoded(*text) for text in written)
+        kept = tuple(self._kept(reply, text, limit) for text in texts)
+        return kept, self._excerpts(reply, shown)
 
     def passages(self, message: str, spans: _Spans, limit: int) -> tuple[_Kept, ...]:
         """Each of the ordered `spans` of `message` as a record keeps it, cut to `limit` characters.
@@ -531,19 +555,17 @@ class _Masker:
         closed = _closed(message, cls._merged(found))
         return cls(message, cls._merged(closed), _Pieces(message, _ESCAPE_DEPTH).escaped_past())
 
-    def described(self, reading: SnapshotReading) -> _Shown | None:
-        """The description `reading` decoded from where the reply writes it, beside the spans decoded from a credential.
+    def decoded(self, text: str, written_at: _Span) -> _Shown:
+        """`text`, decoded from where the reply writes it at `written_at`, beside the spans decoded from a credential.
 
-        Raises where that spelling does not decode to the description the
-        reader read, rather than masking a text other than the one recorded.
+        Raises where that spelling does not decode to the text the reader
+        read, rather than masking a text other than the one recorded.
         """
-        if reading.written_at is None:
-            return None
-        start, end = reading.written_at
+        start, end = written_at
         decoded = _Decoded.of(self.message[start:end])
-        if decoded.text != reading.description:
-            raise ValueError("the description does not decode from where the reply writes it")
-        overlapping = self._overlapping((reading.written_at,))
+        if decoded.text != text:
+            raise ValueError("the text does not decode from where the reply writes it")
+        overlapping = self._overlapping((written_at,))
         return (decoded.text, decoded.covered(overlapping))
 
     def excerpt(self, lines: _Spans) -> _Shown | None:

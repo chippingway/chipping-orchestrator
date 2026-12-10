@@ -39,7 +39,11 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.workflow.engine import comments as _comments, messages as _messages
+from orchestrator.workflow.engine import (
+    comments as _comments,
+    messages as _messages,
+    review_subjects as _review_subjects,
+)
 from orchestrator.workflow.engine.prompt_inputs import Comment
 from orchestrator.workflow.stages.fixing import (
     bookmarks as _bookmarks,
@@ -48,8 +52,12 @@ from orchestrator.workflow.stages.fixing import (
     state as _state,
 )
 from orchestrator.workflow.stages.implementing import session as _dev_session
+from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts, state as _validating_state
 
 log = logging.getLogger("orchestrator.workflow")
+
+# The validating route's replay anchor: the id of the reviewer-feedback post.
+_REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
 
 
 def _reconstruct_pending_fix_batch(
@@ -196,6 +204,23 @@ def _commands_only(
         review_summaries=[],
         known_through=feedback.known_through,
     )
+
+
+def _replayed_findings(state, replayed: _models._FixingFeedback):
+    """What the validating route's replay delivers of a change request: the findings of its anchored post, or None.
+
+    The post is the one the anchor selects in the replayed conversation
+    (`_anchored`); guidance quoted beside it delivers nothing. Its head and
+    report are those of the subject the last returned reviewer recorded: a
+    settlement clears the anchor, and no reviewer returns while it stands.
+    """
+    anchor = state.get(_REVIEWER_ANCHOR)
+    if state.get(_state._PENDING_FIX_AT) is not None or not _validating_state._is_whole(anchor):
+        return None
+    posts = (comment.body for comment in replayed.pr_conversation if comment.id == anchor)
+    post = next(posts, None)
+    reviewed = state.get(_review_subjects.RETURNED_SUBJECT)
+    return None if post is None else _feedback_posts.delivered_by(post, reviewed)
 
 
 def _handle_continue_command(

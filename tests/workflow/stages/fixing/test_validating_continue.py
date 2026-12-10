@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from orchestrator.workflow.engine import prompt_notes
 from tests.workflow.agent_failure_values import (
     FIVE_HOUR_LIMIT_MESSAGE,
     FIVE_HOUR_LIMIT_QUESTION,
@@ -598,11 +599,12 @@ class ValidatingQuotaParkContinueTest(unittest.TestCase, _PatchedWorkflowMixin):
         )
 
     def _assert_retry_taken(self, mocks, reviewer) -> None:
-        """Exactly the reviewer's request, on a fresh spawn of the developer's
-        pinned command in the checkout still holding the unfinished fix,
-        charged as one more run, and the fix back in review."""
+        """Exactly the reviewer's request and the request to score its item, on a
+        fresh spawn of the developer's pinned command in the checkout still
+        holding the unfinished fix, charged as one more run, and back in review."""
+        scored = prompt_notes._finding_assessments_note(1)
         self.assertEqual(
-            replayed_task(only_prompt(mocks)), pr_feedback_prompt([reviewer]),
+            replayed_task(only_prompt(mocks)), f"{pr_feedback_prompt([reviewer])}\n\n{scored}",
         )
         agent_call = mocks[RUN_AGENT].call_args
         options = agent_call.kwargs["options"]

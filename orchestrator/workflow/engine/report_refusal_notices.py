@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a human and the log are told about a report this build would not record.
 
-A withheld snapshot following a report marker has a placement note so the park
-can identify the offending line without disclosing its contents.
+A withheld attachment -- a task snapshot or finding assessments -- following a
+report marker has a placement note so the park can identify the offending line
+without disclosing its contents.
 
 A finished run's report that cannot be recorded holds the tick, and the notice
 announcing the hold is the whole of what the human who answers it is told: the
@@ -222,8 +223,8 @@ def snapshot_placement_note(agent_result: AgentResult) -> str:
         and agent_result.reply.trailing_snapshot
     ):
         return (
-            "\n\nA task snapshot followed the last report marker. Move it before the first `REPORT:` line "
-            "and resend the report."
+            "\n\nAn `ANALYTICS:` attachment line followed the last report marker. "
+            "Move it before the first `REPORT:` line and resend the report."
         )
     return ""
 
@@ -234,9 +235,9 @@ def last_message_note(agent_result: AgentResult) -> str:
     The park over committed work no usable report describes asks for a reply,
     and the run behind it may have ended on a question; quoted here, that
     question reaches the human who writes the reply. The message is the run's
-    public reply as `developer_reply` frames it -- a task-snapshot v1
-    attachment line withheld, every other `ANALYTICS:` line (prose, another
-    kind or version, a code example) kept -- rendered through
+    public reply as `developer_reply` frames it -- a task-snapshot v1 or
+    finding-assessments v1 attachment line withheld, every other `ANALYTICS:`
+    line (prose, another kind or version, a code example) kept -- rendered through
     `messages._as_blockquote` as the other park notices quote a last agent
     message. A reply that is empty or only whitespace adds nothing.
     """

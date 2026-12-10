@@ -10,7 +10,8 @@ is recorded under, the requirements the run is handed, the input its prompt
 delivers, and the checkout it runs in -- because none of that can be told
 afterwards from what the run left: the thread may have moved on, and the
 checkout is the run's own output. Every attempt on these three is handed its
-prompt ending on the task snapshot request (`asked`), and no other road's is.
+prompt ending on the task snapshot request (`asked`), and no other road's is;
+on any road, a prompt delivering a change request ends on the score request.
 
 The shared coordinator (`execution`) asks the road about every actual
 attempt as it returns, behind the attempt's own accounting, quota retirement,
@@ -114,15 +115,20 @@ class CompletionRoad:
     checkout: RoadCheckout
 
     def asked(self, prompt: _inputs.DeveloperPrompt) -> _inputs.DeveloperPrompt:
-        """`prompt` as this road hands it to an attempt, ending on the task snapshot request on an implementing road.
+        """`prompt` as this road hands it to an attempt, ending on the analytics requests it earns.
 
-        Asked of every attempt before it launches, a fresh retry and an
-        Antigravity command recovery included, so an attempt is captured with
-        the prompt it ran on.
+        An implementing road's ends on the task snapshot request, and one
+        delivering a change request (`DeveloperPrompt.findings`) on the score
+        request. Asked of every attempt before it launches, a fresh retry and
+        an Antigravity command recovery included, so an attempt is captured
+        with the prompt it ran on.
         """
-        if self.handoff.route not in _ASKING:
-            return prompt
-        return replace(prompt, text=f"{prompt.text}\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}")
+        text = prompt.text
+        if self.handoff.route in _ASKING:
+            text = f"{text}\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}"
+        if prompt.findings is not None:
+            text = f"{text}\n\n{_prompt_notes._finding_assessments_note(prompt.findings.count)}"
+        return replace(prompt, text=text)
 
     def captures(
         self, gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState, attempt: Attempt,

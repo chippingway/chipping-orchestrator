@@ -49,6 +49,13 @@ _ONE_REVIEW = ("review_batch", "review_finding")
 
 SET_LABEL = "set_workflow_label"
 
+# Guidance a replay carries, numbered as a finding is, and a reply scoring both items.
+_GUIDANCE = "2. Also rename the flag."
+_BOTH = '{"1": {"score": 4, "explanation": "Real bug."}, "2": {"score": 5, "explanation": "Mine."}}'
+_FIXED = _support.developer().last_message
+_BOTH_SCORED = f"ANALYTICS: finding-assessments v1 {_BOTH}\n{_FIXED}"
+_UNDELIVERED = (None, "undelivered")
+
 
 def _loses_the_post(case, reply: str) -> None:
     """The tick whose reviewer returned `reply`, its feedback post taken with its response lost."""
@@ -61,6 +68,14 @@ def _loses_the_post(case, reply: str) -> None:
 def _review_events(case) -> tuple:
     """The events of the review records on `case`'s analytics sink, oldest first."""
     return tuple(record["event"] for record in task_snapshots.reviews(case.analytics_sink))
+
+
+def _reviewed_over(case) -> tuple:
+    """The head and report each finding assessment on `case`'s sink names, then those of the one review batch."""
+    reviewed = operator.itemgetter("head", "report")
+    assessed = task_snapshots.reviews(case.analytics_sink, ("finding_assessment",))
+    batch = task_snapshots.reviews(case.analytics_sink)[0]
+    return list(map(reviewed, assessed)), [reviewed(batch)]
 
 
 def _returns_again(case) -> int:
@@ -176,6 +191,26 @@ class LegacyPostTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         self.assertEqual((ran.call_count, resumed), (1, None))
         self.assertEqual(self.feedback_posts(), [post])
         self._names_the_finding(post, ran.call_args.args[1])
+
+    def test_a_replay_scores_only_reviewer_items(self) -> None:
+        # The developer handed the request timed out, and a continue carrying
+        # guidance replays it to a fresh one, asked about the reviewer's item
+        # alone: that score is kept under the post's receipt, the guidance's not,
+        # beside the head and report that review read.
+        post = self._loses_a_review()
+        run = _disposed.fixing()
+        run[_world.RUN_AGENT] = [_agent(session_id=_world.DEV_SESSION, timed_out=True)]
+        self.finishes(**run)
+        self.asks_to_continue(f"{_resumed.CONTINUE}\n\n{_GUIDANCE}")
+        run[_world.RUN_AGENT] = [_agent(session_id=_world.DEV_SESSION, last_message=_BOTH_SCORED)]
+        replayed = self.fixes(**run)
+        prompt = replayed.call_args.args[1]
+        self.assertIsNone(replayed.call_args.kwargs["options"].resume_session_id)
+        self.assertIn(_GUIDANCE, prompt)
+        self.assertIn(task_snapshots.ASKED, prompt)
+        finding = f"{self._names_the_finding(post, prompt)}#1"
+        self.assertEqual(task_snapshots.scored(self.analytics_sink), [(finding, 4), _UNDELIVERED])
+        self.assertEqual(*_reviewed_over(self))
 
     def _loses_a_review(self) -> str:
         """A live change request recorded on the sink, its findings indented in the reply, its post's response lost.

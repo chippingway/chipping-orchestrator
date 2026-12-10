@@ -409,6 +409,8 @@ foundation layer for the Postgres aggregation step.
   kinds carry the invocation identity and report outcome. [Task snapshot fields](#task-snapshot-records).
 - `review_batch` / `review_finding` — a live reviewer's verdict and each numbered item of its feedback.
   [Review batch fields](#review-batch-records).
+- `finding_assessment` — one score a developer handed a change request gave one of its items.
+  [Finding assessment fields](#finding-assessment-records).
 - `park_awaiting_human` — `GitHubClient.emit_event` (and the in-memory fake client) alongside the audit
   `park_awaiting_human`; one record per human-wait transition; carries `stage`, `reason`, and structured extras (e.g.
   `route`, `agent_role`, `session_id`, `backend`, `review_round`, `retry_count`, `pr_number`, `conflict_round`,
@@ -835,10 +837,11 @@ The candidate starts a line, after an LF, a CRLF, or a lone carriage return, and
 keeps its last-message file's own line endings beside the universal-newline `last_message` its other readers take, and
 the attachment is read from those, so a lone carriage return between JSON tokens belongs to the payload. Fence
 characters in a block quote's raw HTML are literal too, and that HTML leaves no paragraph for a later line to continue.
-The workflow sets aside `task-snapshot v1` lines,
-including malformed payloads. For another kind, the payload must open with `{` to qualify as a candidate. A line such as
-`ANALYTICS: schema v2 adds a column.` stays public and produces no observation. Other kinds and versions stay
-public. The recorder considers other kinds for a diagnostic only when there is no task-snapshot candidate.
+The workflow sets aside `task-snapshot v1` and `finding-assessments v1` lines, including malformed payloads. Either
+kind's line is a candidate at any version; for another kind, the payload must open with `{`. A line such as
+`ANALYTICS: schema v2 adds a column.` stays public and produces no observation. Other kinds and versions stay public.
+The recorder considers other kinds, finding assessments aside, for a diagnostic only when there is no task-snapshot
+candidate.
 A snapshot requires exactly one task-snapshot line, before the outcome, carrying the supported version and a JSON
 object with one non-blank `description` written once.
 The decoder reads the original spelling. A duplicate key is `malformed`, and a credential's line break
@@ -976,6 +979,30 @@ next item, to a heading or a divider (`---`, `- - -`) at the margin, or to a non
 block. A line ends where Markdown ends one: at an LF, a CRLF, or a lone carriage return. Only the telemetry copy is
 bounded; the reviewer's reply, the post, and the developer's handoff are unchanged, and the sink's best-effort boundary
 is the task snapshot's.
+
+### Finding assessment records
+
+A developer prompt that quotes a change request ([see
+which](../workflow/conversations.md#the-developer-report-contract-in-developer-prompts)) asks for one line above the
+outcome, such as `ANALYTICS: finding-assessments v1 {"1": {"score": 4, "explanation": "Caught a real bug."}}`, withheld,
+placed, bounded (16,000 characters), and versioned as a snapshot is, except that in a reply only finding-assessments
+lines are withheld from it is placed before the first report marker the public text is read with, even one in a
+Markdown fence, never one behind a lone carriage return that text keeps. Each valid entry of a completed, identified
+run's reply is one `finding_assessment` carrying the common observation fields, `attachment_version`,
+`rubric_version`, `review_ref`, `finding_ref` (`<review_ref>#<position>`), `position`, `score`, `explanation`
+(redacted, bounded at 1,000 characters), and the `head` and `report` reviewed, which an `/orchestrator continue`
+replay reads off the subject the last returned reviewer recorded.
+Each other item the line writes, and the line's
+problem, is an `observation_diagnostic` with `item` `finding-assessments` and `counts` (`delivered`, `found`, `entries`,
+`scored`): `undelivered`, `conflicting` (entries for one item disagree), `malformed_entry`, `score_missing`,
+`score_invalid` (a boolean, string, float, or number out of range), and `explanation_missing` name the item's
+`finding_ref` where it was delivered, beside the valid entries kept, and a delivered item the line leaves out is
+`score_missing` too;
+`missing` (no line where a request was delivered, even one numbering no item, whose empty object `{}` scores nothing),
+`unrequested` (a line where none was), or a refused line scores
+nothing. A prompt's `delivered` count is the batch's `count`: the live round reads the feedback once for both, sink
+on or off, and a later tick or a replay reads the request or the post once. A later reply appends its own records, a
+recovered capture records none, and no workflow decision reads one.
 
 ## Agent-run budget records (both sinks)
 

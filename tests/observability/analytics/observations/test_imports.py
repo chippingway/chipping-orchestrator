@@ -27,7 +27,10 @@ _RECORDER = "recorder"
 # The declared inventory. A new owner is a deliberate edit here and a
 # paragraph in the module map, which is what the inventory check compares the
 # directory against.
-_OWNERS = ("attachments", "bounds", "findings", "records", _RECORDER, "redaction", "reviews")
+_OWNERS = (
+    "assessment_recording", "assessments", "attachments", "bounds", "findings", "records", _RECORDER, "redaction",
+    "reviews",
+)
 
 # What an import of any owner here costs before it names anything: the root
 # package and the chain down to this one.
@@ -39,15 +42,18 @@ _ALWAYS_PLANTED = frozenset((
 
 # What each owner may reach beyond its own siblings. The readers, the bounds,
 # and the redaction are leaves -- the findings reader is handed the workflow's
-# Markdown reading rather than importing it; the payloads, the review's among
-# them, build on the shared envelope and
-# the one invocation encoding every run record shares; the recorder adds the
+# Markdown reading rather than importing it -- but for the assessment reader,
+# which warns on the sink's channel of a delivered count it could not read; the
+# payloads, the review's among them, build on the shared envelope and
+# the one invocation encoding every run record shares; the recorders add the
 # configuration owner the sink knob is read through. The
 # credential redactor and the policy it masks by are reached inside the call
 # that redacts, so no import plants them, and the agent identity is a type
 # alone: an owner here importing the agents package would charge every
 # producer for the runner behind it.
 _REACHABLE = MappingProxyType({
+    "assessment_recording": (_CONFIG, _IDENTITY, _SINK),
+    "assessments": (_SINK,),
     "attachments": (),
     "bounds": (),
     "findings": (),

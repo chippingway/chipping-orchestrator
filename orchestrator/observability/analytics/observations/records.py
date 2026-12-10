@@ -25,7 +25,8 @@ including one for a decoding failure, carries that verdict (`ready`,
   revision the run's report is stamped with, which the caller hands beside
   the first, so the reference names the report a reader is handed.
 * `observation_diagnostic` is why a reply yielded no observation: the item
-  it is about, the category, the counts the collection reached -- the
+  it is about -- the attachment kind, `task-snapshot` unless named -- the
+  category, the counts the collection reached -- for a snapshot the
   attachment lines `found`, and how many were `readable` as a snapshot, which
   says nothing about what reached the sink -- and a bounded excerpt of the
   refused lines where there are any.
@@ -54,7 +55,7 @@ DIAGNOSTIC_EVENT = "observation_diagnostic"
 OBSERVATION_VERSION = 1
 
 # The fields a record carries a bounded text in, which the record limit drops.
-_TEXTS = (attachments.DESCRIPTION, "excerpt", "finding")
+_TEXTS = (attachments.DESCRIPTION, "excerpt", "finding", "explanation")
 
 
 @dataclass(frozen=True)
@@ -104,17 +105,20 @@ def diagnostic_record(
     category: str,
     counts: dict,
     excerpt: bounds.BoundedText | None = None,
-    error: str | None = None,
+    **named: str | None,
 ) -> dict:
-    """The `observation_diagnostic` record one problem becomes; `error` names a failed step's exception type."""
+    """The `observation_diagnostic` record one problem becomes, about the task snapshot unless `named` says.
+
+    `named` may add an `item`, a failed step's `error`, or an unscored entry's `finding_ref`.
+    """
+    fields = {"item": attachments.TASK_SNAPSHOT, **named}
     return _observation(
         run,
         DIAGNOSTIC_EVENT,
-        item=attachments.TASK_SNAPSHOT,
         category=category,
         counts=counts,
         excerpt=None if excerpt is None else excerpt.fields(),
-        error=error,
+        **fields,
     )
 
 

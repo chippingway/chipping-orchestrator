@@ -26,6 +26,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.observability.analytics.observations.assessments import DeliveredFindings
 from orchestrator.workflow import state as _workflow_state
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
@@ -74,6 +75,9 @@ class _DevResumeRequest:
     # Current requirements to put ahead of the followup on an existing session.
     # A fresh session receives its issue context in the respawn preamble.
     resume_context: str = ""
+    # The reviewer's change request the followup delivers, carried by every
+    # prompt the resume builds so each attempt is asked to score its items.
+    findings: DeliveredFindings | None = None
 
     @property
     def fresh_delivery(self) -> _delivery.IssuePromptDelivery | None:

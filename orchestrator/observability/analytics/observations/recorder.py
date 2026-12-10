@@ -98,11 +98,11 @@ def record_task_snapshot(run: records.ObservedRun, attachment: attachments.Attac
 
 
 def record_review(
-    review: reviews.ObservedReview, reference: Callable[[], str], feedback: str, code_blocks: findings.CodeBlocks,
+    review: reviews.ObservedReview, reference: Callable[[], str], feedback: str, read: findings.FindingsRead,
 ) -> None:
     """Record `review`, named by what `reference` answers, and the numbered findings of `feedback`.
 
-    `code_blocks` reads the feedback's code. With the sink off (`sink_path`)
+    `read` answers their reading. With the sink off (`sink_path`)
     neither the reference nor the feedback is read, and with it on both are
     read inside the guard. Raises nothing: a step failing before the append
     tries to write the batch alone, and is one warning where that fails too;
@@ -111,7 +111,7 @@ def record_review(
     path = sink_path()
     if path is None:
         return
-    _ReviewRecording(review, path).record(reference, feedback, code_blocks)
+    _ReviewRecording(review, path).record(reference, feedback, read)
 
 
 class _Recording:
@@ -222,16 +222,16 @@ class _ReviewRecording(_Recording):
         self._review = review
         self._reading: findings.FindingsReading | None = None
 
-    def record(self, reference: Callable[[], str], feedback: str, code_blocks: findings.CodeBlocks) -> None:
-        """Record the batch, named by `reference`, of `feedback`'s findings and a record of each; diagnose a failure."""
+    def record(self, reference: Callable[[], str], feedback: str, read: findings.FindingsRead) -> None:
+        """Record the batch, named by `reference`, of `feedback`'s findings `read` answers; diagnose a failure."""
         try:
-            self._recorded(reference, feedback, code_blocks)
+            self._recorded(reference, feedback, read)
         except Exception as error:  # noqa: BLE001 - an observation is lost, never the run that returned it
             self._diagnose(error)
 
-    def _recorded(self, reference: Callable[[], str], feedback: str, code_blocks: findings.CodeBlocks) -> None:
+    def _recorded(self, reference: Callable[[], str], feedback: str, read: findings.FindingsRead) -> None:
         self._review = replace(self._review, review_ref=reference())
-        self._reading = findings.read_findings(feedback, code_blocks)
+        self._reading = read()
         self._step = Step.REDACTION
         self._credentials = redaction.Credentials.held()
         kept = self._reading.spans[:bounds.FINDINGS_PER_BATCH]

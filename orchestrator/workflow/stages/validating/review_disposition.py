@@ -202,14 +202,15 @@ class VerdictInHand:
         their declaration sits in. The claim, its refusal, and its
         transaction are `claimed`'s as they stand: formatting decides nothing.
 
-        It is the one place a review is observed (`review_observations`); a
-        verdict a later tick finds waiting is put in hand by `replayed` and
-        records nothing.
+        It is the one place a review is observed (`review_observations`),
+        whose reading of the feedback's findings the decision keeps for its
+        handoff's prompt; a verdict a later tick finds waiting is put in hand
+        by `replayed` and records nothing.
         """
         concise = replace(decision, body=_findings._concise_findings(decision.feedback))
         in_hand = cls(concise, claimed.claim, claimed.refusal, claimed.pending)
-        _records_the_review(concise, in_hand.returned())
-        return in_hand
+        read = _records_the_review(concise, in_hand.returned())
+        return replace(in_hand, decision=replace(concise, findings=read))
 
     @classmethod
     def replayed(cls, run: _ReviewerRun, returned: _verdicts.ReturnedVerdict) -> VerdictInHand | None:

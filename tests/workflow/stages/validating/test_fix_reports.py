@@ -108,8 +108,8 @@ LAST_MESSAGE_INTRO = (
 )
 
 PLACEMENT_NOTE = (
-    "\n\nA task snapshot followed the last report marker. Move it before the "
-    "first `REPORT:` line and resend the report."
+    "\n\nAn `ANALYTICS:` attachment line followed the last report marker. "
+    "Move it before the first `REPORT:` line and resend the report."
 )
 
 QUESTION = (

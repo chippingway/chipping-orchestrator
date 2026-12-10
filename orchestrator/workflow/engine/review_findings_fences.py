@@ -55,8 +55,9 @@ multiple of four columns, as Markdown counts it.
 """
 from __future__ import annotations
 
+import copy
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 from orchestrator.workflow.engine import (
@@ -131,7 +132,15 @@ _INDENTED_TEXT_RE = re.compile(rf"{_CODE_INDENT}[ \t\r]*+[^ \t\r]")
 # interrupts no paragraph.
 _BLOCK_INDENT = 3
 
-_FenceLine = tuple[re.Match[str], int | None]
+# A line, and the content column of the fence open after it as written and, at an attachment header, as kept.
+_Column = int | None
+_FenceLine = tuple[re.Match[str], _Column, _Column]
+
+# A line as a reading reads it: its number and its text, tabs expanded.
+_Line = tuple[int, str]
+
+# A question `fence_columns` asks of one line of its text.
+_LineQuestion = Callable[[re.Match[str]], bool]
 
 
 @dataclass(frozen=True)
@@ -174,15 +183,6 @@ def markdown_code_blocks(lines: Sequence[str]) -> Iterator[CodeBlock]:
         yield reading.block.ended(len(lines))
 
 
-def fence_columns(text: str) -> Iterator[_FenceLine]:
-    """Each original line and the content column of any Markdown fence it leaves open."""
-    reading = _Reading(reply=True)
-    for number, line in enumerate(_fences._LINE_RE.finditer(text)):
-        reading.after(number, line.group().expandtabs(_TAB_STOP))
-        block = reading.block
-        yield line, block.column if isinstance(block, _Fence) else None
-
-
 @dataclass(frozen=True)
 class _Fence:
     """An open fence: the line it opened on, its run, and the content column of the list item holding it."""
@@ -190,6 +190,18 @@ class _Fence:
     opening: int
     run: str
     column: int
+
+    @classmethod
+    def column_open(cls, reading: _Reading, header: str | None = None) -> int | None:
+        """The content column of the fence `reading` leaves open, if it leaves one, around `header` where given.
+
+        `header`, an attachment header `reading` has yet to read, opens and
+        closes no fence, so it sits in the one open unless it ends its list item.
+        """
+        block = reading.block
+        if isinstance(block, cls) and not (header and block.ends_before(header)):
+            return block.column
+        return None
 
     def ends_before(self, line: str) -> bool:
         """Whether `line` ends the list item holding the fence, and the fence with it."""
@@ -384,6 +396,78 @@ class _Reading:
         while self._columns and self._columns[-1] > indent:
             self._columns.pop()
         return ended
+
+
+class _Readings:
+    """A reply's Markdown read as written and as kept: one reading until a line only one of them drops parts them.
+
+    Past that, the kept reading holds back the lines it keeps and reads them
+    only once an attachment header asks where it stands, so a line is read
+    twice only where such a header follows it.
+    """
+
+    def __init__(self) -> None:
+        self.written = _Reading(reply=True)
+        self._kept: _Reading | None = None
+        self._behind: list[_Line] = []
+        self._line: _Line = (0, "")
+
+    @classmethod
+    def fence_columns(
+        cls, text: str, unread: _LineQuestion, heads: _LineQuestion, unwritten: _LineQuestion, unkept: _LineQuestion,
+    ) -> Iterator[_FenceLine]:
+        """Each original line beside the content column of any Markdown fence it leaves open, as written and as kept.
+
+        Neither reading reads a line `unread` names, asked of each line as the
+        line before it is consumed. A line `heads` names is read on a copy and
+        asked again once it is consumed itself: the written reading keeps it
+        only where it is not `unwritten`, and the kept reading only where it
+        is not `unkept`, so the lines after one a reading drops read there as
+        if it were never written. The kept column is answered at a line
+        `heads` names alone.
+        """
+        readings = cls()
+        for number, line in enumerate(_fences._LINE_RE.finditer(text)):
+            if unread(line):
+                yield line, _Fence.column_open(readings.written), None
+                continue
+            draft = readings.draft(number, line.group(), headed=heads(line))
+            yield line, _Fence.column_open(draft), readings.kept_column(draft)
+            readings.keep(draft, unwritten=unwritten(line), unkept=unkept(line))
+
+    def draft(self, number: int, line: str, *, headed: bool) -> _Reading:
+        """The written reading once it reads `line`, line `number`: on a copy where the line is `headed`."""
+        self._line = (number, line.expandtabs(_TAB_STOP))
+        draft = copy.deepcopy(self.written) if headed else self.written
+        draft.after(*self._line)
+        return draft
+
+    def kept_column(self, draft: _Reading) -> int | None:
+        """Where `draft` read the line on a copy, a header, the content column of the fence kept open around it.
+
+        The kept reading reads the lines it holds back first; a line read in
+        place is no header, and is answered None.
+        """
+        if draft is self.written:
+            return None
+        if self._kept is None:
+            return _Fence.column_open(draft)
+        for held in self._behind:
+            self._kept.after(*held)
+        self._behind.clear()
+        return _Fence.column_open(self._kept, self._line[1])
+
+    def keep(self, draft: _Reading, *, unwritten: bool, unkept: bool) -> None:
+        """Keep the line `draft` read in each reading that does not drop it; one only one of them drops parts them."""
+        if self._kept is None and unwritten != unkept:
+            self._kept = self.written if unkept else draft
+        elif self._kept is not None and not unkept:
+            self._behind.append(self._line)
+        if not unwritten:
+            self.written = draft
+
+
+fence_columns = _Readings.fence_columns
 
 
 def _list_marker(line: str, column: int, *, interrupting: bool = False) -> re.Match[str] | None:

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.observations import attachments, recorder, records, reviews
+from orchestrator.observability.analytics.observations import attachments, findings, recorder, records, reviews
 from orchestrator.workflow.engine import review_findings_fences
 
 REPO = "owner/repo"
@@ -140,7 +140,10 @@ class SinkCase(unittest.TestCase):
 
         The feedback's code is read as the workflow reads it.
         """
-        recorder.record_review(review, reference, feedback, review_findings_fences.markdown_code_blocks)
+        recorder.record_review(
+            review, reference, feedback,
+            lambda: findings.read_findings(feedback, review_findings_fences.markdown_code_blocks),
+        )
         return self.written()
 
     def written(self) -> list[dict]:

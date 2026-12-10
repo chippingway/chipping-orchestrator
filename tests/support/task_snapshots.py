@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Task snapshot lines, and the observation and review records a test sink received."""
+"""Task snapshot and finding assessment lines, and the observation and review records a test sink received."""
 from __future__ import annotations
 
 import json
@@ -15,6 +15,11 @@ AREA_REPORT = f"What changed, by area:\nWORKFLOW: gate holds.\n{PROSE_LINE}\nDOC
 SCHEMA_PROSE = "ANALYTICS: schema v2 adds a column."
 QUESTION_OPTIONS = "Two options:\nANALYTICS: keep the event name\nWORKFLOW: rename it\nWhich one?"
 PLACEMENT_NOTE = "Move it before the first `REPORT:` line"
+
+
+# What a developer handed a change request of one item answers it with, and what its prompt asks.
+SCORES = 'ANALYTICS: finding-assessments v1 {"1": {"score": 4, "explanation": "Caught a real bug."}}'
+ASKED = "items 1 to 1"
 
 
 def snapshot_line(description: str = DESCRIPTION) -> str:
@@ -52,9 +57,28 @@ def verdicts(path: Path | None) -> list[tuple[str, str]]:
     return outcomes
 
 
-def reviews(path: Path | None) -> list[dict]:
-    """The review batch and finding records on the sink at `path`, oldest first."""
+# The events a review batch and its findings are recorded as.
+_REVIEW_EVENTS = ("review_batch", "review_finding")
+
+
+def reviews(path: Path | None, events: tuple[str, ...] = _REVIEW_EVENTS) -> list[dict]:
+    """The records of `events`, by default a review's, on the sink at `path`, oldest first."""
     if path is None or not path.exists():
         return []
     records = map(json.loads, path.read_text(encoding="utf-8").splitlines())
-    return [record for record in records if record["event"] in {"review_batch", "review_finding"}]
+    return [record for record in records if record["event"] in events]
+
+
+def scored(path: Path | None) -> list[tuple]:
+    """Each finding assessment on the sink at `path` as its finding and score, and each of its diagnostics' category."""
+    if path is None or not path.exists():
+        return []
+    records = map(json.loads, path.read_text(encoding="utf-8").splitlines())
+    kept = [
+        record for record in records
+        if "rubric_version" in record or record.get("item") == "finding-assessments"
+    ]
+    return [
+        (record.get("finding_ref"), record.get("score", record.get("category")))
+        for record in kept
+    ]

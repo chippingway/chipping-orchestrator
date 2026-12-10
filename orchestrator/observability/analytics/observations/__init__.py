@@ -13,7 +13,9 @@ best-effort recorder whose single failure boundary covers decoding the
 supplied spans through append (``recorder``). The task snapshot is a
 developer's short description of its task, bound to the requirements revision
 its prompt was handed and the invocation that returned it; the review batch
-is one live reviewer's verdict and the numbered findings of its feedback.
+is one live reviewer's verdict and the numbered findings of its feedback. The
+scores a developer gives the findings its prompt delivered are read
+(``assessments``) and recorded (``assessment_recording``) the same way.
 
 The workflow's developer reply reader uses those header fields to locate candidates.
 It owns the indentation, fences and exact header reserved from publication. It hands

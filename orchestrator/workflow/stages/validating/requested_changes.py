@@ -267,8 +267,10 @@ def _run_requested_fix(
     `resume` is what a persisted request's handoff (`review_handoffs`) adds to
     the resume: `owed`, the launch it owes once -- the run count it was handed
     at and what it stands on -- which the run circuit holds the launch to on
-    the readings it charges and starts it from. The live round adds nothing,
-    since it owes the launch once by construction.
+    the readings it charges and starts it from, and `findings`, what the fix
+    prompt delivers of the request, which its road asks the developer to
+    score. The live round adds nothing, since it owes the launch once by
+    construction.
 
     The launch carries the request's road (`fix_road.road`), so a return that
     finished on its report is captured as it comes back, whatever a live hold
