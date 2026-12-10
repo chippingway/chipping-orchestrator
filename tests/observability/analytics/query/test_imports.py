@@ -110,14 +110,32 @@ _TOKEN_TOTALS_OWNER = "token_totals"
 
 _UNPRICED_REASONS_OWNER = "unpriced_reasons"
 
+_OBSERVATION_ROWS_OWNER = "observation_rows"
+
+_OBSERVATION_SCANS_OWNER = "observation_scans"
+
+_REVIEW_MODELS_OWNER = "review_models"
+
+_REVIEW_OCCURRENCES_OWNER = "review_occurrences"
+
+_REVIEW_RESPONSES_OWNER = "review_responses"
+
+_USEFULNESS_LINKS_OWNER = "usefulness_links"
+
+_USEFULNESS_MODELS_OWNER = "usefulness_models"
+
+_USEFULNESS_READS_OWNER = "usefulness_reads"
+
 # The result families, kept as their own group because what they must not do is
 # checked separately from what they answer for.
 _MODEL_OWNERS = (
     _ACTIVITY_MODELS_OWNER,
     _COST_MODELS_OWNER,
     _OVERVIEW_MODELS_OWNER,
+    _REVIEW_MODELS_OWNER,
     _RUN_MODELS_OWNER,
     _SKILL_MODELS_OWNER,
+    _USEFULNESS_MODELS_OWNER,
 )
 
 # The declared inventory. A new owner is a deliberate edit here and a paragraph
@@ -142,6 +160,8 @@ _OWNERS = _MODEL_OWNERS + (
     _ISSUE_EVENTS_OWNER,
     _ISSUE_SUMMARIES_OWNER,
     _KPI_TOTALS_OWNER,
+    _OBSERVATION_ROWS_OWNER,
+    _OBSERVATION_SCANS_OWNER,
     _PREDICATES_OWNER,
     _QUERY_ROWS_OWNER,
     _RAW_READS_OWNER,
@@ -149,6 +169,8 @@ _OWNERS = _MODEL_OWNERS + (
     _REPO_BREAKDOWNS_OWNER,
     _REQUEST_MODELS_OWNER,
     _REQUESTS_OWNER,
+    _REVIEW_OCCURRENCES_OWNER,
+    _REVIEW_RESPONSES_OWNER,
     _REVIEW_ROUNDS_OWNER,
     _ROLLUP_READS_OWNER,
     _ROW_CELLS_OWNER,
@@ -166,6 +188,8 @@ _OWNERS = _MODEL_OWNERS + (
     _TIME_SERIES_OWNER,
     _TOKEN_TOTALS_OWNER,
     _UNPRICED_REASONS_OWNER,
+    _USEFULNESS_LINKS_OWNER,
+    _USEFULNESS_READS_OWNER,
 )
 
 # What each owner answers for, declared rather than discovered so a new public
@@ -199,7 +223,11 @@ _OWNERS = _MODEL_OWNERS + (
 # read apart, and the empty cohort that fold of none is -- reported because it is
 # an instance of the cohort class, whose `__module__` it carries. The
 # token-share owner is the same shape: the bands a stated amount is allocated
-# into, the reading that builds them, and the empty split. Constants -- the rollup view
+# into, the reading that builds them, and the empty split. The review
+# usefulness read is its one entry point, the two scans and the record reading
+# under it, the readings a linked record becomes, the grouping of reviews and of
+# answers, the linking that assembles them, and the two result families -- the
+# linked records, and the rubric groups, gaps, and runs beside them. Constants -- the rollup view
 # name, the two request field names, the `result` attribute name, the
 # filter-option columns, the two sort modes, the terminal throughput stages,
 # the token-share fragments and width, the cost-cohort and token-total
@@ -466,6 +494,49 @@ _SURFACES = MappingProxyType({
         "fold_cohorts",
     ),
     _TOKEN_TOTALS_OWNER: (),
+    _OBSERVATION_ROWS_OWNER: (
+        "diagnostics_of",
+        "finding_score",
+        "linkable",
+        "observation_diagnostic",
+        "responding",
+        "review_finding",
+        "task_snapshot",
+    ),
+    _OBSERVATION_SCANS_OWNER: (
+        "ObservedRecord",
+        "observation_records",
+        "recorded_runs",
+    ),
+    _REVIEW_MODELS_OWNER: (
+        "FindingScore",
+        "ObservationDiagnostic",
+        "ReviewFinding",
+        "ReviewOccurrence",
+        "ReviewResponse",
+        "StoredText",
+        "TaskSnapshot",
+    ),
+    _REVIEW_OCCURRENCES_OWNER: (
+        "declared_counts",
+        "review_occurrences",
+    ),
+    _REVIEW_RESPONSES_OWNER: (
+        "review_responses",
+    ),
+    _USEFULNESS_LINKS_OWNER: (
+        "linked_usefulness",
+    ),
+    _USEFULNESS_MODELS_OWNER: (
+        "AgentRun",
+        "CollectionGaps",
+        "ReviewUsefulness",
+        "RubricScores",
+        "RunTotals",
+    ),
+    _USEFULNESS_READS_OWNER: (
+        "get_review_usefulness",
+    ),
     _ROW_CELLS_OWNER: (
         "day_value",
     ),
@@ -488,12 +559,20 @@ _SPLIT_SIBLINGS = _COSTED_SIBLINGS | {f"{_PACKAGE}.{_CACHE_SHARES_OWNER}"}
 
 # A run is also typed by the process it names, which is the analytics owner's
 # identity reader: plain code that names nothing behind it.
-_RUN_SIBLINGS = _SPLIT_SIBLINGS | {"orchestrator.observability.analytics.invocation_identity"}
+_IDENTITY_SIBLINGS = frozenset(("orchestrator.observability.analytics.invocation_identity",))
+
+_RUN_SIBLINGS = _SPLIT_SIBLINGS | _IDENTITY_SIBLINGS
+
+# A review's linked records name the processes they came from, and the
+# usefulness rows beside them hold those records, and each run's cost cohort.
+_USEFULNESS_SIBLINGS = _COSTED_SIBLINGS | _IDENTITY_SIBLINGS | {f"{_PACKAGE}.{_REVIEW_MODELS_OWNER}"}
 
 _MODEL_SIBLINGS = MappingProxyType({
     _COST_MODELS_OWNER: _SPLIT_SIBLINGS,
     _OVERVIEW_MODELS_OWNER: _COSTED_SIBLINGS,
     _RUN_MODELS_OWNER: _RUN_SIBLINGS,
+    _REVIEW_MODELS_OWNER: _IDENTITY_SIBLINGS,
+    _USEFULNESS_MODELS_OWNER: _USEFULNESS_SIBLINGS,
 })
 
 _USAGE_TREE = "orchestrator.observability.usage"
@@ -577,25 +656,29 @@ class ResultModelImportCostTest(unittest.TestCase):
     where an owner may reach, while a page or a test that only consumes the
     rows must not pay for a connection factory, the configuration behind an
     omitted `db_url=`, or the driver those two stand in front of. The cost,
-    overview, and run models are the three families typed by a sibling: a
-    window's, an issue's, or a group's spend is a cost cohort and a run's is
-    that cohort's evidence, which is the usage owner's -- plain code with none
-    of the three behind it -- and a stage's or a review round's split by token
-    share is the token-share owner's bands, so those families pay for the
-    cohort owner, the token-share owner where they split, the identity owner a
-    run's process is typed by, and the usage package and nothing else.
+    overview, run, review, and usefulness models are the families typed by a
+    sibling: a window's, an issue's, or a group's spend is a cost cohort and a
+    run's is that cohort's evidence, which is the usage owner's -- plain code
+    with none of the three behind it -- a stage's or a review round's split by
+    token share is the token-share owner's bands, a run's or a review record's
+    process is the identity owner's, and a usefulness row holds the review
+    records beside each run's cohort. So those families pay for the cohort
+    owner, the token-share owner where they split, the identity owner, the
+    review records where they hold them, and the usage package exactly where a
+    cohort types them, and nothing else.
     """
 
     def test_a_model_owner_costs_its_chain_only(self) -> None:
         for owner in _MODEL_OWNERS:
             planted = _imported_orchestrator_modules(_qualified(owner))
             usage = {name for name in planted if name.startswith(_USAGE_TREE)}
+            siblings = _MODEL_SIBLINGS.get(owner, frozenset())
             with self.subTest(owner=owner):
                 self.assertEqual(
                     planted - usage,
-                    _PACKAGE_CHAIN | {_qualified(owner)} | _MODEL_SIBLINGS.get(owner, frozenset()),
+                    _PACKAGE_CHAIN | {_qualified(owner)} | siblings,
                 )
-                self.assertEqual(bool(usage), owner in _MODEL_SIBLINGS)
+                self.assertEqual(bool(usage), _COSTED_SIBLINGS <= siblings)
 
 
 

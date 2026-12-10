@@ -22,11 +22,12 @@ here imports Streamlit, so the read path can be wired into any UI.
 
 The raw, rollup, breakdown, and skill reads are owned by `raw_reads.py`, `rollup_reads.py`, `breakdown_reads.py`, and
 `skill_reads.py`, with one projection owner per read beside them and the frozen result models every family returns by
-the five result-family owners there. Each caller names the owner its read is defined on: the three skill-panel
-adapters in `observability/dashboard/skills.py` reach `skill_reads.py` directly, the six comparison-panel adapters in
-`observability/dashboard/breakdowns.py` reach `rollup_reads.py` and `breakdown_reads.py` the same way, and the seven
-headline and lifecycle adapters in `observability/dashboard/rollups.py` reach those two plus `raw_reads.py` and the
-`SORT_BY_COST` spelling `issue_summaries.py` declares.
+the five result-family owners there; the review usefulness read, which no page draws, is owned by
+`usefulness_reads.py`, with two result-family owners of its own. Each caller names the owner its read is defined on:
+the three skill-panel adapters in `observability/dashboard/skills.py` reach `skill_reads.py` directly, the six
+comparison-panel adapters in `observability/dashboard/breakdowns.py` reach `rollup_reads.py` and `breakdown_reads.py`
+the same way, and the seven headline and lifecycle adapters in `observability/dashboard/rollups.py` reach those two
+plus `raw_reads.py` and the `SORT_BY_COST` spelling `issue_summaries.py` declares.
 
 The shared call boundary is a `ReadRequest` composed of `ReadFilters`, `ReadConnection`, and `ReadOptions`, declared by
 `observability/analytics/query/request_models.py`. Its sibling `requests.py` binds every public read's keyword
@@ -135,6 +136,22 @@ loads alike. Beneath both aggregates, `skill_values.py` owns the two JSONB coerc
 name-to-source-level map), the pairing that reads each name's level off the same row and defaults an uncovered name to
 `unknown`, the `(repo, role, backend)` cohort with its `"unknown"` bucketing, and the `(repo, agent_role, backend,
 skill, level)` cell both aggregates accumulate under.
+
+**Review-usefulness owners.** `usefulness_reads.py` owns `get_review_usefulness`, the one read over the observation
+records: the developer's scores of automated review findings, linked to the reviews, tasks, and runs they belong to,
+with what their collection missed. It takes `start`, `end`, `repo`, and `issue` but no event or stage selection, since
+it pins the events it scans, and it answers an unconfigured database and a selection holding no observation without a
+second scan. `observation_scans.py` owns its two scans — the observation records, read as current only at observation
+version 1, and the `agent_exit` rows whose stored `invocation` one of them names as its `source`, matched as JSONB and
+not bounded by the window. `observation_rows.py` owns which records make up a developer's answer, what a record must
+name to be linked, and the reading each linked kind becomes; `review_occurrences.py` groups batches and findings into
+one review per repository, issue, and receipt digest, `review_responses.py` scores and diagnostics into one answer per
+responding process, and `usefulness_links.py` assembles them with every diagnostic, a review batch's included, the
+scores grouped by rubric version, the collection gaps, and each named run folded once. `review_models.py` and
+`usefulness_models.py` are its result owners, plain frozen dataclasses like the five above. What it links, counts, and
+leaves unknown, and how to compare a sample of its scores with human ratings, is on
+[`analytics-database.md`](analytics-database.md#review-usefulness-read). No workflow or recording module imports it,
+which `tests/repository/test_layering.py` checks.
 
 Beneath the rollup and breakdown families, `cache_shares.py` owns the token-share split a group's stated amount is
 cut into. Nothing the sink holds says what a run's cached tokens cost, so the split is an allocation rather than a

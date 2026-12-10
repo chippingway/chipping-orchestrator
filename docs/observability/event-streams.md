@@ -1002,7 +1002,8 @@ problem, is an `observation_diagnostic` with `item` `finding-assessments` and `c
 `unrequested` (a line where none was), or a refused line scores
 nothing. A prompt's `delivered` count is the batch's `count`: the live round reads the feedback once for both, sink
 on or off, and a later tick or a replay reads the request or the post once. A later reply appends its own records, a
-recovered capture records none, and no workflow decision reads one.
+recovered capture records none, and no workflow decision reads one. Once replayed, the
+[review usefulness read](analytics-database.md#review-usefulness-read) links them to their reviews and runs.
 
 ## Agent-run budget records (both sinks)
 

@@ -84,10 +84,11 @@ orchestrator/
                         envelope and the append beneath them, and the token, cost, skill, and catalog steps a
                         finished agent run is summarized by before one of them writes
       query/            the read side of the Postgres target: the keyword vocabulary a read is called by, the
-                        selection it narrows to, what it dials with, and the four families it is answered by — the
+                        selection it narrows to, what it dials with, and the five families it is answered by — the
                         events table, the day-bucketed rollup above it, the per-run breakdowns whose grouping key
-                        that rollup threw away, and the skill facts recorded in an `agent_exit` row's `extras` —
-                        each over frozen result models a caller can consume with no driver installed
+                        that rollup threw away, the skill facts recorded in an `agent_exit` row's `extras`, and the
+                        review observations linked to the runs that name them — each over frozen result models a
+                        caller can consume with no driver installed
       sync/             the JSONL → Postgres replay and the `-m` command an operator schedules: what a record must
                         carry and hash to, the dedup and batching one pass is made of, the driver boundary beneath
                         it, and the transaction shape a run guarantees
@@ -125,11 +126,13 @@ orchestrator/
   writers, never the reverse. `observations/` names neither: its recorder writes the lines it serialized through the
   sink's locked write itself, so a refused append reaches its own failure boundary rather than the sink's warning.
   The invocation identity sits beside the sink for the same reason: the observation payloads, the `agent_exit`
-  record, and the trajectory record each spell the run's process through it, and `query/`'s recent-runs read and the
-  trajectory viewer's parse each take it back through it, while it names none of them. The rows those two reads
-  return — `query/`'s `AgentExitRow` and the viewer's `TrajectoryRun` — name its `RecordedInvocation` at import, so
-  their annotations resolve at runtime; the owner is plain code, so that reach costs a caller no driver or optional
-  group.
+  record, and the trajectory record each spell the run's process through it, and `query/`'s recent-runs and review
+  usefulness reads and the trajectory viewer's parse each take it back through it, while it names none of them. The
+  rows those reads return — `query/`'s `AgentExitRow`, its review records and runs, and the viewer's
+  `TrajectoryRun` — name its `RecordedInvocation` at import, so their annotations resolve at runtime; the owner is
+  plain code, so that reach costs a caller no driver or optional group. The review usefulness read names
+  `observations/` only for the event names and diagnostic vocabularies those records are written in, and calls no
+  recorder.
   Each sink's lock is minted on that shared owner once per process, which is what makes an append and the
   prune that rewrites the file under it serialize against each other without either sink blocking on the other's
   file.
