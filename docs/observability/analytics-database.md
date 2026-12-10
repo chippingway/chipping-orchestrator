@@ -344,3 +344,132 @@ The installed `.env` supplies settings not overridden in the cron environment; t
 Rotate the cron log, and stop maintenance jobs as well as the poller before upgrading or replacing their shared pipx
 environment.
 Source-checkout commands for development are in the [developer guide](../development.md#analytics-sync-and-dashboard).
+
+## Review usefulness read
+
+`get_review_usefulness`, defined on `orchestrator/observability/analytics/query/usefulness_reads.py`, links the
+[task snapshot](event-streams.md#task-snapshot-records), [review batch](event-streams.md#review-batch-records), and
+[finding assessment](event-streams.md#finding-assessment-records) records the sync replayed, their diagnostics, and the
+`agent_exit` row of every process they name. It is called by keyword with `start`, `end`, `repo`, `issue`, and the
+connection inputs every read takes, and an unconfigured database answers the empty model without dialing:
+
+```python
+from orchestrator.observability.analytics.query.usefulness_reads import get_review_usefulness
+
+read = get_review_usefulness(repo="acme/api", issue=42)
+for rubric in read.rubrics:
+    print(rubric.rubric_version, dict(rubric.scores), rubric.delivered, rubric.scored, rubric.unscored)
+```
+
+Nothing in the polling process imports it, so no score, cost, or count it answers decides anything
+([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception)). It uses the existing schema: two scans of
+`analytics_events`, linked in Python.
+
+- **The scans.** The first reads the five observation events in the selected window, repository, and issue, oldest
+  first, each with the `repo` and `issue` it was stored under. The second reads the `agent_exit` rows whose
+  `extras->'invocation'` equals the `extras->'source'` of one of those records, compared as stored JSONB values. A run
+  is joined wherever the records in the window name it, so the run scan is not bounded by the window. A row an earlier
+  build stored with no `invocation`, or with one only as a JSON string, joins nothing. Where two rows name one
+  process, the first is kept.
+- **Reviews.** `reviews` holds one `ReviewOccurrence` per `review_ref` within the `repo` and `issue` columns its rows
+  were stored under, in the order its batches and findings were first recorded, then each review only a response names,
+  in response order, however early that response was recorded. The receipt digest names no repository, so the same
+  receipt in a fork or another issue is another review, with its own batches, findings, and responses. Its verdict,
+  head, pull request, declared `count`, and `omitted` come from its first batch recorded with no failed step, else its
+  first batch stating a count, so a retry supplies the count a batch whose reading failed could not. `batches` counts
+  every batch, and `diagnostics` lists every batch's. Its findings are kept once per `finding_ref`, ordered by position,
+  so the same words in another round stay another finding. It also holds the reviewers that recorded it, the responses
+  naming it, and the task snapshots whose `task_ref` matches its own. A review no batch arrived for is listed with
+  `batches` of zero and keeps whatever its surviving records name: the findings that arrived, the task snapshots their
+  `task_ref` matches, and the head and `pr_number` read off the first score naming it, which records the subject of the
+  request it answered. Its verdict, `count`, and `omitted` stay unknown.
+- **Responses.** `responses` holds one `ReviewResponse` per process a synced `finding_assessment` record or an included
+  `finding-assessments` diagnostic names: those records, apart from an `unrequested` diagnostic, which answers no
+  request. A valid reply that records nothing, such as `{}` answering a request that numbered no finding, stays outside
+  `responses`, and its run enters `runs` and `run_totals` only where another selected observation names it. Its review
+  is the one its scores name, or the one a diagnosed finding's reference names, in the repository and issue its rows
+  were stored under. A response whose line was refused whole (for example `missing`) names none, and the read does not
+  guess one. Its `task_ref` is the one the answering run's records were stamped with, which names that run's task
+  snapshot even where nothing of the review it answers arrived; the reviewed report's stamp is the review's own
+  `task_ref`, unknown for a review no batch or finding of arrived, and the two can differ. `delivered` is the count its
+  diagnostics record, else the `count` of its review's counting batch, else unknown. Each repeated answer to one review
+  is its own response. A line refused whole is read as a response even where no request was delivered: two lines nobody
+  asked for earn `duplicate` rather than `unrequested`, as a repeated line answering a request that delivered no finding
+  does. So `responses`, the `None` rubric group, and `unlinked_responses` can include such diagnostic-only attempts:
+  their diagnostic counts no delivered finding, and the records do not say whether any request was delivered.
+- **Diagnostics.** `diagnostics` lists every current `observation_diagnostic` record and every diagnostic a current
+  review batch carries, in record order. Each keeps the `task_ref` its record was stamped with, which is all a refused
+  task snapshot leaves of its task. A batch's diagnostic has `kind` `review_batch`, the reviewer as its `source`, and
+  the `review_ref` its batch names, `None` where that reference failed to compute.
+- **Scores by rubric version.** `rubrics` holds one `RubricScores` per `rubric_version`, ascending, with the responses
+  that scored nothing last under `None`. Each holds its score distribution (`scores`, and `scored` summed over it),
+  `responses`, `delivered` and `unscored` summed over the responses whose delivered count is known,
+  `unknown_delivered` for the rest, `truncated` explanations, and `incomplete` responses. `unscored` counts the
+  delivered findings that have no synced valid score: one the reply left unscored or scored invalidly, and one whose
+  score was lost in a partial write before the sync.
+- **Collection gaps.** `gaps` counts what could not be linked:
+  - `orphan_reviews`: reviews no batch arrived for.
+  - `incomplete_reviews`: reviews holding fewer findings than their counting batch declared and did not omit, or
+    whose every batch records a failed step (`parse_failed`, `redaction_failed`, or `serialization_failed`).
+  - `incomplete_responses`: responses whose recording failed a step before the append, or whose scores and diagnostics
+    name fewer findings than were delivered, as a partial append leaves them. Where the delivered count is unknown, a
+    score still proves its item and every one before it was delivered, since the recording writes a score or a
+    diagnostic for each: records naming fewer findings than the highest item a score names count too, while `delivered`
+    stays unknown. Unless a recording step failed, a response whose line was refused whole (`missing`, `malformed`,
+    `unsupported`, `misplaced`, `duplicate`, or `oversized`) is not counted: its one diagnostic accounts for every
+    delivered finding though it names none.
+  - `unlinked_responses`: responses naming no review, diagnostic-only attempts that may have answered no request
+    included.
+  - `unreferenced_batches`: batches whose `review_ref` failed to compute.
+  - `unreadable`: other current records lacking a field their link needs, such as a `source` that is not the object
+    the writer writes.
+  - `unsupported`: records at any `observation_version` other than `1`, which are counted and never read.
+- **Runs.** `runs` lists every process the current records name, once each, in the order first named, with the role,
+  duration, exit code, timeout, token total, input and output token counts, and stored cost its own `agent_exit` row
+  states. A process with no joined row reads as `recorded=False` and states nothing. `run_totals` folds each process
+  once, however many findings, scores, or diagnostics it wrote. Its `invocations` counts every named process, a
+  process with no joined row included, and `recorded` only the joined ones. The cost cohort, the known tokens beside
+  the runs whose total is unknown, the duration, and the runs that failed or timed out are folded from the joined
+  runs alone. Cost, tokens, duration, and exit status stay on the run. No score is priced, and no run is split across
+  findings.
+
+**Coverage limits.** Every count is over the records the selection holds. An answer recorded after `end` is missing from
+its review. A review whose batches were all recorded before `start` is listed as an orphan review, counted in
+`orphan_reviews`, only where a selected finding or response still names it: a score, or a diagnosed finding's reference.
+An answer refused whole (for example `missing`) names no review, so it counts in `unlinked_responses` instead, and a
+review no selected record names is not listed at all. So select by `repo` and `issue`, or by a window wider than the
+review cycles being studied. `unscored` is a collection count, not a judgment: a score lost in a partial write counts
+there beside a finding the developer left unscored. A process with no joined `agent_exit` row, one an earlier build
+recorded with no `invocation` included, still counts in `run_totals.invocations` but not in `recorded`, and adds nothing
+to the cost, token, duration, or failure totals; its run is not inferred from a session, review round, or issue. A
+finding past the 20 a batch records is in `omitted`, and its text is lost. A finding text past 6,000 characters and an
+explanation past 1,000 are cut, and the stored `chars` and `truncated` fields say so. Only `observation_version: 1` is
+read; another version stays `unsupported` until this read is taught it.
+
+**Comparing with human ratings.** Compare a sample of the developer's scores with human ratings under the same rubric:
+
+1. Read the selection and keep the scores of one `rubric_version`. Use only responses that are not `incomplete`, and
+   take one response per review so a repeated answer does not weigh twice.
+2. Pair each kept score with the finding and the task it was given against. Exclude every score that cannot be
+   paired, and count the exclusions by reason:
+   - **Finding.** Find the review in `reviews` with the response's `repo`, `issue`, and `review_ref`, and in its
+     `findings` the one whose `finding_ref` equals the score's. Its `text` is the finding. Where that text was cut or
+     dropped, use the item at the score's `position` in the feedback post on the review's `pr_number`. A score whose
+     finding record did not arrive, or whose cut text has no `pr_number` to recover it from, cannot be paired. An
+     orphan review is paired the same way from the findings, task snapshots, and `pr_number` its surviving records
+     name; a response to one none of whose finding records arrived is excluded.
+   - **Task.** The review's `task_ref` names `<repo>#<issue>@<requirements revision>`, the revision its report was
+     stamped with. A linked snapshot shares that stamp but can have been handed other requirements, as a retry handed
+     an edit is while its report keeps the pinned revision. Use the description of a snapshot in the review's
+     `snapshots` only where its `requirements_revision` equals the revision `task_ref` names. Without one, use the
+     issue only where its title, body, and thread as they stood can be reconstructed and reproduce that exact
+     revision, the fingerprint `IssueRequirements.revision` in `orchestrator/workflow/engine/prompt_context.py`
+     computes. A review with no `task_ref`, or whose task matches that revision neither way, cannot be paired.
+3. Draw the sample at random from the paired scores, stratified by score, so the rare scores are rated too.
+4. Give each rater the paired finding text and task, and the rubric that version names. The rubric is spelled in
+   `orchestrator/workflow/engine/prompt_notes.py` and changes meaning only with a new `rubric_version`. Withhold the
+   developer's score and explanation.
+5. Have each rater score every finding from 1 to 5 on that rubric, without conferring.
+6. Report exact agreement, agreement within one point, and a quadratically weighted Cohen's kappa for the ordinal
+   scale, with a confusion matrix. Report the sample size, the exclusions by reason, and the gaps of the selection
+   it was drawn from.

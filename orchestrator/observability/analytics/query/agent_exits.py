@@ -59,7 +59,7 @@ from orchestrator.observability.usage.unpriced import stated_reasons
 # string would hand back text a second decode turns into the object it spells.
 # A number in it is as Postgres stored it, which may be normalized (`1e20` is
 # rendered as an integer).
-_STORED_INVOCATION_SQL = "(extras->'invocation')::text"
+STORED_INVOCATION_SQL = "(extras->'invocation')::text"
 
 
 def agent_exit_from_row(row: Sequence[Any]) -> AgentExitRow:
@@ -104,7 +104,7 @@ def recent_agent_exit_rows(
         "SELECT ts, repo, issue, stage, agent_role, backend, "
         "duration_s, exit_code, timed_out, review_round, retry_count, "
         "input_tokens, output_tokens, total_tokens, extras->'unpriced_reasons', "
-        f"{_STORED_INVOCATION_SQL}, "
+        f"{STORED_INVOCATION_SQL}, "
         f"{EVENT_RUN_COST_SQL} "
         f"FROM analytics_events{where} "
         "ORDER BY ts DESC LIMIT %s",

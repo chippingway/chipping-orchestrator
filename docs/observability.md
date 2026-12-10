@@ -168,7 +168,7 @@ with no connection attempt, mirroring the sync's no-op contract, and every failu
 `AnalyticsReadError`. Every read interprets only what the current producers write, so a field no record reported
 stays unknown — a session that reported no offered skills joins no adoption denominator — while a NULL column, an
 unpriced cost, and a malformed `extras` blob keep their current readings, and an unpriced run recorded without reasons
-gives none. That page carries all twenty-one reads, the owner each is defined on, the typed request and filter
+gives none. That page carries all twenty-two reads, the owner each is defined on, the typed request and filter
 contract they share, and the thread-local connection cache a caller reuses a socket through.
 
 ### Dashboard (`orchestrator/apps/analytics_dashboard.py`)

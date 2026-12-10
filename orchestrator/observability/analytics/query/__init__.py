@@ -83,6 +83,25 @@ logical session and how far back the evidence for one reaches. Beneath them,
 ``skill_values`` owns the coercion a JSONB name array is read through, the
 cohort a row is filed under, and the ranking a matrix cell is sorted by.
 
+So is the fifth. ``usefulness_reads`` owns the one read answered from the
+observation records -- task snapshots, review batches and findings, finding
+assessments, and their diagnostics -- and the runs they name: how useful the
+developer judged each automated finding, and how much of that judgment was
+collected. ``observation_scans`` owns its two scans: the observation records
+the selection holds, read as current only at the observation version the read
+was written against, and the `agent_exit` rows whose stored invocation one of
+them names as its source, matched as JSONB and not bounded by the window.
+``observation_rows`` owns which records make up a developer's answer, what a
+record must name to be linked, and the reading each linked kind becomes;
+``review_occurrences`` groups the batches and findings into one review per
+repository, issue, and receipt digest, ``review_responses`` the scores and
+diagnostics into one answer per responding process, and ``usefulness_links``
+assembles them, with
+the scores grouped by rubric version, what could not be linked, and each named
+run folded once. ``review_models`` and ``usefulness_models`` are its two result
+families: the linked records, and the rubric groups, gaps, and runs beside
+them. Nothing in the workflow reads it, so no score decides anything.
+
 Beneath the rollup and breakdown families, ``cache_shares`` owns the token
 share a group's stated amount is allocated into cache, non-cache, and unsplit
 bands by -- an allocation over the declared token totals, never a measured

@@ -36,6 +36,11 @@ owner reporting to the issue it runs for through the workflow's comment and
 guard owners, or reading a record the workflow defines, for a responsibility
 this layer still holds. A hop absent from that list fails wherever it is
 written, and a hop on it fails if it is bound at module scope after all.
+
+One edge inside a layer is read the same way: the analytics read side is named
+only by itself and the dashboard that draws it, at any scope, so no workflow
+decision or recorder reads a score, a cost, or a count back out of the
+database the sink is replayed into.
 """
 from __future__ import annotations
 
@@ -77,6 +82,12 @@ _VOCABULARY = tuple(
 _VOCABULARY_READERS = (f"{PACKAGE}.git", f"{PACKAGE}.github")
 
 _ENTRYPOINTS = tuple(f"{PACKAGE}.{domain}" for domain in _LAYERS[_TOP])
+
+# The analytics read side, and the two trees that may name it: itself and the
+# dashboard drawing what it reads.
+_READ_SIDE = f"{PACKAGE}.observability.analytics.query"
+
+_READ_SIDE_READERS = (_READ_SIDE, f"{PACKAGE}.observability.dashboard")
 
 # Whether a directory is a git checkout, and where the running package sits and
 # an installed one keeps its settings: the service owners the configuration
@@ -338,6 +349,19 @@ class DependencyDirectionTest(unittest.TestCase):
                         target.startswith(_ENTRYPOINTS)
                         and not _reads_the_install_facts(name, target),
                     )
+
+    def test_only_the_dashboard_reads_analytics_back(self) -> None:
+        # What the analytics database answers is an operator's to look at: a
+        # decision or a recorder reading it back would make the replayed sink
+        # a second workflow state, and a call-time import would hide that as
+        # well as a module-scope one.
+        for module in python_files(PACKAGE_ROOT):
+            name = dotted_name(module, PACKAGE_ROOT)
+            if name.startswith(_READ_SIDE_READERS):
+                continue
+            for target in _in_package(every_import(module)):
+                with self.subTest(module=name, imported=target):
+                    self.assertFalse(target.startswith(_READ_SIDE), f"{name} reads analytics back")
 
     def test_config_reads_every_install_fact(self) -> None:
         # The other direction of the exception: every fact on the list is

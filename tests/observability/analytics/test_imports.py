@@ -156,6 +156,7 @@ _IDENTITY_ADAPTERS = (
     "orchestrator.observability.analytics.recording.agent_exit",
     "orchestrator.observability.analytics.trajectories.serialize",
     "orchestrator.observability.analytics.query.agent_exits",
+    "orchestrator.observability.analytics.query.observation_scans",
     "orchestrator.observability.trajectory_viewer.parsing",
 )
 

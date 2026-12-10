@@ -97,6 +97,16 @@ HEATMAP_SIGNATURE = inspect.Signature(
         *_SOURCE_PARAMETERS,
     )
 )
+# A read that pins the events it scans, and so takes no event or stage selection.
+REVIEW_USEFULNESS_SIGNATURE = inspect.Signature(
+    (
+        _keyword("start"),
+        _keyword("end"),
+        _keyword("repo"),
+        _keyword("issue"),
+        *_SOURCE_PARAMETERS,
+    )
+)
 
 
 def bind_read_request(
