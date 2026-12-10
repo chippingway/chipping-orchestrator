@@ -77,7 +77,8 @@ the Postgres column the sync loads it into. The stream includes `stage_enter`, `
 [`repo_skill_catalog`](observability/event-streams.md#repo_skill_catalog-records). A developer invocation can add
 a [`task_snapshot` or `observation_diagnostic`](observability/event-streams.md#task-snapshot-records), and a live
 automated reviewer's verdict a [`review_batch` with a `review_finding` per numbered
-item](observability/event-streams.md#review-batch-records) of its feedback. A run's
+item](observability/event-streams.md#review-batch-records) of its feedback, and a developer handed those items a
+[`finding_assessment` per item it scores](observability/event-streams.md#finding-assessment-records). A run's
 `agent_exit` record, its optional trajectory, and an observation of its reply name the process by one
 [invocation identity](observability/event-streams.md#agent_exit-records), never by a session id or a review round.
 The daily terminal-artifact maintenance pass writes one analytics-only

@@ -117,9 +117,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the artifact's entry alone, over the comment as it stands, for a settlement that did not
                             land, and answers whether the tick holds -- a comment unreadable, replaced, or no longer
                             parsing, or a write nobody confirmed
-    prompt_inputs.py        immutable issue text, comment values and authors, and a developer attempt's prompt and
-                            requirements revision. `_prompt_comment_chunk` renders a comment admitted by its author
-                            or retained orchestrator id
+    prompt_inputs.py        immutable issue text, comment values and authors, and a developer attempt's prompt,
+                            requirements revision, and the change request it delivers, if any (`findings`), whose
+                            items its road asks the developer to score. `_prompt_comment_chunk` renders a comment
+                            admitted by its author or retained orchestrator id
     prompt_context.py       `IssueRequirements` freezes the issue and comments for rendering and hashing. This
                             module builds conversation excerpts and bounded tracked-repository context. A snapshot
                             over a read taken by the pinned comment's id receives that id. `_delivered_thread`
@@ -307,6 +308,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             reference definition is paragraph text, and so is an underline below definitions alone,
                             however many lines they span. An item holding nothing past its marker ends at a blank line
                             set left of its content column. Reviewer findings read none of these.
+                            A reply is read as written, for its report markers, and as kept, withheld headers
+                            dropped, for its attachments (`fence_columns`): one reading until a line only one of them
+                            drops parts them, past which the kept one holds its lines back until a later attachment
+                            header, fenced or not, asks where it stands, so only a line between the two is read twice.
                             Report acceptance uses the top-level boundaries and the conservative list-fence reading
                             from `report_fences.py`.
     markdown_html_blocks.py raw HTML block boundaries used by the Markdown fence reader. Fence characters inside
@@ -828,25 +833,30 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and SHA-256 revision -- and the closed refusals: five for a run that did not complete,
                             two for a completed run's message that carries no marker or a malformed one. `PublicReport`
                             pairs the public message with the outcome from its original framing and flags
-                            a withheld trailing snapshot so a park can explain its placement.
+                            a withheld attachment line trailing the report -- a task snapshot or finding
+                            assessments -- so a park can explain its placement.
     developer_reply.py      reads the original developer reply by line, retaining report markers and their fence
                             context, the public text and the original attachment spans. It owns the indentation
-                            and the v1 task-snapshot header reserved from public text. READY takes its body from
+                            and the v1 task-snapshot and finding-assessments headers reserved from public text,
+                            with analytics on or off. READY takes its body from
                             public text. Both READY and VERIFIED check the ending in the original reply, and refuse
                             a marker its Markdown reading or a possible fence puts in code, or an `ACK:` line in the
                             text the stage receives. A backend's original spelling, where it keeps one beside a
                             universal-newline `last_message`, is the reply framed, and the public text and READY
                             body then read with universal newlines too.
                             A reply it withholds nothing from stays `last_message`, its outcome read by
-                            `report_markers.py`.
+                            `report_markers.py`, which also reads the public text of a reply it withholds only
+                            finding-assessments lines from; those lines are placed by the markers that reader takes.
     report_markers.py       the report outcome a reply's own text closes with: the marker lines on line-feed lines,
                             the READY / END pair or the VERIFIED line ending the message outside any line
                             `report_fences.py` finds a fence may enclose, and no `ACK:` beside them. It reads every
                             reply the developer reply framing withholds nothing from, from any agent, as before, and
                             owns the marker spellings that framing shares.
     task_snapshots.py       returns the public developer result to its stage and hands supplied
-                            attachment spans to the recorder for an identified, completed invocation. Its task
-                            reference uses the same requirements revision selection as report minting.
+                            attachment spans, by kind, to their recorders for an identified, completed invocation:
+                            snapshot lines to `recorder`, and scores to `assessment_recording` beside the change
+                            request its prompt delivered -- even with no line, so missing scores are diagnosed. Its
+                            task reference uses the same requirements revision selection as report minting.
     report_outcomes.py      `DeveloperResult` carries the public reply and its report outcome into disposition.
                             Copies with edited text or run status use the new values. A run never invoked,
                             interrupted, timed out, refused by its provider, or exited nonzero cannot earn a report.
@@ -1397,8 +1407,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `stages/decomposition/handoff.py` and `ready_handoff.py` ask it before the implementing
                             handler they run in-tick, as that handler's own preflight does for a pickup's
     report_refusal_notices.py what a human and the log are told about a delivery that refusal held: one notice per
-                            refusal, each with its own recovery. A park over a trailing snapshot explains its
-                            placement without quoting the attachment. A quoted receipt marker is described in prose
+                            refusal, each with its own recovery. A park over a trailing attachment line -- a task
+                            snapshot or finding assessments -- explains its placement without quoting the
+                            attachment. A quoted receipt marker is described in prose
                             and never quoted back -- a notice is the orchestrator's own comment, where a receipt
                             search would read it as the step it names -- and the reply asks for the report with
                             every receipt described that way; a report past `MAX_REPORT_TEXT` is told its length
@@ -1953,8 +1964,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             its fresh-respawn counterpart, both scoping the report to the final change, its rationale,
                             and unresolved risks with verification left out and forbidding the receipt prefix
                             `github/comments.py` refuses anywhere in a report, the continuation notes for a
-                            session-limit retry, and the `Follow-ups:` heading and `Needs a human decision:` opener
-                            the reviewer and fix prompts both name
+                            session-limit retry, the `Follow-ups:` heading and `Needs a human decision:` opener
+                            the reviewer and fix prompts both name, and the request a prompt delivering a change
+                            request ends on (`_finding_assessments_note`): one `finding-assessments v1` line scoring
+                            that request's numbered items alone on the version-1 rubric spelled here, or its empty
+                            object where the request numbers none
     prompts.py              implementation, documentation, fixing, conflict-resolution, fresh-session, and
                             report-refresh prompt builders; each response marker agrees with the parser that settles
                             its stage, and the report refresh asks for a `REPORT: READY` report of the rewritten head
@@ -4665,7 +4679,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       continue_command.py   `/orchestrator continue` on a parked fix: the replay and what it may hand the dev --
                             guidance, never the command itself -- plus the two refusals and the guidance passthrough
                             for retryable session failures (`agent_silent`, `agent_timeout`, `agent_execution_failed`).
-                            The validating route's anchor joins the replay as posted (`validating/feedback_posts.py`)
+                            The validating route's anchor joins the replay as posted (`validating/feedback_posts.py`),
+                            and its post delivers its findings again (`_replayed_findings`), beside the head and
+                            report the last returned reviewer recorded, for the developer to score; guidance quoted
+                            beside it delivers nothing
       drift.py              the `workflow:resolving_conflict` reroute a stuck validating-route park earns when its
                             worktree has fallen behind base. Only a condition that has not resolved reaches it: a
                             park the branch READING withheld the clear from answers in a word of its own, since the
@@ -4791,7 +4808,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             (`completion_roads.py`), as named fields, so a mistyped option fails where the request
                             is built; beside them, the
                             split rationale a fresh spawn is re-grounded with, read off the resumed issue's pinned
-                            state
+                            state, and the change request the followup delivers (`findings`), carried by every
+                            prompt the resume builds so each attempt is asked to score its items
       fresh_retry.py        checkpoints the failed session's removal and any replacement a handed request owes.
                             Uses the selected delivery or reads comments on the issue fetched by the pause guard,
                             fetching the issue itself when the guard was disabled
@@ -4808,8 +4826,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             continuation behind it, a resume naming a conversation the tick's state records as
                             retired never launched, and no launch made at all while a capture nothing has decided
                             stands. As each tracked attempt returns, `task_snapshots.receive` frames its public reply
-                            and hands supplied attachment spans to the recorder before quota retirement and the live
-                            pause check. The road its caller froze then captures a return that finished on its report
+                            and hands supplied attachment spans to their recorders, beside the change request the
+                            attempt's prompt delivered, before quota retirement and the live pause check. The road
+                            its caller froze then captures a return that finished on its report
                             and holds the tick where that capture did not settle;
                             and the identity an attempt is charged under, spelled once
                             (`_launch_identity`), so the fingerprint a resume's first attempt would be charged under is
@@ -4847,7 +4866,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             records, so an edit beside the command never stamps its report), the input its prompt
                             delivers (the first implementation's thread stretch and an edit it answers, a reply
                             batch's consumed pairs, a retry's consumed commands), and the checkout, branch, and head
-                            it launches from -- and
+                            it launches from -- the prompt it hands each attempt (`asked`), ending on the task
+                            snapshot request on an implementing road and, on any road, on the score request where it
+                            delivers a change request, and
                             the capture an attempt on it earns: asked by `execution.py` of every attempt, it captures
                             only a return the road's contract takes, at the head it left (`source`, which a road
                             asking more of the checkout a run returns over answers None for where that was not met
@@ -6136,7 +6157,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             author copied, since the anchor is replayed as this orchestrator's own words, and never
                             another request's receipted post in the same findings.
                             The thread is read whole (`pr_conversation_thread`) so findings quoting the pinned state's
-                            marker are found too
+                            marker are found too. What a prompt quoting the request delivers -- that digest, the items
+                            its feedback numbers as the review batch counts them, and the head and report reviewed --
+                            is read once off the live round's shared reading or the persisted request (`delivered`),
+                            or off the anchored post a replay quotes (`delivered_by`)
       dev_fix.py            what a finished dev fix leaves behind: the publishable reading and the proved remote
                             head it carries on as the lease, taken for a run that committed as well as for one
                             that did not -- a tick committing over work an earlier one stranded begins at a
@@ -6690,7 +6714,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       review_observations.py
                             the analytics observation of a verdict a tracked reviewer run returned
                             (`records_the_review`), named by its receipt digest (`feedback_posts.receipt_digest`), its
-                            findings read with `engine/review_findings_fences.py`; nothing reads it back
+                            findings read with `engine/review_findings_fences.py` once, at the first ask, and that
+                            reading, or the error it raised, shared with the handoff's prompt (`_ReadOnce`), sink on,
+                            off, or failing; nothing reads the observation back
       review_handoffs.py    a persisted change request handed to the one developer it owes, behind the branch and
                             the standing checkout it hands admitted (`implementing/worktree._admitted_resume`) before
                             any feedback, record, or relabel, a recovery's anchor write-back and drop included, since

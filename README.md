@@ -218,11 +218,12 @@ effects.
 ## Observability
 
 `orchestrator.log` records process and issue activity, while `analytics.jsonl` records transitions, timing, agent
-outcomes, usage, cost estimates, a developer's short task description, and the numbered findings of each automated
-review, redacted of credentials and bounded. Both live under `LOG_DIR`, set to
+outcomes, usage, cost estimates, a developer's short task description, the numbered findings of each automated
+review, and the 1-to-5 usefulness score with a brief explanation the developer gives each finding it was handed,
+redacted of credentials and bounded. Both live under `LOG_DIR`, set to
 `~/.local/state/chipping-orchestrator/logs` by [package setup][installation]. An explicit `ANALYTICS_LOG_PATH` can
-place analytics elsewhere, and setting it empty or to `off`, `disabled`, or `none` turns it off, task descriptions and
-review findings included. `ANALYTICS_RETENTION_DAYS` prunes analytics
+place analytics elsewhere, and setting it empty or to `off`, `disabled`, or `none` turns it off, task descriptions,
+review findings, and scores included. `ANALYTICS_RETENTION_DAYS` prunes analytics
 records after 90 days by default; `0` or a negative value keeps them indefinitely.
 Optional surfaces add an audit log, a Postgres-backed analytics dashboard, and a file-backed trajectory viewer
 without becoming part of workflow state. The dashboards are source-checkout developer tools; their dependencies and
