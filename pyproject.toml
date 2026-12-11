@@ -57,7 +57,7 @@ optional = true
 optional = true
 
 [dependency-groups]
-dev = ["packaging>=26.4", "pytest>=9.2.0", "pytest-cov>=7.1.0", "ruff>=0.17.6", "wemake-python-styleguide>=1.7.1"]
+dev = ["packaging>=26.4", "pytest>=9.2.0", "pytest-cov>=7.1.0", "ruff>=0.17.6", "wemake-python-styleguide>=1.9.0"]
 # The documentation site is built separately from the runtime and test suite.
 docs = ["mkdocs>=1.6.1"]
 # Streamlit, Plotly, and Streamlit's transitive pandas are only needed
