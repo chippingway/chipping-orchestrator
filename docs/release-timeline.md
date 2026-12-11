@@ -1,6 +1,6 @@
 # chipping-orchestrator release timeline
 
-Source material for a public timeline of `chipping-orchestrator`: all **17 published releases**, from `v0.15.0` back to
+Source material for a public timeline of `chipping-orchestrator`: all **18 published releases**, from `v0.16.0` back to
 `v0.1.0`, with links to the [GitHub release history][releases] and tagged changes. Releases run newest first. The table
 gives each milestone a date, version, and suggested title; the lists below supply its functionality, upgrade guidance,
 and supporting sources.
@@ -13,6 +13,7 @@ shipped at its tag. Historical names and controls are retained where they explai
 
 | Published date | Release | Suggested timeline title |
 |---|---|---|
+| 2026-12-11 | [v0.16.0](#v0160) | Issue-scoped reviews, review usefulness records, and per-request usage |
 | 2026-11-10 | [v0.15.0](#v0150) | Recoverable agent completions and explicit usage evidence |
 | 2026-10-22 | [v0.14.0](#v0140) | Guided service setup and recoverable verification |
 | 2026-10-06 | [v0.13.0](#v0130) | Developer reports, verification evidence, and Poetry packaging |
@@ -30,6 +31,114 @@ shipped at its tag. Historical names and controls are retained where they explai
 | 2026-06-03 | [v0.3.0](#v030) | Analytics dashboard and scheduled issue processing |
 | 2026-05-26 | [v0.2.0](#v020) | Documentation, Q&A, verification, and parallel work |
 | 2026-05-19 | [v0.1.0](#v010) | GitHub issues become reviewed pull requests |
+
+## v0.16.0
+
+Published **2026-12-11**. Sources: [release notes][v0.16.0] and [tagged changes][changes-0.16.0].
+
+**Added functionality**
+
+- Review verdicts tied to the issue's stated scope. A reviewer requests changes only for what blocks the issue: an
+  unmet requirement, a broken constraint, behavior the change breaks, a missing test for requested behavior, change
+  the issue did not ask for, or anything the repository's review instructions reject. Everything else goes under a
+  `Follow-ups:` heading that never changes the verdict, so a review with nothing but follow-ups approves. An item that
+  cannot be closed without behavior the issue did not ask for opens with `Needs a human decision:` and prescribes no
+  code.
+- A stated way for a developer to decline a review item. A fix round reads each numbered item against the issue, makes
+  the smallest change that closes it, narrows a comment, document, or report that claims more than the code does, and
+  changes nothing for follow-ups. An item that needs a human decision, asks for unrequested behavior, or cannot be
+  closed within the issue's constraints is left unfixed and ends the run on a question that parks the issue.
+- Task snapshots. Implementing prompts ask the developer for one or two sentences describing the task on an
+  `ANALYTICS: task-snapshot v1` line above the report outcome. The workflow keeps that line out of the published
+  report, its digest, and operator notices, records it in the analytics log beside the requirements revision the
+  conversation was handed, and shows reviewers the report's task reference, `<repo>#<issue>@<revision>`.
+- Review findings and developer usefulness scores in the analytics log. Each live reviewer verdict records one
+  `review_batch` and a `review_finding` per numbered item, named by the digest in the feedback post's receipt; an
+  approval records an explicitly empty batch. A developer handed a change request scores each item from 1 to 5 under
+  rubric version 1 on an `ANALYTICS: finding-assessments v1` line, stored as `finding_assessment` records. A missing,
+  malformed, duplicate, or misplaced line becomes a diagnostic and changes nothing about how the report is handled.
+- A review usefulness read, `get_review_usefulness`, over the synced analytics events: each review with its findings,
+  responses, and task snapshots, score distributions by rubric version with delivered, scored, and unscored counts,
+  collection gaps, and every named agent run counted once. It uses the existing schema, no dashboard page draws it,
+  and no workflow decision reads it.
+- Per-request usage on trajectory records. With `TRAJECTORY_LOG_PATH` enabled, each record carries a `request_usage`
+  breakdown of samples, boundary markers, aggregate checkpoints, and coverage: Antigravity's from completed
+  usage-bearing steps, Claude's from settled API messages and subagent hand-backs, and Codex's from the invocation's
+  own lines of its native session log under `CODEX_HOME`. A counter no sample observed stays unknown, partial coverage
+  never reads as the whole run, and a stream the usage parser refuses keeps the requests collected past the refusal.
+- The exact agent process on `agent_exit` and trajectory records as `invocation`: repository, issue, pinned comment,
+  cycle, charge ordinal, and nonce. The recent-runs read and the trajectory viewer take it back, and the review,
+  finding, and score records name the same identity as their source.
+- Recorded reasons for unpriced runs. The estimator states every reason that applies from a closed vocabulary, such as
+  a missing model price, an indeterminate request tier, or a missing cache-write count or lifetime, each beside its
+  model, on `agent_exit` and trajectory `run_usage`. The analytics dashboard names them on each listed run and counts
+  a selection's unpriced runs by model and reason.
+
+**Improvements and changes**
+
+- Work the pinned comment records as unreported is never pushed through the shared publication seam onto an open pull
+  request. The seam holds every caller before anything is measured, pushed, or charged, so neither a quiet retry nor a
+  relabel publishes those commits or spends a review round until a report written over the branch retires the flag.
+- A reviewer-requested fix that left a commit and no report parks for that report. When the recovery's branch reading
+  finds a commit the pull request has not got, the handed change request is retired only in the write that records
+  the report the commit owes and parks the issue under `report_undeliverable`, with nothing pushed and no developer
+  launched.
+- Each developer prompt and its requirements fingerprint come from one frozen reading of the issue title, body, and
+  comments. An edit made during a run cannot change the revision recorded for that attempt, a continuation keeps its
+  conversation's revision, and a replacement session records the revision of the prompt it actually received.
+- A handed change request that loses its developer session records the fresh start it is owed. A later
+  `workflow:fixing` tick launches the replacement once the review subject reads again and the branch proves nothing
+  unpublished. The failed resume and the fresh start each spend one lifetime agent run.
+- The notice that holds committed work with no report ends with the developer's last message, so a question the
+  developer asked can be answered by replying on the issue.
+- A change request's feedback is formatted once, when the live verdict returns. The persisted verdict, the post on the
+  pull request, the developer's prompt, and an `/orchestrator continue` replay carry those words unchanged, and the
+  post's receipt digests the verdict and its feedback beside the round, subject, and evidence claim.
+- The analytics dashboard explains costs once, in a collapsed **Cost details** section under the filters: estimates,
+  CLI-reported amounts, mixed sources, each basis's part of the selection, and its runs by completeness. Every other
+  amount is its figure and a short status such as a subtotal, unpriced, or no usage, never a zero. The trajectories
+  dashboard lists **Inspect run** issues highest number first.
+- The `discussion` label's default description says how to request a plan pull request or build directly, and the
+  README says that confirming a design in a comment opens the plan pull request.
+- The ClusterFuzzLite image installs Poetry, PyInstaller, and coverage.py with `pip install --require-hashes` from
+  committed requirements that pin each tool's whole dependency set, regenerated with a `filelock` upgrade that
+  resolves thirty security alerts. None of these tools is a dependency of the published package.
+- The runtime floor for psycopg moves to `3.3.9`. The lock also carries Ruff `0.17.6`, pytest `9.2.0`, packaging
+  `26.4`, Streamlit `1.67.0`, and Plotly `7.2.0`. The maintainer release guide gains a saved-settings check across a
+  package upgrade and rollback before a PyPI upload.
+
+**Upgrade notes from v0.15.0**
+
+- Pinned workflow state stays at `schema_version: 1`, and the fields this release adds are optional, so records v0.15.0
+  wrote are admitted and need no deployment that excludes them. Stop every poller, follow the
+  [package upgrade procedure](configuration.md#package-installation-upgrades-and-rollback), run `check`, and start
+  deliberately. Nothing converts state, and returning v0.15.0 to state v0.16.0 wrote remains unsupported. Upgrades
+  from v0.14.0 or earlier still cross the [v0.15.0 boundary](#v0150): their pinned records cannot resume.
+- One handoff can repeat a comment across the upgrade. A change-request feedback post v0.15.0 made and never anchored
+  in pinned state carries the earlier receipt, which v0.16.0 does not recognize, so the handoff posts that feedback
+  once more. Posts already anchored replay by their comment id as before.
+- The analytics log, on by default at `LOG_DIR/analytics.jsonl`, now holds bounded text agents wrote: task
+  descriptions and score explanations up to 1,000 characters, review findings up to 6,000 characters and 20 per
+  review, and 500-character excerpts of refused attachment lines. Credentials are masked; issue and repository
+  content is not, so scope the permissions of the file and of any database synced from it. Disabling
+  `ANALYTICS_LOG_PATH` turns the collection off with the rest of the sink, and `ANALYTICS_RETENTION_DAYS` prunes it.
+  There is no separate switch; see the [sink settings](configuration/observability.md#settings).
+- Agent prompts change for every configured repository. Developers are asked for the task snapshot and, after a change
+  request, the score line, with analytics on or off, and an unfenced `ANALYTICS: task-snapshot v1` or
+  `finding-assessments v1` line is withheld from every published reply; put a literal example in a code fence.
+  Reviewers approve with follow-ups they did not block on, and those follow-ups stay in the reviewer's own output.
+  A review item outside the issue ends the fix round on a developer question that parks the issue for a human.
+- An analytics database needs no schema update: the new records and fields ride in `analytics_events.extras`, and no
+  view or rollup changes. Records v0.15.0 wrote carry no `invocation`, `unpriced_reasons`, or `request_usage`; they
+  read as no named process, `Reason unavailable`, and requests not collected, and nothing backfills them.
+- With trajectories enabled, the poller observes each Codex launch and reads that session's native log under the
+  launch's `CODEX_HOME`. The collection is observation only and fails open: a log it cannot find or read is stated in
+  the record's coverage and costs neither the trajectory nor the run's accounting.
+- A label a repository already has keeps its description. To show the new `discussion` wording, edit the label in the
+  repository's settings: `Discuss design. Confirm in a comment to open a plan PR. Use workflow:implementing to build.`
+- The polling command, packaged template settings, and runtime configuration defaults are unchanged from v0.15.0; only
+  the advanced template's `ANALYTICS_LOG_PATH` comment changed. Constrained installs take psycopg `3.3.9` from this
+  release's constraints. Source deployments run `poetry sync` for the updated lock.
 
 ## v0.15.0
 
@@ -600,6 +709,7 @@ Published **2026-05-19**. Sources: [release notes][v0.1.0] and [tagged history][
 - A polling launcher with self-update/restart behavior, file logs, and GitHub Actions lint and test checks.
 
 [releases]: https://github.com/chippingway/chipping-orchestrator/releases
+[v0.16.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.16.0
 [v0.15.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.15.0
 [v0.14.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.14.0
 [v0.13.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.13.0
@@ -617,6 +727,7 @@ Published **2026-05-19**. Sources: [release notes][v0.1.0] and [tagged history][
 [v0.3.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.3.0
 [v0.2.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.2.0
 [v0.1.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.1.0
+[changes-0.16.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.15.0...v0.16.0
 [changes-0.15.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.14.0...v0.15.0
 [changes-0.14.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.13.0...v0.14.0
 [changes-0.13.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.12.0...v0.13.0

@@ -123,9 +123,10 @@ a Codex run's from the invocation's own lines of its native session log: its `co
 reaches. It is collected on every tracked exit while the sink is on, a failed, interrupted, or timed-out run's, one
 that returned no session id, and one whose stdout the run parsers refused included, since what the process left is
 attributable to it either way -- a Codex run that returned no session id, or whose launch was not observed, is looked
-up nowhere and carries a collection saying so; with the sink off no collector runs and no native log is read. A record
-an earlier build wrote carries no such key: the field's absence means its requests were not collected, never that the
-run made none, and no reader infers or backfills a breakdown in its place. A Claude
+up nowhere and carries a collection saying so; with the sink off no collector runs and no native log is read. The
+field ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
+earlier releases included, carries no such key: the field's absence means its requests were not collected, never that
+the run made none, and no reader infers or backfills a breakdown in its place. A Claude
 sample also names the trajectory turn it is numbered under by the key it is settled under (`trajectory_turn`) -- the
 `turn` of its `turns` entry and of the steps it produced -- so a request's usage reads beside its turn; one numbered
 only under another key links none. A sample holds allowlisted counters and
@@ -143,7 +144,8 @@ comment its charge was written on, the workflow cycle (`0` where the record name
 the charge's lifetime ordinal, and the random nonce. Two runs resuming one session, or carrying the round number a
 reset counter started over at, are told apart by it alone, and a `stream_refused` record carries it though no
 baseline record was written. A result no tracked spawn stamped an identity on leaves the key off, and a record an
-earlier build wrote carries none: neither names a process, and no reader infers one. `session_id` (the
+earlier build wrote carries none: neither names a process, and no reader infers one. The identity ships in
+[v0.16.0](../release-timeline.md#v0160), so no record from v0.15.0 or an earlier release carries it. `session_id` (the
 live `result.session_id`) is a looser key onto the
 [`agent_exit`](event-streams.md#agent_exit-records) analytics record and the
 `agent_exit` audit event from the same run — both carry that same result id, as does every other resume of the

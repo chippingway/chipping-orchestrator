@@ -260,8 +260,14 @@ successful migration; subsequent upgrades and rollback use the pipx procedures b
 
 ### Upgrade a package
 
-**v0.15.0 requires version-1 pinned state.** Records written by v0.14.0 have no `schema_version`, so v0.15.0 refuses
-them and preserves their issues and artifacts without resuming the work. Read the
+**v0.16.0 changes what agents are asked and what analytics records.** Pinned state stays at version 1, so records
+v0.15.0 wrote are admitted, and an analytics database needs no schema update. The analytics log, on by default, now
+also holds bounded text agents wrote — task descriptions, review findings, and usefulness scores — masked of
+credentials only, and a change-request feedback post v0.15.0 left unanchored is posted once more. Read the
+[v0.16.0 upgrade notes](../release-timeline.md#v0160) before restarting.
+
+**v0.15.0 requires version-1 pinned state.** Records written by v0.14.0 have no `schema_version`, so v0.15.0 and later
+refuse them and preserve their issues and artifacts without resuming the work. Read the
 [v0.15.0 upgrade notes](../release-timeline.md#v0150) and follow
 [Deploying without migration](#deploying-without-migration) before restarting; do not add a version field to old
 records or replace them with fresh state. Analytics installations also need the release's schema and rollup update
