@@ -220,6 +220,10 @@ window summary, the window a delta is measured against, and the day series, all 
 lacks, so the page stops on its read-error banner before any panel is drawn. Rows already stored keep NULL evidence
 columns and read as described above.
 
+[v0.16.0](../release-timeline.md#v0160) changes no table, view, aggregate, or rollup. Its task snapshot, review, and
+finding assessment records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`, so a
+database already updated for v0.15.0 needs nothing reapplied before the v0.16.0 sync or dashboard reads it.
+
 ## Sync CLI (`orchestrator/observability/analytics/sync/cli.py`)
 
 The packaged sync CLI owns the argument parser, UTC-pinned log formatter, stdout summary, and exit code over the replay

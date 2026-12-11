@@ -500,7 +500,8 @@ every tracked agent run whose stdout the usage parser accepted, distinct from (a
   [observation](#task-snapshot-records) of its reply carry an equal object, while a session id is shared by every
   resume and a review round starts over after a reset, so neither names one process. The sync stores it in the JSONB
   `extras`, and the recent-runs read hands it back as `AgentExitRow.invocation`, taken back only in the shape written
-  here. A record without it — every one an earlier build wrote — or holding it in any other shape names no process:
+  here. The identity ships in [v0.16.0](../release-timeline.md#v0160). A record without it — every one an earlier
+  build wrote, v0.15.0's included — or holding it in any other shape names no process:
   the read gives `None`, and nothing infers one from the session, round, or issue beside it. Each reader checks that
   shape on the representation it is handed: the trajectory viewer on the decoded JSONL line, the recent-runs read on
   the JSONB value Postgres stored, rendered as text so an object and a string stay apart. Postgres may normalize a
@@ -520,8 +521,8 @@ every tracked agent run whose stdout the usage parser accepted, distinct from (a
   breakdown and backfilling nothing. An unpriced run's record also carries `unpriced_reasons`, why its estimate
   established no amount: one `{"model", "reason"}` object per reason, each beside the model it concerns, as
   [`usage.md`](usage.md#usage-parser) lists them. Every other record leaves the field off, and the database keeps it
-  verbatim in `extras`; an unpriced record without it — every one an earlier build wrote — gives no reason, and
-  nothing re-estimates it.
+  verbatim in `extras`; an unpriced record without it — every one an earlier build wrote, v0.15.0's included — gives
+  no reason, and nothing re-estimates it.
 - **Skill triggers (opt-in)** — only when `TRACK_SKILL_TRIGGERS` is on (default off): `skills_triggered` (distinct
   skill names, first-seen order), `skills_triggered_count` (total trigger count, so three `develop` pulls read `3` while
   the list carries `develop` once), `skills_evidence` (name → the per-load evidence tier: `confirmed` for a claude
@@ -823,7 +824,10 @@ the reason a supplied attachment could not be read. A completed developer invoca
 that supplies attachment lines sends them to `observations/recorder.py`. A reply with no attachment produces no
 record. Two event kinds share one payload version, `observation_version` (currently `1`), which moves whenever a
 field here changes meaning. Nothing in the workflow reads either back
-([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception)).
+([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception)). These records, the
+[review batch records](#review-batch-records), and the [finding assessment records](#finding-assessment-records)
+ship in [v0.16.0](../release-timeline.md#v0160): a log v0.15.0 or an earlier release wrote holds none, and nothing
+backfills them.
 
 **The attachment.** A reply carries a snapshot as one line: the `ANALYTICS:` prefix, the kind, the version, and a JSON
 object, `ANALYTICS: task-snapshot v1 {"description": "..."}`. A JSON string escapes its line breaks, so nothing inside

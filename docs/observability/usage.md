@@ -305,6 +305,10 @@ record and the trajectory `run_usage` carry the field on exactly the unpriced ru
 A Claude turn's cost states no reasons of its own. `unpriced.recorded_reasons` reads a record back for only the entries
 this vocabulary writes, a model a non-empty string; an unpriced record carrying none — every one an earlier build
 wrote — gives no reason, which the analytics dashboard shows as `Reason unavailable`, and nothing re-estimates it.
+Recorded reasons ship in [v0.16.0](../release-timeline.md#v0160);
+[pull request #2522](https://github.com/chippingway/chipping-orchestrator/pull/2522) identifies the source boundary.
+v0.15.0 and every earlier release record none, and a source checkout between the v0.15.0 and v0.16.0 tags can record
+them while still reporting `0.15.0`.
 
 **Cost basis and completeness.** [v0.15.0](../release-timeline.md#v0150) introduces explicit cost and token evidence;
 records from v0.14.0 and earlier carry neither and retain the unknown readings described below.
@@ -709,8 +713,10 @@ collection. It is `AgentTrajectory`'s `request_usage` field, kept apart from Cla
 parsers leave it `None`, and the trajectory writer collects it on every tracked exit behind a failure boundary of its
 own, as the [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes. Every backend has a
 collector: an Antigravity and a Claude run's read its stdout, and a Codex run's reads the native session log the
-trajectory writer hands it as `native_session`, since its stdout prints no request (Codex requests, below). A record an
-earlier build wrote leaves the field out, which means its run's requests were not collected, never that it made none.
+trajectory writer hands it as `native_session`, since its stdout prints no request (Codex requests, below). Request
+usage ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
+earlier releases included, leaves the field out, which means its run's requests were not collected, never that it made
+none.
 The contract is observation alone: pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned totals, the
 cost and token evidence, Claude's turns, and the viewer's timeline are computed exactly as they would be without it,
 and never read a sample, marker, or checkpoint.

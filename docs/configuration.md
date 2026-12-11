@@ -209,9 +209,15 @@ explicit `REPOS` targets above. Review release notes and compare both versions' 
 local overrides, changed defaults, and validation rules can affect both the upgrade and a later rollback. Package
 changes are initiated by the operator.
 
-The [v0.15.0 upgrade notes](release-timeline.md#v0150) cover the required version-1 pinned state, current-format
+The [v0.16.0 upgrade notes](release-timeline.md#v0160) cover the issue-scoped review and fix prompts, the task
+description, review finding, and usefulness score text the analytics log now collects, per-request usage on trajectory
+records, and the one feedback post an interrupted handoff can repeat. v0.16.0 admits the version-1 pinned records
+v0.15.0 wrote, and an analytics database needs no schema update.
+
+Upgrading from v0.14.0 or earlier also crosses the v0.15.0 boundary. The
+[v0.15.0 upgrade notes](release-timeline.md#v0150) cover the required version-1 pinned state, current-format
 boundaries, final documentation handoff, usage accounting, and analytics schema update. Pinned records written by
-v0.14.0 lack `schema_version: 1` and cannot resume under v0.15.0; use
+v0.14.0 lack `schema_version: 1` and cannot resume under v0.15.0 or later; use
 [deploying without migration](#deploying-without-migration) before restarting. Existing analytics databases need
 their schema reapplied and daily rollup rebuilt before the new sync or dashboard reads them.
 

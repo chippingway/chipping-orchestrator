@@ -144,6 +144,9 @@ Upgrading an existing database to [v0.15.0](release-timeline.md#v0150) requires 
 [usage-evidence schema update](observability/analytics-database.md#upgrading-an-existing-database) before the next
 sync or dashboard read: stop those processes, use the release's schema, reapply it, drop the derived daily rollup,
 and reapply to rebuild it. Stored events remain intact; historical usage is not repriced or backfilled.
+[v0.16.0](release-timeline.md#v0160) needs no schema update: its task snapshot, review finding, and usefulness score
+records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`. Those records hold
+bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from.
 
 ### Operator workflow
 
