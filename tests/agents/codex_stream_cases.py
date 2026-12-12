@@ -10,6 +10,7 @@ from typing import Any
 TYPE_FIELD = "type"
 MESSAGE_FIELD = "message"
 USAGE_LIMIT_CODE = "usage_limit_exceeded"
+CYBER_POLICY_CODE = "cyber_policy"
 
 # The provider message the reviewer runs on #1793 ended on, from their rollouts,
 # which also recorded it coded `usage_limit_exceeded`.
@@ -18,6 +19,17 @@ ROLLOUT_LIMIT_MESSAGE = (
     "to purchase more credits or try again at Sep 26th, 2026 12:09 PM."
 )
 ROLLOUT_RESET = "Sep 26th, 2026 12:09 PM"
+
+# The provider message the flagged reviewer runs ended on, from their rollouts,
+# which recorded it coded `cyber_policy`.
+ROLLOUT_CYBER_POLICY_MESSAGE = (
+    "This content was flagged for possible cybersecurity risk. If this seems wrong, try "
+    "rephrasing your request. If you\u2019re doing authorized security work that requires "
+    "more cyber permissive safeguards, apply for Daybreak access via "
+    "https://platform.openai.com/settings/organization/status-and-access before retrying."
+)
+# The session a flagged stream's `thread.started` names.
+FLAGGED_SESSION = "01a251cb-0000-7000-8000-00000000c1be"
 
 # Captured from codex-cli 0.162.0 `exec --json` against a provider answering
 # its first request with a 429 `usage_limit_reached`: the run exited 1 and left
@@ -84,3 +96,14 @@ def agent_message(text: str) -> dict[str, Any]:
         TYPE_FIELD: "item.completed",
         "item": {"id": "item_1", TYPE_FIELD: "agent_message", "text": text},
     }
+
+
+# A run the cybersecurity filter stopped, as `codex exec --json` prints a turn
+# failure in the captured usage-limit stop above: the provider's message alone,
+# on the standalone `error` event and on the closing `turn.failed`.
+FLAGGED_STDOUT = codex_jsonl(
+    {TYPE_FIELD: "thread.started", "thread_id": FLAGGED_SESSION},
+    turn_started(),
+    stream_error(ROLLOUT_CYBER_POLICY_MESSAGE),
+    turn_failed(ROLLOUT_CYBER_POLICY_MESSAGE),
+)

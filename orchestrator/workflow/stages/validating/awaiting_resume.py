@@ -200,10 +200,11 @@ def _handle_validating_awaiting_human(context: _models._AwaitingValidation) -> s
     ``"spawn_reviewer"`` when the park cleared into a reviewer re-run (review-cap
     reset, reviewer timeout / silent crash, a reply to a returned verdict's
     `reviewer_unverified` / `reviewer_unrecorded` park, or the operator's
-    `/orchestrator continue` on a `reviewer_usage_limit` park) and the caller
-    should fall through to the round-cap check and reviewer spawn. A
-    `reviewer_usage_limit` park with no such command is a ``"return"`` with
-    nothing written: the quota has not been said to reset.
+    `/orchestrator continue` on a `reviewer_usage_limit` or
+    `reviewer_cyber_policy` park) and the caller should fall through to the
+    round-cap check and reviewer spawn. Either of those two parks with no such
+    command is a ``"return"`` with nothing written: nobody has said the quota
+    reset or that the flagged subject is worth another reviewer.
 
     `context` is the handler's, built before its drift check, so the check and
     every road here read the same frozen reply batch.

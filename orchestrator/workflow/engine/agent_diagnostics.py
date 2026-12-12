@@ -3,7 +3,7 @@
 r"""What a park comment and a log line say about an agent run that produced no
 usable message: its stderr and the exit code beside it, the reset interval
 above them where an account quota stopped it, or the provider's own words
-where a Codex usage limit did.
+where a Codex usage limit or the provider's cybersecurity filter did.
 
 Two budgets over one tail, because the two readers are different -- a park
 comment quotes 1KB for a human who came to the issue to find out what broke,
@@ -18,7 +18,9 @@ verbatim once the trailing newline is eaten.
 A usage-limit stop is quoted the same way and in the same order. Its text is
 the provider's verbatim (`provider_failures.CodexUsageLimitFailure`), so it is
 redacted whole before it is cut to a budget of its own, and the reset the
-notice names is read off that redacted text rather than the raw one.
+notice names is read off that redacted text rather than the raw one. A
+cybersecurity-filter stop's message (`provider_failures.codex_cyber_policy_failure`)
+is quoted under the same budget after the same redaction.
 
 Where a backend kept a failure record (`AgentResult.terminal_failure`), the
 exit code beside the stderr is told apart: the subprocess's own return, and
@@ -33,17 +35,17 @@ block reads the same as the last-message body it is appended under.
 """
 from __future__ import annotations
 
-from orchestrator.agents import provider_failures as _provider_failures
+from orchestrator.agents import codex_events as _codex_events, provider_failures as _provider_failures
 from orchestrator.agents.models import AgentResult
 from orchestrator.config import credentials as _credentials
 from orchestrator.workflow.engine import messages as _messages
 
 _STDERR_TAIL_BUDGET = 1024
 
-# The provider's message a usage-limit park quotes, and the reset a quota
-# park names -- a Codex date or an Antigravity interval. The provider writes a
-# sentence or two and a date, so these bound a stream nobody expected rather
-# than the message it ordinarily sends.
+# The provider's message a usage-limit or cyber-policy park quotes, and the
+# reset a quota park names -- a Codex date or an Antigravity interval. The
+# provider writes a sentence or two and a date, so these bound a stream nobody
+# expected rather than the message it ordinarily sends.
 _PROVIDER_MESSAGE_BUDGET = 1024
 _RESET_BUDGET = 120
 
@@ -138,6 +140,20 @@ def _format_usage_limit_diagnostics(
         _bounded(message, _PROVIDER_MESSAGE_BUDGET) or "(Codex sent no message)",
     )
     return f"\n\n{reset_line}\n\n_Codex usage-limit message:_\n\n{quoted}"
+
+
+def _format_cyber_policy_diagnostics(flagged: _codex_events.CodexTurnFailure) -> str:
+    """Render the provider's message on a Codex cybersecurity-filter stop for a park comment.
+
+    Returns a block beginning with two newlines, as the stderr block does,
+    quoting the message redacted whole before it is cut to its budget, so the
+    quote cannot carry a secret the provider's text echoed.
+    """
+    message = _credentials.redact_secrets(flagged.message).strip()
+    quoted = _messages._as_blockquote(
+        _bounded(message, _PROVIDER_MESSAGE_BUDGET) or "(Codex sent no message)",
+    )
+    return f"\n\n_Codex cyber-policy message:_\n\n{quoted}"
 
 
 def _format_quota_diagnostics(agent_result: AgentResult) -> str:

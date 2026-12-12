@@ -427,11 +427,12 @@ Per-stage specifics:
   standing for any OTHER reason hears the refusal, which supersedes it: what the issue waits on now is a decision
   about the commits.
 - For **`workflow:validating`** drift, the handler defers to the awaiting-human branch when `park_reason` is
-  reviewer-side (`reviewer_timeout` / `reviewer_failed` / `reviewer_usage_limit`, and a returned verdict's
-  `reviewer_unverified` / `reviewer_unrecorded` park — `state._REVIEWER_SIDE_PARK_REASONS`): a "retry" reply after a
-  reviewer failure, or to a verdict whose round the reviewer has to redo, must re-spawn the reviewer, not the dev.
-  The two verdict parks and the usage-limit park never retry themselves, so an edit under one nobody replied to —
-  or, under the usage-limit park, nobody answered with `/orchestrator continue` — leaves the park standing and waits
+  reviewer-side (`reviewer_timeout` / `reviewer_failed` / `reviewer_usage_limit` / `reviewer_cyber_policy`, and a
+  returned verdict's `reviewer_unverified` / `reviewer_unrecorded` park — `state._REVIEWER_SIDE_PARK_REASONS`): a
+  "retry" reply after a reviewer failure, or to a verdict whose round the reviewer has to redo, must re-spawn the
+  reviewer, not the dev. The two verdict parks and the two provider-stop parks never retry themselves, so an edit
+  under one nobody replied to — or, under a provider-stop park, nobody answered with `/orchestrator continue` —
+  leaves the park standing and waits
   for the reviewer that reply buys. A deferral delivers the edit to nobody, so it records nothing about it — no
   watermark and
   no baseline. What it does record is `validating_reviewer_owes_a_round`, because the park is gone before that
@@ -461,7 +462,7 @@ Per-stage specifics:
   refusal is the other shape — its write follows its post, so the post standing above the command is what keeps it
   from saying the same thing on every poll. A command written later carries an id of its own and is new either
   way. A
-  reviewer-side park's retry records nothing at all — the reply is the round's to read, under
+  reviewer-side park's retry records none of the reply as read — the reply is the round's to read, under
   the round's own excerpt bound, and one that bound cut short must stay unread for the scan that owns the issue
   thread rather than be marked delivered out of the unbounded batch a park froze for a developer prompt.
   One thing outranks the deferral in both shapes: a report this stage still owes its pull request. No reviewer runs
@@ -5431,9 +5432,24 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      sweep kills leaves the park and the command for the next tick, and a launch the run circuit refuses leaves the
      command unread for the round its grant buys — while a reviewer that then times out or crashes parks under
      `reviewer_timeout` / `reviewer_failed` with their usual meaning, and one that stops on the limit again parks
-     anew over the command it read. A
-     further exception: a bare `/orchestrator continue` on a session-failure dev park (`agent_silent` /
-     `agent_timeout` / `agent_execution_failed`) is intercepted (`_continue_command_action`) and retries the dev on
+     anew over the command it read. A `reviewer_cyber_policy` park — a Codex reviewer whose last turn the
+     provider's cybersecurity filter stopped, parked by step 6 below as well — is held the same way and answered
+     by the same command, since another poll would hand a fresh reviewer the very subject that was flagged: each trusted
+     `/orchestrator continue` buys one fresh reviewer, and one flagged again parks anew. Two things set it apart. The
+     command has to be written after the comment the park's floor names (`reviewer_cyber_policy_floor_comment_id`): the
+     park's own notice, or the command whose reviewer a run charge already started, which that start records — so one
+     written while the stopped reviewer ran, one an earlier round's excerpt cut short and so left unread, one whose
+     reviewer the shutdown sweep killed or whose park edit never landed, one whose start write landed unconfirmed with
+     nothing invoked, and an older one a deleted newer command leaves newest are held rather than honored, while a
+     launch the run circuit turns away before that write spends nothing, and a tick that holds the round the command
+     bought — a pull request or report nobody could read as its subject was resolved, a thread that moved past what its
+     reviewer was due to be handed, or a developer report still owed — puts the park back as the comment holds it for
+     the next tick to answer again. While the park still owes its notice
+     (`reviewer_cyber_policy_notice_owed`) nothing answers it: the tick reads its frozen thread for that notice and
+     records it, or says it again. And words in the batch beside the command are no requirements the developer owes
+     first: the round is handed the thread through them, and its reviewer reads them. A further exception: a bare
+     `/orchestrator continue` on a session-failure dev park (`agent_silent` / `agent_timeout` /
+     `agent_execution_failed`) is intercepted (`_continue_command_action`) and retries the dev on
      the neutral `_DEVELOPER_CONTINUE_RETRY_PROMPT` — NOT the literal command, which the dev has no context for — while
      `_handle_dev_fix_result` still publishes any stranded commit; a bare continue on a park needing a real answer
      refuses (`_refuse_parked_continue`) and stays parked. A command carrying real guidance, or a normal reply,
@@ -5704,10 +5720,11 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      stages as that reading already spelled them -- a comment that will not read or was replaced, or one filled past
      room for the write refuses the write with nothing written, and a park refused behind its notice leaves that
      notice with no park recorded, for the next tick's reviewer.
-  6. Two runs park before any verdict is read, in this order, and neither emits `review_verdict`. A reviewer that
-     timed out parks `reviewer_timeout`, which the next quiet tick retries. A Codex reviewer whose last turn failed
-     on the account's usage limit (`provider_failures.codex_usage_limit_failure`) parks `reviewer_usage_limit`
-     instead of reading as the crash its empty final message would otherwise be. The stop is read off the
+  6. Two kinds of run park before any verdict is read, in this order, and none emits `review_verdict`. A reviewer
+     that timed out parks `reviewer_timeout`, which the next quiet tick retries. A Codex reviewer its provider
+     stopped parks through `provider_stops.parks_a_provider_stop`: one whose last turn failed on the account's usage
+     limit (`provider_failures.codex_usage_limit_failure`) parks `reviewer_usage_limit` instead of reading as the
+     crash its empty final message would otherwise be. The stop is read off the
      `codex exec --json` stream on stdout, which that turn leaves beside an empty `-o` file. A review that completed
      and only quoted the provider's words is no stop. The park lands in the run's own guarded commit
      (`review_writes.parks_the_return`) with the correlation fields the timeout park carries, and the run stays the
@@ -5717,7 +5734,30 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
      under its own budget, redacted before it is cut, with the reset read off that redacted text
      (`agent_diagnostics._format_usage_limit_diagnostics`). The round, the pull request, the worktree, and the
      developer session are left as they stand. The park never retries itself, and only that command answers it
-     (see the awaiting-human branch above). Otherwise parse the last `VERDICT:` marker (`_parse_review_verdict`):
+     (see the awaiting-human branch above). One whose last turn the provider's cybersecurity filter stopped
+     (`provider_failures.codex_cyber_policy_failure`: the `cyber_policy` code where the stream carries one, the
+     message opening "This content was flagged for possible cybersecurity risk" beside a non-zero exit where it
+     does not) parks `reviewer_cyber_policy` the same way, through the same commit and correlation fields -- landed
+     ahead of its notice as well, carrying the notice it owes, so a notice that never posted or an edit refused
+     behind one that did still leaves the park standing for the next tick to say or record; a notice that tick says
+     again emits a park event carrying `agent_role` alone of those fields, since it holds no run -- and is
+     logged as a WARNING with the failure's code and the provider's message, redacted and bounded, since the run's
+     stderr tail names neither. Its notice says the stop, that no later poll respawns a reviewer over the flagged
+     subject, that a trusted `/orchestrator continue` retries it, and that the park leaves the round, pull request,
+     and worktree as they stand and changes no verdict or verification evidence, and quotes the provider's message
+     redacted and then bounded (`agent_diagnostics._format_cyber_policy_diagnostics`). This park keeps the drift
+     baseline (`user_content_hash`) the comment held as the run returned rather than the one the round settled, since
+     the flagged reviewer reviewed nothing: words a continue handed it beside the command stay out of the baseline
+     the developer report was held to, and the reviewer a later continue buys is not refused that report as stale. A
+     `reviewer_usage_limit` park records the baseline its round settled, as it always did. A Codex reviewer's launch
+     is recorded only where the comment has room beside it for the run charge behind it and this park, each at its
+     widest (`review_records.beside_a_park`), so a reviewer spec configured after the report settled launches no
+     reviewer whose park nothing could record (another backend's launch is measured as it always was); a park with no
+     room for the notice it owes lands without it, and still posts it. The usage accounting the reviewer's own run
+     adds is reserved by neither. Where it takes the last of the room no park or notice is recorded: the next launch,
+     measured over it, is refused, but one a shorter spec makes room for runs the flagged reviewer again without a
+     continue.
+     Otherwise parse the last `VERDICT:` marker (`_parse_review_verdict`):
      - **approved** → handed, with the run, to the returned-verdict disposition (below), which persists it with the
        evidence its declaration earned and publishes that evidence before acting on it. Unless the records moved above,
        the issue has to point at the pull request the subject names, and the whole subject is resolved again

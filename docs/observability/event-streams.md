@@ -105,6 +105,11 @@ file is the durable record.
   on the account's usage limit, read off its JSONL stream ahead of any VERDICT parse and parked durably under the
   same reason until a trusted `/orchestrator continue` buys a fresh reviewer; it carries the failed-run correlation
   fields below and none of the provider's message, which only the notice quotes, redacted and bounded),
+  `reviewer_cyber_policy` (additive: a Codex reviewer whose last turn the provider's cybersecurity filter stopped,
+  read and parked the same way and answered by the same command; the event its notice emits as the reviewer returns
+  carries the same fields, while the one a later tick emits saying again a notice that never posted carries
+  `agent_role` alone, since that tick holds no run; neither carries the provider's message, which the notice quotes
+  and a WARNING log line records beside the failure's code),
   `reviewer_no_verdict`, `decomposer_timeout`, `decomposer_silent`,
   `decomposer_question`, `decomposer_invalid_manifest` (a refused manifest that earned no correction, a correction's
   own refused answer, or a correction a later tick gave up — emitted once per park, never for one recorded over a

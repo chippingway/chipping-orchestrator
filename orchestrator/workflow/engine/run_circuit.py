@@ -205,10 +205,14 @@ def _start(
     launch honoring a reservation an earlier tick left standing pays for no
     new run, so the only budget transition it has to report is this one. A
     launch owed once records the count it was owed at in the same write
-    (`run_ledger_values.AGENT_RUN_OWED_STARTED`).
+    (`run_ledger_values.AGENT_RUN_OWED_STARTED`), and whatever a launch spends
+    by starting (`AgentRunBudget.spends`) is staged into it too -- spent where
+    the write lands, even unconfirmed and with nothing invoked behind it.
     """
     recorded = dict(durable.state_data)
     _run_ledger._start_reserved_run(durable, budget.owed_at)
+    if budget.spends is not None:
+        budget.spends(durable)
     if not _run_charge_state._persist(gh, budget, durable, recorded):
         return False
     _run_budget._emit_charge(

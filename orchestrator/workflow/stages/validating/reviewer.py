@@ -61,21 +61,24 @@ reviewer is read-only and starts over next tick.
 The verdict itself fans out to two owners. A timeout or a missing VERDICT line
 parks, its return -- session, and the subject it read -- recorded by
 the park's own guarded commit, prepared before its notice is posted
-(`review_writes.parks_the_return`). So does a Codex reviewer its account's
-usage limit stopped, recognized off the JSONL stream its failed turn left
-beside an empty final message, behind the timeout and ahead of any VERDICT
-parse: it parks under `reviewer_usage_limit`, which no later poll retries and
-only a trusted `/orchestrator continue` releases, since another poll is no
-evidence the quota reset. Read as a verdict instead, that empty message would
-park as a crash the next quiet tick re-spawns into the same limit. Its notice
-names the limit, the reset the provider gave, and that command, above the
-provider's message redacted and then cut to a budget. An approval or a change
-request goes to `review_disposition`, which records that return over its own
-last reading, persists the verdict with the evidence its declaration earned
-before publishing that evidence or acting on either verdict, and lets an
-approval reach the approval arc only over settled evidence that passed and
-covers every configured `VERIFY_COMMANDS` command -- parking one that does not
-under `reviewer_unverified`. A change request goes to its one developer from
+(`review_writes.parks_the_return`). So does a Codex reviewer its provider
+stopped -- on the account's usage limit or on its cybersecurity filter --
+recognized off the JSONL stream its failed turn left beside an empty final
+message, behind the timeout and ahead of any VERDICT parse
+(`provider_stops`): it parks under `reviewer_usage_limit` or
+`reviewer_cyber_policy`, which no later poll retries and only a trusted
+`/orchestrator continue` releases, since another poll is no evidence the quota
+reset and would hand a fresh reviewer the very subject that was flagged. Read
+as a verdict instead, that empty message would park as a crash the next quiet
+tick re-spawns into the same stop. Its notice names the stop and that
+command, above the provider's message redacted and then cut to a budget. An
+approval or a change request goes to `review_disposition`, which records that
+return over its own last reading, persists the verdict with the evidence its
+declaration earned before publishing that evidence or acting on either
+verdict, and lets an approval reach the approval arc only over settled
+evidence that passed and covers every configured `VERIFY_COMMANDS` command --
+parking one that does not under `reviewer_unverified`. A change request goes
+to its one developer from
 there, its feedback the reviewer's findings with that declaration set aside
 once it is read, save each check not shown passing.
 The verdict event is emitted for every parsed verdict, a missing one included,
@@ -95,7 +98,7 @@ those writes is a guarded commit captured over that reading
 it moved a record the write was decided on -- refuses the write. The
 disposition resolves the subject again for a verdict, and reads the comment
 once more behind that, before it persists anything. Failed-run parks (timeout,
-usage limit, and unknown verdict) enrich the shared park funnel with typed
+provider stop, and unknown verdict) enrich the shared park funnel with typed
 correlation fields (`agent_role`, `session_id`, `review_round`,
 `retry_count`, `pr_number`).
 """
@@ -106,13 +109,11 @@ from dataclasses import replace
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.agents import models as _agent_models, provider_failures as _provider_failures
-from orchestrator.config import models as _config_models
+from orchestrator.agents import models as _agent_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    agent_diagnostics as _agent_diagnostics,
     completion_verdicts as _completion_verdicts,
     guards as _guards,
     prompt_context as _prompt_context,
@@ -123,7 +124,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import session_read as _dev_session_read
 from orchestrator.workflow.stages.validating import (
-    models as _models,
+    provider_stops as _provider_stops,
     requested_changes as _requested_changes,
     review_comment as _review_comment,
     review_disposition as _review_disposition,
@@ -132,15 +133,16 @@ from orchestrator.workflow.stages.validating import (
     review_writes as _review_writes,
     state as _state,
 )
+from orchestrator.workflow.stages.validating.models import _AwaitingValidation, _ReviewerDecision, _ReviewerRun
 
 
 def _run_reviewer_round(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     read: dict,
-) -> _models._ReviewerRun | None:
+) -> _ReviewerRun | None:
     """One round over the pull request the tick read the issue pointed at; None to end the tick unwritten.
 
     `read` is the pinned comment as the tick read it. The reading the round's
@@ -185,7 +187,7 @@ def _run_reviewer_round(
         review_round=round_n,
         retry_count=state.get("retry_count"),
     )
-    return _read_again_on_return(gh, issue, state, _models._ReviewerRun(
+    return _read_again_on_return(gh, issue, state, _ReviewerRun(
         wt=wt,
         round_n=round_n,
         pr_number=read.get("pr_number"),
@@ -199,7 +201,7 @@ def _run_reviewer_round(
 
 def _writes_the_launch(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     handover: _review_comment._ResolvedSubject,
@@ -257,11 +259,16 @@ def _launches(
     would read as a field this tick staged and never wrote, and a reading that
     keeps this tick's own moves over records that stand would keep this
     charge's count over a newer one another road's charge wrote meanwhile, and
-    write it back.
+    write it back. A cyber-policy continue this tick honored is spent by the
+    start the reviewer's process follows (`provider_stops.spends_the_continue`).
     """
     before = dict(state.state_data)
     ran = _usage._run_agent_tracked(
-        gh, _run_charge_state.AgentRunBudget(issue=issue, state=state), **request,
+        gh,
+        _run_charge_state.AgentRunBudget(
+            issue=issue, state=state, spends=_provider_stops.spends_the_continue(state, handover.resolved_over),
+        ),
+        **request,
     )
     return ran, handover.carrying(before, state)
 
@@ -270,8 +277,8 @@ def _read_again_on_return(
     gh: GitHubClient,
     issue: Issue,
     state: PinnedState,
-    reviewer_run: _models._ReviewerRun,
-) -> _models._ReviewerRun | None:
+    reviewer_run: _ReviewerRun,
+) -> _ReviewerRun | None:
     """The run, the pinned comment read again behind it; None to end the tick unwritten.
 
     A run whose accounting is unresolved, one an operator paused under, or one
@@ -327,7 +334,7 @@ def _read_again_on_return(
 
 
 def _review_prompt(
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     state: PinnedState,
     delivered: _delivery.IssuePromptDelivery,
     handover: _review_comment._ResolvedSubject,
@@ -344,8 +351,8 @@ def _review_prompt(
 
 def _settles_what_bought_the_round(
     state: PinnedState,
-    parked: _models._AwaitingValidation | None,
-    reviewer_run: _models._ReviewerRun,
+    parked: _AwaitingValidation | None,
+    reviewer_run: _ReviewerRun,
 ) -> None:
     """Record the reply that bought this round, now that the round has run.
 
@@ -388,10 +395,10 @@ def _settles_what_bought_the_round(
 
 def _dispatch_reviewer_result(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
-    reviewer_run: _models._ReviewerRun,
+    reviewer_run: _ReviewerRun,
 ) -> None:
     """Route a finished reviewer run and enrich failed-run parks with context.
 
@@ -399,12 +406,12 @@ def _dispatch_reviewer_result(
     commit (`review_writes.parks_the_return`); one that does leaves it to the
     disposition, which records it over the reading it persists the verdict
     behind. Neither writes the run's usage, which the tracked boundary
-    accounted as it returned. Two such runs park before any VERDICT
-    is read: a timeout, and a Codex run its account's usage limit stopped
-    (`provider_failures.codex_usage_limit_failure`), which parks under
-    `reviewer_usage_limit` with the provider's reset and message
-    (`agent_diagnostics._format_usage_limit_diagnostics`) and emits no
-    `review_verdict` event, since the reviewer returned none.
+    accounted as it returned. Two kinds of run park before any VERDICT is
+    read: a timeout, and a Codex run its provider stopped -- on the account's
+    usage limit or on its cybersecurity filter -- which parks under a reason
+    of its own that only a trusted `/orchestrator continue` answers
+    (`provider_stops.parks_a_provider_stop`) and emits no `review_verdict`
+    event, since the reviewer returned none.
     """
     review = reviewer_run.agent_result
     pr_num = _guards._safe_int(reviewer_run.pr_number)
@@ -429,32 +436,13 @@ def _dispatch_reviewer_result(
         ))
         return
 
-    # A Codex turn the account's usage limit stopped writes no final message,
-    # so read as a verdict it would park as a crash the next quiet tick
-    # retries -- a launch spent finding out the quota has not reset. Nothing
-    # but the operator's `/orchestrator continue` says it has, so the park
-    # waits for that, and it is no verdict the event below could report.
-    stopped = _provider_failures.codex_usage_limit_failure(review)
-    if stopped is not None:
-        _review_writes.parks_the_return(gh, issue, state, reviewer_run, (
-            _state._REASON_REVIEWER_USAGE_LIMIT,
-            lambda: _guards._park_awaiting_human(
-                gh, issue, state,
-                f"{config.HITL_MENTIONS} reviewer stopped on the exhausted Codex "
-                "usage limit, so this round produced no review. Once the limit "
-                "resets, a trusted `/orchestrator continue` retries the "
-                "reviewer; no later poll or other reply does, and the pull "
-                "request, worktree, and review round stay as they are."
-                f"{_agent_diagnostics._format_usage_limit_diagnostics(stopped)}",
-                reason=_state._REASON_REVIEWER_USAGE_LIMIT,
-                agent_role="reviewer",
-                session_id=review.session_id,
-                review_round=reviewer_run.round_n,
-                retry_count=_guards._safe_int(state.get("retry_count")),
-                pr_number=pr_num,
-                bounded=True,
-            ),
-        ))
+    # A Codex turn its provider stopped writes no final message, so read as a
+    # verdict it would park as a crash the next quiet tick retries -- a launch
+    # spent finding out the quota has not reset, or the same subject handed
+    # to the same filter. Nothing but the operator's `/orchestrator continue`
+    # answers either, so the park waits for that, and it is no verdict the
+    # event below could report.
+    if _provider_stops.parks_a_provider_stop(gh, issue, state, reviewer_run):
         return
 
     verdict, body = _completion_verdicts._parse_review_verdict(
@@ -481,5 +469,5 @@ def _dispatch_reviewer_result(
     # parked under `reviewer_unverified` where it does not. One of a subject
     # that moved while the reviewer ran is recorded and not acted on.
     _review_disposition.disposes_of_the_verdict(
-        gh, spec, issue, state, _models._ReviewerDecision(reviewer_run, verdict, body),
+        gh, spec, issue, state, _ReviewerDecision(reviewer_run, verdict, body),
     )

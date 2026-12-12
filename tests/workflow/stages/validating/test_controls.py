@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Review-cap, reviewer-quota, interruption, and trust-filter validating scenarios."""
+"""Review-cap, reviewer provider-stop, interruption, and trust-filter validating scenarios."""
 
 from __future__ import annotations
 
@@ -89,8 +89,10 @@ QUOTA_ISSUE = 92
 QUOTA_PR = 20
 # The first reply written under the quota park; any later one numbers up from it.
 QUOTA_REPLY_ID = 1400
-# The park a reviewer its provider's usage limit stopped is filed under.
+# The parks a reviewer its provider stopped is filed under: on the account's
+# usage limit, and on the cybersecurity filter.
 REVIEWER_USAGE_LIMIT = "reviewer_usage_limit"
+REVIEWER_CYBER_POLICY = "reviewer_cyber_policy"
 REVIEWER_TIMEOUT = "reviewer_timeout"
 TRUSTED_LOGIN = ALLOWED_AUTHORS[0]
 OUTSIDER_LOGIN = "mallory"
@@ -765,27 +767,29 @@ def _spawned_roles(github) -> list:
     ]
 
 
-class HandleValidatingReviewerUsageLimitTest(unittest.TestCase, _PatchedWorkflowMixin):
-    """Hold a reviewer quota park until a trusted continue buys one fresh reviewer."""
+class HandleValidatingReviewerProviderStopTest(unittest.TestCase, _PatchedWorkflowMixin):
+    """Hold a reviewer provider-stop park until a trusted continue buys one fresh reviewer."""
 
     def test_holds_without_a_trusted_continue(self) -> None:
-        # Another poll is no evidence the provider's quota reset, and neither
-        # is anything short of the operator's own command: an outsider's
-        # continue the trust filter takes out, a trusted reply without the
-        # command, the command mentioned inside a sentence. Every tick leaves
-        # the park exactly as it was filed -- nothing run, posted, consumed, or
-        # written, and the developer whose session it stands over not resumed.
-        for replies in (
-            (),
-            ((OUTSIDER_LOGIN, RETRY_CONTROL),),
-            ((TRUSTED_LOGIN, "is the quota back yet?"),),
-            ((TRUSTED_LOGIN, f"do I just post `{RETRY_CONTROL}` here?"),),
-        ):
-            with self.subTest(replies=replies):
-                self._assert_held(*self._quota_parked(*replies))
-        # Never among the parks a quiet tick may retry on its own -- the
-        # grouping every recovery and reroute keyed on it reads.
-        self.assertNotIn(REVIEWER_USAGE_LIMIT, _state._VALIDATING_TRANSIENT_PARK_REASONS)
+        # Another poll is no evidence the provider's quota reset, nor that a
+        # flagged subject is worth another try, and neither is anything short
+        # of the operator's own command: an outsider's continue the trust
+        # filter takes out, a trusted reply without the command, the command
+        # mentioned inside a sentence. Every tick leaves the park exactly as it
+        # was filed -- nothing run, posted, consumed, or written, and the
+        # developer whose session it stands over not resumed.
+        for reason in (REVIEWER_USAGE_LIMIT, REVIEWER_CYBER_POLICY):
+            for replies in (
+                (),
+                ((OUTSIDER_LOGIN, RETRY_CONTROL),),
+                ((TRUSTED_LOGIN, "is the quota back yet?"),),
+                ((TRUSTED_LOGIN, f"do I just post `{RETRY_CONTROL}` here?"),),
+            ):
+                with self.subTest(reason=reason, replies=replies):
+                    self._assert_held(*self._quota_parked(*replies, reason=reason))
+            # Never among the parks a quiet tick may retry on its own -- the
+            # grouping every recovery and reroute keyed on it reads.
+            self.assertNotIn(reason, _state._VALIDATING_TRANSIENT_PARK_REASONS)
 
     def test_trusted_continue_buys_one_fresh_reviewer(self) -> None:
         # The operator says the quota reset, which buys the reviewer the park
@@ -849,8 +853,8 @@ class HandleValidatingReviewerUsageLimitTest(unittest.TestCase, _PatchedWorkflow
         self.assertIn(RECOVERED_NOTICE, github.posted_comments[-1][1])
         self.assertEqual(_spawned_roles(github), [ROLE_REVIEWER])
 
-    def _quota_parked(self, *replies):
-        """A validating issue parked on its reviewer's spent quota, with `replies` written under it.
+    def _quota_parked(self, *replies, reason=REVIEWER_USAGE_LIMIT):
+        """A validating issue its reviewer's provider stopped, parked under `reason`, with `replies` written under it.
 
         Each reply is an author and a body, numbered up from `QUOTA_REPLY_ID`.
         The pull request carries the report its delivery published, so the
@@ -862,7 +866,7 @@ class HandleValidatingReviewerUsageLimitTest(unittest.TestCase, _PatchedWorkflow
         github.seed_state(
             QUOTA_ISSUE,
             awaiting_human=True,
-            park_reason=REVIEWER_USAGE_LIMIT,
+            park_reason=reason,
             last_action_comment_id=ACTION_COMMENT_ID,
             user_content_hash=_content_hash._compute_user_content_hash(issue, set()),
             review_round=1,

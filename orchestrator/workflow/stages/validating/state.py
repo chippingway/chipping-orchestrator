@@ -18,7 +18,8 @@ The outcome tokens are the same shape one level up -- a helper returns
 owner switches on it -- so the strings are declared once rather than spelled
 twice.
 
-`_OPEN_DRIFT`, `_REVIEWER_OWES_A_ROUND`, and `_CAP_GRANTED_ON` are the keys
+`_OPEN_DRIFT`, `_REVIEWER_OWES_A_ROUND`, `_CAP_GRANTED_ON`, and
+`_CYBER_POLICY_FLOOR` -- with `_CYBER_POLICY_NOTICE` beside it -- are the keys
 here that outlive their own tick on purpose. A
 requirements edit resumes the developer, and that resume can end without
 answering it: a question, a timeout, a tree nobody could publish. The reply
@@ -54,19 +55,40 @@ back. Written beside the reset, it goes down or does not with it, which is
 what tells a grant still owed from one already made and stops a command the
 mark was held below resetting every cap the issue later reaches.
 
-`_VERIFY_STATUS_TO_REASON`, `_VALIDATING_TRANSIENT_PARK_REASONS`, and
-`_REVIEWER_SIDE_PARK_REASONS` are the three groupings that decide behavior on
-their own: the first turns a verify status into the durable tag a park is
-filed under, the second is the set a later tick is allowed to retry silently
--- membership here is what says a condition can resolve without anyone
-commenting -- and the third is the set whose reply belongs to a fresh reviewer
-rather than to the developer, which the drift check stands down for as well.
-Three of those never retry themselves: an approval parked without valid
-evidence (`reviewer_unverified`) and a verdict parked without room to be
-recorded (`reviewer_unrecorded`) wait for exactly that reply, and a reviewer
-its provider's usage limit stopped (`reviewer_usage_limit`) waits for a
-narrower one still -- the operator's `/orchestrator continue`, since only a
-human can say the quota has reset.
+`_CYBER_POLICY_FLOOR` is the fourth: the newest comment an
+`/orchestrator continue` answering a `reviewer_cyber_policy` park has to
+postdate, which is what lets one command buy one reviewer. That park writes
+its own notice there, and the run charge that starts the reviewer a command
+bought writes that command (`provider_stops`). The thread a park marks read
+stops below any reply written while the stopped reviewer ran, the round a
+command buys marks it read only as far as its own prompt quoted it, and a
+reviewer interrupted, or flagged again under a park edit that never landed,
+leaves the park it was bought from standing -- so the batch can still carry a
+command that predates the park or already started a reviewer, and with a
+newer one deleted, such a command is the newest again. It is read under that
+park alone: the usage limit's park is answered by any trusted continue its
+batch carries, as it always was. `_CYBER_POLICY_NOTICE` is the notice that
+park still owes, landed with it ahead of posting and dropped by the write
+that records the notice as the floor, so a notice never posted, or a park
+edit refused behind one that was, is said or read back by a later tick
+before any continue answers the park.
+
+`_VERIFY_STATUS_TO_REASON`, `_VALIDATING_TRANSIENT_PARK_REASONS`,
+`_REVIEWER_SIDE_PARK_REASONS`, and `_CONTINUE_ONLY_PARK_REASONS` are the four
+groupings that decide behavior on their own: the first turns a verify status
+into the durable tag a park is filed under, the second is the set a later tick
+is allowed to retry silently -- membership here is what says a condition can
+resolve without anyone commenting -- and the third is the set whose reply
+belongs to a fresh reviewer rather than to the developer, which the drift check
+stands down for as well. Four of those never retry themselves: an approval
+parked without valid evidence (`reviewer_unverified`) and a verdict parked
+without room to be recorded (`reviewer_unrecorded`) wait for exactly that
+reply, and the fourth grouping holds the two that wait for a narrower one
+still -- the operator's `/orchestrator continue` -- a reviewer its provider's
+usage limit stopped (`reviewer_usage_limit`), since only a human can say the
+quota has reset, and one the provider's cybersecurity filter stopped
+(`reviewer_cyber_policy`), since another poll hands a fresh reviewer the very
+subject that was flagged.
 
 `_BOTH_MOVES` is the fourth. A write laid over the pinned comment as it stands
 keeps what another road wrote there and what this tick staged, and where both
@@ -134,6 +156,14 @@ _REASON_REVIEWER_UNRECORDED = "reviewer_unrecorded"
 # (`reviewer._dispatch_reviewer_result`).
 _REASON_REVIEWER_USAGE_LIMIT = "reviewer_usage_limit"
 
+# What a reviewer the provider's cybersecurity filter stopped parks under.
+# Durable for the same reason, and answered the same way: the next poll would
+# hand a fresh reviewer the very subject that was flagged, so only the
+# operator's `/orchestrator continue` buys one. A Codex reviewer whose last turn
+# that filter failed parks under it, recognized ahead of any VERDICT parse
+# (`provider_stops.parks_a_provider_stop`).
+_REASON_REVIEWER_CYBER_POLICY = "reviewer_cyber_policy"
+
 # What a squash that could not be finished is filed under. Durable rather than
 # event-only, because the recovery ahead of the reviewer retries it on every
 # tick -- a human told to reconcile the branch or repair the comment is
@@ -191,6 +221,39 @@ _ROUND_BOUGHT_THROUGH = "validating_reviewer_round_requirements"
 # that reset is. Additive: an issue without it has granted nothing.
 _CAP_GRANTED_ON = "review_cap_granted_comment_id"
 
+# The newest comment a continue answering a `reviewer_cyber_policy` park has
+# to postdate: the park's own notice, reserved at its widest as the park is
+# prepared and landed behind that notice (`review_writes.parks_the_return`) or
+# by the tick that delivers it, or the continue whose reviewer the run charge
+# started, landed by that start (`provider_stops.spends_the_continue`).
+# Additive: a park without it is answered by any continue it has not read.
+_CYBER_POLICY_FLOOR = "reviewer_cyber_policy_floor_comment_id"
+
+# The notice a `reviewer_cyber_policy` park still owes its thread, without the
+# operator mention: landed with the park ahead of its notice, and dropped by
+# the write that records the notice as the floor -- the park's own behind it,
+# or a later tick's that reads it back off the thread or says it again
+# (`provider_stops.answers_the_park`). No continue answers the park while it
+# is owed. Additive.
+_CYBER_POLICY_NOTICE = "reviewer_cyber_policy_notice_owed"
+
+# What a field the comment does not carry reads as, apart from one it carries
+# as `null`.
+_UNSPELLED = object()
+
+# What a continue answering a `reviewer_cyber_policy` park stages for the round
+# it buys: the park cleared, with the drift claim it stood over, the note that
+# a round is owed and the thread it was bought through, and the command staged
+# as the floor its reviewer's start spends.
+_FLAGGED_PARK_ANSWER = (
+    "awaiting_human",
+    _PARK_REASON,
+    _OPEN_DRIFT,
+    _REVIEWER_OWES_A_ROUND,
+    _ROUND_BOUGHT_THROUGH,
+    _CYBER_POLICY_FLOOR,
+)
+
 _OUTCOME_STUCK = "stuck"
 
 # The recovery finished and the tick is over, without anything having healed.
@@ -226,18 +289,26 @@ _VALIDATING_TRANSIENT_PARK_REASONS = frozenset(
     (_REASON_PUSH_FAILED, _REASON_AGENT_TIMEOUT, _REASON_REVIEWER_TIMEOUT, _REASON_REVIEWER_FAILED)
 )
 
+# The reviewer-side parks only the operator's `/orchestrator continue` answers:
+# a reviewer its provider stopped, on the account's usage limit or on its
+# cybersecurity filter. Short of that command no reply buys one a reviewer.
+_CONTINUE_ONLY_PARK_REASONS = frozenset((
+    _REASON_REVIEWER_USAGE_LIMIT,
+    _REASON_REVIEWER_CYBER_POLICY,
+))
+
 # The parks whose round is the reviewer's to redo rather than a developer's to
-# answer: a reviewer that timed out, crashed, or ran out of provider quota, and
-# a returned verdict parked without its evidence or without room to be
-# recorded. A reply to any of them buys a fresh reviewer -- for the quota park,
-# only a reply carrying `/orchestrator continue` -- and the drift check stands
-# down for one rather than resuming the developer on an edit made under it.
+# answer: a reviewer that timed out, crashed, or its provider stopped, and a
+# returned verdict parked without its evidence or without room to be recorded.
+# A reply to any of them buys a fresh reviewer -- for a provider stop, only a
+# reply carrying `/orchestrator continue` -- and the drift check stands down
+# for one rather than resuming the developer on an edit made under it.
 _REVIEWER_SIDE_PARK_REASONS = frozenset((
     _REASON_REVIEWER_TIMEOUT,
     _REASON_REVIEWER_FAILED,
     _REASON_REVIEWER_UNVERIFIED,
     _REASON_REVIEWER_UNRECORDED,
-    _REASON_REVIEWER_USAGE_LIMIT,
+    *_CONTINUE_ONLY_PARK_REASONS,
 ))
 
 _VERIFY_STATUS_TO_REASON = MappingProxyType({
@@ -291,6 +362,26 @@ def _discharges_the_owed_round(state: PinnedState) -> None:
     state.set(_REVIEWER_OWES_A_ROUND, None)
     if state.get(_ROUND_BOUGHT_THROUGH) is not None:
         state.set(_ROUND_BOUGHT_THROUGH, None)
+
+
+def _keeps_the_flagged_park(state: PinnedState, standing: dict) -> None:
+    """Put back on `state` a `reviewer_cyber_policy` park a continue cleared this tick, as `standing` spells it.
+
+    Asked by a tick that holds the round the continue bought for a later one:
+    the clear and the floor are the reviewer's start and return to land, so a
+    hold written beside them would spend the continue with no reviewer
+    started. Put back, the park stands with its floor and no round is owed,
+    so the next tick answers the same continue again. A field
+    `standing` does not carry is dropped. Nothing is put back where `standing`
+    carries no such park, or `state` carries a park of its own.
+    """
+    if standing.get(_PARK_REASON) != _REASON_REVIEWER_CYBER_POLICY or state.get(_PARK_REASON) is not None:
+        return
+    for field in _FLAGGED_PARK_ANSWER:
+        state.state_data.pop(field, None)
+        spelled = standing.get(field, _UNSPELLED)
+        if spelled is not _UNSPELLED:
+            state.set(field, spelled)
 
 
 def _keeps_both_moves(state: PinnedState, field: str, read: dict, since: dict) -> bool:

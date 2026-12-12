@@ -22,11 +22,16 @@ turn the account's usage limit stopped writes no final message at all, so the
 refusal is taken from the JSONL stream through the `codex_events` reader, and
 it is returned as a diagnostic rather than a flag: a caller parking the run
 has to tell the operator when the limit resets, in the provider's words.
+
+A fourth is Codex's too, read off the same turn: the provider's cybersecurity
+filter stopping it. That stop is no crash and no quota either -- the run was
+refused for what it was handed, and another poll over the same subject changes
+nothing about that -- and it is returned as the failure the CLI printed, code
+and message, so a caller can quote the provider's words and log both.
 """
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -53,7 +58,7 @@ _TRANSIENT_PROVIDER_MESSAGE_MARKERS: tuple[str, ...] = (
 
 # Every refusal the provider answers a turn with, retryable or not: the CLI
 # prints each HTTP error it was handed under this one prefix.
-_PROVIDER_REFUSAL_MARKER = "api error:"
+_PROVIDER_REFUSAL_MARKERS = ("api error:",)
 
 # The `codex_error_info` variant an exhausted account usage limit is coded as.
 _CODEX_USAGE_LIMIT_CODE = "usage_limit_exceeded"
@@ -64,6 +69,13 @@ _CODEX_USAGE_LIMIT_CODE = "usage_limit_exceeded"
 # these words are the whole signal.
 _CODEX_USAGE_LIMIT_MESSAGE_PREFIX = "you've hit your usage limit"
 
+# The `codex_error_info` variant a turn the provider's cybersecurity filter
+# stopped is coded as, and how the provider opens that refusal, matched as a
+# PREFIX of the message the way the usage limit's is, for the CLIs that print
+# the message alone.
+_CODEX_CYBER_POLICY_CODE = "cyber_policy"
+_CODEX_CYBER_POLICY_MESSAGE_PREFIX = "this content was flagged for possible cybersecurity risk"
+
 # The reset the provider names, as it renders it: `try again at Sep 26th, 2026
 # 12:09 PM.`, closing the message or one of its sentences.
 _CODEX_USAGE_LIMIT_RESET = re.compile(
@@ -71,22 +83,15 @@ _CODEX_USAGE_LIMIT_RESET = re.compile(
 )
 
 
-def _has_transient_provider_marker(message: Any) -> bool:
-    """True iff `message` OPENS with a known transient provider refusal."""
+def _opens_with(message: Any, markers: tuple[str, ...]) -> bool:
+    """True iff `message` OPENS with one of the provider refusals `markers` lists."""
     if not isinstance(message, str):
         return False
-    return message.strip().lower().startswith(_TRANSIENT_PROVIDER_MESSAGE_MARKERS)
-
-
-def _has_provider_refusal_marker(message: Any) -> bool:
-    """True iff `message` OPENS with any provider refusal at all."""
-    if not isinstance(message, str):
-        return False
-    return message.strip().lower().startswith(_PROVIDER_REFUSAL_MARKER)
+    return message.strip().lower().startswith(markers)
 
 
 def _structured_provider_verdict(
-    jsonl_output: str, refused: Callable[[Any], bool],
+    jsonl_output: str, markers: tuple[str, ...],
 ) -> bool | None:
     """Return the backend's OWN verdict on a run, or None when it gave none.
 
@@ -103,7 +108,7 @@ def _structured_provider_verdict(
         return None
     if terminal_event["is_error"] is not True:
         return False
-    return refused(_agent_sessions.claude_result_text(terminal_event))
+    return _opens_with(_agent_sessions.claude_result_text(terminal_event), markers)
 
 
 def is_transient_provider_failure(
@@ -125,13 +130,13 @@ def is_transient_provider_failure(
     exit, so a clean run is never reclassified on its prose alone.
     """
     structured_verdict = _structured_provider_verdict(
-        agent_result.stdout or "", _has_transient_provider_marker,
+        agent_result.stdout or "", _TRANSIENT_PROVIDER_MESSAGE_MARKERS,
     )
     if structured_verdict is not None:
         return structured_verdict
     if agent_result.exit_code == 0:
         return False
-    return _has_transient_provider_marker(agent_result.last_message)
+    return _opens_with(agent_result.last_message, _TRANSIENT_PROVIDER_MESSAGE_MARKERS)
 
 
 def is_provider_refusal(agent_result: _agent_models.AgentResult) -> bool:
@@ -151,11 +156,11 @@ def is_provider_refusal(agent_result: _agent_models.AgentResult) -> bool:
     agent's own final message does not open with its provider's error line.
     """
     structured_verdict = _structured_provider_verdict(
-        agent_result.stdout or "", _has_provider_refusal_marker,
+        agent_result.stdout or "", _PROVIDER_REFUSAL_MARKERS,
     )
     if structured_verdict is not None:
         return structured_verdict
-    return _has_provider_refusal_marker(agent_result.last_message)
+    return _opens_with(agent_result.last_message, _PROVIDER_REFUSAL_MARKERS)
 
 
 @dataclass(frozen=True)
@@ -194,16 +199,39 @@ def codex_usage_limit_failure(
     A code on that turn's error settles it either way, so an error coded as
     anything else is never reclassified by its prose. Only an error printed
     without a code falls back to the provider's opening words, and only beside
-    a non-zero exit, so a clean run is never reclassified on its prose alone.
+    a non-zero exit, so a clean run is never reclassified on its prose alone
+    (`codex_events.CodexTurnFailure.names`).
     """
     turn_failure = _codex_events.codex_turn_failure(agent_result.stdout or "")
-    if turn_failure is None:
+    if turn_failure is None or not turn_failure.names(
+        _CODEX_USAGE_LIMIT_CODE, _CODEX_USAGE_LIMIT_MESSAGE_PREFIX, agent_result.exit_code,
+    ):
         return None
-    if turn_failure.code is None:
-        opening = turn_failure.message.replace("\u2019", "'").strip().lower()
-        exhausted = agent_result.exit_code != 0 and opening.startswith(
-            _CODEX_USAGE_LIMIT_MESSAGE_PREFIX,
-        )
-    else:
-        exhausted = turn_failure.code == _CODEX_USAGE_LIMIT_CODE
-    return CodexUsageLimitFailure(turn_failure.message) if exhausted else None
+    return CodexUsageLimitFailure(turn_failure.message)
+
+
+def codex_cyber_policy_failure(
+    agent_result: _agent_models.AgentResult,
+) -> _codex_events.CodexTurnFailure | None:
+    """Return the cybersecurity-filter stop a Codex run ended on, or None.
+
+    Such a turn writes no final message and exits non-zero, so read as a
+    crash it would be retried on the next tick over the very subject that was
+    flagged. It is read off stdout under the usage limit's rules
+    (`codex_usage_limit_failure`): only the turn the run ended on decides, so
+    a completed turn quoting the provider's words is no stop; the
+    `cyber_policy` code settles it wherever the stream carries one; and an
+    error printed without a code is read by the provider's opening words
+    beside a non-zero exit alone.
+
+    The failure comes back as the CLI printed it, its code -- None where the
+    stream carried the message alone -- and the provider's message verbatim:
+    neither redacted nor bounded, so a consumer that publishes or logs it
+    applies both first.
+    """
+    turn_failure = _codex_events.codex_turn_failure(agent_result.stdout or "")
+    if turn_failure is None or not turn_failure.names(
+        _CODEX_CYBER_POLICY_CODE, _CODEX_CYBER_POLICY_MESSAGE_PREFIX, agent_result.exit_code,
+    ):
+        return None
+    return turn_failure

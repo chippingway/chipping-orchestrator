@@ -97,11 +97,20 @@ class AgentRunBudget:
     `owed` is for a caller whose launch is owed exactly once, and names the
     count it is owed at and what else it stands on; None for every launch
     owed however often it is asked for.
+
+    `spends` stages what the launch uses up by starting -- an authorization
+    its caller may honor for one started run only -- on the reading the start
+    is written over, so both land in the one write a process follows: a launch
+    turned away before that write, or whose start write the comment refused,
+    spends nothing, and one whose start write landed has spent it whatever
+    becomes of the run -- including a start write that landed unconfirmed,
+    after which the circuit invokes nothing. None spends nothing.
     """
 
     issue: Issue
     state: PinnedState
     owed: OwedLaunch | None = None
+    spends: Callable[[PinnedState], None] | None = None
 
     @property
     def owed_at(self) -> int | None:

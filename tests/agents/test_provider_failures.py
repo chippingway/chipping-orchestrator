@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Provider-refusal verdict owner tests: the transient one, the wider one, and Codex's usage limit."""
+"""Provider-refusal verdict owner tests: the transient one, the wider one, and Codex's two stops."""
 
 from __future__ import annotations
 
@@ -299,3 +299,59 @@ class CodexUsageLimitFailureTest(unittest.TestCase):
         for agent_result in not_stopped:
             with self.subTest(stdout=agent_result.stdout):
                 self.assertIsNone(_provider_failures.codex_usage_limit_failure(agent_result))
+
+
+class CodexCyberPolicyFailureTest(unittest.TestCase):
+    """A Codex turn the provider's cybersecurity filter stopped writes no final
+    message either, so it is read off stdout under the usage limit's rules: the
+    `cyber_policy` code where the stream carries one, the provider's opening
+    words beside a non-zero exit where it does not, and nothing a turn that
+    completed said.
+    """
+
+    def test_a_flagged_turn_is_a_cyber_policy_stop(self) -> None:
+        flag = _streams.ROLLOUT_CYBER_POLICY_MESSAGE
+        # `(run, failure read)`: the message alone beside a failed exit, and the
+        # code -- even on a clean exit over words no fallback would match.
+        stops = (
+            (_agent_result(exit_code=1, stdout=_streams.FLAGGED_STDOUT), (flag, None)),
+            (
+                _agent_result(stdout=_streams.codex_jsonl(
+                    _streams.turn_failed("Refused.", codex_error_info=_streams.CYBER_POLICY_CODE),
+                )),
+                ("Refused.", _streams.CYBER_POLICY_CODE),
+            ),
+        )
+        for agent_result, failure in stops:
+            with self.subTest(failure=failure):
+                self.assertEqual(_provider_failures.codex_cyber_policy_failure(agent_result), failure)
+                # No other verdict names it: its final message is empty, and
+                # it is no usage limit.
+                self.assertIsNone(_provider_failures.codex_usage_limit_failure(agent_result))
+                self.assertFalse(_provider_failures.is_transient_provider_failure(agent_result))
+
+    def test_a_run_that_did_not_end_on_the_flag(self) -> None:
+        flag = _streams.ROLLOUT_CYBER_POLICY_MESSAGE
+        not_flagged = (
+            # The message alone beside a clean exit.
+            _agent_result(stdout=_streams.FLAGGED_STDOUT),
+            # A completed turn quoting the provider's words back, with no verdict.
+            _agent_result(
+                f"The reviewer was stopped: {flag}",
+                exit_code=1,
+                stdout=_streams.codex_jsonl(_streams.agent_message(flag), _streams.turn_completed()),
+            ),
+            # The words quoted inside another error, and the words coded as another stop.
+            *(
+                _agent_result(exit_code=1, stdout=_streams.codex_jsonl(_streams.turn_failed(message, **coded)))
+                for message, coded in (
+                    (f"unexpected status 400: {flag}", {}),
+                    (flag, {"codex_error_info": "bio_policy"}),
+                )
+            ),
+            # The usage limit's stop.
+            _agent_result(exit_code=1, stdout=_streams.CAPTURED_LIMIT_STDOUT),
+        )
+        for agent_result in not_flagged:
+            with self.subTest(stdout=agent_result.stdout):
+                self.assertIsNone(_provider_failures.codex_cyber_policy_failure(agent_result))

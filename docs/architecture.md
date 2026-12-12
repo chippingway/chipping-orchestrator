@@ -784,7 +784,8 @@ lock, and the resume mechanic are documented in
   the JSONL event stream beside the empty `last_message`: `agents/codex_events.py` reads the error the last turn's
   closing `turn.failed` carried, and `agents/provider_failures.py`'s `codex_usage_limit_failure` turns a usage-limit
   stop into a diagnostic with the provider message and its reset time, which a reviewer round parks on under
-  `reviewer_usage_limit` rather than reading as a crash.
+  `reviewer_usage_limit` rather than reading as a crash. Its `codex_cyber_policy_failure` reads a stop by the
+  provider's cybersecurity filter the same way, which a reviewer round parks on under `reviewer_cyber_policy`.
 - **Claude command**:
   `claude -p --dangerously-skip-permissions --output-format stream-json --include-partial-messages --verbose <prompt>`
   (with `--resume <sid>` when resuming). `last_message` is parsed from the stream-json: prefers the terminal

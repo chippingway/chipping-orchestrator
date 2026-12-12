@@ -69,7 +69,8 @@ transaction's settlement reserve (`ReturnedVerdict.fits_beside`), and a
 comment without that room is answered as one with no room for the verdict
 (`lands_the_verdict`). A park is prepared before its notice, with what posting
 that notice writes reserved at its widest, and committed behind it
-(`parks_the_return`, `parks_over`).
+(`parks_the_return`, `parks_over`); a `reviewer_cyber_policy` park is landed
+ahead of its notice as well.
 """
 from __future__ import annotations
 
@@ -78,6 +79,7 @@ from collections.abc import Callable
 
 from github.Issue import Issue
 
+from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
@@ -85,6 +87,7 @@ from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     prompt_delivery as _prompt_delivery,
     report_commits as _commits,
+    report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger_values as _run_ledger_values,
     verification_records as _evidence_records,
@@ -110,13 +113,17 @@ _RETURNED = frozenset((
     _review_subjects.RETURNED_SUBJECT,
 ))
 
-# What a park writes: its flags, and the ledger entry and the thread read
-# through that posting its notice adds.
+# What a park writes: its flags, the ledger entry and the thread read through
+# that posting its notice adds, and -- for a `reviewer_cyber_policy` park --
+# the notice a continue answering it has to postdate, and the notice it owes
+# until that one is recorded.
 _PARKED = frozenset((
     _AWAITING_HUMAN,
     _state._PARK_REASON,
     _prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID,
     _comments._ORCH_COMMENT_IDS,
+    _state._CYBER_POLICY_FLOOR,
+    _state._CYBER_POLICY_NOTICE,
 ))
 
 # A park's flags. A park staged over a tick that read the issue parked -- one
@@ -146,6 +153,24 @@ _LAUNCH_RECORDS = frozenset((_review_records._REVIEW_AGENT, _review_subjects.REV
 _LAUNCH = _commits.ReportWrite(
     owned=_LAUNCH_RECORDS,
     decided_on=frozenset(_review_comment._VERDICT_RECORDS) | _LAUNCH_RECORDS,
+)
+
+# The one reviewer backend a provider's cybersecurity filter stops
+# (`provider_failures.codex_cyber_policy_failure`), and so the one whose launch
+# is measured beside the park that stop takes.
+_FLAGGABLE_REVIEWER = "codex"
+
+# The launch measured beside the charge behind it and the park its reviewer's
+# return may take, each at its widest, with the owed round that return
+# discharges (`review_records.beside_a_park`).
+_LAUNCH_BESIDE_A_PARK = _LAUNCH.owning(
+    *_RETURNED,
+    *_PARKED,
+    _state._REVIEWER_OWES_A_ROUND,
+    _state._ROUND_BOUGHT_THROUGH,
+    _run_ledger_values.AGENT_RUNS_USED,
+    _run_ledger_values.AGENT_RUN_RESERVATION,
+    _run_ledger_values.AGENT_RUN_FINGERPRINT,
 )
 
 # A returned run's records, where nothing else of the return is written: its
@@ -246,7 +271,12 @@ def lands_the_launch(
     left out of the launch's. None where the commit did not land, and no
     reviewer may be launched: a record that moved refuses it as much as a
     comment that will not read, and an edit never confirmed may not have
-    landed.
+    landed. Nor is a Codex reviewer's launch committed where the comment has
+    no room beside it for the charge behind it and the park a reviewer its
+    cybersecurity filter stopped takes (`review_records.beside_a_park`): that
+    reviewer would leave a park nothing could record, and the next poll would
+    spawn another. Another backend's reviewer takes no such park, so its
+    launch is measured as it always was.
     """
     bound = PinnedState(
         comment_id=state.comment_id,
@@ -257,7 +287,11 @@ def lands_the_launch(
     commit = _commits.ReportCommit(gh, issue, bound)
     staged = commit.staging()
     _review_records._records_the_launch(staged, handover.subject)
-    landed = commit.lands(staged, _LAUNCH)
+    landed = None
+    if config.REVIEW_AGENT == _FLAGGABLE_REVIEWER:
+        landed = commit.prepares(_review_records.beside_a_park(staged), _LAUNCH_BESIDE_A_PARK, notice=True)
+    if landed is None or landed.status is _commit_models.CommitStatus.PREPARED:
+        landed = commit.lands(staged, _LAUNCH)
     if landed.status is _commit_models.CommitStatus.COMMITTED:
         return bound.state_data
     log.warning(
@@ -291,12 +325,26 @@ def parks_the_return(
     leaves the notice on the thread and no park recorded, and the next tick
     spawns a reviewer over the comment as it stands then; the park's event,
     which `posts` emits beside its notice, has gone out either way.
+
+    A `reviewer_cyber_policy` park is landed ahead of its notice as well, with
+    the run's records and the notice it owes (`state._CYBER_POLICY_NOTICE`),
+    which `state` carries: another reviewer would be handed the subject that
+    was flagged, so a commit refused there posts nothing, and a notice that
+    is never posted, or a commit refused behind it, leaves that park standing
+    for a later tick to say or read back the notice before any continue
+    answers it. `posts` records a notice it identified as the park's floor
+    (`state._CYBER_POLICY_FLOOR`), owed no longer.
     """
     reason, posts = park
     stages_the_return(state, run)
     prepared = _prepares_the_park(_commits.ReportCommit(gh, issue, state), reason, None, _RETURN_PARK)
     if prepared.status is not _commit_models.CommitStatus.PREPARED:
         return
+    if reason == _state._REASON_REVIEWER_CYBER_POLICY:
+        state.set(_AWAITING_HUMAN, True)
+        state.set(_state._PARK_REASON, reason)
+        if not lands(gh, issue, state, _RETURN_PARK):
+            return
     posts()
     state.set(_state._PARK_REASON, reason)
     lands(gh, issue, state, _RETURN_PARK)
@@ -382,15 +430,31 @@ def _prepares_the_park(
 
     Staged on a copy of `commit.state`: the park's flags under `reason`, and
     `held` dropped -- only where it is still the verdict waiting, so the park
-    is measured keeping any other. The park a failed squash takes is prepared
-    here as well, as the approval tail's own write
+    is measured keeping any other. A `reviewer_cyber_policy` park is measured
+    with the notice it records reserved at the widest a comment id is
+    recorded at. One with no room for the notice it owes as well is prepared
+    without it, and `commit.state` drops it: the park still stands and its
+    notice still goes out, and only a post that then fails leaves no notice
+    for a later tick to say. The launch left room for the park without it
+    (`lands_the_launch`). The park a failed squash takes is prepared here as
+    well, as the approval tail's own write
     (`review_parks.parks_the_failed_squash`).
     """
     staged = commit.staging()
     _verdicts.drops_the_verdict(staged, only=held)
     staged.set(_AWAITING_HUMAN, True)
     staged.set(_state._PARK_REASON, reason)
+    if reason == _state._REASON_REVIEWER_CYBER_POLICY:
+        staged.set(_state._CYBER_POLICY_FLOOR, _record_values.MAX_RECORDED_NUMBER)
     prepared = commit.prepares(staged, write, notice=True)
+    if prepared.refusal in _commits._ROOM and staged.get(_state._CYBER_POLICY_NOTICE):
+        log.warning(
+            "issue=#%d has no room for the notice its %s park owes; parking without it",
+            commit.issue.number, reason,
+        )
+        staged.set(_state._CYBER_POLICY_NOTICE, None)
+        commit.state.set(_state._CYBER_POLICY_NOTICE, None)
+        prepared = commit.prepares(staged, write, notice=True)
     if prepared.status is not _commit_models.CommitStatus.PREPARED:
         log.error(
             "issue=#%d could not prepare its park (%s) over the pinned comment (%s); "

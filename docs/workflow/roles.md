@@ -176,12 +176,16 @@ per-stage behavior is in
   [the reviewer verification contract](conversations.md#the-reviewer-verification-contract)), and what it returns is
   persisted as `review_returned_verdict` before that evidence is published or the verdict acted on, so a publication
   or handoff retry finishes the verdict without a second reviewer, usage count, run charge, round, or developer run.
-  A reviewer run that timed out, crashed, or ran out of provider quota is answered by the next fresh reviewer, never
+  A reviewer run that timed out, crashed, or its provider stopped is answered by the next fresh reviewer, never
   by the developer session: a timeout or crash (`reviewer_timeout` / `reviewer_failed`) is retried on a quiet tick
   or by any reply, while a `reviewer_usage_limit` park — the one a Codex reviewer takes when its last turn failed
   on the account's usage limit, its notice naming the limit and the reset the provider gave — waits for the
   operator to say the quota reset with a trusted `/orchestrator continue`, and holds every other tick with nothing
-  run or consumed (see
+  run or consumed. A `reviewer_cyber_policy` park — the one a Codex reviewer takes when the provider's cybersecurity
+  filter stopped its last turn, its notice quoting the provider's message — waits for the same command and holds
+  the same way, since another poll would hand a fresh reviewer the very subject that was flagged. It takes only a
+  command written after its notice, or after the last command whose reviewer started, and hands the words beside it
+  to the reviewer it buys, where the usage-limit park takes any trusted continue and sends words to the developer (see
   [state-machine/delivery-stages.md](../state-machine/delivery-stages.md#_handle_validating-label-workflowvalidating)).
 - **Decomposer reuse.** `_handle_decomposing` spawns the decomposer once and resumes it on every awaiting-human
   reply, on its pinned `decomposer_agent` command and `decomposer_session_id`. A parked tick reads its thread once and

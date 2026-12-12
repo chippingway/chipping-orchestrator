@@ -7,9 +7,11 @@ reads `last_message` from stays empty while stdout still carries the JSONL
 event stream. Whether the run ended on a failure, and what that failure said,
 is therefore asked of stdout, and this owner answers it: the turn the run
 ended on and the error it closed with, named field by field as the CLI emits
-them. What the error means for the provider behind the run is the
-`provider_failures` owner's question, the same split the `sessions` parsers
-keep for Claude.
+them, and whether that error names a given failure -- by the code it carried,
+or, where it carried none, by its opening words beside a failed exit. Which
+failures to ask about, and what each means for the provider behind the run,
+is the `provider_failures` owner's question, the same split the `sessions`
+parsers keep for Claude.
 """
 from __future__ import annotations
 
@@ -33,6 +35,21 @@ class CodexTurnFailure(NamedTuple):
 
     message: str
     code: str | None
+
+    def names(self, code: str, opening: str, exit_code: int) -> bool:
+        """Whether this error is the failure `code` names, or, printed with no code, one `opening` begins.
+
+        A code settles it either way, so an error coded as anything else is
+        never reclassified by its prose. Only an error printed without one
+        falls back to its opening words, matched as a lowercase PREFIX after
+        folding the typographic apostrophe the CLI prints, and only beside a
+        non-zero `exit_code`, so a clean run is never reclassified on its
+        prose alone.
+        """
+        if self.code is not None:
+            return self.code == code
+        folded = self.message.replace("\u2019", "'").strip().lower()
+        return exit_code != 0 and folded.startswith(opening)
 
 
 def _error_code(error_payload: dict[str, Any]) -> str | None:

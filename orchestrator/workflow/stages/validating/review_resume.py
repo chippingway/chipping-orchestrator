@@ -249,7 +249,9 @@ def settles_a_bought_round(
     bought -- are kept, save a park another road recorded there, told by its
     flags moving (`review_comment._Reread.parks_anew`), which is kept as that
     road wrote it: the clear answers the park the reply was to, not one
-    recorded since. The verdict the park outlived is dropped in that write,
+    recorded since. A `reviewer_cyber_policy` park is put back instead, as the
+    comment holds it (`state._keeps_the_flagged_park`): its continue is spent
+    only by the start of the reviewer it buys. The verdict the park outlived is dropped in that write,
     only where the comment still carries it: the round is the reply's own, and
     a verdict another road recorded in its place is kept for the next tick to
     finish. The round the reply bought runs on the next tick, over the comment
@@ -281,6 +283,8 @@ def settles_a_bought_round(
             "its reply bought was settled; keeping that park as it was written", issue.number,
         )
         reread.keeps_the_park(state)
+    else:
+        reread.keeps_the_flagged_park(state)
     if _verdicts.drops_the_verdict(state, only=waiting):
         log.info(
             "issue=#%d drops the reviewer verdict it had waiting: a reply to its "
