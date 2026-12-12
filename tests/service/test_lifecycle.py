@@ -364,7 +364,9 @@ class StatusTest(_support.LifecycleCase):
             f"Unit: {self.unit_file}\n"
         )
 
-        self.assertEqual(self.answered(lifecycle.status), (3, f"{installed}{_INACTIVE}", ""))
+        self.assertEqual(
+            self.answered(lifecycle.status), (3, f"{installed}{_INACTIVE}", ""),
+        )
         self.assertEqual(self.timeline, [_support.PROBE, _support.STATUS])
 
     def test_marks_what_is_missing(self) -> None:

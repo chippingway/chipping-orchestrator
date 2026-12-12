@@ -63,7 +63,9 @@ class RequestTextTest(unittest.TestCase):
 
     def test_the_filled_line_is_read_as_a_snapshot(self) -> None:
         line = _filled(_DESCRIPTION)
-        public, attachment = developer_reply.read_return(f"{line}\n{_support.ready_message()}", None)
+        public, attachment = developer_reply.read_return(
+            f"{line}\n{_support.ready_message()}", None,
+        )
         self.assertEqual(attachments.read_task_snapshot(attachment).description, _DESCRIPTION)
         self.assertNotIn(line, public.text)
         self.assertIsInstance(public.outcome, _outcomes._ReadyReport)

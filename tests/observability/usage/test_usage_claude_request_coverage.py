@@ -156,7 +156,8 @@ _PAST_THE_BOUND = tuple(f"toolu_{index}" for index in range(_BOUNDED + 2))
 # One message whose blocks each name another API request id, every one past the metadata bound.
 _LONG_REQUEST = "r" * (request_scan.MAX_METADATA_CHARS + 1)
 _OVERSIZE_REQUESTED = tuple(
-    stream.assistant(_MESSAGE, _BLOCK, request_id=f"{_LONG_REQUEST}{index}") for index in range(_BOUNDED + 4)
+    stream.assistant(_MESSAGE, _BLOCK, request_id=f"{_LONG_REQUEST}{index}")
+    for index in range(_BOUNDED + 4)
 )
 # Messages each naming the API request that produced it, two more than the bound holds.
 _REQUESTED_PAST_THE_BOUND = tuple(

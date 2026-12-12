@@ -364,7 +364,10 @@ _REFUSAL_PROBES = _PARAGRAPHS.join(
     f"```python\nraise SystemExit({error!r})\n```"
     for name, error in _REFUSAL_RUNS
 )
-_REFUSAL_RAN = "".join(f"{_PROBE}\nEXIT: 1\n{error}\n" for _name, error in _REFUSAL_RUNS)
+_REFUSAL_RAN = "".join(
+    f"{_PROBE}\nEXIT: 1\n{error}\n"
+    for _name, error in _REFUSAL_RUNS
+)
 _REFUSAL_SHOWN = _PARAGRAPHS.join((
     _REFUSAL_PROBES,
     *(
@@ -767,13 +770,19 @@ class DeclarationFindingsTest(unittest.TestCase):
         _assert_shown(self, body, _FINDINGS)
 
     def test_failed_check_stays_over_its_output(self) -> None:
-        findings = f"{_FINDINGS}\n\n{_RUN_LINE}\n{_RUFF_STEP}\n{_FAILING_STEP}{_END_LINE}\n\n{_CLOSING}"
+        findings = (
+            f"{_FINDINGS}\n\n"
+            f"{_RUN_LINE}\n{_RUFF_STEP}\n{_FAILING_STEP}{_END_LINE}\n\n{_CLOSING}"
+        )
         _assert_shown(self, findings, f"{_FINDINGS}\n\n{_FAILURE_SHOWN}\n\n{_CLOSING}")
 
     def test_command_inventory_is_dropped(self) -> None:
         cases = (
             (f"{_FINDINGS}\n\n{_INVENTORY}", _FINDINGS),
-            (f"{_FINDINGS}\n\n{_RUN_LINE}\n{_INVENTORY}\n{_END_LINE}\n\n{_CLOSING}", f"{_FINDINGS}\n\n{_CLOSING}"),
+            (
+                f"{_FINDINGS}\n\n{_RUN_LINE}\n{_INVENTORY}\n{_END_LINE}\n\n{_CLOSING}",
+                f"{_FINDINGS}\n\n{_CLOSING}",
+            ),
             (f"{_FINDINGS}\n\n{_RUN_LINE}\n{_LINT}\nEXIT:\n{_END_LINE}", _FINDINGS),
             (f"{_FINDINGS}\n\n```\n{_INVENTORY}\n```", _FINDINGS),
         )
@@ -785,7 +794,10 @@ class DeclarationFindingsTest(unittest.TestCase):
         reused = f"{_QUOTING}\n\n{_FIXTURE}\n\n{_REUSED_LINE}"
         # Quoting a RUN line with nothing declared outside fences, the fixture is
         # still no whole declaration, so it stays a quote.
-        marked = (f"{_QUOTING}\n\n{_MARKED_FIXTURE}\n\n{_REUSED_LINE}", f"{_QUOTING}\n\n{_MARKED_FIXTURE}")
+        marked = (
+            f"{_QUOTING}\n\n{_MARKED_FIXTURE}\n\n{_REUSED_LINE}",
+            f"{_QUOTING}\n\n{_MARKED_FIXTURE}",
+        )
         self.assertIsInstance(
             review_verification._parse_verification_outcome(reused, _SUBJECT), _ReusedVerification,
         )
@@ -821,7 +833,9 @@ class DeclarationFindingsTest(unittest.TestCase):
         )
         for steps, shown in cases:
             with self.subTest(steps=steps):
-                _assert_shown(self, f"{_RUN_LINE}\n{steps}\n{_END_LINE}", f"{_UNNAMED}{shown}")
+                _assert_shown(
+                    self, f"{_RUN_LINE}\n{steps}\n{_END_LINE}", f"{_UNNAMED}{shown}",
+                )
 
 
 class OutOfShapeFindingsTest(unittest.TestCase):
@@ -836,11 +850,17 @@ class OutOfShapeFindingsTest(unittest.TestCase):
             (f"{_RUN_LINE}\n{_RUFF_STEP}\n\n{_PYTEST_STEP}\n\n{_CLOSING}", _CLOSING),
             (f"{_FINDINGS}\n\n{_RUN_LINE}\n{_ATTACHED_FAILING_STEP}", f"{_FINDINGS}\n\n{_FAILURE_SHOWN}"),
             # Output a blank line parts from its exit line may be findings, so it stays as text.
-            (f"{_FINDINGS}\n\n{_RUN_LINE}\n{_RUFF_STEP}\n{_FAILING_STEP}", f"{_FINDINGS}\n\n{_FAILURE_DETACHED}"),
+            (
+                f"{_FINDINGS}\n\n{_RUN_LINE}\n{_RUFF_STEP}\n{_FAILING_STEP}",
+                f"{_FINDINGS}\n\n{_FAILURE_DETACHED}",
+            ),
             # A block missing its RUN line opens on its first step, and reads as cut short
             # whatever closing line follows.
             (f"{_PYTEST_STEP}\n\n{_CLOSING}\n{_END_LINE}", _CLOSING),
-            (f"{_FINDINGS}\n\n{_PYTEST_STEP}\n{_END_LINE}\n\n{_CLOSING}", f"{_FINDINGS}\n\n{_CLOSING}"),
+            (
+                f"{_FINDINGS}\n\n{_PYTEST_STEP}\n{_END_LINE}\n\n{_CLOSING}",
+                f"{_FINDINGS}\n\n{_CLOSING}",
+            ),
             # A closed fence below a check is its output whole, blank lines inside included.
             (
                 f"{_FINDINGS}\n\n{_RUN_LINE}\n{_LINT}\nEXIT: 0\n{_FENCED_TRANSCRIPT}\n\n{_CLOSING}",
@@ -969,7 +989,10 @@ class FenceFindingsTest(unittest.TestCase):
         _assert_malformed_shown(
             self,
             (f"{_RUN_LINE}\n{_RUFF_STEP}\n\n{_FENCED_FAILURE}\n{_END_LINE}", _FENCED_FAILURE_SHOWN),
-            (f"{_RUN_LINE}\n{_RUFF_STEP}\n\n{_FENCED_FAILURE}\n\n{_CLOSING}", f"{_FENCED_FAILURE_SHOWN}\n\n{_CLOSING}"),
+            (
+                f"{_RUN_LINE}\n{_RUFF_STEP}\n\n{_FENCED_FAILURE}\n\n{_CLOSING}",
+                f"{_FENCED_FAILURE_SHOWN}\n\n{_CLOSING}",
+            ),
             (f"{_RUN_LINE}\n{_LINT}\nEXIT: 0\n{_BARE_FENCED_FAILURE}\n{_END_LINE}", _BARE_FAILURE_SHOWN),
             (f"{_RUN_LINE}\n{_LINT}\n{_BARE_FENCED_FAILURE}\n{_END_LINE}", _BARE_FAILURE_SHOWN),
         )

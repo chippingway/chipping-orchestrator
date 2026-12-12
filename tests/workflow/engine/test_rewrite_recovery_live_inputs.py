@@ -55,7 +55,9 @@ _MID_PROOF_MOVES = (
     ("the checkout committed past the head", lambda case: case._git(*support.STRAY_COMMIT, cwd=case._wt), False),
     (
         "the local base ref was rewound under the head",
-        lambda case: case._git(_UPDATE_REF, f"refs/remotes/origin/{_MAIN}", f"{case.anchor}^", cwd=case._wt),
+        lambda case: case._git(
+            _UPDATE_REF, f"refs/remotes/origin/{_MAIN}", f"{case.anchor}^", cwd=case._wt,
+        ),
         True,
     ),
 )
@@ -90,7 +92,9 @@ def _commits(case: support.VerificationRecoveryCase, cwd, name: str, text: str) 
     """Write `name` with `text` in `cwd` and commit it there."""
     (cwd / name).write_text(text)
     case._git("add", name, cwd=cwd)
-    case._git("commit", _QUIET, "-m", f"add {name}", cwd=cwd, env_extra=case._author_env)
+    case._git(
+        "commit", _QUIET, "-m", f"add {name}", cwd=cwd, env_extra=case._author_env,
+    )
 
 
 class LiveInputsRecoveryTest(support.CapturedRunCase, unittest.TestCase):
@@ -145,7 +149,9 @@ class LiveInputsRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         rewound = f"{self.anchor}^"
         self._carries_two_upstream_commits()
         head, captured = self.captures()
-        carried = self._git("rev-list", "--count", f"origin/{_MAIN}..{head}", cwd=self._wt)
+        carried = self._git(
+            "rev-list", "--count", f"origin/{_MAIN}..{head}", cwd=self._wt,
+        )
         self.assertEqual(int(carried), 1)
         self._git(_UPDATE_REF, f"refs/heads/{_MAIN}", rewound, cwd=self._remote)
 

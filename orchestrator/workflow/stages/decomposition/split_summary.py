@@ -89,7 +89,9 @@ def _announcement(
     created: list[tuple[int, str]], final_label: WorkflowLabel, rationale: str | None,
 ) -> str:
     """The summary's visible text: the count, the parent's new role, each child, and the decomposer's rationale."""
-    listed = "\n".join(f"- #{number}: {title}" for number, title in created)
+    listed = "\n".join(
+        f"- #{number}: {title}" for number, title in created
+    )
     count = f":bookmark_tabs: decomposer split this into {len(created)} child issue(s)"
     explained = _explained(rationale)
     if final_label == WorkflowLabel.UMBRELLA:

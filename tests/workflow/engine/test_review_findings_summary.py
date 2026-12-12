@@ -204,7 +204,9 @@ class SummaryLineNamingTest(unittest.TestCase):
             with self.subTest(node=node):
                 read = SummaryLine.read(_SHAPED_SUMMARY, naming)
                 self.assertEqual((read.node, read.unsure), (node, False))
-                self.assertEqual(f"{read.node} - {read.error}", _SHAPED_SUMMARY.removeprefix("FAILED "))
+                self.assertEqual(
+                    f"{read.node} - {read.error}", _SHAPED_SUMMARY.removeprefix("FAILED "),
+                )
 
     def test_naming_parts_a_subtest_description(self) -> None:
         # The ID named surest decides where a subtest's description ends too,
@@ -220,7 +222,9 @@ class SummaryLineNamingTest(unittest.TestCase):
         self.assertIn((_DOCTEST, ""), [asked.args for asked in named.call_args_list])
         for node in (_DOCTEST, "sample - spaced.txt::sample"):
             with self.subTest(node=node):
-                self.assertEqual(SummaryLine.read(f"FAILED {_DOCTEST}", _naming(node)).node, node)
+                self.assertEqual(
+                    SummaryLine.read(f"FAILED {_DOCTEST}", _naming(node)).node, node,
+                )
 
 
 if __name__ == "__main__":

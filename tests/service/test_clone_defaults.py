@@ -66,7 +66,9 @@ class DerivedEntryTest(_CloneCase):
         entry = clone_entry(self._clone)
 
         self.assertEqual(entry, RepositoryEntry(_ACME, self._clone, _TRUNK))
-        self.assertEqual(entry.render(), f"{_ACME}|{self._clone}|{_TRUNK}")
+        self.assertEqual(
+            entry.render(), f"{_ACME}|{self._clone}|{_TRUNK}",
+        )
 
     def test_a_non_origin_remote_is_recorded(self) -> None:
         self._add_remote(_ORIGIN, "https://gitlab.com/acme/api.git")

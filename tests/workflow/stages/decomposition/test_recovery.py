@@ -726,7 +726,9 @@ class ReplacementCrashTest(_ReplacementRecoveryCase):
                 self.assertEqual(self.github.pinned_data(created.number), {})
                 self.assertEqual(self._labels(child), (LABEL_DECOMPOSING, LABEL_BLOCKED))
                 self.assertEqual(_split.parks(self.github), [PARK_LINEAGE_UNPROVED])
-                self.assertIn(f"#{child}", self.github.posted_comments[-1][1])
+                self.assertIn(
+                    f"#{child}", self.github.posted_comments[-1][1],
+                )
 
 
 class RecordedSeedTest(_ReplacementRecoveryCase):
@@ -792,7 +794,9 @@ class RecordedSeedTest(_ReplacementRecoveryCase):
                 self.assertEqual(self.github.pinned_data(child), dict(carried))
                 self.assertEqual(self._labels(child), (LABEL_DECOMPOSING, LABEL_BLOCKED))
                 self.assertEqual(_split.parks(self.github), [PARK_LINEAGE_UNPROVED])
-                self.assertIn(f"#{child}", self.github.posted_comments[-1][1])
+                self.assertIn(
+                    f"#{child}", self.github.posted_comments[-1][1],
+                )
 
     def test_foreign_refs_are_never_finalized(self) -> None:
         # Any ref this split never preserved, wherever the child's text names

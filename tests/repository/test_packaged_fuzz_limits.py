@@ -56,7 +56,9 @@ def _limits(target: str) -> list[str]:
     """The flags `target`'s options file sets, in the order it sets them."""
     options = configparser.ConfigParser()
     options.read(_FUZZ / f"{target}.options", encoding=_ENCODING)
-    return [f"-{name}={setting}" for name, setting in options[_LIMITS].items()]
+    return [
+        f"-{name}={setting}" for name, setting in options[_LIMITS].items()
+    ]
 
 
 class PackagedLimitsTest(unittest.TestCase):

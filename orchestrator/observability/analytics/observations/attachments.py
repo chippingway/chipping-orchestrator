@@ -88,7 +88,9 @@ _BLANK = r"[ \t\r]*"
 _MEMBER = rf'"{_STRING}"{_BLANK}:{_BLANK}"(?P<{_WRITTEN}>{_STRING})"'
 
 # A payload shaped as one JSON object of that one member.
-_ONE_MEMBER_RE = re.compile(rf"{_BLANK}\{{{_BLANK}{_MEMBER}{_BLANK}\}}{_BLANK}")
+_ONE_MEMBER_RE = re.compile(
+    rf"{_BLANK}\{{{_BLANK}{_MEMBER}{_BLANK}\}}{_BLANK}",
+)
 
 
 class Problem(StrEnum):

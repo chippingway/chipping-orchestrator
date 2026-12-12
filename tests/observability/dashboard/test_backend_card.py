@@ -174,7 +174,11 @@ class BackendRatioTextTest(unittest.TestCase):
         unpriced = BackendEfficiencyRow(backend=BACKEND_CLAUDE, runs=1, cost=cohort_cases.cohort(cases.UNPRICED))
         self.assertEqual(
             backend_card.backend_ratio_texts(unpriced),
-            (f"{_UNAVAILABLE} {_PER_MILLION}", f"{_UNAVAILABLE} {_VIA_CACHE}", f"{_UNAVAILABLE} {_PER_RUN}"),
+            (
+                f"{_UNAVAILABLE} {_PER_MILLION}",
+                f"{_UNAVAILABLE} {_VIA_CACHE}",
+                f"{_UNAVAILABLE} {_PER_RUN}",
+            ),
         )
 
     def test_a_share_of_known_totals_says_so(self) -> None:

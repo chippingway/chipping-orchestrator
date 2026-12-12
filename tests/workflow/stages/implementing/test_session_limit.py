@@ -43,7 +43,10 @@ _REPORT = support.DONE_MESSAGE
 _QUOTA_PROSE = f"Done. The log I was asked about says: {stream.QUOTA_MESSAGE}"
 _QUOTA_TERMINAL = stream.terminal(stream.FAILURE, response=_REPORT, error=stream.QUOTA_MESSAGE)
 _ACTIVE_TOOL = stream.ToolStream.tool_step(1, state="ACTIVE", args={"CommandLine": "pytest"})
-_PROSE_STREAM = f"{stream.step(1, text_delta=_QUOTA_PROSE)}\n{stream.terminal(response=_QUOTA_PROSE)}"
+_PROSE_STREAM = (
+    f"{stream.step(1, text_delta=_QUOTA_PROSE)}\n"
+    f"{stream.terminal(response=_QUOTA_PROSE)}"
+)
 _MALFORMED = "model output was malformed"
 _MALFORMED_TERMINAL = stream.terminal(stream.FAILURE, response=None, error=_MALFORMED)
 # The pinned park flag, its reason, and the silent-park streak, as a

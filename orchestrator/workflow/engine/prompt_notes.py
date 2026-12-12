@@ -219,7 +219,9 @@ def _finding_assessments_note(count: int) -> str:
             f"  {_attachments.PREFIX} {_attachments.FINDING_ASSESSMENTS} "
             f"v{_attachments.FINDING_ASSESSMENTS_VERSION} {{}}\n\n{_ASSESSMENTS_PLACED}"
         )
-    rubric = "\n".join(f"  {score} -- {meaning}" for score, meaning in _RUBRIC)
+    rubric = "\n".join(
+        f"  {score} -- {meaning}" for score, meaning in _RUBRIC
+    )
     return (
         "Finding assessments: for the orchestrator's analytics, also score how "
         "useful each numbered item of the reviewer's change request above was "

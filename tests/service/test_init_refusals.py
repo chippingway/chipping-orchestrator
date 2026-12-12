@@ -117,7 +117,9 @@ class FailedEnableTest(_support.InitCase):
         status, stdout, stderr = self.run_init()
 
         self.assertEqual(status, 1)
-        self.assertEqual(stdout.splitlines()[1:], [f"Wrote {self.unit_file}"])
+        self.assertEqual(
+            stdout.splitlines()[1:], [f"Wrote {self.unit_file}"],
+        )
         self.assertEqual(stderr, (
             "systemctl --user daemon-reload failed (Failed to reload daemon: Access denied); "
             f"{self.unit_file} is written, so run init again once the user manager takes it\n"

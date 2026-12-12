@@ -41,7 +41,10 @@ _SCORE_LINE = "ANALYTICS: finding-assessments v1 broken\n"
 # A report whose fenced example heads a line the reading for attachments has held back since the snapshot.
 _FENCED_BODY = "Verified the fix.\n\n```text\nANALYTICS: finding-assessments v1 {}\n```"
 _FENCED_REPORT = f"{_FIXES}{_SCORE_LINE}REPORT: READY\n{_FENCED_BODY}\nREPORT: END"
-_PLAINLY_READ = ((f"~~~\n ~~~\n~~~\n{_REPORT}", _READY), (f"~~~\n ~~~\n{_REPORT}", outcomes._ReportRefusal.MALFORMED))
+_PLAINLY_READ = (
+    (f"~~~\n ~~~\n~~~\n{_REPORT}", _READY),
+    (f"~~~\n ~~~\n{_REPORT}", outcomes._ReportRefusal.MALFORMED),
+)
 _AROUND_FENCES = (
     *((_REPORT, f"ANALYTICS: {kind} v1 [\r```\n{_REPORT}") for kind in ("task-snapshot", "finding-assessments")),
     (f"    ~~~\n    ~~~\n{_REPORT}", f"    ~~~\n{_SCORE_LINE}    ~~~\n{_REPORT}"),
@@ -81,7 +84,10 @@ _PLACED_BY_MARKERS = (
     ),
     (_QUESTION, (_QUESTION, outcomes._ReportRefusal.NO_MARKER, False), attachments.Problem.MISSING),
     (f"{_QUESTION}{_SCORE_LINE.strip()}", (_QUESTION, outcomes._ReportRefusal.NO_MARKER, False), None),
-    (f"{_BEHIND_RETURN}{task_snapshots.SCORES}\n{_REPORT}", (f"{_BEHIND_RETURN}{_REPORT}", _READY, False), None),
+    (
+        f"{_BEHIND_RETURN}{task_snapshots.SCORES}\n{_REPORT}",
+        (f"{_BEHIND_RETURN}{_REPORT}", _READY, False), None,
+    ),
 )
 
 

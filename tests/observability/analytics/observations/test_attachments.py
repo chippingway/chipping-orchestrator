@@ -42,7 +42,10 @@ _REFUSED = (
     ("ANALYTICS: task-snapshot v1 {not json", _PROBLEM.MALFORMED),
     (f"{_PREFIX} {json.dumps(['a list'])}", _PROBLEM.MALFORMED),
     ("ANALYTICS: task-snapshot v1 {}", _PROBLEM.MALFORMED),
-    (f"{_PREFIX} {json.dumps({'description': _ANY, 'score': _ANY})}", _PROBLEM.MALFORMED),
+    (
+        f"{_PREFIX} {json.dumps({'description': _ANY, 'score': _ANY})}",
+        _PROBLEM.MALFORMED,
+    ),
     ('ANALYTICS: task-snapshot v1 {"description": "First", "description": "Second"}', _PROBLEM.MALFORMED),
     (f"{_PREFIX} {json.dumps({'description': None})}", _PROBLEM.MALFORMED),
     (f"{_PREFIX} {json.dumps({'summary': _ANY})}", _PROBLEM.MALFORMED),

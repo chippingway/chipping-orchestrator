@@ -130,7 +130,9 @@ class TerminalValidationTest(unittest.TestCase):
 
         kept = claims._terminal_retentions(issue, _support.ISSUE_NUMBER)
 
-        self.assertEqual(kept[0].subject, f"{_support.DONE_LABEL}, {_support.IMPLEMENTING_LABEL}")
+        self.assertEqual(
+            kept[0].subject, f"{_support.DONE_LABEL}, {_support.IMPLEMENTING_LABEL}",
+        )
 
     def test_a_field_that_raises_is_unreadable(self) -> None:
         # Every field the ending is read from is a request of its own, so a

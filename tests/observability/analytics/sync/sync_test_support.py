@@ -47,7 +47,9 @@ def raw_jsonl_log(lines: list[str]) -> Iterator[Path]:
     """Yield a temporary log file holding `lines` verbatim, garbage included."""
     with tempfile.TemporaryDirectory() as temp_dir:
         path = Path(temp_dir) / _LOG_FILENAME
-        path.write_text("".join(f"{line}\n" for line in lines), encoding=ENCODING)
+        path.write_text(
+            "".join(f"{line}\n" for line in lines), encoding=ENCODING,
+        )
         yield path
 
 

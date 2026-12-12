@@ -71,7 +71,9 @@ class EquivalentSquashReadinessTest(_journey._SquashRebaseJourney, unittest.Test
         self.assertEqual(self.told(), WALKED_IN)
         self.assert_ready_on(SQUASHED)
         self.assertEqual(self._ran(), RAN)
-        self.assertIn(f"> {_published_reports.DELIVERED_REPORT}", self.spawned(_journey.REVIEWER)[0])
+        self.assertIn(
+            f"> {_published_reports.DELIVERED_REPORT}", self.spawned(_journey.REVIEWER)[0],
+        )
         self.assert_quiet()
 
     def _walks_into_an_unrecorded_ping(self) -> tuple:

@@ -92,7 +92,9 @@ def says(gh: GitHubClient, issue: Issue, state: PinnedState, owed: object, comme
     if marker and _readings.found(gh, state, comments, marker) is not None:
         return True
     try:
-        _comments._post_issue_comment(gh, issue, state, f"{_rendered(recorded)}\n\n{marker}".rstrip())
+        _comments._post_issue_comment(
+            gh, issue, state, f"{_rendered(recorded)}\n\n{marker}".rstrip(),
+        )
     except Exception:
         log.exception(
             "issue=#%d could not announce its reroute to decomposing; the reroute stands unannounced",

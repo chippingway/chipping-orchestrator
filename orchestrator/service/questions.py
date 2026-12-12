@@ -71,10 +71,10 @@ def ask_until[Accepted](
 def confirm(stdin: TextIO, question: str, *, default: bool) -> bool:
     """Whether ``question`` is answered yes, an empty answer being ``default``."""
     choices = "Y/n" if default else "y/N"
-    return ask_until(stdin, f"{question} [{choices}]", partial(_yes, default=default))
+    return ask_until(stdin, f"{question} [{choices}]", partial(_agrees, default=default))
 
 
-def _yes(answer: str, *, default: bool) -> bool:
+def _agrees(answer: str, *, default: bool) -> bool:
     """Whether ``answer`` says yes; ``default`` where it says nothing."""
     word = answer.lower()
     if word in _AGREEING:

@@ -130,7 +130,9 @@ class TrustedSourceTest(_RestoreCase):
         fork = support.artifact_record(4, head_repository_id=_FORK_ID)
         archive = _archive({_KEPT: b"page two"})
         digest = hashlib.sha256(archive).hexdigest()
-        trusted = self.github.offer(support.artifact_record(2, digest=f"sha256:{digest}"), archive)
+        trusted = self.github.offer(
+            support.artifact_record(2, digest=f"sha256:{digest}"), archive,
+        )
         untrusted = self.github.offer(fork, _archive({}))
         self.github.list_artifacts(untrusted, trusted, page_size=1)
 

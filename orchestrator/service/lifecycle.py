@@ -114,7 +114,7 @@ def status() -> int:
         return 1
     shown = systemd.systemctl(STATUS, "--no-pager", UNIT_NAME)
     if shown.status is None:
-        sys.stderr.write(f"{_FAILED.format(STATUS, shown.reason(), '')}\n")
+        sys.stderr.write(_FAILED.format(STATUS, shown.reason(), "\n"))
         return 1
     sys.stdout.write(shown.stdout)
     sys.stderr.write(shown.stderr)

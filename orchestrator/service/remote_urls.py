@@ -66,4 +66,6 @@ def repository_from_url(url: str) -> str | None:
     text = url.strip()
     path = _url_path(text) if "://" in text else _scp_path(text)
     found = None if path is None else _REPOSITORY_PATH.fullmatch(path)
-    return None if found is None else f"{found['owner']}/{found['name']}"
+    if found is None:
+        return None
+    return f"{found['owner']}/{found['name']}"

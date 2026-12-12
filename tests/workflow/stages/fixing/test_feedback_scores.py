@@ -26,7 +26,9 @@ class HumanFeedbackScoreTest(unittest.TestCase, support.FeedbackTicks):
     def test_human_feedback_asks_for_no_score(self) -> None:
         sink = self.enterContext(_sinks.collection(True))
         self.opened(ISSUE, PR, committed=False)
-        scored = MagicMock(side_effect=world._Runs(f"{_sinks.SCORES}\n{world.reported()}"))
+        scored = MagicMock(
+            side_effect=world._Runs(f"{_sinks.SCORES}\n{world.reported()}"),
+        )
         ran = self.dispatched(scored, analytics_log_path=sink, **_held.UNMOVED)[_held.RUN_AGENT]
         self.assertNotIn(attachments.FINDING_ASSESSMENTS, ran.call_args.args[1])
         scores = [score for _, score in _sinks.scored(sink)]

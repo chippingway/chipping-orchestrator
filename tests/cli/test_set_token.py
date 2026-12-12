@@ -120,7 +120,9 @@ class TokenArgumentTest(unittest.TestCase):
 
                 self.assertEqual(refused.exception.code, 2)
                 self.assertNotIn(_TOKEN, stderr.getvalue())
-                self.assertTrue(stderr.getvalue().endswith(f"{_UNQUOTED_REFUSAL}\n"), stderr.getvalue())
+                self.assertTrue(
+                    stderr.getvalue().endswith(f"{_UNQUOTED_REFUSAL}\n"), stderr.getvalue(),
+                )
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertEqual(stdin.tell(), 0)
 

@@ -316,7 +316,8 @@ _SELECTED_SPELLED = json.dumps(_SELECTED)[1:-1]
 _LF_TOKEN = "fixture-head\nfixture-tail"
 _CRLF_TOKEN = "fixture-head\r\nfixture-tail"
 _LINES_KEY = "ANALYTICS_TEST_LINES_TOKEN"
-_CRLF_REPLY = _support.reply(f"{_OPENING}{_LF_TOKEN}{_CLOSING}").replace("\n", "\r\n")
+_LF_LINE = f"{_OPENING}{_LF_TOKEN}{_CLOSING}"
+_CRLF_REPLY = _support.reply(_LF_LINE).replace("\n", "\r\n")
 
 # The credential escaped inside a description with the other line break, and
 # raw inside a refused line with a carriage return alone.

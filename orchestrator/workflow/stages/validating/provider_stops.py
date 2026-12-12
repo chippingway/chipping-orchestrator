@@ -225,10 +225,9 @@ def _says(
     a later tick to read back off the thread.
     """
     reason, notice = park
+    mentioned = f"{config.HITL_MENTIONS} {notice}"
     before = _comments._orchestrator_ids(state)
-    _guards._park_awaiting_human(
-        gh, issue, state, f"{config.HITL_MENTIONS} {notice}", reason=reason, bounded=True, **correlation,
-    )
+    _guards._park_awaiting_human(gh, issue, state, mentioned, reason=reason, bounded=True, **correlation)
     if reason == _state._REASON_REVIEWER_CYBER_POLICY:
         _records_the_notice(state, _comments._orchestrator_ids(state) - before)
 

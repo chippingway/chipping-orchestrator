@@ -207,7 +207,9 @@ class CheckCase(unittest.TestCase):
     def write_settings(self, path: Path) -> None:
         """Write the case's settings to ``path`` as a `.env`, a line each."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        lines = (f"{key}={setting}\n" for key, setting in self.settings.items())
+        lines = (
+            f"{key}={setting}\n" for key, setting in self.settings.items()
+        )
         path.write_text("".join(lines), encoding=ENCODING)
 
     def assert_refused(self, checked: subprocess.CompletedProcess[str], *problems: str) -> None:

@@ -227,7 +227,9 @@ class DiscussionResumeTest(unittest.TestCase, _DiscussionWorkflowMixin):
         self.assertGreaterEqual(
             pinned_data[KEY_LAST_ACTION_COMMENT_ID], REPLY_ID,
         )
-        self.assertIn(f"> {_support.DISCUSSION_RESPONSE}", gh.posted_comments[-1][1])
+        self.assertIn(
+            f"> {_support.DISCUSSION_RESPONSE}", gh.posted_comments[-1][1],
+        )
 
 
 if __name__ == "__main__":

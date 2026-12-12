@@ -72,7 +72,9 @@ class RealRemote:
 
     def plant_ref(self, ref: str, sha: str) -> None:
         """Put a ref on the remote without going through the transport."""
-        _git("push", str(self.remote), f"{sha}:{ref}", cwd=self.clone)
+        _git(
+            "push", str(self.remote), f"{sha}:{ref}", cwd=self.clone,
+        )
 
     def drop_remote_ref(self, ref: str) -> None:
         """Take a ref off the remote without going through the transport."""

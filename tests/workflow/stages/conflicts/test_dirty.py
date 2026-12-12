@@ -186,7 +186,9 @@ def _assert_rebase_snapshot(case, path, baseline: str) -> None:
     for record in task_snapshots.observations(path):
         case.assertEqual(record["stage"], "resolving_conflict")
         case.assertEqual(record["route"], "resolving_conflict")
-        case.assertEqual(record["task_ref"], f"{_TEST_SPEC.slug}#{CONFLICT_ISSUE}@{baseline}")
+        case.assertEqual(
+            record["task_ref"], f"{_TEST_SPEC.slug}#{CONFLICT_ISSUE}@{baseline}",
+        )
 
 
 if __name__ == "__main__":

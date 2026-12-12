@@ -245,7 +245,9 @@ class RevisedCandidateTest(RevisionCase):
 
     def test_misplaced_snapshot_explained_at_park(self) -> None:
         self._seed_drifted()
-        self._revise(f"{_captured.DEV_REPORT}\n{task_snapshots.snapshot_line()}", seed=_stage_support.UNCHANGED)
+        self._revise(
+            f"{_captured.DEV_REPORT}\n{task_snapshots.snapshot_line()}", seed=_stage_support.UNCHANGED,
+        )
         self.assertEqual(self._pinned()[KEYS.park_reason], _support.PARK_REVISION_UNANSWERED)
         self.assertIn(task_snapshots.PLACEMENT_NOTE, self._bodies()[-1])
 

@@ -142,4 +142,5 @@ def _ratio_text(spelled: str | None, unit: str, note: str) -> str:
     """One ratio as the card words it: a dash where it was not taken, and its qualifier beside it where it was."""
     if spelled is None:
         return f"{_UNAVAILABLE} {unit}"
-    return f"{spelled} {unit} ({note})" if note else f"{spelled} {unit}"
+    shown = f"{spelled} {unit}"
+    return f"{shown} ({note})" if note else shown

@@ -468,7 +468,9 @@ class ResolvingConflictSessionRecoveryTest(
 
                 retried.assert_called_once()
                 self.assertIsNone(retried.call_args.kwargs["options"].resume_session_id)
-                self.assertNotIn(f"@{OPERATOR.login}: {BARE_CONTINUE}", retried.call_args.args[1])
+                self.assertNotIn(
+                    f"@{OPERATOR.login}: {BARE_CONTINUE}", retried.call_args.args[1],
+                )
                 self.assertIn((CONFLICT_ISSUE, LABEL_VALIDATING), github.label_history)
 
     def test_bare_continue_on_question_park_refuses(self) -> None:
