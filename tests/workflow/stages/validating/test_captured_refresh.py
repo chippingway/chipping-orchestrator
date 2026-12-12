@@ -454,7 +454,9 @@ class HeldRefreshJourneyTest(_journey._SquashRebaseJourney, unittest.TestCase):
         self.base_refresh(_journey.ADVANCED)
         self.assertEqual(self._standing(), held)
         self.approved_into_review(_journey.REBASED)
-        self.assertIn(f"> {_journey.REBASED_REPORT}", self.spawned(_journey.REVIEWER)[0])
+        self.assertIn(
+            f"> {_journey.REBASED_REPORT}", self.spawned(_journey.REVIEWER)[0],
+        )
         self.base_refresh(_journey.ADVANCED)
         self.assertEqual(self._standing()[0], _journey.ADVANCED)
 

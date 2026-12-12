@@ -101,7 +101,9 @@ class AntigravityCommandTest(unittest.TestCase):
     def test_default_timeout_comes_from_orchestrator(self) -> None:
         with patch.object(config, "AGENT_TIMEOUT", _TIMEOUT):
             command = agy.agy_command(cases._PROMPT, models.AgentRunOptions())
-        self.assertEqual(command[command.index(_TIMEOUT_FLAG) + 1], f"{_TIMEOUT}s")
+        self.assertEqual(
+            command[command.index(_TIMEOUT_FLAG) + 1], f"{_TIMEOUT}s",
+        )
 
     def test_dispatch_reads_session_and_final_message(self) -> None:
         with patch(cases._POPEN_TARGET, return_value=support.completed(stdout=stream.resumed_stream())) as process:
@@ -274,7 +276,9 @@ class AntigravityQuotaTest(unittest.TestCase):
         # leave its opening characters behind for the redactor to miss.
         secret = "synthetic-secret-value"
         padding = "x" * (agy_failures._DIAGNOSTIC_BUDGET - 4)
-        terminal = stream.terminal(stream.FAILURE, response=None, error=f"{padding}{secret}tail")
+        terminal = stream.terminal(
+            stream.FAILURE, response=None, error=f"{padding}{secret}tail",
+        )
         with patch.dict(os.environ, {"AGY_SYNTHETIC_TOKEN": secret}):
             agent_result = _agy_result(models.SubprocessResult(terminal, "", 0, False, False))
         self.assertEqual(agent_result.terminal_failure.error, f"{padding}***t…")

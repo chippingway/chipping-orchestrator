@@ -38,7 +38,8 @@ def _field_case(
     The refusal is the field validator's own words with the option in front.
     """
     field = option.removeprefix("--").replace("-", "_")
-    return {field: raw}, f"{option}: {refusal(validator, raw, *context)}"
+    refused = refusal(validator, raw, *context)
+    return {field: raw}, f"{option}: {refused}"
 
 
 class ConfigureRefusalTest(_support.ConfigureCase):
@@ -71,7 +72,9 @@ class ConfigureRefusalTest(_support.ConfigureCase):
 
         refused = refusal(self._configure, clone=str(unpublished), dev_agent="gpt")
 
-        self.assertEqual(refused, f"--dev-agent: {refusal(validate_agent, 'gpt', str(self._bin))}")
+        self.assertEqual(
+            refused, f"--dev-agent: {refusal(validate_agent, 'gpt', str(self._bin))}",
+        )
 
     def test_an_unwritable_entry_field_names_option(self) -> None:
         """What the `REPOS` entry cannot carry is refused under the option answering for it.

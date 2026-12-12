@@ -99,7 +99,9 @@ def _unanswered(world: _support.CapturedWorld, turn: Turn) -> contextlib.Abstrac
     if turn.unanswered == _PINNED_READ:
         return patch.object(world.github, _PINNED_READ, side_effect=_AnsweredOnce(world.github.read_pinned_state))
     if turn.unanswered:
-        return patch.object(world.github, turn.unanswered, side_effect=RuntimeError(f"{turn.unanswered} unanswered"))
+        return patch.object(
+            world.github, turn.unanswered, side_effect=RuntimeError(f"{turn.unanswered} unanswered"),
+        )
     return contextlib.nullcontext()
 
 

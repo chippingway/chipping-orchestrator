@@ -73,7 +73,8 @@ class _Rotations:
     def compresses_the_copy(self, event_path: Path) -> None:
         """Compress the log's first copy as a delayed `compress` does: the gzip copy written, the plain one removed."""
         plain = event_path.with_name(f"{_LOG_NAME}.1")
-        plain.with_name(f"{_LOG_NAME}.1.gz").write_bytes(gzip.compress(plain.read_bytes()))
+        compressed = plain.with_name(f"{_LOG_NAME}.1.gz")
+        compressed.write_bytes(gzip.compress(plain.read_bytes()))
         plain.unlink()
 
 
@@ -147,7 +148,9 @@ class RotatedCopiesTest(unittest.TestCase):
         for name, opens in _ROTATED_COPIES:
             with opens(self.directory / name, "wt", encoding="utf-8") as rotated:
                 rotated.write(_line({**_FILED, _COPY: name}))
-        (self.directory / f"other-{_LOG_NAME}").write_text(_line({**_FILED, _COPY: "other"}))
+        (self.directory / f"other-{_LOG_NAME}").write_text(
+            _line({**_FILED, _COPY: "other"}),
+        )
         (self.directory / f"{_LOG_NAME}.d").mkdir()
 
         logged = _event_log.logged(self.event_path, _REBASED)

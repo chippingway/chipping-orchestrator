@@ -186,7 +186,9 @@ def _assert_attempt_snapshot(case, source, revision: str, report_revision: str) 
     case.assertEqual(snapshot["event"], "task_snapshot")
     case.assertEqual(snapshot["source"]["ordinal"], source.ordinal)
     case.assertEqual(snapshot["requirements_revision"], revision)
-    case.assertEqual(snapshot["task_ref"], f"{source.repo}#{source.issue}@{report_revision}")
+    case.assertEqual(
+        snapshot["task_ref"], f"{source.repo}#{source.issue}@{report_revision}",
+    )
 
 
 class _EditedRetry:

@@ -215,8 +215,9 @@ class HandleImplementingTimeoutDispositionTest(unittest.TestCase, _PatchedWorkfl
 
         self.assertEqual(len(scenario.github.opened_prs), 1)
         opened = scenario.github.opened_prs[0]
+        announced = f":sparkles: PR opened: #{opened.number}"
         self.assertTrue(
-            any(f":sparkles: PR opened: #{opened.number}" in body for _, body in scenario.github.posted_comments)
+            any(announced in body for _, body in scenario.github.posted_comments)
         )
         self.assertIn((1, LABEL_VALIDATING), scenario.github.label_history)
         pinned_data = scenario.github.pinned_data(1)

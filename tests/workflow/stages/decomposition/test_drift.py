@@ -552,7 +552,9 @@ class HandleBlockedEditTest(
         )
         notice = _comment_with_marker(gh, BLOCKED_PARENT_NUMBER, RESPAWN_NOTICE_MARKER)
         self.assertIn(ORPHAN_NOTICE_WORD, notice)
-        self.assertEqual([f"#{number}" in notice for number in BLOCKED_PARENT_CHILD_NUMBERS], [True, True])
+        self.assertEqual(
+            [f"#{number}" in notice for number in BLOCKED_PARENT_CHILD_NUMBERS], [True, True],
+        )
 
 
 class HandleUmbrellaHashDriftTest(

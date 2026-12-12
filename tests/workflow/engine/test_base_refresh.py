@@ -425,7 +425,9 @@ class RefusedRecordRefreshTest(unittest.TestCase):
     def _reported(self) -> dict:
         """What each warning should report: the version found, against the one a current record carries."""
         supported = self.gh.pinned_data(_CURRENT_PR)[_VERSION_KEY]
-        reported = {number: f"{_FOUND_VERSION} {found!r}, supported {supported}" for number, found in _PINNED_UNDER}
+        reported = {
+            number: f"{_FOUND_VERSION} {found!r}, supported {supported}" for number, found in _PINNED_UNDER
+        }
         return {**reported, _PAUSED_PR: None}
 
 

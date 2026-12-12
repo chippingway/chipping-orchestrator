@@ -73,8 +73,9 @@ _FAILED_AGY_RUN = AgentResult(
 )
 # The same run with a line the JSON decoder refuses although it parses.
 _REFUSED_LINE = _usage_frames._REFUSED_LINE
+_REFUSED_AGY_STDOUT = f"{_AGY_STDOUT}\n{_REFUSED_LINE}"
 _REFUSED_AGY_RUN = AgentResult(
-    session_id=None, last_message="", exit_code=1, timed_out=False, stdout=f"{_AGY_STDOUT}\n{_REFUSED_LINE}", stderr="",
+    session_id=None, last_message="", exit_code=1, timed_out=False, stdout=_REFUSED_AGY_STDOUT, stderr="",
 )
 _ERROR_LEVEL = "ERROR"
 _REQUEST_USAGE_KEY = "request_usage"

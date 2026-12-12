@@ -500,10 +500,17 @@ _RUNS = (
     (_UNPROGRESSED, [("test_first.py::test_first", 0), ("test_second.py::test_second", 1)], []),
     (_SKIPPED, [_FIRST_RUN], [(_TEST_FIRST, 1)]),
     (_SUBTESTS, [_FIRST_RUN, _SECOND_RUN, _SECOND_RUN], [(_TEST_FIRST, 1)]),
-    (f"ERROR: {_UNFOUND}\n\nno tests ran in 0.00s\n{_QUIET_FIRST}", [(_UNFOUND, 0), _FIRST_RUN], [(_TEST_FIRST, 1)]),
+    (
+        f"ERROR: {_UNFOUND}\n\nno tests ran in 0.00s\n{_QUIET_FIRST}",
+        [(_UNFOUND, 0), _FIRST_RUN],
+        [(_TEST_FIRST, 1)],
+    ),
     (_UNPARSED, [_FIRST_RUN, ("unrecognized arguments: --bogus-flag", 1)], [(_TEST_FIRST, 1)]),
     (_QUOTED, [("tests/test_load.py::test_empty", 0)], []),
-    *((f"{_PASSED_CAPTURED}{second}", [_FAILURE_SECOND], [(_TEST_FAILURE, 1)]) for second in _UNTRACED_SHAPES),
+    *(
+        (f"{_PASSED_CAPTURED}{second}", [_FAILURE_SECOND], [(_TEST_FAILURE, 1)])
+        for second in _UNTRACED_SHAPES
+    ),
     (f"{_PASSED_CAPTURED}ERROR: {_UNFOUND}\n\nno tests ran in 0.00s", [(_UNFOUND, 1)], [(_TEST_FAILURE, 1)]),
     (f"{_PASSED_CAPTURED}{_UNCOLLECTED_RUN}", [_COLLECTED_RUN], [(_TEST_FAILURE, 1), _COLLECTING]),
     (

@@ -287,5 +287,7 @@ def _split_rationale_block(rationale: str | None) -> str:
     """
     if rationale is None:
         return ""
-    quoted = "".join(f"> {line}" for line in rationale.splitlines(keepends=True))
+    quoted = "".join(
+        f"> {line}" for line in rationale.splitlines(keepends=True)
+    )
     return _SPLIT_RATIONALE_SECTION.format(quoted=quoted)

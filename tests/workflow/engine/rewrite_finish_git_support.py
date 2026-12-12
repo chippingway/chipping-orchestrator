@@ -142,7 +142,9 @@ class RealGitFinishCase(_RefreshBaseRealGitFixture):
     def rebases_by_hand(self) -> str:
         """Rebase the checkout onto the moved base and push it over the anchor, as a refresh would; the new head."""
         self._git("fetch", _QUIET, _ORIGIN, cwd=self._wt)
-        self._git("rebase", _QUIET, f"{_ORIGIN}/main", cwd=self._wt, env_extra=self._author_env)
+        self._git(
+            "rebase", _QUIET, f"{_ORIGIN}/main", cwd=self._wt, env_extra=self._author_env,
+        )
         head = self._wt_head()
         lease = f"--force-with-lease=refs/heads/{BRANCH}:{self.anchor}"
         self._git("push", _QUIET, lease, _ORIGIN, f"HEAD:refs/heads/{BRANCH}", cwd=self._wt)

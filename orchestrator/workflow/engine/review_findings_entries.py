@@ -405,7 +405,9 @@ def _lead_above(lines: Sequence[str], labels: _Labels, number: int, close: str) 
     while top and labels[top - 1] is not None:
         top -= 1
     opens = not top or not lines[top - 1].strip(_BLANKS)
-    led = "".join(f"{line}\n" for line in lines[top:number])
+    led = "".join(
+        f"{line}\n" for line in lines[top:number]
+    )
     written = _LEADS[close].fullmatch(led)
     return range(top, number) if opens and written else range(0)
 

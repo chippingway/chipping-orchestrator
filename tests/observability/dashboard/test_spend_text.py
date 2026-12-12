@@ -88,7 +88,9 @@ class SpendWordingTest(unittest.TestCase):
             with self.subTest(cohort=name):
                 self.assertEqual(spend_text.spend_figure(cohort), figure)
                 self.assertEqual(spend_text.spend_status(cohort), status)
-                self.assertEqual(spend_text.spend_line(cohort), f"{figure} · {status}" if status else figure)
+                self.assertEqual(
+                    spend_text.spend_line(cohort), f"{figure} · {status}" if status else figure,
+                )
                 self.assertFalse([word for word in _SOURCE_WORDS if word in spend_text.spend_line(cohort)])
 
     def test_a_run_reads_as_its_own_evidence(self) -> None:

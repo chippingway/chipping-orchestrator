@@ -893,7 +893,9 @@ class SquashedRebaseJourneyTest(_journey._SquashRebaseJourney, TestCase):
         held = (self.pull_request.head.sha, self.pinned()["developer_report_rewrite_debt"])
         self.assertEqual(held, (_journey.REBASED, debt))
         self.approved_into_review(_journey.REBASED)
-        self.assertIn(f"> {_journey.REBASED_REPORT}", self.spawned(_journey.REVIEWER)[0])
+        self.assertIn(
+            f"> {_journey.REBASED_REPORT}", self.spawned(_journey.REVIEWER)[0],
+        )
         self.assertEqual(self.pinned()[CURRENT_REPORT][REPORTED_COMMIT], _journey.REBASED)
 
     def _assert_refreshed_over(self, approved: str) -> None:
@@ -941,4 +943,6 @@ class SquashedRebaseJourneyTest(_journey._SquashRebaseJourney, TestCase):
             ),
             (1, self.pull_request.head.sha, None, False, len(self.spawns)),
         )
-        self.assertIn(f"> {latest}", self.spawned(_journey.REVIEWER)[-1])
+        self.assertIn(
+            f"> {latest}", self.spawned(_journey.REVIEWER)[-1],
+        )

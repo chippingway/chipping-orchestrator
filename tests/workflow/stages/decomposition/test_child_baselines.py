@@ -95,7 +95,8 @@ class _Edited:
 
     def __call__(self, gh: FakeGitHubClient, issue: FakeIssue) -> None:
         """Append to the field."""
-        setattr(issue, self.field, f"{getattr(issue, self.field)}{self.appended}")
+        edited = f"{getattr(issue, self.field)}{self.appended}"
+        setattr(issue, self.field, edited)
 
 
 @dataclass(frozen=True)

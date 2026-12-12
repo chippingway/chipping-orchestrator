@@ -192,7 +192,9 @@ class SiteNavigationTest(unittest.TestCase):
                 for prompt in _ai_prompt_links(page):
                     self.assertEqual(prompt.get("target"), "_blank")
                     self.assertIn("noopener", (prompt.get("rel") or "").split())
-                self.assertFalse([link for link in page.links if link.startswith(f"{_REPOSITORY}/edit/")])
+                self.assertFalse(
+                    [link for link in page.links if link.startswith(f"{_REPOSITORY}/edit/")],
+                )
 
     def _sidebar_opens_the_current_subsection(self) -> None:
         """The current section is listed with only the subsection holding the page open, and the page marked."""
