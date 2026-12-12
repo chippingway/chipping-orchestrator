@@ -781,7 +781,14 @@ parks with the `/orchestrator add-review-rounds N` escape hatch. No reviewer spa
 issue recorded is still owed to the pull request. A reviewer that times out or crashes parks for the next quiet tick
 to retry. A Codex reviewer whose last turn failed on the account's usage limit is recognized ahead of any VERDICT
 parse and parks `reviewer_usage_limit` with the round, pull request, and worktree kept; its notice names the limit and
-the reset the provider gave, and only a trusted `/orchestrator continue` buys the fresh reviewer that answers it.
+the reset the provider gave, and only a trusted `/orchestrator continue` buys the fresh reviewer that answers it. One
+whose last turn the provider's cybersecurity filter stopped parks `reviewer_cyber_policy` the same way: no later poll
+respawns it over the flagged subject, its notice quotes the provider's message, the failure's code and message are
+logged, and a trusted `/orchestrator continue` buys one fresh reviewer. That park takes only a command written after
+its notice, or after the last command whose reviewer started, and words beside it reach the reviewer it buys rather
+than the developer; the usage-limit park takes any trusted continue, and words beside it go to the developer first. The
+park and its release spend no round and change no verdict or evidence; that reviewer's result settles as any
+reviewer's does.
 
 Each reviewer is handed the developer report the pull request carries, re-read where it settled and quoted whole in its
 prompt. A report that is missing, moved, edited, cut short, untrusted, out of step with its settlement, or stale against

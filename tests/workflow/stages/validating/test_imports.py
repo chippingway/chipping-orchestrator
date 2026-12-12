@@ -38,6 +38,7 @@ _OWNERS = (
     "handoff",
     _HANDLER_OWNER,
     "models",
+    "provider_stops",
     "recovery",
     "refresh_road",
     "report_hold",

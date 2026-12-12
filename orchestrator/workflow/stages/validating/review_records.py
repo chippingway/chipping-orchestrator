@@ -25,14 +25,26 @@ and the session at the width of the UUID every session id is read as. Each
 REPLACES what stands under its key, so the widest of each bounds what any
 number of later rounds leaves.
 
+A Codex reviewer's launch is held to a narrower measurement of its own
+(`beside_a_park`): the spec it records is the one configured when it
+launches, so a report accepted under another leaves no promise about it. It
+lands only where the comment has room beside it for the charge behind it and
+for the park a reviewer its cybersecurity filter stopped takes, so that
+reviewer is parked rather than spawned again by the next poll. No other
+backend's reviewer is stopped so, and its launch is not held to this.
+
 The usage accounting is no part of the round's writes, and is not reserved
 here. Its counters are running totals every agent run on the issue adds to,
 put down by the developer run whose report this is wherever its usage parsed,
 and a run grows them by digits rather than by a record -- which no measurement
-in this repository models for any run.
+in this repository models for any run. So a stopped reviewer whose accounting
+takes the last of the room its launch left is parked nowhere. The next
+launch, measured over that accounting, is refused -- but one a shorter spec
+makes room for spawns the flagged reviewer again without a continue.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 from uuid import UUID
 
@@ -45,6 +57,7 @@ from orchestrator.workflow.engine import (
     run_ledger_values as _run_ledger_values,
     usage as _usage,
 )
+from orchestrator.workflow.stages.validating import state as _state
 
 _REVIEW_AGENT = "review_agent"
 
@@ -105,11 +118,43 @@ def reserves_the_round(state: PinnedState) -> None:
     """
     widest = _review_subjects.ReviewSubject.widest()
     _records_the_launch(state, widest)
+    _reserves_the_run(state)
+    state.set(_review_subjects.APPROVED_SUBJECT, widest.recorded())
+
+
+def beside_a_park(state: PinnedState) -> PinnedState:
+    """A copy of `state`, its launch staged, with its charge and a park of its return staged beside it at their widest.
+
+    For a measurement, never for a write: `review_writes.lands_the_launch`
+    asks it of the launch it is about to commit, with the notice such a park
+    posts reserved by that measurement. The park is the widest a returned
+    reviewer takes, a `reviewer_cyber_policy` one with its floor, and without
+    the notice it owes, which it parks without where there is no room for it.
+    Every field the return or the park may spell `null` is staged so, present
+    or not: the notice owed, and the owed round and the requirements it was
+    bought through, which the return discharges.
+    """
+    reserved = PinnedState(
+        comment_id=state.comment_id,
+        state_data=copy.deepcopy(state.state_data),
+        parsed=state.parsed,
+        supported=state.supported,
+    )
+    _reserves_the_run(reserved)
+    reserved.set("awaiting_human", True)
+    reserved.set(_state._PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)
+    reserved.set(_state._CYBER_POLICY_FLOOR, _record_values.MAX_RECORDED_NUMBER)
+    for dropped in (_state._CYBER_POLICY_NOTICE, _state._REVIEWER_OWES_A_ROUND, _state._ROUND_BOUGHT_THROUGH):
+        reserved.set(dropped, None)
+    return reserved
+
+
+def _reserves_the_run(state: PinnedState) -> None:
+    """Stage the charge a launch is followed by and what its reviewer's return leaves, each at its widest."""
     # The charge adds one to the count it finds, so it is left one short of
     # the widest and charged through the ledger's own writer.
     state.set(
         _run_ledger_values.AGENT_RUNS_USED, _record_values.MAX_RECORDED_NUMBER - 1,
     )
     _run_ledger._reserve_run(state, _WIDEST_FINGERPRINT)
-    _records_the_return(state, _WIDEST_SESSION_ID, widest)
-    state.set(_review_subjects.APPROVED_SUBJECT, widest.recorded())
+    _records_the_return(state, _WIDEST_SESSION_ID, _review_subjects.ReviewSubject.widest())

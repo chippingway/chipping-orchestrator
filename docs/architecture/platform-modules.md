@@ -771,7 +771,9 @@ orchestrator/
                         either serialized shape when the CLI printed one -- read off stdout, since a failed
                         turn leaves the `-o` file empty. A last turn that completed or never closed, its
                         closing line undecodable included, reports no failure, mid-turn `error` events never
-                        decide, and lines that are not JSON objects are skipped wherever they sit
+                        decide, and lines that are not JSON objects are skipped wherever they sit. Whether
+                        that error names a given failure (`CodexTurnFailure.names`) is its code where it
+                        carried one, and otherwise its opening words beside a non-zero exit
     provider_failures.py
                         the transient-provider verdict every stage that reads a final message as the agent's
                         own asks first: the backend's `is_error` flag where the run gave one, and the
@@ -782,9 +784,13 @@ orchestrator/
                         the provider message verbatim (unredacted and unbounded, for its consumer to redact
                         and bound) and the reset time as phrased: a `usage_limit_exceeded` code on the
                         closing turn's error decides it, any other code rules it out, and a code-less error
-                        falls back to the provider's opening words only beside a non-zero exit. The
-                        validating reviewer dispatch asks it ahead of the VERDICT parse and parks the stop
-                        under `reviewer_usage_limit` (`workflow/stages/validating/reviewer.py`)
+                        falls back to the provider's opening words only beside a non-zero exit; and the
+                        Codex cybersecurity-filter stop, read by the same rules off a `cyber_policy` code or
+                        the message opening "This content was flagged for possible cybersecurity risk" and
+                        returned as the `codex_events.CodexTurnFailure` the CLI printed, code and message
+                        verbatim. The validating reviewer dispatch asks both ahead of the VERDICT parse and
+                        parks the stops under `reviewer_usage_limit` and `reviewer_cyber_policy`
+                        (`workflow/stages/validating/provider_stops.py`)
     agy_failures.py     the `TerminalFailure` record an Antigravity run the backend normalized to a failure
                         carries: the subprocess's own exit code (none for a run the timeout killed, whose `-1`
                         is the runner's sentinel), the terminal status and error -- each redacted before it is

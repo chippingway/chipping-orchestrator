@@ -2449,7 +2449,18 @@ The keys that matter for the state machine fall into a few groups:
   filter takes out, a trusted reply without the command -- holds the park with nothing run, posted, consumed, or
   written, the round, the pull request, the worktree, and the developer session left as they are; the command clears
   it into a fresh reviewer round, never a developer resume (see
-  [`delivery-stages.md`](delivery-stages.md#_handle_validating-label-workflowvalidating)). A `park_reason` spelled as
+  [`delivery-stages.md`](delivery-stages.md#_handle_validating-label-workflowvalidating)). `reviewer_cyber_policy` is
+  the reviewer-side reason for a reviewer the provider's cybersecurity filter stopped -- additive, set for a Codex
+  reviewer whose last turn failed on that filter (the `cyber_policy` code where its stream carries one, the provider's
+  opening words "This content was flagged for possible cybersecurity risk" beside a non-zero exit where it does not),
+  and, because another poll would hand a fresh reviewer the very subject that was flagged, held like
+  `reviewer_usage_limit` until a trusted `/orchestrator continue`; the two are grouped as `_CONTINUE_ONLY_PARK_REASONS`.
+  Its own answer differs in two ways: the command has to be written after the comment the park's floor names
+  (`reviewer_cyber_policy_floor_comment_id`, below), and words beside it reach the reviewer it buys rather than the
+  developer. Its park is landed ahead of its notice as well as behind it, its notice quotes the provider's message, the
+  failure's code and message are logged as the park is taken, and neither the park nor its release spends a round or
+  changes a verdict or evidence; the fresh reviewer the command buys settles its result as any reviewer does. A
+  `park_reason` spelled as
   anything but a word -- a hand edit leaving a list or an object -- names no park the `workflow:validating` awaiting
   and drift routes know, exactly as an unknown word does: a reply to it resumes the developer, and an edit under it
   takes the drift road. A failed
@@ -3175,13 +3186,17 @@ The keys that matter for the state machine fall into a few groups:
   thread through the reply that bought the round, which is what that round is due to hand its reviewer. The reply is
   the reviewer's to read; anything written after it is a change the developer report never saw, so a reviewer read
   that differs from it holds the round and drops both keys, and the next tick's drift check hands the new words to
-  the developer. Additive, written only where the buying reply is a control and nothing else — the bare cap grant,
-  or a bare `/orchestrator continue` — and dropped with the note it rides beside. A reply carrying words is itself a
-  requirements change (a reviewer-side park retries on its own or, for a returned verdict's `reviewer_unverified` /
-  `reviewer_unrecorded` park, waits on exactly that reply, so a reply to one says something), so it records
-  none and the round is held for the developer; a round bought before the key existed is held to the drift baseline
-  too. A `reviewer_usage_limit` park is bought only by a reply carrying the `/orchestrator continue` line, and is
-  held to the same split: the bare command records the reach, and words beside it record none.
+  the developer — save where the round answered a `reviewer_cyber_policy` park, which the hold puts back instead (see
+  the cyber-policy floor below). Additive, written where the buying reply is a control and nothing else — the bare cap
+  grant, or a bare `/orchestrator continue` — or answers a `reviewer_cyber_policy` park, and dropped with the note it
+  rides beside. A reply carrying words is otherwise itself a requirements change (a reviewer-side park retries on its
+  own or, for a returned verdict's `reviewer_unverified` / `reviewer_unrecorded` park, waits on exactly that reply, so a
+  reply to one says something), so it records none and the round is held for the developer; a round bought before the
+  key existed is held to the drift baseline too. A `reviewer_usage_limit` park is bought only by a reply carrying the
+  `/orchestrator continue` line, and is held to the same split: the bare command records the reach, and words beside it
+  record none. A `reviewer_cyber_policy` park is bought only by a continue written after the comment its floor names,
+  and that command buys the reviewer whatever else the batch says: the reach is recorded with words beside it too, so
+  they reach that reviewer with the thread rather than holding the round for the developer.
 - **The review-cap grant already honored.** `review_cap_granted_comment_id`, additive, holding the id of the
   comment the last `/orchestrator add-review-rounds` reset was written for. A grant may leave that command
   uncrossed — a bounded reviewer round records only what its own excerpt carried — so the batch a LATER cap
@@ -3190,6 +3205,30 @@ The keys that matter for the state machine fall into a few groups:
   write, because the two must be durable together: the reset is staged for the reviewer's own write, so a launch
   the lifetime run circuit refuses discards both and leaves the command an `/orchestrator add-agent-runs` grant
   hands back to be honored for real. An issue without the key has granted nothing.
+- **The cyber-policy floor.** `reviewer_cyber_policy_floor_comment_id`, additive, holding the id of the newest comment
+  an `/orchestrator continue` answering a `reviewer_cyber_policy` park has to postdate. The park lands ahead of its
+  notice carrying the notice it owes (`reviewer_cyber_policy_notice_owed`, additive, the words without the operator
+  mention), so a reviewer is never spawned again over the flagged subject because the notice failed to post or the edit
+  behind it was refused; a park with no room for those words lands without them and still posts the notice, so only a
+  post that then fails leaves none for a later tick to say. That edit writes the notice there, reserved at the widest
+  a comment id is recorded at before
+  the notice is posted, and drops the owed notice. While one is owed, nothing answers the park: the next tick first
+  reads the thread it froze for a comment of ours carrying those words written after the floor -- which every earlier
+  park's notice is at or below, so an older notice in the same words never settles this one -- and records it, or else
+  says the notice again, and writes either way. The run charge that starts the reviewer a command bought writes
+  that command there, in the start write its process follows, so a reviewer the shutdown sweep kills, or one flagged
+  again under a park edit that never lands, has spent it although the park it was bought from still stands — and so has
+  a launch whose start write landed unconfirmed, which the run circuit then invokes nothing for. A launch the run
+  circuit turns away before that write spends nothing, and the `/orchestrator add-agent-runs` grant hands the command
+  back. A tick that holds the round the command bought for a later one -- a pull request or report nobody could read as
+  the subject was resolved, a thread that moved past what the reviewer was due to be handed, or a developer report
+  still owed -- puts the park back as the comment holds it, floor included, so the next tick answers the same command
+  again, or, where it was withdrawn, nothing. The park marks the thread read only below any reply written
+  while the stopped reviewer ran, and the round a command buys records the thread read only as far as its own excerpt
+  carried it, so the batch can still offer a command written before the floor — and, with a newer command deleted, such
+  a command is the newest again; none of them buys a reviewer. It is read under that park alone: a
+  `reviewer_usage_limit` park records none and is answered by any trusted continue its batch carries. A park without it
+  is answered by any continue it has not read.
 - **The label move `in_review` owes.** `in_review_handoff_pending`, additive and `true` only while one is outstanding.
   A requirements edit leaves the approval that carried the issue to `in_review` stale, so the round resets to 0 and
   the label moves to `workflow:validating` — two operations a process can die between, and the marker goes down with
@@ -4787,6 +4826,13 @@ drives the real handlers against a spent ledger so an unwired road is caught as 
   road, and still stands by the caller's hold: staged over the reading the charge was taken on, it would write back a
   start or a charge another road landed in between — a second process invoked, the count run backwards. A refusal there
   invokes nothing and leaves the charge standing `reserved` for the launch it was taken for.
+- **What a start spends.** A launch may name what it uses up by starting (`spends`) — a `reviewer_cyber_policy` park's
+  reviewer names the continue that bought it, recorded as that park's floor — and the circuit stages it on the reading
+  its start is written over, so it lands in the one write the process follows. A launch the circuit turns away before
+  that write, or whose start write the comment refused, spends nothing. One whose start write landed has spent it
+  whether its process returns, is killed by the shutdown sweep, or leaves a park edit that never lands — and so has one
+  whose start write landed unconfirmed, which the circuit answers by invoking nothing. Every other launch spends nothing
+  by starting.
 - **What is charged is a process, not a tick.** A developer resume that lands on a transcript the backend has lost
   buys a second spawn in the same tick — a fresh one, in the same worktree — and pays for it, because it is a second
   run. A run the shutdown sweep killed and a run an operator paused mid-flight are charged too: both cost the same

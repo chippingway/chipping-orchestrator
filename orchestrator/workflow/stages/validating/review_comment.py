@@ -378,6 +378,10 @@ class _Reread:
             if spelled is not _ABSENT:
                 state.set(field, spelled)
 
+    def keeps_the_flagged_park(self, state: PinnedState) -> None:
+        """Put a `reviewer_cyber_policy` park a continue cleared this tick back on `state`, as this reading has it."""
+        _state._keeps_the_flagged_park(state, self.read)
+
 
 def _resolved_over(
     gh: GitHubClient,

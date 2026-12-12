@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The stderr an agent run leaves behind when it leaves no usable message, the
 reset interval an account-quota stop's failure record kept, and the provider's
-words where a Codex usage limit stopped it.
+words where a Codex usage limit or its cybersecurity filter stopped it.
 
 One behavior carries the weight here: the redactor runs over the raw text
 before any budget trims it, so a secret straddling the cut cannot survive as a
@@ -16,6 +16,7 @@ import os
 import unittest
 from unittest.mock import patch
 
+from orchestrator.agents.codex_events import CodexTurnFailure
 from orchestrator.agents.models import AgentResult, TerminalFailure
 from orchestrator.agents.provider_failures import CodexUsageLimitFailure
 from orchestrator.workflow.engine import agent_diagnostics
@@ -23,6 +24,8 @@ from orchestrator.workflow.engine import agent_diagnostics
 _AGENT_SESSION_ID = "s"
 _REDACTION_MARKER = "***"
 _LIMIT_OPENING = "You've hit your usage limit."
+_FLAG_OPENING = "This content was flagged for possible cybersecurity risk."
+_FLAG_HEADER = "\n\n_Codex cyber-policy message:_\n\n"
 _RESET = "Oct 17th, 2026 1:36 AM"
 _NAMED_RESET = "Codex names the reset as"
 _NO_RESET = "Codex named no reset time."
@@ -151,6 +154,30 @@ class UsageLimitDiagnosticsTest(unittest.TestCase):
                 self.assertNotIn(_RESET_SECRET, block)
         self.assertTrue(block.endswith(f"{_QUOTE_PREFIX}(Codex sent no message)"))
 
+
+
+class CyberPolicyDiagnosticsTest(unittest.TestCase):
+    """A cybersecurity-filter stop's provider message is redacted whole, then
+    bounded, under a header of its own.
+    """
+
+    def test_message_redacted_before_its_budget(self) -> None:
+        # The secret straddles the cut: the quote stops at the budget with no
+        # fragment of it.
+        secret = "sk-proj-spanningtheflagcut123"
+        padding = "X" * (agent_diagnostics._PROVIDER_MESSAGE_BUDGET - len(_FLAG_OPENING) - 8)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": secret}, clear=False):
+            block = agent_diagnostics._format_cyber_policy_diagnostics(
+                CodexTurnFailure(f"{_FLAG_OPENING}{padding}{secret} trailing", "cyber_policy"),
+            )
+        self.assertNotIn("sk-proj", block)
+        self.assertTrue(block.startswith(f"{_FLAG_HEADER}{_QUOTE_PREFIX}{_FLAG_OPENING}"))
+        self.assertTrue(block.endswith(_CUT_MARKER))
+        self.assertEqual(len(block), len(_FLAG_HEADER) + _QUOTE_LENGTH)
+
+    def test_empty_message_is_named(self) -> None:
+        block = agent_diagnostics._format_cyber_policy_diagnostics(CodexTurnFailure("  ", None))
+        self.assertEqual(block, f"{_FLAG_HEADER}{_QUOTE_PREFIX}(Codex sent no message)")
 
 
 class QuotaDiagnosticsTest(unittest.TestCase):

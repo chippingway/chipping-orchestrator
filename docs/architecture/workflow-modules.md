@@ -2390,13 +2390,18 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             (`AgentRunBudget.made_elsewhere`); what else such a launch pays beside its charge -- a
                             manifest correction's daily retry -- is staged on the reading the charge is written
                             over, so both land in one write, and one it cannot pay there refuses the charge
-                            (`OwedLaunch.pays`, `AgentRunBudget.pays`); every other launch pays nothing more; and a
-                            strict launch's charge and start land only over the readings they were decided on, each
+                            (`OwedLaunch.pays`, `AgentRunBudget.pays`); every other launch pays nothing more; what a
+                            launch uses up by starting -- the continue a `reviewer_cyber_policy` park was answered with
+                            -- is staged on the reading its start is written over, so a launch turned away before that
+                            write, or whose start write was refused, spends nothing, and one whose start write landed,
+                            confirmed or not, has spent it (`AgentRunBudget.spends`); and a strict launch's charge
+                            and start land only over the readings they were decided on, each
                             edit asking the caller's requests and then the comment once more immediately before it
                             leaves (`edit_questions`), and one that does not land refusing the launch with the caller's
                             state withheld (`OwedLaunch.strict`), every other launch keeping the whole-state write
     run_circuit.py          the ordered reserved and started writes before the sole process invocation, the reserved one
-                            carrying whatever a launch owed once pays beside its charge; only the logical launch holding
+                            carrying whatever a launch owed once pays beside its charge and the started one whatever the
+                            launch spends by starting; only the logical launch holding
                             a reservation reuses it, a launch owed once records the count it was owed at in its started
                             write and is refused with nothing written on any reading that shows another road made it or
                             that fails the caller's hold, and is started over the comment read again behind its charge
@@ -5892,11 +5897,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             cleared it -- and about the note a deferral left, which that round discharges -- and the
                             verdict fan-out: a timeout or a missing verdict parks with the run's return recorded by the
                             park's own guarded commit, prepared before its notice (`review_writes.parks_the_return`),
-                            and so, behind the timeout and ahead of any VERDICT parse, does a Codex reviewer whose
-                            last turn failed on the account's usage limit (`reviewer_usage_limit`, read off its
-                            JSONL stream by `provider_failures.codex_usage_limit_failure`), its notice naming the
-                            limit, the provider's reset, and the trusted `/orchestrator continue` that retries it,
-                            and an approval or a change request goes to `review_disposition.py`, which
+                            and so, behind the timeout and ahead of any VERDICT parse, does a Codex reviewer its
+                            provider stopped (`provider_stops.py`), and an approval or a change request goes to
+                            `review_disposition.py`, which
                             records that return over its own last reading; the reviewer's usage is no part of either
                             write, accounted once as it returned (`engine/usage.py`). A return whose accounting is
                             unresolved is held ahead of the live-pause check, writing nothing. The developer
@@ -5904,7 +5907,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             committed beside the reviewer spec before the spawn, over the comment as that resolution
                             read it (`review_writes.lands_the_launch`) -- decided on the report records, the pull
                             request, the returned-verdict record, and the spec and subject themselves there, so one
-                            that moved, a comment that will not read, or an edit never confirmed spawns no reviewer --
+                            that moved, a comment that will not read, or an edit never confirmed spawns no reviewer,
+                            and for a Codex reviewer neither does a comment with no room beside them for the run charge
+                            and the park its cybersecurity filter's stop takes, each at its widest
+                            (`review_records.beside_a_park`) --
                             once that reading is laid over the
                             state the tick holds, measured from the comment as the tick read it, and what the commit
                             landed over laid over it behind that, so a run another road charged and accounted or a
@@ -5917,6 +5923,21 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             leaves is written, the run measured from then on against the comment as that reading found
                             it, and the disposition holds the verdict to the whole subject standing, the pull request
                             the issue points at included, with the comment read once more behind that resolution
+      provider_stops.py     the park a Codex reviewer its provider stopped takes, asked by the reviewer dispatch behind
+                            the timeout and ahead of any VERDICT parse (`parks_a_provider_stop`): the account's usage
+                            limit (`reviewer_usage_limit`, read by `provider_failures.codex_usage_limit_failure`), its
+                            notice naming the provider's reset, and the cybersecurity filter (`reviewer_cyber_policy`,
+                            read by `provider_failures.codex_cyber_policy_failure`), whose code and message are logged
+                            as the park is taken. Each notice quotes the provider's message redacted and bounded and
+                            names the trusted `/orchestrator continue` that retries the reviewer; the park lands with
+                            the run's return through `review_writes.parks_the_return` -- the cybersecurity filter's
+                            ahead of its notice too, with the notice it owes, which a later tick reads back off the
+                            thread or says again before any continue answers the park -- and no `review_verdict` event
+                            is emitted, since the reviewer returned none. Which batch answers the park
+                            (`answers_the_park`): any trusted continue for the usage limit, as before; for the
+                            cybersecurity filter only one written after the park's floor, and what the reviewer it buys
+                            spends as it starts (`spends_the_continue`, handed to the run charge as
+                            `AgentRunBudget.spends`), so each such continue starts one reviewer
       collapse.py           whether a squash this issue began and did not finish is answered before anything else
                             runs an agent, over a branch and a checkout admitted as the issue's own first, as a
                             settled squash handoff is before its record is read or spent -- and, where nothing claims
@@ -6216,11 +6237,14 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             one comment from resetting every cap the issue later reaches. A
                             reviewer-side park -- a returned verdict's `reviewer_unverified` and
                             `reviewer_unrecorded` among them -- is answered by a fresh reviewer, and its retry
-                            records nothing at all: that reply belongs to the round it
-                            buys, which reads it under the round's own bound (`reviewer.py`). The usage-limit park
-                            (`reviewer_usage_limit`) is answered only by a batch carrying the `/orchestrator
-                            continue` line, and short of one the same claim holds the tick -- idle or not, ahead
-                            of the dev attempt, consuming and posting nothing. Both roads DO write
+                            records none of the reply as read: that reply belongs to the round it
+                            buys, which reads it under the round's own bound (`reviewer.py`). A provider stop's park is
+                            answered only by a batch carrying the `/orchestrator continue` line
+                            (`provider_stops.answers_the_park`) -- for `reviewer_usage_limit` any trusted one, held to
+                            the same split as any reviewer-side park, for `reviewer_cyber_policy` only one written after
+                            the floor the park recorded, which buys the reviewer whatever else the batch says -- and
+                            short of one the same claim holds the tick -- idle or not, ahead of the dev attempt,
+                            consuming and posting nothing. Both roads DO write
                             down the round those words bought, since the clear can go out on a tick that runs no
                             round and the reply has moved the requirements by the next one.
                             A transient retry that resolves drops the fresh review budget a hand-back recorded
@@ -6482,7 +6506,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the owed round stood down, for the next tick's drift check to resume the developer on the
                             new words. A reading nobody could take holds without a notice, and every hold writes what
                             the tick staged -- a cleared park, a cap grant and its notice -- so none of it is answered
-                            twice. Nothing is decided or written until `review_comment.py` finds the pinned comment
+                            twice, save a `reviewer_cyber_policy` park a continue cleared, which either hold puts back
+                            with its floor (`state._keeps_the_flagged_park`), so only a started reviewer spends the
+                            continue. Nothing is decided or written until `review_comment.py` finds the pinned comment
                             carrying the report records the subject was resolved from. The reading itself posts and
                             parks nothing, so `review_coverage.py` takes it again
       review_comment.py     the pinned comment a review is bound to. The subject is resolved from the state the tick
@@ -6603,8 +6629,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             -- the accounting checkpoint's alone, kept as the fresh reading carries it. The launch (`lands_the_launch`) is captured over the reading its subject was bound
                             to rather than the state in hand, and owns the spec and the subject it is handed; a
                             return's own records (`RETURN`), and the park a reviewer that left no verdict takes with
-                            them (`parks_the_return`, prepared before its notice with what posting it writes reserved
-                            at its widest), are decided on the report records, `pr_number`, and the returned-verdict
+                            them (`parks_the_return`, prepared before its notice with what posting it writes -- and, for
+                            a `reviewer_cyber_policy` park, the notice it records as its floor -- reserved at its
+                            widest, a `reviewer_cyber_policy` park landed ahead of its notice as well), are decided on
+                            the report records, `pr_number`, and the returned-verdict
                             record; a verdict persisted with its transaction (`lands_the_verdict`, staged on a copy and
                             held to the room its handoff and the transaction's settlement reserve over the very
                             candidate sent -- no room answers as unrecorded), its drop (`DROP`), and a verdict's park
@@ -6877,7 +6905,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             comment read afresh against the tick's own reading and decided on the verdict and the park's
                             flags as that reading spells them (`_BOUGHT_ROUND`),
                             keeping the cleared
-                            park unless another road recorded a park there, its flags moved
+                            park -- save a `reviewer_cyber_policy` park, put back with its floor
+                            (`review_comment._Reread.keeps_the_flagged_park`) -- unless another road recorded a
+                            park there, its flags moved
                             (`review_comment._Reread.parks_anew`), which stands as it wrote it -- one recorded again for
                             the same reason shows only in its notice, so a comment another road posted naming the HITL,
                             as a status line may too, writes nothing for the next tick to answer the reply again --
@@ -7044,16 +7074,23 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             evidence a reuse may name
       state.py              the pinned-state keys, park reasons, and outcome tokens they share -- with the
                             grouping of the reviewer-side parks whose reply buys a fresh reviewer and that the
-                            drift check stands down for, `reviewer_unverified`, `reviewer_unrecorded`, and
-                            `reviewer_usage_limit` among them, none of which retries itself, the last answered
-                            only by `/orchestrator continue` and set by a Codex reviewer its usage limit stopped
-                            (`reviewer.py`) -- including the
-                            three that outlive their own tick: the claim that a requirements edit this stage's
+                            drift check stands down for, `reviewer_unverified`, `reviewer_unrecorded`,
+                            `reviewer_usage_limit`, and `reviewer_cyber_policy` among them, none of which retries
+                            itself, the last two -- the provider stops, grouped apart -- answered only by
+                            `/orchestrator continue` and set by a Codex reviewer its usage limit or its
+                            cybersecurity filter stopped (`provider_stops.py`) -- including the
+                            four that outlive their own tick: the claim that a requirements edit this stage's
                             resume ended without answering is still outstanding, the note left for a reviewer
                             round still owed -- the park it was written beside is gone before that round runs
                             -- whose value says whether a reply bought the round, and so whether the round has
-                            anything to record, and the comment a review-cap grant was written for, which is
-                            how a grant already honored is told from one a refused round left still owed. Two
+                            anything to record, the comment a review-cap grant was written for, which is how a
+                            grant already honored is told from one a refused round left still owed, and the floor of a
+                            `reviewer_cyber_policy` park -- its notice, or the continue whose reviewer a run charge
+                            started, put back by a hold with that park (`_keeps_the_flagged_park`), and the notice the
+                            park owes until one is recorded -- which keeps a command written before it from buying a
+                            reviewer: one written while
+                            the stopped reviewer ran, one an earlier round's excerpt left unread, or one whose reviewer
+                            already started. Two
                             of the outcome tokens are about what a caller may do NEXT rather than about what
                             healed: the word a silent retry answers with when the BRANCH reading is what
                             withheld the clear -- told apart from a transient condition that merely has not

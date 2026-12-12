@@ -32,8 +32,8 @@ keeps the sentence, leaving a command an agent-run grant still has to hand
 back. The invalid-argument refusal is the other shape and answers to its own
 post instead, since its write follows that post rather than a run.
 
-A reviewer-side park's retry records nothing at all. Clearing that park is an
-action on the words, not a delivery of them, and the round it buys is what
+A reviewer-side park's retry records none of the reply as read. Clearing that
+park is an action on the words, not a delivery of them, and the round it buys is what
 carries them -- bounded by its own excerpt, which is not this batch's. So the
 round records what it read (`reviewer.py`), a reply its excerpt cut short
 stays unread for the scan that owns the issue thread, and a round nothing ran
@@ -63,16 +63,26 @@ requirements edit was owed, where one was: the fresh review budget an
 lands -- or finds there was none to land -- so the record of it goes down with
 the park rather than outliving it.
 
-A reviewer its provider's usage limit stopped (`reviewer_usage_limit`) is the
-narrowest of the reviewer-side parks. It never retries itself, since another
-poll is no evidence the quota reset, and no reply answers it but a line of
-`/orchestrator continue`, since only the operator can say the quota did. Short
-of that command its road holds every tick -- idle, an outsider's words the
-trust filter took out, a reply without it -- ahead of the developer resume,
-consuming and posting nothing. With it, the command buys the fresh reviewer
-exactly as any reply to a reviewer-side park does: the round records it as
-read off its own prompt, and a bare one hands that round the thread through it
-rather than reading as requirements the developer owes an answer.
+A reviewer its provider stopped -- on the account's usage limit
+(`reviewer_usage_limit`) or on its cybersecurity filter
+(`reviewer_cyber_policy`) -- is the narrowest of the reviewer-side parks. It
+never retries itself, since another poll is no evidence the quota reset and
+would hand a fresh reviewer the very subject that was flagged, and no reply
+answers it but a line of `/orchestrator continue`, since only the operator can
+say the quota did or that the subject is worth another try. Short of that
+command its road holds every tick -- idle, an outsider's words the trust filter
+took out, a reply without it -- ahead of the developer resume, consuming and
+posting nothing. With it, the command buys the fresh reviewer exactly as any
+reply to a reviewer-side park does: the round records it as read off its own
+prompt, and under the usage limit a bare one hands that round the thread
+through it while words beside it are requirements the developer answers
+first. The cybersecurity filter's park asks more of the command
+(`provider_stops.answers_the_park`): it has to be written after the comment
+the park's floor names -- its own notice, or the command whose reviewer a run
+charge already started -- so one written while the stopped reviewer ran, or
+one an earlier reviewer spent, buys nothing; and it buys the reviewer whatever
+else the reply or its batch says, that round handed the thread through it,
+words included.
 
 `_run_awaiting_dev` is the fall-through the router uses when none of those
 match. It reads HEAD before the resume because that is the only watermark that
@@ -110,7 +120,12 @@ from orchestrator.workflow.stages.implementing import (
     worktree as _dev_worktree,
 )
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad
-from orchestrator.workflow.stages.validating import models as _models, recovery as _recovery, state as _state
+from orchestrator.workflow.stages.validating import (
+    models as _models,
+    provider_stops as _provider_stops,
+    recovery as _recovery,
+    state as _state,
+)
 from orchestrator.workflow.state import WorkflowLabel
 
 
@@ -277,11 +292,11 @@ def _reviewer_retry_awaiting_action(
 ) -> str | None:
     if context.park_reason not in _state._REVIEWER_SIDE_PARK_REASONS:
         return None
-    # A quota park answers to the operator's `/orchestrator continue` alone,
-    # so anything short of it is held here rather than reaching the developer.
-    if context.park_reason == _state._REASON_REVIEWER_USAGE_LIMIT and not (
-        _messages._parse_orchestrator_continue(list(context.comments))
-    ):
+    # A provider stop's park answers to the operator's `/orchestrator continue`
+    # alone -- under the cybersecurity filter, one that has not already bought
+    # a reviewer -- so anything short of that is held here rather than
+    # reaching the developer.
+    if context.park_reason in _state._CONTINUE_ONLY_PARK_REASONS and not _provider_stops.answers_the_park(context):
         return _state._OUTCOME_RETURN
     if not context.comments:
         return None
@@ -289,8 +304,11 @@ def _reviewer_retry_awaiting_action(
     # a verdict that came back without its evidence or without room to be
     # recorded, or a reviewer its quota stopped, waits on exactly this reply --
     # so a reply to one says something, short of a bare
-    # `/orchestrator continue`.
-    context.bought_a_round(carries_requirements=not all(
+    # `/orchestrator continue`. The cybersecurity filter's continue buys the
+    # reviewer whatever else is said beside it, so the round hands that
+    # reviewer the thread through it, words included.
+    flagged = context.park_reason == _state._REASON_REVIEWER_CYBER_POLICY
+    context.bought_a_round(carries_requirements=not flagged and not all(
         _messages._is_bare_orchestrator_continue(seen) for seen in context.comments
     ))
     context.clear_park()

@@ -56,6 +56,7 @@ _OWNER_ANNOTATED_FUNCS = (
     _agent_provider_failures.is_transient_provider_failure,
     _agent_provider_failures.is_provider_refusal,
     _agent_provider_failures.codex_usage_limit_failure,
+    _agent_provider_failures.codex_cyber_policy_failure,
     _agent_agy_failures.terminal_failure,
 )
 

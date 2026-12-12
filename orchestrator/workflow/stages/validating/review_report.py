@@ -41,7 +41,10 @@ thread through that reply, which is the reviewer's to read. Anything written
 after it is held: nothing is parked, the note that the round is owed is
 dropped -- so the drift check stops standing down for it -- and the tick's
 state is written, and the next tick's drift check resumes the developer on the
-new words before any reviewer is handed the report. A round a deferral left
+new words before any reviewer is handed the report. A `reviewer_cyber_policy`
+park the round was bought from is put back instead, as every hold here puts
+it back, so its continue is answered again -- or, withdrawn, buys nothing --
+on the next tick's own read. A round a deferral left
 owed, over an edit nobody delivered, is held on the same terms, since that edit
 is exactly the change the report never saw.
 
@@ -157,8 +160,11 @@ def _resolves_the_subject(
 ) -> _review_comment._ResolvedSubject | None:
     """The subject this round's reviewer is handed, or None where it is not.
 
-    None is a tick this owner ended: a refusal it parked, or a reading it
-    could not take and holds for the next tick. A subject read whole is held
+    None is a tick this owner ended: a refusal it parked, or a hold for the
+    next tick -- a reading it could not take, or a thread that moved past what
+    the reviewer was due -- with a `reviewer_cyber_policy` park a continue
+    cleared into this round put back as the comment holds it
+    (`state._keeps_the_flagged_park`). A subject read whole is held
     to the staleness rules here and nowhere else, since they are about handing
     a report to a reviewer; a subject read again once the reviewer returns is
     held to equality with this one instead. Nothing is decided or written
@@ -184,6 +190,10 @@ def _resolves_the_subject(
         _report_settlement._parks(gh, issue, state, refusal)
         return None
     if subject is None:
+        # Either hold -- a reading nobody could take, or a thread that moved
+        # past what the reviewer was due -- keeps the round for a later tick,
+        # and spends no cyber-policy continue that bought it.
+        _validating_state._keeps_the_flagged_park(state, resolved_over)
         log.info(
             "issue=#%d holding the review for the next tick", issue.number,
         )
