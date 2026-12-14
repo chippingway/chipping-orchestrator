@@ -49,8 +49,13 @@ before any of them, because it is what a window can be picked at all from --
 ``static_metadata`` for the extent and filter vocabulary a page opens on. The
 readers themselves arrive with the panels they are drawn for: ``rollups`` for
 the seven a headline or lifecycle section is built from, ``breakdowns`` for
-the seven a comparison section or the Cost details section is, and ``skills``
-for the three a skill section is. Above all of them, ``insights`` holds the observation a window is worth
+the seven a comparison section or the Cost details section is, ``skills``
+for the three a skill section is, and ``compactions`` for the one the
+selection's context-compaction total is, together with the collapsed fold-out
+that total is worded in: the compactions the measured runs observed, a lower
+bound once a run was measured in part, and the runs no count could be read
+for named apart from the ones recorded without one, which stay unknown.
+Above all of them, ``insights`` holds the observation a window is worth
 interrupting a page for and the ratio it is raised at, and ``kpis``
 the four numbers that window is summarized by beneath them. ``kpi_series`` and
 ``kpi_strip`` are how those numbers reach the page: the per-day spend, token,
@@ -188,10 +193,11 @@ window's figures are drawn on, stacked as the page argues them: whether a day's
 cost tracked the work behind it, where that cost went, which issues and
 backends it went to, whether the runs it went to held up, and -- last, because
 it is the only card that keeps the clock rather than reducing the window to a
-reading -- when they ran. The second holds the four beneath those cards: what
-the runs were working with, the rows every reading above was reduced from, the
-trace an operator opens one of those rows into, and the line the page signs off
-on. It also holds the single call the whole second wave is drawn by, so the
+reading -- when they ran. The second holds the five beneath those cards: what
+the runs were working with, how often their context was compacted across the
+whole selection, the rows every reading above was reduced from, the trace an
+operator opens one of those rows into, and the line the page signs off on. It
+also holds the single call the whole second wave is drawn by, so the
 order across both halves stays readable from one place.
 ``page_models`` is what a render carries between all of those: the seven frozen
 shapes threaded from the controls at the top of the page to the last panel on

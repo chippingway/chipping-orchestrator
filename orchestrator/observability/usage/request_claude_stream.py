@@ -79,13 +79,13 @@ FrameReader = Callable[[int, dict[str, Any]], None]
 def _envelope(event: dict[str, Any], gaps: Counter[str]) -> str | None:
     """The Claude envelope an event is, None for one that is no Claude frame.
 
-    A discriminator that is no string could have named any envelope, so it is a gap; one naming another envelope is
-    simply no Claude frame.
+    An event naming no discriminator, or one that is no string, could have been any envelope, so it is a gap; one
+    naming another envelope is simply no Claude frame.
     """
     kind = event.get(protocol.TYPE)
     if isinstance(kind, str):
         return kind if kind in _ENVELOPES else None
-    gaps[coverage.MALFORMED_ENVELOPES] += kind is not None
+    gaps[coverage.MALFORMED_ENVELOPES] += 1
     return None
 
 

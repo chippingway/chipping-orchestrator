@@ -6,7 +6,7 @@ A wave is the list of named readers `fanout` runs, so the whole of this owner
 is which adapter each entry spends its key on and which of the two waves it
 belongs to. The split is what lets the page paint before the load finishes:
 the first wave is exactly the reads the chrome above the fold is reduced from,
-so the topbar, the KPI strip, and the window banner can render while the ten
+so the topbar, the KPI strip, and the window banner can render while the eleven
 panels beneath them are still being read. Keeping both registries here rather
 than beside the sections that draw them is what makes that boundary readable
 -- a read moved between waves changes what renders early, which is a decision
@@ -22,7 +22,7 @@ inside it.
 
 Every entry is cached rather than issued directly, and the TTL is the one
 number that decision carries. Streamlit reruns the whole script on every
-widget interaction, so an uncached wave would put seventeen queries on Postgres
+widget interaction, so an uncached wave would put eighteen queries on Postgres
 for each nudge of the filter bar. A minute bounds the other direction: a window
 nobody changes goes back to Postgres on the first rerun after that minute is
 up, so newly synced events reach a page left open on it within one, and every
@@ -44,6 +44,7 @@ from typing import Any
 
 from orchestrator.observability.dashboard import (
     breakdowns,
+    compactions,
     fanout,
     filters,
     rollups,
@@ -112,10 +113,16 @@ def second_wave_readers(
     key: tuple,
     tz_offset_choice: int,
 ) -> list[fanout.NamedReader]:
-    """The ten reads the panels beneath that chrome are drawn from."""
+    """The eleven reads the panels beneath that chrome are drawn from."""
     return [
         widget_task(st, "stage_rows", rollups.read_stage_breakdown, key),
         widget_task(st, "agent_exits", rollups.read_recent_agent_exits, key),
+        widget_task(
+            st,
+            "compaction_totals",
+            compactions.read_compaction_totals,
+            key,
+        ),
         widget_task(st, "issues_rows", rollups.read_top_cost_issues, key),
         widget_task(st, "backend_rows", breakdowns.read_backend_efficiency, key),
         widget_task(st, "repo_rows", breakdowns.read_repo_breakdown, key),

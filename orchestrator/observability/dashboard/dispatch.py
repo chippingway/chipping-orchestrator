@@ -7,19 +7,19 @@ runs; what is decided here is the order a page paints in around the two. Both
 waves are dispatched inside a single spinner, with the first-wave render
 between them, so an operator watches one loading indicator over the whole load
 rather than one per wave -- and the chrome that render draws is on screen
-before the ten panel reads beneath it are issued.
+before the eleven panel reads beneath it are issued.
 
 That render is also where a load can end early. A window holding no rows has
 nothing for those panels to draw, so a first-wave render reporting nothing back
 short-circuits the second wave entirely and the load is left unlogged here: the
 caller that drew the empty-window banner is the one that measures it, because
-the reads it spent are the seven already issued rather than all seventeen.
+the reads it spent are the seven already issued rather than all eighteen.
 
 A read that cannot reach the database is answered rather than reported. The
 first failing reader arrives as the connection owner's error and becomes one
 banner naming what to check, followed by the stop that ends the script -- a
 page whose window, tiles, and every panel below them each raised their own
-trace would say the same thing seventeen times.
+trace would say the same thing eighteen times.
 
 Every load that does complete emits one line, because the fan-out is an
 operator's switch rather than a setting: the wall clock it took, how many reads

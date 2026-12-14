@@ -122,6 +122,8 @@ def _collected(fold: NativeFold, reasons: Mapping[str, int]) -> coverage.Request
             scanned_lines=scan.scanned_lines,
             skipped_lines=scan.skipped_lines,
             observed_checkpoints=requests.observed_checkpoints,
+            reached_invocation=fold.scope.timeline.boundary is not None,
+            own_malformed_lines=fold.scope.own_malformed,
         ),
         observations=tuple(requests.samples),
         markers=tuple(fold.notes.markers),

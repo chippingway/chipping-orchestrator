@@ -22,12 +22,14 @@ here imports Streamlit, so the read path can be wired into any UI.
 
 The raw, rollup, breakdown, and skill reads are owned by `raw_reads.py`, `rollup_reads.py`, `breakdown_reads.py`, and
 `skill_reads.py`, with one projection owner per read beside them and the frozen result models every family returns by
-the five result-family owners there; the review usefulness read, which no page draws, is owned by
+the five result-family owners there, except the compaction total's `CompactionTotals`, defined beside its projection in
+`compaction_totals.py`; the review usefulness read, which no page draws, is owned by
 `usefulness_reads.py`, with two result-family owners of its own. Each caller names the owner its read is defined on:
-the three skill-panel adapters in `observability/dashboard/skills.py` reach `skill_reads.py` directly, the six
+the three skill-panel adapters in `observability/dashboard/skills.py` reach `skill_reads.py` directly, the seven
 comparison-panel adapters in `observability/dashboard/breakdowns.py` reach `rollup_reads.py` and `breakdown_reads.py`
-the same way, and the seven headline and lifecycle adapters in `observability/dashboard/rollups.py` reach those two
-plus `raw_reads.py` and the `SORT_BY_COST` spelling `issue_summaries.py` declares.
+the same way, the compaction-total adapter in `observability/dashboard/compactions.py` reaches `breakdown_reads.py`,
+and the seven headline and lifecycle adapters in `observability/dashboard/rollups.py` reach `rollup_reads.py` and
+`breakdown_reads.py` plus `raw_reads.py` and the `SORT_BY_COST` spelling `issue_summaries.py` declares.
 
 The shared call boundary is a `ReadRequest` composed of `ReadFilters`, `ReadConnection`, and `ReadOptions`, declared by
 `observability/analytics/query/request_models.py`. Its sibling `requests.py` binds every public read's keyword
@@ -101,18 +103,20 @@ and output counters inside them), `repo_breakdowns.py` (each repository's cohort
 `done` / `rejected` terminals, the stage-selection intersection, and the two short-circuits that leave nothing to
 count).
 
-**Breakdown-read owners.** `breakdown_reads.py` owns the remaining five, the ones whose grouping key the rollup threw
-away — `get_review_round_breakdown`, `get_cost_coverage`, `get_unpriced_reasons`, `get_backend_daily_tokens`, and
-`get_hourly_heatmap`. Three read per-run facts a day bucket aggregated over, so they scan `analytics_agent_runs`; the
-heatmap needs the hour that bucket rounded off, and the unpriced-reason count the `extras` blob only the events table
-holds, so both stay on `analytics_events`. It decides the same unconfigured-database answer the other two hubs do,
-and the agent-run event-filter short-circuit applies to the three view-backed reads and to the reason count, which
-pins `agent_exit` itself — the heatmap's selection becomes an ordinary bound predicate instead. One projection owner
-sits under each: `review_rounds.py` (the bucket labelling, the scan grouped by round and role, and the fold of each
+**Breakdown-read owners.** `breakdown_reads.py` owns the remaining six, the ones whose grouping key the rollup threw
+away — `get_review_round_breakdown`, `get_cost_coverage`, `get_unpriced_reasons`, `get_compaction_totals`,
+`get_backend_daily_tokens`, and `get_hourly_heatmap`. Three read per-run facts a day bucket aggregated over, so they
+scan `analytics_agent_runs`; the heatmap needs the hour that bucket rounded off, and the unpriced-reason count and the
+compaction total the `extras` blob only the events table holds, so all three stay on `analytics_events`. It decides
+the same unconfigured-database answer the other two hubs do, and the agent-run event-filter short-circuit applies to
+the three view-backed reads, to the reason count, and to the compaction total, the last two pinning `agent_exit`
+themselves — the heatmap's selection becomes an ordinary bound predicate instead. One projection owner sits under
+each: `review_rounds.py` (the bucket labelling, the scan grouped by round and role, and the fold of each
 round's two roles, their cohorts and token-share bands side by side), `cost_coverage.py` (the per-source rollup that
 keeps `unknown-price` distinct from `unknown`), `unpriced_reasons.py` (the unpriced runs counted per model and
-reason), `backend_tokens.py` (the per-`(day, backend)` token cell), and `hourly_heatmaps.py` (the UTC normalization
-and the bound offset).
+reason), `compaction_totals.py` (the selection's runs counted by compaction coverage with the compactions each class
+observed, and `CompactionTotals`, the one result it answers with, declared beside it), `backend_tokens.py` (the
+per-`(day, backend)` token cell), and `hourly_heatmaps.py` (the UTC normalization and the bound offset).
 
 **Skill-read owners.** `skill_reads.py` owns three more — `get_skill_trigger_rates`, `get_skill_trigger_matrix`,
 and `get_skill_adoption`. Their fact is not a column: a skill name, a repository's offered set, and one run's load
@@ -366,6 +370,15 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   re-estimates it. A run with no cost evidence is no unpriced run and counts nowhere. Rows come back ordered by `runs`
   DESC, then model, then reason with the unrecorded one last, and the page keeps that order. The event-filter
   short-circuit applies.
+- `get_compaction_totals` (base table) — the window's `agent_exit` runs counted by the `compaction_coverage` their
+  records state in `extras`, with the `compaction_count` each class observed summed, uncapped, so the total covers
+  every run the filters select rather than the newest the run listing shows. One `CompactionTotals` answers: all the
+  runs, the runs measured whole and their compactions (a zero included), the runs measured in part and their
+  compactions (a lower bound), and the runs with no marker to count; `unknown_runs` is the rest. A count reads only
+  where it is a non-negative JSON integer beside `complete` or `partial`, and `unavailable` only where no count
+  stands beside it; any other value — a string, negative, fractional, or null count, an unknown coverage word, or a
+  record stating neither field, every one an earlier build or a run with the trajectory sink off wrote — is unknown,
+  never zero. The event-filter short-circuit applies.
 
 **Filter contract.** The agent-run view has no `event` column (its WHERE `event = 'agent_exit'` is baked in), so
 view-backed functions cannot push an `event IN (...)` clause down. They honor the dashboard's event-filter contract by
@@ -431,7 +444,7 @@ first-wave pass draws patches
 `patch.object(card_html, "insights_html", ...)`, and one intercepting the topbar or the filter line patches
 `summary_html`. Each panel below sits the same way. Its
 render is intercepted on the section owner that orders it — `chart_sections` for the five figure cards,
-`page_sections` for the four beneath them — while what one draws with is the panel owner's own module-scope import, so
+`page_sections` for the five beneath them — while what one draws with is the panel owner's own module-scope import, so
 a case that has to intercept the adoption table, the trigger-rate one, the matrix, or either sort
 parse patches `skill_panel` or `skill_trigger_panel`, and one that has to intercept the issues table, the efficiency
 card, or the ranking depth patches `issue_cost_panel`. The paired lifecycle bars, the
@@ -483,15 +496,16 @@ the render between them — one spinner over the pair, one banner and a stop whe
 one `dashboard.load:` line when the load comes back — `rollups.py` for the seven of those readers a
 headline or lifecycle section is drawn from — with the hundred-row cap the run list among them is read under, and the
 ranking depth the spend table borrows from the KPI owner — `breakdowns.py` for the seven a comparison panel or the
-Cost details section is drawn from, each naming the rollup or breakdown query owner that answers it, and `skills.py`
+Cost details section is drawn from, each naming the rollup or breakdown query owner that answers it, `skills.py`
 for the three a skill panel is
-drawn from, each naming the skill query owner. What one read of that wave then goes through
-lives beside them: `scoped_reads.py` for the thread's analytics connection it is issued inside, `filter_binding.py`
-for the filters its cache key is read back as, and `static_metadata.py` for the extent and filter vocabulary a page
-opens on, the TTL both are cached for, and the banner a failed one stops the run with. Above every panel that wave
-feeds, `insights.py` holds the observation a window is worth interrupting for — runs exiting non-zero — the ratio it
-is raised at, and the banner line a crossing is rendered as; a window whose runs left its spend unpriced or partly
-priced raises no banner there, since that warning belongs to the Cost details section below; directly
+drawn from, each naming the skill query owner, and `compactions.py` for the one the compaction total is drawn from,
+naming the breakdown query owner, together with the words that total is shown in. What one read of that wave then
+goes through lives beside them: `scoped_reads.py` for the thread's analytics connection it is issued inside,
+`filter_binding.py` for the filters its cache key is read back as, and `static_metadata.py` for the extent and filter
+vocabulary a page opens on, the TTL both are cached for, and the banner a failed one stops the run with. Above every
+panel that wave feeds, `insights.py` holds the observation a window is worth interrupting for — runs exiting non-zero —
+the ratio it is raised at, and the banner line a crossing is rendered as; a window whose runs left its spend unpriced or
+partly priced raises no banner there, since that warning belongs to the Cost details section below; directly
 beneath those, `kpis.py` holds the four numbers the headline tiles report — the move against the window before it,
 the run-health tiles, the order and depth a spend table is cut to, and the cohorts of all review rounds and of the
 second passes among them, which the rework share is taken of.
@@ -708,14 +722,15 @@ on the first rerun after that minute rather than on every widget interaction. `g
 `STATIC_METADATA_TTL_SECONDS = 300` (5 min) TTL so the sidebar / topbar only re-hit Postgres when a sync run
 ingests new events.
 
-**Two-wave loading.** The 17 widget reads are staged into two waves by `dashboard/read_plan.py`:
+**Two-wave loading.** The 18 widget reads are staged into two waves by `dashboard/read_plan.py`:
 
 - **First wave (7 reads).** `summary`, `prev_summary`, `ts_points`, `review_round_rows`, `throughput_rows`,
   `cost_coverage_rows`, `unpriced_reason_rows` — feeds the topbar, filter meta, Cost details section, insight banner,
   and KPI strip, with `cost_coverage_rows` and `unpriced_reason_rows` riding in this wave for the coverage bar and the
   unpriced-run counts the Cost details section draws beside the summary's cost cohort.
-- **Second wave (10 reads).** `stage_rows`, `agent_exits`, `issues_rows`, `backend_rows`, `repo_rows`, `heatmap_rows`,
-  `backend_daily_rows`, `skill_adoption_rows`, `skill_rows`, `skill_matrix_rows` — feeds the rest of the body.
+- **Second wave (11 reads).** `stage_rows`, `agent_exits`, `compaction_totals`, `issues_rows`, `backend_rows`,
+  `repo_rows`, `heatmap_rows`, `backend_daily_rows`, `skill_adoption_rows`, `skill_rows`, `skill_matrix_rows` — feeds
+  the rest of the body.
 
 `dashboard/dispatch.py` drives both waves and renders the above-the-fold chrome between them on the main thread
 (worker threads only return data through futures, so every `st.*` write runs on the main thread). The second wave is
@@ -833,11 +848,20 @@ section below.
    no cell at all renders the adoption table's fallback notice naming the switch once, in place of those sections
    rather than inside each of them, and the matrix shows its own fallback notice when no catalog-backed matrix can be
    built (no catalog records matched and no run fired a skill).
-10. Recent agent-runs table as a collapsible expander; the `ts` column is shifted to the wall-clock of the selected UTC
+10. **Context compactions**, collapsed (`st.expander`, `expanded=False`), off the second wave's `compaction_totals`,
+    so it covers every run the filters select rather than the listed ones. Its label carries the total the measured
+    runs observed (`Context compactions: 3`, a measured zero reading `0`), `at least` once a run was measured in part
+    (`Context compactions: at least 6`), and `not measured` where no run was measured. Beneath it, the runs measured
+    whole with their compactions, the runs measured in part with theirs as a lower bound, the runs with no marker to
+    count (an Antigravity run, or one whose log could not be read), and the runs recorded without a count (with the
+    trajectory sink off, or by an earlier version), each line drawn only where it holds a run, then a note saying
+    what a compaction is and that a run without a count is unknown, never zero. A selection holding no `agent_exit`
+    run draws nothing.
+11. Recent agent-runs table as a collapsible expander; the `ts` column is shifted to the wall-clock of the selected UTC
     offset via `shift_ts`, each run's cost reads as its figure and the status its own evidence earns, an unpriced run
     says beside it why (`gpt-6-astra: Indeterminate request tier, Missing cache-write count`, or `Reason unavailable`
     for a run recorded without reasons), and its token total is the non-overlapping one, empty where unknown.
-11. Per-issue drill-down when a number is entered, each run's cost worded as in the listing.
+12. Per-issue drill-down when a number is entered, each run's cost worded as in the listing.
 
 **Filter contract.** `build_window_where` distinguishes three cases for the event / stage selections: `None` is "no
 filter on this column", a non-empty sequence emits a parameterised `IN (...)`, and an empty sequence emits a
@@ -853,12 +877,12 @@ SQL-level filter when a specific repo is selected AND triggers the drill-down se
 stays inert (GitHub issue numbers are not unique across repos).
 
 **Parallel read fan-out.** Setting `DASHBOARD_PARALLEL_READS=on` (or `1` / `true` / `yes`, case-insensitive) flips the
-16 widget reads from sequential to a `ThreadPoolExecutor` capped at eight workers. Each worker opens its own
+18 widget reads from sequential to a `ThreadPoolExecutor` capped at eight workers. Each worker opens its own
 thread-local psycopg connection via `query/connection_cache.py`'s `analytics_connection()` — `psycopg.Connection` is
 not thread-safe,
 so sharing one socket across workers would corrupt the wire protocol. `dashboard/dispatch.py` emits a single INFO log
-line on every dashboard load — `dashboard.load: total=X.Xs reads=16 parallel=true|false` on a full render, or
-`reads=6` when the empty-window short-circuit skips the second wave — so the two paths can be A/B'd with `grep
+line on every dashboard load — `dashboard.load: total=X.Xs reads=18 parallel=true|false` on a full render, or
+`reads=7` when the empty-window short-circuit skips the second wave — so the two paths can be A/B'd with `grep
 dashboard.load streamlit.log`. That line's logger is named `orchestrator._dashboard_read_dispatch` as a pinned
 literal rather than after the module holding the emit, so a handler or level selection aimed at it keeps working
 across a move. An `AnalyticsReadError` raised by any worker propagates verbatim from the first failing future.
@@ -1031,7 +1055,7 @@ before an empty window's notice), the banner a window is worth interrupting the 
 them, and the staged load all of them are drawn inside, whose first pass reports nothing back on a window that matched
 no row and is therefore what ends a load before the second wave is paid for.
 `observability/dashboard/chart_sections.py` holds the five cards a figure is drawn on in the order the page stacks
-them, and `observability/dashboard/page_sections.py` the four panels beneath those cards together with the single call
+them, and `observability/dashboard/page_sections.py` the five panels beneath those cards together with the single call
 the whole second wave is drawn by. The app opens its load and draws its wave on those owners, so a test intercepting
 either patches
 `page_pipeline` or `page_sections`.
@@ -1098,6 +1122,10 @@ as a labeled banner.
   each run's own: a missing model price is a catalogue row to add or activate, while an indeterminate request tier or
   a missing cache-write count or lifetime is usage the CLI reports too coarsely to price. `Reason unavailable` marks a
   run recorded without reasons; nothing re-estimates it.
+- `Context compactions: not measured` (collapsed section label) — *opt-in* — No run in the selection states a
+  compaction count it measured. Counts are recorded only while the trajectory sink (`TRAJECTORY_LOG_PATH`) collects a
+  run's request usage, and an Antigravity stream marks no compaction; runs recorded before the count existed, or with
+  that sink off, stay unknown and nothing backfills them.
 - `No repos match the current filters.` — *data* — The per-repo activity chart is empty for this filter combination.
 - `Pick a specific repo in the sidebar before drilling into an issue number …` — *UI guard* — The issue-number
   input is inert with the repo filter on `All` because GitHub issue numbers are not unique across repos.

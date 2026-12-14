@@ -9,10 +9,11 @@ signatures a call is bound through (``models``), and the four steps a finished
 agent run is summarized by -- usage and cost (``usage``), the opt-in skill
 evidence (``skills``), the out-of-band Codex capabilities either of those
 falls back to (``catalog``), and the order they are composed and written in,
-under the recorder that enters it (``agent_exit``). The record envelope, the
-JSONL line, and both sinks' locking are the ``sink`` owner's, one directory up,
-because the trajectory writers satisfy the same envelope and take the same
-locking.
+under the recorder that enters it (``agent_exit``), which also reads the
+compaction count the baseline record carries off the run's one opt-in request
+usage collection. The record envelope, the JSONL line, and both sinks' locking
+are the ``sink`` owner's, one directory up, because the trajectory writers
+satisfy the same envelope and take the same locking.
 
 This initializer re-exports the narrow public surface (``__all__``): the seven
 recorders a producer calls -- the envelope builder and the append beneath
@@ -35,10 +36,14 @@ the recorders.
 One finished run's second record -- the opt-in trajectory -- belongs to the
 ``trajectories`` package beside this one, and ``agent_exit`` calls its
 ``persistence`` owner directly rather than reaching the sink back through it,
-so the two records stay independent all the way down. The dependency runs one
-way: nothing under ``trajectories`` names these recorders, because the
-envelope it builds and the channel it logs a failure on both come off ``sink``
-above both packages.
+so the trajectory is written under a guard of its own and its failure never
+costs the baseline record. The two records share their inputs: both are built
+from the same bound context and parsed metrics, and the run's request usage is
+collected once, by ``persistence`` and only while the trajectory sink is on,
+for the trajectory's ``request_usage`` and the baseline record's compaction
+count. The dependency runs one way: nothing under ``trajectories`` names these
+recorders, because the envelope it builds and the channel it logs a failure on
+both come off ``sink`` above both packages.
 
 This is the one analytics path the orchestrator process itself runs, and it
 runs fail-open inside a tracked agent run, so it stays free of the query,

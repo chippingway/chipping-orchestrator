@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the page draws under the figures, and the whole second wave in order.
 
-The cards a window's figures are drawn on stack above; these are the four
+The cards a window's figures are drawn on stack above; these are the five
 things beneath them, and the order is again the page's argument. The skill card
-reports what the runs behind those figures were working with, the run listing
-is the rows every reading above it was reduced from, the per-issue trace is the
-narrowing an operator opens one of those runs into, and the footer restates the
-span and the run count all of it was measured over -- so it is last, and it is
-the only one of the four that is not a panel.
+reports what the runs behind those figures were working with, the compaction
+total counts how often those runs had their context compacted across the whole
+selection rather than the rows listed under it, the run listing is the rows
+every reading above it was reduced from, the per-issue trace is the narrowing
+an operator opens one of those runs into, and the footer restates the span and
+the run count all of it was measured over -- so it is last, and it is the only
+one of the five that is not a panel.
 
 ``render_dashboard_widgets`` is the whole second wave in one call: the figure
 cards, then these. Splitting the page's order across two calls is what lets a
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 from orchestrator.observability.dashboard import (
     chart_sections,
+    compactions,
     drilldown,
     page_models,
     page_states,
@@ -44,6 +47,10 @@ def render_remaining_widgets(
         skill_adoption_rows=read_results["skill_adoption_rows"],
         skill_rows=read_results["skill_rows"],
         skill_matrix_rows=read_results["skill_matrix_rows"],
+    )
+    compactions.render_compactions(
+        st=modules.st,
+        totals=read_results["compaction_totals"],
     )
     recent_runs.render_recent_runs(
         st=modules.st,

@@ -5,7 +5,8 @@
 A subagent prints its `assistant` frames under the call that launched it and the subagent's `agent_id`, but no stream
 events; the lead thread's hand-back for that call carries, under `tool_use_result`, the subagent's `agentId`, the model
 that ran it, and the usage of the message that closed it. A `task_started` frame names the call and the subagent's
-type, and the `result` frame closes the process with its totals.
+type, a `compact_boundary` frame marks a compaction of the context, and the `result` frame closes the process with its
+totals.
 """
 
 from typing import Any
@@ -54,6 +55,12 @@ def handback(
 def task_started(call: str = CALL) -> str:
     frame = {stream.TYPE: "system", "subtype": "task_started", "tool_use_id": call}
     return stream.line({**frame, "subagent_type": SUBAGENT_TYPE})
+
+
+def compact_boundary(**fields: Any) -> str:
+    """A `system` frame marking a compaction of the context; `parent_tool_use_id` names a subagent call's."""
+    frame = {stream.TYPE: "system", "subtype": "compact_boundary", "compact_metadata": {"trigger": "auto"}}
+    return stream.line({**frame, **fields})
 
 
 def terminal(**fields: Any) -> str:

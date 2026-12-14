@@ -77,6 +77,7 @@ SECTION_READS = (
     "agent_exits",
     "backend_daily_rows",
     "backend_rows",
+    "compaction_totals",
     "cost_coverage_rows",
     "heatmap_rows",
     "issues_rows",

@@ -66,6 +66,8 @@ _BREAKDOWN_READS_OWNER = "breakdown_reads"
 
 _CACHE_SHARES_OWNER = "cache_shares"
 
+_COMPACTION_TOTALS_OWNER = "compaction_totals"
+
 _COST_COHORTS_OWNER = "cost_cohorts"
 
 _COST_COVERAGE_OWNER = "cost_coverage"
@@ -147,6 +149,7 @@ _OWNERS = _MODEL_OWNERS + (
     _BACKEND_TOKENS_OWNER,
     _BREAKDOWN_READS_OWNER,
     _CACHE_SHARES_OWNER,
+    _COMPACTION_TOTALS_OWNER,
     _CONDITIONS_OWNER,
     _CONNECTION_CACHE_OWNER,
     _CONNECTIONS_OWNER,
@@ -212,12 +215,13 @@ _OWNERS = _MODEL_OWNERS + (
 # the named rows the widest SELECT lists are read back through, and the
 # coercions a raw column is narrowed by. The rollup reads are the seven public
 # entry points under rollup_reads with one projection owner per read beneath
-# them, and the breakdown reads the five under breakdown_reads with one owner
-# each beneath them too, plus the cell readings a row from either is narrowed
-# by. The skill reads are the three under skill_reads, the aggregate owner
-# behind each, the session identity and evidence the adoption one is built on,
-# the catalog scan and the level lookup an unclassified load is filled from,
-# and the payload coercion, cohort, and ranking all of them share. Beneath the
+# them, and the breakdown reads the six under breakdown_reads with one owner
+# each beneath them too -- the compaction total's carrying the one result it
+# answers with -- plus the cell readings a row from either is narrowed by. The
+# skill reads are the three under skill_reads, the aggregate owner behind each,
+# the session identity and evidence the adoption one is built on, the catalog
+# scan and the level lookup an unclassified load is filled from, and the
+# payload coercion, cohort, and ranking all of them share. Beneath the
 # spend and token reads, the cost-cohort owner is the cohort a reduced cost is
 # read back as, the one reading that builds it, the fold that regroups cohorts
 # read apart, and the empty cohort that fold of none is -- reported because it is
@@ -414,6 +418,7 @@ _SURFACES = MappingProxyType({
     ),
     _BREAKDOWN_READS_OWNER: (
         "get_backend_daily_tokens",
+        "get_compaction_totals",
         "get_cost_coverage",
         "get_hourly_heatmap",
         "get_review_round_breakdown",
@@ -431,6 +436,11 @@ _SURFACES = MappingProxyType({
     _UNPRICED_REASONS_OWNER: (
         "unpriced_reason_from_row",
         "unpriced_reason_rows",
+    ),
+    _COMPACTION_TOTALS_OWNER: (
+        "CompactionTotals",
+        "compaction_totals_from_row",
+        "selection_compaction_totals",
     ),
     _BACKEND_TOKENS_OWNER: (
         "backend_daily_token_rows",

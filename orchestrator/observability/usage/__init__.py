@@ -27,8 +27,9 @@ with its step fold and conversation attribution, the Claude collector with
 its stream fold, request fold, counter reading, and process reports, and the
 Codex collector over the native session log lines it is handed, with the
 scope proving which of them one invocation wrote and the turns they open and
-settle usage in, its log fold, report settlement, and counter reading (``request_models``,
-``request_normalization``, ``request_coverage``, ``request_scan``,
+settle usage in, its log fold, report settlement, and counter reading, and the
+compaction count an `agent_exit` record reads off a collection (``request_models``,
+``request_normalization``, ``request_coverage``, ``request_compactions``, ``request_scan``,
 ``request_agy``, ``request_agy_steps``, ``request_agy_branches``,
 ``request_claude``, ``request_claude_stream``, ``request_claude_messages``,
 ``request_claude_counters``, ``request_claude_reports``, ``request_codex``,

@@ -123,7 +123,11 @@ matching `ANALYTICS_LOG_PATH`.
   process a run was is an eighth: its `invocation` identity rides in `extras` as the JSONB value Postgres stores for
   the object the record wrote, the same object an observation of its reply carries as `source`, and the recent-run
   listing reads it there; a row an earlier build stored has none
-  ([`event-streams.md`](event-streams.md#agent_exit-records)).
+  ([`event-streams.md`](event-streams.md#agent_exit-records)). The context compactions a run observed are a ninth:
+  its `compaction_count` and `compaction_coverage` ride in `extras` as the record wrote them, with no column, view,
+  or rollup carrying them, and the read model sums them there over a window's runs; a row stored without them, every
+  one an earlier build or a run with the trajectory sink off wrote, states no count
+  ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)).
   `source_path` / `source_line` are
   forensic context; the authoritative dedup key is `content_hash` — SHA-256 over the canonical (`sort_keys=True`)
   JSON form of the record.
@@ -222,7 +226,9 @@ columns and read as described above.
 
 [v0.16.0](../release-timeline.md#v0160) changes no table, view, aggregate, or rollup. Its task snapshot, review, and
 finding assessment records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`, so a
-database already updated for v0.15.0 needs nothing reapplied before the v0.16.0 sync or dashboard reads it.
+database already updated for v0.15.0 needs nothing reapplied before the v0.16.0 sync or dashboard reads it. The
+`compaction_count` and `compaction_coverage` fields of `agent_exit` ride in `extras` the same way and change no table
+either; rows synced before a build wrote them state no count, and nothing backfills one.
 
 ## Sync CLI (`orchestrator/observability/analytics/sync/cli.py`)
 

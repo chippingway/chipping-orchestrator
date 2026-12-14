@@ -21,7 +21,8 @@ stream whose own conversation printed no terminal `result` -- a subagent's resul
 are gaps the collection records rather than requests it counts.
 
 The stream reports no timestamp, context capacity, CLI version, cache write, or compaction or reset boundary, so none
-is ever recorded; `LIMITATIONS` names them for every collection.
+is ever recorded; `LIMITATIONS` names them for every collection, the compaction boundary by the name a compaction count
+reads it under (`request_compactions`).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from typing import Any
 from orchestrator.observability.usage import (
     agy_events,
     protocol,
+    request_compactions,
     request_coverage as coverage,
     request_models,
     request_normalization as normalization,
@@ -57,7 +59,7 @@ LIMITATIONS = (
     "no-context-capacity",
     "no-source-version",
     "no-cache-write-counters",
-    "no-compaction-markers",
+    request_compactions.NO_COMPACTION_MARKERS,
 )
 RESULT_TOTAL = "result-total"
 # The step indices a step is keyed by: a counter of the conversation's steps, so never negative, and bounded like any
