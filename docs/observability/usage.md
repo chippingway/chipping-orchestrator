@@ -1080,7 +1080,8 @@ unknown rather than unnamed. The `init` frame's `claude_code_version` is every s
 `source_version`, the `contextWindow` the last `modelUsage` reports for a sample's model its `context_capacity`, and a
 frame's `timestamp` its `source_timestamp`, each only where the stream supplied it. A message naming another model than
 the previous one on its branch is a `model-change` marker with its branch's call, and a `system` `compact_boundary`
-frame a `compaction` marker.
+frame a `compaction` marker -- except one replayed under a `uuid` already marked, or naming a `uuid` this collection
+refused, which marks none, as **Compaction counts** above sets out.
 
 The `result` frame's `usage` -- on the captures the sum of this process's lead-thread final message counts -- is a
 `result-total` checkpoint of `lead-thread` scope, with its `num_turns` and its subtype as `source_status`, and its
@@ -1229,7 +1230,8 @@ falls back to the configured `-m` model (`configured-fallback`); a child's witho
 included, past a line no reading could place -- which could have been a `turn_context` -- until a `turn_context` of its
 own names one, no `model-change` marked from a model left unknown. A `turn_context` naming another model than the one
 its branch last ran on is a `model-change` marker -- a child turn's naming that turn's `turn_id` and `parent_turn_id`
--- a `compacted` line a `compaction` marker, and a `thread_rolled_back` event a `reset` marker; none is inferred. A
+-- a `compacted` line a `compaction` marker, unless its `window_id` repeats one already opened or could, as
+**Compaction counts** above sets out, and a `thread_rolled_back` event a `reset` marker; none is inferred. A
 child turn the invocation opened that settled no request, and each distinct subagent thread its lines name -- in an
 `item_completed` `SubAgentActivity` item, or in a legacy history's `sub_agent_activity` event, which a legacy history
 persists for every activity but completion -- whose requests are in a log of that thread's own, never read, is a
