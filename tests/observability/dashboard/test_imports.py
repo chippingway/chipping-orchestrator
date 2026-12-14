@@ -28,6 +28,8 @@ _CARD_HTML_OWNER = "card_html"
 
 _CHART_SECTIONS_OWNER = "chart_sections"
 
+_COMPACTIONS_OWNER = "compactions"
+
 _COST_DETAILS_OWNER = "cost_details"
 
 _COST_TEXT_OWNER = "cost_text"
@@ -154,6 +156,7 @@ _OWNERS = (
     _BREAKDOWNS_OWNER,
     _CARD_HTML_OWNER,
     _CHART_SECTIONS_OWNER,
+    _COMPACTIONS_OWNER,
     _COST_DETAILS_OWNER,
     _COST_TEXT_OWNER,
     _COVERAGE_CARD_OWNER,
@@ -224,7 +227,8 @@ _OWNERS = (
 # around the render between them, check out the connection one of them runs on,
 # draw a headline or lifecycle section from one of the seven reads behind it, a
 # comparison panel or the cost section from one of the seven, or a skill panel
-# from one of the three,
+# from one of the three, read and word the context compactions a whole
+# selection observed,
 # open a page on the extent behind its filter bar, interrupt one with a banner,
 # word a cost with its basis and completeness on the trajectory viewer, word
 # every amount on the analytics page as its figure and own status and the move
@@ -267,7 +271,7 @@ _OWNERS = (
 # read is bounded by, stage the load they open, fill the two slots that band
 # left above the panels and raise the banners between them, drive the staged
 # load the strip is drawn inside, stack the five figure cards that load
-# answers for, close the page on the four panels beneath them, or carry what a
+# answers for, close the page on the five panels beneath them, or carry what a
 # render was
 # narrowed to from
 # the controls at the top of the page down to those panels is a
@@ -293,6 +297,7 @@ _OWNERS = (
 # banner at, the labels and qualifiers the cost wording owner names a basis and
 # a shortfall by, the statuses an amount on the analytics page is marked with,
 # the label, warning share, and glossary the Cost details section is drawn
+# with, the label, coverage wording, and note the compaction fold-out is drawn
 # with, the
 # columns the issue table is headed by and the rules its bars and pills are
 # painted from, the columns and rate-bar rules the skill-trigger table beside it
@@ -363,6 +368,12 @@ _SURFACES = MappingProxyType({
         "coverage_segments",
     ),
     _CHART_SECTIONS_OWNER: ("render_chart_widgets",),
+    _COMPACTIONS_OWNER: (
+        "compactions_label",
+        "coverage_lines",
+        "read_compaction_totals",
+        "render_compactions",
+    ),
     _COST_DETAILS_OWNER: (
         "cost_details_html",
         "cost_details_label",
@@ -665,6 +676,8 @@ _RENDERED_SURFACES = (_CSS_OWNER, _LAYOUT_OWNER)
 # drawn from are the rollup, breakdown, and raw families' -- with the ordering
 # one of them asks for spelled by the issue-summary owner that reads it -- the
 # six a comparison panel is drawn from are the rollup and breakdown families',
+# the compaction total is the breakdown family's, typed against the class its
+# own query owner answers with,
 # the three a skill panel is drawn from are the skill family's, and the totals
 # a banner is raised over and a spend is worded from -- and the window totals a tile
 # reports, the pair of windows the strip beneath it is reduced from, the issue

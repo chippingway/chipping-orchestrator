@@ -275,7 +275,8 @@ class NativeScope:
 
     `scan` is shared with the reader handing the lines over, which records in it any bound that stopped its read, so
     the lines are decoded and counted where the reader's own gaps are; `unread` is how many lines the scan had left
-    unread when the last line was read.
+    unread when the last line was read, and `own_malformed` how many of the scan's malformed lines are placed at or
+    past the invocation's boundary, so could have been any line of its own.
     """
 
     timeline: Timeline
@@ -283,6 +284,7 @@ class NativeScope:
     scan: request_scan.EventScan
     metadata: request_scan.Metadata
     unread: int = 0
+    own_malformed: int = 0
 
     @classmethod
     def of(cls, invocation: Invocation, scan: request_scan.EventScan | None = None) -> NativeScope:
@@ -302,7 +304,7 @@ class NativeScope:
         that one is read as anything.
         """
         self.timeline.extent = max(self.timeline.extent, position + 1)
-        event = self.scan.counted(raw_line)
+        event = self._counted(position, raw_line)
         if event is None:
             return None
         line = self._placed(position, event)
@@ -331,6 +333,15 @@ class NativeScope:
             ceiling = self.turns.root_turns + self.turns.uncertain if whole else counted
             miscounted = not self.turns.root_turns <= counted <= ceiling
         return self.timeline.refusal(self.turns, miscounted=miscounted, partial=partial)
+
+    def _counted(self, position: int, raw_line: str) -> dict[str, Any] | None:
+        """Decode one line into the scan, a malformed one placed by position alone, since nothing of it can be read."""
+        malformed = self.scan.gaps[coverage.MALFORMED_LINES]
+        event = self.scan.counted(raw_line)
+        start = self.timeline.start
+        if start is not None and position >= start:
+            self.own_malformed += self.scan.gaps[coverage.MALFORMED_LINES] - malformed
+        return event
 
     def _placed(self, position: int, event: dict[str, Any]) -> Line:
         """The line `event` was read off: its stamp held against where it is placed, and its envelope read."""

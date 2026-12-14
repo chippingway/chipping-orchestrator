@@ -247,6 +247,25 @@ earlier build counted keep no evidence and read as one record without it, their 
 completeness and their overlap unknown, nothing inferred from `issue_cost_sources`; the first run counted over them
 folds that reading in once and keeps their number in `issue_unevidenced_runs`, so no later run makes them known, and no
 posted receipt is rewritten.
+A run's `agent_exit` record states the context compactions its request usage collection observed as `compaction_count`,
+beside `compaction_coverage`: `complete` where the collection covered the invocation whole, so a zero is a measured
+zero; `partial`, its count a lower bound, where the scan reached the invocation's own lines but recorded a scan bound
+anywhere in its read (`scan-limit`, `oversize-lines`, `correlation-limit`, `native-read-interrupted`) -- a line too
+long to read before the invocation's boundary, and a correlation bound that left every line readable, included -- or a
+line or envelope of its own went unread, while a refused metadata value alone leaves it `complete`; and `unavailable`,
+with no count, where nothing of the invocation was read -- a stream printing no event, or a scan cut before the
+invocation's own lines -- the collector failed, or the
+stream marks no compaction, as an Antigravity stream never does. A compaction is one compaction marker the collector
+kept -- a Codex native log's `compacted` line among the invocation's own lines, or a Claude `system` `compact_boundary`
+frame -- never a resumed log's earlier lines, the repeated `ContextCompaction` notice, a boundary frame replayed under
+the `uuid` an earlier one named, whatever session either names, a `compacted` line naming the `window_id` an earlier
+one did, an earlier invocation's included, a boundary that could be repeating one the collector never kept, a reset, a
+model switch, or a token drop. Only a run whose requests were collected states either
+field: a record without them -- every one an earlier build wrote, and every one written while the trajectory sink was
+off -- states no count, and nothing infers one from a trajectory or backfills it. The sync keeps both in `extras`, and
+the dashboard sums them over the whole filtered selection: a count that is not a non-negative JSON integer, a coverage
+the recorder does not write, an `unavailable` run holding a count, and a `partial` or `complete` run holding none are
+unknown, never zero.
 A task snapshot attachment occupies one `ANALYTICS: task-snapshot v1` line outside a fence, with zero to three
 leading spaces. It runs to the next line feed and ends before the first report marker outside a Markdown fence.
 The same boundary applies when the conservative report check refuses that marker. The snapshot's JSON object
@@ -430,6 +449,11 @@ or lost write interrupted are current state, not historical compatibility.
 [run reasons](../tests/observability/dashboard/test_recent_runs.py),
 [reason counts](../tests/observability/analytics/query/test_unpriced_reason_reads.py),
 [reasons in Postgres](../tests/observability/analytics/sync/test_live_unpriced_reasons.py),
+[compaction counts](../tests/observability/usage/test_usage_request_compactions.py),
+[compaction fields](../tests/observability/analytics/recording/test_compaction_fields.py),
+[compaction totals](../tests/observability/analytics/query/test_compaction_reads.py),
+[compactions in Postgres](../tests/observability/analytics/sync/test_live_compaction_totals.py),
+[compaction display](../tests/observability/dashboard/test_compactions.py),
 [request normalization](../tests/observability/usage/test_usage_request_normalization.py),
 [request coverage](../tests/observability/usage/test_usage_request_collection.py),
 [request records](../tests/observability/usage/test_usage_request_records.py),
@@ -1047,10 +1071,14 @@ Deleting a rotated copy or truncating the log without keeping a copy while a fin
 `base_rebased` twice. The per-issue usage counters are the accounting checkpoint's alone: an exit no usable checkpoint
 landed is not counted, and nothing reconstructs it from the analytics or audit sinks. The request usage samples,
 markers, and checkpoints a trajectory record carries are observation alone: no price, usage total, accounting
-recovery, or workflow decision reads one. Only the opt-in trajectory write collects them, apart from the trajectory
-parse and behind a failure boundary of its own -- a Codex run's native session log looked up and read inside it -- so
-a request collector, lookup, or read that fails costs neither the trajectory, the baseline `agent_exit` record, nor the
-run's accounting. The tracked spawn observes a Codex launch for that collection alone, before the process starts and
+recovery, or workflow decision reads one. They are collected only where the opt-in trajectory sink is on, once per
+exit, before either record is written, apart from the trajectory parse and behind a failure boundary of its own -- a
+Codex run's native session log looked up and read inside it -- so a request collector, lookup, or read that fails
+costs neither the trajectory nor the run's accounting, and leaves the baseline `agent_exit` record written with its
+compaction coverage `unavailable`. That record takes only the compaction count and its coverage off the collection,
+counted over every marker it kept before the trajectory's record budget drops any, never a sample, marker,
+checkpoint, or trajectory body; a count that fails is left off behind a boundary of its own, the record otherwise
+unchanged. The tracked spawn observes a Codex launch for that collection alone, before the process starts and
 behind a fail-open guard, changing nothing the CLI is launched with; with the trajectory sink off no launch is
 observed, no native log is looked up or read, and no collector runs. A stream
 the usage parser refuses still writes no `agent_exit` record and publishes no total; its request usage alone is
@@ -1143,6 +1171,7 @@ unsupported.
 [request usage records](../tests/observability/analytics/trajectories/test_request_usage.py),
 [Claude request records](../tests/observability/analytics/trajectories/test_request_usage_claude.py),
 [Codex request records](../tests/observability/analytics/trajectories/test_request_usage_codex.py),
+[one collection for both records](../tests/observability/analytics/recording/test_compaction_fields.py),
 [trajectory parsing](../tests/observability/usage/test_usage.py),
 [live task snapshot eligibility](../tests/workflow/engine/test_task_snapshots.py),
 [settlement beside the recorder](../tests/workflow/stages/implementing/test_reply_attachments.py),

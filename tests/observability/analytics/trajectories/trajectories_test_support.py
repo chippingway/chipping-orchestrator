@@ -64,6 +64,10 @@ STAGE_IMPLEMENTING = "implementing"
 
 BACKEND_KEY = "backend"
 
+COMPACTION_COUNT_KEY = "compaction_count"
+
+COMPACTION_COVERAGE_KEY = "compaction_coverage"
+
 CONTENT_KEY = "content"
 
 DISPOSITION_KEY = "disposition"
@@ -163,6 +167,11 @@ class TrajectoryExitCase:
     resume_session_id: str | None = None
     launch_observation: object = None
     identity: AgentInvocation | None = None
+
+
+def compactions_stated(record: dict) -> tuple[int | None, str | None]:
+    """The compaction count and coverage a baseline `agent_exit` record states, each None where it states none."""
+    return record.get(COMPACTION_COUNT_KEY), record.get(COMPACTION_COVERAGE_KEY)
 
 
 @contextlib.contextmanager

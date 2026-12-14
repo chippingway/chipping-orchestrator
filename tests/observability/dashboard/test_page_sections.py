@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the panels under the figures put on the page, and in what order.
 
-The four sections beneath the figure cards are each their own owner; what this
+The five sections beneath the figure cards are each their own owner; what this
 owner decides is the order they are drawn in and what each is drawn from. The
 pass runs for real against the recording page, so one scenario answers all of
 that off what an operator would see: every heading the page wrote, in order and
 as many times as it wrote it; the three skill views, each reporting the one
-word its own read carries; the run listing on the clock the sidebar picked; and
-the trace narrowed by the window, events, and stages the controls resolved
-rather than by anything the load came back with.
+word its own read carries; the compaction total the selection observed; the run
+listing on the clock the sidebar picked; and the trace narrowed by the window,
+events, and stages the controls resolved rather than by anything the load came
+back with.
 
 The trace is the one section drawn from a read of its own, so its scope entry
 is stood in for on its defining owner by one that answers with the bounds it
@@ -32,8 +33,10 @@ from collections.abc import Callable, Sequence
 from datetime import timedelta
 from unittest.mock import patch
 
+from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
 from orchestrator.observability.dashboard import (
     chart_sections,
+    compactions,
     page_models,
     page_sections,
     recent_runs,
@@ -63,9 +66,25 @@ _ISSUE_TRACE = f"Issue #{fixtures.ISSUE_NUMBER} drill-down"
 
 _FOOTER = f"window {WINDOW_START_DATE} → {LAST_COVERED_DATE}"
 
-# The four sections in page order, each named by the heading it puts on screen.
+# How many compactions the window's measured runs observed, which the
+# compaction fold-out names itself by. The two listed runs are a few of the
+# window's many, so the total is the selection's rather than theirs.
+_OBSERVED_COMPACTIONS = 9
+
+_MEASURED_RUNS = 40
+
+_COMPACTION_TOTALS = CompactionTotals(
+    runs=fixtures.AGENT_RUNS,
+    complete_runs=_MEASURED_RUNS,
+    complete_compactions=_OBSERVED_COMPACTIONS,
+)
+
+_COMPACTIONS = f"{compactions.COMPACTIONS_LABEL}: {_OBSERVED_COMPACTIONS}"
+
+# The five sections in page order, each named by the heading it puts on screen.
 _SECTIONS = (
     _SKILL_CARD,
+    _COMPACTIONS,
     recent_runs.RECENT_RUNS_LABEL,
     _ISSUE_TRACE,
     _FOOTER,
@@ -110,7 +129,10 @@ def _drawn_wave(
         render(
             modules(drawn_onto, frames=fixtures.frames()),
             page(filters=fixtures.traced_filters()),
-            loaded(fixtures.section_rows()),
+            loaded({
+                **fixtures.section_rows(),
+                "compaction_totals": _COMPACTION_TOTALS,
+            }),
         )
     return markup_in(drawn_onto)
 
@@ -130,7 +152,7 @@ class PageSectionRenderTest(unittest.TestCase):
             page_sections.render_remaining_widgets, self.st,
         )
 
-    def test_one_pass_draws_the_four_sections(self) -> None:
+    def test_one_pass_draws_the_five_sections(self) -> None:
         self._assert_the_sections_follow_in_page_order()
         self._assert_each_skill_view_reports_its_read()
         self._assert_the_listing_reads_the_picked_zone()
@@ -138,10 +160,11 @@ class PageSectionRenderTest(unittest.TestCase):
 
     def _assert_the_sections_follow_in_page_order(self) -> None:
         # The skill card reports what the runs behind the figures were working
-        # with, the listing is the rows every reading above was reduced from,
-        # the trace is one of those rows opened out, and the footer restates
-        # what all of it was measured over -- so it is last, and each of the
-        # four is drawn once rather than once per read it consulted.
+        # with, the compaction total counts the whole selection's compactions
+        # ahead of the capped listing of its rows, the trace is one of those
+        # rows opened out, and the footer restates what all of it was measured
+        # over -- so it is last, and each of the five is drawn once rather than
+        # once per read it consulted.
         self.assertEqual(
             _sections_drawn(self.drawn, _SECTIONS), list(_SECTIONS),
         )

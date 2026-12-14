@@ -38,16 +38,17 @@ completed-step usage live in `agy_events.py` / `agy_summary.py`, with `agy_reque
 a run's CLI slug is priced as and the estimate its steps are priced at, and its text and tool timeline in
 `trajectory_agy.py`. Per-request usage has owners of its own: `request_models.py` the observation, marker, and
 checkpoint records, `request_normalization.py` the common counters every provider's are read into,
-`request_coverage.py` the coverage a collection states and the field the observations ride in, `request_scan.py` the
-bounded pass a collector reads stdout in, `request_agy.py` with `request_agy_steps.py` and `request_agy_branches.py`
-the Antigravity collector, its step fold, and its conversation attribution, and `request_claude.py` with
-`request_claude_stream.py`, `request_claude_messages.py`, `request_claude_counters.py`, and `request_claude_reports.py`
-the Claude collector, its stream fold, its request fold, the counters a usage block is read for, and what the stream
-reports of its process, and `request_codex.py` with `request_codex_scope.py`, `request_codex_turns.py`,
-`request_codex_fold.py`, `request_codex_settlement.py`, and `request_codex_counters.py` the Codex collector over the
-native session log lines the trajectory sink hands it. Those owners place the invocation's lines and turns, fold the
-log, decide which reports prove requests and which records they answer, and read the counters in each usage block.
-See [request usage observations](#request-usage-observations). The
+`request_coverage.py` the coverage a collection states and the field the observations ride in,
+`request_compactions.py` the compaction count and coverage an `agent_exit` record states off a collection,
+`request_scan.py` the bounded pass a collector reads stdout in, `request_agy.py` with `request_agy_steps.py` and
+`request_agy_branches.py` the Antigravity collector, its step fold, and its conversation attribution, and
+`request_claude.py` with `request_claude_stream.py`, `request_claude_messages.py`, `request_claude_counters.py`, and
+`request_claude_reports.py` the Claude collector, its stream fold, its request fold, the counters a usage block is read
+for, and what the stream reports of its process, and `request_codex.py` with `request_codex_scope.py`,
+`request_codex_turns.py`, `request_codex_fold.py`, `request_codex_settlement.py`, and `request_codex_counters.py` the
+Codex collector over the native session log lines the trajectory sink hands it. Those owners place the invocation's
+lines and turns, fold the log, decide which reports prove requests and which records they answer, and read the counters
+in each usage block. See [request usage observations](#request-usage-observations). The
 trajectory classifier reuses the same event decoder, pricing path, and skill evidence owners, so the resilience and
 cost-precedence contracts are defined once. Tests intercept parsers on the module their caller imports. The package
 initializer re-exports the public parsers and result types; callers name the defining owner so patches reach it.
@@ -832,6 +833,42 @@ stream already gave different requests, `unreconciled-usage`, a Codex report not
 invocation beside the running sum it reports, or requests not adding up to that sum, and `unsupported-usage-source`,
 Codex usage reported only where no request is read from, such as a usage record no report answers.
 
+**Compaction counts.** `request_compactions.py` reads how many times one invocation's context was compacted off its
+collection, for the [`agent_exit` record](event-streams.md#agent_exit-records) alone: each `compaction` marker the
+collection kept is one compaction, and nothing else is. The signals are the two collectors that mark one. A Codex native
+session log's `compacted` line, among the invocation's own lines only, is the one the captured codex-cli 0.167.1 log
+holds where a resume under another model compacted the thread first; the `ContextCompaction` item the log repeats the
+same compaction under, the `token_count` after it whose running sum does not move, and an earlier invocation's
+`compacted` line a resumed log still holds are none. A compaction opens its own context window, so an own `compacted`
+line naming the `window_id` an earlier `compacted` line did, an earlier invocation's included, repeats it and marks
+nothing; one naming none marks one of its own. The earlier invocations' windows remembered are held to `MAX_MARKERS`,
+the latest kept, and the invocation's own windows are remembered as they are marked. Once one is let go, or a line no
+reading could place has gone by -- one the scan left unread, too long or cut short, or whose envelope nothing can be
+read off -- a window could have been opened that none of the kept ones is, so an own `compacted` line naming a window
+none of them is could be repeating it: it marks nothing and is a `correlation-limit` gap. So is an own line naming a
+`window_id` this collection refused (`oversize-metadata`, `malformed-metadata`), which could be repeating any. A
+Claude stream's `system` `compact_boundary` frame, a subagent's included, is the boundary the stream collector reads,
+and a frame replayed under the `uuid` an earlier one named marks nothing, whatever session either copy names or leaves
+out, while one naming no `uuid` marks one of its own, and one naming a `uuid` this collection refused could be repeating
+any, so marks nothing and is a `correlation-limit` gap; the stream-json captures in the fixtures hold none, so its tests
+build the frame. An Antigravity stream prints no compaction boundary, which its collection lists among its `limitations`
+(`no-compaction-markers`), so its count is unavailable rather than zero. A reset, a model switch, and a token drop are
+no compaction. The count's coverage is `complete` over a collection whose `scan_scope` is `invocation` and that skipped
+no line or envelope of the invocation's own it could not read (`malformed-lines`, `malformed-envelopes`) -- a native
+log's line cut short before the invocation's boundary is an earlier invocation's, so its `malformed-lines` gap stays
+among the collection's reasons and leaves the count whole, unless an own `compacted` line naming a window not kept
+follows it -- so a zero there is a measured one; `partial`, a lower bound, wherever the scan reached the invocation's
+own lines and its scope is `partial`, which a scan bound's gap recorded anywhere in the read makes it (`scan-limit`,
+`oversize-lines`, `correlation-limit`, `native-read-interrupted`): a scan cut short, a line too long to read -- one
+before the invocation's boundary included, which leaves every line of its own read -- or a `correlation-limit` gap,
+which can leave every line readable: markers past `MAX_MARKERS`, a boundary that could be repeating one never kept, and
+requests or subagent calls past their bounds among them. It is `partial` too where such an own line went unread. A
+metadata value refused for its length or shape alone (`oversize-metadata`, `malformed-metadata`) is none of these, so it
+leaves the count `complete`. It is `unavailable`, with no count, where the scope is `none`, the collection's status is
+`unavailable` -- a stream printing no event (`no-stream-events`) or a collector that failed (`collector-error`) among
+them -- a Codex scan was cut before it read one of the invocation's own lines, or the source marks none. The count is
+taken before the trajectory's record budget drops a marker, so a record keeping fewer markers leaves it whole.
+
 **Bounded scan.** A collector reads stdout a second time, so `request_scan.py` bounds everything it adds, as module
 defaults read when a collection starts. The scan itself holds to at most 64 Mi characters of stdout (`MAX_SCAN_CHARS`;
 whitespace past them is no gap, and is looked through for as many characters again at most, any output beyond taken as
@@ -1058,15 +1095,16 @@ sample and an `aggregate-only-usage` gap.
 
 Only this process's stream is read, so a resumed run's samples are its own, and so are an ID-less run's. The other gaps
 a Claude collection records are a request none of whose frames carried a counter -- a message witnessed only by its
-content included -- (`unreported-usage`), a frame whose discriminator is no string or whose message is no object
-(`malformed-envelopes`), a usage block that is no object or names no counter this collection reads (`malformed-usage`),
-a stream with no `result` (`no-terminal-result`), requests past `MAX_TRACKED_STEPS`, subagent calls past `MAX_BRANCHES`,
-and markers past `MAX_MARKERS` (`correlation-limit`), and refused metadata. Every collection lists `no-reset-markers`
-among its `limitations`, the stream printing no reset of the context, and adds `no-session-id`, `no-message-id` (a
-sample known by no message id, every hand-back included), `no-agent-id` (a subagent's sample naming no agent),
-`no-source-version`, `no-source-timestamps`, and `no-context-capacity` where this stream left them out. The run
-accounting is unchanged: its settled rows also name the report each output rests on (`message-start`, `message-delta`,
-`model-usage`, or `handback`), which only this collection reads.
+content included -- (`unreported-usage`), a frame naming no discriminator or one that is no string, a `system`
+frame naming no `subtype` or one that is no string, or a frame whose message is no object (`malformed-envelopes`), a
+usage block that is no object or names no counter this collection reads (`malformed-usage`), a stream with no `result`
+(`no-terminal-result`), requests past `MAX_TRACKED_STEPS`, subagent calls past `MAX_BRANCHES`, markers past
+`MAX_MARKERS`, and a compaction boundary naming a `uuid` it refused (`correlation-limit`), and refused metadata. Every
+collection lists `no-reset-markers` among its `limitations`, the stream printing no reset of the context, and adds
+`no-session-id`, `no-message-id` (a sample known by no message id, every hand-back included), `no-agent-id` (a
+subagent's sample naming no agent), `no-source-version`, `no-source-timestamps`, and `no-context-capacity` where this
+stream left them out. The run accounting is unchanged: its settled rows also name the report each output rests on
+(`message-start`, `message-delta`, `model-usage`, or `handback`), which only this collection reads.
 
 **Codex requests.** `codex exec --json` prints usage only on `turn.completed`, a running sum of the whole thread --
 every request of the turn, and on `exec resume` every earlier invocation's too -- so its stdout holds no request, and

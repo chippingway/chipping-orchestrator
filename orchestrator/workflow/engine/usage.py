@@ -134,10 +134,14 @@ def _run_agent_tracked(
     The `prompt` is forwarded to `record_agent_exit` so it can land as the
     redacted `user_input` of the separate, opt-in trajectory record -- and ONLY
     when `TRAJECTORY_LOG_PATH` is enabled. With the trajectory sink off (the
-    default) the prompt is never stored and the `agent_exit` record shape is
-    unchanged: it carries the same fields, `invocation` among them, with the
-    trajectory sink on or off. That trajectory parse / redact / write rides its
-    own fail-open guard inside `record_agent_exit`, so it never disturbs the
+    default) the prompt is never stored and no request usage is collected, so
+    the `agent_exit` record carries every field but the compaction count and
+    its coverage, `invocation` among them; with the sink on, the record adds
+    the coverage, and the count beside it unless that coverage is
+    `unavailable`, both read off the run's one request usage collection -- a
+    count that cannot be read off it leaves both out. That
+    collection and the trajectory parse / redact / write each ride their own
+    fail-open guard inside `record_agent_exit`, so neither disturbs the
     baseline record or the `skill_triggered` events below.
 
     Just before the process starts, the launch is observed for the opt-in

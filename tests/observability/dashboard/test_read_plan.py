@@ -24,6 +24,7 @@ from typing import Any
 
 from orchestrator.observability.dashboard import (
     breakdowns,
+    compactions,
     filters,
     read_plan,
     rollups,
@@ -41,7 +42,7 @@ _ISSUE = 42
 _TZ_OFFSET = 7
 
 # How many reads one page load issues across both waves.
-_TOTAL_READS = 17
+_TOTAL_READS = 18
 
 _TTL_ONE_MINUTE = 60
 
@@ -93,12 +94,13 @@ _FIRST_WAVE = (
     ("unpriced_reason_rows", breakdowns.read_unpriced_reasons, _KEY_ONLY),
 )
 
-# The ten the panels beneath that chrome are drawn from. The heatmap is the one
+# The eleven the panels beneath that chrome are drawn from. The heatmap is the one
 # entry with a second bound argument: the display offset decides which cell a
 # row is counted into rather than which rows the window holds.
 _SECOND_WAVE = (
     ("stage_rows", rollups.read_stage_breakdown, _KEY_ONLY),
     ("agent_exits", rollups.read_recent_agent_exits, _KEY_ONLY),
+    ("compaction_totals", compactions.read_compaction_totals, _KEY_ONLY),
     ("issues_rows", rollups.read_top_cost_issues, _KEY_ONLY),
     ("backend_rows", breakdowns.read_backend_efficiency, _KEY_ONLY),
     ("repo_rows", breakdowns.read_repo_breakdown, _KEY_ONLY),
@@ -155,12 +157,12 @@ class WaveRegistryTest(_WaveSupport):
     def test_the_first_wave_names_its_seven_reads(self) -> None:
         # The pair comes back above-the-fold first, because the caller renders
         # the chrome between the waves: swapping the two would leave the topbar
-        # waiting on the ten panel reads it does not draw from.
+        # waiting on the eleven panel reads it does not draw from.
         first_wave, _second_wave = self._waves()
 
         self.assertEqual(_bound(first_wave), list(_FIRST_WAVE))
 
-    def test_the_second_wave_names_its_ten_reads(self) -> None:
+    def test_the_second_wave_names_its_eleven_reads(self) -> None:
         _first_wave, second_wave = self._waves()
 
         self.assertEqual(_bound(second_wave), list(_SECOND_WAVE))
@@ -177,7 +179,7 @@ class WaveRegistryTest(_WaveSupport):
 
     def test_every_task_is_cached_for_a_minute(self) -> None:
         # Streamlit reruns the whole script on every widget interaction, so an
-        # uncached wave would put all seventeen queries on Postgres for each
+        # uncached wave would put all eighteen queries on Postgres for each
         # nudge of the filter bar -- and without a spinner, because the load
         # is already bracketed by one the caller opens.
         self._waves()

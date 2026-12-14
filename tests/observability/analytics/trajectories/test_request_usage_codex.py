@@ -9,7 +9,13 @@ from unittest.mock import patch
 
 from orchestrator.observability.analytics import sink as analytics_sink
 from orchestrator.observability.analytics.trajectories import codex_sessions, models as trajectory_limits
-from orchestrator.observability.usage import protocol, request_coverage as coverage, trajectory as usage_trajectory
+from orchestrator.observability.usage import (
+    protocol,
+    request_compactions as compactions,
+    request_coverage as coverage,
+    request_scan,
+    trajectory as usage_trajectory,
+)
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import (
     codex_session_support as sessions,
@@ -37,6 +43,21 @@ _UNFINISHED = (
     ("timed out", -1, True),
     ("failed", 1, False),
 )
+# Each captured invocation, read against the log as it stood at its exit, and the compactions its own lines mark: the
+# switched resume's `compacted` line once -- not the `ContextCompaction` item repeating it, its model switch, or the
+# context estimate after it -- and none for the resume after it, whose log still holds that line.
+_COUNTED = (
+    ("fresh", capture.FRESH, (0, compactions.COMPLETE)),
+    ("switched", capture.SWITCHED, (1, compactions.COMPLETE)),
+    ("resumed past the compaction", capture.LAST, (0, compactions.COMPLETE)),
+)
+_UNAVAILABLE = (None, compactions.UNAVAILABLE)
+# Read bounds cutting the switched resume's scan short: at the line its own begin at, so none of them is read, and three
+# lines past it, short of its `compacted` line.
+_CUT_SCANS = (
+    ("before the invocation", capture.SWITCHED.start, _UNAVAILABLE),
+    ("inside the invocation", capture.SWITCHED.start + 3, (0, compactions.PARTIAL)),
+)
 
 
 def _positions(record: dict) -> list[int]:
@@ -46,6 +67,10 @@ def _positions(record: dict) -> list[int]:
 
 def _reasons(record: dict) -> dict[str, int]:
     return record[_REQUEST_USAGE][_COVERAGE][_REASONS]
+
+
+def _marked(record: dict) -> list[str]:
+    return [marker["kind"] for marker in record[_REQUEST_USAGE].get("markers", ())]
 
 
 def _without_requests(record: dict) -> dict:
@@ -126,6 +151,26 @@ class CodexRequestUsageRecordTest(_CodexRecordTest):
         self.assertEqual(len(request_usage["checkpoints"]), 3)
         self.assertTrue(record["truncated"])
 
+    def test_invocations_count_their_own_compactions(self) -> None:
+        # The baseline record states the count the trajectory's own markers hold, over the whole invocation.
+        for name, invocation, stated in _COUNTED:
+            with self.subTest(name):
+                sessions.write_log(self.home, capture.log_text(invocation.end))
+                record, baseline = self._codex_record(invocation)
+                self.assertEqual(support.compactions_stated(baseline[0]), stated)
+                self.assertEqual(_marked(record).count("compaction"), stated[0])
+
+    def test_the_record_budget_leaves_the_count_whole(self) -> None:
+        # The count is read off the collection before the record budget draws its markers, so a trajectory keeping
+        # none of them leaves the baseline record's count as the scan found it.
+        sessions.write_log(self.home, capture.log_text(capture.SWITCHED.end))
+        with patch.object(trajectory_limits, "TRAJECTORY_RECORD_BUDGET", 1):
+            record, baseline = self._codex_record(capture.SWITCHED)
+        # Both samples and both markers -- the compaction and the model switch -- are dropped.
+        self.assertEqual(_marked(record), [])
+        self.assertEqual(_reasons(record), {coverage.STORAGE_BUDGET: 4})
+        self.assertEqual(support.compactions_stated(baseline[0]), (1, compactions.COMPLETE))
+
     def test_no_text_or_credential(self) -> None:
         sessions.write_log(self.home, capture.log_text())
         record, _ = self._codex_record(capture.LAST)
@@ -150,6 +195,7 @@ class CodexRequestUsageFailureTest(_CodexRecordTest):
         self.assertEqual(_reasons(unnamed), {coverage.NO_SESSION_IDENTITY: 1})
         self.assertEqual(record[support.OUTPUT_KEY], "Done.")
         self.assertEqual(len(baseline), 1)
+        self.assertEqual(support.compactions_stated(baseline[0]), _UNAVAILABLE)
 
     def test_a_failing_lookup_keeps_everything_else(self) -> None:
         failing = patch.object(codex_sessions, _LOOKUP, side_effect=RuntimeError("lookup boom"))
@@ -158,6 +204,17 @@ class CodexRequestUsageFailureTest(_CodexRecordTest):
         self.assertEqual(record[_REQUEST_USAGE], {_COVERAGE: _FAILED})
         self.assertEqual(record[support.OUTPUT_KEY], "Done.")
         self.assertEqual(baseline[0]["input_tokens"], _FRESH_INPUT)
+        self.assertEqual(support.compactions_stated(baseline[0]), _UNAVAILABLE)
+
+    def test_a_cut_scan_counts_only_what_it_reached(self) -> None:
+        # A scan stopping before the resume's own lines read none of them, so it states no count rather than a zero;
+        # one stopping among them states what it reached as a floor.
+        sessions.write_log(self.home, capture.log_text(capture.SWITCHED.end))
+        for name, bound, stated in _CUT_SCANS:
+            with self.subTest(name), patch.object(request_scan, "MAX_EVENTS", bound):
+                record, (written,) = self._codex_record(capture.SWITCHED)
+                self.assertIn(coverage.SCAN_LIMIT, _reasons(record))
+                self.assertEqual(support.compactions_stated(written), stated)
 
     def test_a_disabled_sink_reads_nothing(self) -> None:
         sessions.write_log(self.home, capture.log_text(capture.FRESH.end))
@@ -165,4 +222,6 @@ class CodexRequestUsageFailureTest(_CodexRecordTest):
         with patch.object(codex_sessions, _LOOKUP) as lookup:
             self._emit(**self._exit(capture.FRESH), analytics_path=analytics_path)
             lookup.assert_not_called()
-        self.assertEqual(len(read_records(analytics_path)), 1)
+        baseline = read_records(analytics_path)
+        self.assertEqual(len(baseline), 1)
+        self.assertEqual(support.compactions_stated(baseline[0]), (None, None))

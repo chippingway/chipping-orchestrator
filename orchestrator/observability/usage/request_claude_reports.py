@@ -4,7 +4,13 @@
 
 The `init` frame names the process's session, its model, and the CLI version (`claude_code_version`); a `result` frame
 closes the process with aggregate usage; a `system` `task_started` frame names a subagent call and its type; and a
-`system` `compact_boundary` frame marks a compaction of the context. None of them is a request.
+`system` `compact_boundary` frame marks a compaction of the context. None of them is a request. A boundary frame
+replayed under the `uuid` an earlier one in the stream already named is that compaction notified again, so it marks
+nothing, whatever session either copy names or leaves out, since the `uuid` alone names the frame; one naming no `uuid`
+cannot be shown to repeat another and marks one of its own, while one naming a `uuid` this collection refused, too long
+to keep or no string, could be repeating any, so it marks nothing and is a `correlation-limit` gap. A `system` frame
+naming no `subtype`, or one that is no string, could have been any of them, a boundary included, so it is a
+`malformed-envelopes` gap.
 
 A `result` frame's `usage` sums the lead thread's final message counts -- on the captures, exactly the lead-thread
 requests of the process -- so it is a `result-total` checkpoint of `lead-thread` scope; its `modelUsage` adds every
@@ -40,12 +46,13 @@ from orchestrator.observability.usage.request_claude_counters import (
     usage_readings,
 )
 from orchestrator.observability.usage.request_normalization import Reading
-from orchestrator.observability.usage.request_scan import CollectionLimits, Metadata
+from orchestrator.observability.usage.request_scan import REFUSED, CollectionLimits, Metadata
 
 RESULT_TOTAL = "result-total"
 MODEL_TOTAL = "model-usage"
 SESSION_ID = "session_id"
 _SUBTYPE = "subtype"
+_FRAME_ID = "uuid"
 _CONFLICTING = normalization.CONFLICTING
 _MODEL_USAGE_COUNTERS = MappingProxyType({
     "inputTokens": normalization.INPUT,
@@ -125,7 +132,8 @@ class Process:
     `launched` holds every subagent call the stream named -- by a `task_started` frame, or by a frame printed on its
     branch -- with the type a `task_started` frame gave it, within the branch bound. `model_usage` is the last
     `modelUsage` the stream printed, which the context capacity of a request's model is read off, and `checkpoints`
-    the last totals the stream printed, within the checkpoint bound.
+    the last totals the stream printed, within the checkpoint bound. `boundaries` names, by `uuid`, each compaction
+    boundary a marker was kept for, so a replay of one marks nothing.
     """
 
     limits: CollectionLimits
@@ -140,11 +148,15 @@ class Process:
     observed_checkpoints: int = 0
     launched: dict[str, str | None] = field(default_factory=dict)
     markers: list[request_models.RequestMarker] = field(default_factory=list)
+    boundaries: set[str] = field(default_factory=set)
     gaps: Counter[str] = field(default_factory=Counter)
 
     def read_system(self, position: int, event: dict[str, Any]) -> None:
+        """Read a `system` frame by its subtype; one naming none, or one that is no string, could have named any."""
         subtype = event.get(_SUBTYPE)
-        if subtype == "init":
+        if not isinstance(subtype, str):
+            self.gaps[coverage.MALFORMED_ENVELOPES] += 1
+        elif subtype == "init":
             self._init(event)
         elif subtype == "task_started":
             self.launch(event.get("tool_use_id"), event.get("subagent_type"))
@@ -222,11 +234,26 @@ class Process:
         ))
 
     def _compaction(self, position: int, event: dict[str, Any]) -> None:
-        if len(self.markers) >= self.limits.markers:
+        boundary = _boundary(self.metadata, event)
+        if boundary in self.boundaries:
+            return
+        if boundary == REFUSED or len(self.markers) >= self.limits.markers:
             self.gaps[coverage.CORRELATION_LIMIT] += 1
             return
+        if boundary is not None:
+            self.boundaries.add(boundary)
         self.markers.append(request_models.RequestMarker(
             request_models.COMPACTION,
             position,
             parent_tool_use_id=self.metadata.text(event.get(request_models.PARENT_TOOL_USE_ID)),
         ))
+
+
+def _boundary(metadata: Metadata, event: dict[str, Any]) -> str | None:
+    """The `uuid` a boundary frame names: None where it names none to tell a replay by, and `REFUSED` where it names one
+    no string or too long to keep.
+    """
+    named = event.get(_FRAME_ID)
+    if named is None or named == "":
+        return None
+    return metadata.text(named) or REFUSED

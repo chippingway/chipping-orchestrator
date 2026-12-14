@@ -53,6 +53,7 @@ _OWNERS = (
     "request_codex_scope",
     "request_codex_settlement",
     "request_codex_turns",
+    "request_compactions",
     "request_coverage",
     "request_models",
     "request_normalization",
@@ -112,11 +113,13 @@ _RECORDS = ("AgentTrajectory", "SourceItem", "TrajectoryStep", "TurnUsage")
 # Every module that meters a finished run, paired with the owner it has to
 # have imported to do so: the agent result `UsageMetrics` types, the tracked
 # run that folds the counters, and the two analytics writers -- the token /
-# cost record on one side and the opt-in trajectory record on the other.
+# cost record, with the compaction count it reads off the request usage, on one
+# side and the opt-in trajectory record on the other.
 _CALLERS = (
     ("orchestrator.agents.models", _METRICS_OWNER),
     ("orchestrator.workflow.engine.usage", _METRICS_OWNER),
     ("orchestrator.observability.analytics.recording.usage", _METRICS_OWNER),
+    ("orchestrator.observability.analytics.recording.agent_exit", "request_compactions"),
     ("orchestrator.observability.analytics.recording.skills", "skills"),
     ("orchestrator.observability.analytics.trajectories.persistence", "trajectory"),
     ("orchestrator.observability.analytics.trajectories.serialize", _RECORD_OWNER),

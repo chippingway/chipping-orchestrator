@@ -528,6 +528,27 @@ every tracked agent run whose stdout the usage parser accepted, distinct from (a
   [`usage.md`](usage.md#usage-parser) lists them. Every other record leaves the field off, and the database keeps it
   verbatim in `extras`; an unpriced record without it — every one an earlier build wrote, v0.15.0's included — gives
   no reason, and nothing re-estimates it.
+- **Context compactions (opt-in)** — only while the
+  [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) collects the run's request usage:
+  `compaction_count`, how many compaction markers that collection kept — a Codex native session log's `compacted` line
+  among the invocation's own lines, or a Claude `system` `compact_boundary` frame, a subagent's included, each once —
+  and `compaction_coverage`, what the count is worth. `complete` covers the whole invocation, so `0` is a measured zero;
+  `partial` is a lower bound, where the scan reached the invocation's own lines but recorded a scan bound anywhere in
+  its read (`scan-limit`, `oversize-lines`, `correlation-limit`, `native-read-interrupted`) — a line too long to read
+  before the invocation's boundary, and a correlation bound that left every line readable, included — or a line or
+  envelope of its own went unread, while a refused metadata value alone leaves it `complete`; `unavailable` carries no
+  count, where nothing of the invocation was read — a stream printing no event, or a scan cut before the invocation's
+  own lines — the collector failed, or the stream marks no compaction, as an Antigravity stream never does. A resumed
+  Codex log's earlier lines, the `ContextCompaction` notice the log repeats each compaction under, a `compacted` line
+  naming the `window_id` an earlier one did, an earlier invocation's included, a boundary frame replayed under the
+  `uuid` an earlier one named, whatever session either names, a boundary that could be repeating one the collector
+  never kept, a reset, a model switch, and a token drop count nothing. The count is read off the run's one collection
+  before the trajectory's record budget drops a marker, and nothing else of that collection — no sample, marker,
+  checkpoint, or trajectory text — reaches this record; a count that cannot be read off it is left off, the record
+  otherwise written whole. With the sink off both keys are absent, as on every record an earlier build wrote, which
+  reads as no count rather than a zero; the database keeps both verbatim in `extras`, and the dashboard sums them over
+  the filtered selection
+  ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)).
 - **Skill triggers (opt-in)** — only when `TRACK_SKILL_TRIGGERS` is on (default off): `skills_triggered` (distinct
   skill names, first-seen order), `skills_triggered_count` (total trigger count, so three `develop` pulls read `3` while
   the list carries `develop` once), `skills_evidence` (name → the per-load evidence tier: `confirmed` for a claude

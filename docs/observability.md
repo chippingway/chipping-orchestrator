@@ -104,7 +104,9 @@ from the same stdout the usage parser reads -- an Antigravity or Claude run's re
 own fail-open guard, so a trajectory failure can never cost the baseline `agent_exit` record. A Codex run's request
 samples are read instead from the invocation's own lines of its native session log under `CODEX_HOME`, which the
 tracked spawn places by observing the launch -- for a resume, counting the lines the log already held -- only while
-this sink is on. Every free-text field is redacted and head/tail truncated and the whole
+this sink is on. That request usage is collected once per exit, before either record, and the baseline `agent_exit`
+record takes only the compaction count and its coverage from it, so with this sink off that record states no count.
+Every free-text field is redacted and head/tail truncated and the whole
 record is budget-bounded — but **redaction is not anonymization**: issue content, quoted source, diffs, and the
 agent's own text turns survive in cleartext (a run's hidden reasoning payloads never enter the record), so scope the
 file like the repositories it describes. That page carries the record shape, the join keys back to the numeric sinks,
@@ -146,7 +148,9 @@ sync or dashboard read: stop those processes, use the release's schema, reapply 
 and reapply to rebuild it. Stored events remain intact; historical usage is not repriced or backfilled.
 [v0.16.0](release-timeline.md#v0160) needs no schema update: its task snapshot, review finding, and usefulness score
 records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`. Those records hold
-bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from.
+bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from. The
+`compaction_count` and `compaction_coverage` fields of `agent_exit` ride in `extras` too, so they need no schema
+update either.
 
 ### Operator workflow
 
@@ -171,7 +175,7 @@ with no connection attempt, mirroring the sync's no-op contract, and every failu
 `AnalyticsReadError`. Every read interprets only what the current producers write, so a field no record reported
 stays unknown — a session that reported no offered skills joins no adoption denominator — while a NULL column, an
 unpriced cost, and a malformed `extras` blob keep their current readings, and an unpriced run recorded without reasons
-gives none. That page carries all twenty-two reads, the owner each is defined on, the typed request and filter
+gives none. That page carries all twenty-three reads, the owner each is defined on, the typed request and filter
 contract they share, and the thread-local connection cache a caller reuses a socket through.
 
 ### Dashboard (`orchestrator/apps/analytics_dashboard.py`)
@@ -183,7 +187,7 @@ Streamlit app over that read model, available as a source-checkout developer too
 dependency group. pipx installs the polling runtime without these optional dependencies. Setup and launch commands
 are in the [developer guide](development.md#analytics-sync-and-dashboard).
 
-The page is composed entirely from owners under `observability/dashboard/`, stages its 16 widget reads into two cached
+The page is composed entirely from owners under `observability/dashboard/`, stages its 18 widget reads into two cached
 waves around the chrome it draws between them, and never raises at the operator — every missing-data or
 misconfiguration case surfaces as a labeled banner. The dashboard process is independent of the polling tick: it opens
 no GitHub session, writes no Postgres row, and can be deployed off-host by repointing `ANALYTICS_DB_URL`. Every amount
@@ -196,7 +200,9 @@ with an estimate's rate dates, and its runs by coverage beside the cost-source c
 CLI-reported amount, an API token estimate (an AGY-only one a Gemini API token estimate), and a mix of them are, none a
 verified charge, and what every status means; counts the selection's unpriced runs by model and the reason each
 recorded, `Reason unavailable` for a run recorded without one; and carries the unpriced-run warning in its label. The
-recent-runs listing names an unpriced run's own reasons beside its cost. Moves against the
+recent-runs listing names an unpriced run's own reasons beside its cost, and a collapsed **Context compactions**
+section above it totals the compactions the whole filtered selection's runs observed, `at least` where a run was
+measured in part, beside how many runs were measured, could not be, or state no count. Moves against the
 window before keep a subtotal, an unknown completeness, or a change of sources, and each token is counted once. The
 costliest-issues table is drawn in the order SQL ranked it, ahead of its cap, on every amount the issue's runs state —
 a subtotal at its known part, an issue stating none last and worded `Unpriced` rather than free — and the recent-runs

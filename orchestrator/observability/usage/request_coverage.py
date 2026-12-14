@@ -179,13 +179,22 @@ def observation_gaps(observation: RequestObservation, *, subagent: bool) -> Iter
 
 @dataclass(frozen=True)
 class CollectionCoverage:
-    """The gaps one collection recorded, what its source never reports, and how much of the stream it read."""
+    """The gaps one collection recorded, what its source never reports, and how much of the stream it read.
+
+    `reached_invocation` is whether the scan read any line the invocation itself wrote: every line of a stream is its
+    process's own, while a native log read can stop short before a resumed invocation's own lines begin.
+    `own_malformed_lines` is how many of the `malformed-lines` the reasons count the invocation itself wrote, where a
+    native log holds earlier invocations' lines beside its own, and None for a stream, every line of which is its own.
+    Neither is a field of the record: both are read before the collection is serialized.
+    """
 
     reasons: Mapping[str, int]
     limitations: tuple[str, ...] = ()
     scanned_lines: int = 0
     skipped_lines: int = 0
     observed_checkpoints: int = 0
+    reached_invocation: bool = True
+    own_malformed_lines: int | None = None
 
     @property
     def scan_scope(self) -> str:

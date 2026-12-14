@@ -166,7 +166,7 @@ class ReadWaveDispatchTest(_LoadSupport):
         )
 
     def test_an_empty_window_skips_wave_two(self) -> None:
-        # A window with no rows has nothing for the ten panels to draw, so the
+        # A window with no rows has nothing for the eleven panels to draw, so the
         # render reporting nothing back ends the load where it stands rather
         # than paying for reads whose results are never looked at.
         self.assertIsNone(self._run(self._plan(), drawn=_NOTHING_DRAWN))
@@ -177,7 +177,7 @@ class ReadWaveDispatchTest(_LoadSupport):
 
     def test_a_failed_read_stops_the_page(self) -> None:
         # A page whose window, tiles, and every panel each raised their own
-        # trace would say the same thing seventeen times, so the first failing
+        # trace would say the same thing eighteen times, so the first failing
         # reader becomes one banner naming what to check, and then the stop.
         with self.assertRaises(_PageStopped):
             self._run(self._plan(first_error=_READ_FAILED))

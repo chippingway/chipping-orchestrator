@@ -5,13 +5,23 @@
 The order here is the contract. Usage is parsed first because a stream it
 cannot read cancels the baseline record and every total entirely -- the
 opt-in trajectory then records only the request usage its collector read
-past the refusal -- the Codex catalog next because the skill fields fall
-back to it, and the write last -- the allowlisted baseline event, then the
-opt-in trajectory beside it under its own guard. The names
+past the refusal -- the request usage next, collected once and only where
+the opt-in trajectory sink is on, because the baseline record carries the
+compaction count read off it whole and the trajectory the same collection,
+the Codex catalog next because the skill fields fall back to it, and the
+write last -- the allowlisted baseline event, then the opt-in trajectory
+beside it under its own guard. The names
 this composes are reached on the owners that define them; what this owner adds
 is the sequence and the value the caller gets back, which is the list the
 `skill_triggered` audit events are driven by rather than a second pass over
 stdout.
+
+The baseline record takes only the count and its coverage from that
+collection (`usage.request_compactions`), never a sample, marker, or
+checkpoint: with the trajectory sink off it carries neither field, so a run
+whose requests were not collected states no count rather than a zero, and a
+count that cannot be read off the collection is left off the same way while
+the record is written whole.
 
 Both records name the process they are about by the identity the tracked
 spawn stamped on its result, under `invocation`, in the one encoding an
@@ -49,15 +59,40 @@ from orchestrator.observability.analytics.trajectories import (
 from orchestrator.observability.usage import (
     cost_evidence as usage_cost,
     metrics as usage_metrics,
+    request_compactions,
+    request_coverage as usage_request_coverage,
     token_evidence as usage_tokens,
     unpriced as usage_unpriced,
 )
+
+
+def observed_compactions(
+    context: AgentExitContext,
+    request_usage: usage_request_coverage.RequestUsage | None,
+) -> dict[str, Any]:
+    """The compaction count and coverage fields the baseline record carries, read off the run's one collection.
+
+    Empty where no collection was made, so the record states no count; a count that cannot be read off the collection
+    or turned into its fields logs and is empty the same way, never costing the record.
+    """
+    if request_usage is None:
+        return {}
+    try:
+        return request_compactions.CompactionCount.of(request_usage).to_dict()
+    except Exception:  # noqa: BLE001 - the count is left off, never the baseline record
+        events.log.exception(
+            "issue=#%d analytics: compaction count(%s) failed; agent_exit record carries none",
+            context.issue,
+            context.backend,
+        )
+        return {}
 
 
 def build_agent_exit_record(
     context: AgentExitContext,
     metrics: usage_metrics.UsageMetrics,
     skill_fields: AgentExitSkillFields,
+    compaction_fields: dict[str, Any] | None = None,
 ) -> dict:
     """Build the allowlisted baseline event without raw run content.
 
@@ -65,7 +100,8 @@ def build_agent_exit_record(
     holding none leave both keys off, so the record reads back as one stating no basis. The reasons an unpriced
     cost has no amount ride the same way, and only on a run they explain. `invocation` is the process the result
     came from, encoded as every record about that process carries it, and left off a result no tracked spawn
-    stamped one on.
+    stamped one on. `compaction_fields` are the `compaction_count` and `compaction_coverage` the run's request usage
+    collection established (`observed_compactions`); None or empty leaves both keys off.
     """
     usage_fields = metrics.to_dict()
     return events.build_record(
@@ -103,6 +139,7 @@ def build_agent_exit_record(
         skills_evidence=skill_fields.skills_evidence,
         skills_incidental=skill_fields.skills_incidental,
         skills_incidental_count=skill_fields.skills_incidental_count,
+        **(compaction_fields or {}),
     )
 
 
@@ -111,21 +148,27 @@ def persist_agent_exit(
     metrics: usage_metrics.UsageMetrics,
     skill_fields: AgentExitSkillFields,
     codex_catalog: CodexCatalog,
+    request_usage: usage_request_coverage.RequestUsage | None,
 ) -> None:
-    """Write the baseline event, then the independently guarded trajectory.
+    """Write the baseline event, then the trajectory under a guard of its own.
 
     The baseline append is dispatched on the `events` owner, which is what
     makes `patch.object(events, "append_record", ...)` intercept it. The
     trajectory owner is named directly rather than reached back through the
-    sink, so one run's two records stay independent all the way down.
+    sink, so its write rides its own guard and a trajectory failure never
+    costs the baseline record. The two are built from the same inputs -- the
+    bound context, the parsed metrics, and the run's one opt-in request usage
+    collection, which the baseline reads only its compaction count off before
+    the trajectory draws the collection under its budget.
     """
     events.append_record(
-        build_agent_exit_record(context, metrics, skill_fields),
+        build_agent_exit_record(context, metrics, skill_fields, observed_compactions(context, request_usage)),
     )
     trajectory_persistence.maybe_record_trajectory(
         context,
         metrics,
         codex_catalog,
+        request_usage,
     )
 
 
@@ -133,12 +176,13 @@ def record_agent_exit(*args: Any, **kwargs: Any) -> list[str] | None:
     """Parse, persist, and return triggered skills for one completed run."""
     context = bind_agent_exit(args, kwargs)
     metrics = parse_agent_exit_usage(context)
+    request_usage = trajectory_persistence.collected_request_usage(context)
     if metrics is None:
-        trajectory_persistence.maybe_record_trajectory(context, None, CodexCatalog())
+        trajectory_persistence.maybe_record_trajectory(context, None, CodexCatalog(), request_usage)
         return None
     codex_catalog = discover_codex_catalog(context)
     skill_fields = parse_agent_exit_skills(context, codex_catalog)
-    persist_agent_exit(context, metrics, skill_fields, codex_catalog)
+    persist_agent_exit(context, metrics, skill_fields, codex_catalog, request_usage)
     return skill_fields.skills_triggered
 
 
