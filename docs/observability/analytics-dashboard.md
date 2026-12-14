@@ -855,8 +855,9 @@ section below.
     whole with their compactions, the runs measured in part with theirs as a lower bound, the runs with no marker to
     count (an Antigravity run, or one whose log could not be read), and the runs recorded without a count (with the
     trajectory sink off, or by an earlier version), each line drawn only where it holds a run, then a note saying
-    what a compaction is and that a run without a count is unknown, never zero. A selection holding no `agent_exit`
-    run draws nothing.
+    what a compaction is, why a run measured in part — one that hit a collection limit or had log lines it could not
+    read — counts only a lower bound, and that a run without a count is unknown, never zero. A selection holding no
+    `agent_exit` run draws nothing.
 11. Recent agent-runs table as a collapsible expander; the `ts` column is shifted to the wall-clock of the selected UTC
     offset via `shift_ts`, each run's cost reads as its figure and the status its own evidence earns, an unpriced run
     says beside it why (`gpt-6-astra: Indeterminate request tier, Missing cache-write count`, or `Reason unavailable`
