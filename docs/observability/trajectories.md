@@ -330,7 +330,7 @@ on the receiver. `rrsync` rejects absolute destination paths; keep the destinati
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC=/path/to/chipping-orchestrator/logs/trajectories.jsonl
+SRC=/home/<local-user>/.local/state/chipping-orchestrator/logs/trajectories.jsonl
 DEST=forsync@<host>:trajectories.jsonl
 LOCK=/tmp/chipping-orchestrator-trajectory.lock
 KEY=/home/<local-user>/.ssh/forsync_ed25519
@@ -353,14 +353,16 @@ else
 fi
 ```
 
-Install it as executable before adding the cron entry:
+`SRC` is the poller's `TRAJECTORY_LOG_PATH`. Keep the wrapper and its output outside every checkout and project
+mount, as [external storage](../configuration/external-storage.md) lays out, and install it as executable before
+adding the cron entry:
 
 ```sh
-chmod +x /path/to/chipping-orchestrator/bin/sync-trajectories.sh
+chmod +x /home/<local-user>/.local/bin/sync-trajectories.sh
 ```
 
 ```cron
-10 * * * * /path/to/chipping-orchestrator/bin/sync-trajectories.sh >> /path/to/chipping-orchestrator/logs/trajectory-sync.cron.log 2>&1
+10 * * * * /home/<local-user>/.local/bin/sync-trajectories.sh >> /home/<local-user>/.local/state/chipping-orchestrator/logs/trajectory-sync.cron.log 2>&1
 ```
 
 - `rsync` is a file mirror, not an append-only archive. When local retention later rewrites or shrinks the JSONL, a

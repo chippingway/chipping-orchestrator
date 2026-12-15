@@ -549,6 +549,19 @@ Operator drill checklist (run at least once after setup, then on a recurring cad
 5. Confirm each configured repository's `~/.config/<owner>/<repo>/token` (or whatever `ORCHESTRATOR_TOKEN_FILE` points
    at) is backed up out-of-band; the personal access token is not stored in the repo and not recoverable from a code
    restore alone.
+6. Where the analytics database holds history worth keeping, take its logical backup with
+   `analytics-db/storage-migration.sh backup` while the sync is suspended, and rehearse a restore of it into a
+   throwaway container and an empty directory with `restore` and `compare`, as steps 3 to 5 of the
+   [migration procedure](configuration/external-storage.md#migrating-an-existing-deployment) run them. A replay
+   rebuilds only the records the analytics JSONL file or an archived copy still holds: retention prunes the file and
+   a disabled sink writes none, so the backup is what keeps older history.
+
+The analytics database, its backups, and the logs are runtime state outside every checkout and project mount
+([external storage](configuration/external-storage.md)): a tree an agent can reach exposes the database password, the
+analytics records, and the cleartext issue and repository text the logs carry. Only the operator moves them, and
+mounting a tree that contains this checkout or its runtime data into an agent's environment waits for the operator's
+confirmation that they are external, as the
+[storage gate](configuration/external-storage.md#who-runs-it-and-what-it-gates) describes.
 
 Worktrees under `WORKTREES_DIR` are cache, not state — losing them only forces the next tick to re-create the worktree
 from `origin/<base>`. Its `.issue-writer-claims/` namespace is not: the claim files are disposable once every poller

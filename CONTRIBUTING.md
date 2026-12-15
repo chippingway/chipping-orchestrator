@@ -43,7 +43,8 @@ Live orchestrator runs perform real GitHub operations. Use a dedicated test repo
 [configuration](docs/configuration.md) and [security](docs/security.md) guides.
 The [developer guide](docs/development.md) covers checkout configuration, direct launches, the restart wrapper,
 and optional analytics tools. User installations follow the [pipx quick start](README.md#quick-start).
-Do not access or change `analytics-db/data/`; it holds operator-owned runtime data.
+Do not access or change `analytics-db/data/` or the analytics database's external data directory; they hold
+operator-owned runtime data.
 
 ## Make a focused change
 

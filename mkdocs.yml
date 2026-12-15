@@ -36,6 +36,7 @@ nav:
       - Quick start: https://github.com/chippingway/chipping-orchestrator/blob/main/README.md#quick-start
       - Settings: configuration.md
       - Operations: configuration/operations.md
+      - External storage: configuration/external-storage.md
       - Snapshot capability check: configuration/snapshot-capability-check.md
       - Security: security.md
   - How it works:

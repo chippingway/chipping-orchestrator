@@ -138,6 +138,8 @@ Without this override, `LOG_DIR` defaults to `<REPO_ROOT>/logs`, inside the inst
 Recreating or uninstalling that environment can delete those logs. For an existing installation using the default,
 stop the poller, copy its logs to the external directory, and set an absolute `LOG_DIR` before replacing the
 environment. Preserve explicit `ANALYTICS_LOG_PATH` and `TRAJECTORY_LOG_PATH` overrides outside the environment too.
+[External storage](external-storage.md) moves logs and the analytics database out of a checkout with checksums and a
+rollback.
 
 Edit `~/.config/chipping-orchestrator/.env` to change any of these, following
 [basic setup](../configuration.md#basic-setup). To manage another repository, add its entry with `add-repo`, which
@@ -840,7 +842,7 @@ toward starting the selected build:
 - Back up the settings, as step 3 of [Upgrade a package](#upgrade-a-package) does for a package or by copying a source
   checkout's `.env`, and keep custom units, drop-ins, and the logs.
 - Leave operator-owned analytics storage alone: the analytics and trajectory JSONL files, and the analytics database
-  with its `analytics-db/data/` volume. Nothing in them is converted, and the dashboard and the trajectory viewer read
+  with its data directory. Nothing in them is converted, and the dashboard and the trajectory viewer read
   an earlier record only as the current producers would have written it: a field it never carried stays unknown, so a
   skill load recorded with no offered set joins no adoption denominator, an unclassified catalog name pads no cell,
   a run that recorded no review round reports under `unknown`, and a run recorded with no usage evidence, or synced

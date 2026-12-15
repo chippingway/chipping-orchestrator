@@ -37,7 +37,9 @@ A verified source checkout reads only its own root `.env`; the installed command
 `~/.config/chipping-orchestrator/.env`. Process environment overrides win in both cases. With `REPOS` unset or blank,
 only a verified source checkout can use the
 [developer fallback settings](configuration.md#developer-fallback-and-target-checks) to manage the orchestrator's
-own repository or a fork. The default source-checkout log directory is `<checkout>/logs`.
+own repository or a fork. The default source-checkout log directory is `<checkout>/logs`; a checkout that keeps a
+poller running sets an absolute `LOG_DIR` outside it, as [external storage](configuration/external-storage.md) lays
+out.
 
 Whether the package runs from a source checkout is read at the root of the package that is running: an ordinary
 clone, a linked worktree, or an editable install of either is one, and an installed package stays installed even when
@@ -121,9 +123,10 @@ polling. Stop such a wrapper and start it again once the pull has landed.
 For a systemd-supervised development checkout, write a unit like the one `init` installs for a
 [user service](configuration.md#running-under-systemd-user-service), since `init` refuses a source checkout: set
 `WorkingDirectory=/path/to/chipping-orchestrator`, `ExecStart=/path/to/chipping-orchestrator/run.sh`, and include
-the directory containing Poetry on the unit's `PATH`. `SIGTERM` from `systemctl stop` propagates through the wrapper,
-which exits without relaunching; source updates are handled by the wrapper. Manage that unit with `systemctl --user`:
-the service commands act on the unit `init` installs, and `start` and `restart` check an installed package's setup.
+the directory containing Poetry on the unit's `PATH`, with `Environment=LOG_DIR=` naming an absolute directory outside
+the checkout. `SIGTERM` from `systemctl stop` propagates through the wrapper, which exits without relaunching; source
+updates are handled by the wrapper. Manage that unit with `systemctl --user`: the service commands act on the unit
+`init` installs, and `start` and `restart` check an installed package's setup.
 
 ### Launcher dependency refresh
 
@@ -173,7 +176,8 @@ the [sync operator workflow](observability/analytics-database.md#operator-workfl
 [trajectory operator workflow](observability/trajectories.md#trajectory-operator-workflow) carry commands and
 scheduling. The two Streamlit pages need the optional `dashboard` dependencies, which pipx does not install.
 Use a separate checkout environment for the pages; follow the [observability reference](observability.md) for
-their data contracts. Do not access or change `analytics-db/data/`; it is operator-owned runtime data.
+their data contracts. Do not access or change `analytics-db/data/` or the database's external data directory
+(`POSTGRES_DATA_DIR`); they are operator-owned runtime data.
 
 Keep this checkout dedicated to tools: do not run a poller here, including `run --once` or `run.sh`. The `.env`
 settings below point at the packaged poller's log files; a poller in this checkout would write to them too, and
@@ -191,8 +195,19 @@ ANALYTICS_LOG_PATH=/home/<user>/.local/state/chipping-orchestrator/logs/analytic
 ANALYTICS_DB_URL=postgresql://orchestrator:orchestrator@127.0.0.1:5432/orchestrator_analytics
 ```
 
-For local-only Postgres, storing the database password in the checkout's `.env` as part of `ANALYTICS_DB_URL` is
-acceptable: that credential is scoped to the analytics database and never grants write access to GitHub.
+For local-only Postgres on a checkout no deployment mounts, storing the database password in the checkout's `.env` as
+part of `ANALYTICS_DB_URL` is acceptable: that credential is scoped to the analytics database and never grants write
+access to GitHub. A checkout inside a tree an agent environment mounts keeps the password out of that tree: leave
+`ANALYTICS_DB_URL` out of its `.env`, keep the URL in a file outside the tree with mode 0600, and launch with it in the
+environment, which wins over `.env`:
+
+```sh
+ANALYTICS_DB_URL=$(cat "$HOME/.config/chipping-orchestrator/analytics-db.url") \
+  env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run streamlit run orchestrator/apps/analytics_dashboard.py
+```
+
+Delete any copy already in that tree -- an `ANALYTICS_DB_URL` in the checkout's `.env`, or an `analytics-db/.env`
+setting `POSTGRES_PASSWORD` -- before it is mounted, as [external storage](configuration/external-storage.md) lays out.
 
 Replay the file into Postgres using the installed package's
 [sync command](observability/analytics-database.md#operator-workflow), or use this checkout's module command when

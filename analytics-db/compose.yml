@@ -15,13 +15,18 @@
 #   * Credentials default to `orchestrator` / `orchestrator`; override
 #     via the sibling `.env` (see `.env.example`) before exposing the
 #     port off-host or storing real data.
-#   * The data volume is a host bind (`./data`) so an operator can take
-#     a backup with `tar` / `rsync` and so `docker compose down`
-#     followed by `up` does not lose history. `data/` is .gitignored.
+#   * The data directory is a host bind to `POSTGRES_DATA_DIR`, a required
+#     absolute path kept outside this checkout, so mounting the checkout never
+#     exposes the database and an operator can take a logical backup
+#     without touching it. `docker compose down` followed by `up` keeps it.
 #   * The init directory is mounted read-only so the container cannot
 #     mutate the DDL on disk.
 #   * Bind sources must exist so a stale container cannot recreate its
-#     old bind directories and initialize an empty database there.
+#     old bind directories, and the start guard below refuses a relative
+#     data path, a data directory holding no cluster, and a new database
+#     inside this checkout, so a wrong path never initializes an empty
+#     database.
+# Moving an existing database here: `docs/configuration/external-storage.md`.
 
 services:
   analytics-db:
@@ -32,11 +37,86 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-orchestrator_analytics}
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orchestrator}
+      POSTGRES_DATA_DIR: ${POSTGRES_DATA_DIR:?set POSTGRES_DATA_DIR in analytics-db/.env to the absolute data directory}
+      POSTGRES_INITIALIZE_NEW_DATABASE: ${POSTGRES_INITIALIZE_NEW_DATABASE:-}
+    # Runs before the image's own entrypoint. Compose resolves a relative
+    # POSTGRES_DATA_DIR under this directory, inside the checkout, so the
+    # guard reads the value as written and refuses it unless it is absolute.
+    # The image initializes a new, empty database in a directory that holds
+    # no cluster, so the guard refuses that too unless
+    # POSTGRES_INITIALIZE_NEW_DATABASE=yes asks for one, and even then unless
+    # the directory is empty and outside the checkout. The kernel's mount
+    # table names where each bind landed, symlinks resolved, so a data
+    # directory on the schema directory's filesystem and under that
+    # directory's grandparent, the checkout, is refused; an existing cluster
+    # there still starts, as a rollback to the old directory needs. A
+    # filesystem mounted inside the checkout is not detected. The image runs
+    # the schema scripts on initialization alone, so a new database is also
+    # refused while the schema directory lacks a non-empty 01-schema.sql file
+    # the image's postgres user, which runs them, can read: created without
+    # it, the database would never get its schema. The image
+    # also takes ownership of everything under the directory its postgres
+    # user does not own before PostgreSQL reads any of it, so a directory
+    # claiming a cluster is refused when it lacks the cluster's control file
+    # or holds files of another owner.
+    # Status 78 is EX_CONFIG: nothing under the data directory has been
+    # touched.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        case "$${POSTGRES_DATA_DIR}" in
+          /*) ;;
+          *)
+            echo "analytics-db: POSTGRES_DATA_DIR must be an absolute host path, not '$${POSTGRES_DATA_DIR}'" >&2
+            exit 78
+            ;;
+        esac
+        if [ -s "$${PGDATA}/PG_VERSION" ]; then
+          if [ ! -s "$${PGDATA}/global/pg_control" ]; then
+            echo "analytics-db: $${POSTGRES_DATA_DIR} holds an incomplete database cluster" >&2
+            exit 78
+          fi
+          if ! foreign=$$(find "$${PGDATA}" ! -user postgres -print -quit) || [ -n "$${foreign}" ]; then
+            echo "analytics-db: $${POSTGRES_DATA_DIR} holds files the image's postgres user does not own" >&2
+            exit 78
+          fi
+        else
+          if [ "$${POSTGRES_INITIALIZE_NEW_DATABASE}" != yes ]; then
+            echo "analytics-db: $${POSTGRES_DATA_DIR} holds no database cluster; refusing to create an empty one" >&2
+            echo "analytics-db: set POSTGRES_INITIALIZE_NEW_DATABASE=yes only to create a new database" >&2
+            exit 78
+          fi
+          if ! entries=$$(find "$${PGDATA}" -mindepth 1 -maxdepth 1 -print -quit) || [ -n "$${entries}" ]; then
+            echo "analytics-db: $${POSTGRES_DATA_DIR} is not empty; a new database needs an empty directory" >&2
+            exit 78
+          fi
+          while read -r _ _ device root target _; do
+            case "$${target}" in
+              /docker-entrypoint-initdb.d) checkout="$${device} $${root%/*/*}/" ;;
+              "$${PGDATA}") data="$${device} $${root}/" ;;
+            esac
+          done < /proc/self/mountinfo
+          case "$${data}" in
+            "$${checkout}"*)
+              echo "analytics-db: $${POSTGRES_DATA_DIR} lies inside the checkout; a new database belongs outside it" >&2
+              exit 78
+              ;;
+          esac
+          schema=/docker-entrypoint-initdb.d/01-schema.sql
+          if [ ! -f "$${schema}" ] || [ ! -s "$${schema}" ] || ! gosu postgres test -r "$${schema}"; then
+            echo "analytics-db: no readable, non-empty init/01-schema.sql; a new database would lack its schema" >&2
+            exit 78
+          fi
+        fi
+        exec docker-entrypoint.sh "$$@"
+      - analytics-db
+    command: [postgres]
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - type: bind
-        source: ./data
+        source: ${POSTGRES_DATA_DIR:?set POSTGRES_DATA_DIR in analytics-db/.env to the absolute data directory}
         target: /var/lib/postgresql/data
         bind:
           create_host_path: false
@@ -46,10 +126,19 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # Probes over TCP inside the container: the image's temporary
+    # initialization server listens on its socket alone, so `up --wait`
+    # waits out a first initialization instead of reporting it healthy. The
+    # probe also resolves `public.analytics_events` in the configured
+    # database, so a server lacking that database or table never reports
+    # healthy. It checks that name and nothing more: the migration's
+    # compare and check-service are what tie a service to its data.
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U "$${POSTGRES_USER:-orchestrator}" -d "$${POSTGRES_DB:-orchestrator_analytics}"
+        - >-
+          psql -h 127.0.0.1 -U "$${POSTGRES_USER:-orchestrator}" -d "$${POSTGRES_DB:-orchestrator_analytics}"
+          -XAtqc "SELECT 'public.analytics_events'::regclass"
       interval: 10s
       timeout: 5s
       retries: 5

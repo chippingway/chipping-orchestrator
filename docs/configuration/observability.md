@@ -8,6 +8,8 @@ Every other setting is in [`../configuration.md`](../configuration.md); what the
 parser read them back is in [`../observability/analytics-database.md`](../observability/analytics-database.md),
 [`../observability/analytics-dashboard.md`](../observability/analytics-dashboard.md), and
 [`../observability/usage.md`](../observability/usage.md), which [`../observability.md`](../observability.md) maps.
+Every path below, and the analytics database's data directory, belongs outside every checkout and project mount;
+[`external-storage.md`](external-storage.md) lays them out and moves an existing deployment's logs and database there.
 
 ## Settings
 
@@ -134,9 +136,12 @@ source checkout and the optional `dashboard` dependencies; setup and launch comm
 
 For a pipx installation, the JSONL sink defaults to `LOG_DIR/analytics.jsonl`, typically
 `~/.local/state/chipping-orchestrator/logs/analytics.jsonl` after package setup. Configure `ANALYTICS_DB_URL` in
-`~/.config/chipping-orchestrator/.env` for the installed sync. Set the same database URL in the dashboard checkout's
-`.env`, and an absolute `ANALYTICS_LOG_PATH` there if testing the sync from source. The operator provisions the
-database following [service layout](../observability/analytics-database.md#service-layout).
+`~/.config/chipping-orchestrator/.env` for the installed sync. Give the dashboard checkout the same database URL, and an
+absolute `ANALYTICS_LOG_PATH` if testing the sync from source: in its `.env` when no deployment mounts that checkout,
+otherwise in the launch environment from a file outside the mounted tree, as the
+[developer guide](../development.md#analytics-sync-and-dashboard) shows. The operator provisions the database
+following [service layout](../observability/analytics-database.md#service-layout), with its data directory and Compose
+settings outside the checkout ([external storage](external-storage.md)).
 Replay is idempotent, and relaunching the dashboard never affects workflow progress.
 
 See [analytics database](../observability/analytics-database.md) for the schema and sync internals, and

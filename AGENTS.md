@@ -99,6 +99,9 @@ Tests are the primary correctness gate. Add or update tests for any behavioral c
   Postgres volume — runtime state, not source. **Never traverse, read, modify, permission-repair, delete, or re-run
   any command against it with elevated privileges.** If a tool reports it as unreadable, that is expected: target
   `tests` explicitly (the default `pytest` config already ignores the directory) rather than escalating access.
+  The same holds for the external data directory `POSTGRES_DATA_DIR` names and for the database's backups and
+  migration evidence. Moving the database or the logs is the operator's alone
+  ([external storage](docs/configuration/external-storage.md)); tests rehearse it on disposable containers and paths.
 - **Change persisted and external formats only deliberately:**
   [C-03](docs/contracts.md#c-03-persisted-and-externally-consumed-formats) lists the current formats, forbids treating
   unsupported input as current, and explains why this release's cleanup needs no migration or compatibility reader.

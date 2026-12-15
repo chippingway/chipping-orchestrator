@@ -1088,18 +1088,23 @@ The dashboard never raises an unhandled exception at the user — every missing-
 as a labeled banner.
 
 - `` `ANALYTICS_DB_URL` is not configured. … `` (top-level `st.warning`, app stops) — *env* — `ANALYTICS_DB_URL`
-  is unset, empty, or set to `off` / `disabled` / `none`. Set it in the developer checkout's `.env` and **relaunch**
-  the dashboard using the [developer instructions](../development.md#analytics-sync-and-dashboard)
+  is unset, empty, or set to `off` / `disabled` / `none`. Set it in the developer checkout's `.env`, or in the launch
+  environment for a checkout a deployment mounts, and **relaunch** the dashboard using the
+  [developer instructions](../development.md#analytics-sync-and-dashboard)
   (the URL is parsed once, when the analytics settings holder is first imported, so a browser reload alone will not
   pick up the new value).
 - `Could not load analytics filter options: …` (top-level `st.error`, app stops) — *DB connectivity* — The
-  dashboard could not reach Postgres at startup. Confirm `docker compose ps` shows `analytics-db` healthy, that the host
-  / port / credentials in `ANALYTICS_DB_URL` match `analytics-db/.env`, and that the user can connect with `psql`.
+  dashboard could not reach Postgres at startup. Confirm `docker compose --env-file "$COMPOSE_ENV" ps`, run in
+  `analytics-db/` with `COMPOSE_ENV` set as [Service layout](analytics-database.md#service-layout) shows, lists
+  `analytics-db` healthy, that the host
+  / port / credentials in `ANALYTICS_DB_URL` match the Compose settings — `analytics-db/.env`, or the file
+  `--env-file` names ([external storage](../configuration/external-storage.md#database)) — and that the user can
+  connect with `psql`.
 - `Analytics query failed: …` (top-level `st.error`, app stops) — *DB schema / I/O* — A read query raised
-  mid-render. Most commonly the `analytics_events` table is missing — either the volume is fresh and the init script
-  has not been applied (`docker compose down && docker compose up -d`) or a manual schema reapply is needed (see
-  [Service layout](analytics-database.md#service-layout)). After a package upgrade it is usually a rollup built under
-  an earlier schema, whose columns the overview reads in its first wave: rebuild it as
+  mid-render. Most commonly the `analytics_events` table is missing from the database the URL names; for the
+  service's configured database its health probe fails too. Reapply the schema as
+  [Service layout](analytics-database.md#service-layout) shows. After a package upgrade it is usually a rollup built
+  under an earlier schema, whose columns the overview reads in its first wave: rebuild it as
   [Upgrading an existing database](analytics-database.md#upgrading-an-existing-database) describes.
 - `No analytics events have been recorded yet. …` (top-level `st.info`, app stops) — *data* — The
   `analytics_events` table holds zero rows. Confirm the JSONL sink is on (`ANALYTICS_LOG_PATH`), that recent workflow

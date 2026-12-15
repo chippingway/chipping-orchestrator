@@ -21,13 +21,16 @@ or names files/paths outside the repo. Per-issue state lives in the issue's pinn
 one host-local quota retirement record an Antigravity developer launch arms
 ([operations](configuration/operations.md#running-more-than-one-poller)).
 
-Two companion pages carry what is read on its own rather than scanned for a value:
+The companion pages carry what is read on its own rather than scanned for a value:
 
 - [`configuration/observability.md`](configuration/observability.md) — the sink paths and retention windows, the
   analytics database URL, skill-trigger tracking, the dashboard read mode, and the dashboard quickstart.
 - [`configuration/operations.md`](configuration/operations.md) — package installation, upgrades and rollback,
   deploying without migration, continuous integration, documentation publishing, run modes, the systemd user service,
   and applying `.env` changes.
+- [`configuration/external-storage.md`](configuration/external-storage.md) — where the analytics database, logs, and
+  backups live outside a checkout, the migration that moves an existing deployment there with evidence, its rollback,
+  and the operator confirmation that gates mounting the checkout.
 - [`configuration/snapshot-capability-check.md`](configuration/snapshot-capability-check.md) — the
   disposable-repository check that proves a production token and its rulesets can create, fetch, verify, and delete
   the late split's snapshot refs, and what each failure means.
@@ -1157,7 +1160,8 @@ error.
   (`orchestrator.log`, rotated ~10 MiB × 5). Also the default parent for `ANALYTICS_LOG_PATH`
   (`LOG_DIR/analytics.jsonl`). In a source checkout this is `<checkout>/logs`; in an installed package it is inside
   the Python environment's `site-packages`, where recreating or uninstalling the environment can delete logs.
-  `configure` ([basic setup](#basic-setup)) sets an absolute `LOG_DIR` outside that environment.
+  `configure` ([basic setup](#basic-setup)) sets an absolute `LOG_DIR` outside that environment. Keep it outside every
+  checkout and project mount too; [external storage](configuration/external-storage.md) moves existing logs there.
 - `AGENT_GIT_NAME` — default `chipping-orchestrator`. `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` injected into agent
   spawns, and the name on the commits the orchestrator creates itself: the approval squash is authored and committed
   under it, and the documenting pass's `PR_REF_IN_SUBJECT` replacement of the `docs:` commit is committed under it
