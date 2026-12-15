@@ -193,6 +193,16 @@ _PROVISIONAL_START = (models.PROVISIONAL, 0)
 _BY_REQUEST = ("api-request", _REQUEST_ID)
 _SUPPLIED = (_TIMESTAMP, branches.CONTEXT_WINDOW)
 _COMPACTION_MARKER = MappingProxyType({"kind": "compaction", "position": 5})
+# A resumed run whose stream names no session: a message naming none, then one naming another session.
+_LONG_RESUMED = "r" * (request_scan.MAX_METADATA_CHARS + 1)
+_OTHER_SESSION = "other-session"
+_OTHER_SESSION_MESSAGE = "msg_other"
+_BESIDE_ANOTHER_SESSION = "\n".join((
+    *stream.message(_MESSAGE, _OUTPUT, blocks=1),
+    stream.assistant(_OTHER_SESSION_MESSAGE, _BLOCK, session_id=_OTHER_SESSION),
+    stream.delta(_OTHER_SESSION_MESSAGE, _OUTPUT),
+))
+_SESSIONS_APART = MappingProxyType({"state": "unknown", "reason": "branch-unestablished"})
 # Models a frame named that this collection refused -- no string, or too long to keep -- each with the model its request
 # is then attributed and the gap it leaves: unknown rather than the process's, unless the run parsers read a kept one
 # beside it or a later frame of the request names one.
@@ -217,6 +227,30 @@ _REFUSED_MODELS = (
     ("too long beside a kept frame model", (_LONG_BESIDE_FRAME,), _UNESTABLISHED, _OVERSIZE),
     ("before a kept one", (_SHAPELESS_START, stream.assistant(_MESSAGE, _BLOCK)), _STREAM_NAMED, _MALFORMED),
 )
+# A process whose `init` named a model too long to keep, then a message naming none and one naming the configured model,
+# or one naming the `unknown` placeholder, then two naming it too: each message keeps the model it is attributed, but
+# a model the process ran on that is unknown establishes none, so no message is compared with another on it.
+_PLACEHOLDER_NAMED = (protocol.UNKNOWN, models.STREAM_MODEL)
+_UNKNOWN_PROCESS_MODELS = tuple(
+    (
+        name,
+        tuple(
+            frame
+            for message_id, named in zip(("msg_a", "msg_b"), named_models, strict=True)
+            for frame in (
+                stream.assistant(message_id, _BLOCK, model=named),
+                stream.delta(message_id, _OUTPUT),
+            )
+        ),
+        stream.init(model=process_model),
+        attributed,
+    )
+    for name, process_model, named_models, attributed in (
+        ("refused", _LONG_MESSAGE, (None, _FALLBACK), (_CONFIGURED, (_FALLBACK, models.STREAM_MODEL))),
+        ("the placeholder", protocol.UNKNOWN, (protocol.UNKNOWN,) * 2, (_PLACEHOLDER_NAMED,) * 2),
+    )
+)
+_MODEL_UNESTABLISHED = MappingProxyType({"state": "unknown", "reason": "model-unestablished"})
 _UNREADABLE_HANDBACK = MappingProxyType({"agentId": branches.AGENT, stream.USAGE: (1,)})
 # Unreadable frames: a discriminator that is no string, a message that is no object, a message with no usage, a
 # usage block naming no counter this collection reads, and a hand-back whose usage is no object.
@@ -334,6 +368,11 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual(cases.picked(sample, *_ATTRIBUTION), _STREAM_NAMED)
         self.assertEqual(tuple(collection.coverage[_LIMITATIONS]), _EVERY_LIMITATION)
         self.assertEqual(collection.reasons, _ID_LESS_GAPS)
+        # Resumed, its request is in the session it resumed, while the session it left out is still a limitation.
+        usage = trajectory.parse_agent_request_usage(protocol.CLAUDE, _bare(None), _FALLBACK, None, stream.SESSION)
+        resumed = cases.Collected(usage.to_dict())
+        self.assertEqual(resumed.samples[0][_SESSION_ID], stream.SESSION)
+        self.assertEqual(tuple(resumed.coverage[_LIMITATIONS]), _EVERY_LIMITATION)
 
     def test_lead_models_fall_back_in_order(self) -> None:
         # A lead message runs on the model its own frame names wherever the run parsers read it, and naming none, on
@@ -376,6 +415,34 @@ class MetadataTest(unittest.TestCase):
                 collection = _collected(_INIT, *frames, _TERMINAL)
                 self.assertEqual(cases.picked(collection.samples[0], *_ATTRIBUTION), attributed)
                 self.assertEqual(collection.reasons.get(gap), 1)
+
+    def test_unknown_process_models_establish_none(self) -> None:
+        # Its messages keep their attribution, while their context changes and the lead thread's stay unknown, and its
+        # summary names no model for the first.
+        for name, lines, init, attributed in _UNKNOWN_PROCESS_MODELS:
+            with self.subTest(name):
+                collection = _collected(init, *lines, _TERMINAL, fallback_model=_FALLBACK)
+                self.assertEqual(
+                    tuple(cases.picked(sample, *_ATTRIBUTION) for sample in collection.samples),
+                    attributed,
+                )
+                self.assertEqual(
+                    (collection.samples[1]["context_change"], collection.context["change"]),
+                    (dict(_MODEL_UNESTABLISHED),) * 2,
+                )
+                self.assertNotIn(cases.MODEL, collection.context["first"])
+
+    def test_an_overlong_resumed_session_is_refused(self) -> None:
+        # A resumed session too long to keep is read as an `init` naming it would be: a gap, and a session no message
+        # naming another is taken to share, so that one is compared with nothing and is no request of the lead thread.
+        usage = trajectory.parse_agent_request_usage(
+            protocol.CLAUDE, _BESIDE_ANOTHER_SESSION, None, None, _LONG_RESUMED,
+        )
+        resumed = cases.Collected(usage.to_dict())
+        self.assertEqual(cases.column(resumed.samples, _SESSION_ID), [None, _OTHER_SESSION])
+        self.assertEqual(resumed.samples[1]["context_change"], dict(_SESSIONS_APART))
+        self.assertEqual(resumed.context["lead_requests"], 1)
+        self.assertEqual(resumed.reasons.get(coverage.OVERSIZE_METADATA), 1)
 
     def test_compaction_boundaries_are_markers(self) -> None:
         collection = _collected(_INIT, *stream.message(_MESSAGE, _OUTPUT), _COMPACTION, _TERMINAL)

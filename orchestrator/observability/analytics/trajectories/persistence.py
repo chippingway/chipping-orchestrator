@@ -81,7 +81,7 @@ def parsed_request_usage(
     context: AgentExitContext,
 ) -> usage_request_coverage.RequestUsage:
     """The run's request usage as its backend's collector reads it: a Codex run's from its native session log, open
-    for the collection alone."""
+    for the collection alone, and a resumed Claude run's in the session it resumed where its stream names none."""
     reading = codex_sessions.native_session(context) if context.backend == protocol.CODEX else nullcontext()
     with reading as native:
         return usage_trajectory.parse_agent_request_usage(
@@ -89,6 +89,7 @@ def parsed_request_usage(
             context.agent_result.stdout,
             context.fallback_model,
             native,
+            context.resume_session_id,
         )
 
 

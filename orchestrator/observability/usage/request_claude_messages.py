@@ -33,9 +33,9 @@ from orchestrator.observability.usage import (
     request_normalization as normalization,
 )
 from orchestrator.observability.usage.request_claude_counters import COUNTERS, SETTLED, Readings
-from orchestrator.observability.usage.request_claude_reports import SESSION_ID
+from orchestrator.observability.usage.request_claude_reports import SESSION_PATHS
 from orchestrator.observability.usage.request_normalization import Reading
-from orchestrator.observability.usage.request_scan import Metadata
+from orchestrator.observability.usage.request_scan import REFUSED, Metadata
 
 # A closing report that settled the thinking it broke out but reported no output.
 SETTLED_IN_PART = "message-delta-partial"
@@ -62,8 +62,8 @@ def fold(target: Readings, readings: Readings) -> None:
 class Names:
     """The identities and metadata the frames of one request named, each the first a frame gave.
 
-    A model a frame named that this collection refused reads `REFUSED`, which a model a later frame names and this
-    collection keeps completes, as it completes a name no frame gave.
+    An agent, model, or session a frame named that this collection refused reads `REFUSED`, which one a later frame
+    names and this collection keeps completes, as it completes a name no frame gave.
     """
 
     message_id: str | None = None
@@ -82,8 +82,61 @@ class Names:
                 completed[name] = text
         return replace(self, **completed)
 
+    def disputed(self, later: Names) -> set[str]:
+        """What a later frame named apart from these names: `BRANCH` for an agent, `SESSION` and `MODEL` for theirs.
+
+        A name this collection refused is never one it kept, so it differs from any kept one; two refused ones cannot
+        be told apart.
+        """
+        named = (
+            (request_models.BRANCH, self.agent_id, later.agent_id),
+            (request_models.SESSION, self.session_id, later.session_id),
+            (request_models.MODEL, self.model, later.model),
+        )
+        return {
+            kind
+            for kind, earlier, given in named
+            if None not in {earlier, given} and earlier != given
+        }
+
+    def session(self, process: str | None) -> str | None:
+        """The session the request is in, as `one_name` reads it: the one its frames named -- `REFUSED` where they named
+        only refused ones -- else `process`, the process's, `REFUSED` too where the process named only refused ones."""
+        return process if self.session_id is None else self.session_id
+
+    def read(self, position: int, session: str | None) -> request_models.MarkerRead:
+        """What a marker read from the request at `position` reads: its agent, and its session (`session` the
+        process's), as its observation is in."""
+        return position, self.agent_id, self.session(session)
+
+    def one_context(self, other: Names, session: str | None) -> bool:
+        """Whether the two can be one context's: they name agents that can be one, and are in sessions that can, each
+        in `session`, the process's, where it names none (`one_name`)."""
+        agents = request_models.one_name(self.agent_id, other.agent_id)
+        return agents and request_models.one_name(self.session(session), other.session(session))
+
+    def borrowed(self, session: str | None, model: str | None) -> set[str]:
+        """`MODEL` where the request names no model of its own and is in a session `session`, the process's, cannot be,
+        or the process named only a model `model` this collection refused: the process's or the configured model it is
+        attributed is no model established for another session's, nor beside one the process ran on that is unknown."""
+        if self.model:
+            return set()
+        foreign = not request_models.one_name(self.session_id, session)
+        return {request_models.MODEL} if foreign or model == REFUSED else set()
+
+    def untold(self, later: Names) -> set[str]:
+        """`BRANCH` where both name an agent this collection refused, and `SESSION` where both name a session it
+        refused: two it cannot tell apart, nor take for one."""
+        refused = (
+            (request_models.BRANCH, self.agent_id, later.agent_id),
+            (request_models.SESSION, self.session_id, later.session_id),
+        )
+        return {kind for kind, earlier, given in refused if earlier == given == REFUSED}
+
 
 _NAME_FIELDS = tuple(name_field.name for name_field in fields(Names))
+_HANDBACK_AGENT_PATHS = (("agentId",),)
+_HANDBACK_MODEL_PATHS = (("resolvedModel",),)
 
 
 def handback_names(
@@ -91,11 +144,14 @@ def handback_names(
     event: dict[str, Any],
     handback: dict[str, Any],
 ) -> Names:
-    """What one subagent hand-back names: its agent and the model it resolved to, on its `tool_use_result`."""
+    """What one subagent hand-back names: its agent and the model it resolved to, on its `tool_use_result`.
+
+    An agent, model, or session this collection refused reads `REFUSED`, as a message frame's does.
+    """
     return Names(
-        session_id=metadata.text(event.get(SESSION_ID)),
-        agent_id=metadata.text(handback.get("agentId")),
-        model=metadata.text(handback.get("resolvedModel")),
+        session_id=metadata.first_text(event, SESSION_PATHS),
+        agent_id=metadata.first_text(handback, _HANDBACK_AGENT_PATHS),
+        model=metadata.first_text(handback, _HANDBACK_MODEL_PATHS),
         timestamp=metadata.text(event.get("timestamp")),
     )
 
@@ -126,7 +182,10 @@ class RequestFold:
     `key` the key the trajectory's settlement knows it by, where it knows it at all, and `turn` the trajectory turn an
     `assistant` frame of it was numbered under, by the turn key in `turn_key` -- its link only where that key is `key`,
     the turn settled as it is. `prompt` holds a hand-back's input and cache counters, which its observation never
-    records.
+    records. `disputed` names what two of its frames named apart, each kept as the first it kept: `BRANCH` for two
+    calls or two agents -- a call or agent this collection refused being never one it kept, which `refused_call`
+    records for a call -- so which subagent's it is stays unknown, `SESSION` for two sessions, or two it refused, and
+    `MODEL` for two models.
     """
 
     position: int
@@ -134,6 +193,8 @@ class RequestFold:
     branch: str | None = None
     subagent: bool = False
     handback: bool = False
+    refused_call: bool = False
+    disputed: set[str] = field(default_factory=set)
     turn: int | None = None
     turn_key: str | None = None
     names: Names = field(default_factory=Names)
@@ -157,23 +218,43 @@ class RequestFold:
             return self.names.request_id, request_models.API_REQUEST
         return f"position:{self.position}", request_models.SOURCE_POSITION
 
-    def absorb(self, readings: Readings, *, closing: bool) -> None:
-        """Fold one frame's counters: the settled ones as a start or a closing report, the rest as shared.
+    def absorb(self, names: Names, readings: Readings, *, closing: bool) -> bool:
+        """Fold one frame's names and counters; False where it names another agent than an earlier frame.
 
-        A hand-back observes its message's output alone, so the rest of its counters are kept apart as its prompt.
+        The settled counters fold as a start or a closing report and the rest as shared, except that a hand-back
+        observes its message's output alone, so the rest of its counters are kept apart as its prompt. Two frames naming
+        different agents leave whose subagent it is unknown, as two naming different calls do, and so, with no conflict
+        shown, do two naming agents this collection refused; two naming different sessions, or two it refused, leave
+        which session it is in unknown, and two naming different models the model it ran on in dispute. Each keeps the
+        name given first.
         """
+        disputed = self.names.disputed(names)
+        self.disputed.update(disputed, self.names.untold(names))
+        self.names = self.names.merged(names)
         settled = {name: reading for name, reading in readings.items() if name in SETTLED}
         fold(self.final if closing else self.start, settled)
         shared = {name: reading for name, reading in readings.items() if name not in SETTLED}
         fold(self.prompt if self.handback else self.shared, shared)
+        return request_models.BRANCH not in disputed
 
-    def placed(self, branch: str | None, *, subagent: bool) -> bool:
-        """Complete the request's branch with what one more frame named; False where it names another call."""
-        if branch is not None and self.branch not in {None, branch}:
-            return False
+    def placed(self, branch: str | None, *, subagent: bool, refused: bool = False) -> bool:
+        """Complete the request's branch with what one more frame named; False where it names another call.
+
+        `refused` says the frame named a call this collection refused, which is never one it kept, so it names another
+        call than any frame naming a kept one, whichever of the two came first. The request keeps the first call it
+        kept either way, so it holds its place in that call's order. Two frames naming calls it refused name two it
+        cannot tell apart, so its branch is no more established, though no conflict is shown.
+        """
+        if branch is None:
+            apart = refused and self.branch is not None
+        else:
+            apart = self.refused_call or self.branch not in {None, branch}
+        if apart or (refused and self.refused_call):
+            self.disputed.add(request_models.BRANCH)
+        self.refused_call = self.refused_call or refused
         self.branch = self.branch or branch
         self.subagent = self.subagent or subagent
-        return True
+        return not apart
 
     def joined(self, later: RequestFold, key: str) -> bool:
         """Fold a later-printed request the stream showed to be this one, settled under `key`; False on a branch clash.
@@ -187,10 +268,13 @@ class RequestFold:
             self.turn = later.turn
             self.turn_key = later.turn_key
         self.key = key
+        disputed = self.names.disputed(later.names)
+        self.disputed.update(disputed, later.disputed, self.names.untold(later.names))
         self.names = self.names.merged(later.names)
         for readings in _READINGS:
             fold(getattr(self, readings), getattr(later, readings))
-        return self.placed(later.branch, subagent=later.subagent)
+        placed = self.placed(later.branch, subagent=later.subagent, refused=later.refused_call)
+        return placed and request_models.BRANCH not in disputed
 
     def counts(self, *, output: bool) -> tuple[int, ...] | None:
         """The request's context input, cache reads, cache writes, and -- where `output` -- output, as read here.
@@ -226,3 +310,13 @@ class RequestFold:
             partial = {**self.shared, **self.final}
             return SettledUsage(partial, partial, request_models.FINAL, SETTLED_IN_PART)
         return SettledUsage(reported, reported, request_models.PROVISIONAL, claude_requests.SETTLED_AT_START)
+
+
+def place_call(request: RequestFold, metadata: Metadata, raw: Any, *, subagent: bool) -> bool:
+    """Place `request` by the call one frame named as `raw`; False where it names another call than an earlier frame.
+
+    A call named by a value this collection refused -- too long to keep, or no string -- is never one it kept.
+    """
+    branch = metadata.text(raw)
+    refused = branch is None and raw is not None and raw != ""
+    return request.placed(branch, subagent=subagent, refused=refused)

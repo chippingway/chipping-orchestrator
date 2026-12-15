@@ -41,11 +41,14 @@ class TrajectoryHeadline:
 
     The three summaries are bounded by construction -- a run's usage totals,
     one count per disposition the item accounting settled on, and the request
-    usage coverage beside its few aggregate checkpoints -- which is what lets
+    usage coverage beside its few aggregate checkpoints and, where a request
+    was observed, its lead thread's context summary -- which is what lets
     them be charged and still kept whole. The item counts and the request
     coverage are the reason a truncated array cannot read as a complete one:
     they state how many items the stream identified, and how many requests
-    the collection observed, however few of them the budget left room to name.
+    the collection observed, however few of them the budget left room to name;
+    the context summary, read over every request observed, still compares the
+    lead thread's first and last requests whichever samples were dropped.
     """
 
     user_input: str | None

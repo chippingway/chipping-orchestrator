@@ -51,6 +51,7 @@ SETTLED_AFTER_COMPLETION = "completed-and-later-frames"
 # empty, so it stands for a model that is unknown from that `init` on, never an earlier one or the fallback.
 UNKEPT_MODEL = ""
 _USER_INPUT = "user_input"
+_STEP_TYPE_PATHS = ((agy_events.STEP_TYPE,),)
 _DURATION = "duration_seconds"
 
 StepKey = tuple[str | None, int]
@@ -136,7 +137,9 @@ class StepFold:
 
     `own_model` is the model an `init` of the step's own conversation named, and `process_model` the one the process's
     `init` named, each as in effect when the step's first frame arrived -- `UNKEPT_MODEL` where that `init` named a
-    model this collection refused; which of them the step ran on is the conversation attribution's to decide.
+    model this collection refused; which of them the step ran on is the conversation attribution's to decide. `kind`
+    is the first step type a frame named that this collection kept and `kinds` every one any frame named, `REFUSED` for
+    one it refused, so where that is two, which generation the step is stays unknown.
     """
 
     key: StepKey
@@ -149,6 +152,7 @@ class StepFold:
     final: dict[str, Reading] = field(default_factory=dict)
     early: dict[str, Reading] | None = None
     later: set[str] = field(default_factory=set)
+    kinds: set[str] = field(default_factory=set)
 
     @property
     def settled(self) -> bool:
@@ -176,7 +180,10 @@ class StepFold:
 
     def absorb(self, position: int, frame: dict[str, Any], metadata: Metadata) -> None:
         self.tool = self.tool or agy_events.ToolLifecycle.is_tool_step(frame)
-        self.kind = self.kind or metadata.text(frame.get(agy_events.STEP_TYPE))
+        # A step type this collection refused reads `REFUSED`, which differs from any it kept.
+        kind = metadata.first_text(frame, _STEP_TYPE_PATHS)
+        self.kind = self.kind or kind or None
+        self.kinds.update({kind} - {None})
         readings = usage_readings(frame) or {}
         state = frame.get(agy_events.STATE)
         done = state == agy_events.DONE

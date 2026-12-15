@@ -26,13 +26,23 @@ attributable to the process that printed them whatever identity the stream left 
 come from its own frames, never another's: a lead-thread message naming no model falls back to the process's `init`
 model and then the configured `--model`, while a subagent's message or hand-back naming none stays `unestablished`,
 and so does any message whose frames named only a model this collection refused -- too long to keep, or no string --
-since the model it ran on is unknown rather than unnamed.
+since the model it ran on is unknown rather than unnamed. Where the `init` frame named only such a model, a lead-thread
+message naming none still falls back to the configured one, but no comparison of its context input takes that for the
+model it ran on, which is as unknown.
 The process's session, CLI version, and the context window its last `modelUsage` reports for a request's model are
-the process's own, so they hold for every request of it. A request whose frames name no message id is known by its
+the process's own, so they hold for every request of it -- its session, where the stream names none, the one the run
+was launched to resume. A request whose frames name no message id is known by its
 request id, and failing that by the line first printing it; a hand-back answering no named call by its line. Each
 branch -- the lead thread, or one subagent call -- keeps its own order, never ordered against another; a message
 naming another model than the previous one on its branch is a `model-change` marker, and a `compact_boundary` frame a
-`compaction` one.
+`compaction` one, on the branch a message naming the same call and agent is on. A subagent's request naming neither a
+call nor an agent this collection kept is on no established branch, since nothing tells it apart from another's. One
+whose frames named two calls or two agents -- a call or agent too long to keep beside one kept among them, or two
+too long to keep -- holds its place in the order of the call it kept, but whose it is stays unknown: it is compared with
+no request, nor is the next one there with it, and it names no model of that branch. Two requests of one call naming two
+agents are compared with each other no more. A message whose frames named two models -- one too long to keep among them
+-- keeps the first it kept, its model in dispute, so its context input is compared with no other request's either, and
+it is no model change nor the model a later one changes from.
 
 The trajectory's turn numbering and its settlement are read only where this collection read every line the
 trajectory parse did: a scan a bound cut short, or one skipping a line too long to read, may have missed a frame they
@@ -56,7 +66,7 @@ from orchestrator.observability.usage import (
 )
 from orchestrator.observability.usage.request_claude_counters import raw_counts
 from orchestrator.observability.usage.request_claude_messages import RequestFold
-from orchestrator.observability.usage.request_claude_reports import MODEL_KIND, Process
+from orchestrator.observability.usage.request_claude_reports import MODEL_KIND, Process, branch_key
 from orchestrator.observability.usage.request_claude_stream import SettledRows, StreamFold, TurnFeed
 from orchestrator.observability.usage.request_scan import REFUSED
 
@@ -72,30 +82,35 @@ _UNSEEN = RequestFold(-1)
 
 # Whether a branch is a subagent's, the call that launched it, and -- where no call is named -- the agent it ran as.
 Branch = tuple[bool, str | None, str | None]
+# What a request's frames can name two of that leaves it naming no model of its branch's.
+_UNMARKED = frozenset((request_models.BRANCH, request_models.SESSION, request_models.MODEL))
 
 
 @dataclass
 class Observations:
     """The observations a fold's requests become, in the order the stream first printed them, each branch's apart.
 
-    `linked` says whether the trajectory's numbering and settlement are read at all; where they are, `reconciled` is
-    the output `modelUsage` settled each message key to, and `handback_turns` the turn each hand-back key is numbered.
+    `session` is the process's session: the one its stream named -- `REFUSED` where it named only refused ones -- else
+    the one it was launched to resume. `linked` says whether the trajectory's numbering and settlement are read at all;
+    where they are, `reconciled` is the output `modelUsage` settled each message key to, and `handback_turns` the turn
+    each hand-back key is numbered.
     """
 
     fold: StreamFold
     fallback_model: str | None
+    session: str | None = None
     linked: bool = False
     reconciled: dict[str, int] = field(default_factory=dict)
     handback_turns: dict[str, int] = field(default_factory=dict)
     kept: list[request_models.RequestObservation] = field(default_factory=list)
     orders: Counter[Branch] = field(default_factory=Counter)
-    models: dict[Branch, str] = field(default_factory=dict)
+    models: dict[Branch, RequestFold] = field(default_factory=dict)
     markers: list[request_models.RequestMarker] = field(default_factory=list)
     gaps: Counter[str] = field(default_factory=Counter)
 
     @classmethod
-    def built(cls, fold: StreamFold, fallback_model: str | None) -> Observations:
-        observations = cls(fold, fallback_model, linked=_RENUMBERING_GAPS.isdisjoint(fold.scan.gaps))
+    def built(cls, fold: StreamFold, fallback_model: str | None, session: str | None) -> Observations:
+        observations = cls(fold, fallback_model, session, linked=_RENUMBERING_GAPS.isdisjoint(fold.scan.gaps))
         if observations.linked and fold.turns.whole:
             observations.settle(fold.turns)
         # A request is opened on its first frame, so the fold holds them in the order the stream first printed them.
@@ -117,7 +132,9 @@ class Observations:
             return
         reconciled = None if request.handback else self.reconciled.get(request.key or "")
         settled = request.usage(reconciled)
-        branch = (request.subagent, request.branch, None if request.branch else request.names.agent_id)
+        # An agent this collection refused keys no branch, since `REFUSED` would make every refused agent one.
+        agent = request.names.agent_id or None
+        branch = (request.subagent, request.branch, None if request.branch else agent)
         observation = request_models.RequestObservation(
             identity=self._identity(request),
             position=request.position,
@@ -129,11 +146,19 @@ class Observations:
             settlement=settled.settlement,
             scope=request_models.OUTPUT_SCOPE if request.handback else request_models.REQUEST_SCOPE,
             source_timestamp=request.names.timestamp,
+            branch=branch_key(*branch),
+            disputed=frozenset(request.disputed | request.names.borrowed(
+                self.session,
+                self.fold.process.model,
+            )),
+            agent=request.names.agent_id,
+            session_refused=request.names.session(self.session) == REFUSED,
+            own_session=request_models.one_name(request.names.session_id, self.session),
         )
         self.orders[branch] += 1
         self.kept.append(observation)
         self.gaps.update(coverage.observation_gaps(observation, subagent=request.subagent))
-        self._changed(branch, request)
+        self._changed(branch, request, observation.branch)
 
     def _identity(self, request: RequestFold) -> request_models.RequestIdentity:
         names = request.names
@@ -149,10 +174,11 @@ class Observations:
         return request_models.RequestIdentity(
             key=identity,
             kind=kind,
-            session_id=names.session_id or process.session_id,
+            # A message naming a session this collection refused names one apart from any the run resumed.
+            session_id=names.session_id or process.session_id or names.session(self.session) or None,
             message_id=names.message_id,
             request_id=names.request_id,
-            agent_id=names.agent_id,
+            agent_id=names.agent_id or None,
             parent_tool_use_id=request.branch,
             subagent_type=process.launched.get(request.branch or ""),
             trajectory_turn=turn,
@@ -173,33 +199,50 @@ class Observations:
             return named, request_models.STREAM_MODEL
         if request.subagent or named == REFUSED:
             return None, request_models.UNESTABLISHED
-        if self.fold.process.model is not None:
+        if self.fold.process.model:
             return self.fold.process.model, request_models.STREAM_MODEL
         fallback = self.fold.process.metadata.text(self.fallback_model)
         if fallback is not None:
             return fallback, request_models.CONFIGURED_FALLBACK
         return None, request_models.UNAVAILABLE
 
-    def _changed(self, branch: Branch, request: RequestFold) -> None:
-        """Mark a request naming another model than the previous one its branch named, within the marker bound."""
+    def _changed(self, branch: Branch, request: RequestFold, key: request_models.BranchKey | None) -> None:
+        """Mark a request naming another model than the previous one its branch named, within the marker bound.
+
+        The marker counts on `key`, the branch the request's own observation is on. A request whose frames named two
+        subagents holds a place on the branch of the one named first but may be the other's, and one whose frames named
+        two models ran on neither as far as this collection knows, so neither names a model of that branch's, nor does
+        one whose frames named two sessions. The branch keeps only the last request naming a model on it, so a model a
+        request of another agent or session named last -- or of a refused one, beside another refused -- is no earlier
+        model of this request's, and no marker is counted between them. The marker is read from both requests (`read`),
+        each in the session its frames named -- a refused one never any kept -- else the process's, as its observation
+        is, and only where the two can be one context's (`Names.one_context`).
+        """
         model = request.names.model
-        previous = self.models.get(branch, model)
-        if not model:
+        if not model or request.disputed.intersection(_UNMARKED):
             return
-        self.models[branch] = model
-        if previous == model:
+        previous = self.models.get(branch, request)
+        self.models[branch] = request
+        if previous.names.model == model:
             return
-        process = self.fold.process
-        kept = len(process.markers) + len(self.markers)
-        if kept >= process.limits.markers:
+        session = self.session
+        if not request.names.one_context(previous.names, session):
+            return
+        kept = len(self.fold.process.markers) + len(self.markers)
+        if kept >= self.fold.process.limits.markers:
             self.gaps[coverage.CORRELATION_LIMIT] += 1
             return
         self.markers.append(request_models.RequestMarker(
             request_models.MODEL_CHANGE,
             request.position,
             model=model,
-            previous_model=previous,
+            previous_model=previous.names.model,
             parent_tool_use_id=request.branch,
+            branch=key,
+            read=(
+                request.names.read(request.position, session),
+                previous.names.read(previous.position, session),
+            ),
         ))
 
 
@@ -267,7 +310,7 @@ def _reasons(fold: StreamFold, observations: Observations) -> MappingProxyType[s
     handbacks = [request for request in fold.requests.held.values() if request.handback]
     unanswered = set(process.launched).difference(request.branch for request in handbacks)
     gaps[coverage.SUBAGENT_USAGE_UNAVAILABLE] += len(unanswered)
-    # A subagent's request naming no call it was launched by sits on no established branch.
+    # A subagent's request naming no call it was launched by is known by its agent at most.
     gaps[coverage.SUBAGENT_UNIDENTIFIED] += sum(
         request.subagent and request.branch is None for request in fold.requests.held.values()
     )
@@ -282,11 +325,12 @@ def _reasons(fold: StreamFold, observations: Observations) -> MappingProxyType[s
 def _limitations(fold: StreamFold, samples: list[request_models.RequestObservation]) -> tuple[str, ...]:
     """What the source never reports, and the identities and metadata this stream left out."""
     identities = [sample.identity for sample in samples]
-    subagents = [named for named in identities if named.parent_tool_use_id is not None]
+    # A session the stream left out is left out though the session the run resumed stands in for it.
+    sessions = [request.names.session_id for request in fold.requests.held.values() if request.reported]
     absent = {
-        "no-session-id": not (fold.process.session_id or any(named.session_id for named in identities)),
+        "no-session-id": not (fold.process.session_id or any(sessions)),
         "no-message-id": any(named.message_id is None for named in identities),
-        "no-agent-id": any(named.agent_id is None for named in subagents),
+        "no-agent-id": any(named.agent_id is None for named in identities if named.parent_tool_use_id is not None),
         "no-source-version": fold.process.version is None,
         "no-source-timestamps": not any(sample.source_timestamp for sample in samples),
         "no-context-capacity": not any(sample.attribution.context_capacity for sample in samples),
@@ -294,10 +338,19 @@ def _limitations(fold: StreamFold, samples: list[request_models.RequestObservati
     return (*LIMITATIONS, *(code for code, missing in absent.items() if missing))
 
 
-def collect(stdout: str, fallback_model: str | None = None) -> coverage.RequestUsage:
-    """Collect the request usage one Claude process's stdout reports, within the collection bounds."""
+def collect(stdout: str, fallback_model: str | None = None, resumed: str | None = None) -> coverage.RequestUsage:
+    """Collect the request usage one Claude process's stdout reports, within the collection bounds.
+
+    `resumed` is the session the process was launched to resume, which is its own where its stream names none -- read
+    as the stream's would be, so one too long to keep is refused -- and the one a message naming none is in.
+    """
     fold = StreamFold.read(stdout)
-    observations = Observations.built(fold, fallback_model)
+    session = fold.process.session_id
+    if session is None:
+        # One too long to keep is refused, as the stream's own would be, never taken for none.
+        kept = fold.process.metadata.text(resumed)
+        session = REFUSED if kept is None and resumed else kept
+    observations = Observations.built(fold, fallback_model, session)
     markers = [*fold.process.markers, *observations.markers]
     markers.sort(key=_POSITION)
     return coverage.RequestUsage(

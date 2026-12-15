@@ -123,9 +123,17 @@ record.
 
 **Request usage (`request_usage`).** Beside the steps, every run carries the per-request usage
 [the usage parser](usage.md#request-usage-observations) collects -- an Antigravity or Claude run's from the same stdout,
-a Codex run's from the invocation's own lines of its native session log: its `coverage` and its aggregate
-`checkpoints`, always kept, then its boundary `markers` and its `samples`, one per request, as far as the record budget
-reaches. It is collected on every tracked exit while the sink is on, a failed, interrupted, or timed-out run's, one
+a Codex run's from the invocation's own lines of its native session log: its `coverage`, its aggregate `checkpoints`,
+and its lead thread's `context` summary -- absent where no request was observed, and otherwise kept through any budget
+cut -- then its boundary `markers` and its `samples`, one per request, each with its `context_change`, as far as the
+record budget reaches. The summary is read over every request collected,
+so a record the budget cut still compares its run's first and last lead-thread requests, never a request of another
+session than the process's -- for a resumed Claude run whose stream names none, the session it resumed; a resumed
+run's record opens at its own first request, and a reader compares it with the run it resumed by joining the two
+records on `session_id`, each naming its process by `invocation` (Join keys, below) -- never where the summary's
+endpoints name another `session_id` than the record does, as a resumed Claude run whose stream names another session
+than the one it resumed would, even in a record the budget cut. It is collected on every tracked
+exit while the sink is on, a failed, interrupted, or timed-out run's, one
 that returned no session id, and one whose stdout the run parsers refused included, since what the process left is
 attributable to it either way -- a Codex run that returned no session id, or whose launch was not observed, is looked
 up nowhere and carries a collection saying so; with the sink off no collector runs and no native log is read. The
@@ -179,8 +187,8 @@ turns with no tool calls cannot write the whole array in full and blow the budge
 `TRAJECTORY_RECORD_BUDGET` (`200_000`) bytes the remaining turns — then accounting rows, then markers and samples,
 then steps — are dropped and a
 `truncated: true`
-flag is set; only the small bounded summaries are always kept whole (`run_usage`, `source_item_counts`, and the
-request usage `coverage` with its `checkpoints`), so one pathological run (thousands of turns
+flag is set; only the small bounded summaries are never cut (`run_usage`, `source_item_counts`, and the
+request usage `coverage` with its `checkpoints` and `context` summary), so one pathological run (thousands of turns
 or tool calls) cannot write an unbounded line. The request usage summary is charged as written when nothing it counts
 is dropped; one reporting dropped entries -- its `storage-budget` gap and its retained counts, even when no sample fit
 -- is kept whole at the few bytes more that costs. The draw-down order is what keeps the accounting readable on exactly

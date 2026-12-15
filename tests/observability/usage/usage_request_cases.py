@@ -20,6 +20,7 @@ COVERAGE = "coverage"
 SAMPLES = "samples"
 MARKERS = "markers"
 CHECKPOINTS = "checkpoints"
+CONTEXT = "context"
 RAW = "raw"
 STATUS = "status"
 REASONS = "reasons"
@@ -63,6 +64,11 @@ class Collected:
     @property
     def checkpoints(self) -> list[dict[str, Any]]:
         return self.serialized.get(CHECKPOINTS, [])
+
+    @property
+    def context(self) -> dict[str, Any]:
+        """The lead thread's context summary; empty where the collection serialized none."""
+        return self.serialized.get(CONTEXT, {})
 
     @property
     def coverage(self) -> dict[str, Any]:

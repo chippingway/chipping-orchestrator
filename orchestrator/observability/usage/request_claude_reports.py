@@ -8,9 +8,10 @@ closes the process with aggregate usage; a `system` `task_started` frame names a
 replayed under the `uuid` an earlier one in the stream already named is that compaction notified again, so it marks
 nothing, whatever session either copy names or leaves out, since the `uuid` alone names the frame; one naming no `uuid`
 cannot be shown to repeat another and marks one of its own, while one naming a `uuid` this collection refused, too long
-to keep or no string, could be repeating any, so it marks nothing and is a `correlation-limit` gap. A `system` frame
-naming no `subtype`, or one that is no string, could have been any of them, a boundary included, so it is a
-`malformed-envelopes` gap.
+to keep or no string, could be repeating any, so it marks nothing and is a `correlation-limit` gap. A compaction is on
+the branch a request naming the same call and agent is on (`branch_key`): the lead thread where it names neither, and
+otherwise that subagent's. A `system` frame naming no `subtype`, or one that is no string, could have been any of them,
+a boundary included, so it is a `malformed-envelopes` gap.
 
 A `result` frame's `usage` sums the lead thread's final message counts -- on the captures, exactly the lead-thread
 requests of the process -- so it is a `result-total` checkpoint of `lead-thread` scope; its `modelUsage` adds every
@@ -51,6 +52,10 @@ from orchestrator.observability.usage.request_scan import REFUSED, CollectionLim
 RESULT_TOTAL = "result-total"
 MODEL_TOTAL = "model-usage"
 SESSION_ID = "session_id"
+SESSION_PATHS = ((SESSION_ID,),)
+_MODEL_PATHS = ((protocol.MODEL,),)
+AGENT_ID = "agent_id"
+_AGENT_PATHS = ((AGENT_ID,),)
 _SUBTYPE = "subtype"
 _FRAME_ID = "uuid"
 _CONFLICTING = normalization.CONFLICTING
@@ -125,6 +130,17 @@ def _counted(reading: Reading) -> bool:
     return bool(reading.known and reading.count)
 
 
+def branch_key(subagent: bool, call: str | None, agent: str | None) -> request_models.BranchKey | None:
+    """The branch a Claude request or boundary is on: the lead thread, or a subagent's call -- its agent where the call
+    is unnamed or refused -- and none established for a subagent naming neither, which nothing tells apart from another.
+    """
+    if not subagent:
+        return request_models.LEAD_THREAD
+    if call is None and agent is None:
+        return None
+    return (call, None if call else agent)
+
+
 @dataclass
 class Process:
     """What the stream said about the process: its own identities, its totals, its subagent calls, its compactions.
@@ -133,7 +149,9 @@ class Process:
     branch -- with the type a `task_started` frame gave it, within the branch bound. `model_usage` is the last
     `modelUsage` the stream printed, which the context capacity of a request's model is read off, and `checkpoints`
     the last totals the stream printed, within the checkpoint bound. `boundaries` names, by `uuid`, each compaction
-    boundary a marker was kept for, so a replay of one marks nothing.
+    boundary a marker was kept for, so a replay of one marks nothing. `session_id` is the first session an `init` or
+    `result` frame named that this collection kept, and `model` the first model an `init` frame named that it kept,
+    each `REFUSED` where they named only ones it refused.
     """
 
     limits: CollectionLimits
@@ -178,7 +196,7 @@ class Process:
     def read_result(self, position: int, event: dict[str, Any]) -> None:
         """Keep a `result` frame's totals as checkpoints, and note that the process ended."""
         self.terminals += 1
-        self.session_id = self.session_id or self.metadata.text(event.get(SESSION_ID))
+        self.session_id = _first_named(self.metadata, event, self.session_id, SESSION_PATHS)
         usage = event.get(protocol.USAGE)
         self.gaps[coverage.MALFORMED_USAGE] += malformed_usage(usage)
         if isinstance(usage, dict):
@@ -213,10 +231,9 @@ class Process:
 
     def _init(self, event: dict[str, Any]) -> None:
         """The process's own names, each the first an `init` frame gave."""
-        text = self.metadata.text
-        self.session_id = self.session_id or text(event.get(SESSION_ID))
-        self.model = self.model or text(event.get(protocol.MODEL))
-        self.version = self.version or text(event.get("claude_code_version"))
+        self.session_id = _first_named(self.metadata, event, self.session_id, SESSION_PATHS)
+        self.model = _first_named(self.metadata, event, self.model, _MODEL_PATHS)
+        self.version = self.version or self.metadata.text(event.get("claude_code_version"))
 
     def _keep(self, kind: TotalKind, position: int, totals: dict[str, Any], **details: Any) -> None:
         readings = kind.readings(totals)
@@ -242,11 +259,37 @@ class Process:
             return
         if boundary is not None:
             self.boundaries.add(boundary)
+        raw_call = event.get(request_models.PARENT_TOOL_USE_ID)
+        call = self.metadata.text(raw_call)
+        # A boundary naming a call or an agent is that subagent's, keyed as a request naming the same names is; an
+        # agent this collection refused reads `REFUSED`, still a subagent's though it keys no branch, and a refused
+        # session reads `REFUSED` too, so the boundary bounds no request of a session this collection kept.
+        agent = self.metadata.first_text(event, _AGENT_PATHS)
         self.markers.append(request_models.RequestMarker(
             request_models.COMPACTION,
             position,
-            parent_tool_use_id=self.metadata.text(event.get(request_models.PARENT_TOOL_USE_ID)),
+            parent_tool_use_id=call,
+            branch=branch_key(raw_call is not None or agent is not None, call, agent or None),
+            read=((position, agent, self.metadata.first_text(event, SESSION_PATHS)),),
         ))
+
+
+def _first_named(
+    metadata: Metadata,
+    event: dict[str, Any],
+    named: str | None,
+    paths: tuple[protocol.ModelPath, ...],
+) -> str | None:
+    """The process's session or model once `event` is read, `named` the one earlier frames gave: the first kept stands.
+
+    One this collection refused reads `REFUSED`, never none, which one a later frame names and it keeps completes, as a
+    message frame's does, so a request naming no session of its own is never taken to be in one it kept, nor one naming
+    no model to run on one the process named.
+    """
+    if named:
+        return named
+    given = metadata.first_text(event, paths)
+    return named if given is None else given
 
 
 def _boundary(metadata: Metadata, event: dict[str, Any]) -> str | None:

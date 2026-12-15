@@ -77,17 +77,19 @@ def parse_agent_request_usage(
     stdout: str,
     fallback_model: str | None = None,
     native_session: NativeSession | None = None,
+    resumed: str | None = None,
 ) -> RequestUsage:
     """Dispatch request-usage collection by agent backend.
 
-    `fallback_model` is the configured model a request is attributed to where the stream names none, and
+    `fallback_model` is the configured model a request is attributed to where the stream names none,
     `native_session` the native session log a Codex run's requests are read from, as the trajectory sink's reader hands
-    it over; none is a run whose launch nothing observed, which no log places.
+    it over -- none is a run whose launch nothing observed, which no log places -- and `resumed` the session a Claude
+    run was launched to resume, the process's where its stream names none.
     """
     if backend == protocol.AGY:
         return request_agy.collect(stdout, fallback_model)
     if backend == protocol.CLAUDE:
-        return request_claude.collect(stdout, fallback_model)
+        return request_claude.collect(stdout, fallback_model, resumed)
     if backend == protocol.CODEX:
         return collect_codex_requests(stdout, native_session, fallback_model)
     raise ValueError(

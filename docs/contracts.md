@@ -183,7 +183,23 @@ observed non-overlapping counters and never the provider's own total, a model th
 rather than another conversation's or branch's or one taken from unrelated data, a coverage short of `complete` or
 `complete-empty` or a scan scope short of `invocation` never reads as the whole invocation -- a native log no proof
 places the invocation in covering none of it, whatever lines were read -- an output-only sample establishes no context
-input, and a marker or aggregate checkpoint is never a request. A Claude sample's output is
+input, and a marker or aggregate checkpoint is never a request. A sample's `context_change` compares its context input
+only with the sample before it on its own branch, and a collection's `context` summary only the first and last samples
+established as its lead thread's, never a request naming a session its process's cannot be: an opening is compared with
+nothing, never with zero; a request on no branch its stream established is compared with none, nor is one whose frames
+named two subagents, or the request after it on the branch it holds a place on; a pair either side of which observed no
+context input or its output alone, names no kind where its source names kinds, or no model, or two of either -- a name
+too long to keep differing from any kept, the `unknown` placeholder no model, and a process's model no model of another
+session's request, nor a configured one of a request beside a process model refused -- or that names
+two agents or is in two sessions (two too long to keep, the process's included, never one), or differs in kind or
+model, stays unknown; the
+boundaries the stream printed between them are counted on the branch a request naming the same names is on, never
+inferred, nor where names could be two subagents' or sessions; and no cumulative total, checkpoint, or other run's usage
+stands in for a context size, a resumed run's opening being compared with the run it resumed only by a reader joining
+their records on session and invocation -- a Claude or Codex summary endpoint naming its own session where one is
+kept for it, which a record's can differ from, and an Antigravity one none, its conversation leading a
+`conversation-step` `id` -- never split into whatever reloaded context or new input it holds. A Claude
+sample's output is
 `final` only where the `message_delta` closing that message, its subagent hand-back, or a `modelUsage` remainder the
 run accounting attributes to it as its model's sole open message settles it -- every request the collection holds
 among those it sums, and the collection's own counts of them reproducing that remainder -- and no `result.usage` or
@@ -457,6 +473,7 @@ or lost write interrupted are current state, not historical compatibility.
 [request normalization](../tests/observability/usage/test_usage_request_normalization.py),
 [request coverage](../tests/observability/usage/test_usage_request_collection.py),
 [request records](../tests/observability/usage/test_usage_request_records.py),
+[request context changes](../tests/observability/usage/test_usage_request_context.py),
 [Antigravity request samples](../tests/observability/usage/test_usage_agy_request_samples.py),
 [Antigravity request coverage](../tests/observability/usage/test_usage_agy_request_coverage.py),
 [Claude request captures](../tests/observability/usage/test_usage_claude_request_captures.py),
@@ -1070,15 +1087,15 @@ container, or VM.
 Deleting a rotated copy or truncating the log without keeping a copy while a finish awaits retry can emit
 `base_rebased` twice. The per-issue usage counters are the accounting checkpoint's alone: an exit no usable checkpoint
 landed is not counted, and nothing reconstructs it from the analytics or audit sinks. The request usage samples,
-markers, and checkpoints a trajectory record carries are observation alone: no price, usage total, accounting
-recovery, or workflow decision reads one. They are collected only where the opt-in trajectory sink is on, once per
-exit, before either record is written, apart from the trajectory parse and behind a failure boundary of its own -- a
-Codex run's native session log looked up and read inside it -- so a request collector, lookup, or read that fails
+markers, checkpoints, and context changes a trajectory record carries are observation alone: no price, usage total,
+accounting recovery, or workflow decision reads one. They are collected only where the opt-in trajectory sink is on,
+once per exit, before either record is written, apart from the trajectory parse and behind a failure boundary of its own
+-- a Codex run's native session log looked up and read inside it -- so a request collector, lookup, or read that fails
 costs neither the trajectory nor the run's accounting, and leaves the baseline `agent_exit` record written with its
 compaction coverage `unavailable`. That record takes only the compaction count and its coverage off the collection,
-counted over every marker it kept before the trajectory's record budget drops any, never a sample, marker,
-checkpoint, or trajectory body; a count that fails is left off behind a boundary of its own, the record otherwise
-unchanged. The tracked spawn observes a Codex launch for that collection alone, before the process starts and
+counted over every marker it kept before the trajectory's record budget drops any, never a sample, marker, checkpoint,
+or trajectory body; a count that fails is left off behind a boundary of its own, the record otherwise unchanged. The
+tracked spawn observes a Codex launch for that collection alone, before the process starts and
 behind a fail-open guard, changing nothing the CLI is launched with; with the trajectory sink off no launch is
 observed, no native log is looked up or read, and no collector runs. A stream
 the usage parser refuses still writes no `agent_exit` record and publishes no total; its request usage alone is
@@ -1171,6 +1188,7 @@ unsupported.
 [request usage records](../tests/observability/analytics/trajectories/test_request_usage.py),
 [Claude request records](../tests/observability/analytics/trajectories/test_request_usage_claude.py),
 [Codex request records](../tests/observability/analytics/trajectories/test_request_usage_codex.py),
+[Codex resume records](../tests/observability/analytics/trajectories/test_request_usage_codex_resume.py),
 [one collection for both records](../tests/observability/analytics/recording/test_compaction_fields.py),
 [trajectory parsing](../tests/observability/usage/test_usage.py),
 [live task snapshot eligibility](../tests/workflow/engine/test_task_snapshots.py),
