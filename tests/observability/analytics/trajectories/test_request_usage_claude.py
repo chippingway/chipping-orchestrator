@@ -7,10 +7,12 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.observability.analytics import sink as analytics_sink
+from orchestrator.observability.analytics.trajectories import models as trajectory_limits
 from orchestrator.observability.usage import (
     protocol,
     request_compactions as compactions,
     request_coverage as coverage,
+    request_scan,
     trajectory as usage_trajectory,
 )
 from tests.observability.analytics.trajectories import (
@@ -27,6 +29,9 @@ from tests.observability.usage import (
 _REQUEST_USAGE = "request_usage"
 _COVERAGE = "coverage"
 _SAMPLES = "samples"
+_CONTEXT = "context"
+_SESSION_ID = "session_id"
+_STDOUT_KEY = "stdout"
 _STATUS = "status"
 _OUTPUT = "output_tokens"
 _STDOUT = capture.SUBAGENT_RUN_STDOUT
@@ -49,6 +54,8 @@ _REQUESTS = (
 )
 _SETTLED = ("id", "scope", _STATUS, "settlement")
 _CHECKPOINT_SCOPES = ("lead-thread", "model")
+# The lead thread's three messages, the subagent's and the hand-back between them left out.
+_LEAD_CHANGE = MappingProxyType({"state": "measured", "tokens": 2569})
 # A run interrupted mid-message: its one message started and never closed, and no result ended the run.
 _OPENED = stream.message("msg_a", 1)[:-1]
 _INTERRUPTED = "\n".join((stream.init(), *_OPENED))
@@ -82,6 +89,130 @@ _COMPACTION = "compaction"
 _COMPACTIONS = (
     ("two boundaries", _COMPACTED, (_COMPACTION, _COMPACTION)),
     ("one boundary replayed leaving its session out", _REPLAYED, (_COMPACTION,)),
+)
+# A lone message whose frames name the process's session and another: no request is established as the lead thread's,
+# so the summary a record keeps through any budget cut names no input of it.
+_BLOCK = stream.usage()
+_SPLIT_MESSAGE = "msg_split"
+_TWO_SESSIONS = "\n".join((
+    stream.init(),
+    stream.start(_SPLIT_MESSAGE, _BLOCK),
+    stream.assistant(_SPLIT_MESSAGE, _BLOCK, session_id=stream.SESSION),
+    stream.assistant(_SPLIT_MESSAGE, _BLOCK, session_id="other-session"),
+    stream.delta(_SPLIT_MESSAGE, 1),
+    branches.terminal(),
+))
+_NO_LEAD = MappingProxyType({"lead_requests": 0, "change": {"state": "unknown", "reason": "no-lead-requests"}})
+# The process's own message between two whose frames name another session than the process's: those two are no requests
+# of its lead thread, so the summary names its own message alone, though theirs grew by 10 tokens between them.
+_RUN_SESSION = "11111111-1111-4111-8111-111111111111"
+_FOREIGN_SESSION = "22222222-2222-4222-8222-222222222222"
+_OWN_MESSAGE = "msg_own"
+_OWN_INPUT = 42
+_FOREIGN_INPUT = 12
+_AROUND_OWN_MESSAGES = (
+    stream.assistant("msg_foreign_0", _BLOCK, session_id=_FOREIGN_SESSION),
+    stream.delta("msg_foreign_0", 1),
+    stream.assistant(_OWN_MESSAGE, stream.usage(input_tokens=_OWN_INPUT), session_id=_RUN_SESSION),
+    stream.delta(_OWN_MESSAGE, 1),
+    stream.assistant("msg_foreign_1", stream.usage(input_tokens=_FOREIGN_INPUT), session_id=_FOREIGN_SESSION),
+    stream.delta("msg_foreign_1", 1),
+)
+_AROUND_OWN = "\n".join((
+    stream.init(session_id=_RUN_SESSION),
+    *_AROUND_OWN_MESSAGES,
+    branches.terminal(session_id=_RUN_SESSION),
+))
+# The same messages in a run launched to resume the process's session, whose `init` and `result` name none: the
+# session it resumed is the process's, so the other session's messages are still no requests of its lead thread.
+_RESUMED_AROUND_OWN = MappingProxyType({
+    _STDOUT_KEY: "\n".join((
+        stream.init(session_id=None),
+        *_AROUND_OWN_MESSAGES,
+        branches.terminal(session_id=None),
+    )),
+    _SESSION_ID: _RUN_SESSION,
+    "resume_session_id": _RUN_SESSION,
+})
+# In such a run, a message naming a session too long to keep, then the process's own naming none: the first names a
+# session apart from the one the run resumed, so its sample names no session and it is no request of the lead thread,
+# while the second is in the session the run resumed.
+_REFUSED_BESIDE_RESUMED = MappingProxyType({
+    _STDOUT_KEY: "\n".join((
+        stream.init(session_id=None),
+        stream.assistant("msg_refused", _BLOCK, session_id="s" * (request_scan.MAX_METADATA_CHARS + 1)),
+        stream.delta("msg_refused", 1),
+        stream.assistant(_OWN_MESSAGE, stream.usage(input_tokens=_OWN_INPUT)),
+        stream.delta(_OWN_MESSAGE, 1),
+        branches.terminal(session_id=None),
+    )),
+    _SESSION_ID: _RUN_SESSION,
+    "resume_session_id": _RUN_SESSION,
+})
+_OWN_END = MappingProxyType({
+    "id": _OWN_MESSAGE,
+    _SESSION_ID: _RUN_SESSION,
+    "model": stream.MODEL,
+    _STATUS: _FINAL,
+    "context_input_tokens": 152,
+})
+_OWN_ALONE = MappingProxyType({
+    "lead_requests": 1,
+    "first": dict(_OWN_END),
+    "last": dict(_OWN_END),
+    "change": {"state": "unknown", "reason": "single-request"},
+})
+# A run launched to resume one session whose stream names another: its record names the session it resumed, and the
+# summary names the stream's, so a cut record still shows its requests are another session's than the one it names.
+_STREAM_SESSION_MESSAGE = "msg_stream_session"
+_RESUMED_INTO_ANOTHER = MappingProxyType({
+    _STDOUT_KEY: "\n".join((
+        stream.init(session_id=_FOREIGN_SESSION),
+        *stream.message(_STREAM_SESSION_MESSAGE, 1),
+        branches.terminal(session_id=_FOREIGN_SESSION),
+    )),
+    _SESSION_ID: _RUN_SESSION,
+    "resume_session_id": _RUN_SESSION,
+})
+_STREAM_SESSION_END = MappingProxyType({
+    **_OWN_END,
+    "id": _STREAM_SESSION_MESSAGE,
+    _SESSION_ID: _FOREIGN_SESSION,
+    "context_input_tokens": 112,
+})
+_STREAM_SESSION_ALONE = MappingProxyType({
+    **_OWN_ALONE,
+    "first": dict(_STREAM_SESSION_END),
+    "last": dict(_STREAM_SESSION_END),
+})
+_AROUND_OWN_SESSIONS = (_FOREIGN_SESSION, _RUN_SESSION, _FOREIGN_SESSION)
+# Each run with the session each sample of a whole record names, and the summary a whole and a cut record keep.
+_NO_OTHER_LEAD = (
+    (
+        "a lone message naming two sessions",
+        MappingProxyType({_STDOUT_KEY: _TWO_SESSIONS}),
+        ((stream.SESSION,), dict(_NO_LEAD)),
+    ),
+    (
+        "another session's messages around the process's",
+        MappingProxyType({_STDOUT_KEY: _AROUND_OWN}),
+        (_AROUND_OWN_SESSIONS, dict(_OWN_ALONE)),
+    ),
+    (
+        "another session's messages around the resumed session's",
+        _RESUMED_AROUND_OWN,
+        (_AROUND_OWN_SESSIONS, dict(_OWN_ALONE)),
+    ),
+    (
+        "a message of a session too long to keep before the resumed session's",
+        _REFUSED_BESIDE_RESUMED,
+        ((None, _RUN_SESSION), dict(_OWN_ALONE)),
+    ),
+    (
+        "a resumed run whose stream names another session",
+        _RESUMED_INTO_ANOTHER,
+        ((_FOREIGN_SESSION,), dict(_STREAM_SESSION_ALONE)),
+    ),
 )
 _UNFINISHED = (
     ("failed", MappingProxyType({"exit_code": 1, "timed_out": False})),
@@ -120,7 +251,8 @@ class ClaudeRequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
 
     def test_record_carries_the_captured_requests(self) -> None:
         # The captured subagent run: one sample per request in the common shape, each with its scope, its status, and
-        # the report that settled it, its totals as checkpoints of their own scope, and no text of the run.
+        # the report that settled it, its totals as checkpoints of their own scope, its lead thread's context change,
+        # and no text of the run.
         request_usage = self._written_records(stdout=_STDOUT)[0][_REQUEST_USAGE]
         self.assertEqual(_settled(request_usage), _REQUESTS)
         for sample in request_usage[_SAMPLES]:
@@ -129,6 +261,7 @@ class ClaudeRequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
         self.assertEqual(request_usage[_COVERAGE][_STATUS], coverage.INCOMPLETE)
         scopes = tuple(checkpoint["scope"] for checkpoint in request_usage["checkpoints"])
         self.assertEqual(scopes, _CHECKPOINT_SCOPES)
+        self.assertEqual(request_usage["context"]["change"], dict(_LEAD_CHANGE))
         serialized = json.dumps(request_usage)
         for private in _PRIVATE:
             with self.subTest(private=private):
@@ -157,12 +290,32 @@ class ClaudeRequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
                 self.assertEqual(_marker_kinds(trajectory), kinds)
                 self.assertEqual(support.compactions_stated(baseline), (len(kinds), compactions.COMPLETE))
 
+    def test_other_sessions_are_no_lead(self) -> None:
+        # The record keeps every sample, or none of them, and either way a summary of the process's own lead requests
+        # alone: no message whose frames name two sessions, nor one naming another session than the process's -- the
+        # one its stream names, or else the one it resumed -- each endpoint naming its session beside the record's. A
+        # sample names its own session, else the process's; one naming a session too long to keep names none, never
+        # the one the run resumed.
+        for name, run, expected in _NO_OTHER_LEAD:
+            with self.subTest(name):
+                whole = self._written_records(**run)[0]
+                with patch.object(trajectory_limits, "TRAJECTORY_RECORD_BUDGET", 1):
+                    cut = self._written_records(**run)[0][_REQUEST_USAGE]
+                self.assertNotIn(_SAMPLES, cut)
+                self.assertEqual(whole[_SESSION_ID], run.get(_SESSION_ID, support.SESSION_ID))
+                self.assertEqual(
+                    tuple(request_cases.column(whole[_REQUEST_USAGE][_SAMPLES], _SESSION_ID)),
+                    expected[0],
+                )
+                self.assertEqual(whole[_REQUEST_USAGE][_CONTEXT], expected[1])
+                self.assertEqual(cut[_CONTEXT], expected[1])
+
     def test_unfinished_runs_keep_their_requests(self) -> None:
         # What the process printed is its own whether or not it finished or returned a session id.
         for name, ending in _UNFINISHED:
             with self.subTest(name):
                 record = self._written_records(stdout=_INTERRUPTED, backend=protocol.CLAUDE, session_id=None, **ending)
-                self.assertNotIn("session_id", record[0])
+                self.assertNotIn(_SESSION_ID, record[0])
                 request_usage = record[0][_REQUEST_USAGE]
                 self.assertEqual(len(request_usage[_SAMPLES]), 1)
                 self.assertEqual(request_usage[_COVERAGE][_STATUS], coverage.INCOMPLETE)

@@ -6,8 +6,10 @@ What a step's usage counts is pinned to agy 1.4.10, the same captures the run ac
 carries one generation's usage -- a response's, or a helper generation's such as a `checkpoint` step's -- under
 `input_tokens` (ordinary input apart from `cache_read_tokens`), `output_tokens` (holding `thinking_tokens`), and
 `total_tokens` (input plus output). A step is keyed by its conversation and `step_index`, so two steps reporting equal
-counts stay two requests, and a step repeated over many frames stays one. Observations keep the order the stream
-completed them in, a `checkpoint` step's among them.
+counts stay two requests, and a step repeated over many frames stays one, of the first step type they name that this
+collection keeps: one whose frames name two -- one too long to keep differing from any kept -- is of neither
+established, so its context input is compared with no other step's. Observations
+keep the order the stream completed them in, a `checkpoint` step's among them.
 
 Only this process's stream is read. A resumed run prints only its own steps, so its observations are its own; the
 terminal `result` usage counts the whole conversation, every earlier process of it included, so it is kept as a
@@ -29,7 +31,7 @@ from __future__ import annotations
 
 from collections import Counter, deque
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -72,6 +74,8 @@ _RELATED_COUNTERS = MappingProxyType({
     normalization.REASONING_TOKENS: "thinking_tokens",
 })
 _ENVELOPES = (agy_events.INIT, agy_events.STEP_UPDATE, agy_events.RESULT_EVENT)
+# What a step whose frames named two step types is established as neither of.
+_KIND_DISPUTED = frozenset((request_models.KIND,))
 
 
 def malformed_envelope(event: dict[str, Any]) -> bool:
@@ -163,6 +167,11 @@ class Observations:
             settlement=settled.settlement,
             source_kind=step.kind,
             source_duration_s=step.duration,
+            branch=self.branch(step.key[0]),
+            # A response and a helper generation each send a context of their own, so a step naming no kind, or two,
+            # is compared with neither.
+            kinded=True,
+            disputed=_KIND_DISPUTED if len(step.kinds) > 1 else frozenset(),
         )
         self.orders[step.key[0]] += 1
         self.kept.append(observation)
@@ -182,6 +191,16 @@ class Observations:
             parent_step_index=parent.parent_step_index,
             subagent_type=parent.subagent_type,
         )
+
+    def branch(self, conversation: str | None) -> request_models.BranchKey | None:
+        """The branch a step or marker of `conversation` is on: the lead thread where it is the process's own.
+
+        One naming no conversation in a stream where whose it is stays unknown is on no established branch, since it
+        may be any conversation's.
+        """
+        if not self.branches.foreign(conversation):
+            return request_models.LEAD_THREAD
+        return None if conversation is None else (conversation,)
 
     def _unplaced(self, step: StepFold) -> bool:
         """Whether a request naming no conversation is kept in a stream where whose it is stays unknown."""
@@ -326,6 +345,8 @@ def collect(stdout: str, fallback_model: str | None = None) -> coverage.RequestU
             observed_checkpoints=fold.observed_checkpoints,
         ),
         observations=tuple(observations.kept),
-        markers=tuple(fold.branches.markers),
+        markers=tuple(
+            replace(marker, branch=observations.branch(marker.conversation_id)) for marker in fold.branches.markers
+        ),
         checkpoints=tuple(fold.checkpoints),
     )

@@ -30,7 +30,7 @@ SAMPLE_KEYS = frozenset((
     "trajectory_turn", "position", "branch_order", "source_kind", "source_timestamp", "source_duration_s", "model",
     "model_source", "context_capacity", "source_version", "scope", "status", "settlement", "raw",
     "context_input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_lifetimes",
-    "reasoning_tokens", "total_tokens", "source_total_tokens", "overlap", "evidence",
+    "reasoning_tokens", "total_tokens", "source_total_tokens", "overlap", "evidence", "context_change",
 ))
 SECRET = "sk-ant-DEADBEEF-conversation-0123456789"
 SPOKEN = "the-words-the-agent-said"
@@ -140,7 +140,7 @@ def charged_entries(trajectory: trajectory_models.AgentTrajectory) -> list[tuple
         *_sized(ARRAYS[0], trajectory.turns),
         *_sized(ARRAYS[1], trajectory.source_items),
         *_sized(ARRAYS[2], request_usage.markers),
-        *_sized(ARRAYS[3], request_usage.observations),
+        *_sized(ARRAYS[3], request_usage.samples()),
         *_sized(ARRAYS[4], steps),
     ]
 

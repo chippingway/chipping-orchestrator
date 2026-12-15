@@ -18,6 +18,10 @@ samples the ones the record kept; a scan a bound cut short is `partial`, so its 
 invocation's, and one that established nothing of the invocation is `none`, whatever lines it read. Source
 limitations -- what a provider's stream never reports, such as timestamps or cache writes -- are listed apart from the
 gaps, since they say nothing about whether this run's collection was whole.
+
+A collection serializes each sample with how its context input moved from the one before it on its branch, and the
+lead thread's summary of that, as `request_context` reads them off every observation it holds; the coverage is what
+says whether those are all the run's requests.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
-from orchestrator.observability.usage import request_normalization as normalization
+from orchestrator.observability.usage import request_context, request_normalization as normalization
 from orchestrator.observability.usage.request_models import (
     OUTPUT_SCOPE,
     PROVISIONAL,
@@ -260,10 +264,22 @@ class RequestUsage:
             "retained_checkpoints": len(self.checkpoints),
         }
 
+    def context(self) -> dict[str, Any] | None:
+        """The lead thread's context summary over every observation held; None where none is."""
+        return request_context.lead_summary(self.observations, self.markers)
+
+    def samples(self) -> Iterator[dict[str, Any]]:
+        """Each observation as a record serializes it: its own fields, then how its context input moved."""
+        changes = request_context.changes(self.observations, self.markers)
+        for observation, change in zip(self.observations, changes, strict=True):
+            yield {**observation.to_dict(), request_context.CONTEXT_CHANGE: change.to_dict()}
+
     def to_dict(self) -> dict[str, Any]:
+        context = self.context()
         return {
             "coverage": self.summary(len(self.observations), len(self.markers)),
             "checkpoints": [checkpoint.to_dict() for checkpoint in self.checkpoints],
+            **({} if context is None else {"context": context}),
             "markers": [marker.to_dict() for marker in self.markers],
-            "samples": [observation.to_dict() for observation in self.observations],
+            "samples": list(self.samples()),
         }

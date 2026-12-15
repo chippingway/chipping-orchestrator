@@ -192,10 +192,12 @@ def build_trajectory_record(
     breakdown rides along as `turns` (empty on codex, whose usage frames are
     cumulative -- `build_record` then drops the key).
 
-    The collected request usage rides along as `request_usage`: its coverage
-    and checkpoints charged with the headline and always kept, its markers and
-    samples drawn after the item accounting and before the steps, as the
-    `requests` owner describes. A trajectory nothing collected requests for
+    The collected request usage rides along as `request_usage`: its coverage,
+    its checkpoints, and -- where it observed a request -- its lead thread's
+    context summary charged with the headline and always kept, the summary
+    read over every request so that a budget cut leaves it whole, and its
+    markers and samples, each sample with its context change, drawn after the
+    item accounting and before the steps, as the `requests` owner describes. A trajectory nothing collected requests for
     leaves it None, and `build_record` drops the key.
 
     The parser's per-item accounting rides along as `source_items` (codex-only
@@ -217,7 +219,8 @@ def build_trajectory_record(
     `truncated` is set. Only the small bounded summaries are always kept
     whole: `run_usage`, the `source_item_counts` that state how many items
     were identified and how they were disposed of however few of their ids
-    survived, and the request usage coverage and checkpoints. A dropped
+    survived, and the request usage coverage, checkpoints, and context
+    summary. A dropped
     accounting row also sets `source_items_truncated`, so a prefix of the ids
     is never readable as the whole set. `build_record` drops every
     `None`-valued field, so an absent prompt, empty system prompt, no-trigger

@@ -49,8 +49,8 @@ from orchestrator.observability.usage import (
 )
 from orchestrator.observability.usage.model_names import CLAUDE_MODEL_PATHS, nonempty_string
 from orchestrator.observability.usage.request_claude_counters import malformed_usage, usage_readings
-from orchestrator.observability.usage.request_claude_messages import Names, RequestFold, handback_names
-from orchestrator.observability.usage.request_claude_reports import SESSION_ID, Process
+from orchestrator.observability.usage.request_claude_messages import Names, RequestFold, handback_names, place_call
+from orchestrator.observability.usage.request_claude_reports import SESSION_PATHS, Process
 
 TURN = "turn"
 HANDBACK = "handback"
@@ -58,6 +58,7 @@ LINE = "line"
 _EVENT = "event"
 _AGENT_ID = "agentId"
 _FRAME_AGENT_ID = "agent_id"
+_AGENT_PATHS = ((_FRAME_AGENT_ID,),)
 _API_MESSAGE_ID = "api_message_id"
 _REQUEST_ID = "request_id"
 _TIMESTAMP = "timestamp"
@@ -144,13 +145,14 @@ def _message_names(
 
     Its model is read where the run parsers read a Claude frame's -- its message, a stream event's message, then the
     frame itself -- so a request runs on the model its own frame names wherever that frame names it; a model named
-    there that this collection refused is `REFUSED`, never one read further on, nor none.
+    there that this collection refused is `REFUSED`, never one read further on, nor none, and so is an agent or a
+    session it refused.
     """
     return Names(
         message_id=metadata.text(_named_message(event, message)),
         request_id=metadata.text(event.get(_REQUEST_ID)),
-        session_id=metadata.text(event.get(SESSION_ID)),
-        agent_id=metadata.text(event.get(_FRAME_AGENT_ID)),
+        session_id=metadata.first_text(event, SESSION_PATHS),
+        agent_id=metadata.first_text(event, _AGENT_PATHS),
         model=metadata.first_text(event, CLAUDE_MODEL_PATHS),
         timestamp=metadata.text(event.get(_TIMESTAMP)),
     )
@@ -338,7 +340,11 @@ class TurnFeed:
 
 @dataclass
 class StreamFold:
-    """One bounded pass over a process's stream: its requests, its process reports, and the trajectory's own turns."""
+    """One bounded pass over a process's stream: its requests, its process reports, and the trajectory's own turns.
+
+    `placed` is whether the frame `request` last placed named no other call than an earlier frame of its request; the
+    names that frame gives are folded next, so a frame naming another call, another agent, or both is one gap.
+    """
 
     scan: request_scan.EventScan
     process: Process
@@ -346,6 +352,7 @@ class StreamFold:
     requests: RequestIndex
     envelopes: int = 0
     gaps: Counter[str] = field(default_factory=Counter)
+    placed: bool = True
 
     @classmethod
     def read(cls, stdout: str) -> StreamFold:
@@ -390,10 +397,10 @@ class StreamFold:
         Every frame of a request places it, whatever kind of frame it is: a message frame by the call it names as its
         parent and by the subagent's agent it names, which makes the request the subagent's even naming no call, and a
         hand-back -- always a subagent's -- by the `call` it answers. So a later frame naming the call or the agent an
-        earlier one left out completes its branch, while one naming another call than an earlier one is a
-        `subagent-attribution-conflicting` gap.
+        earlier one left out completes its branch, while one naming another call or agent than an earlier one -- one
+        too long to keep beside one kept included -- is a `subagent-attribution-conflicting` gap, counted once for the
+        frame as its names are folded.
         """
-        handback = key[0] == HANDBACK
         held = self.requests.join(key, frame)
         if held is None:
             # A frame naming a request only by an id the stream gave more than one message settles none of them.
@@ -407,13 +414,14 @@ class StreamFold:
             request = RequestFold(
                 position,
                 None if held[0] == LINE else str(held[1]),
-                handback=handback,
+                handback=key[0] == HANDBACK,
             )
             self.requests.held[held] = request
-        raw_branch = call if handback else frame.get(request_models.PARENT_TOOL_USE_ID)
-        subagent = handback or raw_branch is not None or bool(frame.get(_FRAME_AGENT_ID))
-        if not request.placed(self.process.metadata.text(raw_branch), subagent=subagent):
-            self.gaps[coverage.SUBAGENT_ATTRIBUTION_CONFLICTING] += 1
+        raw_branch = call if request.handback else frame.get(request_models.PARENT_TOOL_USE_ID)
+        # An agent named by any value is the subagent's, one this collection refused -- no string at all -- included.
+        agent = frame.get(_FRAME_AGENT_ID)
+        subagent = request.handback or raw_branch is not None or agent not in (None, "")
+        self.placed = place_call(request, self.process.metadata, raw_branch, subagent=subagent)
         if subagent:
             self.process.launch(raw_branch)
         return request
@@ -426,12 +434,13 @@ class StreamFold:
         *,
         closing: bool,
     ) -> None:
-        """Fold one message frame's names and usage into its request."""
-        request.names = request.names.merged(_message_names(self.process.metadata, event, message))
+        """Fold one message frame's names and usage into its request, one naming another call or agent being a gap."""
+        names = _message_names(self.process.metadata, event, message)
         usage = message.get(protocol.USAGE)
         self.gaps[coverage.MALFORMED_USAGE] += malformed_usage(usage)
-        if isinstance(usage, dict):
-            request.absorb(usage_readings(usage), closing=closing)
+        readings = usage_readings(usage) if isinstance(usage, dict) else {}
+        absorbed = request.absorb(names, readings, closing=closing)
+        self.gaps[coverage.SUBAGENT_ATTRIBUTION_CONFLICTING] += not (absorbed and self.placed)
 
     def _assistant(self, ordinal: int, position: int, event: dict[str, Any]) -> None:
         message = event.get(protocol.MESSAGE)
@@ -478,7 +487,10 @@ class StreamFold:
             self.absorb(request, event, message, closing=kind == _MESSAGE_DELTA)
         else:
             # A content event carries no usage, but names the message's session and timestamp as any frame of it does.
-            request.names = request.names.merged(_message_names(self.process.metadata, event, message))
+            self.gaps[coverage.SUBAGENT_ATTRIBUTION_CONFLICTING] += not (
+                request.absorb(_message_names(self.process.metadata, event, message), {}, closing=False)
+                and self.placed
+            )
 
     def _handback(self, ordinal: int, position: int, event: dict[str, Any]) -> None:
         """Fold a subagent hand-back under the call it answers, keyed as the accounting's settlement keys it.
@@ -501,5 +513,11 @@ class StreamFold:
         request = self.request(key, position, event, call=call)
         if request is None:
             return
-        request.names = request.names.merged(handback_names(self.process.metadata, event, handback))
-        request.absorb(usage_readings(usage), closing=True)
+        self.gaps[coverage.SUBAGENT_ATTRIBUTION_CONFLICTING] += not (
+            request.absorb(
+                handback_names(self.process.metadata, event, handback),
+                usage_readings(usage),
+                closing=True,
+            )
+            and self.placed
+        )

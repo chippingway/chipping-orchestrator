@@ -10,7 +10,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orchestrator.observability.analytics import sink as analytics_sink
-from orchestrator.observability.usage import protocol, request_coverage as coverage, trajectory as usage_trajectory
+from orchestrator.observability.usage import (
+    protocol,
+    request_coverage as coverage,
+    trajectory as usage_trajectory,
+    trajectory_models,
+)
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import (
     request_usage_cases as cases,
@@ -20,6 +25,7 @@ from tests.observability.usage import usage_agy_stream_capture as capture, usage
 from tests.support import agy_stream as stream
 
 _REQUEST_USAGE = "request_usage"
+_CONTEXT = "context"
 _COVERAGE = "coverage"
 _SAMPLES = "samples"
 _STATUS = "status"
@@ -175,9 +181,11 @@ class RequestRetentionTest(unittest.TestCase):
                 record = cases.built(trajectory, entries, cut)
                 self.assertEqual(cases.kept_counts(record), cases.drawn_counts(entries, cut))
                 self.assertIs(bool(record.get("truncated")), cut < whole)
+                self._assert_context_kept(record, trajectory)
 
     def test_coverage_is_kept_when_no_sample_fits(self) -> None:
-        record = cases.built(cases.every_array_trajectory(), [], 0)
+        trajectory = cases.every_array_trajectory()
+        record = cases.built(trajectory, [], 0)
         request_usage = record[_REQUEST_USAGE]
         summary = request_usage[_COVERAGE]
         self.assertNotIn(_SAMPLES, request_usage)
@@ -185,3 +193,16 @@ class RequestRetentionTest(unittest.TestCase):
         self.assertEqual(summary[_REASONS], {coverage.STORAGE_BUDGET: 3})
         self.assertEqual(summary["observed_samples"], 2)
         self.assertEqual(summary["retained_samples"], 0)
+        self.assertEqual(request_usage[_CONTEXT]["lead_requests"], 2)
+        self._assert_context_kept(record, trajectory)
+
+    def _assert_context_kept(self, record: dict, trajectory: trajectory_models.AgentTrajectory) -> None:
+        """The run's context summary, read over every request it observed, and each kept sample's change, as collected.
+
+        So a record keeping one sample, or none, still compares the run's first lead-thread request with its last.
+        """
+        collected = trajectory.request_usage.to_dict()
+        kept = record.get(_REQUEST_USAGE, {})
+        samples = kept.get(_SAMPLES, [])
+        self.assertEqual(kept[_CONTEXT], collected[_CONTEXT])
+        self.assertEqual(samples, collected[_SAMPLES][: len(samples)])

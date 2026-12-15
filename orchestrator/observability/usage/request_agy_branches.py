@@ -309,7 +309,7 @@ class Branches:
             self._read_child(parent, subagent)
 
     def attribution(self, step: StepFold, fallback_model: str | None) -> request_models.RequestAttribution:
-        foreign = self._foreign(step.key[0])
+        foreign = self.foreign(step.key[0])
         model = step.own_model if foreign or step.own_model is not None else step.process_model
         if model == UNKEPT_MODEL or (model is None and foreign):
             return request_models.RequestAttribution(None, request_models.UNESTABLISHED)
@@ -319,6 +319,12 @@ class Branches:
         if fallback is not None:
             return request_models.RequestAttribution(fallback, request_models.CONFIGURED_FALLBACK)
         return request_models.RequestAttribution(None, request_models.UNAVAILABLE)
+
+    def foreign(self, conversation: str | None) -> bool:
+        """Whether a step may belong to a conversation other than the process's own."""
+        if conversation is None:
+            return self.census.unplaced
+        return conversation in self.children or conversation != self.process_conversation
 
     def _init_conversation(self, raw: Any) -> tuple[str | None, bool]:
         """The conversation one `init` belongs to, and whether that is established.
@@ -334,12 +340,6 @@ class Branches:
         if named is not None or self.process_refused:
             self.process_conversation = named
         return self.process_conversation, True
-
-    def _foreign(self, conversation: str | None) -> bool:
-        """Whether a step may belong to a conversation other than the process's own."""
-        if conversation is None:
-            return self.census.unplaced
-        return conversation in self.children or conversation != self.process_conversation
 
     def _read_child(self, parent: ParentKey, subagent: Any) -> None:
         named = subagent if isinstance(subagent, dict) else {}

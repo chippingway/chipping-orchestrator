@@ -388,6 +388,7 @@ class Requests:
     ) -> request_models.RequestObservation:
         """One request as its sample, keyed by the log line that reported it."""
         position = report.line.position
+        turn_id = None if turn is None else turn.turn_id
         parent = None if turn is None else turn.parent_turn_id
         return request_models.RequestObservation(
             identity=request_models.RequestIdentity(
@@ -395,7 +396,7 @@ class Requests:
                 kind=request_models.NATIVE_POSITION,
                 conversation_id=self.session_id,
                 session_id=self.session_id,
-                turn_id=None if turn is None else turn.turn_id,
+                turn_id=turn_id,
                 parent_turn_id=parent,
             ),
             position=position,
@@ -409,6 +410,7 @@ class Requests:
             settlement=SETTLED_BY_TOKEN_COUNT,
             source_timestamp=report.line.stamp,
             source_flags=report.flags,
+            branch=request_models.LEAD_THREAD if parent is None else (turn_id,),
         )
 
 
@@ -492,14 +494,17 @@ class Notes:
             self.gaps[coverage.CORRELATION_LIMIT] += 1
             return
         model, previous = models or (None, None)
+        turn_id = None if turn is None else turn.turn_id
+        parent = None if turn is None else turn.parent_turn_id
         self.markers.append(request_models.RequestMarker(
             kind=kind,
             position=line.position,
             conversation_id=self.session_id,
             model=model,
             previous_model=previous,
-            turn_id=None if turn is None else turn.turn_id,
-            parent_turn_id=None if turn is None else turn.parent_turn_id,
+            turn_id=turn_id,
+            parent_turn_id=parent,
+            branch=request_models.LEAD_THREAD if parent is None else (turn_id,),
         ))
 
     def compacted(self, line: native.Line) -> None:

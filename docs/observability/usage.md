@@ -38,17 +38,18 @@ completed-step usage live in `agy_events.py` / `agy_summary.py`, with `agy_reque
 a run's CLI slug is priced as and the estimate its steps are priced at, and its text and tool timeline in
 `trajectory_agy.py`. Per-request usage has owners of its own: `request_models.py` the observation, marker, and
 checkpoint records, `request_normalization.py` the common counters every provider's are read into,
-`request_coverage.py` the coverage a collection states and the field the observations ride in,
-`request_compactions.py` the compaction count and coverage an `agent_exit` record states off a collection,
-`request_scan.py` the bounded pass a collector reads stdout in, `request_agy.py` with `request_agy_steps.py` and
-`request_agy_branches.py` the Antigravity collector, its step fold, and its conversation attribution, and
-`request_claude.py` with `request_claude_stream.py`, `request_claude_messages.py`, `request_claude_counters.py`, and
-`request_claude_reports.py` the Claude collector, its stream fold, its request fold, the counters a usage block is read
-for, and what the stream reports of its process, and `request_codex.py` with `request_codex_scope.py`,
-`request_codex_turns.py`, `request_codex_fold.py`, `request_codex_settlement.py`, and `request_codex_counters.py` the
-Codex collector over the native session log lines the trajectory sink hands it. Those owners place the invocation's
-lines and turns, fold the log, decide which reports prove requests and which records they answer, and read the counters
-in each usage block. See [request usage observations](#request-usage-observations). The
+`request_coverage.py` the coverage a collection states and the field the observations ride in, `request_compactions.py`
+the compaction count and coverage an `agent_exit` record states off a collection, `request_context.py` how each
+request's context input moved along its branch and over the lead thread, `request_scan.py` the bounded pass a collector
+reads stdout in, `request_agy.py` with `request_agy_steps.py` and `request_agy_branches.py` the Antigravity collector,
+its step fold, and its conversation attribution, and `request_claude.py` with `request_claude_stream.py`,
+`request_claude_messages.py`, `request_claude_counters.py`, and `request_claude_reports.py` the Claude collector, its
+stream fold, its request fold, the counters a usage block is read for, and what the stream reports of its process, and
+`request_codex.py` with `request_codex_scope.py`, `request_codex_turns.py`, `request_codex_fold.py`,
+`request_codex_settlement.py`, and `request_codex_counters.py` the Codex collector over the native session log lines the
+trajectory sink hands it. Those owners place the invocation's lines and turns, fold the log, decide which reports prove
+requests and which records they answer, and read the counters in each usage block. See [request usage
+observations](#request-usage-observations). The
 trajectory classifier reuses the same event decoder, pricing path, and skill evidence owners, so the resilience and
 cost-precedence contracts are defined once. Tests intercept parsers on the module their caller imports. The package
 initializer re-exports the public parsers and result types; callers name the defining owner so patches reach it.
@@ -707,20 +708,21 @@ contributes its steps and nothing else. `AgentTrajectory.to_dict()` carries the 
 
 ## Request usage observations
 
-`parse_agent_request_usage(backend, stdout, fallback_model=None, native_session=None)` on `trajectory.py` collects one
-run's usage request by request: a `RequestUsage` (`request_coverage.py`) holding one observation per request the source
-settled usage for, the explicit boundary markers it printed, its aggregate checkpoints, and the coverage of the
-collection. It is `AgentTrajectory`'s `request_usage` field, kept apart from Claude's per-turn `turns`: the trajectory
-parsers leave it `None`, and the trajectory writer collects it on every tracked exit behind a failure boundary of its
-own, as the [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes. Every backend has a
-collector: an Antigravity and a Claude run's read its stdout, and a Codex run's reads the native session log the
-trajectory writer hands it as `native_session`, since its stdout prints no request (Codex requests, below). Request
+`parse_agent_request_usage(backend, stdout, fallback_model=None, native_session=None, resumed=None)` on `trajectory.py`
+collects one run's usage request by request: a `RequestUsage` (`request_coverage.py`) holding one observation per
+request the source settled usage for, the explicit boundary markers it printed, its aggregate checkpoints, and the
+coverage of the collection. It is `AgentTrajectory`'s `request_usage` field, kept apart from Claude's per-turn
+`turns`: the trajectory parsers leave it `None`, and the trajectory writer collects it on every tracked exit behind a
+failure boundary of its own, as the [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes.
+Every backend has a collector: an Antigravity and a Claude run's read its stdout -- a resumed Claude run's beside the
+session it resumed, handed over as `resumed` -- and a Codex run's reads the native session log the trajectory writer
+hands it as `native_session`, since its stdout prints no request (Codex requests, below). Request
 usage ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
 earlier releases included, leaves the field out, which means its run's requests were not collected, never that it made
 none.
 The contract is observation alone: pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned totals, the
 cost and token evidence, Claude's turns, and the viewer's timeline are computed exactly as they would be without it,
-and never read a sample, marker, or checkpoint.
+and never read a sample, marker, checkpoint, or context change.
 
 **What an observation carries.** `request_models.py` defines the record; each sample serializes these keys, and a key
 the stream gave nothing for is absent rather than null:
@@ -751,17 +753,20 @@ the stream gave nothing for is absent rather than null:
   (`final` or `provisional`), and `settlement`, the report the status rests on;
 - counters: `raw`, the counters its collector allowlists, as whole counts -- a negative whole number included, and a
   value that is no whole count left out, its field `invalid` -- the normalized counters below, the `overlap` profile
-  they were read under, and `evidence`, one state for each normalized field.
+  they were read under, and `evidence`, one state for each normalized field;
+- context: `context_change`, how its context input moved from the request before it on its own branch (Context
+  changes, below).
 
 Nothing is inferred into a sample: no timestamp, order across conversations, context capacity, or model is taken from
 unrelated data. A marker (`markers`) is an explicit boundary the stream printed -- `model-change`, with the `model` and
 `previous_model`, or a `compaction` or `reset` of the context -- with the `conversation_id` or `parent_tool_use_id` of
-the branch it bounds, or a Codex child turn's `turn_id` and `parent_turn_id`, and none is inferred where the stream
-prints no such boundary. A checkpoint (`checkpoints`) is
-aggregate usage over a wider scope than one request -- a terminal total over its whole `conversation`, every
-`lead-thread` request of one process, or every request one `model` served in it, that model named beside it -- with
-its `raw` counters, `turns`, `source_status`, and an `evidence` map naming each counter it reported no usable count
-for or its own arithmetic contradicts. Neither is a request: neither is
+the branch it bounds, or a Codex child turn's `turn_id` and `parent_turn_id`, where the stream named one, and none is
+inferred where the stream prints no such boundary. A Claude compaction naming its subagent by `agent_id` alone
+serializes no branch identity, while the context changes count it on that agent's branch (Context changes, below).
+A checkpoint (`checkpoints`) is aggregate usage over a wider scope than one request -- a terminal total over its whole
+`conversation`, every `lead-thread` request of one process, or every request one `model` served in it, that model
+named beside it -- with its `raw` counters, `turns`, `source_status`, and an `evidence` map naming each counter it
+reported no usable count for or its own arithmetic contradicts. Neither is a request: neither is
 counted as one, and a reader reconciles a checkpoint only against samples of its own scope. Only allowlisted counters
 and correlation metadata enter any of the three: no prompt, response or tool text, reasoning text, credential, or
 source dictionary.
@@ -868,6 +873,73 @@ leaves the count `complete`. It is `unavailable`, with no count, where the scope
 `unavailable` -- a stream printing no event (`no-stream-events`) or a collector that failed (`collector-error`) among
 them -- a Codex scan was cut before it read one of the invocation's own lines, or the source marks none. The count is
 taken before the trajectory's record budget drops a marker, so a record keeping fewer markers leaves it whole.
+
+**Context changes.** `request_context.py` reads how much context input each request sent beside the request before it
+on its own branch, from the normalized `context_input_tokens` alone. The difference holds the output and tool results
+the earlier request led to, any new prompt, and whatever a compaction or reset dropped, never split among them. A
+branch is the lead thread, one Claude subagent call -- or its agent, where the call is unnamed or too long to keep --
+one Antigravity subagent conversation, or one Codex child turn, as each collector keys its observations and markers
+within the collection; the key is never serialized, and a sample's `parent_tool_use_id`, `agent_id`,
+`conversation_id`, or `parent_turn_id` says where it sits. A sample is on no established branch where its stream
+leaves whose it is unknown -- a Claude subagent's request naming neither a call nor an agent the collection kept, and
+an Antigravity step naming no conversation in a stream where it could be more than one conversation's -- so its change
+is `unknown` as `branch-unestablished`, compared with no other request, and a marker on no established branch is
+counted on none. A Claude message whose frames named two calls or two agents -- a call or agent too long to keep
+beside a kept one among them, in either order -- keeps its `parent_tool_use_id` and `branch_order` on the call it kept,
+but whose it is stays unknown: its change is `unknown` as `branch-unestablished`, so is the change of the next sample
+there, compared with it, and it is no `model-change` on that branch. A message whose frames named two calls, or two
+agents, too long to keep is held the same way, with no `subagent-attribution-conflicting` gap, since the two cannot be
+told apart though they need not be one -- each name refused is still an `oversize-metadata` gap. Two samples of one
+call naming two agents -- one too long to keep differing from any kept, and two such never taken
+for one -- are not compared either, and no `model-change` is marked between them. Any other sample's `context_change`
+is `opening` for the first sample of its branch, compared with nothing, since no run is taken to start at zero;
+otherwise it is `measured`, or `provisional` where either request's usage is, with its signed `tokens`, the later
+context input minus the earlier one. A pair that cannot be compared is `unknown` with the first `reason` that holds:
+`branch-unestablished` (either is a message two subagents' or two sessions' frames named, or the two name two agents
+or are in two sessions -- a message naming none in its process's -- a session too long to keep differing from any kept
+and two such, in one message or two or the process's, never taken for one),
+`output-only` (either observed its output alone), `input-unknown` (either established no context input -- missing,
+invalid, conflicting, or unsupported), `kind-unestablished` (an Antigravity step naming no step type, or whose frames
+named two, which could be a response or a helper generation), `kind-changed` (their `source_kind` differs, as an
+Antigravity response step's does from a `checkpoint` helper generation's, which sends a context of its own),
+`model-unestablished`
+(either names no model, or only the `unknown` placeholder, or is a Claude message whose frames named two, or names none
+of its own in another session than the process's, the process's or configured model it is attributed being no model of
+that session's, or in a process whose `init` named only a model this collection refused, the configured model it is
+attributed being no model established beside one unknown), or `model-changed`. A step type, model, or
+agent too long to keep differs from any kept; two such step types or models cannot be told apart, while two agents
+too long to keep are never taken for one. A sample keeps the first step type or model it kept, while the comparison
+establishes neither of two, and a Claude message whose frames named two models is no `model-change`. Claude and Codex
+name no kind for any request, so theirs are compared as one kind.
+`boundaries` counts by kind the `model-change`, `compaction`, and `reset` markers the stream printed on that branch
+since the earlier sample -- up to an opening, for one, and none where the two share no established branch -- leaving
+out a Claude marker read from a frame whose agent or session and either sample's could be two subagents' or two
+sessions -- two named that differ, or two agents or two sessions one too long to keep -- a sample's own message never
+set apart from itself. A compaction is read from its own frame, in the session it names, if any, and a `model-change`
+from its message and the one whose model it changes from, each in the session its frames named, else the process's -- a
+session too long to keep being none the collection kept, never the process's, and a process's own session too long to
+keep being one no message is taken to share. So a drop shows the compaction beside it, and nothing is inferred where
+the stream printed no marker. The collection's `context` summary covers the process's own lead thread alone:
+`lead_requests`, the samples established as its own -- never a Claude message naming a session the process's cannot
+be, one too long to keep included, which is another session's -- its `first` and `last` of them -- each `id`,
+`session_id`, `source_kind`, `model`, `status`, and `context_input_tokens`, a kind or model its frames named two of
+left out, and a `session_id` only where the sample has one: a Claude request's where a session is kept for it, and a
+Codex request's, while an Antigravity step names none, its conversation leading a `conversation-step` `id` -- and
+their `change`, in the same shape, compared and bounded as two samples of one branch are, `unknown` as
+`single-request` where the thread holds one such sample and `no-lead-requests` where no sample is established as the
+lead thread's -- every one a subagent's, on no established branch, as a message whose frames named two sessions is, or
+another session's; a collection with no sample carries no summary. The summary is read over every observed sample,
+whatever a record keeps of them. Neither is more whole than the coverage beside it: a gap is counted, not placed, so a
+change can span a request the collection did not observe. No running sum, `result` total, or checkpoint ever stands in
+for a context size, and no change is priced, summed, or read into the run's usage. Each run's record opens at its own
+first request: a resumed run's opening can hold the context it reloaded, what it was resumed with, or both -- the
+captured Codex model switch's opening request settles before its compaction and its new user message are logged -- and
+nothing tells which. Comparing it with the run it resumed is a reader's join of the two trajectory records on their
+`session_id`, each naming its own process by `invocation`, and is unsupported where a summary endpoint's `session_id`
+differs from its record's -- a resumed Claude run whose stream names another session than the one it was launched to
+resume, which a record names -- however many samples the record kept. On the captured Codex session the fresh run's
+last request read 13,000 context-input tokens and its resume opened at 14,000 on the same model, while the fresh run's
+usage, summed over its three requests, counts 37,000 input tokens.
 
 **Bounded scan.** A collector reads stdout a second time, so `request_scan.py` bounds everything it adds, as module
 defaults read when a collection starts. The scan itself holds to at most 64 Mi characters of stdout (`MAX_SCAN_CHARS`;
@@ -1022,10 +1094,14 @@ a message whose final report breaks out none has no thinking count. The main cap
 
 A subagent prints its messages under the `parent_tool_use_id` of the call that launched it and its `agent_id`, but no
 stream events, so each keeps its start output as `provisional` -- except where `modelUsage` settles it. Any frame of a
-message naming the agent but no call -- a block, a start or close, or a content event -- makes it the subagent's: its
-call is unknown, a `subagent-unidentified` gap, and it never takes the lead thread's model. Every frame of a message
-places it, so a later frame naming the call or the agent an earlier one left out makes it the subagent's, and one naming
-another call than an earlier frame is a `subagent-attribution-conflicting` gap, the first call kept. The stream fold
+message naming the agent but no call -- a block, a start or close, or a content event, its `agent_id` any value but
+null or an empty string, no string at all included -- makes it the subagent's: its call is unknown, a
+`subagent-unidentified` gap, and it never takes the lead thread's model. Every frame of a message places it, so a later
+frame naming the call or the agent an earlier one left out makes it the subagent's, and one naming another call or
+agent than an earlier frame -- a call or agent too long to keep beside a kept one included -- is a
+`subagent-attribution-conflicting` gap, the first names kept: one for the frame however many of its names differ, while
+two requests held apart until a frame bridges their message and request ids add one for the join, however many of
+one's frames named another call or agent than the other's. The stream fold
 feeds every event to the trajectory's own `ClaudeTurnUsageBuilder`, whose settlement is the run accounting's, and where
 that settles a model's sole open message -- a subagent's, in a stream whose `modelUsage` reports every input and cache
 total for the model, each equal to what the stream printed -- the sample takes that output as `final` (`model-usage`),
@@ -1069,9 +1145,15 @@ turns, so the requests it keeps name none. A sample is placed at the line first 
 its place on its own branch -- the lead thread, or one subagent call (`parent_tool_use_id`) -- never across branches.
 Its `id` is its message id -- a stream event's `api_message_id` included -- (`api-message`), else its `request_id`
 (`api-request`), else `position:<line>` (`source-position`); its `session_id` is its frames' own, else the process's
-(`init`, then `result`). Its model is the one its own frames name (`stream`), read where the run parsers read a Claude
+(`init`, then `result`), else, for a message naming none where the stream names none, the session the run was
+launched to resume -- which leaves `no-session-id` among the limitations, the stream having left it out -- and absent
+where none of them is kept. A process naming only a session too long to keep, or launched to resume one where its
+stream names none, is in that session, refused with an `oversize-metadata` gap, and so are its messages naming none:
+never one another message names. A message naming only a session too long to keep is in none the run resumed. Its model
+is the one its own frames name (`stream`), read where the run parsers read a Claude
 frame's -- its message, a stream event's message, then the frame itself: a lead-thread message naming none falls back to
-the `init` model and then the configured `--model` (`configured-fallback`), while a subagent's message or hand-back
+the `init` model and then the configured `--model` (`configured-fallback`) -- which it keeps where the `init` model
+was refused, though its context input is then compared on no model -- while a subagent's message or hand-back
 naming none is `unestablished`, never the lead thread's. A model a frame named that this collection refused is a
 `malformed-metadata` gap where it is no string, passed over for the next place as the run parsers pass it over, and an
 `oversize-metadata` gap where it is too long to keep, the one the run parsers read; a message whose frames name no
@@ -1079,9 +1161,13 @@ model kept but one refused is `unestablished` too, never the `init` or configure
 unknown rather than unnamed. The `init` frame's `claude_code_version` is every sample's
 `source_version`, the `contextWindow` the last `modelUsage` reports for a sample's model its `context_capacity`, and a
 frame's `timestamp` its `source_timestamp`, each only where the stream supplied it. A message naming another model than
-the previous one on its branch is a `model-change` marker with its branch's call, and a `system` `compact_boundary`
-frame a `compaction` marker -- except one replayed under a `uuid` already marked, or naming a `uuid` this collection
-refused, which marks none, as **Compaction counts** above sets out.
+the previous one on its branch, whichever agent's that was, is a `model-change` marker with its branch's call, unless
+the two could be two subagents' by their agents, or two sessions' by the sessions they are read in -- one whose frames
+named two models marks none and leaves its branch's model as it was -- and a `system` `compact_boundary` frame a
+`compaction` marker, on the branch a message naming the same call and agent would be on: the lead thread where it names
+neither, a subagent's call, or that subagent's agent where the call is unnamed or too long to keep -- except one
+replayed under a `uuid` already marked, or naming a `uuid` this collection refused, which marks none, as **Compaction
+counts** above sets out.
 
 The `result` frame's `usage` -- on the captures the sum of this process's lead-thread final message counts -- is a
 `result-total` checkpoint of `lead-thread` scope, with its `num_turns` and its subtype as `source_status`, and its
