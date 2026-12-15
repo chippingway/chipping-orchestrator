@@ -8,7 +8,8 @@
 .env
 .env.local
 
-# local analytics Postgres host volume (see analytics-db/compose.yml)
+# in-checkout analytics Postgres volume of a deployment not yet moved to
+# POSTGRES_DATA_DIR (see analytics-db/compose.yml)
 analytics-db/data/
 
 # editors

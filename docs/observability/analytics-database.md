@@ -19,58 +19,81 @@ package holding it is responsible for, is in
 If you installed with pipx, check the installed version with
 `pipx runpip chipping-orchestrator show chipping-orchestrator`. Use the matching `vX.Y.Z` tag (including any prerelease
 suffix) when cloning the repository or downloading `analytics-db/compose.yml`, `analytics-db/init/01-schema.sql`, and
-`analytics-db/.env.example`, preserving that directory layout, before running the commands below. The installed sync
-and database schema must agree on columns, so use files from that release.
+`analytics-db/.env.example`, with `analytics-db/storage-migration.sh` when moving a database, preserving that
+directory layout, before running the commands below. The installed sync and database schema must agree on columns, so
+use files from that release.
 
 [`../../analytics-db/compose.yml`](../../analytics-db/compose.yml) brings up a single `postgres:16` container with
-the data directory on a host bind (`./data`, gitignored) and the init directory mounted read-only. The port binding is
-pinned to `127.0.0.1` so the database is unreachable off-host regardless of firewall configuration; re-binding to
-`0.0.0.0` is intentionally a code change rather than an env-var change. Credentials default to `orchestrator` /
-`orchestrator` and are overridable via `analytics-db/.env` (`POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` /
-`POSTGRES_PORT`). To customize these values, copy [`.env.example`](../../analytics-db/.env.example) to
-`analytics-db/.env` and edit it before starting the service. `docker compose` reads `.env` from the compose-file
-directory, not the orchestrator root.
+the data directory on a host bind and the init directory mounted read-only. The port binding is pinned to `127.0.0.1`
+so the database is unreachable off-host regardless of firewall configuration; re-binding to `0.0.0.0` is
+intentionally a code change rather than an env-var change. Credentials default to `orchestrator` / `orchestrator` and
+are overridable through the Compose settings (`POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` /
+`POSTGRES_PORT`). Copy [`.env.example`](../../analytics-db/.env.example) and edit it before starting the service:
+`docker compose` reads `analytics-db/.env` from the compose-file directory, not the orchestrator root, or the file
+`--env-file` names in its place. Keeping that file outside the checkout, as
+[external storage](../configuration/external-storage.md#database) recommends, keeps the password out of any tree a
+deployment mounts.
 
-Both binds set `create_host_path: false`: a missing source fails startup instead of silently creating an empty
-directory. On a first deployment, the operator must create `analytics-db/data/` before starting the service. For an
-existing deployment, retain the existing data directory; do not create a replacement to bypass a missing-source error.
+The data directory is `POSTGRES_DATA_DIR`, a required absolute path outside the checkout and every project mount,
+such as `/home/<user>/.local/state/chipping-orchestrator/postgres`. Write it literally: Compose interpolates `$HOME` in
+its settings file, but a `~` reaches the guard below, which refuses it as relative. Both binds
+set `create_host_path: false`, so a missing source fails startup instead of silently creating an empty directory, and
+a guard ahead of the image's entrypoint stops the container with status 78, having written or chowned nothing, when
+`POSTGRES_DATA_DIR` is relative, the directory holds no database cluster, or its cluster lacks the control file or
+holds a file the image's PostgreSQL user does not own. Only the first start of a brand-new
+database sets `POSTGRES_INITIALIZE_NEW_DATABASE=yes`, the one value under which the image initializes a directory
+holding no cluster, and then only an empty one outside the checkout, symlinks resolved, while the schema directory
+holds a non-empty `01-schema.sql` file the image's PostgreSQL user can read; it does not change how a
+directory already holding a cluster starts. Remove the setting afterwards. An existing deployment keeps its
+data directory: never create a replacement to get past a missing-source or no-cluster error, and move a database
+between directories only with the
+[migration procedure](../configuration/external-storage.md#migrating-an-existing-deployment). The healthcheck
+resolves the name `public.analytics_events` in the configured `POSTGRES_DB` over TCP, so `up --wait` waits out a first
+initialization, whose temporary server listens on its socket alone, and a server lacking that database or table never
+reports healthy. It checks that name and nothing more: any cluster holding them passes, and the migration's `compare`
+and `check-service` are what tie a service to its data.
 
 ```sh
 cd analytics-db
-mkdir -p data                         # operator setup for a new database only
-docker compose up -d                  # start the local service (data lives in ./data, gitignored)
-docker compose down                   # stop the container; data on the ./data bind mount is preserved
+COMPOSE_ENV=$HOME/.config/chipping-orchestrator/analytics-db.env    # or .env, for analytics-db/.env
+mkdir -p "$HOME/.local/state/chipping-orchestrator/postgres"           # operator setup for a new database only
+POSTGRES_INITIALIZE_NEW_DATABASE=yes docker compose --env-file "$COMPOSE_ENV" up -d --wait  # first start only
+docker compose --env-file "$COMPOSE_ENV" up -d --wait   # start the service on the existing cluster
+docker compose --env-file "$COMPOSE_ENV" down           # stop the container; the data directory is preserved
 # `down -v` does not remove the host bind directory.
-docker compose down && rm -rf ./data  # stop and wipe history; repeat `mkdir -p data` before the next `up`
 ```
+
+Wiping history is the operator's to do: stop the service, empty the data directory, and start it again with
+`POSTGRES_INITIALIZE_NEW_DATABASE=yes`.
 
 To apply or re-apply the schema against an already-running compose service:
 
 ```sh
 cd analytics-db
-docker compose exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01-schema.sql'
+docker compose --env-file "$COMPOSE_ENV" exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01-schema.sql'
 ```
 
 ### Moving or renaming the checkout
 
 Docker stores absolute bind-source paths in each container. Moving the checkout does not update them, and
-`restart: unless-stopped` keeps using the saved paths. A container created with short volume syntax can recreate
-missing directories at its original checkout path and initialize an empty database without the schema scripts.
-Changing the Compose file takes effect only after the container is recreated.
+`restart: unless-stopped` keeps using the saved paths. Changing the Compose file or its settings takes effect only
+after the container is recreated. The data directory lies outside the checkout, so moving the checkout leaves it where
+it is; only the init bind follows the checkout.
 
-Stop the service before moving an existing deployment. The operator must preserve its data directory and `.env` at
-the destination. From the destination checkout, recreate the container to resolve the binds there:
+Stop the service before moving an existing deployment, and keep its Compose settings, which name the data directory.
+From the destination checkout, recreate the container to resolve the init bind there:
 
 ```sh
 cd analytics-db
-docker compose up -d --force-recreate --wait analytics-db
+docker compose --env-file "$COMPOSE_ENV" up -d --force-recreate --wait analytics-db
 docker inspect orchestrator-analytics-db --format '{{json .Mounts}}'
 ```
 
-Check that both sources name the destination checkout. `docker compose restart` does not update the mount paths.
-If Docker has already recreated directories at a former path, take a logical backup of the running cluster with
-`pg_dumpall` before recreating the container, then back up and verify the database at the destination. Leave both host
-data directories intact until the operator has reconciled the databases.
+Check that the data source is still `POSTGRES_DATA_DIR` and the init source names the destination checkout.
+`docker compose restart` does not update the mount paths. A deployment whose data directory is still
+`analytics-db/data/` inside the checkout moves it out with the
+[migration procedure](../configuration/external-storage.md#migrating-an-existing-deployment) rather than with the
+checkout.
 
 ## Endpoint shape
 
@@ -206,14 +229,15 @@ these columns.
 [v0.15.0](../release-timeline.md#v0150) adds usage evidence columns to `analytics_events`, appends columns to
 `analytics_agent_runs`, defines the `analytics_rate_dates` aggregate, and changes the `analytics_daily_rollup`
 column list. Stop sync and dashboard processes and use the v0.15.0 schema files before applying the update.
+`$COMPOSE_ENV` names the Compose settings, as under [service layout](#service-layout).
 Before the first v0.15.0 sync — whose INSERT names the new columns and fails, committing nothing, on a table without
 them — reapply the schema, drop the rollup, and reapply again so it is rebuilt with the new columns:
 
 ```sh
 cd analytics-db
-docker compose exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-schema.sql'
-docker compose exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP MATERIALIZED VIEW IF EXISTS analytics_daily_rollup"'
-docker compose exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-schema.sql'
+docker compose --env-file "$COMPOSE_ENV" exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-schema.sql'
+docker compose --env-file "$COMPOSE_ENV" exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP MATERIALIZED VIEW IF EXISTS analytics_daily_rollup"'
+docker compose --env-file "$COMPOSE_ENV" exec -T analytics-db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-schema.sql'
 ```
 
 The first reapply adds the table columns and replaces the agent-run view in place; dropping the rollup loses nothing,

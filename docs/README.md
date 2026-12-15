@@ -41,6 +41,7 @@ Grouped the way the site's navigation groups them.
 
 - **Contracts** — [contracts and invariants](contracts.md)
 - **Operate** — [settings](configuration.md), [operations](configuration/operations.md),
+  [external storage](configuration/external-storage.md),
   [snapshot capability check](configuration/snapshot-capability-check.md), [security](security.md)
 - **How it works**
     - Architecture — [overview](architecture.md), [platform modules](architecture/platform-modules.md),
