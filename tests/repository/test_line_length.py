@@ -7,8 +7,8 @@ module applies the same limit -- read from that one source of truth -- to
 the tracked text/docs files Ruff does not lint, with explicit exemptions
 for content that cannot be reflowed: fenced code blocks and single
 unbreakable tokens (long URLs/paths), plus binary assets, the lockfile and
-the requirements Poetry exports for the fuzzing image's tooling, and the
-verbatim LICENSE.
+the requirements Poetry exports for the fuzzing and container images'
+tooling, and the verbatim LICENSE.
 """
 import unittest
 

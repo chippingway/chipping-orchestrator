@@ -1,8 +1,8 @@
 # Operations
 
 How the orchestrator is installed, upgraded, checked, launched, supervised, and reconfigured: package installation
-and rollback, deploying a build without migration, continuous integration, documentation publishing, run modes, the
-systemd user service, and when an edited `.env` takes effect. The environment-variable reference is in
+and rollback, container images, deploying a build without migration, continuous integration, documentation publishing,
+run modes, the systemd user service, and when an edited `.env` takes effect. The environment-variable reference is in
 [`../configuration.md`](../configuration.md), which also routes to the observability settings beside this page.
 
 ## Package installation, upgrades, and rollback
@@ -552,6 +552,317 @@ Compare configuration and repeat compatibility checks before restarting.
 [pipx-changelog]: https://pipx.pypa.io/stable/changelog.html
 [pipx-pinning]: https://pipx.pypa.io/stable/how-to/pin-packages.html
 [pip-constraints]: https://pip.pypa.io/en/stable/user_guide/#constraints-files
+
+## Container images
+
+The root [`Dockerfile`](../../Dockerfile) builds the orchestrator into a Linux image from a checkout, so an image can
+carry an unreleased commit as well as a release. It has two targets, both run by a non-root account and both
+launching the installed console script directly:
+
+- `agent`, the default, runs `chipping-orchestrator run` beside Git, CA certificates, bash, ripgrep, and pinned Linux
+  releases of Codex, Claude Code, and Antigravity.
+- `runtime` carries the installed package alone, for a consumer that launches no agent.
+
+This section builds, checks, records, and rebuilds the images and derives images with a target's toolchain. Logging
+the CLIs in, mounting a project directory, and running a container as a service are outside it. Inside a container,
+agents still run with their approval and sandbox checks disabled, as the [security checklist](../security.md)
+describes: what the container's account can reach is what they can reach.
+
+### Build an image
+
+Build from the top of a clean checkout of the revision to deploy. The build reads no credential and needs none, so
+pass no token, `--secret`, or `--ssh`. It downloads the pinned base image, the locked Python packages, and the three
+CLI releases, and refuses any artifact whose digest differs from its pin:
+
+```sh
+for target in agent runtime; do
+  docker build --target "$target" \
+    --build-arg AGENT_UID="$(id -u)" --build-arg AGENT_GID="$(id -g)" \
+    --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
+    --tag "chipping-orchestrator:$target" .
+done
+```
+
+BuildKit, Docker's default builder, sends only what [`Dockerfile.dockerignore`](../../Dockerfile.dockerignore)
+allowlists: the manifest, the lock, `poetry.toml`, `README.md`, `LICENSE`, the builder's hashed requirements, the
+Python modules in the package's tracked directories, and the two `.env` templates the package ships. It lets the
+package in one level at a time, leaving out every name that does not end in `.py` and then letting that level's tracked
+directories back in by name, so a file without that extension, such as a token, never arrives, and a directory nobody
+tracks, such as `build/` or `__pycache__/`, is never entered. Nothing inside a directory named like a module, such as
+`scratch.py/`, arrives either, since the levels cannot tell one from a module. `.git`, `.env` files, tokens, virtual
+environments, caches, build output, logs, backups, worktrees, agent state, and `analytics-db/` never reach the daemon.
+A new package directory needs its line in the ignore file, which [the image checks](#check-the-images) derive from the
+tracked tree. Without `.git`, Poetry cannot tell an untracked file from a tracked one, so an untracked module in a
+tracked directory would still be packaged: build from a clean checkout. The root `.dockerignore` stays the
+[fuzzing image's](../development.md#reproducing-in-the-fuzzing-image) own allowlist.
+
+What the stages do:
+
+- **Builder.** Poetry 2.5.1 and `poetry-plugin-export` 1.10.1, the versions CI and the release procedure pin, install
+  from [`docker/poetry-requirements.txt`](../../docker/poetry-requirements.txt) with `--require-hashes`. They check the
+  lock, export its main group with every artifact's hash, and build the checkout's wheel. Only the export and the
+  wheel leave this stage.
+- **Python environment.** `/opt/chipping-orchestrator` is a virtual environment of its own. The export installs into
+  it first, with `--require-hashes` and binary wheels only, then the wheel with `--no-deps`, and `pip check` confirms
+  the export satisfied it. Neither image carries Poetry, `poetry.lock`, the `dev`, `docs`, `dashboard`, or `fuzz`
+  group, or Git metadata. The export stays at `/usr/local/share/chipping-orchestrator/requirements.txt` as the record
+  of what the environment was installed from.
+- **Layer order.** The export leaves out the project itself, so a change of version alone reuses the dependency layer
+  and rebuilds only the wheel's. In `agent` the system packages and CLIs sit below the Python environment, so a new
+  package keeps every tool layer.
+
+The builder's requirements pin Poetry and everything it needs for Python 3.12 to 3.14. To move them with the CI pin,
+regenerate them from the checkout's root the way the
+[fuzzing image's tooling](../development.md#reproducing-in-the-fuzzing-image) is, with the export plugin installed:
+
+```sh
+scratch=$(mktemp -d)
+cp poetry.toml "$scratch/"
+tools() { env -u VIRTUAL_ENV -u CONDA_PREFIX poetry -C "$scratch" "$@"; }
+tools init -n --name image-builder-tools --python '>=3.12,<3.15'
+tools add -q --lock poetry==2.5.1 poetry-plugin-export==1.10.1
+tools export -q --only main -o "$PWD/docker/poetry-requirements.txt"
+```
+
+### The account and its IDs
+
+Both targets run as `agent`, whose home is `/home/agent`, with the UID and GID the `AGENT_UID` and `AGENT_GID` build
+arguments give, 1000 by default. 0 for either stops the build, and so does a UID the base image already gives an
+account, such as 33 (`www-data`), whose name and home the container would otherwise resolve. A GID the base image
+already assigns, such as 100 (`users`), becomes the account's group. Build with the IDs of the host account that owns
+the project and log directories the container writes to, as the commands above do. What the container creates there
+then keeps that owner, and Git sees clones owned by the user running it, with no `safe.directory` exception. Changing
+an ID means rebuilding, which rebuilds every layer built after the account. Do not change it with `docker run --user`:
+the account's name, home, and passwd entry are built for the image's IDs, and Docker sets `HOME` from that entry.
+
+Every executable lives outside the home: the package under `/opt/chipping-orchestrator`, the CLIs under `/opt/codex`,
+`/opt/claude-code`, and `/opt/antigravity`, each linked from `/usr/local/bin`. A home mounted empty still finds every
+tool. Docker fills a new, empty named volume mounted at `/home/agent` from the image, with the account's ownership; a
+bind-mounted host directory keeps its own, so give it to `AGENT_UID`.
+
+### Agent CLI releases
+
+Each CLI is the Linux release its own installer would download, checked against the digest its publisher lists:
+
+- **Codex 0.177.4** — the standalone package `codex-package-<target>.tar.gz` from the `rust-v0.177.4` GitHub release,
+  checked against the SHA-256 the release lists for it. Its `codex` executable is statically linked against musl;
+  the voice helper it bundles under `codex-resources/voice/` links glibc and the GStreamer and GLib libraries beside
+  it, and the build does not check that helper.
+- **Claude Code 2.1.348** — the native `claude` from
+  `https://downloads.claude.ai/claude-code-releases/2.1.348/<platform>/claude`, checked against the SHA-256 that
+  release's `manifest.json` lists. It links glibc.
+- **Antigravity 1.5.31** — the archive the update manifest
+  `https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_<arch>.json` names, checked
+  against the manifest's SHA-512, and installed as `agy`. It links glibc. Its installer fetches only the current
+  release, so the image pins the download path the manifest gave for this one, build number included.
+
+The publishers release these for amd64 and arm64 alone. The build's `TARGETARCH` selects the matching downloads, so
+`docker build --platform linux/arm64` builds the arm64 image, and any other architecture stops the build. Each build
+then checks on the image itself that the Claude Code and Antigravity executables resolve every library they link and
+that each CLI's `--version` names its pinned release. No OS package is added for a CLI: Git, bash, and ripgrep are
+there for the agents' own commands.
+The image leaves the CLIs' own updaters as they are, but its copies belong to root, so the agent account cannot
+overwrite them.
+
+To move a CLI, change its build arguments at the top of the `Dockerfile`: the version, the digest for each
+architecture, and for Antigravity the build number in the manifest's `url`. Codex lists each asset's `digest` at
+`https://api.github.com/repos/openai/codex/releases/tags/rust-v<version>`, Claude Code each platform's `checksum` at
+`https://downloads.claude.ai/claude-code-releases/<version>/manifest.json`, and Antigravity's two manifests name
+theirs. Then rebuild and run the [image checks](#check-the-images), which confirm that each CLI reports its pinned
+release and that its help still lists every option name in the command lines the orchestrator builds by default.
+Arguments an agent setting such as `DEV_AGENT` adds after the backend name are not checked, nor are option values.
+
+### Record provenance
+
+`org.opencontainers.image.revision` carries the `SOURCE_REVISION` the build was given, `unknown` without one, and
+`org.opencontainers.image.base.name` the pinned base image. `agent` adds the release of each CLI under
+`io.github.chippingway.chipping-orchestrator.<cli>.version`. After building on the deployment host, record the image
+ID, its labels, the versions it runs, and its dependency export somewhere outside the checkout and outside every
+directory a container mounts, for example:
+
+```sh
+image=chipping-orchestrator:agent
+record="$HOME/.local/state/chipping-orchestrator/images/$(date -u +%Y%m%dT%H%M%SZ).txt"
+mkdir -p "$(dirname "$record")"
+{
+  docker image inspect --format '{{.Id}} {{json .Config.Labels}}' "$image"
+  docker run --rm "$image" --version
+  docker run --rm --entrypoint sh "$image" -c 'codex --version; claude --version; agy --version'
+  docker run --rm --entrypoint cat "$image" /usr/local/share/chipping-orchestrator/requirements.txt
+} > "$record"
+```
+
+Record each derived image below the same way. Building with `--provenance=mode=max` also attaches BuildKit's own
+provenance attestation where the image store keeps attestations.
+
+### Upgrade, roll back, and rebuild
+
+A container's package changes only when its image is rebuilt and the container recreated from it. The installed
+package carries no checkout and no `.git`, so the polling loop never probes for upstream merges and never exits to
+restart; the [restart wrapper](../development.md#development-restart-wrapper)'s pull-and-relaunch is for source
+checkouts. An image upgrade is a package upgrade: read the release notes, compare the templates the two versions
+carry, and [deploy without migration](#deploying-without-migration) when the new build cannot read the running
+pollers' work.
+
+To upgrade, build the new revision under a tag of its own, keep the previous image tagged, stop the container, and
+recreate it from the new image. To roll back, recreate it from the previous image, within the limits
+[returning to the previous package version](#return-to-the-previous-package-version) sets. Derived images build
+`FROM` a tag, so rebuild each after rebuilding `agent`.
+
+A rebuild of an unchanged checkout reuses the build cache. The base image, the CLIs, and the builder's tooling move
+only when their pins change. The Debian packages come from the archive when their layer first builds, so take the
+archive's later security updates with `docker build --no-cache`, which rebuilds every layer.
+
+### Install a published release instead
+
+Building from a checkout is the default, and the way an image carries an unreleased commit. To run a release exactly
+as PyPI publishes it, with the dependency versions its [constraints](#pin-a-release-and-runtime-dependencies) pin,
+derive an image from `agent` that replaces its whole Python environment with one holding the release. Put this
+`Dockerfile` in a directory of its own beside the release's downloaded `constraints.txt`:
+
+```dockerfile
+ARG AGENT_IMAGE=chipping-orchestrator:agent
+FROM ${AGENT_IMAGE}
+USER root
+ARG ORCHESTRATOR_VERSION
+COPY --chmod=0644 constraints.txt /usr/local/share/chipping-orchestrator/constraints.txt
+RUN rm -rf /opt/chipping-orchestrator /usr/local/share/chipping-orchestrator/requirements.txt \
+    && python3 -m venv /opt/chipping-orchestrator \
+    && /opt/chipping-orchestrator/bin/python -m pip install --no-cache-dir --only-binary :all: \
+        --constraint /usr/local/share/chipping-orchestrator/constraints.txt \
+        "chipping-orchestrator==${ORCHESTRATOR_VERSION:?}" \
+    && /opt/chipping-orchestrator/bin/python -m pip check \
+    && test "$(chipping-orchestrator --version)" = "chipping-orchestrator ${ORCHESTRATOR_VERSION}"
+USER agent
+```
+
+Build it there with `docker build --build-arg ORCHESTRATOR_VERSION=X.Y.Z --tag chipping-orchestrator:X.Y.Z .`. A new
+environment keeps the checkout's package from standing in for a release of the same version, which pip would
+otherwise count as installed, and drops what only the checkout needed. pip resolves the release from PyPI without
+hashes, as the pipx procedure does. The constraints replace the checkout's export as the record of what the
+environment was installed from, so record them in its place; `--chmod` lets the account read them, which the
+download's private mode would not. The CLIs, the tools, and the account come from the base image.
+
+### Derived images for target toolchains
+
+Agents build and test each target repository inside the container, and the commands `VERIFY_COMMANDS` runs do too, so
+the image has to carry each target's build and test tools. Add them in an image built `FROM` `agent`, never by editing
+the tracked `Dockerfile`:
+
+- Install as root under `/opt` or `/usr`, never under `/home/agent`, so a mounted home cannot hide a tool, and end with
+  `USER agent` so the image runs as the account again. Keep the entry point and command.
+- Check the toolchain's supported distribution and architecture against the image, Debian 13 on amd64 or arm64 with
+  Python 3.12, and stop the build on anything else; then run the tool once.
+- Build each in a directory of its own, never in a project directory, and rebuild it whenever `agent` is rebuilt.
+
+#### Poetry for this repository
+
+When this repository is itself a target, its agents run `env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync` and
+`env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run` in its worktrees. Its image needs Poetry 2.5.1, which its
+`requires-poetry` admits and CI pins, installed apart from the orchestrator's own environment. Copy
+`docker/poetry-requirements.txt` from the checkout `agent` was built from into the directory beside this `Dockerfile`:
+
+```dockerfile
+ARG AGENT_IMAGE=chipping-orchestrator:agent
+FROM ${AGENT_IMAGE}
+USER root
+COPY poetry-requirements.txt /opt/poetry-requirements.txt
+RUN set -e; \
+    . /etc/os-release; \
+    if [ "${ID}" != debian ] || [ "${VERSION_ID}" != 13 ]; then \
+        echo "these requirements are checked on Debian 13, not ${PRETTY_NAME}" >&2; exit 1; \
+    fi; \
+    case "$(dpkg --print-architecture)" in \
+        amd64 | arm64) ;; \
+        *) echo "these requirements are checked on amd64 and arm64 alone" >&2; exit 1 ;; \
+    esac; \
+    if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then \
+        echo "Poetry 2.5.1 here needs Python 3.12 or later" >&2; exit 1; \
+    fi; \
+    python3 -m venv /opt/poetry; \
+    /opt/poetry/bin/python -m pip install --no-cache-dir --require-hashes -r /opt/poetry-requirements.txt; \
+    ln -s /opt/poetry/bin/poetry /usr/local/bin/poetry; \
+    poetry --version | grep -qwF 2.5.1
+USER agent
+```
+
+Build it with `docker build --tag chipping-orchestrator:poetry .` there. Poetry keeps its cache under the agent's home
+and each worktree's environment in that worktree's `.venv/`, so both grow with the worktrees a deployment keeps.
+
+#### Swift for a Swift package
+
+A Swift package target, such as 6Money, which `swift build` and `swift test` build and test and which finds SQLite
+through `pkg-config`, needs the Swift toolchain swift.org publishes for Debian 13, its build dependencies, and
+`libsqlite3-dev` and `pkg-config`. The toolchain is refused unless swift.org's Swift 6 release key signed it:
+
+```dockerfile
+ARG AGENT_IMAGE=chipping-orchestrator:agent
+FROM ${AGENT_IMAGE}
+USER root
+ARG SWIFT_VERSION=6.4.4
+ARG SWIFT_SIGNER_FINGERPRINT=52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+RUN . /etc/os-release; \
+    if [ "${ID}" != debian ] || [ "${VERSION_ID}" != 13 ]; then \
+        echo "the debian13 toolchain needs Debian 13, not ${PRETTY_NAME}" >&2; exit 1; \
+    fi; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) platform=debian13 ;; \
+        arm64) platform=debian13-aarch64 ;; \
+        *) echo "swift.org publishes no Debian 13 toolchain for this architecture" >&2; exit 1 ;; \
+    esac; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends binutils-gold curl gcc gpg gpgv libcurl4-openssl-dev libedit-dev \
+        libicu-dev libncurses-dev libpython3-dev libsqlite3-dev libstdc++-14-dev libxml2-dev pkg-config tzdata \
+        uuid-dev; \
+    rm -rf /var/lib/apt/lists/*; \
+    release="swift-${SWIFT_VERSION}-RELEASE"; \
+    url="https://download.swift.org/swift-${SWIFT_VERSION}-release/${platform}/${release}/${release}-${platform}.tar.gz"; \
+    curl -fsSL -o /tmp/swift.tar.gz "${url}"; \
+    curl -fsSL -o /tmp/swift.tar.gz.sig "${url}.sig"; \
+    keys="$(mktemp -d)"; \
+    curl -fsSL --compressed https://www.swift.org/keys/all-keys.asc \
+        | gpg --homedir "${keys}" --dearmor > "${keys}/swift.gpg"; \
+    gpgv --homedir "${keys}" --status-fd 1 --keyring "${keys}/swift.gpg" /tmp/swift.tar.gz.sig /tmp/swift.tar.gz \
+        | grep "^\[GNUPG:\] VALIDSIG .* ${SWIFT_SIGNER_FINGERPRINT}\$" > /dev/null; \
+    mkdir -p /opt/swift; \
+    tar -xzf /tmp/swift.tar.gz -C /opt/swift --strip-components=1 --no-same-owner; \
+    chmod -R o+r /opt/swift/usr/lib/swift; \
+    rm -rf "${keys}" /tmp/swift.tar.gz /tmp/swift.tar.gz.sig
+ENV PATH="/opt/swift/usr/bin:${PATH}"
+RUN swift --version 2>&1 | grep -F "Swift version ${SWIFT_VERSION}" > /dev/null \
+    && pkg-config --exists sqlite3
+USER agent
+```
+
+To move Swift, change `SWIFT_VERSION` after checking that swift.org still publishes a Debian 13 toolchain for both
+architectures and signs it with the same key; a new key changes `SWIFT_SIGNER_FINGERPRINT` too. `VERIFY_COMMANDS` is
+one list for every repository a poller serves, so the poller serving this target sets
+`VERIFY_COMMANDS=swift build;swift test`.
+
+### Check the images
+
+The checks under `tests/repository/` never log a CLI in or run an authenticated request. Each says why it skips:
+
+- [`test_image_context.py`](../../tests/repository/test_image_context.py) holds, without Docker, what the
+  `Dockerfile` declares and that the ignore file's package patterns are exactly the ones the tracked tree calls for.
+  What the ignore file lets through is checked only where a daemon with BuildKit answers: a copy of the tracked tree,
+  planted with what a working checkout carries beside it, a token without an extension, modules under untracked
+  build directories, and files inside a directory named like a module included, is sent, and exactly the allowlisted
+  tracked files have to arrive. Without a daemon that check skips.
+- [`test_image_builds.py`](../../tests/repository/test_image_builds.py) builds both targets, and the Poetry image
+  above, from such a planted copy. It checks the account, the tools, each CLI's version through the image's own
+  executable, and that each CLI's help lists every option name in the orchestrator's default command lines, with an
+  empty home mounted and the root filesystem read-only. It also checks that nothing planted reaches an image, the
+  installed versions against the export and the lock, that a change of version alone reuses every layer but the
+  wheel's, that a UID the base image already assigns stops the build while a shared GID leaves the account its name
+  and home, and that the installed package never probes for upstream merges.
+  Building downloads the base image, the Python packages, and the three CLI releases, so it runs only with
+  `IMAGE_BUILD_TESTS=1` and a daemon with BuildKit, and skips otherwise. CI sets no such variable.
+
+```sh
+IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_image_builds.py -ra
+```
 
 ## Deploying without migration
 

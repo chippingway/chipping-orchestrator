@@ -182,6 +182,24 @@ A release or source revision that cannot read the work the running poller owns i
 and in place for a human to decide on, then install, check, and start it deliberately. Nothing converts earlier
 workflow state, and breaking changes reach `main` as they merge, not first at a release tag.
 
+## Running in a container
+
+The root `Dockerfile` builds an image from a checkout, so it can carry an unreleased commit: the orchestrator installed
+from the checkout's wheel and hash-checked locked dependencies, Git, ripgrep, and pinned Linux releases of Codex,
+Claude Code, and Antigravity, run by a non-root account built with the host owner's IDs. The build needs no
+credentials:
+
+```sh
+docker build --build-arg AGENT_UID="$(id -u)" --build-arg AGENT_GID="$(id -g)" \
+  --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" --tag chipping-orchestrator:agent .
+```
+
+A container never updates itself: upgrade by rebuilding the image from another revision and recreating the container,
+keeping the previous image for rollback. The [container image runbook][container-images] covers the smaller
+`runtime` target, the account's IDs, the CLI pins and provenance, installing a published release instead of a
+checkout, and images derived from this one that add a target repository's build tools, such as Poetry for this
+repository or a Swift toolchain. Logging the CLIs in and running the container as a service are not part of the image.
+
 ## Asking the orchestrator a question
 
 Apply the `question` label to an open issue for a read-only answer. The configured `DECOMPOSE_AGENT` replies on the
@@ -325,6 +343,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#package-installation-upgrades-and-rollback
 [deploying]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#deploying-without-migration
+[container-images]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#container-images
 [pinned-installation]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#pin-a-release-and-runtime-dependencies
 [operations]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#run-modes

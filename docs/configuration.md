@@ -26,8 +26,8 @@ The companion pages carry what is read on its own rather than scanned for a valu
 - [`configuration/observability.md`](configuration/observability.md) — the sink paths and retention windows, the
   analytics database URL, skill-trigger tracking, the dashboard read mode, and the dashboard quickstart.
 - [`configuration/operations.md`](configuration/operations.md) — package installation, upgrades and rollback,
-  deploying without migration, continuous integration, documentation publishing, run modes, the systemd user service,
-  and applying `.env` changes.
+  container images, deploying without migration, continuous integration, documentation publishing, run modes, the
+  systemd user service, and applying `.env` changes.
 - [`configuration/external-storage.md`](configuration/external-storage.md) — where the analytics database, logs, and
   backups live outside a checkout, the migration that moves an existing deployment there with evidence, its rollback,
   and the operator confirmation that gates mounting the checkout.
@@ -236,6 +236,16 @@ Poetry migration, worktree paths, and the report and verification contracts.
 
 A version that cannot read the live workflow state is deployed as [below](#deploying-without-migration), and returning
 an older version to state a newer one wrote is not a supported procedure for this release.
+
+## Container images
+
+The root `Dockerfile` builds, from a checkout and without credentials, an `agent` image that runs
+`chipping-orchestrator run` beside Git, ripgrep, and pinned Linux releases of Codex, Claude Code, and Antigravity, and a
+smaller `runtime` image with the installed package alone, both as a non-root account whose UID and GID are build
+arguments. A container upgrades by rebuilding its image and being recreated from it, never by following the checkout.
+The [container image runbook](configuration/operations.md#container-images) covers the build, the account's IDs, the
+CLI pins, provenance, rebuilds and rollback, installing a published release instead, and images derived for a
+target's toolchain, such as Poetry for this repository or Swift.
 
 ## Deploying without migration
 
