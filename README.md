@@ -198,7 +198,10 @@ A container never updates itself: upgrade by rebuilding the image from another r
 keeping the previous image for rollback. The [container image runbook][container-images] covers the smaller
 `runtime` target, the account's IDs, the CLI pins and provenance, installing a published release instead of a
 checkout, and images derived from this one that add a target repository's build tools, such as Poetry for this
-repository or a Swift toolchain. Logging the CLIs in and running the container as a service are not part of the image.
+repository or a Swift toolchain. The CLIs run on the accounts an operator signs in to once, in a setup shell over a
+named volume that keeps the agent's home across containers, and the container refuses to start polling until they are
+signed in; the [container image runbook][container-images] walks through it. Running the container as a service is
+not part of the image.
 
 ## Asking the orchestrator a question
 

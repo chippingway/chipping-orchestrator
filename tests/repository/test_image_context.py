@@ -8,8 +8,9 @@ the release procedure pin, installed from hashed requirements; the hashed
 export installed into the dedicated environment ahead of the wheel, which
 joins it without resolving anything; each agent CLI pinned to one release with
 a digest for both architectures it is published for; and both images run by a
-non-root account through the installed console script, from stages that carry
-no build tooling.
+non-root account, from stages that carry no build tooling: the runtime image
+through the installed console script, the agent image through the entry point
+that starts the console script once the CLIs it runs are signed in.
 
 `Dockerfile.dockerignore` is held as text too: past the top-level files, it
 lets the package in one level at a time, leaving out every name at a level
@@ -37,6 +38,7 @@ _SCAN = ".github/workflows/vulnerability-scan.yml"
 _BUILDER_REQUIREMENTS = "docker/poetry-requirements.txt"
 _EXPORT = "/usr/local/share/chipping-orchestrator/requirements.txt"
 _ENTRYPOINT = 'ENTRYPOINT ["/opt/chipping-orchestrator/bin/chipping-orchestrator"]'
+_AGENT_ENTRYPOINT = 'ENTRYPOINT ["/usr/local/lib/chipping-orchestrator/entrypoint.sh"]'
 _ROOT_REFUSAL = "must not be 0"
 _ACCOUNT = "USER ${AGENT_UID}:${AGENT_GID}"
 _PYTHON_BASE = "${PYTHON_IMAGE}"
@@ -49,13 +51,20 @@ _ENVIRONMENT = "COPY --from=dependencies /opt/chipping-orchestrator/ /opt/chippi
 # Each image's final command, by its target.
 _COMMANDS = ((_RUNTIME_STAGE, 'CMD ["--help"]'), (_AGENT_STAGE, 'CMD ["run"]'))
 # What the builder reads, as `Dockerfile.dockerignore` lets it back in.
-_CONTEXT_FILES = (_BUILDER_REQUIREMENTS, "LICENSE", "README.md", "poetry.lock", "poetry.toml", "pyproject.toml")
+_AGENT_FILES = ("docker/claude-managed-settings.json", "docker/codex-managed-config.toml", "docker/entrypoint.sh")
+_START_CHECKS = "docker/start_checks.py"
+_CONTEXT_FILES = (
+    *_AGENT_FILES, _BUILDER_REQUIREMENTS, _START_CHECKS, "LICENSE", "README.md", "poetry.lock", "poetry.toml",
+    "pyproject.toml",
+)
 _CONTEXT_DIRECTORY = "orchestrator/"
 _IGNORE_FILE = "Dockerfile.dockerignore"
 _PACKAGED = re.compile(_CONTEXT_DIRECTORY)
 _TOP_LEVEL = (
     "*",
+    *(f"!{agent_file}" for agent_file in _AGENT_FILES),
     f"!{_BUILDER_REQUIREMENTS}",
+    f"!{_START_CHECKS}",
     "!LICENSE",
     "!README.md",
     "!poetry.lock",
@@ -200,6 +209,7 @@ class ImageDeclarationTest(unittest.TestCase):
         stages = _stages()
         self.assertNotIn("0", {_argument("AGENT_UID"), _argument("AGENT_GID")})
         self.assertIn(_ENTRYPOINT, stages[_BASE_STAGE])
+        self.assertIn(_AGENT_ENTRYPOINT, stages[_AGENT_STAGE])
         self.assertIn(_ROOT_REFUSAL, " ".join(stages[_BASE_STAGE]))
         for target, command in _COMMANDS:
             with self.subTest(target=target):

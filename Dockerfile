@@ -7,11 +7,14 @@
 #   runtime  the installed package in an environment of its own, run by a
 #            non-root account, for a consumer that launches no agent
 #   agent    the default: the same package and account beside Git, CA
-#            certificates, bash, ripgrep, and pinned Linux releases of Codex,
-#            Claude Code, and Antigravity, launching `chipping-orchestrator run`
+#            certificates, bash, ripgrep, pinned Linux releases of Codex,
+#            Claude Code, and Antigravity, and the keyring Antigravity signs
+#            in to, launching `chipping-orchestrator run` through
+#            docker/entrypoint.sh once every CLI is signed in
 #
-# Building, rebuilding, the account's UID/GID, provenance, and images derived
-# from `agent` for a target's toolchain are in docs/configuration/operations.md.
+# Building, rebuilding, the account's UID/GID, provenance, images derived
+# from `agent` for a target's toolchain, and signing the CLIs in are in
+# docs/configuration/operations.md.
 
 # Python 3.12 on Debian 13, pinned by the digest of its multi-architecture
 # index, so every rebuild starts from the same interpreter and userland.
@@ -197,12 +200,20 @@ RUN case "${TARGETARCH}" in \
 # changes only the package keeps every tool layer and replaces the wheel's.
 FROM base AS agent
 # Git drives every clone and worktree; bash and ripgrep are what the agents'
-# shell and search tools run. No CLI is given more: the `codex` executable is
-# static, and the check below proves that Claude Code and Antigravity resolve
-# every library they link.
+# shell and search tools run. Antigravity keeps its sign-in in a Secret
+# Service, which GNOME Keyring provides on a D-Bus session bus the entry point
+# starts inside the container; `dbus-send` is how it checks the keyring
+# unlocked. `dbus-x11` stands in for the session bus package GNOME Keyring
+# asks for, which would bring systemd. No CLI is given more: the `codex`
+# executable is static, and the check below proves that Claude Code and
+# Antigravity resolve every library they link. The directories the policy
+# files and the entry point are copied into are made here, since a `COPY
+# --chmod` would give the ones it makes the file's mode.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends bash ca-certificates dbus-bin dbus-daemon \
+        dbus-session-bus-common dbus-x11 git gnome-keyring ripgrep \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0755 /etc/codex /etc/claude-code /usr/local/lib/chipping-orchestrator
 COPY --from=codex /opt/codex/ /opt/codex/
 COPY --from=claude-code /opt/claude-code/ /opt/claude-code/
 COPY --from=antigravity /opt/antigravity/ /opt/antigravity/
@@ -222,6 +233,18 @@ RUN --mount=type=tmpfs,target=/root \
     && HOME=/root codex --version | grep -qwF "${CODEX_VERSION}" \
     && HOME=/root claude --version | grep -qwF "${CLAUDE_CODE_VERSION}" \
     && HOME=/root agy --version | grep -qwF "${ANTIGRAVITY_VERSION}"
+# Each CLI's own policy, which the account cannot edit: Codex keeps its
+# ChatGPT login in a file in the home, counts an API key as no login, and
+# never looks for an update; Claude Code accepts only a Claude subscription
+# login, refusing API keys, and never updates; Antigravity's updater is off.
+# The entry point refuses the settings that would bill an API account, starts
+# the session services, and has the start checks beside it load the
+# orchestrator's settings and check the logins before the orchestrator polls.
+COPY --chmod=0644 docker/codex-managed-config.toml /etc/codex/managed_config.toml
+COPY --chmod=0644 docker/claude-managed-settings.json /etc/claude-code/managed-settings.json
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/lib/chipping-orchestrator/entrypoint.sh
+COPY --chmod=0644 docker/start_checks.py /usr/local/lib/chipping-orchestrator/start_checks.py
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
 COPY --from=dependencies /usr/local/share/chipping-orchestrator/ /usr/local/share/chipping-orchestrator/
 COPY --from=dependencies /opt/chipping-orchestrator/ /opt/chipping-orchestrator/
 RUN --mount=type=bind,from=builder,source=/dist/wheel,target=/tmp/wheel \
@@ -231,6 +254,7 @@ RUN --mount=type=bind,from=builder,source=/dist/wheel,target=/tmp/wheel \
 ARG AGENT_UID
 ARG AGENT_GID
 USER ${AGENT_UID}:${AGENT_GID}
+ENTRYPOINT ["/usr/local/lib/chipping-orchestrator/entrypoint.sh"]
 CMD ["run"]
 ARG PYTHON_IMAGE
 ARG SOURCE_REVISION

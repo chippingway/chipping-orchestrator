@@ -3,11 +3,13 @@
 #
 # The build context of the root `Dockerfile`. BuildKit reads this file in place
 # of the root `.dockerignore`, which stays the fuzzing image's own allowlist.
-# Everything is left out, then exactly what the builder stage reads is let back
-# in: the files Poetry builds and exports from, the hashed requirements it is
-# installed from, and the package's modules and the two `.env` templates it
-# ships. A `.env`, a token, `.git`, `.venv/`, caches, build output, logs,
-# backups, worktrees, agent state, and `analytics-db/` never reach the daemon.
+# Everything is left out, then exactly what the stages read is let back in:
+# the files Poetry builds and exports from, the hashed requirements it is
+# installed from, the agent image's entry point, its start checks, and the
+# two CLI policy files it installs, and the package's modules and the two
+# `.env` templates it ships. A `.env`, a token, `.git`, `.venv/`, caches, build
+# output, logs, backups, worktrees, agent state, and `analytics-db/` never
+# reach the daemon.
 #
 # Every re-inclusion names a literal path: a wildcard in one makes the client
 # walk every directory, `analytics-db/data/` included, to look for matches. So
@@ -21,7 +23,11 @@
 # tests/repository/test_image_context.py derives these lines from the tracked
 # tree and fails until they match it.
 *
+!docker/claude-managed-settings.json
+!docker/codex-managed-config.toml
+!docker/entrypoint.sh
 !docker/poetry-requirements.txt
+!docker/start_checks.py
 !LICENSE
 !README.md
 !poetry.lock
