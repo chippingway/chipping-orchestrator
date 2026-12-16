@@ -1,0 +1,106 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# The build context of the root `Dockerfile`. BuildKit reads this file in place
+# of the root `.dockerignore`, which stays the fuzzing image's own allowlist.
+# Everything is left out, then exactly what the builder stage reads is let back
+# in: the files Poetry builds and exports from, the hashed requirements it is
+# installed from, and the package's modules and the two `.env` templates it
+# ships. A `.env`, a token, `.git`, `.venv/`, caches, build output, logs,
+# backups, worktrees, agent state, and `analytics-db/` never reach the daemon.
+#
+# Every re-inclusion names a literal path: a wildcard in one makes the client
+# walk every directory, `analytics-db/data/` included, to look for matches. So
+# the package is let back in one level at a time. At each level every name
+# that does not end in `.py` is left out, directories included, and then the
+# level's tracked directories are let back in by name: a directory nobody
+# tracks, such as `build/` or `__pycache__/`, is never entered, and a file
+# without the `.py` extension never arrives. A directory named like a module,
+# such as `scratch.py/`, passes the levels, so everything inside one is left
+# out at the end. A new package directory needs its line below;
+# tests/repository/test_image_context.py derives these lines from the tracked
+# tree and fails until they match it.
+*
+!docker/poetry-requirements.txt
+!LICENSE
+!README.md
+!poetry.lock
+!poetry.toml
+!pyproject.toml
+!orchestrator
+
+# Level 1: what is no module, then the tracked directories.
+orchestrator/*[^y]
+orchestrator/*[^p]y
+orchestrator/*[^.]py
+orchestrator/y
+orchestrator/py
+!orchestrator/agents
+!orchestrator/apps
+!orchestrator/config
+!orchestrator/git
+!orchestrator/github
+!orchestrator/observability
+!orchestrator/runtime
+!orchestrator/scheduler
+!orchestrator/service
+!orchestrator/skills
+!orchestrator/workflow
+
+# Level 2: what is no module, then the tracked directories.
+orchestrator/*/*[^y]
+orchestrator/*/*[^p]y
+orchestrator/*/*[^.]py
+orchestrator/*/y
+orchestrator/*/py
+!orchestrator/agents/backends
+!orchestrator/git/base_sync
+!orchestrator/git/measurement
+!orchestrator/git/publication
+!orchestrator/git/snapshots
+!orchestrator/git/verification
+!orchestrator/git/worktrees
+!orchestrator/observability/analytics
+!orchestrator/observability/dashboard
+!orchestrator/observability/trajectory_viewer
+!orchestrator/observability/usage
+!orchestrator/workflow/engine
+!orchestrator/workflow/late_split
+!orchestrator/workflow/stages
+
+# Level 3: what is no module, then the tracked directories.
+orchestrator/*/*/*[^y]
+orchestrator/*/*/*[^p]y
+orchestrator/*/*/*[^.]py
+orchestrator/*/*/y
+orchestrator/*/*/py
+!orchestrator/observability/analytics/observations
+!orchestrator/observability/analytics/query
+!orchestrator/observability/analytics/recording
+!orchestrator/observability/analytics/sync
+!orchestrator/observability/analytics/trajectories
+!orchestrator/observability/dashboard/charts
+!orchestrator/workflow/stages/conflicts
+!orchestrator/workflow/stages/decomposition
+!orchestrator/workflow/stages/discussion
+!orchestrator/workflow/stages/documenting
+!orchestrator/workflow/stages/fixing
+!orchestrator/workflow/stages/implementing
+!orchestrator/workflow/stages/in_review
+!orchestrator/workflow/stages/question
+!orchestrator/workflow/stages/validating
+
+# Level 4: what is no module, then the tracked directories.
+orchestrator/*/*/*/*[^y]
+orchestrator/*/*/*/*[^p]y
+orchestrator/*/*/*/*[^.]py
+orchestrator/*/*/*/y
+orchestrator/*/*/*/py
+
+# Hidden names at any level, anything inside a directory whose name ends in
+# `.py`, which the levels above cannot tell from a module, and then the two
+# `.env` templates the package ships.
+orchestrator/**/.*
+orchestrator/**/*.py/*
+!orchestrator/service/.env.example
+!orchestrator/service/.env.example.advanced
