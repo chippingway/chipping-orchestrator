@@ -880,7 +880,11 @@ The checks under `tests/repository/` never sign a CLI in or run an authenticated
   settings are each refused with what to do, deleting nothing. It also runs the start checks on this checkout's own
   settings loader over the home's `.env`, read as an installed package reads it, and checks that settings that do
   not load, a failing `git` included, are refused, as are a billing setting or a `CLAUDE_CODE_OAUTH_TOKEN` they would
-  hand the agents and a CLI path they name that is not signed in.
+  hand the agents, a CLI path they name that is not signed in, a Codex login file without tokens, and a relative
+  `CODEX_HOME` or `CLAUDE_CONFIG_DIR`. The sign-ins a refusal prints, for a `CODEX_HOME` or `CLAUDE_CONFIG_DIR` the
+  settings set and for executables at paths with a space, are run in setup, and the next start has to succeed. The
+  runbook's Codex import, run as written, has to keep the saved login when given an empty file or one without
+  tokens, and replace it with one that has them.
 - [`test_agent_home_volume.py`](../../tests/repository/test_agent_home_volume.py) builds the agent image, and one with
   the fake CLIs in place of the real ones, over disposable named volumes. It checks that the bootstrap script creates
   the volume for the account and keeps it, refuses one holding files that another account owns, also when Docker fails
@@ -888,9 +892,11 @@ The checks under `tests/repository/` never sign a CLI in or run an authenticated
   later daemon start share one home: the same account, home, and directory, the sign-ins and the keyring kept, and the
   orchestrator started once. With the image's GNOME Keyring, it checks that a login keyring it cannot read stops setup
   and the start, and is kept, until the keyrings are moved aside. With the real CLIs, it checks that a home nobody
-  signed in to, an API key, or a cloud login setting or a Claude token in the orchestrator's settings file stops the
-  start, and that each pinned CLI keeps the image's update and login policies. It runs only with
-  `IMAGE_BUILD_TESTS=1`, like the builds.
+  signed in to, an API key, a cloud login setting or a Claude token in the orchestrator's settings file, a Codex
+  login file without tokens, a relative `CODEX_HOME`, and a `CLAUDE_CONFIG_DIR` in the settings, which the printed
+  sign-in carries, each stop the start; that each pinned CLI keeps the image's update and login policies; and that
+  the runbook's Codex import, run there as written, keeps the saved login when given `{}` and takes a file with
+  synthetic tokens. It runs only with `IMAGE_BUILD_TESTS=1`, like the builds.
 
 ```sh
 IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_image_builds.py \
