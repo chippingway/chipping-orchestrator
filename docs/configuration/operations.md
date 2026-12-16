@@ -556,15 +556,17 @@ Compare configuration and repeat compatibility checks before restarting.
 ## Container images
 
 The root [`Dockerfile`](../../Dockerfile) builds the orchestrator into a Linux image from a checkout, so an image can
-carry an unreleased commit as well as a release. It has two targets, both run by a non-root account and both
-launching the installed console script directly:
+carry an unreleased commit as well as a release. It has two targets, both run by a non-root account:
 
 - `agent`, the default, runs `chipping-orchestrator run` beside Git, CA certificates, bash, ripgrep, and pinned Linux
-  releases of Codex, Claude Code, and Antigravity.
-- `runtime` carries the installed package alone, for a consumer that launches no agent.
+  releases of Codex, Claude Code, and Antigravity, through an entry point that first checks that the CLIs are signed
+  in, and starts the session bus and keyring Antigravity keeps its sign-in in.
+- `runtime` carries the installed package alone, launching the console script directly, for a consumer that launches
+  no agent.
 
-This section builds, checks, records, and rebuilds the images and derives images with a target's toolchain. Logging
-the CLIs in, mounting a project directory, and running a container as a service are outside it. Inside a container,
+This section builds, checks, records, and rebuilds the images and derives images with a target's toolchain.
+[Signing the agent CLIs in](#signing-the-agent-clis-in-in-a-container) covers the agent's home volume and its
+accounts; running a container as a service is outside both. Inside a container,
 agents still run with their approval and sandbox checks disabled, as the [security checklist](../security.md)
 describes: what the container's account can reach is what they can reach.
 
@@ -585,7 +587,8 @@ done
 
 BuildKit, Docker's default builder, sends only what [`Dockerfile.dockerignore`](../../Dockerfile.dockerignore)
 allowlists: the manifest, the lock, `poetry.toml`, `README.md`, `LICENSE`, the builder's hashed requirements, the
-Python modules in the package's tracked directories, and the two `.env` templates the package ships. It lets the
+agent image's entry point, its start checks, and the Codex and Claude Code policy files it installs, the Python
+modules in the package's tracked directories, and the two `.env` templates the package ships. It lets the
 package in one level at a time, leaving out every name that does not end in `.py` and then letting that level's tracked
 directories back in by name, so a file without that extension, such as a token, never arrives, and a directory nobody
 tracks, such as `build/` or `__pycache__/`, is never entered. Nothing inside a directory named like a module, such as
@@ -659,10 +662,20 @@ Each CLI is the Linux release its own installer would download, checked against 
 The publishers release these for amd64 and arm64 alone. The build's `TARGETARCH` selects the matching downloads, so
 `docker build --platform linux/arm64` builds the arm64 image, and any other architecture stops the build. Each build
 then checks on the image itself that the Claude Code and Antigravity executables resolve every library they link and
-that each CLI's `--version` names its pinned release. No OS package is added for a CLI: Git, bash, and ripgrep are
-there for the agents' own commands.
-The image leaves the CLIs' own updaters as they are, but its copies belong to root, so the agent account cannot
-overwrite them.
+that each CLI's `--version` names its pinned release. Git, bash, and ripgrep are there for the agents' own commands,
+and D-Bus and GNOME Keyring for Antigravity's sign-in.
+
+The CLIs' copies belong to root, so the agent account cannot overwrite them, and each CLI is kept from updating
+itself:
+
+- **Codex** — the managed configuration the image installs at `/etc/codex/managed_config.toml`, which overrides the
+  home's `config.toml`, sets `check_for_update_on_startup = false`, so the interactive CLI neither looks for a newer
+  release nor offers one, and `codex doctor` reports the check off. `codex update` finds no installation method it
+  can update and stops.
+- **Claude Code** — the managed settings at `/etc/claude-code/managed-settings.json` set `DISABLE_UPDATES`, which
+  turns off the background updater and makes `claude update` refuse; `claude doctor` reports updates disabled.
+- **Antigravity** — the image sets `AGY_CLI_DISABLE_AUTO_UPDATE=true`, so `agy` logs its updater disabled at start;
+  without it the updater still finds `/opt/antigravity/bin` unwritable and skips, and `agy update` fails.
 
 To move a CLI, change its build arguments at the top of the `Dockerfile`: the version, the digest for each
 architecture, and for Antigravity the build number in the manifest's `url`. Codex lists each asset's `digest` at
@@ -842,7 +855,7 @@ one list for every repository a poller serves, so the poller serving this target
 
 ### Check the images
 
-The checks under `tests/repository/` never log a CLI in or run an authenticated request. Each says why it skips:
+The checks under `tests/repository/` never sign a CLI in or run an authenticated request. Each says why it skips:
 
 - [`test_image_context.py`](../../tests/repository/test_image_context.py) holds, without Docker, what the
   `Dockerfile` declares and that the ignore file's package patterns are exactly the ones the tracked tree calls for.
@@ -859,10 +872,262 @@ The checks under `tests/repository/` never log a CLI in or run an authenticated 
   and home, and that the installed package never probes for upstream merges.
   Building downloads the base image, the Python packages, and the three CLI releases, so it runs only with
   `IMAGE_BUILD_TESTS=1` and a daemon with BuildKit, and skips otherwise. CI sets no such variable.
+- [`test_agent_bootstrap.py`](../../tests/repository/test_agent_bootstrap.py) runs the entry point and the bootstrap
+  script on the host, without Docker, with fake CLIs, a fake session bus and keyring, and a disposable home. It checks
+  that setup runs in the given home and directory with the bus up and starts nothing, that `run` starts the
+  orchestrator only once every named CLI is signed in, that the keyring is created, then unlocked, and that a
+  missing login, an API-billing variable, a damaged or replaced keyring, a home the account cannot write, and bad
+  settings are each refused with what to do, deleting nothing. It also runs the start checks on this checkout's own
+  settings loader over the home's `.env`, read as an installed package reads it, and checks that settings that do
+  not load, a failing `git` included, are refused, as are a billing setting or a `CLAUDE_CODE_OAUTH_TOKEN` they would
+  hand the agents and a CLI path they name that is not signed in.
+- [`test_agent_home_volume.py`](../../tests/repository/test_agent_home_volume.py) builds the agent image, and one with
+  the fake CLIs in place of the real ones, over disposable named volumes. It checks that the bootstrap script creates
+  the volume for the account and keeps it, refuses one holding files that another account owns, also when Docker fails
+  to inspect it, that the repair it suggests works for an image whose GID is shared with `users`, and that setup and a
+  later daemon start share one home: the same account, home, and directory, the sign-ins and the keyring kept, and the
+  orchestrator started once. With the image's GNOME Keyring, it checks that a login keyring it cannot read stops setup
+  and the start, and is kept, until the keyrings are moved aside. With the real CLIs, it checks that a home nobody
+  signed in to, an API key, or a cloud login setting or a Claude token in the orchestrator's settings file stops the
+  start, and that each pinned CLI keeps the image's update and login policies. It runs only with
+  `IMAGE_BUILD_TESTS=1`, like the builds.
 
 ```sh
-IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_image_builds.py -ra
+IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_image_builds.py \
+  tests/repository/test_agent_home_volume.py -ra
 ```
+
+## Signing the agent CLIs in, in a container
+
+The `agent` image runs Codex, Claude Code, and Antigravity on the accounts an operator signs in to once, never on API
+keys. Everything the CLIs keep, their sign-ins, conversation histories, indexes, and caches, lives in the account's
+home, `/home/agent`, which is a named Docker volume of its own, so it outlives every container that mounts it.
+[`docker/bootstrap.sh`](../../docker/bootstrap.sh) provisions that volume and opens a setup shell over it; the image's
+entry point, [`docker/entrypoint.sh`](../../docker/entrypoint.sh), starts the services the sign-ins need and, with
+the start checks in [`docker/start_checks.py`](../../docker/start_checks.py), refuses to start polling until they are
+there. Defining the daemon's container and running it as a service are outside this
+section; whatever starts it mounts the same volume at `/home/agent` and the project directory at its own path, and
+passes `--init`, as the setup shell does.
+
+### The home volume
+
+`docker/bootstrap.sh volume` creates the volume, labeled `io.github.chippingway.chipping-orchestrator.agent-home`,
+when there is none, and checks that the volume belongs to the image's account. The script changes no volume. One
+still empty, a new one included, is filled from the image's home the first time a container mounts it, as Docker
+fills any empty volume mounted over a directory, which gives it the account's ownership, mode `0700`, and the image's
+home files. One another account owns is refused, also when Docker fails to inspect it, with the command that would
+hand it over, to run only deliberately. It reads three settings from the environment:
+
+- `AGENT_IMAGE` — the agent image, already built on this host; `chipping-orchestrator:agent` by default.
+- `AGENT_HOME_VOLUME` — the volume's name; `chipping-orchestrator-agent-home` by default. Give each deployment its
+  own, explicitly, when more than one runs on a host.
+- `PROJECT_DIR` — for `setup`, the absolute path of the project directory the daemon mounts.
+
+```sh
+AGENT_HOME_VOLUME=chipping-orchestrator-agent-home docker/bootstrap.sh volume
+```
+
+Removing or recreating a container leaves the volume. The script creates it outside any Compose project, and a
+Compose project that mounts it has to declare it by its name as external, so that `docker compose down`, with or
+without `--volumes`, leaves it:
+
+```yaml
+volumes:
+  agent-home:
+    name: chipping-orchestrator-agent-home
+    external: true
+```
+
+A service then mounts it as `agent-home:/home/agent`. Declared as an ordinary named volume instead, it belongs to the
+project, and `docker compose down --volumes` deletes it with everything signed in to. Outside Compose, `docker volume
+rm` and `docker volume prune --all` delete it. The image's IDs have to match the owner of a volume that holds files;
+an image rebuilt with other IDs is refused rather than given someone else's home.
+
+### Sign in from the setup shell
+
+Stop every container that uses the volume first: `setup` refuses while one runs, since one keyring daemon at a time
+writes the keyring. Then open the shell from the checkout:
+
+```sh
+AGENT_HOME_VOLUME=chipping-orchestrator-agent-home PROJECT_DIR=/srv/projects docker/bootstrap.sh setup
+```
+
+The shell runs in a container removed when it exits, as the daemon's account, with the volume as its home and
+`PROJECT_DIR` mounted at its own path as the working directory, as the daemon gets them. Nothing polls there and no
+sign-in is checked. `docker/bootstrap.sh setup COMMAND ...` runs one command in that place instead of the shell. Sign
+each CLI in that the configured agents use:
+
+- **Codex** — `codex login --device-auth` prints a link and a one-time code, valid for 15 minutes; open the link in the
+  host's browser, sign in to the ChatGPT account, and enter the code. The login stays in `~/.codex/auth.json`.
+- **Claude Code** — `claude auth login` signs in to a Claude subscription. It prints a link for the host's browser
+  when it cannot open one, and takes back the code the page shows. The login stays in `~/.claude/.credentials.json`.
+- **Antigravity** — `agy login` finds no browser in the container, so it prints a link for the host's browser, as
+  `agy login --no-browser` does anywhere; paste back the authorization code or the whole address the browser lands
+  on. The login stays in the container's GNOME Keyring, under `~/.local/share/keyrings/`.
+  `agy login --status` reports it.
+
+When the orchestrator's settings set `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, the agents' Codex or Claude Code keeps its
+login in that directory instead, which the setup shell, never loading the settings, does not know. Run the sign-in
+the start's refusal prints, which carries the directory, creating it first for Codex, or remove the setting to use
+the default. Keep such a directory absolute and inside `/home/agent`: agents run in each issue's worktree, where a
+relative one names a different directory, so the start refuses it, and the home volume keeps nothing outside
+`/home/agent`.
+
+The host's D-Bus, keyring, and browser profile never enter a container: each page opens in the host's browser from
+the link the CLI prints, and only the code comes back. Antigravity's keyring is the container's own. The entry point
+starts a D-Bus session bus in the container and GNOME Keyring's Secret Service on it, creating the login keyring on
+the first start under a random password it writes beside it as `login.password`, and unlocking it with that password
+on every later start, in any container given the same home. The volume is therefore the keyring's only protection:
+whoever can read the volume can read every sign-in in it, which is no more than Docker access already grants.
+
+To check the sign-ins and settings the way the daemon's start will, without polling, run the daemon's mode on
+`--help`, with the project directory mounted at its own path as the working directory, since the settings load only
+where the checkouts they name are there:
+
+```sh
+docker run --rm --init \
+  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
+  --mount type=bind,source=/srv/projects,target=/srv/projects --workdir /srv/projects \
+  chipping-orchestrator:agent run --help
+```
+
+Printing the console script's help shows that, in this container, the settings loaded and hand the agents no billing
+setting, the keyring unlocked, and each CLI `AGENT_LOGINS` names reported its account's sign-in. It speaks for the
+daemon's container only when that gets the same environment, `AGENT_LOGINS` included, and mounts; and no provider is
+asked, so a sign-in revoked there still passes until an agent runs.
+
+### What the daemon's start checks
+
+The image's command is `run`. Before it becomes `chipping-orchestrator run`, the entry point refuses, with exit
+status 78 and nothing in the home deleted:
+
+- a home the account does not own or cannot write;
+- any of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`,
+  `CLAUDE_CODE_USE_FOUNDRY`, `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY`, or `AGY_ADC_AUTH` set in the
+  container's environment, since each would bill an API or cloud account instead of the signed-in one;
+- any of them that the orchestrator's own settings, `~/.config/chipping-orchestrator/.env` in the home, would hand
+  its agents. The entry point runs its start checks on the orchestrator's interpreter, which loads those settings as
+  the daemon will; a key the agents never receive, such as `GEMINI_API_KEY`, passes. Settings that do not load, for
+  any reason, a passing `git` failure included, are refused too, since what the agents would get is then unknown, and
+  so are start checks that cannot run at all;
+- a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
+  read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
+  finds them, so setup and the start both refuse while a `login_*.keyring` is there;
+- a CLI that `AGENT_LOGINS` names and that is not signed in, asked as the executable the settings launch,
+  `CODEX_BIN`, `CLAUDE_BIN`, or `AGY_BIN`, in the environment the agents get: Codex unless `login status` succeeds
+  and its `auth.json`, under `CODEX_HOME` when the agents get one, holds an access and a refresh token, since Codex
+  counts a file without them, even `{}`, as a ChatGPT login; Claude Code unless `auth status --json` reports the
+  `claude.ai` login; and Antigravity unless `login --status` succeeds. The refusal names each one and the command
+  that signs it in, or, for a `CLAUDE_CODE_OAUTH_TOKEN` the agents would get, the setting to remove. For Codex and
+  Claude Code it names the directory it looked in, and with a `CODEX_HOME` or `CLAUDE_CONFIG_DIR` the agents get,
+  the command sets it; either setting relative is refused, with no command, since each issue's worktree would
+  resolve it to another directory.
+
+`AGENT_LOGINS` is all three, `codex claude agy`, by default; set it in the container's environment to the CLIs the
+configured roles use, separated by commas or spaces, such as `AGENT_LOGINS=codex,claude`. Any other argument than
+`run` or `setup`, such as `--version`, goes to the console script without starting or checking anything.
+
+The image also keeps the CLIs from falling back to API billing on their own. Codex's managed configuration,
+`/etc/codex/managed_config.toml`, keeps its login in `auth.json` and accepts only a ChatGPT login: `codex login
+status` counts an API-key `auth.json` as not signed in, and a run logs it out instead of using it. Claude Code's
+managed settings, `/etc/claude-code/managed-settings.json`, set `forceLoginMethod` to `claudeai`, so it signs in only
+to a Claude.ai account and refuses to run on an API key. Both files take precedence over the settings in the home.
+Agents still run with the permission and sandbox flags their [command specs](../workflow/command-specs.md) give them;
+neither file changes those.
+
+### Refresh and reauthentication
+
+Each CLI refreshes its own sign-in and writes the result where the sign-in lives, in the home, so a refresh outlives
+the container. A sign-in that expires or is revoked, such as a Codex refresh token that has expired or was already
+used, fails the agent runs that need it the way it would on a host. Such a login can still pass the start checks,
+which ask each CLI's own status command, and Codex and Claude Code answer that from the saved files, so a start may
+print no command to follow. To sign in again, stop the daemon's container, open the setup shell, sign the CLI in,
+and start the container again; the next start refuses until every CLI `AGENT_LOGINS` names is signed in. Signing
+out is `codex logout`, `claude auth logout`, or `agy logout` there.
+
+The setup shell never loads the orchestrator's settings, so a plain sign-in or sign-out there reaches `~/.codex` or
+`~/.claude` even where the settings give the agents `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, and leaves the daemon's
+login as it was. There, give every sign-in and sign-out the same absolute directory the settings name, creating it
+first for Codex; for settings naming `/home/agent/work-codex` and `/home/agent/work-claude`:
+
+```sh
+CODEX_HOME=/home/agent/work-codex codex logout
+mkdir -p /home/agent/work-codex && CODEX_HOME=/home/agent/work-codex codex login --device-auth
+CLAUDE_CONFIG_DIR=/home/agent/work-claude claude auth logout
+CLAUDE_CONFIG_DIR=/home/agent/work-claude claude auth login
+```
+
+### Back up and restore the home
+
+Back up the whole volume, never single files: the keyring and its password only work together, and the histories and
+indexes beside the sign-ins are part of the home. Stop every container that uses the volume, then write the archive
+outside the checkout and every directory a container mounts:
+
+```sh
+volume=chipping-orchestrator-agent-home
+image=chipping-orchestrator:agent
+backup="$HOME/.local/state/chipping-orchestrator/agent-home/$(date -u +%Y%m%dT%H%M%SZ).tar"
+mkdir -p -m 0700 "$(dirname "$backup")"
+(umask 077 && docker run --rm --network none --entrypoint tar \
+  --mount "type=volume,source=$volume,target=/home/agent,readonly" \
+  "$image" -C /home/agent -cf - . > "$backup")
+```
+
+The archive holds every sign-in, so keep it as a secret. To restore, provision a new volume and unpack the archive
+into it, then point the containers at that volume:
+
+```sh
+AGENT_HOME_VOLUME=chipping-orchestrator-agent-home-restored docker/bootstrap.sh volume
+docker run --rm --interactive --network none --entrypoint tar \
+  --mount type=volume,source=chipping-orchestrator-agent-home-restored,target=/home/agent \
+  chipping-orchestrator:agent -C /home/agent -xf - < "$backup"
+```
+
+When a start finds the keyring without its password, a password that does not unlock it, or a keyring GNOME Keyring
+could not read, restore `~/.local/share/keyrings/` from a backup taken before, keyring and password together. Moving
+the directory aside instead keeps the old files for later recovery and signs Antigravity out; the next setup shell or
+start creates a new keyring, and Antigravity signs in again there.
+
+### Provider-specific limits
+
+- **Codex.** Where the account or its workspace does not allow device codes, sign in with `codex login` on a
+  machine with a browser, where it keeps the login in `~/.codex/auth.json`, and hand that file to a setup command's
+  standard input. The command below stages it beside the saved login and replaces that only once `codex login
+  status`, run on the staged copy, accepts it and the image's start checks find an access and a refresh token in it.
+  An empty, malformed, or API-key file fails the first check, and one without tokens, which Codex counts as a ChatGPT
+  login even when it is `{}`, fails the second; either leaves the saved login as it was. Neither check asks OpenAI
+  whether the tokens still work. The command fills `~/.codex`, so it serves agents only while the orchestrator's
+  settings set no `CODEX_HOME`. Use the login only in the container from then on, since Codex refuses a refresh
+  token another copy already used:
+
+  ```sh
+  AGENT_HOME_VOLUME=chipping-orchestrator-agent-home PROJECT_DIR=/srv/projects docker/bootstrap.sh setup sh -c '
+    umask 077 && mkdir -p ~/.codex && staged=$(mktemp -d ~/.codex/import.XXXXXX) && trap "rm -rf $staged" EXIT &&
+    cat > "$staged/auth.json" && CODEX_HOME="$staged" codex login status &&
+    python3 -I /usr/local/lib/chipping-orchestrator/start_checks.py --codex-tokens "$staged/auth.json" &&
+    mv "$staged/auth.json" ~/.codex/' < ~/.codex/auth.json
+  ```
+
+- **Claude Code.** Only the subscription sign-in kept in the home counts. `CLAUDE_CODE_OAUTH_TOKEN` is not one of
+  the billing settings: the orchestrator hands it to its agents. The start catches it only because it asks Claude
+  Code in the agents' environment, where a token from the container's environment or the orchestrator's settings
+  makes it report an `oauth_token` login. The token overrides the subscription login, so signing in again changes
+  nothing: the refusal names it, and removing it from both places lets the next start use the login already saved.
+  A token added to the settings after the start is not checked until the next one. Under the managed settings
+  `claude auth login --console` opens the Claude.ai sign-in rather than an API account's.
+- **Antigravity.** Its sign-in is readable only where the entry point started the keyring: in the setup shell and in
+  the daemon's container. A shell from `docker exec` has no session bus, so sign `agy` in and check it from the setup
+  shell, never there.
+- **Every CLI.** The checks read the environment and the sign-in each CLI reports. A model provider configured in a
+  CLI's own settings in the home is the operator's to leave out.
+
+### What the operator confirms
+
+The [checks](#check-the-images) run fake CLIs on disposable homes and volumes and never sign a real account in. After
+signing in, and again after recreating the daemon's container from a rebuilt image, confirm by hand: a minimal
+headless request through each CLI the roles use, such as `codex exec`, `claude -p`, and `agy --print`, served by the
+same account before and after; that an agent session resumes after the recreation; and that Antigravity's sign-in
+sits in the container's keyring, with `agy login --status` succeeding after a restart.
 
 ## Deploying without migration
 

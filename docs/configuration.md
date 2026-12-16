@@ -245,7 +245,11 @@ smaller `runtime` image with the installed package alone, both as a non-root acc
 arguments. A container upgrades by rebuilding its image and being recreated from it, never by following the checkout.
 The [container image runbook](configuration/operations.md#container-images) covers the build, the account's IDs, the
 CLI pins, provenance, rebuilds and rollback, installing a published release instead, and images derived for a
-target's toolchain, such as Poetry for this repository or Swift.
+target's toolchain, such as Poetry for this repository or Swift. The agent's home is a named volume that keeps the
+CLIs' sign-ins, histories, and caches across containers; the
+[sign-in runbook](configuration/operations.md#signing-the-agent-clis-in-in-a-container) provisions it, signs Codex,
+Claude Code, and Antigravity in to their accounts from a setup shell that never polls, and covers what the daemon's
+start refuses, backups, reauthentication, and each provider's limits.
 
 ## Deploying without migration
 

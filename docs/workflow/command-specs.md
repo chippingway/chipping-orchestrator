@@ -62,7 +62,8 @@ REVIEW_AGENT=codex -m gpt-5.5-codex -c 'model_reasoning_effort="high"'
 DEV_AGENT=agy --dangerously-skip-permissions --model gemini-3.8-flash-high --effort high
 ```
 
-Antigravity must already be authenticated on the host; run `agy` interactively once to sign in. The orchestrator
+Antigravity must already be authenticated on the host; run `agy` interactively once to sign in, or, in the agent
+image, `agy login` from the [setup shell](../configuration/operations.md#sign-in-from-the-setup-shell). The orchestrator
 uses its [headless stream-json protocol](https://antigravity.google/docs/cli/headless/), passes the prompt as the
 value of `--print`, and resumes the captured `conversation_id` with `--conversation`. It supplies
 `--dangerously-skip-permissions` even for a bare `agy` spec and sets `--print-timeout` from the role's orchestrator

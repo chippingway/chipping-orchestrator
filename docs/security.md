@@ -95,10 +95,16 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   image by digest, install Poetry and its export plugin with `pip install --require-hashes` from
   [`../docker/poetry-requirements.txt`](../docker/poetry-requirements.txt), install the runtime dependencies from the
   lock's hashed main-group export with binary wheels only, and stop on a Codex, Claude Code, or Antigravity download
-  whose digest differs from its pin. Their build context is the allowlist
-  [`../Dockerfile.dockerignore`](../Dockerfile.dockerignore) declares: the packaging files, the hashed requirements,
-  the Python modules in the package's tracked directories, and the two `.env` templates, so no `.env`, credential,
-  worktree, cache, or `analytics-db/data/` file reaches the daemon. An untracked module in a tracked directory does,
+  whose digest differs from its pin. The agent image installs Codex and Claude Code policies that accept only an
+  account sign-in and hold back updates, and its entry point refuses to start with an API-billing setting in its
+  environment or in the settings the orchestrator hands its agents, with settings that do not load, or with a CLI
+  signed out. The
+  [agent home volume](configuration/operations.md#signing-the-agent-clis-in-in-a-container) holds every sign-in, and
+  Antigravity's keyring beside the password that unlocks it, so its backups are secrets. Their
+  build context is the allowlist [`../Dockerfile.dockerignore`](../Dockerfile.dockerignore) declares: the packaging
+  files, the hashed requirements, the agent image's entry point, start checks, and CLI policy files, the Python
+  modules in the package's tracked directories, and the two `.env` templates, so no `.env`, credential, worktree,
+  cache, or `analytics-db/data/` file reaches the daemon. An untracked module in a tracked directory does,
   and would be packaged, so build them from a clean checkout. Dependabot moves none of these pins, and the Debian
   packages the images add come unpinned from the archive when their layer builds.
   The `ci`, documentation, and vulnerability-scan workflows accept unhashed PyPI installs for their tooling: `pipx`

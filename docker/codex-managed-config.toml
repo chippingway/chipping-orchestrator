@@ -1,0 +1,18 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Codex's managed configuration in the agent image, installed as
+# /etc/codex/managed_config.toml, which takes precedence over the
+# config.toml in the agent's home.
+
+# The ChatGPT login stays in auth.json under the home volume, never in the
+# container's keyring, so it survives the container with the volume.
+cli_auth_credentials_store = "file"
+
+# Only a ChatGPT account login counts: Codex reports an API key as no login
+# and logs it out instead of billing the API.
+forced_login_method = "chatgpt"
+
+# The image pins its release, so the interactive CLI neither looks for a newer
+# one nor offers to install it.
+check_for_update_on_startup = false
