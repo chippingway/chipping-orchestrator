@@ -91,6 +91,16 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   ([refreshing them](development.md#reproducing-in-the-fuzzing-image)). None of these tools is a dependency of the
   published package. The image's build context is the allowlist the root `.dockerignore` declares, so no `.env`,
   credential, worktree, cache, or `analytics-db/data/` file reaches the Docker daemon.
+  The [container images](configuration/operations.md#container-images) the root `Dockerfile` builds pin their base
+  image by digest, install Poetry and its export plugin with `pip install --require-hashes` from
+  [`../docker/poetry-requirements.txt`](../docker/poetry-requirements.txt), install the runtime dependencies from the
+  lock's hashed main-group export with binary wheels only, and stop on a Codex, Claude Code, or Antigravity download
+  whose digest differs from its pin. Their build context is the allowlist
+  [`../Dockerfile.dockerignore`](../Dockerfile.dockerignore) declares: the packaging files, the hashed requirements,
+  the Python modules in the package's tracked directories, and the two `.env` templates, so no `.env`, credential,
+  worktree, cache, or `analytics-db/data/` file reaches the daemon. An untracked module in a tracked directory does,
+  and would be packaged, so build them from a clean checkout. Dependabot moves none of these pins, and the Debian
+  packages the images add come unpinned from the archive when their layer builds.
   The `ci`, documentation, and vulnerability-scan workflows accept unhashed PyPI installs for their tooling: `pipx`
   pins Poetry and the export plugin's top-level versions, while their transitive dependencies resolve fresh, unlike
   the fuzzing image's hashed tooling above. The sdist smoke install also resolves `poetry-core` through
@@ -415,6 +425,9 @@ Two GitHub-side controls combine to enforce this:
    /poetry.toml             @<maintainer-handle>
    /.clusterfuzzlite/       @<maintainer-handle>
    /.dockerignore           @<maintainer-handle>
+   /Dockerfile              @<maintainer-handle>
+   /Dockerfile.dockerignore @<maintainer-handle>
+   /docker/                 @<maintainer-handle>
    /.github/dependabot.yml  @<maintainer-handle>
    /.github/workflows/      @<maintainer-handle>
    ```
@@ -593,7 +606,8 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   boundary. Agent env is stripped of GitHub tokens, production-secret-shaped vars, and credential-file locators, but a
   hostile dependency executed inside a verify command still runs as the orchestrator's OS user. Keep the orchestrator on
   its own host or in a dedicated VM / container; do not co-locate it with other workloads' secrets on the same user
-  account.
+  account. The [agent image](configuration/operations.md#container-images) carries the orchestrator and the three
+  agent CLIs for such a container; whatever the container mounts, its agents can reach.
 
 ## Comment trust boundary (`ALLOWED_ISSUE_AUTHORS`)
 
