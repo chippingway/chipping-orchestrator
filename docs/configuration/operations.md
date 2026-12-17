@@ -1039,16 +1039,20 @@ status 78 and nothing in the home deleted:
   on the host, each naming every repository polled, since a mistyped root would start without the worktrees and host
   records the real one holds, and a sink outside the logs leaf loses what it writes with the container; a worktree two
   levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose clone registers
-  it at another path; and a worktree a configured clone registers, in the git directory it shares with its worktrees
-  where the clone is a linked worktree itself, where the container has no checkout, such as one moved out of the root,
-  whose `.git` names another registration, such as one a clone moved away from left behind, that git cannot open as a
-  worktree sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's and stands
-  anywhere but where `WORKTREES_DIR` puts that issue's, such as one left under a previous root or moved to another
-  issue's directory: an issue's is the one standing on the issue's branch, which git checks out in one worktree only,
-  whatever its directory says, or else one named `issue-N` in the repository's directory. Each worktree refusal names
-  its repository and changes nothing: one for a worktree moved or out of place names the `git worktree repair` or `git
-  worktree move` to run, and one git cannot open names the clone's registration of it, whose files git keeps there, to
-  restore;
+  it at another path, and one in a configured repository's directory that is a worktree of another clone than the one
+  `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks every checkout against the
+  listed clone; and a worktree a configured clone registers, in the git directory it shares with its worktrees where the
+  clone is a linked worktree itself, where the container has no checkout, such as one moved out of the root, whose
+  `.git` names another registration, such as one a clone moved away from left behind, that git cannot open as a worktree
+  sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's and stands anywhere
+  but where `WORKTREES_DIR` puts that issue's, such as one left under a previous root, one moved to another issue's
+  directory, or one the new root reaches only through a link below it, which the poller does not follow, though
+  `WORKTREES_DIR` itself may be one: an issue's is the one standing on the issue's branch, which git checks out in one
+  worktree only, whatever its directory says, or else one named `issue-N` in the repository's directory. Each worktree
+  refusal names its repository and changes nothing: one for a worktree moved or out of place names the `git worktree
+  repair` or `git worktree move` to run, and the link to remove where one stands in the way, one of another clone names
+  that clone's registration of it, and one git cannot open names the clone's registration of it, whose files git keeps
+  there, to restore;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
   finds them, so setup and the start both refuse while a `login_*.keyring` is there;
@@ -1282,13 +1286,15 @@ storage from being mounted there is the operator's.
 
 `check` then refuses the polling settings the container could not use where the host does: a `REPOS` clone or the
 `WORKTREES_DIR` that is not an existing directory below `PROJECT_DIR`, or that resolves out of it through a link; a
-worktree root that overlaps a clone; a sink that is on and not a path below `LOG_DIR` whose directory exists, that
-leaves `LOG_DIR` through a link on the way or at the file itself, or whose link lands in a directory that does not
-exist; a `VERIFY_TIMEOUT` that is not a positive number of seconds; each repository without credentials, by name, and a
-token given both ways, for the whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this
-host does not have. It reads `REPOS` whole, one entry a line as well as `;`-separated, and the refusal of a directory
-every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, that is unset, empty, or missing names
-the repositories `REPOS` lists.
+worktree root that overlaps a clone, compared as `REPOS` and `WORKTREES_DIR` spell them, with no link resolved, so where
+either reaches its directory through a link, confirm by hand that the resolved directories stay apart, such as with
+`realpath`; a sink that is on and not a path below `LOG_DIR` whose directory exists, that leaves `LOG_DIR` through a
+link on the way or at the file itself, or whose link lands in a directory that does not exist; a `VERIFY_TIMEOUT` that
+is not a positive number of seconds; each repository without credentials, by name, and a token given both ways, for the
+whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It reads
+`REPOS` whole, one entry a line as well as `;`-separated, and the refusal of a directory every repository needs,
+`PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, that is unset, empty, or missing names the repositories
+`REPOS` lists.
 
 ### Repositories and credentials
 
@@ -1791,22 +1797,24 @@ retirement that did not read `{}` is named, since it owed a retirement the curre
 in the backup, and write it back by hand only where the issue still owes it. One replaced by `FROM`'s of the same name
 is not named; its copy is in the backup too. Records of other repositories stay where they are. It syncs each record it
 copies, the namespace, and `TO` itself, which holds the namespace's entry where it made the namespace, before removing
-anything from `FROM`, and a sync that fails stops it there, with nothing removed. The transfer refuses, changing
-nothing, while any process holds either root's `.artifact-maintenance.lock`, as every poller does while it runs; where
-`FROM` holds none of the repository's records while `TO` holds some; where the newest of `TO`'s records was modified in
-a later whole second than the newest of `FROM`'s, the two compared at one-second precision, so a `TO` record newer
-within the same second passes and is replaced; a record or namespace that is a link or no regular file; and a namespace
-this account cannot list and change. The times are a guard, not proof of which poller ran last: which root's records are
-current is the operator's to establish before naming `FROM`. Keep `BACKUP` outside both roots and every mount. A
-repository with no records under the root it leaves, a new one included, needs no transfer where the root it moves to
-holds none of its records either. Where that root holds some, the orchestrator would read them as current, and the
-transfer refuses, as above: once `FROM` and `TO` are confirmed, copy them out of `.issue-writer-claims/` and remove them
-by hand, with every poller over that root stopped, before the repository polls there.
+anything from `FROM`: a failure up to there stops it with every record of `FROM` still in place. Once it has begun
+removing, from `TO` or from `FROM`, a failure, of a removal or of a sync behind it, stops it with some records already
+removed and its journal in place, and only the journal's recovery, below, settles the roots. The transfer refuses,
+changing nothing, while any process holds either root's `.artifact-maintenance.lock`, as every poller does while it
+runs; where `FROM` holds none of the repository's records while `TO` holds some; where the newest of `TO`'s records was
+modified in a later whole second than the newest of `FROM`'s, the two compared at one-second precision, so a `TO` record
+newer within the same second passes and is replaced; a record or namespace that is a link or no regular file; and a
+namespace this account cannot list and change. The times are a guard, not proof of which poller ran last: which root's
+records are current is the operator's to establish before naming `FROM`. Keep `BACKUP` outside both roots and every
+mount. A repository with no records under the root it leaves, a new one included, needs no transfer where the root it
+moves to holds none of its records either. Where that root holds some, the orchestrator would read them as current, and
+the transfer refuses, as above: once `FROM` and `TO` are confirmed, copy them out of `.issue-writer-claims/` and remove
+them by hand, with every poller over that root stopped, before the repository polls there.
 
 Until both roots hold what it moved, the transfer keeps a journal, `.transfer-repo-<id>` in `TO`'s namespace, naming
-both roots and the backup. One interrupted, such as by a failed removal from `FROM`, leaves it there, and every later
-transfer of the repository between either root refuses while it is: a retry would otherwise take a record it already
-moved for an older one and drop it. Recover one of two ways, never both:
+both roots and the backup. One interrupted, such as by a failed removal from `FROM` or a failed sync after the removals
+began, leaves it there, and every later transfer of the repository between either root refuses while it is: a retry
+would otherwise take a record it already moved for an older one and drop it. Recover one of two ways, never both:
 
 - **Restore, then retry.** Make the records of the repository in the root the journal names as `from` exactly the
   backup's `from/` copies, and in its `to` exactly the backup's `to/` copies, then delete the journal and run the
@@ -1877,7 +1885,8 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   refused by repository, and an override in file mode and a database credential for the container; and each path,
   sink linked into a missing directory or out of the log directory, and moved, unreachable, or unopenable worktree
   is refused by name, a registered one included whose clone moved, beside a new worktree root or under the old one,
-  and an issue's left under a previous root or in another issue's directory.
+  an issue's left under a previous root, reached through a link below the new one, or in another issue's directory,
+  and one of another clone than `REPOS` lists.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
   held, where the target holds a newer record or the source none while the target has some, on a namespace it cannot

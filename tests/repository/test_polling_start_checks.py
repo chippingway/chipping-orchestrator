@@ -20,8 +20,10 @@ not at its issue's path stops it naming `git worktree move`, and put back, it
 starts. So does one a clone registers that the container does not reach, a
 dirty one moved out of the worktree root, named with its repository until it
 is back, the registrations of a target that is itself a linked worktree
-included; one left under a previous worktree root until it is moved; and one
-git cannot open, naming the clone's registration to restore, until it is
+included; one left under a previous worktree root until it is moved, or
+reached through a link below the new root until the link is gone; one of
+another clone than `REPOS` lists until the list names its own; and one git
+cannot open, naming the clone's registration to restore, until it is
 restored. A refused start never starts the orchestrator.
 
 `test_agent_bootstrap.py` covers the sign-ins and billing settings, and
@@ -56,6 +58,11 @@ _MOVE = ("worktree", "move")
 _DRAFT = "draft"
 _UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
+# A sink linked below the log directory, where the link leads, and what the refusal says.
+_LINKED_SINKS = (
+    ("missing/events.jsonl", "EVENT_LOG_PATH {linked}, {root}/logs/missing is not an existing directory in"),
+    ("../elsewhere.jsonl", "EVENT_LOG_PATH {linked} resolves to {root}/elsewhere.jsonl in the container, outside"),
+)
 # Settings naming a missing directory, what the refusal says, and what the same line adds.
 _PathCase = tuple[dict[str, str | None], str, str]
 
@@ -209,12 +216,23 @@ class PathStartTest(_PollingCase):
         _git(_AT, str(self.session.project), *moving)
         self.assert_started()
 
-    def test_sink_linked_out_of_log_dir_is_named(self) -> None:
-        linked = self.session.root / support.LOGS / "linked.jsonl"
-        linked.symlink_to(self.session.root / "elsewhere.jsonl")
-        self.write_settings(EVENT_LOG_PATH=str(linked))
-        landing = self.session.root / "elsewhere.jsonl"
-        self.assert_refused(f"EVENT_LOG_PATH {linked} resolves to {landing} in the container, outside LOG_DIR", _NEEDED)
+    def test_linked_sinks_are_named(self) -> None:
+        root = self.session.root
+        for number, (target, said) in enumerate(_LINKED_SINKS):
+            with self.subTest(target=target):
+                linked = root / support.LOGS / f"linked-{number}.jsonl"
+                linked.symlink_to(target)
+                self.write_settings(EVENT_LOG_PATH=str(linked))
+                self.assert_refused(said.format(linked=linked, root=root), _NEEDED)
+
+    def test_worktree_of_another_clone_is_named(self) -> None:
+        registered = self.linked_worktree()
+        self.write_settings(REPOS=f"{support.REPOSITORY}|{self.second}|main")
+        said = f"{support.REPOSITORY}: {registered}: its .git names"
+        self.assert_refused(said, f"a worktree of another clone than {self.second}, the one REPOS lists")
+        self.assertTrue(registered.is_dir(), "the worktree is kept")
+        self.write_settings()
+        self.assert_started()
 
     def test_worktree_out_of_reach_is_named(self) -> None:
         registered = self.linked_worktree()
@@ -273,12 +291,19 @@ class MovedPathStartTest(_PollingCase):
         self.write_settings(REPOS=self.listed_at(relocated))
         self.assert_refused(f"{support.REPOSITORY}: {registered}: its .git names", _REPAIR)
 
-    def test_sink_linked_to_a_missing_directory(self) -> None:
-        missing = self.session.root / support.LOGS / "missing"
-        linked = missing.parent / "linked.jsonl"
-        linked.symlink_to(missing / "events.jsonl")
-        self.write_settings(EVENT_LOG_PATH=str(linked))
-        self.assert_refused(f"EVENT_LOG_PATH {linked}, {missing} is not an existing directory in", _NEEDED)
+    def test_root_linked_to_the_old_one_is_named(self) -> None:
+        registered = self.linked_worktree()
+        fresh = self.session.root / "new"
+        fresh.mkdir()
+        link = fresh / registered.parent.name
+        link.symlink_to(registered.parent)
+        self.write_settings(WORKTREES_DIR=str(fresh))
+        expected = link / registered.name
+        said = f"{registered}, issue #1's, which the poller looks for at {expected}, under WORKTREES_DIR"
+        self.assert_refused(said, f"remove the link {link}, which keeps")
+        link.unlink()
+        self.write_settings()
+        self.assert_started()
 
     def test_worktree_under_the_old_root_is_named(self) -> None:
         registered = self.linked_worktree()

@@ -20,7 +20,8 @@
 #                Docker refuses to mount it. Then refuse polling settings the
 #                container cannot use as the host does: a REPOS clone or the
 #                WORKTREES_DIR that is not an existing directory below
-#                PROJECT_DIR, a worktree root overlapping a clone, an enabled
+#                PROJECT_DIR, a worktree root overlapping a clone as the
+#                settings spell both, no link resolved, an enabled
 #                sink outside LOG_DIR, links followed, or whose directory, as
 #                written or as its links resolve, does not exist, and a
 #                VERIFY_TIMEOUT that is not a positive number of seconds;
@@ -70,7 +71,9 @@
 #                first, and the journal, naming that copy, stays in TO's
 #                namespace until both roots hold what the transfer moved; TO,
 #                its namespace, and each record copied there are synced before
-#                anything is removed from FROM
+#                anything is removed, so a failure before then leaves FROM's
+#                records in place, while one once removals have begun leaves
+#                the journal for its recovery
 #
 # Settings come from the environment:
 #
@@ -394,6 +397,7 @@ check_polling() {
         if check_below_project WORKTREES_DIR "$root" "$(needed_by)"; then
             for slug in "${repositories[@]}"; do
                 clone=${clones[$slug]}
+                # As the settings spell both; an overlap through a link is the operator's to rule out.
                 if inside "$root" "$clone" || inside "$clone" "$root"; then
                     problems+=("WORKTREES_DIR $root overlaps the clone of $slug, $clone.")
                 fi

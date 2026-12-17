@@ -24,14 +24,16 @@ worktrees and host records kept in the real one, and no audit event is lost to
 a missing directory or the container's private storage; a refusal of one names every
 repository polled, since each needs it. Every checkout two levels below it
 that is a linked worktree has to reach the clone metadata its `.git` names,
-registered back at its own path, and every worktree a configured clone
+registered back at its own path, and, in a configured repository's directory,
+to be a worktree of that repository's configured clone; every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
 is a linked worktree itself, has to be there, wherever the clone registers it,
 to name that registration back, and to open in git as a worktree sharing the
 clone's git directory; and an issue's worktree, the one standing on the
 issue's branch, or else one named `issue-N` in the repository's directory, has
-to be where `WORKTREES_DIR` puts it, since git checks a branch out in one
-worktree only.
+to be where `WORKTREES_DIR` puts it, reached through no link below the root,
+since git checks a branch out in one worktree only and the poller follows no
+such link.
 One moved without `git worktree repair`, left behind by a clone that moved,
 missing what git keeps for it, or left under a previous root is named, with
 its repository, and nothing is changed.
@@ -337,20 +339,46 @@ def _worktree_problems(config: ModuleType) -> list[str]:
     """Each linked worktree under the worktree root whose clone it does not reach, with its repository's name.
 
     A configured repository's worktrees sit in the directory named for it
-    below the root; one in any other directory is named by its path alone.
+    below the root, and each has to be a worktree of that repository's
+    configured clone, as the poller checks every checkout it takes; one in
+    any other directory is named by its path alone.
     """
     from orchestrator.git.worktrees import naming
 
     root = config.WORKTREES_DIR
     if not root.is_dir():
         return []
-    owners = {naming._sanitize_slug(spec.slug): f"{spec.slug}: " for spec in config.default_repo_specs()}
+    owners = {naming._sanitize_slug(spec.slug): spec for spec in config.default_repo_specs()}
     found = []
     for marker in sorted(root.glob("*/*/.git")):
+        spec = owners.get(marker.parent.parent.name)
         problem = _link_problem(marker) if marker.is_file() else ""
+        if marker.is_file() and spec is not None:
+            problem = problem or _clone_problem(spec, marker)
         if problem:
-            found.append(f"{owners.get(marker.parent.parent.name, '')}{problem}")
+            found.append(f"{spec.slug}: {problem}" if spec is not None else problem)
     return found
+
+
+def _clone_problem(spec: Any, marker: Path) -> str:
+    """Why the linked worktree whose `.git` file is `marker` is not one of the configured clone of `spec`, if not.
+
+    A worktree's registration lives in the `worktrees` directory of the git
+    directory its clone shares with every worktree of it.
+    """
+    clone = Path(spec.target_root)
+    try:
+        gitdir = _named_gitdir(marker)
+        registrations = Path(os.path.realpath(_common_directory(clone))) / "worktrees"
+    except OSError:
+        return ""
+    if gitdir is None or Path(os.path.realpath(gitdir)).parent == registrations:
+        return ""
+    return (
+        f"{marker.parent}: its .git names {gitdir}, a worktree of another clone than {clone}, the one REPOS lists, "
+        "which the poller checks every checkout against; list the clone that made it in REPOS, or set the checkout "
+        "aside outside WORKTREES_DIR with its changes; nothing was changed"
+    )
 
 
 def _common_directory(clone: Path) -> Path:
@@ -471,19 +499,39 @@ def _issue_of(spec: Any, entry: Path, checkout: Path) -> int | None:
     return paths._issue_segment_number(checkout.name)
 
 
+def _linked_below(root: Path, layout: Path) -> Path | None:
+    """The first directory of `layout` below `root` that is a link, which the poller does not follow; None for none."""
+    reached = root
+    for part in layout.parts:
+        reached /= part
+        if reached.is_symlink():
+            return reached
+    return None
+
+
 def _placement_problem(spec: Any, entry: Path, checkout: Path) -> str:
-    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's."""
+    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's.
+
+    As the poller places one: `WORKTREES_DIR` may be reached through a link,
+    but nothing below it, so the checkout has to resolve to the issue's
+    directory below the resolved root.
+    """
+    from orchestrator import config
     from orchestrator.git.worktrees import paths
 
     number = _issue_of(spec, entry, checkout)
     if number is None:
         return ""
     expected = paths._worktree_path(spec, number)
-    if os.path.realpath(checkout) == os.path.realpath(expected):
+    layout = expected.relative_to(config.WORKTREES_DIR)
+    if Path(os.path.realpath(checkout)) == Path(os.path.realpath(config.WORKTREES_DIR)) / layout:
         return ""
+    link = _linked_below(config.WORKTREES_DIR, layout)
+    unlinked = f"remove the link {link}, which keeps what it names, then " if link is not None else ""
     return (
-        f"{checkout}, issue #{number}'s, which the poller looks for at {expected}, under WORKTREES_DIR, and could not "
-        f"check out there; keep its work by moving it from the clone, `mkdir -p {expected.parent} && "
+        f"{checkout}, issue #{number}'s, which the poller looks for at {expected}, under WORKTREES_DIR, following no "
+        f"link below it, and could not check out there; {unlinked}keep its work by moving it from the clone, "
+        f"`mkdir -p {expected.parent} && "
         f"git worktree move {checkout} {expected}`, or, across filesystems, by copying it whole and running "
         f"`git worktree repair {expected}` from the clone, or set WORKTREES_DIR back; nothing was changed"
     )
