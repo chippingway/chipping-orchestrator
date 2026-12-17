@@ -97,6 +97,7 @@ _CONTAINED = (
     ("networks", {"agent": None}),
 )
 _ANALYTICS = "ANALYTICS_LOG_PATH"
+_EVENTS = "EVENT_LOG_PATH"
 # The service's whole environment from the deployment's settings, with
 # `{project}` and `{logs}` the deployment's: GITHUB_TOKEN renders without a
 # value, which the container gets from the shell that starts it, or not at all.
@@ -108,7 +109,7 @@ _DEFAULT_ENVIRONMENT = MappingProxyType({
     _WORKTREES_DIR: f"{{project}}/{support.WORKTREES}",
     _LOG_DIR: "{logs}",
     _ANALYTICS: "{logs}/analytics.jsonl",
-    "EVENT_LOG_PATH": "",
+    _EVENTS: "",
     "TRAJECTORY_LOG_PATH": "",
     _AUTHORS: "operator-login",
     "VERIFY_COMMANDS": "",
@@ -129,7 +130,7 @@ _PASSED_ON = (
     (_WORKTREES_DIR, _SWIFT_WORKTREES),
     (_LOG_DIR, _SWIFT_LOGS),
     (_ANALYTICS, "off"),
-    ("EVENT_LOG_PATH", "{root}/swift-logs/events.jsonl"),
+    (_EVENTS, "{root}/swift-logs/events.jsonl"),
     ("TRAJECTORY_LOG_PATH", "{root}/swift-logs/trajectories.jsonl"),
     (_AUTHORS, "swift-operator"),
     ("VERIFY_COMMANDS", "swift build;swift test"),
@@ -225,8 +226,10 @@ _POLLING_REFUSALS = (
     ({_WORKTREES_DIR: "{project}/api/worktrees"}, ("{project}/api/worktrees overlaps the clone of acme/api",)),
     ({_WORKTREES_DIR: "{project}/outside"}, ("WORKTREES_DIR {project}/outside resolves to {root}/elsewhere, outside",)),
     ({"ANALYTICS_LOG_PATH": "analytics.jsonl"}, ('ANALYTICS_LOG_PATH is "analytics.jsonl", not an absolute',)),
-    ({"EVENT_LOG_PATH": "{project}/events.jsonl"}, ("{project}/events.jsonl is not below LOG_DIR {logs}",)),
+    ({_EVENTS: "{project}/events.jsonl"}, ("{project}/events.jsonl is not below LOG_DIR {logs}",)),
     ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, (f"t.jsonl is in a directory that does not exist.{_NEEDED}",)),
+    ({_EVENTS: "{logs}/archive/e.jsonl"}, ("{logs}/archive/e.jsonl resolves to {project}/api/e.jsonl, outside",)),
+    ({_EVENTS: "{logs}/linked.jsonl"}, ("{logs}/linked.jsonl resolves to {project}/api/e.jsonl, outside",)),
     ({"VERIFY_TIMEOUT": "0"}, ('VERIFY_TIMEOUT is "0", not a positive number of seconds.',)),
 )
 _ABSENT = "absent.env"
@@ -389,6 +392,10 @@ class DeploymentCheckTest(_ComposeCase):
     def setUp(self) -> None:
         super().setUp()
         self.path = support.fake_docker(self.enterContext)
+        # Links from the logs leaf into the clone, which no sink may reach through.
+        clone = self.deployment.project / support.CLONE
+        (self.deployment.logs / "archive").symlink_to(clone, target_is_directory=True)
+        (self.deployment.logs / "linked.jsonl").symlink_to(clone / "e.jsonl")
 
     def run_script(self, *arguments: str, **settings: str) -> subprocess.CompletedProcess[str]:
         """Run the script as the operator whose home the deployment's stand-in is, `settings` filled in."""

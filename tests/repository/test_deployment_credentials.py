@@ -77,8 +77,16 @@ _REFUSALS = (
 _SWIFT_VERIFY = "swift build;swift test"
 # A REPOS entry whose clone is relative, and how a missing worktree root's refusal names both repositories.
 _RELATIVE = f"{_SECOND}|{_SECOND_CLONE}|main"
-_NEEDED_BY_BOTH = (
-    f"missing is not an existing directory. Every repository polled here needs it: {support.REPOSITORY} {_SECOND}."
+_WORKTREES = "WORKTREES_DIR"
+_BOTH_NEED = f"Every repository polled here needs it: {support.REPOSITORY} {_SECOND}."
+# A directory every repository needs, set to a missing directory, left out, or
+# set empty, and the refusal that names both repositories beside it.
+_SHARED_PATHS = (
+    (_WORKTREES, "{project}/missing", f"missing is not an existing directory. {_BOTH_NEED}"),
+    (_WORKTREES, None, f"{_WORKTREES} is not set. {_BOTH_NEED}"),
+    (_WORKTREES, "", f"{_WORKTREES} is not set. {_BOTH_NEED}"),
+    ("PROJECT_DIR", None, f"PROJECT_DIR is not set. {_BOTH_NEED}"),
+    ("LOG_DIR", "", f"LOG_DIR is not set. {_BOTH_NEED}"),
 )
 # What `up` asks Docker for in token-file mode, in order: a one-off container
 # of the image, as its account, over the home volume, making the directories
@@ -226,9 +234,11 @@ class SettingsTest(_CredentialCase):
         self.assert_refused(refused, (f'the clone of {_SECOND} in REPOS, is "{_SECOND_CLONE}", not an absolute',))
 
     def test_missing_shared_path_names_all(self) -> None:
-        self.deployment.write(WORKTREES_DIR=str(self.deployment.project / "missing"))
-        self.assert_refused(self.run_script(_UP), (_NEEDED_BY_BOTH,))
-        self.assertEqual(self.recorded(), "")
+        for name, setting, refusal in _SHARED_PATHS:
+            with self.subTest(setting=name, value=setting):
+                self.deployment.write(**{name: self.fill(setting)})
+                self.assert_refused(self.run_script(_UP), (refusal,))
+                self.assertEqual(self.recorded(), "")
 
     def test_deployments_keep_their_own_verification(self) -> None:
         swift = support.Deployment.create(self)

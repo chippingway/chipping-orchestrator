@@ -21,18 +21,20 @@
 #                container cannot use as the host does: a REPOS clone or the
 #                WORKTREES_DIR that is not an existing directory below
 #                PROJECT_DIR, a worktree root overlapping a clone, an enabled
-#                sink outside LOG_DIR or without its directory, and a
-#                VERIFY_TIMEOUT that is not a positive number of seconds;
+#                sink outside LOG_DIR, links followed, or without its
+#                directory, and a VERIFY_TIMEOUT that is not a positive number
+#                of seconds;
 #                GitHub credentials missing for a repository, which is named,
 #                or given both ways, a GITHUB_TOKEN the settings file gives,
 #                and a token file that is not an existing file outside every
 #                directory the container mounts; and an AGENT_IMAGE this host
-#                does not have. A missing directory every repository needs
-#                names the repositories polled. Report the space on each
-#                directory, and on the home volume's storage, which bounds
-#                what the container can write there, and the image's ID and
-#                source revision. Whether a token file is readable and holds a
-#                token is left to the container's start checks
+#                does not have. A directory every repository needs that is
+#                unset or missing names the repositories polled. Report the
+#                space on each directory, and on the home volume's storage,
+#                which bounds what the container can write there, and the
+#                image's ID and source revision. Whether a token file is
+#                readable and holds a token is left to the container's start
+#                checks
 #   render [OPTION ...]
 #                print the service as `up` creates it, token-file binds
 #                included: `docker compose config OPTION ...`, refusing only
@@ -166,11 +168,17 @@ check_settings_file() {
     fi
 }
 
-# Compose prints a setting as NAME=value and each further line of a value
-# that spans lines, such as a REPOS with an entry a line, as it is.
+# The settings as Compose reads them, the shell's over the file's, asked of a
+# file with no service, so that a required setting left out stops nothing
+# here: NAME=value, and each further line of a value that spans lines, such as
+# a REPOS with an entry a line, as it is.
+settings_environment() {
+    docker compose --env-file "$SETTINGS" -f - config --environment <<< 'services: {}'
+}
+
 read_settings() {
     local environment line name=''
-    environment=$(compose config --environment) || die "Compose cannot read the settings in $SETTINGS."
+    environment=$(settings_environment) || die "Compose cannot read the settings in $SETTINGS."
     while IFS= read -r line; do
         if [[ ! "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
             if [[ -n "$name" ]]; then
@@ -340,9 +348,10 @@ check_below_project() {
 }
 
 # Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
-# path below LOG_DIR whose directory exists.
+# path below LOG_DIR whose directory exists, and lands there once every link
+# on the way, a link at the file itself included, is followed.
 check_sink() {
-    local name=$1 value logs=${settings[LOG_DIR]}
+    local name=$1 value logs=${settings[LOG_DIR]} landing
     value=$(trim "$2")
     if [[ -z "$value" || "${value,,}" =~ $SINK_OFF ]]; then
         return
@@ -353,6 +362,11 @@ check_sink() {
         problems+=("$name $value is not below LOG_DIR $logs, the one log directory the container mounts.")
     elif [[ ! -d "$(dirname -- "$value")" ]]; then
         problems+=("$name $value is in a directory that does not exist.$(needed_by)")
+    else
+        landing=$(realpath -m -- "$value")
+        if [[ "$landing" == "${resolved[LOG_DIR]}" ]] || ! inside "$landing" "${resolved[LOG_DIR]}"; then
+            problems+=("$name $value resolves to $landing, outside LOG_DIR $logs.")
+        fi
     fi
 }
 
@@ -409,9 +423,24 @@ settings_token() {
     local environment
     environment=$(
         unset GITHUB_TOKEN
-        compose config --environment
+        settings_environment
     ) || die "Compose cannot read the settings in $SETTINGS."
     [[ $'\n'"$environment" == *$'\n'GITHUB_TOKEN=* ]]
+}
+
+# Refuses each directory every polled repository needs that the settings
+# leave unset or empty, naming the repositories, before Compose refuses to
+# render the service without it and names none.
+check_required() {
+    local name missing=()
+    for name in PROJECT_DIR LOG_DIR WORKTREES_DIR; do
+        if [[ -z "$(trim "${settings[$name]:-}")" ]]; then
+            missing+=("$name is not set.$(needed_by)")
+        fi
+    done
+    if ((${#missing[@]})); then
+        die "$SETTINGS does not pass the check:" "${problems[@]}" "${missing[@]}"
+    fi
 }
 
 # Refuses a GitHub token the settings file gives, and repositories left
@@ -458,10 +487,11 @@ check_image() {
 
 check() {
     check_settings_file
-    compose config --quiet || die "Compose cannot render the service from $SETTINGS."
     read_settings
-    local root volume mountpoint='' device='' driver='' name path storage='' image_report=''
     read_repositories
+    check_required
+    compose config --quiet || die "Compose cannot render the service from $SETTINGS."
+    local root volume mountpoint='' device='' driver='' name path storage='' image_report=''
     check_directory PROJECT_DIR "${settings[PROJECT_DIR]:-}"
     check_directory LOG_DIR "${settings[LOG_DIR]:-}"
     if [[ -n "${resolved[PROJECT_DIR]:-}" && -n "${resolved[LOG_DIR]:-}" ]] \

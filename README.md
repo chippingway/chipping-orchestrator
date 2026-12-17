@@ -214,8 +214,9 @@ commands of its own, so a Swift package and a Poetry project run as separate dep
 token is bound read-only from its own file, or passed by name from the launching shell, never written in a settings
 file, and a start missing a token or a path refuses, naming it, before anything polls. Recreating the service on a
 new image, and back on the previous one, keeps the sign-ins, conversation histories, worktrees, host records, and
-logs. Polling on the host stays supported; the runbook covers moving a repository between the host and a container,
-one poller per repository, and the trial sequence an operator follows.
+logs. Polling on the host, with the systemd user service or the `run.sh` development wrapper, stays supported for
+repositories no deployment polls; the runbook covers moving a repository between the host and a container, one
+poller per repository, and the trial sequence an operator follows.
 
 ## Asking the orchestrator a question
 

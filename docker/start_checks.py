@@ -23,8 +23,10 @@ worktrees and host records kept in the real one; a refusal of one names every
 repository polled, since each needs it. Every checkout two levels below it
 that is a linked worktree has to reach the clone metadata its `.git` names,
 registered back at its own path, and every worktree a configured clone
-registers has to be there, wherever the clone registers it: one moved without
-`git worktree repair` is named, with its repository, and nothing is changed.
+registers, in the git directory it shares with its worktrees where the clone
+is a linked worktree itself, has to be there, wherever the clone registers it:
+one moved without `git worktree repair` is named, with its repository, and
+nothing is changed.
 
 Each CLI the other arguments name is then asked, as the executable the
 orchestrator is configured to launch and in the environment its agents get,
@@ -308,9 +310,31 @@ def _worktree_problems(config: ModuleType) -> list[str]:
     return [problem for problem in found if problem]
 
 
+def _common_directory(clone: Path) -> Path:
+    """The git directory every worktree of the checkout `clone` shares, a linked one's included.
+
+    A linked checkout's `.git` is a file naming its own git directory, whose
+    `commondir` names the shared one; either link is relative to the file
+    holding it where git wrote it so.
+    """
+    marker = clone / ".git"
+    if not marker.is_file():
+        return marker
+    named = marker.read_text(encoding="utf-8", errors="replace").strip().removeprefix("gitdir:").strip()
+    own = clone / named
+    try:
+        common = (own / "commondir").read_text(encoding="utf-8", errors="replace").strip()
+    except FileNotFoundError:
+        return own
+    return own / common
+
+
 def _registration_problems(slug: str, clone: Path) -> list[str]:
     """Each worktree the clone of `slug` at `clone` registers where this container has no checkout."""
-    registrations = clone / ".git" / "worktrees"
+    try:
+        registrations = _common_directory(clone) / "worktrees"
+    except OSError as error:
+        return [f"{slug}: the git directory of its clone {clone} cannot be read ({error})"]
     try:
         entries = sorted(registrations.iterdir())
     except (FileNotFoundError, NotADirectoryError):

@@ -1033,8 +1033,9 @@ status 78 and nothing in the home deleted:
   or that, like `LOG_DIR` and the directory of each sink that is on, is not an existing directory the account writes,
   naming every repository polled, since a mistyped root would start without the worktrees and host records the real
   one holds; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not
-  reach, or whose clone registers it at another path; and a worktree a configured clone registers where the container
-  has no checkout, such as one moved out of the root, named with its repository. Each worktree refusal names the
+  reach, or whose clone registers it at another path; and a worktree a configured clone registers, in the git
+  directory it shares with its worktrees where the clone is a linked worktree itself, where the container has no
+  checkout, such as one moved out of the root, named with its repository. Each worktree refusal names the
   `git worktree repair` a deliberate move needs and changes nothing;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
@@ -1269,11 +1270,12 @@ storage from being mounted there is the operator's.
 
 `check` then refuses the polling settings the container could not use where the host does: a `REPOS` clone or the
 `WORKTREES_DIR` that is not an existing directory below `PROJECT_DIR`, or that resolves out of it through a link; a
-worktree root that overlaps a clone; a sink that is on and not a path below `LOG_DIR` whose directory exists; a
-`VERIFY_TIMEOUT` that is not a positive number of seconds; each repository without credentials, or with them given
-both ways, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It reads
-`REPOS` whole, one entry a line as well as `;`-separated, and the refusal of a missing directory every repository
-needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, names the repositories `REPOS` lists.
+worktree root that overlaps a clone; a sink that is on and not a path below `LOG_DIR` whose directory exists, or that
+leaves `LOG_DIR` through a link on the way or at the file itself; a `VERIFY_TIMEOUT` that is not a positive number of
+seconds; each repository without credentials, or with them given both ways, as [below](#repositories-and-credentials);
+and an `AGENT_IMAGE` this host does not have. It reads `REPOS` whole, one entry a line as well as `;`-separated, and the
+refusal of a directory every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, that is unset,
+empty, or missing names the repositories `REPOS` lists.
 
 ### Repositories and credentials
 
@@ -1610,48 +1612,79 @@ every live move; [the trial sequence](#the-trial-sequence) orders them.
 - **Verified conversation histories.** An issue's pinned record names the conversations its agents resume, in
   `dev_session_id`, `decomposer_session_id`, `question_session_id`, `discussion_session_id`, and `late_session_id`,
   and a CLI resumes only a conversation its home keeps. Every conversation an open issue of the repository names
-  moves with it, one the old side resumed, and so extended, as much as one it started: copy the files holding those
-  ids from Codex's `~/.codex/sessions`, Claude Code's `~/.claude/projects`, and Antigravity's
-  `~/.gemini/antigravity-cli`, and nothing else, never replacing a newer copy on the other side, so no other
-  repository's conversation, nor a newer state of this one, is overwritten by a stale copy. Claude Code files a
-  conversation under the directory it ran in, so it finds one only from a worktree that kept its path. Antigravity
-  may keep several conversations in one file; where such a file is newer on the other side, the copy keeps that one,
-  and the conversation is confirmed by hand before the move goes on.
+  moves with it, one the old side resumed, and so extended, as much as one it started, and nothing else. Select each
+  by the name its CLI files it under, never by an id found anywhere in a file, since one conversation can quote
+  another's: Codex's `sessions/…/rollout-…-<id>.jsonl`, whose first line is the `session_meta` of that id; Claude
+  Code's `projects/<directory>/<id>.jsonl`, with the `<id>` directory beside it where there is one, under the
+  directory it names for the worktree the issue ran in; and Antigravity's `conversations/<id>.db` with the files
+  beside it that share its name. Look in each CLI's effective home on each side: `~/.codex`, `~/.claude`, and
+  `~/.gemini/antigravity-cli`, unless the orchestrator's settings there set `CODEX_HOME` or `CLAUDE_CONFIG_DIR`.
+  Never replace a newer copy on the other side. Claude Code files a conversation under the directory it ran in, so it
+  finds one only from a worktree that kept its path.
+- **No pending developer completion.** A developer run that has returned, but whose report the orchestrator has not
+  handed on yet, stays in the issue's pinned record as a `developer_completion` whose `stage` is `pending`. Its
+  recovery resumes the conversation in the capture's `session`, which `dev_session_id` may not name yet, and admits
+  the capture only while the issue's checkout stands at exactly the path its `worktree` records, which
+  `git worktree repair` does not change. Where one is pending, let the old poller run until its recovery settles it;
+  only where every path stays as it was may the move go ahead, with the capture's `session` among the conversations
+  it copies. Never move a worktree root under a pending capture, and never edit or clear the record to get a move
+  through.
 - **Nothing discarded.** Never remove a worktree with uncommitted work, reset or clean one, prune a clone's worktrees,
   delete a host record, or clear a session pin to get a start through. A start check's refusal names what to restore,
   and a conversation the home no longer holds comes back from a [backup of it](#back-up-and-restore-the-home).
 
 Move it in this order, in either direction:
 
-1. Stop every poller that runs over either worktree root, the one leaving and the one taking the repository, a host
+1. With the old poller still running, read each open issue's pinned record, and wait while any holds a pending
+   `developer_completion`, as above.
+2. Stop every poller that runs over either worktree root, the one leaving and the one taking the repository, a host
    poller that keeps polling other repositories under one of them included: each holds its root's artifact lock while
-   it runs, and the records move only with both free. Take the repository out of the old poller's `REPOS`.
-2. Where the root changes, [move the records](#moving-a-repository-between-roots), and list the new root's
+   it runs, and the records move only with both free. Read the pinned records again, and where a run captured one
+   meanwhile, start the old poller again and begin over. Take the repository out of the old poller's `REPOS`.
+3. Where the root changes, [move the records](#moving-a-repository-between-roots), and list the new root's
    `.issue-writer-claims/` to confirm it holds them.
-3. Keep or repair the worktrees, as above.
-4. Copy the conversations the repository's open issues name, then confirm in the new home that each is there, as
+4. Keep or repair the worktrees, as above.
+5. Copy the conversations the repository's open issues name, then confirm in the new home that each is there, as
    long as the old side's copy.
-5. Start the new poller, then restart every other poller stopped in the first step, the repository out of its
-   `REPOS`.
+6. Start the new poller, then restart each other poller stopped in the second step whose `REPOS` still lists a
+   repository. Leave stopped a host poller whose `REPOS` the move emptied: started from a source checkout with no
+   `REPOS`, a host daemon or `run.sh` [falls back](../configuration.md#developer-fallback-and-target-checks) to that
+   checkout's own repository, `chippingway/chipping-orchestrator` by default, which would then have two pollers.
 
-Copy the conversations into a deployment's home volume with the account's IDs, as its backup restores the volume, here
-from the operator's home, naming the ids an open issue's pinned record holds; GNU tar's `--keep-newer-files` leaves
-each file the volume holds a newer copy of:
+Select the conversations by name in the old home, here the operator's, with the ids the open issues' pinned records
+hold, and look at the list: each Codex file has to print its own id.
 
 ```sh
-cd "$HOME" && grep -rlsF -e 019a2b3c-first-id -e 7d4e5f60-second-id .codex/sessions .claude/projects \
-  .gemini/antigravity-cli | tar -cf - --files-from=- | docker run --rm --interactive --network none \
-  --entrypoint tar --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
+ids='019a2b3c-first-id 7d4e5f60-second-id'
+selection='for id in '"$ids"'; do
+  find .codex/sessions -name "rollout-*-$id.jsonl"
+  find .claude/projects -mindepth 2 -maxdepth 2 \( -name "$id.jsonl" -o -name "$id" \)
+  find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*"
+done 2> /dev/null'
+list=$(mktemp)
+(cd "$HOME" && sh -c "$selection") > "$list" && cat "$list"
+(cd "$HOME" && grep '^\.codex/' "$list" | while read -r file; do head -n 1 "$file" | jq -r .payload.id; done)
+```
+
+Copy them into a deployment's home volume with the account's IDs, as its backup restores the volume; GNU tar's
+`--keep-newer-files` leaves each file the volume holds a newer copy of:
+
+```sh
+tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint tar \
+  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
   chipping-orchestrator:agent -C /home/agent --keep-newer-files -xf -
 ```
 
-Moving the other way, select them in the volume the same way and extract them into the home the host poller runs in:
+Moving the other way, select them in the volume, look at the list the same way, and copy them into the home the host
+poller runs in:
 
 ```sh
 docker run --rm --network none --entrypoint sh \
-  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent chipping-orchestrator:agent -c \
-  'cd /home/agent && grep -rlsF -e 019a2b3c-first-id -e 7d4e5f60-second-id .codex/sessions .claude/projects \
-  .gemini/antigravity-cli | tar -cf - --files-from=-' | tar -C "$HOME" --keep-newer-files -xf -
+  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
+  chipping-orchestrator:agent -c "cd /home/agent && $selection" > "$list" && cat "$list"
+docker run --rm --interactive --network none --entrypoint tar \
+  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
+  chipping-orchestrator:agent -C /home/agent -cf - --files-from=- < "$list" | tar -C "$HOME" --keep-newer-files -xf -
 ```
 
 #### Moving a repository between roots
@@ -1669,16 +1702,20 @@ docker/deployment.sh transfer-records ~/git/wt-orchestrator /srv/chipping-orches
   123456789 ~/.local/state/chipping-orchestrator/record-backups
 ```
 
-`transfer-records FROM TO REPOSITORY_ID BACKUP` copies both roots' records of the repository into a new directory
-under `BACKUP` first, then leaves `TO` holding exactly the records `FROM` held, contents and times kept, and `FROM`
-none of them. Older records of the repository in `TO`, left from an earlier stint there, are dropped, and an older
-quota retirement among them that did not read `{}` is named, since it owed a retirement the newer records do not
-carry: read its copy in the backup, and write it back by hand only where the issue still owes it. Records of other
-repositories stay where they are. The transfer refuses, changing nothing, while any process holds either root's
+`transfer-records FROM TO REPOSITORY_ID BACKUP` copies both roots' records of the repository into a new directory under
+`BACKUP` first, then leaves `TO` holding exactly the records `FROM` held, contents and times kept, and `FROM` none of
+them. Older records of the repository in `TO`, left from an earlier stint there, are replaced by `FROM`'s of the same
+name, the current ones, and the rest are dropped. A dropped quota retirement that did not read `{}` is named, since it
+owed a retirement the current records do not carry: read its copy in the backup, and write it back by hand only where
+the issue still owes it. One replaced by `FROM`'s of the same name is not named; its copy is in the backup too. Records
+of other repositories stay where they are. The transfer refuses, changing nothing, while any process holds either root's
 `.artifact-maintenance.lock`, as every poller does while it runs; where `FROM` holds none of the repository's records
-while `TO` does, or only older ones, since the repository then last ran under `TO`; a record or namespace that is a
-link or no regular file, and a namespace this account cannot list and change. Keep `BACKUP` outside both roots and
-every mount. A repository polled under a root it has no records in yet, a new one included, needs no transfer.
+while `TO` does, or only older ones, since the repository then last ran under `TO`; a record or namespace that is a link
+or no regular file, and a namespace this account cannot list and change. Keep `BACKUP` outside both roots and every
+mount. A repository with no records under the root it leaves, a new one included, needs no transfer only where the root
+it moves to holds none of its records either: older ones there, from an earlier stint, would be read as current, and
+`transfer-records` refuses, taking them for the repository's last run. Copy them out of `.issue-writer-claims/` and
+remove them by hand, with every poller over that root stopped, before the repository polls there.
 
 Until both roots hold what it moved, the transfer keeps a journal, `.transfer-repo-<id>` in `TO`'s namespace, naming
 both roots and the backup. One interrupted, such as by a failed removal from `FROM`, leaves it there, and every later
@@ -1702,8 +1739,9 @@ Cut repositories over one at a time, each after the previous one has run through
    repository out of its `REPOS`, move the records and conversations, start the deployment, and only then restart the
    host poller.
 3. **This repository, last.** Cut this repository over only once the
-   [storage gate](external-storage.md#who-runs-it-and-what-it-gates) is open, with the analytics database, its
-   backups, and the logs confirmed outside every tree the deployment mounts.
+   [storage gate](external-storage.md#who-runs-it-and-what-it-gates) is open, with the analytics database and its
+   backups confirmed outside every tree the deployment mounts, and the logs in the external logs leaf it mounts as
+   `LOG_DIR`, outside the project tree, which holds no log, with every enabled sink resolving there.
 
 Before each start and after it, probe the deployment's bridge with the plan, live: every policy probe times out and
 every isolation probe stays unanswered, while the providers, GitHub, and the package sources the target needs answer.

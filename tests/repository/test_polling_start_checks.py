@@ -16,7 +16,8 @@ own. A linked worktree moved away from where its clone registers it, or naming
 clone metadata that is not there, stops it naming the worktree and `git
 worktree repair`, every file kept; repaired, it starts. So does one a clone
 registers that the container does not reach, a dirty one moved out of the
-worktree root, named with its repository until it is back. A refused start
+worktree root, named with its repository until it is back, the registrations
+of a target that is itself a linked worktree included. A refused start
 never starts the orchestrator.
 
 `test_agent_bootstrap.py` covers the sign-ins and billing settings, and
@@ -194,6 +195,20 @@ class PathStartTest(_PollingCase):
         saved.rename(registered)
         self.assert_started()
 
+    def test_linked_target_registrations_are_checked(self) -> None:
+        registered = self.linked_worktree()
+        target = self.session.root / "target"
+        self.add_worktree("target", target)
+        listed = f"{support.REPOSITORY}|{target}|main;{_SECOND}|{self.second}|main"
+        self.write_settings(REPOS=listed)
+        self.assert_started()
+        saved = self.session.root / "saved"
+        registered.rename(saved)
+        named = f"{support.REPOSITORY}: its clone {target} registers a worktree at {registered}"
+        self.assert_refused(named, _REPAIR)
+        saved.rename(registered)
+        self.assert_started()
+
     def test_unreachable_clone_metadata_is_named(self) -> None:
         marker = self.linked_worktree() / ".git"
         linked = marker.read_text(encoding=support.ENCODING)
@@ -210,9 +225,14 @@ class PathStartTest(_PollingCase):
         clone = str(self.session.project)
         _git("-C", clone, "commit", "-q", "--allow-empty", "-m", "base")
         registered = self.worktrees / "acme__api" / "issue-1"
-        _git("-C", clone, "worktree", "add", "-q", "-b", _BRANCH, str(registered))
+        self.add_worktree(_BRANCH, registered)
         self.assert_started()
         return registered
+
+    def add_worktree(self, branch: str, checkout: Path) -> None:
+        """Add a worktree of the first clone at `checkout`, on the new branch `branch`."""
+        clone = str(self.session.project)
+        _git("-C", clone, "worktree", "add", "-q", "-b", branch, str(checkout))
 
 
 if __name__ == "__main__":
