@@ -1038,27 +1038,28 @@ status 78 and nothing in the home deleted:
   opens it, passes through a directory that does not exist, such as one a link steps back out of with `..`, or lands on
   a directory, or on a link only a directory satisfies, one ending in `/`, `.`, or `..`, since that open fails and the
   audit sink loses its events, and a sink that is on and, its links followed in the container, lands anywhere but below
-  `LOG_DIR` as the container resolves it, such as in its private `/tmp` through a link `check` followed to the logs leaf
-  on the host, each naming every repository polled, since a mistyped root would start without the worktrees and host
-  records the real one holds, and a sink outside the logs leaf loses what it writes with the container; a worktree two
-  levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose clone registers
-  it at another path, and one in a configured repository's directory that is a worktree of another clone than the one
-  `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks every checkout against the
-  listed clone; a registration a configured clone holds, in the git directory it shares with its worktrees where the
-  clone is a linked worktree itself, whose `gitdir` file cannot be read, so that nothing names its checkout; and a
-  worktree such a clone registers where the container has no checkout, such as one moved out of the root, whose `.git`
-  names another registration, such as one a clone moved away from left behind, that git cannot open as a worktree
-  sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's checkout and stands
-  anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one moved to another issue's
-  directory, or one the new root reaches only through a link below it, which the poller does not follow, though
-  `WORKTREES_DIR` itself may be one: an issue's checkout is the worktree standing on the issue's branch, which git
-  checks out in one worktree only, whatever its directory says, or else one named `issue-N` in the repository's
-  directory, or its detached decomposer checkout there, `decompose-N`, which a run that left changes in it keeps for
-  inspection and the decomposer's next run replaces. Each worktree refusal names its repository and changes nothing: one
-  for a worktree moved or out of place names the `git worktree repair` or `git worktree move` to run, and the link to
-  remove where one stands in the way, one of another clone names that clone's registration of it, one git cannot open
-  names the clone's registration of it, whose files git keeps there, to restore, and a registration without its `gitdir`
-  file names the `git worktree repair` to run with the checkout whose `.git` names it;
+  `LOG_DIR` as the container resolves it, the runtime log, `LOG_DIR/orchestrator.log`, checked as a sink that is on,
+  since where the daemon cannot open it, it logs to standard error alone, such as in its private `/tmp` through a link
+  `check` followed to the logs leaf on the host, each naming every repository polled, since a mistyped root would start
+  without the worktrees and host records the real one holds, and a sink outside the logs leaf loses what it writes with
+  the container; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not
+  reach, or whose clone registers it at another path, and one in a configured repository's directory that is a worktree
+  of another clone than the one `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller
+  checks every checkout against the listed clone; a registration a configured clone holds, in the git directory it
+  shares with its worktrees where the clone is a linked worktree itself, whose `gitdir` file cannot be read, so that
+  nothing names its checkout; and a worktree such a clone registers where the container has no checkout, such as one
+  moved out of the root, whose `.git` names another registration, such as one a clone moved away from left behind, that
+  git cannot open as a worktree sharing the clone's git directory, such as one whose `commondir` is gone, or that is an
+  issue's checkout and stands anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one
+  moved to another issue's directory, or one the new root reaches only through a link below it, which the poller does
+  not follow, though `WORKTREES_DIR` itself may be one: an issue's checkout is the worktree standing on the issue's
+  branch, which git checks out in one worktree only, whatever its directory says, or else one named `issue-N` in the
+  repository's directory, or its detached decomposer checkout there, `decompose-N`, which a run that left changes in it
+  keeps for inspection and the decomposer's next run replaces. Each worktree refusal names its repository and changes
+  nothing: one for a worktree moved or out of place names the `git worktree repair` or `git worktree move` to run, and
+  the link to remove where one stands in the way, one of another clone names that clone's registration of it, one git
+  cannot open names the clone's registration of it, whose files git keeps there, to restore, and a registration without
+  its `gitdir` file names the `git worktree repair` to run with the checkout whose `.git` names it;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
   finds them, so setup and the start both refuse while a `login_*.keyring` is there;
@@ -1721,7 +1722,9 @@ hold, and look at the list: each Codex file has to print its own id. The selecti
 are, and fails when a lookup fails, with what `find` said, or when no home holds a conversation by an id, naming it,
 removing the list either way, so nothing is copied until every conversation a pinned record names is found. A Claude
 Code conversation is found by its transcript, `<id>.jsonl`; the directory beside it named for the id, holding its
-subagents' transcripts and tool output, moves with it but does not stand in for it.
+subagents' transcripts and tool output, moves with it but does not stand in for it. An Antigravity conversation is
+found by its database, `<id>.db`, and the files beside it that start with that name, such as its write-ahead log, move
+with it, but never stand in for it.
 
 ```sh
 ids='019a2b3c-first-id 7d4e5f60-second-id'
@@ -1738,7 +1741,10 @@ for id in '"$ids"'; do
       done
     fi
     if [ -d .gemini/antigravity-cli/conversations ]; then
-      find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
+      database=$(find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db") || exit
+      if [ -n "$database" ]; then
+        find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
+      fi
     fi
   ) || exit
   if [ -n "$found" ]; then printf "%s\n" "$found"; else echo "no conversation is named $id" >&2; unnamed=1; fi
@@ -1955,12 +1961,12 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   shared path naming both repositories; and two deployments keeping their own verification commands.
 - [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point on
   the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is refused
-  by repository, and an override in file mode and a database credential for the container; and each path, sink linked
-  into a missing directory, through one by a `..` step, to a directory, or out of the log directory, and moved,
-  unreachable, or unopenable worktree is refused by name, a registered one included whose clone moved, beside a new
-  worktree root or under the old one, an issue's worktree or decomposer checkout left under a previous root, an issue's
-  reached through a link below the new one or in another issue's directory, one of another clone than `REPOS` lists, and
-  a registration whose `gitdir` file is gone.
+  by repository, and an override in file mode and a database credential for the container; and each path, sink or
+  runtime log linked into a missing directory, a sink linked through one by a `..` step, to a directory, or out of the
+  log directory, and moved, unreachable, or unopenable worktree is refused by name, a registered one included whose
+  clone moved, beside a new worktree root or under the old one, an issue's worktree or decomposer checkout left under a
+  previous root, an issue's reached through a link below the new one or in another issue's directory, one of another
+  clone than `REPOS` lists, and a registration whose `gitdir` file is gone.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
   held, where the target's newest record was modified in a later whole second than the source's newest, or the source
@@ -1969,8 +1975,9 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
 - [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
   selection and both copies of a [cutover](#cutting-a-repository-over) as written, on disposable homes and a stand-in
   for Docker: a home with one CLI's conversations alone lists them, a Claude Code conversation is found by its
-  transcript alone, and an id no home holds a conversation by, or a lookup that fails before one that succeeds, fails
-  the selection and removes its list, so neither copy copies anything.
+  transcript and an Antigravity one by its database, never by the files beside them alone, and an id no home holds a
+  conversation by, or a lookup that fails before one that succeeds, fails the selection and removes its list, so neither
+  copy copies anything.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from

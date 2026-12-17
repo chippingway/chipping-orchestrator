@@ -222,6 +222,15 @@ class SettingsStartTest(_PollingCase):
                 self.write_settings(EVENT_LOG_PATH=str(linked))
                 self.assert_refused(said.format(linked=linked, root=root), _NEEDED)
 
+    def test_linked_runtime_log_is_named(self) -> None:
+        root = self.session.root
+        runtime_log = root / support.LOGS / "orchestrator.log"
+        runtime_log.symlink_to("missing/current.log")
+        said = f"the runtime log {runtime_log} {_UNRESOLVED} {root}/logs/missing: No such file"
+        self.assert_refused(said, _NEEDED)
+        runtime_log.unlink()
+        self.assert_started()
+
 
 class PathStartTest(_PollingCase):
     def test_moved_worktree_is_named_until_put_back(self) -> None:

@@ -22,6 +22,7 @@ existing directory the account writes, every directory the sink passes through
 on the way, `..` steps included, existing as well, and the sink itself no
 directory, nor named by a link that only a directory satisfies, one ending in
 `/`, `.`, or `..`, and each sink has to land below LOG_DIR as it resolves here,
+the runtime log, `orchestrator.log` in LOG_DIR, checked as an enabled sink is,
 so a mistyped root is never started on empty, without the worktrees and host
 records kept in the real one, and no audit event is lost to a missing directory
 or the container's private storage; a refusal of one names every repository
@@ -278,15 +279,19 @@ def _root_problem(config: ModuleType) -> str:
 def _path_problems(config: ModuleType) -> list[str]:
     """The worktree root, the log directory, and each enabled sink's directory the daemon could not write.
 
-    Each is shared, so each refusal names every repository polled.
+    The runtime log in LOG_DIR is checked as a sink is, since the daemon
+    would otherwise fall back to stderr alone. Each is shared, so each refusal
+    names every repository polled.
     """
     from orchestrator.observability.analytics import settings
+    from orchestrator.runtime import logs as runtime_logs
 
     found = [_root_problem(config), _directory_problem("LOG_DIR", config.LOG_DIR)]
     sinks = (
         ("ANALYTICS_LOG_PATH", settings.ANALYTICS_LOG_PATH),
         ("EVENT_LOG_PATH", config.EVENT_LOG_PATH),
         ("TRAJECTORY_LOG_PATH", settings.TRAJECTORY_LOG_PATH),
+        ("the runtime log", config.LOG_DIR / runtime_logs._LOG_FILE_NAME),
     )
     logs = Path(os.path.realpath(config.LOG_DIR))
     found.extend(_sink_problem(name, sink, logs) for name, sink in sinks if sink is not None)
