@@ -46,6 +46,8 @@ _TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
 # What a token file is made, and what the refusal then says of it.
 _BROKEN_TOKENS = (("", "is empty"), (None, "does not exist"))
 _REPAIR = "git worktree repair"
+_DRAFT = "draft"
+_UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
 # Settings naming a missing directory, what the refusal says, and what the same line adds.
 _PathCase = tuple[dict[str, str | None], str, str]
@@ -127,6 +129,20 @@ class _PollingCase(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stderr)
         self.assertEqual(len(self.session.calls()), before + 1)
 
+    def linked_worktree(self) -> Path:
+        """A worktree of the first clone under the worktree root, which starts; returns it."""
+        clone = str(self.session.project)
+        _git("-C", clone, "commit", "-q", "--allow-empty", "-m", "base")
+        registered = self.worktrees / "acme__api" / "issue-1"
+        self.add_worktree(_BRANCH, registered)
+        self.assert_started()
+        return registered
+
+    def add_worktree(self, branch: str, checkout: Path) -> None:
+        """Add a worktree of the first clone at `checkout`, on the new branch `branch`."""
+        clone = str(self.session.project)
+        _git("-C", clone, "worktree", "add", "-q", "-b", branch, str(checkout))
+
 
 class CredentialStartTest(_PollingCase):
     def test_both_credential_modes_start(self) -> None:
@@ -185,13 +201,13 @@ class PathStartTest(_PollingCase):
 
     def test_worktree_out_of_reach_is_named(self) -> None:
         registered = self.linked_worktree()
-        (registered / "draft").write_text("unfinished", encoding=support.ENCODING)
+        (registered / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
         saved = self.session.root / "saved"
         registered.rename(saved)
         clone = self.session.project
         named = f"{support.REPOSITORY}: its clone {clone} registers a worktree at {registered}, which this container"
         self.assert_refused(named, _REPAIR)
-        self.assertEqual((saved / "draft").read_text(encoding=support.ENCODING), "unfinished", "the work is kept")
+        self.assertEqual((saved / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
         saved.rename(registered)
         self.assert_started()
 
@@ -220,19 +236,43 @@ class PathStartTest(_PollingCase):
         marker.write_text(linked, encoding=support.ENCODING)
         self.assert_started()
 
-    def linked_worktree(self) -> Path:
-        """A worktree of the first clone under the worktree root, which starts; returns it."""
-        clone = str(self.session.project)
-        _git("-C", clone, "commit", "-q", "--allow-empty", "-m", "base")
-        registered = self.worktrees / "acme__api" / "issue-1"
-        self.add_worktree(_BRANCH, registered)
-        self.assert_started()
-        return registered
 
-    def add_worktree(self, branch: str, checkout: Path) -> None:
-        """Add a worktree of the first clone at `checkout`, on the new branch `branch`."""
-        clone = str(self.session.project)
-        _git("-C", clone, "worktree", "add", "-q", "-b", branch, str(checkout))
+
+class MovedPathStartTest(_PollingCase):
+    def test_left_worktree_is_named_beside_a_new_root(self) -> None:
+        registered = self.linked_worktree()
+        (registered / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
+        relocated = self.relocate_clone()
+        fresh = self.session.root / "new"
+        fresh.mkdir()
+        self.write_settings(REPOS=self.listed_at(relocated), WORKTREES_DIR=str(fresh))
+        named = f"{support.REPOSITORY}: its clone {relocated} registers a worktree at {registered}, whose .git names"
+        self.assert_refused(named, _REPAIR)
+        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
+
+    def test_left_worktree_under_its_root_is_named(self) -> None:
+        registered = self.linked_worktree()
+        relocated = self.relocate_clone()
+        self.write_settings(REPOS=self.listed_at(relocated))
+        self.assert_refused(f"{support.REPOSITORY}: {registered}: its .git names", _REPAIR)
+
+    def test_sink_linked_to_a_missing_directory(self) -> None:
+        missing = self.session.root / "missing"
+        linked = self.session.root / support.LOGS / "linked.jsonl"
+        linked.symlink_to(missing / "events.jsonl")
+        self.write_settings(EVENT_LOG_PATH=str(linked))
+        self.assert_refused(f"EVENT_LOG_PATH {linked}, {missing} is not an existing directory in", _NEEDED)
+
+    def relocate_clone(self) -> Path:
+        """Move the first clone away, leaving an empty directory where it was; returns where it went."""
+        relocated = self.session.root / "relocated"
+        self.session.project.rename(relocated)
+        self.session.project.mkdir()
+        return relocated
+
+    def listed_at(self, clone: Path) -> str:
+        """Both repositories, the first cloned at `clone`."""
+        return f"{support.REPOSITORY}|{clone}|main;{_SECOND}|{self.second}|main"
 
 
 if __name__ == "__main__":

@@ -61,9 +61,10 @@ USER agent
 _DOCKER = "docker"
 _EXECUTABLE = 0o755
 # A Docker CLI that answers what the check asks the daemon from FAKE_*
-# settings; with FAKE_RECORD set, records in that file each one-off container
-# and each start it is asked for, and the Compose file a start reads from its
-# input, in place of running them; and hands everything else to the real CLI.
+# settings; with FAKE_RECORD set, records in that file each one-off container,
+# Compose's included, and each start it is asked for, and the Compose file a
+# start reads from its input, in place of running them; and hands everything
+# else to the real CLI.
 _FAKE_DOCKER = """#!/bin/sh
 case "$1 $2" in
     "info --format") echo "${FAKE_DOCKER_ROOT:-/var/lib/docker}"; exit 0 ;;
@@ -82,7 +83,7 @@ esac
 if [ -n "$FAKE_RECORD" ]; then
     [ "$1" != run ] || { printf '%s\n' "$*" >> "$FAKE_RECORD"; exit 0; }
     for argument; do
-        [ "$argument" = up ] || continue
+        [ "$argument" = up ] || [ "$argument" = run ] || continue
         printf '%s\n' "$*" >> "$FAKE_RECORD"
         case " $* " in *" -f - "*) cat >> "$FAKE_RECORD" ;; esac
         exit 0

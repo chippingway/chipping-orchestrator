@@ -230,6 +230,7 @@ _POLLING_REFUSALS = (
     ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, (f"t.jsonl is in a directory that does not exist.{_NEEDED}",)),
     ({_EVENTS: "{logs}/archive/e.jsonl"}, ("{logs}/archive/e.jsonl resolves to {project}/api/e.jsonl, outside",)),
     ({_EVENTS: "{logs}/linked.jsonl"}, ("{logs}/linked.jsonl resolves to {project}/api/e.jsonl, outside",)),
+    ({_EVENTS: "{logs}/dangling.jsonl"}, (f"{{logs}}/absent/e.jsonl, in a directory that does not exist.{_NEEDED}",)),
     ({"VERIFY_TIMEOUT": "0"}, ('VERIFY_TIMEOUT is "0", not a positive number of seconds.',)),
 )
 _ABSENT = "absent.env"
@@ -396,6 +397,7 @@ class DeploymentCheckTest(_ComposeCase):
         clone = self.deployment.project / support.CLONE
         (self.deployment.logs / "archive").symlink_to(clone, target_is_directory=True)
         (self.deployment.logs / "linked.jsonl").symlink_to(clone / "e.jsonl")
+        (self.deployment.logs / "dangling.jsonl").symlink_to("absent/e.jsonl")
 
     def run_script(self, *arguments: str, **settings: str) -> subprocess.CompletedProcess[str]:
         """Run the script as the operator whose home the deployment's stand-in is, `settings` filled in."""

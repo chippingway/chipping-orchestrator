@@ -217,6 +217,17 @@ class CredentialModeTest(_CredentialCase):
                     written.write(f"{line}\n")
                 self.assert_refused(self.run_script(_CHECK, **exported), (_ASSIGNS,))
 
+    def test_settings_token_reaches_no_command(self) -> None:
+        self.deployment.write(GITHUB_TOKEN=_GLOBAL)
+        plan = self.deployment.root / "plan"
+        plan.write_text("", encoding=support.ENCODING)
+        for arguments in (("render", "--format", "json"), ("probe", str(plan))):
+            with self.subTest(command=arguments[0]):
+                ran = self.run_script(*arguments)
+                self.assert_refused(ran, (_ASSIGNS,))
+                self.assertNotIn(_GLOBAL, f"{ran.stdout}{ran.stderr}")
+        self.assertEqual(self.recorded(), "")
+
     def test_render_refuses_unbindable_token_files(self) -> None:
         self.deployment.write(GITHUB_TOKEN_FILES="acme/api=relative/token")
         self.assert_refused(self.run_script("render"), ("lists token files the service cannot bind",))

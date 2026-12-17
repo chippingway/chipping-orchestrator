@@ -235,7 +235,7 @@ class RefusalTest(_TransferCase):
                 said = f"{held}/{_LOCK} is held, or cannot be locked: stop every poller"
                 self.assert_refused(ran, said, before)
 
-    def test_refused_where_it_last_ran_elsewhere(self) -> None:
+    def test_refused_over_newer_or_unmatched_records(self) -> None:
         before = self.snapshot()
         self.assert_refused(self.transfer(*_BACK), "holds a record of repository 101 newer", before)
         for name in _MOVED:

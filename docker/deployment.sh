@@ -21,9 +21,9 @@
 #                container cannot use as the host does: a REPOS clone or the
 #                WORKTREES_DIR that is not an existing directory below
 #                PROJECT_DIR, a worktree root overlapping a clone, an enabled
-#                sink outside LOG_DIR, links followed, or without its
-#                directory, and a VERIFY_TIMEOUT that is not a positive number
-#                of seconds;
+#                sink outside LOG_DIR, links followed, or whose directory, as
+#                written or as its links resolve, does not exist, and a
+#                VERIFY_TIMEOUT that is not a positive number of seconds;
 #                GitHub credentials missing for a repository, which is named,
 #                or given both ways, a GITHUB_TOKEN the settings file gives,
 #                and a token file that is not an existing file outside every
@@ -37,8 +37,9 @@
 #                checks
 #   render [OPTION ...]
 #                print the service as `up` creates it, token-file binds
-#                included: `docker compose config OPTION ...`, refusing only
-#                token-file entries it cannot bind; nothing else is checked
+#                included: `docker compose config OPTION ...`, refusing only a
+#                GITHUB_TOKEN the settings file gives and token-file entries
+#                it cannot bind; nothing else is checked
 #   up [OPTION ...]
 #                check; in token-file mode, make the directory each token file
 #                is bound in, in the home volume, as the image's account, since
@@ -48,17 +49,21 @@
 #                --force-recreate
 #   probe PLAN   run docker/reachability.py on PLAN in a one-off container of
 #                the service, removed on exit, on the service's network and as
-#                its account, and exit with its status
+#                its account, and exit with its status; refused where the
+#                settings file gives a GITHUB_TOKEN
 #   transfer-records FROM TO REPOSITORY_ID BACKUP
 #                move one repository's host records, the files named for its
 #                numeric GitHub id in .issue-writer-claims/, quota retirements
-#                included, from the worktree root FROM it last ran under to
-#                the root TO, so that TO holds exactly those and FROM none.
-#                Refused while any process holds either root's artifact lock,
-#                as every poller does while it runs; when FROM holds none or
-#                older ones than TO; when either namespace is not a directory
-#                this account can list and change; and while either holds the
-#                journal of a transfer of the repository that did not finish.
+#                included, from the worktree root FROM the operator names as
+#                the one it leaves to the root TO, so that TO holds exactly
+#                those and FROM none. Refused while any process holds either
+#                root's artifact lock, as every poller does while it runs; when
+#                FROM holds none while TO holds some, or TO holds one modified
+#                later than every one in FROM, since it replaces only older
+#                records, on the operator's word that FROM's are current; when
+#                either namespace is not a directory this account can list and
+#                change; and while either holds the journal of a transfer of
+#                the repository that did not finish.
 #                Both roots' records are copied under the directory BACKUP
 #                first, and the journal, naming that copy, stays in TO's
 #                namespace until both roots hold what the transfer moved
@@ -348,8 +353,9 @@ check_below_project() {
 }
 
 # Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
-# path below LOG_DIR whose directory exists, and lands there once every link
-# on the way, a link at the file itself included, is followed.
+# path below LOG_DIR whose directory exists, and lands there, in a directory
+# that exists, once every link on the way, a link at the file itself
+# included, is followed.
 check_sink() {
     local name=$1 value logs=${settings[LOG_DIR]} landing
     value=$(trim "$2")
@@ -366,6 +372,8 @@ check_sink() {
         landing=$(realpath -m -- "$value")
         if [[ "$landing" == "${resolved[LOG_DIR]}" ]] || ! inside "$landing" "${resolved[LOG_DIR]}"; then
             problems+=("$name $value resolves to $landing, outside LOG_DIR $logs.")
+        elif [[ ! -d "$(dirname -- "$landing")" ]]; then
+            problems+=("$name $value resolves to $landing, in a directory that does not exist.$(needed_by)")
         fi
     fi
 }
@@ -440,6 +448,14 @@ check_required() {
     done
     if ((${#missing[@]})); then
         die "$SETTINGS does not pass the check:" "${problems[@]}" "${missing[@]}"
+    fi
+}
+
+# Stops a command that would hand the service a GitHub token the settings
+# file gives, which C-11 forbids, before Compose reads it.
+refuse_settings_token() {
+    if settings_token; then
+        die "$SETTINGS assigns GITHUB_TOKEN; export it in the shell that runs up instead, or list token files."
     fi
 }
 
@@ -550,6 +566,7 @@ check() {
 
 render() {
     check_settings_file
+    refuse_settings_token
     read_settings
     read_token_files
     if ((${#problems[@]})); then
@@ -590,6 +607,7 @@ probe() {
         die "the plan $plan is not a readable file."
     fi
     check_settings_file
+    refuse_settings_token
     local script
     script=$(< "$PROBES")
     exec docker compose --env-file "$SETTINGS" -f "$COMPOSE_FILE" run --rm --no-deps -T \
@@ -680,14 +698,14 @@ transfer_records() {
     if ((${#source[@]} == 0)); then
         if ((${#target[@]})); then
             die "$from holds no record of repository $id and $to holds ${#target[@]}:" \
-                "the repository last ran under $to; check FROM and TO."
+                "nothing here says those are stale; check FROM and TO, and settle them by hand."
         fi
         printf 'deployment: neither %s nor %s holds a record of repository %s; nothing moved.\n' "$from" "$to" "$id"
         return
     fi
     if ((${#target[@]})) && (($(newest "${target[@]}") > $(newest "${source[@]}"))); then
         die "$to holds a record of repository $id newer than every one in $from:" \
-            "the repository last ran under $to; check FROM and TO."
+            "the transfer replaces only older ones; check FROM and TO, and settle them by hand."
     fi
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     kept=$(mktemp -d -- "$backup/host-records-repo-$id-$stamp.XXXXXX")

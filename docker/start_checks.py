@@ -17,15 +17,17 @@ file under `~/.config/<owner>/<name>/token`, which no `ORCHESTRATOR_TOKEN_FILE`
 may replace for all of them; a `GITHUB_TOKEN` set empty is refused. The
 analytics database's `ANALYTICS_DB_URL`, which polling never reads and the
 agents would receive, is refused. `WORKTREES_DIR` has to be set and, like
-`LOG_DIR` and the directory of each enabled sink, an existing directory the
-account writes, so a mistyped root is never started on empty, without the
-worktrees and host records kept in the real one; a refusal of one names every
+`LOG_DIR` and the directory each enabled sink lands in, links followed, an
+existing directory the account writes, so a mistyped root is never started on
+empty, without the worktrees and host records kept in the real one, and no
+audit event is lost to a missing directory; a refusal of one names every
 repository polled, since each needs it. Every checkout two levels below it
 that is a linked worktree has to reach the clone metadata its `.git` names,
 registered back at its own path, and every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
-is a linked worktree itself, has to be there, wherever the clone registers it:
-one moved without `git worktree repair` is named, with its repository, and
+is a linked worktree itself, has to be there, wherever the clone registers it,
+and to name that registration back: one moved without `git worktree repair`,
+or left behind by a clone that moved, is named, with its repository, and
 nothing is changed.
 
 Each CLI the other arguments name is then asked, as the executable the
@@ -268,7 +270,9 @@ def _path_problems(config: ModuleType) -> list[str]:
     )
     for name, sink in sinks:
         if sink is not None:
-            found.append(_directory_problem(f"the directory of {name} {sink},", sink.parent))
+            # Where the file lands, every link on the way and at the file itself followed.
+            landing = Path(os.path.realpath(sink)) if sink.is_absolute() else sink
+            found.append(_directory_problem(f"the directory of {name} {sink},", landing.parent))
     polled = ", ".join(spec.slug for spec in config.default_repo_specs())
     return [f"{problem}; every repository polled here needs it: {polled}" for problem in found if problem]
 
@@ -280,18 +284,24 @@ def _repair(checkout: Path | str) -> str:
     )
 
 
+def _named_gitdir(marker: Path) -> Path | None:
+    """The git directory the `.git` file `marker` names, relative to it where git wrote it so; None where none."""
+    named = marker.read_text(encoding="utf-8", errors="replace").strip()
+    if not named.startswith("gitdir:"):
+        return None
+    return marker.parent / named.removeprefix("gitdir:").strip()
+
+
 def _link_problem(marker: Path) -> str:
     """Why the linked worktree whose `.git` file is `marker` does not reach its clone here, if it does not."""
     checkout = marker.parent
     repair = _repair(checkout)
     try:
-        named = marker.read_text(encoding="utf-8", errors="replace").strip()
+        gitdir = _named_gitdir(marker)
     except OSError as error:
         return f"{checkout}: its .git cannot be read ({error})"
-    if not named.startswith("gitdir:"):
+    if gitdir is None:
         return ""
-    # Either link is relative to the file holding it where git wrote it so.
-    gitdir = checkout / named.removeprefix("gitdir:").strip()
     try:
         registered = gitdir / (gitdir / "gitdir").read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
@@ -302,12 +312,23 @@ def _link_problem(marker: Path) -> str:
 
 
 def _worktree_problems(config: ModuleType) -> list[str]:
-    """Each linked worktree under the worktree root whose clone it does not reach."""
+    """Each linked worktree under the worktree root whose clone it does not reach, with its repository's name.
+
+    A configured repository's worktrees sit in the directory named for it
+    below the root; one in any other directory is named by its path alone.
+    """
+    from orchestrator.git.worktrees import naming
+
     root = config.WORKTREES_DIR
     if not root.is_dir():
         return []
-    found = [_link_problem(marker) for marker in sorted(root.glob("*/*/.git")) if marker.is_file()]
-    return [problem for problem in found if problem]
+    owners = {naming._sanitize_slug(spec.slug): f"{spec.slug}: " for spec in config.default_repo_specs()}
+    found = []
+    for marker in sorted(root.glob("*/*/.git")):
+        problem = _link_problem(marker) if marker.is_file() else ""
+        if problem:
+            found.append(f"{owners.get(marker.parent.parent.name, '')}{problem}")
+    return found
 
 
 def _common_directory(clone: Path) -> Path:
@@ -348,14 +369,24 @@ def _registration_problems(slug: str, clone: Path) -> list[str]:
         except OSError:
             continue
         # The path is relative to the registration where git wrote it so.
-        marker = entry / recorded
-        if not marker.is_file():
-            checkout = marker.parent
-            found.append(
-                f"{slug}: its clone {clone} registers a worktree at {checkout}, which this container does not "
-                f"reach; {_repair('NEW_PATH')}",
-            )
+        problem = _backlink_problem(entry, entry / recorded)
+        if problem:
+            found.append(f"{slug}: its clone {clone} registers a worktree at {problem}")
     return found
+
+
+def _backlink_problem(entry: Path, marker: Path) -> str:
+    """Why the worktree a clone's registration `entry` records at the `.git` file `marker` is not that one here."""
+    checkout = marker.parent
+    if not marker.is_file():
+        return f"{checkout}, which this container does not reach; {_repair('NEW_PATH')}"
+    try:
+        gitdir = _named_gitdir(marker)
+    except OSError as error:
+        return f"{checkout}, whose .git cannot be read ({error})"
+    if gitdir is None or os.path.realpath(gitdir) != os.path.realpath(entry):
+        return f"{checkout}, whose .git names {gitdir} instead; {_repair(checkout)}"
+    return ""
 
 
 def _registered_problems(config: ModuleType) -> list[str]:
