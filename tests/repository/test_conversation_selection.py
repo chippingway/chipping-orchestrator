@@ -9,7 +9,11 @@ moving with them but never standing in for them. It fails, removing the list,
 where no home holds a conversation by an id, naming the id, and where a lookup
 fails, though a later home's lookup succeeds, saying what `find` said. Each
 copy, into the home volume and back out of it, moves the selected files, and
-refuses after a failed selection, copying nothing.
+refuses after a failed selection, copying nothing. An Antigravity conversation
+crosses as one set: a round trip through the volume first moves aside the files
+each home held of it, so neither copy's database lands beside a stale
+write-ahead log, and the comparison passes after each copy and shows a file
+beside a database that only one home holds.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -31,6 +36,9 @@ _SH_BLOCK = re.compile(r"^```sh\n(.*?)^```", re.MULTILINE | re.DOTALL)
 _INTO_VOLUME = '--files-from="$list"'
 _SELECTED_IN_VOLUME = '-c "cd /home/agent && $selection"'
 _OUT_OF_VOLUME = '--files-from=- < "$list"'
+_RECEIVE = "receive='kept="
+_SAME = "both homes hold the same conversations"
+_COMPARE = f"echo \"{_SAME}\""
 _ID = "019a2b3c-first-id"
 _UNNAMED = "7d4e5f60-second-id"
 _BOTH = f"{_ID} {_UNNAMED}"
@@ -46,6 +54,28 @@ _FIRST_LINE = json.dumps({"payload": {"id": _ID}})
 _OPEN = 0o700
 _NO_LIST = "no list is shown"
 _NOTHING_COPIED = "nothing is copied"
+_REPLACED = ".replaced-conversations.*"
+_BOTH_TURNS = "1 2\n"
+# Leaves an Antigravity database whose first turn lives only in its write-ahead log, as a CLI killed mid-run does.
+_UNCHECKPOINTED = """
+import os, sqlite3, sys
+database = sqlite3.connect(sys.argv[1])
+database.execute("PRAGMA journal_mode=WAL")
+database.execute("CREATE TABLE history(turn)")
+database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+database.execute("INSERT INTO history VALUES(1)")
+database.commit()
+os._exit(0)
+"""
+# Writes the turns its arguments after the database name, closing the connection, and prints every turn it holds.
+_TURNS = """
+import sqlite3, sys
+from contextlib import closing
+with closing(sqlite3.connect(sys.argv[1])) as database:
+    database.executemany("INSERT INTO history VALUES(?)", [(turn,) for turn in sys.argv[2:]])
+    database.commit()
+    print(*(turn for turn, in database.execute("SELECT turn FROM history")))
+"""
 _FAKE_DOCKER = r"""#!/bin/bash
 # Stands in for `docker run` over the home volume, kept in the directory FAKE_VOLUME names: runs the entry point
 # the arguments name on this host, the volume's mount point read as that directory.
@@ -73,6 +103,11 @@ def _block(marker: str) -> str:
 def _selection(ids: str) -> str:
     """The runbook's selection in the host's home over `ids`, through the look at its list."""
     return _block(_IDS_LINE).replace(_IDS_LINE, f"ids='{ids}'")
+
+
+def _settings(ids: str) -> str:
+    """The runbook's settings of `ids` and `selection` alone, which every later block reads."""
+    return _selection(ids).partition(_LIST_MADE)[0]
 
 
 class _MoveCase(unittest.TestCase):
@@ -110,6 +145,14 @@ class _MoveCase(unittest.TestCase):
     def select_first(self, *later: str) -> subprocess.CompletedProcess[str]:
         """Run the selection over the first id in the host's home, then `later`."""
         return self.run_blocks(_selection(_ID), *later)
+
+    def copying_in(self, *later: str) -> subprocess.CompletedProcess[str]:
+        """Select the first id's conversations in the host's home, copy them into the volume, then run `later`."""
+        return self.select_first(_block(_RECEIVE), _block(_INTO_VOLUME), *later)
+
+    def moving_back(self, ids: str) -> tuple[str, ...]:
+        """The blocks moving the conversations `ids` name back to the host: `ids` and `selection` set, then those."""
+        return (_settings(ids), _block(_RECEIVE), _block(_SELECTED_IN_VOLUME), _block(_OUT_OF_VOLUME))
 
     def assert_unnamed(self, ran: subprocess.CompletedProcess[str], unnamed: str = _UNNAMED) -> None:
         """That `ran` failed on the id `unnamed`, which no conversation is named by, leaving no list."""
@@ -177,14 +220,14 @@ class TransferTest(_MoveCase):
     def test_selection_moves_into_the_volume(self) -> None:
         self.conversation(_CLAUDE)
         self.conversation(_SUBAGENT)
-        moved = self.select_first(_block(_INTO_VOLUME))
+        moved = self.copying_in()
         self.assertEqual(moved.returncode, 0, moved.stderr)
         for relative in (_CLAUDE, _SUBAGENT):
             self.assertTrue((self.volume / relative).is_file(), relative)
 
     def test_failed_selection_fills_no_volume(self) -> None:
         self.conversation(_CLAUDE)
-        moved = self.run_blocks(_selection(_BOTH), _block(_INTO_VOLUME))
+        moved = self.run_blocks(_selection(_BOTH), _block(_RECEIVE), _block(_INTO_VOLUME))
         self.assert_unnamed(moved)
         self.assertIn("no selection to copy", moved.stderr)
         self.assertEqual(list(self.volume.iterdir()), [], _NOTHING_COPIED)
@@ -206,7 +249,7 @@ class TransferTest(_MoveCase):
 
     def test_lone_sidecar_fills_no_volume(self) -> None:
         self.conversation(_WAL)
-        moved = self.select_first(_block(_INTO_VOLUME))
+        moved = self.copying_in()
         self.assert_unnamed(moved, _ID)
         self.assertEqual(list(self.volume.iterdir()), [], _NOTHING_COPIED)
 
@@ -216,7 +259,53 @@ class TransferTest(_MoveCase):
         self.assert_unnamed(moved, _ID)
         self.assertEqual(list(self.home.iterdir()), [], _NOTHING_COPIED)
 
-    def moving_back(self, ids: str) -> tuple[str, ...]:
-        """The blocks moving the conversations `ids` name back to the host: `ids` and `selection` set, then those."""
-        settings = _selection(ids).partition(_LIST_MADE)[0]
-        return (settings, _block(_SELECTED_IN_VOLUME), _block(_OUT_OF_VOLUME))
+
+class ConversationSetTest(_MoveCase):
+    def test_round_trip_keeps_the_latest_turns(self) -> None:
+        self.leave_unsettled_logs()
+        self.assert_compared(self.copying_in(_block(_COMPARE)))
+        self.assertEqual(self.turns(self.volume, "2"), _BOTH_TURNS)
+        self.assertFalse((self.volume / _WAL).exists(), "closing the volume's last connection checkpointed its log")
+        back = self.run_blocks(*self.moving_back(_ID), _block(_COMPARE))
+        self.assert_compared(back)
+        self.assertEqual(self.turns(self.home), _BOTH_TURNS)
+        self.assert_kept_aside(self.volume, _WAL)
+        self.assert_kept_aside(self.home, _DATABASE, _WAL)
+
+    def test_comparison_shows_a_lone_sidecar(self) -> None:
+        for home in (self.home, self.volume):
+            self.conversation(_DATABASE, home)
+        self.conversation(_WAL)
+        compared = self.run_blocks(_settings(_ID), _block(_COMPARE))
+        self.assertNotEqual(compared.returncode, 0)
+        self.assertNotIn(_SAME, compared.stdout)
+        self.assertIn(_WAL, compared.stderr)
+
+    def leave_unsettled_logs(self) -> None:
+        """Give the host a database whose first turn is in its log alone, and the volume a later, stale log of it."""
+        host = self.home / _DATABASE
+        host.parent.mkdir(parents=True)
+        writer = (sys.executable, "-c", _UNCHECKPOINTED, host)
+        subprocess.run(writer, check=True, timeout=support.TIMEOUT)
+        # Written after the host's files, so tar's --keep-newer-files alone would keep it over the host's log.
+        self.conversation(_WAL, self.volume)
+
+    def turns(self, home: Path, *added: str) -> str:
+        """Every turn the database in `home` holds, once `added` are written to it and its connection closed."""
+        held = subprocess.run(
+            (sys.executable, "-c", _TURNS, home / _DATABASE, *added),
+            capture_output=True, text=True, check=True, timeout=support.TIMEOUT,
+        )
+        return held.stdout
+
+    def assert_compared(self, ran: subprocess.CompletedProcess[str]) -> None:
+        """That `ran` copied and then found both homes holding the same conversations."""
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertTrue(ran.stdout.endswith(f"{_SAME}\n"), ran.stdout)
+
+    def assert_kept_aside(self, home: Path, *displaced: str) -> None:
+        """That `home` moved the files `displaced` names aside, into its directory of replaced conversations."""
+        replaced = next(home.glob(_REPLACED))
+        for relative in displaced:
+            kept = replaced / relative
+            self.assertTrue(kept.is_file(), f"{home.name} keeps {relative} aside")

@@ -1658,7 +1658,9 @@ every live move; [the trial sequence](#the-trial-sequence) orders them.
   documents: before moving an Antigravity conversation, confirm on each side's installed CLI that a conversation a
   pinned record names is filed there under that name, and move none until it is. Look in each CLI's effective home
   on each side: `~/.codex`, `~/.claude`, and `~/.gemini/antigravity-cli`, unless the orchestrator's settings there
-  set `CODEX_HOME` or `CLAUDE_CONFIG_DIR`. Never replace a newer copy on the other side.
+  set `CODEX_HOME` or `CLAUDE_CONFIG_DIR`. Never overwrite a newer copy on the other side, and move an Antigravity
+  conversation's database and the files beside it as one set, setting aside whole any copy of it there, newer or not:
+  a write-ahead log left beside another copy of the database replays its own, older turns over it.
 - **Claude Code conversations at their paths.** Claude Code files a conversation under the directory it ran in, and
   finds it only from there, so an issue whose worktree moved loses the conversation its record names, the file copied
   or not. Start no poller over an issue whose record names a Claude Code conversation until that issue's worktree
@@ -1708,8 +1710,8 @@ Move it in this order, in either direction:
 4. Where the root changes, [move the records](#moving-a-repository-between-roots), and list the new root's
    `.issue-writer-claims/` to confirm it holds them.
 5. Keep or repair the worktrees, as above.
-6. Copy the conversations the repository's open issues name, then confirm in the new home that each is there, as
-   long as the old side's copy, and that each Claude Code conversation's worktree kept its path.
+6. Copy the conversations the repository's open issues name, then compare both homes, as below, to confirm that the
+   new one holds each with the old side's contents, and that each Claude Code conversation's worktree kept its path.
 7. Where the audit log was not settled, copy it, as above.
 8. Start the new poller, then restart each other poller stopped in the second step whose `REPOS` still lists a
    repository. Leave stopped a host poller whose `REPOS` the move emptied, with its supervisor held disabled as the
@@ -1760,17 +1762,36 @@ else
 fi
 ```
 
-Copy them into a deployment's home volume with the account's IDs, as its backup restores the volume; GNU tar's
-`--keep-newer-files` leaves each file the volume holds a newer copy of. Set `volume` and `image` to the deployment's
-own `AGENT_HOME_VOLUME` and `AGENT_IMAGE`, such as `chipping-orchestrator-swift-home` and its Swift tag for the
-[Swift deployment](#swift-for-a-swift-package), in both directions. The copy refuses where no list is left:
+Each copy hands its files to `receive`, run in the home they land in, with the Antigravity databases selected as its
+arguments. It first moves every file that home holds of each of those conversations aside, whole, into a new
+`.replaced-conversations.XXXXXX` directory there, naming each, so a database never lands beside another copy's
+write-ahead log and the copy it displaces stays to compare. Then GNU tar's `--keep-newer-files` unpacks the copy,
+leaving each other file the home holds a newer copy of:
+
+```sh
+receive='kept=
+for database in "$@"; do
+  for held in "$database"*; do
+    [ -e "$held" ] || continue
+    if [ -z "$kept" ]; then kept=$(mktemp -d .replaced-conversations.XXXXXX) || exit; fi
+    mkdir -p -- "$kept/${held%/*}" && mv -- "$held" "$kept/$held" || exit
+    echo "moved $held aside to $kept/$held" >&2
+  done
+done
+tar --keep-newer-files -xf -'
+```
+
+Copy them into a deployment's home volume with the account's IDs, as its backup restores the volume. Set `volume` and
+`image` to the deployment's own `AGENT_HOME_VOLUME` and `AGENT_IMAGE`, such as `chipping-orchestrator-swift-home` and
+its Swift tag for the [Swift deployment](#swift-for-a-swift-package), in both directions. The copy refuses where no
+list is left:
 
 ```sh
 volume=chipping-orchestrator-agent-home image=chipping-orchestrator:agent
 if [ -s "$list" ]; then
-  tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint tar \
+  tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint sh \
     --mount type=volume,source="$volume",target=/home/agent \
-    "$image" -C /home/agent --keep-newer-files -xf -
+    "$image" -c "cd /home/agent || exit; $receive" receive $(grep '^\.gemini/.*\.db$' "$list")
 else
   echo "no selection to copy: select the conversations and settle what the selection says first" >&2
   false
@@ -1797,9 +1818,29 @@ Then copy them into the home the host poller runs in, which refuses where no lis
 if [ -s "$list" ]; then
   docker run --rm --interactive --network none --entrypoint tar \
     --mount type=volume,source="$volume",target=/home/agent \
-    "$image" -C /home/agent -cf - --files-from=- < "$list" | tar -C "$HOME" --keep-newer-files -xf -
+    "$image" -C /home/agent -cf - --files-from=- < "$list" |
+    (cd "$HOME" && sh -c "$receive" receive $(grep '^\.gemini/.*\.db$' "$list"))
 else
   echo "no selection to copy: select the conversations and settle what the selection says first" >&2
+  false
+fi
+```
+
+After either copy, and before any poller starts, compare both homes, with `ids`, `selection`, `volume`, and `image`
+set as above. This selects the conversations again on each side and compares every file each selection finds, byte for
+byte, so a newer copy the home kept, a file missing from it, or a file beside a database that the other side lacks
+shows as a difference. The old side's poller ran last, so its copies are the latest: start no poller until this prints
+that both homes hold the same conversations, and settle a difference by hand, never by discarding either copy.
+
+```sh
+digest='while IFS= read -r found; do find "$found" -type f -exec sha256sum -- {} +; done | LC_ALL=C sort -k 2'
+host=$(cd "$HOME" && sh -c "$selection" | sh -c "$digest")
+held=$(docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
+  "$image" -c "cd /home/agent || exit; ($selection) | ($digest)")
+if [ -n "$host" ] && [ "$host" = "$held" ]; then
+  echo "both homes hold the same conversations"
+else
+  printf 'the home holds:\n%s\nthe volume holds:\n%s\n' "$host" "$held" >&2
   false
 fi
 ```
@@ -1931,9 +1972,9 @@ to, set the host poller's `WORKTREES_DIR` where its settings leave it unset, mov
 changed and confirm them, move the repository's issue worktrees and decomposer checkouts back under the host root as
 [above](#moving-an-issues-worktree-to-another-root), copy back every conversation of the repository's open issues that
 the container started or resumed, from the deployment's own home volume and never over a newer copy in the host home,
-carry the deployment's audit log back where the host poller's `EVENT_LOG_PATH` is another file, or let the deployment
-settle its rebase finishes first, put the repository back in the host poller's `REPOS`, and only then start the host
-poller. Stop a deployment before removing its bridge from the outbound policy, never after.
+and compare both homes, carry the deployment's audit log back where the host poller's `EVENT_LOG_PATH` is another file,
+or let the deployment settle its rebase finishes first, put the repository back in the host poller's `REPOS`, and only
+then start the host poller. Stop a deployment before removing its bridge from the outbound policy, never after.
 
 ### Keeping a repository on the host
 
@@ -1977,7 +2018,9 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   for Docker: a home with one CLI's conversations alone lists them, a Claude Code conversation is found by its
   transcript and an Antigravity one by its database, never by the files beside them alone, and an id no home holds a
   conversation by, or a lookup that fails before one that succeeds, fails the selection and removes its list, so neither
-  copy copies anything.
+  copy copies anything. An Antigravity conversation with turns in its write-ahead log goes to the volume and back,
+  each copy moving aside the files the home it lands in held of it, a newer stale log included, keeps every turn, and
+  passes the comparison, which fails on a file beside a database that only one home holds.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from
