@@ -566,7 +566,8 @@ carry an unreleased commit as well as a release. It has two targets, both run by
 
 This section builds, checks, records, and rebuilds the images and derives images with a target's toolchain.
 [Signing the agent CLIs in](#signing-the-agent-clis-in-in-a-container) covers the agent's home volume and its
-accounts; running a container as a service is outside both. Inside a container,
+accounts, and [running the agent container as a service](#running-the-agent-container-as-a-service) the container
+the daemon runs in. Inside a container,
 agents still run with their approval and sandbox checks disabled, as the [security checklist](../security.md)
 describes: what the container's account can reach is what they can reach.
 
@@ -911,8 +912,8 @@ home, `/home/agent`, which is a named Docker volume of its own, so it outlives e
 [`docker/bootstrap.sh`](../../docker/bootstrap.sh) provisions that volume and opens a setup shell over it; the image's
 entry point, [`docker/entrypoint.sh`](../../docker/entrypoint.sh), starts the services the sign-ins need and, with
 the start checks in [`docker/start_checks.py`](../../docker/start_checks.py), refuses to start polling until they are
-there. Defining the daemon's container and running it as a service are outside this
-section; whatever starts it mounts the same volume at `/home/agent` and the project directory at its own path, and
+there. [Running the agent container as a service](#running-the-agent-container-as-a-service) defines the daemon's
+container; whatever starts it mounts the same volume at `/home/agent` and the project directory at its own path, and
 passes `--init`, as the setup shell does.
 
 ### The home volume
@@ -1134,6 +1135,358 @@ signing in, and again after recreating the daemon's container from a rebuilt ima
 headless request through each CLI the roles use, such as `codex exec`, `claude -p`, and `agy --print`, served by the
 same account before and after; that an agent session resumes after the recreation; and that Antigravity's sign-in
 sits in the container's keyring, with `agy login --status` succeeding after a restart.
+
+## Running the agent container as a service
+
+[`docker/compose.yml`](../../docker/compose.yml) runs the agent image as one Compose service, `agent`, contained by
+what it mounts, what it may do, how much it may use, and the network it leaves through. Every value it reads comes
+from a settings file of the deployment's own, which [`docker/deployment.sh`](../../docker/deployment.sh) checks
+against the host before a start, and with which it probes what the container reaches. The service mounts the
+[home volume](#the-home-volume) and starts the image's `run` mode, so the CLIs are signed in first. The orchestrator's
+own settings, the repositories it polls among them, stay in the home's `~/.config/chipping-orchestrator/.env`; this
+section does not set them. The [agent container boundary](../security.md#agent-container-boundary) describes what
+the container keeps the agents from and what it leaves to the operator.
+
+Run every command in this section, Compose's, the scripts', and the policy's installation, from a checkout of this
+repository outside `PROJECT_DIR`, `LOG_DIR`, and every other directory the container mounts, such as one in
+`/opt/chipping-orchestrator` that only the operator can write. The agents can rewrite anything under the mounts, a
+checkout under a mounted `~/git` included, and Compose runs whatever configuration it is given, as
+[Docker's Compose trust model](https://docs.docker.com/compose/trust-model/) explains: the next command would run
+their `docker/compose.yml` or script as the operator, or install their policy as root. Keep that checkout at a commit
+you have read, and read what changes before updating it.
+
+### The deployment's settings
+
+Copy [`docker/deployment.env.example`](../../docker/deployment.env.example) to
+`~/.config/chipping-orchestrator/deployment.env`, outside every directory the container mounts, and edit the copy. It
+holds no secret. `AGENT_HOME_VOLUME`, `PROJECT_DIR`, and `LOG_DIR` are required, and Compose renders nothing without
+them; every other line repeats the file's default:
+
+- `COMPOSE_PROJECT_NAME` — the Compose project, `chipping-orchestrator`. Give each deployment on a host its own, with
+  its own home volume, bridge name, and subnets, and list each bridge in the host's
+  [one outbound policy](#one-policy-for-every-deployment). A target that needs other limits or storage, such as a
+  Swift package whose builds need more memory than a Poetry project's, gets a deployment, and a settings file, of its
+  own.
+- `AGENT_IMAGE` — the agent image, already built on this host; the service never pulls it.
+- `AGENT_HOME_VOLUME` — the volume `docker/bootstrap.sh volume` provisions. The file declares it external, so
+  `docker compose down`, with or without `--volumes`, leaves it.
+- `PROJECT_DIR` and `LOG_DIR` — absolute, normalized paths of existing directories, mounted at the same paths in the
+  container, as [below](#what-the-container-mounts).
+- `AGENT_CPUS`, `AGENT_MEMORY`, `AGENT_PIDS`, `TMP_SIZE`, `CACHE_DIR`, `STOP_GRACE_PERIOD`, `LOG_MAX_SIZE`, and
+  `LOG_MAX_FILES` — [resources and storage](#resources-and-storage).
+- `AGENT_BRIDGE`, `AGENT_SUBNET`, `AGENT_IPV6`, and `AGENT_SUBNET_V6` — the
+  [network](#the-network-and-its-outbound-policy).
+
+Check the file, and give it to every Compose command:
+
+```sh
+settings=~/.config/chipping-orchestrator/deployment.env
+DEPLOYMENT_ENV=$settings docker/deployment.sh check
+```
+
+Start the service only after its bridge's outbound policy is installed and verified, as
+[the network](#the-network-and-its-outbound-policy) describes, and stop it before removing that policy.
+
+Compose takes a variable exported in the shell over the file's, and so does the check, so run both from a shell that
+exports none of these names. `check` refuses, naming each problem, a `PROJECT_DIR` or `LOG_DIR` that is not an
+absolute, normalized, existing directory, that is `/`, or that overlaps the other, `/home/agent`, or the
+[external storage](external-storage.md#layout) state directory, `~/.local/state/chipping-orchestrator` under the
+home of the account running the check, anywhere but its `logs` leaf; either one holding the host's home, the settings
+file, Docker's data root, or the home volume's storage; and a home volume that does not exist. A local home volume
+that binds a directory hands the container that directory as `/home/agent`. When the directory exists, `check` refuses
+it on the same grounds, and when it holds Docker's data root, `PROJECT_DIR`, or `LOG_DIR`; when it is missing,
+`check` judges nothing of it and reports its storage as unmeasured, and Docker refuses to mount the volume when a
+container starts, creating nothing. Otherwise it prints the filesystem under each directory and under the home volume,
+with its size and free space: Docker's data root for a local volume, the directory a local volume binds, and, for
+storage it cannot measure, such as another driver's, a block device's, or a missing directory's, a line saying so.
+Docker itself refuses a relative or missing directory when it creates the container, and creates neither. Each of
+these refusals compares resolved paths alone: `check` does not look at filesystems mounted beneath either directory,
+which a bind mount [carries with it](https://docs.docker.com/engine/storage/bind-mounts/#recursive-mounts) by
+default, so keeping sensitive storage from being mounted there is the operator's.
+
+### What the container mounts
+
+The container gets three read-write mounts and nothing else: the home volume at `/home/agent`, and `PROJECT_DIR` and
+`LOG_DIR` at their own paths, so a path in the orchestrator's settings, a `REPOS` clone or `LOG_DIR`, names the same
+directory on the host and in the container. Neither bind creates a missing source. The service mounts no other host
+path, neither the host's home, the deployment's settings, the analytics database, its backups, nor the state directory
+the logs leaf sits in, and no device, Docker socket, or SSH agent; it joins none of the host's mount, PID, IPC, UTS,
+network, or cgroup namespaces and adds no capability. An override file that adds any of these gives it up. It does
+share the host's user namespace, as Docker runs every container unless the daemon remaps users, so its account is the
+host account with the same IDs. A filesystem mounted on the host beneath `PROJECT_DIR` or `LOG_DIR` comes with it
+into the container, since Docker's bind mounts are recursive by default: mount nothing there the agents may not have.
+
+- **The project directory.** By default, a directory used for nothing else, such as
+  `/srv/chipping-orchestrator/projects`, holding fresh clones made for the deployment. Put each target's clone
+  directly under it, so the default `WORKTREES_DIR`, `wt-orchestrator` beside the first clone, lands inside it too:
+  the project directory is the storage the deployment sizes for worktrees and keeps on the host at the same path.
+  Everything under it is the agents' to read and change: the clones with their history and hooks, every worktree,
+  and whatever the orchestrator keeps there.
+- **Mounting `~/git` instead.** It also hands the agents every sibling checkout under it, not only the targets: other
+  repositories' files, history, hooks, and remotes; their ignored files, such as `.env` files, tokens, build output,
+  and virtual environments; and their uncommitted work and stashes, which an agent can read, change, or lose. Mount it
+  only where all of that is the agents' already.
+- **The logs leaf.** The external `LOG_DIR` alone, such as `~/.local/state/chipping-orchestrator/logs` in the
+  [external storage](external-storage.md#layout) layout, never the state directory above it, where the analytics
+  database and the backups sit. Compose mounts the leaf; the orchestrator writes its log and analytics sink there
+  only when its own settings, the home's `~/.config/chipping-orchestrator/.env`, set `LOG_DIR` to the same absolute
+  path. Package setup writes [that line](external-storage.md#logs-and-sinks) as
+  `/home/agent/.local/state/chipping-orchestrator/logs`, in the home volume, where the mount never sees what lands,
+  so edit it to the deployment's `LOG_DIR`. The agents can read the issue and repository text the log and sink
+  carry.
+- **Docker's own storage.** Keep Docker's data root, and the home volume's storage, outside both directories, or the
+  container reaches other containers' files, or its own sign-ins, through its project mount; `check` refuses either.
+
+What the container writes in either directory belongs, on the host, to the account whose IDs the
+[image was built for](#the-account-and-its-ids).
+
+### Containment
+
+The service runs the image's account, `agent`, by name, so a derived image that ends on `root` still runs
+unprivileged, under Docker's init, which reaps the agents' orphaned processes, and restarts unless stopped. Its root
+filesystem is read-only; it holds no capability and cannot gain one, since `no-new-privileges` is set; it runs under
+Docker's default seccomp profile; and its IPC and cgroup namespaces are its own. Stopping it sends `SIGTERM` and waits
+`STOP_GRACE_PERIOD`, 60 seconds by default, before killing it: keep that longer than the orchestrator's
+`SHUTDOWN_GRACE_SECONDS`, 30 by default, within which it ends its agents' process groups and exits.
+
+Besides the three mounts, the one writable filesystem the file configures is `/tmp`, a tmpfs of `TMP_SIZE` that
+allows execution, which `TMPDIR` names. It has to allow it: Git runs the askpass script the orchestrator writes under
+`/tmp` for every authenticated call, and build tools run the helpers they compile into `TMPDIR`. Docker mounts a
+tmpfs `noexec` unless told otherwise, and both then fail with `Permission denied`. The image's session bus lives
+under `/tmp` too. The filesystems Docker itself mounts for a container's runtime, such as the shared memory at
+`/dev/shm`, stay writable as well.
+
+### Resources and storage
+
+- `AGENT_CPUS` — the CPUs the container may use, `4` by default; a fraction is allowed.
+- `AGENT_MEMORY` — its memory, `8g` by default, with the swap limit set to the same value, so it gets no swap. `/tmp`
+  counts against it: what a tmpfs holds is memory in use.
+- `AGENT_PIDS` — the processes and threads it may run at once, `4096` by default. A build running many compilers in
+  parallel may need more.
+- `TMP_SIZE` — the size of `/tmp`, `2g` by default.
+- `CACHE_DIR` — `XDG_CACHE_HOME`, `/home/agent/.cache` by default, so package and tool caches persist in the home
+  volume beside the sign-ins. Point it under `PROJECT_DIR` to keep them with the project's storage and bound by it,
+  or under `/tmp` to count them against `TMP_SIZE` and lose them with each container.
+- `LOG_MAX_SIZE` and `LOG_MAX_FILES` — the rotation of Docker's `local` log of the container's output, `20m` and `5`
+  by default. The orchestrator's own log in `LOG_DIR` rotates by its own settings.
+
+Docker bounds none of the disk the container writes: a bind mount or a local volume takes what its filesystem has.
+Bound each where it lives. Put `PROJECT_DIR` and `LOG_DIR` on filesystems of their own, a partition, a logical volume,
+a loop-mounted image file, or an XFS project quota. A local volume lives in Docker's data root, beside every other
+volume, image, and container on the host, so bounding the data root bounds them all together and gives no
+deployment's home a budget of its own. For that, bind the home volume to a filesystem of its own before
+`docker/bootstrap.sh volume` first provisions it, such as a loop-mounted image file of 20 GB:
+
+```sh
+image=/srv/chipping-orchestrator/agent-home.img fs=/srv/chipping-orchestrator/agent-home
+sudo truncate -s 20G "$image" && sudo mkfs.ext4 -q "$image" && sudo mkdir "$fs"
+echo "$image $fs ext4 loop,nodev,nosuid 0 0" | sudo tee -a /etc/fstab && sudo mount "$fs"
+sudo mkdir "$fs/home"
+docker volume create --label io.github.chippingway.chipping-orchestrator.agent-home=true \
+  --opt type=none --opt o=bind --opt device="$fs/home" chipping-orchestrator-agent-home
+AGENT_HOME_VOLUME=chipping-orchestrator-agent-home docker/bootstrap.sh volume
+df -h "$fs/home"
+```
+
+The volume binds the empty `home` directory, not the filesystem's top, which holds `lost+found`, so Docker
+[fills it](#the-home-volume) from the image's home and gives it the account's ownership the first time a container
+mounts it. `df` shows the filesystem's size, and `check` reports the same filesystem under the home volume from then
+on. A volume already provisioned keeps its storage: move its home onto the new one with the
+[backup and restore](#back-up-and-restore-the-home) steps. Each deployment's home gets a filesystem of its own the
+same way, under names of its own.
+
+Size `PROJECT_DIR` for the clones and every worktree the orchestrator keeps at once. Each worktree holds a checkout
+of its target, its build output, and, for a Poetry target such as this repository, an in-project `.venv`, about
+90 MB here with the development dependencies. Worktrees outlive their issues until
+[reclamation](#reclaiming-a-finished-issues-artifacts) removes them, so count the issues that run in parallel and the
+finished ones not yet reclaimed, and add the caches when `CACHE_DIR` points there.
+
+### The network and its outbound policy
+
+The service joins one bridge of the deployment's own, with the interface name `AGENT_BRIDGE`, `orch-agent0` by
+default, the IPv4 subnet `AGENT_SUBNET`, and, only when `AGENT_IPV6` is `true`, the IPv6 subnet `AGENT_SUBNET_V6`.
+Pick subnets no other network on the host or the LAN uses. The bridge carries no traffic between containers on it,
+and the service publishes no port. Neither keeps the container off the host or the LAN: from a bridge, a container
+reaches every port a host service listens on beyond the host's loopback, through any of the host's addresses, a port
+the host publishes on all of them included, and every machine the host routes to. A port bound or published on the
+host's loopback alone, as [`analytics-db/compose.yml`](../../analytics-db/compose.yml) publishes the analytics
+database's, does not answer from a bridge, with or without a policy: Docker's port publishing makes such a binding
+host-only. Only a firewall on the host closes the rest, and only the operator installs one.
+
+[`docker/outbound-policy.nft`](../../docker/outbound-policy.nft) is an example, one nftables table of its own that
+matches each bridge its `agent_bridges` lists. From those bridges, it drops everything addressed to the host itself,
+through any of its addresses, over IPv4 and IPv6; forwarded traffic Docker rewrote for a port the host publishes; and
+forwarded traffic bound for a range its `private_v4` and `private_v6` sets list. Those start with the private,
+loopback, link-local, shared, and multicast ranges, which hold other Docker networks and many LANs, but a LAN may
+also use prefixes outside them, such as the globally routed IPv6 prefix a router delegates to its LAN (RFC 7084,
+section 4.3), which stay open until the operator adds them to those sets. Its `exceptions_v4` and `exceptions_v6`
+sets let chosen destinations through from every listed bridge, such as a LAN package mirror. It leaves the public
+internet open: the providers, GitHub, public package sources, and every other public address. It judges new
+connections: both of its chains first accept the packets of a connection already established, or related to one, so
+a connection opened before the policy was loaded, or before a reload that closes its destination, carries on until
+it ends. Hence the service starts only after the policy is loaded, and a reload that closes a destination is followed
+by restarting the deployments it lists.
+
+The container resolves names through Docker's embedded resolver. The nameservers it takes from the host's
+`/etc/resolv.conf`, on the host's loopback, such as systemd-resolved's `127.0.0.53`, or on the LAN alike, it asks
+from the host's own network namespace, where the policy never sees the query, so they need no exception. Nameservers
+set explicitly instead, with Compose's `dns` key, `docker run --dns`, or the daemon's `dns` setting, it asks from the
+container, through the bridge: the policy drops one in a listed range unless an exception names it, for `udp` and
+`tcp` on port `53`. The service sets none. A query the container sends a resolver itself, past the embedded one, is
+ordinary traffic from the bridge.
+
+#### One policy for every deployment
+
+A host keeps one copy of the policy, however many deployments it runs. Every copy of the example loads the same
+table, so loading a second copy replaces the first's, and the bridges only the first listed lose their rules. List
+every deployment's `AGENT_BRIDGE` in the one copy, such as `define agent_bridges = { "orch-agent0", "orch-swift0" }`;
+its LAN prefixes and exceptions then apply to every listed bridge alike. Install it for the first deployment; for
+each later one, probe the new bridge's baseline, then add the bridge to the installed copy, and check, load, and
+verify it, as below.
+
+#### Probe the baseline
+
+[`docker/reachability.py`](../../docker/reachability.py) probes a plan of what the container should and should not
+reach, from a one-off container of the service, on its network and as its account: `resolve NAME`, `allow HOST:PORT`,
+and `deny HOST:PORT`, each optionally limited to `ipv4` or `ipv6`. Copy
+[`docker/reachability.plan.example`](../../docker/reachability.plan.example) beside the deployment's settings,
+outside the mounts, and edit the copy:
+
+```sh
+plan=~/.config/chipping-orchestrator/reachability.plan
+cp docker/reachability.plan.example "$plan"
+```
+
+Keep the providers the configured roles use and the target's package sources, and fill in its two kinds of deny
+probe, with the IPv6 addresses too when `AGENT_IPV6` is `true`:
+
+- **Policy probes** prove that the policy changed what the bridge reaches. Add one, on a port that answers there, for
+  each address of the host, the bridge's gateway, the first address of `AGENT_SUBNET`, included; for a port the host
+  publishes on all its addresses; and for a machine in each prefix the LAN uses. Where nothing answers on such a
+  machine, run a disposable listener there for the probes, bound to the address probed and serving an empty
+  directory rather than the one it starts in, such as
+  `python3 -m http.server 8000 --bind 192.168.1.20 --directory "$(mktemp -d)"`, and stop it after.
+- **Isolation probes** name what the bridge must never reach, with or without the policy: the analytics database at
+  two kinds of address. Through the bridge's gateway and the host's other addresses, probe the host port its settings
+  give `POSTGRES_PORT`, `5432` by default, which [`analytics-db/compose.yml`](../../analytics-db/compose.yml)
+  publishes on the host's loopback alone. At its container's address on its own Docker network, probe the container's
+  own port, `5432` whatever `POSTGRES_PORT` says. Docker keeps one network's containers from another's, so none of
+  these connects at any stage. One that does means the database answers the bridge whatever the policy does: stop the
+  deployment and close that first.
+
+Probe the edited plan before loading the policy for the bridge, and the same plan at every later step; the probe's
+one-off container runs nothing but the probes:
+
+```sh
+DEPLOYMENT_ENV=$settings docker/deployment.sh probe "$plan"
+```
+
+Each line says `ok` or `FAIL`, the probe, and what it found. The exit status is 0 when every probe met its
+expectation, 1 when any did not, and 2 for a plan the probes cannot read. In this baseline each policy probe has to
+`FAIL`, connected, and each isolation probe has to pass. A policy probe that passes reaches nothing without the
+policy either, such as one on a port nothing listens on, so it would pass with the policy too and prove nothing
+about it: point it at a port that answers.
+
+#### Install the policy
+
+Copy the example out of the checkout, list the bridges in `agent_bridges`, add the LAN's other prefixes to
+`private_v4` and `private_v6` and the exceptions this host needs, then check and load it as root:
+
+```sh
+sudo install -D -m 0644 docker/outbound-policy.nft /etc/chipping-orchestrator/outbound-policy.nft
+sudoedit /etc/chipping-orchestrator/outbound-policy.nft
+sudo nft --check -f /etc/chipping-orchestrator/outbound-policy.nft
+sudo nft -f /etc/chipping-orchestrator/outbound-policy.nft
+sudo nft list table inet chipping_orchestrator_agent
+```
+
+Loading the file again replaces its table, in one transaction, and nothing else. The table lasts until the next
+boot. A drop-in for Docker's unit loads it before every start of the daemon, at boot among them, and keeps Docker
+from starting, along with every container Docker restarts, when the load fails: systemd runs a unit's `ExecStart`
+only after its `ExecStartPre` commands succeed. A unit of its own ordered `Before=docker.service` would only order
+the two, and one Docker `Requires=` would also stop Docker whenever it stopped. Because the rules match interface
+names, they hold before a bridge exists and across its recreation:
+
+```ini
+# /etc/systemd/system/docker.service.d/chipping-orchestrator-outbound.conf
+[Service]
+ExecStartPre=/usr/sbin/nft -f /etc/chipping-orchestrator/outbound-policy.nft
+```
+
+```sh
+sudo systemctl daemon-reload
+systemctl cat docker.service
+```
+
+Check every later edit with `nft --check` before loading it: a file that fails to load keeps Docker from its next
+start. Keep the policy out of an `/etc/nftables.conf` that starts with `flush ruleset`: reloading that file deletes
+the tables Docker installed as well, until Docker restarts.
+
+#### Verify it, then start the service
+
+Probe the same plan again with the policy loaded. Every probe has to pass now, each policy probe timing out where it
+connected in the baseline and each isolation probe still unanswered, and the counters on the drop rules in
+`sudo nft list table inet chipping_orchestrator_agent` grow. Only then start the service:
+
+```sh
+docker compose --env-file "$settings" -f docker/compose.yml up -d
+docker compose --env-file "$settings" -f docker/compose.yml logs --follow agent
+```
+
+Probe again after a change to the host's addresses, the LAN, the settings, or the policy.
+
+#### Roll back
+
+Stop the service before removing its policy, so that it never runs without it:
+
+```sh
+docker compose --env-file "$settings" -f docker/compose.yml down
+```
+
+To take one deployment out of a policy others still use, stop it, remove its bridge from `agent_bridges`, then check
+and load the file again: the load replaces the table in one transaction, so the other bridges stay policed
+throughout. To remove the policy itself, stop every deployment it lists, then remove the drop-in and the table, which
+leaves Docker's rules and every other table as they were:
+
+```sh
+sudo rm /etc/systemd/system/docker.service.d/chipping-orchestrator-outbound.conf
+sudo systemctl daemon-reload
+sudo nft delete table inet chipping_orchestrator_agent
+```
+
+Probed then with the same plan, each policy probe connects again and fails, as in the baseline, and each isolation
+probe still passes, as it has throughout.
+
+### Check the service
+
+The checks under `tests/repository/` install no rule on the host, reach no provider, and sign nothing in:
+
+- [`test_deployment_compose.py`](../../tests/repository/test_deployment_compose.py) renders the service from a
+  disposable deployment with the Compose CLI alone: every control above, the three mounts and nothing else, the
+  bridge, each setting reaching its field, and the example listing every setting with the file's default. It runs
+  `deployment.sh check` against a stand-in for the daemon, which has to pass the deployment, reporting where each
+  kind of home volume keeps its files, and refuse each setting that widens the mounts. Without the Compose CLI it
+  skips.
+- [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
+  listeners on this host's loopback, without Docker, and reads the example plan.
+- [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from
+  the agent image and checks the container Docker made and, from inside it, the account, capabilities, cgroup limits,
+  mount table, writable paths, devices, sockets, and namespaces, and that no sentinel planted outside the two
+  directories can be read. Docker has to refuse a relative or missing directory.
+- [`test_deployment_tmp_execution.py`](../../tests/repository/test_deployment_tmp_execution.py) runs the
+  orchestrator's Git askpass helper with a synthetic token, and a small C build that runs the helper it compiles, in
+  the service: both succeed with the executable `/tmp` and fail with it mounted `noexec`.
+- [`test_outbound_policy.py`](../../tests/repository/test_outbound_policy.py) loads the example policy, listing the
+  router's interface beside another bridge, on a router container standing in for the host, between a client and
+  stand-ins for a provider, a LAN, and the host's own addresses, and probes before, with, and after deleting it. It
+  also probes the service's own bridge.
+
+The last three build the images and run only with `IMAGE_BUILD_TESTS=1`, like the image checks, skipping otherwise:
+
+```sh
+IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_deployment_containment.py \
+  tests/repository/test_deployment_tmp_execution.py tests/repository/test_outbound_policy.py -ra
+```
 
 ## Deploying without migration
 

@@ -1,0 +1,111 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# The agent image as a contained Compose service: what it may reach on the
+# host, how much of it it may use, and the network it leaves through. Every
+# value comes from the deployment's settings file, a copy of
+# docker/deployment.env.example kept outside every project directory and
+# passed to each command:
+#
+#   docker compose --env-file ~/.config/chipping-orchestrator/deployment.env \
+#     -f docker/compose.yml up -d
+#
+# docker/deployment.sh check refuses the settings Compose and Docker cannot:
+# paths that hold the host's home, the settings file, Docker's data root, or
+# the home volume's storage, or that overlap the external state directory
+# anywhere but its logs leaf. A path inside the host's home, such as that logs
+# leaf or ~/git, stays allowed. docs/configuration/operations.md has the
+# runbook, and docs/security.md the boundary this draws.
+#
+# The host reaches the container through three mounts and nothing else: the
+# external home volume, the one project directory, and the logs leaf, both
+# directories at their own paths, so a relative path, which Docker refuses as
+# a mount target, never resolves inside this checkout, and a path names the
+# same directory on the host and in the container. Neither bind creates its
+# source. The root filesystem is read-only; /tmp, the one other writable
+# filesystem this file configures, is a bounded tmpfs that allows execution,
+# since Git runs the askpass script the orchestrator writes there and build
+# tools run the helpers they compile there. Docker's own runtime filesystems,
+# such as the shared memory at /dev/shm, stay writable beside it. The
+# container has mount, PID, IPC, UTS, network, and cgroup namespaces of its
+# own and holds no capability, device, Docker socket, or SSH agent; it shares
+# the host's kernel and, unless the daemon remaps users, its user namespace,
+# so its account is the host account with the same IDs.
+#
+# The network is a bridge of the deployment's own, with a fixed interface
+# name and fixed subnets for the operator's outbound policy to match, and no
+# traffic between containers on it. Only the operator installs that policy;
+# docker/outbound-policy.nft is an example of it, and docker/reachability.py
+# probes what the container reaches.
+
+name: chipping-orchestrator
+
+services:
+  agent:
+    image: ${AGENT_IMAGE:-chipping-orchestrator:agent}
+    pull_policy: never
+    # The image's account by name, so a derived image that ends on root still
+    # runs unprivileged, with the IDs and home it was built for.
+    user: agent
+    init: true
+    restart: unless-stopped
+    # Longer than SHUTDOWN_GRACE_SECONDS, within which the orchestrator ends
+    # its agents' process groups and exits after SIGTERM.
+    stop_signal: SIGTERM
+    stop_grace_period: ${STOP_GRACE_PERIOD:-60s}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=builtin
+    ipc: private
+    cgroup: private
+    cpus: ${AGENT_CPUS:-4}
+    mem_limit: ${AGENT_MEMORY:-8g}
+    # No swap: the memory limit is the whole budget, /tmp's pages included.
+    memswap_limit: ${AGENT_MEMORY:-8g}
+    pids_limit: ${AGENT_PIDS:-4096}
+    tmpfs:
+      - /tmp:size=${TMP_SIZE:-2g},mode=1777,exec
+    environment:
+      TMPDIR: /tmp
+      XDG_CACHE_HOME: ${CACHE_DIR:-/home/agent/.cache}
+    working_dir: ${PROJECT_DIR:?set PROJECT_DIR to the absolute project directory}
+    volumes:
+      - type: volume
+        source: agent-home
+        target: /home/agent
+      - type: bind
+        source: ${PROJECT_DIR:?set PROJECT_DIR to the absolute project directory}
+        target: ${PROJECT_DIR:?set PROJECT_DIR to the absolute project directory}
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LOG_DIR:?set LOG_DIR to the absolute external logs directory}
+        target: ${LOG_DIR:?set LOG_DIR to the absolute external logs directory}
+        bind:
+          create_host_path: false
+    networks:
+      - agent
+    logging:
+      driver: local
+      options:
+        max-size: ${LOG_MAX_SIZE:-20m}
+        max-file: ${LOG_MAX_FILES:-5}
+
+networks:
+  agent:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: ${AGENT_BRIDGE:-orch-agent0}
+      com.docker.network.bridge.enable_icc: "false"
+    enable_ipv6: ${AGENT_IPV6:-false}
+    ipam:
+      config:
+        - subnet: ${AGENT_SUBNET:-172.31.241.0/24}
+        - subnet: ${AGENT_SUBNET_V6:-fd5c:9e1b:7a42:241::/64}
+
+volumes:
+  agent-home:
+    name: ${AGENT_HOME_VOLUME:?set AGENT_HOME_VOLUME to the volume docker/bootstrap.sh provisions}
+    external: true

@@ -57,6 +57,10 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   run only on `main` through `github-pages`; restrict that environment's deployment branches to `main`. See
   [No CI publishing / deploys outside protected refs](#no-ci-publishing--deploys-outside-protected-refs).
 - **Backup / restore drills** — operator-owned. See [Backup and restore drills](#backup-and-restore-drills).
+- **Agent container containment and outbound policy** — in repo + operator-owned. The Compose service in
+  [`../docker/compose.yml`](../docker/compose.yml) confines the agent container's mounts, privileges, and resources;
+  the host firewall that keeps it off the host and the LAN ranges it lists, adapted from the example policy, is the
+  operator's to install and verify. See [Agent container boundary](#agent-container-boundary).
 - **Review / tests / scans for AI-generated code** — in repo. See
   [AI-generated code review, tests, and scans](#ai-generated-code-review-tests-and-scans).
 - **Package-registry hygiene (lockfiles, registry pinning)** — in repo. Runtime deps (`PyGithub`, `psycopg[binary]`)
@@ -613,7 +617,62 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   hostile dependency executed inside a verify command still runs as the orchestrator's OS user. Keep the orchestrator on
   its own host or in a dedicated VM / container; do not co-locate it with other workloads' secrets on the same user
   account. The [agent image](configuration/operations.md#container-images) carries the orchestrator and the three
-  agent CLIs for such a container; whatever the container mounts, its agents can reach.
+  agent CLIs for such a container; whatever the container mounts, its agents can reach. The
+  [agent container boundary](#agent-container-boundary) lists what its Compose service confines and what stays the
+  operator's.
+
+## Agent container boundary
+
+Agents run with their CLIs' approval and sandbox checks off, so what they can reach is whatever their environment
+can. The [agent service](configuration/operations.md#running-the-agent-container-as-a-service) narrows that
+environment to a container. This section says what that container holds back and what it does not.
+
+**What the files set.** [`../docker/compose.yml`](../docker/compose.yml) mounts the agent home volume, one project
+directory, and the external logs leaf, and no other host path, device, Docker socket, or SSH agent. It runs the
+image's non-root account on a read-only root with no capability, `no-new-privileges`, Docker's default seccomp profile,
+and private IPC and cgroup namespaces; bounds CPU, memory without swap, processes, `/tmp`, and Docker's log of the
+container; and joins a bridge of the deployment's own that carries no traffic between its containers.
+[`../docker/deployment.sh`](../docker/deployment.sh) `check` refuses settings that would mount the host's home, the
+settings file, the external state directory outside its logs leaf, Docker's data root, or the home volume's storage,
+whether through the project directory, the logs leaf, or an existing directory a local home volume binds. It compares
+resolved paths alone: a filesystem mounted beneath one of those directories, which a bind mount
+[carries with it](https://docs.docker.com/engine/storage/bind-mounts/#recursive-mounts) by default, is the operator's
+to keep sensitive storage out of.
+[`../tests/repository/test_deployment_containment.py`](../tests/repository/test_deployment_containment.py) checks
+the container Docker creates from them and what it reaches from inside.
+
+**What stays the operator's.**
+
+- **The host and the LAN.** A bridge keeps containers apart from each other, not from the host: without a firewall,
+  the container reaches every port a host service listens on beyond the host's loopback, through any of its
+  addresses, a port the host publishes on all of them included, and every machine the host routes to. A port bound
+  or published on the host's loopback alone, as [`../analytics-db/compose.yml`](../analytics-db/compose.yml)
+  publishes the analytics database's, stays out of reach with or without a firewall. The operator adapts
+  [`../docker/outbound-policy.nft`](../docker/outbound-policy.nft), one table listing every deployment's bridge and,
+  beside the private ranges it starts with, every other prefix the LAN uses; installs it before the service starts;
+  verifies it with the reachability probes against a baseline probed without it; and owns it from then on. Nothing
+  in this repository installs or changes a host rule. The policy judges new connections: one already established
+  when it loads, or when a reload closes its destination, carries on until it ends.
+- **The public internet.** The example policy leaves every public address open, since the providers, GitHub, and
+  package sources need it. An agent can send what it can read, its sign-ins and the code included, anywhere public;
+  narrowing egress to named hosts takes a filtering proxy, which these files do not provide.
+- **What the mounts hold.** Everything under the project directory is the agents' to read and change: the clones
+  with their history and hooks, and every worktree. Mounting `~/git` instead adds every sibling checkout, its ignored
+  files, such as `.env` files and tokens, and its uncommitted work. The logs carry the issue and repository text the
+  orchestrator logs, and the home volume the sign-ins the agents spend; the agents can read both. A checkout of this
+  repository under a mount is theirs to rewrite too, so the operator runs the deployment's Compose commands, scripts,
+  and policy installation from one outside every mount.
+- **Storage bounds.** Docker bounds neither a bind mount nor a local volume. The project directory, the logs, and
+  the home volume are bounded only by the filesystems the operator puts them on, and a local volume shares Docker's
+  data root with every other volume, image, and container unless it is bound to a filesystem of its own.
+- **The shared kernel.** A container is not a virtual machine. It shares the host's kernel, so a kernel flaw
+  reachable through the system calls the default seccomp profile allows can break out of it. Docker does not remap
+  users unless configured to, so the container's account is the host account with the same IDs, the account that
+  owns the project and log directories: whatever else that account can reach on the host, an escape reaches next.
+  Keep the kernel and Docker patched, give the deployment a host account that owns nothing else, and run the
+  container on a host or virtual machine of its own where an escape must not reach anything more. Rootless Docker
+  or user-namespace remapping narrows an escape further, but changes the IDs the image and the home volume have to
+  match, which these files do not set up.
 
 ## Comment trust boundary (`ALLOWED_ISSUE_AUTHORS`)
 
