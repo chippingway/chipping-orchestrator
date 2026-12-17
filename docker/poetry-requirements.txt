@@ -660,9 +660,9 @@ packaging==26.4 ; python_version >= "3.12" and python_version < "3.15" \
 pbs-installer==2026.12.1 ; python_version >= "3.12" and python_version < "3.15" \
     --hash=sha256:501faf7a4bfc7bdbe535fa8090e355eca8bc884cd457021b863645c62fa2dbd4 \
     --hash=sha256:952c3fea2c76558fca3062ad3e54f45a8412d4e744ab841ec292b0779bed9a59
-pkginfo==1.13.3 ; python_version >= "3.12" and python_version < "3.15" \
-    --hash=sha256:66520cd19fddf3faa9554d68dcc0e6801944275bf612e8b581dfba968a9b4cc9 \
-    --hash=sha256:ad74cc8184b28b77b06cccc49361fd0fdc56fd87e307425ce1c2b7596dbe3185
+pkginfo==2.0 ; python_version >= "3.12" and python_version < "3.15" \
+    --hash=sha256:98c7aaa804dfe017b0de65d4b41a2f4649a656f43d3c21525b13e8075716fa1b \
+    --hash=sha256:f7b4f267881785582c923631a0fa7e275b0d390a5cbab54aa4ec0ecc7eddb375
 platformdirs==4.14.9 ; python_version >= "3.12" and python_version < "3.15" \
     --hash=sha256:c6b188e03ffd4dfe1bf8c4bcb47cd94711af244a9852dbff60297bd753684d5d \
     --hash=sha256:d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea
