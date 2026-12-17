@@ -1610,6 +1610,17 @@ started that put itself in a group or session of its own is not signalled then, 
 An agent stopped that way counts as interrupted, not failed, and the next start takes its issue up as
 [after a restart](#what-survives-a-restart).
 
+Stopping an agent mid-run can lose its work. An `implementing` run stopped before its first commit, on an issue with no
+pull request yet, leaves its changes uncommitted in the issue's worktree, and when the next start launches the
+developer again, it removes that checkout, changes and all, and makes a fresh one at the base. So recreate, and stop a
+deployment or a host poller for a [cutover](#cutting-a-repository-over) or a rollback, while no agent runs, as the
+[safe restart guidance](#safe-restart-guidance) asks, wherever the work allows waiting:
+`docker compose --env-file "$settings" -f docker/compose.yml top agent` lists the service's processes, a `codex`,
+`claude`, or `agy` among them while an agent runs. Where one was stopped anyway, before any poller starts over that
+root again, run `git -C "$checkout" status --porcelain=v1 --untracked-files=all` in each of the repository's issue
+worktrees and decomposer checkouts, and copy each that prints anything whole, with `cp -a -- "$checkout" "$saved/"`, to
+a directory outside every worktree root and every mount, keeping the copy until the issue's work is past it.
+
 To upgrade, build the new revision under a tag of its own and keep the previous one, as
 [upgrade, roll back, and rebuild](#upgrade-roll-back-and-rebuild) describes; set `AGENT_IMAGE` in the settings file to
 the new tag, then run `check`, which prints the ID and source revision of the image `up` will start, and `up`. To roll
@@ -1704,8 +1715,10 @@ Move it in this order, in either direction:
    check that each is down as that section does, keeping the supervisor of each host service or wrapper disabled so that
    nothing relaunches it. The transfer refuses while a process holds either root's artifact lock, but that is a further
    guard, not proof that no poller runs: a poller holds the lock where it can open and lock the file, and polls without
-   it where it cannot. Read the pinned records again, and where a run captured one meanwhile, start the old poller again
-   and begin over.
+   it where it cannot. Stop them while no agent runs where the work allows waiting, and where one was stopped mid-run,
+   save its checkout's uncommitted work as [recreating the service](#start-recreate-and-roll-back-the-service)
+   describes before any poller starts again, the old one included. Read the pinned records again, and where a run
+   captured one meanwhile, start the old poller again and begin over.
 3. Take the repository out of the old poller's `REPOS` and list it in the new one's. Before editing a host poller's
    `REPOS`, set its `WORKTREES_DIR` to the root it runs under where its settings leave it unset: unset, the root is
    `wt-orchestrator` beside the first `REPOS` entry's clone, as spelled there, as
@@ -1730,25 +1743,31 @@ removing the list either way, so nothing is copied until every conversation a pi
 Code conversation is found by its transcript, `<id>.jsonl`; the directory beside it named for the id, holding its
 subagents' transcripts and tool output, moves with it but does not stand in for it. An Antigravity conversation is
 found by its database, `<id>.db`, and the files beside it that start with that name, such as its write-ahead log, move
-with it, but never stand in for it.
+with it, but never stand in for it. Each of these, a Codex rollout too, counts only as a file, or a link leading to one:
+a directory by its name, or a link leading nowhere, does not.
 
 ```sh
 ids='019a2b3c-first-id 7d4e5f60-second-id'
 selection='unnamed=0
 for id in '"$ids"'; do
   found=$(
-    if [ -d .codex/sessions ]; then find .codex/sessions -name "rollout-*-$id.jsonl" || exit; fi
+    if [ -d .codex/sessions ]; then
+      rollouts=$(find .codex/sessions -name "rollout-*-$id.jsonl") || exit
+      printf "%s\n" "$rollouts" | while IFS= read -r rollout; do
+        if [ -f "$rollout" ]; then echo "$rollout"; fi
+      done
+    fi
     if [ -d .claude/projects ]; then
       transcripts=$(find .claude/projects -mindepth 2 -maxdepth 2 -name "$id.jsonl") || exit
       printf "%s\n" "$transcripts" | while IFS= read -r transcript; do
-        [ -n "$transcript" ] || continue
+        [ -f "$transcript" ] || continue
         echo "$transcript"
         if [ -d "${transcript%.jsonl}" ]; then echo "${transcript%.jsonl}"; fi
       done
     fi
     if [ -d .gemini/antigravity-cli/conversations ]; then
       database=$(find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db") || exit
-      if [ -n "$database" ]; then
+      if [ -f "$database" ]; then
         find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
       fi
     fi
@@ -1973,8 +1992,9 @@ Cut repositories over one at a time, each after the previous one has run through
    leaf, settings file, Compose project, home volume, and bridge, and a token limited to it. Probe the bridge with the
    policy loaded, as [verify it, then start the service](#verify-it-then-start-the-service) describes, start the
    deployment, and drive issues through it: one implemented and merged, one parked and resumed, and one stopped
-   mid-run by `docker compose stop` and resumed by the next `up`. Then recreate it on another image tag and roll it
-   back, and remove it.
+   mid-run by `docker compose stop`, its uncommitted work saved as
+   [recreating the service](#start-recreate-and-roll-back-the-service) describes, and resumed by the next `up`. Then
+   recreate it on another image tag and roll it back, and remove it.
 2. **The Swift target, isolated.** Give the Swift repository a deployment of its own, with the
    [Swift image](#swift-for-a-swift-package) and `VERIFY_COMMANDS=swift build;swift test`, while the host poller keeps
    this repository. Cut it over in the [order above](#cutting-a-repository-over): stop the host poller, set its
@@ -1990,8 +2010,10 @@ Cut repositories over one at a time, each after the previous one has run through
 Before each start and after it, probe the deployment's bridge with the plan, live: every policy probe times out and
 every isolation probe stays unanswered, while the providers, GitHub, and the package sources the target needs answer.
 Roll back in the same order, the other way: stop the deployment and every host poller over the root the records return
-to, set the host poller's `WORKTREES_DIR` where its settings leave it unset, move the records back where the root
-changed and confirm them, move the repository's issue worktrees and decomposer checkouts back under the host root as
+to, saving what an agent stopped mid-run left uncommitted, as
+[recreating the service](#start-recreate-and-roll-back-the-service) describes, set the host poller's `WORKTREES_DIR`
+where its settings leave it unset, move the records back where the root changed and confirm them, move the
+repository's issue worktrees and decomposer checkouts back under the host root as
 [above](#moving-an-issues-worktree-to-another-root), copy back every conversation of the repository's open issues that
 the container started or resumed, from the deployment's own home volume and never over a newer copy in the host home,
 and compare both homes, carry the deployment's audit log back where the host poller's `EVENT_LOG_PATH` is another file,
@@ -2039,13 +2061,14 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
 - [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
   selection and both copies of a [cutover](#cutting-a-repository-over) as written, on disposable homes and a stand-in
   for Docker: a home with one CLI's conversations alone lists them, a Claude Code conversation is found by its
-  transcript and an Antigravity one by its database, never by the files beside them alone, and an id no home holds a
-  conversation by, or a lookup that fails before one that succeeds, fails the selection and removes its list, so neither
-  copy copies anything. A copy with a selected file it cannot read, in either direction, unpacks nothing and fails. An
-  Antigravity conversation with turns in its write-ahead log goes to the volume and back, each copy moving aside the
-  files the home it lands in held of it, a newer stale log included, keeps every turn, and passes the comparison, which
-  fails on a file beside a database that only one home holds, on a conversation both homes lack, or hold unreadable,
-  and on a transcript linked to a file the copy does not carry.
+  transcript and an Antigravity one by its database, never by the files beside them alone, nor by a directory or a link
+  leading nowhere in their place or a Codex rollout's, and an id no home holds a conversation by, or a lookup that
+  fails before one that succeeds, fails the selection and removes its list, so neither copy copies anything. A copy
+  with a selected file it cannot read, in either direction, unpacks nothing and fails. An Antigravity conversation with
+  turns in its write-ahead log goes to the volume and back, each copy moving aside the files the home it lands in held
+  of it, a newer stale log included, keeps every turn, and passes the comparison, which fails on a file beside a
+  database that only one home holds, on a conversation both homes lack, or hold unreadable, and on a file linked to one
+  the copy does not carry, beside a transcript linked to one it does.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from

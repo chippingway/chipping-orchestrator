@@ -5,18 +5,20 @@
 The selection looks only in the CLI homes there are, so a home with Claude
 Code's conversations alone lists them, and finds a Claude Code conversation by
 its transcript and an Antigravity one by its database, the files beside them
-moving with them but never standing in for them. It fails, removing the list,
-where no home holds a conversation by an id, naming the id, and where a lookup
-fails, though a later home's lookup succeeds, saying what `find` said. Each
-copy, into the home volume and back out of it, moves the selected files, and
-refuses after a failed selection, copying nothing, and fails, unpacking nothing,
-where a selected file cannot be read. An Antigravity conversation
-crosses as one set: a round trip through the volume first moves aside the files
-each home held of it, so neither copy's database lands beside a stale
-write-ahead log, and the comparison passes after each copy and shows a file
-beside a database that only one home holds. It fails where both homes lack a
-conversation, or cannot read one, alike, and where a transcript is a link that
-the copy carries without its target.
+moving with them but never standing in for them. Each of those, and a Codex
+rollout, counts only as a file or a link leading to one, never as a directory
+or a link leading nowhere. The selection fails, removing the list, where no
+home holds a conversation by an id, naming the id, and where a lookup fails,
+though a later home's lookup succeeds, saying what `find` said. Each copy, into
+the home volume and back out of it, moves the selected files, refuses after a
+failed selection, copying nothing, and fails, unpacking nothing, where a
+selected file cannot be read. An Antigravity conversation crosses as one set: a
+round trip through the volume first moves aside the files each home held of it,
+so neither copy's database lands beside a stale write-ahead log, and the
+comparison passes after each copy and shows a file beside a database that only
+one home holds. It fails where both homes lack a conversation, or cannot read
+one, alike, and where a file the selection carries is a link the copy carries
+without its target.
 """
 from __future__ import annotations
 
@@ -48,10 +50,11 @@ _BOTH = f"{_ID} {_UNNAMED}"
 _PROJECT = ".claude/projects/-srv-projects-api"
 _CLAUDE = f"{_PROJECT}/{_ID}.jsonl"
 _SECOND_CLAUDE = f"{_PROJECT}/{_UNNAMED}.jsonl"
-# A file in the home a transcript can be linked to, outside every directory the selection copies.
-_SAVED = "saved.jsonl"
 _BESIDE = f"{_PROJECT}/{_ID}"
 _SUBAGENT = f"{_BESIDE}/subagents/agent-a1.jsonl"
+# A file in the home a transcript can be linked to, outside every directory the selection copies, and one inside.
+_SAVED = "saved.jsonl"
+_LINKED_TO = f"{_BESIDE}/main.jsonl"
 _CODEX = f".codex/sessions/2026/01/02/rollout-2026-01-02T03-04-05-{_ID}.jsonl"
 _DATABASE = f".gemini/antigravity-cli/conversations/{_ID}.db"
 _WAL = f"{_DATABASE}-wal"
@@ -183,8 +186,12 @@ class SelectionTest(_MoveCase):
         self.assertEqual(selected.returncode, 0, selected.stderr)
         self.assertEqual(selected.stdout, f"{_CLAUDE}\n{_BESIDE}\n")
 
-    def test_lone_transcript_directory_is_unnamed(self) -> None:
-        self.conversation(_SUBAGENT)
+    def test_what_only_looks_like_one_is_unnamed(self) -> None:
+        for directory in (_SUBAGENT, f"{_CLAUDE}/stray", f"{_DATABASE}/stray"):
+            self.conversation(directory)
+        rollout = self.home / _CODEX
+        rollout.parent.mkdir(parents=True)
+        rollout.symlink_to("missing.jsonl")
         selected = self.select_first()
         self.assertNotEqual(selected.returncode, 0)
         self.assertEqual(selected.stdout, "", _NO_LIST)
@@ -285,15 +292,16 @@ class TransferTest(_MoveCase):
                 self.assert_unnamed(moved, _ID)
                 self.assertEqual(list(destination.iterdir()), [], _NOTHING_COPIED)
 
-    def test_linked_transcript_fails_the_comparison(self) -> None:
-        transcript = self.home / _CLAUDE
-        transcript.parent.mkdir(parents=True)
+    def test_link_out_of_the_copy_fails_comparison(self) -> None:
+        self.conversation(_LINKED_TO)
         self.conversation(_SAVED)
-        transcript.symlink_to(f"../../../{_SAVED}")
+        (self.home / _CLAUDE).symlink_to(_LINKED_TO.removeprefix(f"{_PROJECT}/"))
+        (self.home / _SUBAGENT).parent.mkdir(parents=True)
+        (self.home / _SUBAGENT).symlink_to(f"../../../../../{_SAVED}")
         compared = self.copying_in(_block(_COMPARE))
         self.assertNotEqual(compared.returncode, 0, "the copy carries the link alone, leading nowhere in the volume")
-        self.assertNotIn(_SAME, compared.stdout)
-        self.assertIn(f"sha256sum: {_CLAUDE}: No such file or directory", compared.stderr)
+        self.assertIn(_CLAUDE, compared.stdout, "a transcript linked to a file is selected")
+        self.assertIn(f"sha256sum: {_SUBAGENT}: No such file or directory", compared.stderr)
 
 
 class ConversationSetTest(_MoveCase):
