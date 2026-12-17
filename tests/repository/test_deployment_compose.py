@@ -96,6 +96,7 @@ _CONTAINED = (
     ("tmpfs", ["/tmp:size=2g,mode=1777,exec"]),
     ("networks", {"agent": None}),
 )
+_ANALYTICS = "ANALYTICS_LOG_PATH"
 # The service's whole environment from the deployment's settings, with
 # `{project}` and `{logs}` the deployment's: GITHUB_TOKEN renders without a
 # value, which the container gets from the shell that starts it, or not at all.
@@ -106,7 +107,7 @@ _DEFAULT_ENVIRONMENT = MappingProxyType({
     _REPOS: f"{support.REPOSITORY}|{{project}}/{support.CLONE}|main",
     _WORKTREES_DIR: f"{{project}}/{support.WORKTREES}",
     _LOG_DIR: "{logs}",
-    "ANALYTICS_LOG_PATH": "{logs}/analytics.jsonl",
+    _ANALYTICS: "{logs}/analytics.jsonl",
     "EVENT_LOG_PATH": "",
     "TRAJECTORY_LOG_PATH": "",
     _AUTHORS: "operator-login",
@@ -127,7 +128,7 @@ _PASSED_ON = (
     (_REPOS, _SWIFT_REPOS),
     (_WORKTREES_DIR, _SWIFT_WORKTREES),
     (_LOG_DIR, _SWIFT_LOGS),
-    ("ANALYTICS_LOG_PATH", "off"),
+    (_ANALYTICS, "off"),
     ("EVENT_LOG_PATH", "{root}/swift-logs/events.jsonl"),
     ("TRAJECTORY_LOG_PATH", "{root}/swift-logs/trajectories.jsonl"),
     (_AUTHORS, "swift-operator"),
@@ -186,12 +187,15 @@ _VOLUME_REPORTS = (
     ({"FAKE_VOLUME_DRIVER": "nfs"}, "deployment: the home volume {volume}, driver nfs, device none, is on storage"),
 )
 _STATE_DIR = "{home}/.local/state/chipping-orchestrator"
+# How the refusal of a path every polled repository needs ends.
+_NEEDED = f" Every repository polled here needs it: {support.REPOSITORY}."
+_NOT_MADE = f" is not an existing directory; Compose does not create it.{_NEEDED}"
 # Settings and daemon answers the check is given, with `{root}`, `{home}`,
 # `{project}`, and `{logs}` the deployment's, and what its refusal says.
 _REFUSALS = (
     ({_PROJECT_DIR: "projects"}, {}, ('PROJECT_DIR is "projects", not an absolute path.',)),
     ({_PROJECT_DIR: "{project}/"}, {}, ("not a normalized path",)),
-    ({_PROJECT_DIR: "{root}/missing"}, {}, ("{root}/missing is not an existing directory",)),
+    ({_PROJECT_DIR: "{root}/missing"}, {}, (f"{{root}}/missing{_NOT_MADE}",)),
     ({_LOG_DIR: "{project}/logs"}, {}, ("PROJECT_DIR {project} and LOG_DIR {project}/logs overlap.",)),
     ({_PROJECT_DIR: "{root}"}, {}, ("holds the host home, {home}.", "holds the settings file")),
     ({_LOG_DIR: "{home}/.config/chipping-orchestrator"}, {}, ("LOG_DIR {home}/.config/chipping-orchestrator holds",)),
@@ -217,12 +221,12 @@ _POLLING_REFUSALS = (
     ({_REPOS: _CLONE_AT.format(at="{root}/elsewhere")}, ("{root}/elsewhere is not below PROJECT_DIR {project}",)),
     ({_REPOS: _CLONE_AT.format(at="{project}/api/")}, ('acme/api in REPOS, is "{project}/api/", not',)),
     ({_WORKTREES_DIR: "{project}"}, ("WORKTREES_DIR {project} is not below PROJECT_DIR {project}",)),
-    ({_WORKTREES_DIR: "{project}/absent"}, ("WORKTREES_DIR {project}/absent is not an existing directory.",)),
+    ({_WORKTREES_DIR: "{project}/absent"}, (f"{{project}}/absent is not an existing directory.{_NEEDED}",)),
     ({_WORKTREES_DIR: "{project}/api/worktrees"}, ("{project}/api/worktrees overlaps the clone of acme/api",)),
     ({_WORKTREES_DIR: "{project}/outside"}, ("WORKTREES_DIR {project}/outside resolves to {root}/elsewhere, outside",)),
     ({"ANALYTICS_LOG_PATH": "analytics.jsonl"}, ('ANALYTICS_LOG_PATH is "analytics.jsonl", not an absolute',)),
     ({"EVENT_LOG_PATH": "{project}/events.jsonl"}, ("{project}/events.jsonl is not below LOG_DIR {logs}",)),
-    ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, ("{logs}/absent/t.jsonl is in a directory that does not",)),
+    ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, (f"t.jsonl is in a directory that does not exist.{_NEEDED}",)),
     ({"VERIFY_TIMEOUT": "0"}, ('VERIFY_TIMEOUT is "0", not a positive number of seconds.',)),
 )
 _ABSENT = "absent.env"
@@ -427,6 +431,12 @@ class DeploymentCheckTest(_ComposeCase):
                 self.assertEqual(checked.returncode, _REFUSED, checked.stdout)
                 unsaid = [phrase for phrase in map(self.fill, phrases) if phrase not in checked.stderr]
                 self.assertEqual(unsaid, [], checked.stderr)
+
+    def test_analytics_sink_defaults_only_when_unset(self) -> None:
+        for setting, expected in ((None, "{logs}/analytics.jsonl"), ("", "")):
+            with self.subTest(setting=setting):
+                rendered = self.render(**{_ANALYTICS: setting})
+                self.assertEqual(_at(rendered, _ENVIRONMENT)[_ANALYTICS], self.fill(expected))
 
     def test_unusable_invocations_are_refused(self) -> None:
         for arguments, settings, status, said in _INVOCATIONS:

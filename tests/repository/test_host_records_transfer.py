@@ -13,8 +13,11 @@ they are; both roots' records of it are copied to the backup directory first,
 and a transfer back restores the first root. It is refused, changing nothing,
 while a process holds either root's artifact lock, as every poller does for
 its whole run, when the old root holds none of the repository's records while
-the new one does, or holds older ones, and when an argument or a record is not
-what it should be.
+the new one does, or holds older ones, when either namespace cannot be listed
+and changed, and when an argument or a record is not what it should be. One
+interrupted while it removes the old root's records leaves its journal in the
+new root, and a retry is refused, changing nothing, while the journal is there,
+so no record it moved is taken for an older one.
 
 The script runs on the host with bash and util-linux's flock alone.
 """
@@ -56,6 +59,15 @@ _OTHER_TO = "repo-303-issue-4.lock"
 _MOVED = (_CLAIM, _RETIRED_CLAIM, _RETIREMENT)
 _FLOCK_SKIP = "util-linux's flock is required to transfer host records"
 _IRREGULAR = "repo-101-issue-5.lock"
+_UNLISTABLE = 0o300
+# An `rm` that, given more than one file, removes the first and fails.
+_FAILING_RM = """#!/bin/sh
+if [ "$#" -gt 3 ]; then
+    REAL -f -- "$3"
+    exit 1
+fi
+exec REAL "$@"
+"""
 _UNSETTLED = (
     "unsettled quota retirement(s) repo-101-issue-7.quota-retirement did not read {{}}: what each owed is in"
     " {backups}/{kept}/to."
@@ -112,11 +124,12 @@ class _TransferCase(unittest.TestCase):
             _record(self.source, name, _LATER)
         _record(self.target, _STALE, _EARLIER)
         _record(self.target, _OTHER_TO, _EARLIER)
+        self.search_path = os.environ["PATH"]
 
     def transfer(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         """Run the transfer with `arguments`, each a name under the root or a path with `{root}` in it."""
         given = [self.path_of(argument) for argument in arguments]
-        environment = {"PATH": os.environ["PATH"], "HOME": str(self.root)}
+        environment = {"PATH": self.search_path, "HOME": str(self.root)}
         return subprocess.run(
             (str(_SCRIPT), _TRANSFER, *given), capture_output=True, text=True, check=False,
             timeout=support.TIMEOUT, env=environment, stdin=subprocess.DEVNULL,
@@ -140,22 +153,27 @@ class _TransferCase(unittest.TestCase):
 
 
 class TransferTest(_TransferCase):
-    def test_new_root_holds_exactly_the_records(self) -> None:
+    def test_new_root_holds_the_records_backed_up(self) -> None:
         source = _listing(self.source)
         expected = {name: source[name] for name in _MOVED}
         expected[_OTHER_TO] = _listing(self.target)[_OTHER_TO]
         ran = self.transfer(*_FORWARD)
         self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assert_moved(expected, ran.stdout)
+        self.assert_backed_up()
+
+    def assert_moved(self, expected: dict[str, str], said: str) -> None:
+        """The new root holds `expected` alone, times kept, the old one only other repositories' records."""
         self.assertEqual(_listing(self.target), expected)
         self.assertEqual(sorted(_listing(self.source)), sorted(_OTHERS_FROM))
         namespace = self.target / _CLAIMS
         times = {(namespace / name).stat().st_mtime for name in _MOVED}
         self.assertEqual(times, {_LATER}, "each record keeps its time")
-        self.assertIn("moved 3 record(s) of repository 101, 1 quota retirement(s) among them", ran.stdout)
-        self.assertIn("removed 1 older record(s)", ran.stdout)
+        self.assertIn("moved 3 record(s) of repository 101, 1 quota retirement(s) among them", said)
+        self.assertIn("removed 1 older record(s)", said)
 
-    def test_both_roots_are_backed_up_first(self) -> None:
-        self.transfer(*_FORWARD)
+    def assert_backed_up(self) -> None:
+        """One backup holds both roots' records of the repository as they were, and the roots they were in."""
         backups = _names(self.backups)
         self.assertEqual(len(backups), 1)
         self.assertTrue(backups[0].startswith("host-records-repo-101-"), backups)
@@ -185,6 +203,19 @@ class TransferTest(_TransferCase):
         kept = _names(self.backups)[0]
         self.assertIn(_UNSETTLED.format(backups=self.backups, kept=kept), ran.stdout)
         self.assertNotIn("issue-8", ran.stdout)
+
+    def test_interrupted_transfer_is_refused_on_retry(self) -> None:
+        failing = Path(self.enterContext(TemporaryDirectory())) / "rm"
+        real = shutil.which("rm") or "/bin/rm"
+        failing.write_text(_FAILING_RM.replace("REAL", real), encoding=support.ENCODING)
+        failing.chmod(_PRIVATE)
+        self.search_path = f"{failing.parent}{os.pathsep}{self.search_path}"
+        self.assertEqual(self.transfer(*_FORWARD).returncode, _REFUSED, "the removal from the old root failed")
+        self.search_path = os.environ["PATH"]
+        before = self.snapshot()
+        said = f"repository 101 did not finish, and {self.target}/{_CLAIMS}/.transfer-repo-101 records it"
+        self.assert_refused(self.transfer(*_FORWARD), said, before)
+        self.assertLessEqual(set(_MOVED), set(_listing(self.target)), "every record it moved is kept")
 
     def test_unrecorded_repository_moves_nothing(self) -> None:
         ran = self.transfer(_FROM, _TO, "999", _BACKUP)
@@ -218,6 +249,17 @@ class RefusalTest(_TransferCase):
                 self.assert_refused(self.transfer(*arguments), said, self.snapshot())
         short = self.transfer(_FROM, _TO, _ID)
         self.assertEqual(short.returncode, _USAGE, short.stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, "root lists a directory whatever its mode")
+    def test_unlistable_namespace_is_refused(self) -> None:
+        for root in (self.source, self.target):
+            with self.subTest(root=root.name):
+                namespace = root / _CLAIMS
+                before = self.snapshot()
+                namespace.chmod(_UNLISTABLE)
+                ran = self.transfer(*_FORWARD)
+                namespace.chmod(_PRIVATE)
+                self.assert_refused(ran, f"{namespace} is not a directory", before)
 
     def test_unusual_namespaces_are_refused(self) -> None:
         irregular = self.source / _CLAIMS / _IRREGULAR

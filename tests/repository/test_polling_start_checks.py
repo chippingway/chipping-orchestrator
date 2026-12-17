@@ -11,10 +11,13 @@ only that repository; so does an `ORCHESTRATOR_TOKEN_FILE` in place of the
 files, and a `GITHUB_TOKEN` set empty. The analytics database's URL stops it
 unless it reads as off. A worktree root that is not set or does not exist, a
 missing log directory or sink directory, and a clone that is not there stop
-it, each named, the clone with its repository. A linked worktree moved away
-from where its clone registers it, or naming clone metadata that is not
-there, stops it naming the worktree and `git worktree repair`, every file
-kept; repaired, it starts. A refused start never starts the orchestrator.
+it, each named, the shared paths with every repository and the clone with its
+own. A linked worktree moved away from where its clone registers it, or naming
+clone metadata that is not there, stops it naming the worktree and `git
+worktree repair`, every file kept; repaired, it starts. So does one a clone
+registers that the container does not reach, a dirty one moved out of the
+worktree root, named with its repository until it is back. A refused start
+never starts the orchestrator.
 
 `test_agent_bootstrap.py` covers the sign-ins and billing settings, and
 `test_deployment_lifecycle.py` the same requirements in the image.
@@ -42,12 +45,27 @@ _TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
 # What a token file is made, and what the refusal then says of it.
 _BROKEN_TOKENS = (("", "is empty"), (None, "does not exist"))
 _REPAIR = "git worktree repair"
+_NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
+# Settings naming a missing directory, what the refusal says, and what the same line adds.
+_PathCase = tuple[dict[str, str | None], str, str]
 
 
 def _settings_text(settings: dict[str, str | None]) -> str:
     """`settings` as the lines of a `.env`, leaving out each one that is None or empty."""
     kept = filter(operator.itemgetter(1), settings.items())
     return "".join(f"{name}={setting}\n" for name, setting in kept)
+
+
+def _missing_paths(missing: Path) -> tuple[_PathCase, ...]:
+    """Settings naming the missing directory `missing`, what the refusal says, and what the same line adds."""
+    events = missing / "events.jsonl"
+    return (
+        ({"WORKTREES_DIR": None}, "WORKTREES_DIR is not set", _NEEDED),
+        ({"WORKTREES_DIR": str(missing)}, f"WORKTREES_DIR {missing} is not an existing directory", _NEEDED),
+        ({"LOG_DIR": str(missing)}, f"LOG_DIR {missing} is not an existing directory", _NEEDED),
+        ({"EVENT_LOG_PATH": str(events)}, f"the directory of EVENT_LOG_PATH {events}", _NEEDED),
+        ({"REPOS": f"{_SECOND}|{missing}|main"}, f"target {missing} for '{_SECOND}'", _SECOND),
+    )
 
 
 def _git(*arguments: str) -> None:
@@ -94,6 +112,12 @@ class _PollingCase(unittest.TestCase):
         self.assertEqual(unsaid, [], ran.stderr)
         self.assertEqual(self.session.calls(), before, "the orchestrator never started")
         return ran.stderr
+
+    def assert_refused_alongside(self, phrase: str, added: str) -> None:
+        """A run is refused saying `phrase`, with `added` on the same line."""
+        said = self.assert_refused(phrase)
+        named = [line for line in said.splitlines() if phrase in line]
+        self.assertIn(added, named[0])
 
     def assert_started(self, settings: dict[str, str] | None = None) -> None:
         """A run starts the orchestrator, once more than before."""
@@ -143,18 +167,10 @@ class CredentialStartTest(_PollingCase):
 class PathStartTest(_PollingCase):
     def test_missing_paths_are_named(self) -> None:
         missing = self.session.root / "missing"
-        events = missing / "events.jsonl"
-        cases = (
-            ({"WORKTREES_DIR": None}, "WORKTREES_DIR is not set"),
-            ({"WORKTREES_DIR": str(missing)}, f"WORKTREES_DIR {missing} is not an existing directory"),
-            ({"LOG_DIR": str(missing)}, f"LOG_DIR {missing} is not an existing directory"),
-            ({"EVENT_LOG_PATH": str(events)}, f"the directory of EVENT_LOG_PATH {events}"),
-            ({"REPOS": f"{_SECOND}|{missing}|main"}, f"target {missing} for '{_SECOND}'"),
-        )
-        for overrides, phrase in cases:
+        for overrides, phrase, needed in _missing_paths(missing):
             with self.subTest(settings=overrides):
                 self.write_settings(**overrides)
-                self.assert_refused(phrase)
+                self.assert_refused_alongside(phrase, needed)
         self.assertFalse(missing.exists(), "the start made none of them")
 
     def test_moved_worktree_is_named_until_repaired(self) -> None:
@@ -164,6 +180,18 @@ class PathStartTest(_PollingCase):
         self.assert_refused(f"{moved}: its clone registers it at {registered}", _REPAIR)
         self.assertTrue((moved / ".git").is_file(), "the moved worktree is kept")
         _git("-C", str(self.session.project), "worktree", "repair", str(moved))
+        self.assert_started()
+
+    def test_worktree_out_of_reach_is_named(self) -> None:
+        registered = self.linked_worktree()
+        (registered / "draft").write_text("unfinished", encoding=support.ENCODING)
+        saved = self.session.root / "saved"
+        registered.rename(saved)
+        clone = self.session.project
+        named = f"{support.REPOSITORY}: its clone {clone} registers a worktree at {registered}, which this container"
+        self.assert_refused(named, _REPAIR)
+        self.assertEqual((saved / "draft").read_text(encoding=support.ENCODING), "unfinished", "the work is kept")
+        saved.rename(registered)
         self.assert_started()
 
     def test_unreachable_clone_metadata_is_named(self) -> None:

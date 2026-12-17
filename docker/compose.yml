@@ -79,6 +79,8 @@ services:
     # repositories, worktree root, logs, and sinks are absolute paths the host
     # sees at the same place. GITHUB_TOKEN is passed by name: the value of the
     # shell that starts the service, absent unless that shell exports it.
+    # Compose would take one from the settings file too, which
+    # docker/deployment.sh check refuses, in any spelling.
     environment:
       TMPDIR: /tmp
       XDG_CACHE_HOME: ${CACHE_DIR:-/home/agent/.cache}
@@ -86,7 +88,7 @@ services:
       REPOS: ${REPOS:?set REPOS to the repositories this deployment polls, each clone under PROJECT_DIR}
       WORKTREES_DIR: ${WORKTREES_DIR:?set WORKTREES_DIR to the absolute worktree root under PROJECT_DIR}
       LOG_DIR: ${LOG_DIR:?set LOG_DIR to the absolute external logs directory}
-      ANALYTICS_LOG_PATH: ${ANALYTICS_LOG_PATH:-${LOG_DIR:?set LOG_DIR}/analytics.jsonl}
+      ANALYTICS_LOG_PATH: ${ANALYTICS_LOG_PATH-${LOG_DIR:?set LOG_DIR}/analytics.jsonl}
       EVENT_LOG_PATH: ${EVENT_LOG_PATH:-}
       TRAJECTORY_LOG_PATH: ${TRAJECTORY_LOG_PATH:-}
       ALLOWED_ISSUE_AUTHORS: ${ALLOWED_ISSUE_AUTHORS:?set ALLOWED_ISSUE_AUTHORS to the logins whose issues it acts on}

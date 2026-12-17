@@ -631,7 +631,8 @@ can. The [agent service](configuration/operations.md#running-the-agent-container
 environment to a container. This section says what that container holds back and what it does not.
 
 **What the files set.** [`../docker/compose.yml`](../docker/compose.yml) mounts the agent home volume, one project
-directory, and the external logs leaf, and no other host path, device, Docker socket, or SSH agent. It runs the
+directory, and the external logs leaf, and no other host path, device, Docker socket, or SSH agent; in token-file
+mode, `deployment.sh up` adds a bind of each listed token file alone, read-only. It runs the
 image's non-root account on a read-only root with no capability, `no-new-privileges`, Docker's default seccomp profile,
 and private IPC and cgroup namespaces; bounds CPU, memory without swap, processes, `/tmp`, and Docker's log of the
 container; and joins a bridge of the deployment's own that carries no traffic between its containers.
@@ -644,16 +645,30 @@ to keep sensitive storage out of.
 [`../tests/repository/test_deployment_containment.py`](../tests/repository/test_deployment_containment.py) checks
 the container Docker creates from them and what it reaches from inside.
 
-**What the container is given.** Only the settings the start and the polling need, each named in the file: the
-repositories, the worktree root, the log directory and sinks, the issue authors, and the verification commands. A
-GitHub token reaches it one of two ways, never through a settings or `.env` file: each repository's token file bound
-alone and read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the shell starting the service
-exports, passed by name. `deployment.sh check` refuses a repository left without one, a token given both ways or
-written in the settings file, and a token file inside a directory the container mounts; the image's start checks
-refuse a repository without a token, by name, and an `ANALYTICS_DB_URL`, before anything polls.
+**What the container is given.** The service passes only the settings the start and the polling need, each named
+in the file: the repositories, the worktree root, the log directory and sinks, the issue authors, and the
+verification commands. The orchestrator inside still reads the `.env` in the home volume for every other setting, as
+on a host, with the service's environment winning for those it passes and any GitHub token there ignored. A GitHub
+token reaches the container one of two ways, never through a settings or `.env` file: each repository's token file
+bound alone and read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the shell starting the
+service exports, passed by name. On the host, `deployment.sh check`, which `up` runs first, refuses a repository left
+without one, a token given both ways or by the settings file, and a token file that does not exist or lies inside a
+directory the container mounts; `render` checks only that each listed token file can be bound. Whether a token file
+is readable and holds a token is for the image's start checks, which refuse, before anything polls, a repository
+without a token, by name, an `ORCHESTRATOR_TOKEN_FILE` in place of the files, and an `ANALYTICS_DB_URL`.
 [`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and
 [`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both
 modes.
+
+**Recreation, rollback, and host polling.** Nothing a deployment keeps lives in its container, so the operator
+recreates it with `deployment.sh up`, which stops the old container with `SIGTERM` first, ending each agent's process
+group, and rolls back by setting `AGENT_IMAGE` to the previous tag kept on the host and running `up` again, as
+[start, recreate, and roll back the service](configuration/operations.md#start-recreate-and-roll-back-the-service)
+describes; a rollback returns the code alone, and an older build reads only the formats it knows. Host polling with
+the systemd user service or [`run.sh`](development.md#development-restart-wrapper) stays supported for repositories no
+deployment polls: each repository has exactly one poller, and moving one between a host poller and a deployment, in
+either direction, stops every poller over either worktree root first and moves its host records, worktrees, and
+conversations as [cutting a repository over](configuration/operations.md#cutting-a-repository-over) orders.
 
 **What stays the operator's.**
 

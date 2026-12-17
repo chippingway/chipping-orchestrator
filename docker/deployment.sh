@@ -24,15 +24,19 @@
 #                sink outside LOG_DIR or without its directory, and a
 #                VERIFY_TIMEOUT that is not a positive number of seconds;
 #                GitHub credentials missing for a repository, which is named,
-#                or given both ways, a GITHUB_TOKEN written in the settings
-#                file, and a token file that is not an existing file outside
-#                every directory the container mounts; and an AGENT_IMAGE this
-#                host does not have. Report the space on each directory, and on
-#                the home volume's storage, which bounds what the container can
-#                write there, and the image's ID and source revision
+#                or given both ways, a GITHUB_TOKEN the settings file gives,
+#                and a token file that is not an existing file outside every
+#                directory the container mounts; and an AGENT_IMAGE this host
+#                does not have. A missing directory every repository needs
+#                names the repositories polled. Report the space on each
+#                directory, and on the home volume's storage, which bounds
+#                what the container can write there, and the image's ID and
+#                source revision. Whether a token file is readable and holds a
+#                token is left to the container's start checks
 #   render [OPTION ...]
 #                print the service as `up` creates it, token-file binds
-#                included: `docker compose config OPTION ...`
+#                included: `docker compose config OPTION ...`, refusing only
+#                token-file entries it cannot bind; nothing else is checked
 #   up [OPTION ...]
 #                check; in token-file mode, make the directory each token file
 #                is bound in, in the home volume, as the image's account, since
@@ -49,9 +53,13 @@
 #                included, from the worktree root FROM it last ran under to
 #                the root TO, so that TO holds exactly those and FROM none.
 #                Refused while any process holds either root's artifact lock,
-#                as every poller does while it runs, and when FROM holds none
-#                or older ones than TO. Both roots' records are copied under
-#                the directory BACKUP first
+#                as every poller does while it runs; when FROM holds none or
+#                older ones than TO; when either namespace is not a directory
+#                this account can list and change; and while either holds the
+#                journal of a transfer of the repository that did not finish.
+#                Both roots' records are copied under the directory BACKUP
+#                first, and the journal, naming that copy, stays in TO's
+#                namespace until both roots hold what the transfer moved
 #
 # Settings come from the environment:
 #
@@ -88,6 +96,9 @@ readonly SINK_OFF='^(off|disabled|none)$'
 # holds shared, and a maintenance pass exclusive, while it runs over the root.
 readonly CLAIMS=.issue-writer-claims
 readonly ARTIFACT_LOCK=.artifact-maintenance.lock
+# The file a transfer leaves in the destination's namespace, beside the
+# records, until both roots hold what it moved; named with the repository id.
+readonly JOURNAL=.transfer-repo-
 # Run as the image's account over the home volume: make each directory a
 # token file is bound in, the account's own and owner-only.
 # shellcheck disable=SC2016
@@ -155,14 +166,26 @@ check_settings_file() {
     fi
 }
 
+# Compose prints a setting as NAME=value and each further line of a value
+# that spans lines, such as a REPOS with an entry a line, as it is.
 read_settings() {
-    local environment line
+    local environment line name=''
     environment=$(compose config --environment) || die "Compose cannot read the settings in $SETTINGS."
     while IFS= read -r line; do
-        case "${line%%=*}" in
+        if [[ ! "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+            if [[ -n "$name" ]]; then
+                settings[$name]+=$'\n'$line
+            fi
+            continue
+        fi
+        name=${line%%=*}
+        case "$name" in
             PROJECT_DIR | LOG_DIR | AGENT_HOME_VOLUME | AGENT_IMAGE | REPOS | WORKTREES_DIR | ANALYTICS_LOG_PATH \
                 | EVENT_LOG_PATH | TRAJECTORY_LOG_PATH | VERIFY_TIMEOUT | GITHUB_TOKEN_FILES)
-                settings[${line%%=*}]=${line#*=}
+                settings[$name]=${line#*=}
+                ;;
+            *)
+                name=''
                 ;;
         esac
     done <<< "$environment"
@@ -185,6 +208,13 @@ normalized() {
     [[ "$1" == /* && "$(realpath -m -s -- "$1")" == "$1" ]]
 }
 
+# The note a refusal of a path every polled repository needs ends with.
+needed_by() {
+    if ((${#repositories[@]})); then
+        printf ' Every repository polled here needs it: %s.' "${repositories[*]}"
+    fi
+}
+
 # Refuses the directory $1 names, $2, unless it is an absolute, normalized,
 # existing directory apart from the container's home, the host's home, the
 # state directory outside its logs leaf, and the settings file; records where
@@ -200,7 +230,7 @@ check_directory() {
         return
     fi
     if [[ ! -d "$value" ]]; then
-        problems+=("$name $value is not an existing directory; Compose does not create it.")
+        problems+=("$name $value is not an existing directory; Compose does not create it.$(needed_by)")
         return
     fi
     path=$(realpath -e -- "$value")
@@ -291,15 +321,16 @@ read_token_files() {
 
 # Refuses the directory $2, which $1 names, unless it is an existing directory
 # below PROJECT_DIR, at that path and through no link out of it, so that the
-# container reaches it at the same path as the host.
+# container reaches it at the same path as the host; a missing one's refusal
+# ends with $3.
 check_below_project() {
-    local name=$1 value=$2 project=${settings[PROJECT_DIR]}
+    local name=$1 value=$2 note=${3-} project=${settings[PROJECT_DIR]}
     if ! normalized "$value"; then
         problems+=("$name is \"$value\", not an absolute, normalized path.")
     elif [[ "$value" == "$project" ]] || ! inside "$value" "$project"; then
         problems+=("$name $value is not below PROJECT_DIR $project, so the container does not reach it there.")
     elif [[ ! -d "$value" ]]; then
-        problems+=("$name $value is not an existing directory.")
+        problems+=("$name $value is not an existing directory.$note")
     elif ! inside "$(realpath -e -- "$value")" "${resolved[PROJECT_DIR]}"; then
         problems+=("$name $value resolves to $(realpath -e -- "$value"), outside PROJECT_DIR $project.")
     else
@@ -321,7 +352,7 @@ check_sink() {
     elif [[ "$value" == "$logs" ]] || ! inside "$value" "$logs"; then
         problems+=("$name $value is not below LOG_DIR $logs, the one log directory the container mounts.")
     elif [[ ! -d "$(dirname -- "$value")" ]]; then
-        problems+=("$name $value is in a directory that does not exist.")
+        problems+=("$name $value is in a directory that does not exist.$(needed_by)")
     fi
 }
 
@@ -334,7 +365,7 @@ check_polling() {
         for slug in "${repositories[@]}"; do
             check_below_project "the clone of $slug in REPOS," "${clones[$slug]}" || true
         done
-        if check_below_project WORKTREES_DIR "$root"; then
+        if check_below_project WORKTREES_DIR "$root" "$(needed_by)"; then
             for slug in "${repositories[@]}"; do
                 clone=${clones[$slug]}
                 if inside "$root" "$clone" || inside "$clone" "$root"; then
@@ -344,7 +375,7 @@ check_polling() {
         fi
     fi
     if [[ -n "${resolved[LOG_DIR]:-}" ]]; then
-        check_sink ANALYTICS_LOG_PATH "${settings[ANALYTICS_LOG_PATH]:-${settings[LOG_DIR]}/analytics.jsonl}"
+        check_sink ANALYTICS_LOG_PATH "${settings[ANALYTICS_LOG_PATH]-${settings[LOG_DIR]}/analytics.jsonl}"
         check_sink EVENT_LOG_PATH "${settings[EVENT_LOG_PATH]:-}"
         check_sink TRAJECTORY_LOG_PATH "${settings[TRAJECTORY_LOG_PATH]:-}"
     fi
@@ -372,12 +403,23 @@ check_token_file() {
     done
 }
 
-# Refuses a GitHub token written in the settings file, and repositories left
+# Whether Compose reads a GITHUB_TOKEN from the settings file, in any spelling
+# its parser takes, asked with none exported to stand in front of it.
+settings_token() {
+    local environment
+    environment=$(
+        unset GITHUB_TOKEN
+        compose config --environment
+    ) || die "Compose cannot read the settings in $SETTINGS."
+    [[ $'\n'"$environment" == *$'\n'GITHUB_TOKEN=* ]]
+}
+
+# Refuses a GitHub token the settings file gives, and repositories left
 # without credentials or given them both ways: the token files the settings
 # list, one per repository, or a GITHUB_TOKEN this shell exports for all.
 check_credentials() {
     local slug unset='GITHUB_TOKEN_FILES lists no token file, and this shell exports no GITHUB_TOKEN.'
-    if grep -Eq '^[[:space:]]*(export[[:space:]]+)?GITHUB_TOKEN[[:space:]]*=' -- "$SETTINGS"; then
+    if settings_token; then
         problems+=("$SETTINGS assigns GITHUB_TOKEN; export it in the shell that runs up instead, or list token files.")
     fi
     read_token_files
@@ -419,6 +461,7 @@ check() {
     compose config --quiet || die "Compose cannot render the service from $SETTINGS."
     read_settings
     local root volume mountpoint='' device='' driver='' name path storage='' image_report=''
+    read_repositories
     check_directory PROJECT_DIR "${settings[PROJECT_DIR]:-}"
     check_directory LOG_DIR "${settings[LOG_DIR]:-}"
     if [[ -n "${resolved[PROJECT_DIR]:-}" && -n "${resolved[LOG_DIR]:-}" ]] \
@@ -462,7 +505,6 @@ check() {
             problems+=("the home volume's storage $device holds $name ${settings[$name]}.")
         fi
     done
-    read_repositories
     check_polling
     check_credentials
     check_image
@@ -554,13 +596,28 @@ refuse_irregular() {
     done
 }
 
+# Refuses a transfer of the repository $1 between the roots $2 and $3 while
+# either holds the journal of one that did not finish.
+refuse_unfinished() {
+    local id=$1 name journal lines=()
+    for name in "$2" "$3"; do
+        journal=$name/$CLAIMS/$JOURNAL$id
+        if [[ -e "$journal" || -L "$journal" ]]; then
+            mapfile -t lines < "$journal" || true
+            die "a transfer of repository $id did not finish, and $journal records it:" "${lines[@]}" \
+                "Restore both roots' records of the repository from the copies under backup, or finish the move" \
+                "by hand, then remove $journal and run the transfer again."
+        fi
+    done
+}
+
 # The latest modification time among the records given, in seconds.
 newest() {
     stat -c %Y -- "$@" | sort -n | tail -n 1
 }
 
 transfer_records() {
-    local from=$1 to=$2 id=$3 backup=$4 record name kept stamp retirements=0 removed=0 unsettled=()
+    local from=$1 to=$2 id=$3 backup=$4 record name kept stamp journal retirements=0 removed=0 unsettled=()
     local -A moved=()
     [[ "$id" =~ $POSITIVE ]] || die "REPOSITORY_ID \"$id\" is not a numeric GitHub repository id."
     existing_directory FROM "$from"
@@ -577,10 +634,15 @@ transfer_records() {
         if [[ -L "$name/$CLAIMS" ]]; then
             die "$name/$CLAIMS is a link; give the worktree root its own namespace by hand first."
         fi
+        if [[ -e "$name/$CLAIMS" ]] && [[ ! -d "$name/$CLAIMS" || ! -r "$name/$CLAIMS" || ! -w "$name/$CLAIMS" \
+            || ! -x "$name/$CLAIMS" ]]; then
+            die "$name/$CLAIMS is not a directory $(id -un) can list and change; nothing moved."
+        fi
     done
     command -v flock > /dev/null || die "flock, from util-linux, is not on PATH."
     lock_root "$from"
     lock_root "$to"
+    refuse_unfinished "$id" "$from" "$to"
     shopt -s nullglob
     local source=("$from/$CLAIMS/repo-$id-"*) target=("$to/$CLAIMS/repo-$id-"*)
     shopt -u nullglob
@@ -608,6 +670,9 @@ transfer_records() {
     if [[ ! -d "$to/$CLAIMS" ]]; then
         mkdir -m 0700 -- "$to/$CLAIMS"
     fi
+    journal=$to/$CLAIMS/$JOURNAL$id
+    printf 'from=%s\nto=%s\nbackup=%s\n' "$from" "$to" "$kept" > "$journal"
+    sync -- "$journal" "$to/$CLAIMS"
     for record in "${source[@]}"; do
         name=${record##*/}
         cp -p -- "$record" "$to/$CLAIMS/.$name.transfer"
@@ -630,6 +695,8 @@ transfer_records() {
     sync -- "$to/$CLAIMS"
     rm -f -- "${source[@]}"
     sync -- "$from/$CLAIMS"
+    rm -f -- "$journal"
+    sync -- "$to/$CLAIMS"
     printf 'deployment: moved %d record(s) of repository %s, %d quota retirement(s) among them, from %s to %s.\n' \
         "${#source[@]}" "$id" "$retirements" "$from" "$to"
     printf 'deployment: removed %d older record(s) of it from %s; copies of what both roots held are in %s.\n' \

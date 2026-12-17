@@ -9,8 +9,10 @@ reads that repository's token from, with no GITHUB_TOKEN in its environment.
 In launch-environment mode the settings list none, and the service takes the
 GITHUB_TOKEN the shell that starts it exports, by name, never from the
 settings file. The check refuses, naming the repository, one left without a
-token, and refuses a token given both ways, written in the settings file, or
-kept in a directory the container mounts. Before starting in token-file mode,
+token, and refuses a token given both ways, given by the settings file in any
+spelling Compose reads, or kept in a directory the container mounts. It reads
+REPOS whole, an entry a line as well as `;`-separated, and a missing path
+every repository needs names them all. Before starting in token-file mode,
 `up` makes each bound file's directory in the home volume as the image's
 account, then layers the binds over the service. Two deployments on one host
 keep their own repositories and verification commands.
@@ -36,6 +38,8 @@ _FILES = "GITHUB_TOKEN_FILES"
 _GITHUB_TOKEN = "GITHUB_TOKEN"
 _LAUNCH_TOKEN = "synthetic-launch-token"
 _REFUSED = 1
+_CHECK = "check"
+_UP = "up"
 _ENVIRONMENT = "environment"
 _SERVICE = ("services", support.SERVICE)
 _FIRST_FILE = f"{support.REPOSITORY}={{home}}/{support.TOKEN_FILE}"
@@ -44,6 +48,15 @@ _NO_FILE = "has no GitHub token: GITHUB_TOKEN_FILES lists no token file, and thi
 _FIRST_UNSET = f"{support.REPOSITORY} {_NO_FILE}"
 _SECOND_UNSET = f"{_SECOND} {_NO_FILE}"
 _DOUBLED = "this shell exports GITHUB_TOKEN and GITHUB_TOKEN_FILES lists token files"
+_ASSIGNS = "assigns GITHUB_TOKEN; export it in the shell that runs up instead"
+_GLOBAL = "synthetic-global"
+# A GITHUB_TOKEN line the settings file ends with, the settings it is written
+# over, and what the shell exports.
+_SETTINGS_TOKENS = (
+    (f"GITHUB_TOKEN: {_GLOBAL}", {}, {}),
+    (f"export GITHUB_TOKEN={_GLOBAL}", {}, {}),
+    (f"GITHUB_TOKEN: {_GLOBAL}", {_FILES: None}, {_GITHUB_TOKEN: _LAUNCH_TOKEN}),
+)
 # Credential settings, what the shell exports, and what the refusal says,
 # with `{home}`, `{project}`, and `{logs}` the deployment's.
 _REFUSALS = (
@@ -52,7 +65,7 @@ _REFUSALS = (
     ({_FILES: _FIRST_FILE}, {}, ("other/app has no GitHub token: GITHUB_TOKEN_FILES lists no token file for it.",)),
     ({}, {_GITHUB_TOKEN: _LAUNCH_TOKEN}, (_DOUBLED,)),
     ({}, {_GITHUB_TOKEN: ""}, (_DOUBLED,)),
-    ({_GITHUB_TOKEN: _LAUNCH_TOKEN}, {}, ("assigns GITHUB_TOKEN; export it in the shell that runs up instead",)),
+    ({_GITHUB_TOKEN: _LAUNCH_TOKEN}, {}, (_ASSIGNS,)),
     ({_FILES: f"{_FIRST_FILE} other/app={{home}}/absent"}, {}, ("other/app's token file {home}/absent is not an",)),
     ({_FILES: f"{_FIRST_FILE} other/app={{project}}/token"}, {}, ("{project}/token is in PROJECT_DIR {project}",)),
     ({_FILES: f"{_FIRST_FILE} other/app={{logs}}/token"}, {}, ("{logs}/token is in LOG_DIR {logs}",)),
@@ -62,6 +75,11 @@ _REFUSALS = (
     ({_FILES: "acme/api=token"}, {}, ('acme/api\'s token file "token" is not an absolute, normalized path',)),
 )
 _SWIFT_VERIFY = "swift build;swift test"
+# A REPOS entry whose clone is relative, and how a missing worktree root's refusal names both repositories.
+_RELATIVE = f"{_SECOND}|{_SECOND_CLONE}|main"
+_NEEDED_BY_BOTH = (
+    f"missing is not an existing directory. Every repository polled here needs it: {support.REPOSITORY} {_SECOND}."
+)
 # What `up` asks Docker for in token-file mode, in order: a one-off container
 # of the image, as its account, over the home volume, making the directories
 # the files are bound in, with `{volume}` and `{image}` the deployment's; then
@@ -163,7 +181,7 @@ class CredentialModeTest(_CredentialCase):
             expected[f"{support.HOME_TARGET}/{token}"] = (source, True)
         self.assertEqual(_token_binds(rendered), expected)
         self.assertIsNone(_service(rendered)[_ENVIRONMENT][_GITHUB_TOKEN])
-        checked = self.run_script("check")
+        checked = self.run_script(_CHECK)
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_launch_token_reaches_the_service_by_name(self) -> None:
@@ -172,7 +190,7 @@ class CredentialModeTest(_CredentialCase):
         self.assertEqual(_token_binds(rendered), {})
         self.assertEqual(_service(rendered)[_ENVIRONMENT][_GITHUB_TOKEN], _LAUNCH_TOKEN)
         self.assertNotIn(_LAUNCH_TOKEN, self.deployment.settings_file.read_text(encoding=support.ENCODING))
-        checked = self.run_script("check", GITHUB_TOKEN=_LAUNCH_TOKEN)
+        checked = self.run_script(_CHECK, GITHUB_TOKEN=_LAUNCH_TOKEN)
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_missing_or_doubled_tokens_are_refused(self) -> None:
@@ -181,38 +199,37 @@ class CredentialModeTest(_CredentialCase):
         for settings, exported, phrases in _REFUSALS:
             with self.subTest(settings=settings, exported=exported):
                 self.write_filled(settings)
-                self.assert_refused(self.run_script("check", **exported), phrases)
+                self.assert_refused(self.run_script(_CHECK, **exported), phrases)
+
+    def test_settings_file_token_is_refused(self) -> None:
+        for line, settings, exported in _SETTINGS_TOKENS:
+            with self.subTest(line=line, exported=exported):
+                self.deployment.write(**settings)
+                with self.deployment.settings_file.open("a", encoding=support.ENCODING) as written:
+                    written.write(f"{line}\n")
+                self.assert_refused(self.run_script(_CHECK, **exported), (_ASSIGNS,))
 
     def test_render_refuses_unbindable_token_files(self) -> None:
         self.deployment.write(GITHUB_TOKEN_FILES="acme/api=relative/token")
         self.assert_refused(self.run_script("render"), ("lists token files the service cannot bind",))
 
 
-class StartTest(_CredentialCase):
-    def test_up_makes_token_directories_then_binds(self) -> None:
-        started = self.run_script("up", "--force-recreate")
-        self.assertEqual(started.returncode, 0, started.stderr)
-        recorded = self.recorded()
-        self.assertTrue(recorded.startswith(self.fill(_MAKE_DIRECTORIES)), recorded)
-        self.assertIn(_THEN_START, recorded)
-        for target in (support.TOKEN_FILE, _SECOND_TOKEN):
-            self.assertIn(f"target: {support.HOME_TARGET}/{target}\n        read_only: true\n", recorded)
+class SettingsTest(_CredentialCase):
+    def test_repositories_are_read_whole(self) -> None:
+        listed = self.deployment.defaults["REPOS"].replace(";", "\n")
+        self.deployment.write(REPOS=f"'{listed}'")
+        checked = self.run_script(_CHECK)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        first = listed.splitlines()[0]
+        self.deployment.write(REPOS=f"'{first}\n{_RELATIVE}'", GITHUB_TOKEN_FILES=None)
+        refused = self.run_script(_CHECK, GITHUB_TOKEN=_LAUNCH_TOKEN)
+        self.assert_refused(refused, (f'the clone of {_SECOND} in REPOS, is "{_SECOND_CLONE}", not an absolute',))
 
-    def test_up_with_a_launch_token_binds_no_file(self) -> None:
-        self.deployment.write(GITHUB_TOKEN_FILES=None)
-        started = self.run_script("up", GITHUB_TOKEN=_LAUNCH_TOKEN)
-        self.assertEqual(started.returncode, 0, started.stderr)
-        self.assertTrue(self.recorded().startswith("compose --env-file"), self.recorded())
-        self.assertNotIn(" -f - ", self.recorded())
-        self.assertNotIn(_LAUNCH_TOKEN, self.recorded())
-
-    def test_refused_check_starts_nothing(self) -> None:
-        self.deployment.write(GITHUB_TOKEN_FILES=self.fill(_FIRST_FILE))
-        self.assert_refused(self.run_script("up"), ("other/app has no GitHub token",))
+    def test_missing_shared_path_names_all(self) -> None:
+        self.deployment.write(WORKTREES_DIR=str(self.deployment.project / "missing"))
+        self.assert_refused(self.run_script(_UP), (_NEEDED_BY_BOTH,))
         self.assertEqual(self.recorded(), "")
 
-
-class SeparateDeploymentsTest(_CredentialCase):
     def test_deployments_keep_their_own_verification(self) -> None:
         swift = support.Deployment.create(self)
         swift.defaults.update(VERIFY_COMMANDS=_SWIFT_VERIFY, VERIFY_TIMEOUT="1800")
@@ -223,6 +240,30 @@ class SeparateDeploymentsTest(_CredentialCase):
         for name in ("REPOS", "WORKTREES_DIR", "LOG_DIR"):
             with self.subTest(setting=name):
                 self.assertNotEqual(environments[0][name], environments[1][name])
+
+
+class StartTest(_CredentialCase):
+    def test_up_makes_token_directories_then_binds(self) -> None:
+        started = self.run_script(_UP, "--force-recreate")
+        self.assertEqual(started.returncode, 0, started.stderr)
+        recorded = self.recorded()
+        self.assertTrue(recorded.startswith(self.fill(_MAKE_DIRECTORIES)), recorded)
+        self.assertIn(_THEN_START, recorded)
+        for target in (support.TOKEN_FILE, _SECOND_TOKEN):
+            self.assertIn(f"target: {support.HOME_TARGET}/{target}\n        read_only: true\n", recorded)
+
+    def test_up_with_a_launch_token_binds_no_file(self) -> None:
+        self.deployment.write(GITHUB_TOKEN_FILES=None)
+        started = self.run_script(_UP, GITHUB_TOKEN=_LAUNCH_TOKEN)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.assertTrue(self.recorded().startswith("compose --env-file"), self.recorded())
+        self.assertNotIn(" -f - ", self.recorded())
+        self.assertNotIn(_LAUNCH_TOKEN, self.recorded())
+
+    def test_refused_check_starts_nothing(self) -> None:
+        self.deployment.write(GITHUB_TOKEN_FILES=self.fill(_FIRST_FILE))
+        self.assert_refused(self.run_script(_UP), ("other/app has no GitHub token",))
+        self.assertEqual(self.recorded(), "")
 
 
 if __name__ == "__main__":

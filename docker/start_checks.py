@@ -19,10 +19,12 @@ analytics database's `ANALYTICS_DB_URL`, which polling never reads and the
 agents would receive, is refused. `WORKTREES_DIR` has to be set and, like
 `LOG_DIR` and the directory of each enabled sink, an existing directory the
 account writes, so a mistyped root is never started on empty, without the
-worktrees and host records kept in the real one. And every checkout two levels
-below it that is a linked worktree has to reach the clone metadata its `.git`
-names, registered back at its own path: one moved without `git worktree
-repair` is named, and nothing is changed.
+worktrees and host records kept in the real one; a refusal of one names every
+repository polled, since each needs it. Every checkout two levels below it
+that is a linked worktree has to reach the clone metadata its `.git` names,
+registered back at its own path, and every worktree a configured clone
+registers has to be there, wherever the clone registers it: one moved without
+`git worktree repair` is named, with its repository, and nothing is changed.
 
 Each CLI the other arguments name is then asked, as the executable the
 orchestrator is configured to launch and in the environment its agents get,
@@ -200,15 +202,15 @@ def _credential_problems(config: ModuleType) -> list[str]:
     if _GITHUB_TOKEN in os.environ:
         if os.environ[_GITHUB_TOKEN].strip():
             return []
-        return [
+        return [(
             f"{_GITHUB_TOKEN} is set in the container's environment but empty; export the token in the shell "
-            "that starts the deployment, or unset it there to read each repository's token file",
-        ]
+            "that starts the deployment, or unset it there to read each repository's token file"
+        )]
     if _TOKEN_FILE in os.environ:
-        return [
+        return [(
             f"{_TOKEN_FILE} names one token file for every repository in place of each one's own; "
-            f"remove it from the container's environment and from {paths.settings_file()}",
-        ]
+            f"remove it from the container's environment and from {paths.settings_file()}"
+        )]
     found = [_token_file_problem(config, spec.slug) for spec in config.default_repo_specs()]
     return [problem for problem in found if problem]
 
@@ -219,10 +221,10 @@ def _database_problems() -> list[str]:
 
     if os.environ.get(_DATABASE_URL, "").strip().lower() in _OFF:
         return []
-    return [
+    return [(
         f"{_DATABASE_URL} is set: polling never reads it, and every agent would receive the database's address "
-        f"and password; remove it from the container's environment and from {paths.settings_file()}",
-    ]
+        f"and password; remove it from the container's environment and from {paths.settings_file()}"
+    )]
 
 
 def _directory_problem(name: str, directory: Path) -> str:
@@ -250,7 +252,10 @@ def _root_problem(config: ModuleType) -> str:
 
 
 def _path_problems(config: ModuleType) -> list[str]:
-    """The worktree root, the log directory, and each enabled sink's directory the daemon could not write."""
+    """The worktree root, the log directory, and each enabled sink's directory the daemon could not write.
+
+    Each is shared, so each refusal names every repository polled.
+    """
     from orchestrator.observability.analytics import settings
 
     found = [_root_problem(config), _directory_problem("LOG_DIR", config.LOG_DIR)]
@@ -262,16 +267,21 @@ def _path_problems(config: ModuleType) -> list[str]:
     for name, sink in sinks:
         if sink is not None:
             found.append(_directory_problem(f"the directory of {name} {sink},", sink.parent))
-    return [problem for problem in found if problem]
+    polled = ", ".join(spec.slug for spec in config.default_repo_specs())
+    return [f"{problem}; every repository polled here needs it: {polled}" for problem in found if problem]
+
+
+def _repair(checkout: Path | str) -> str:
+    return (
+        "keep the clone and its worktrees at the paths git recorded, or after a deliberate move run "
+        f"`git worktree repair {checkout}` from the clone; nothing was changed"
+    )
 
 
 def _link_problem(marker: Path) -> str:
     """Why the linked worktree whose `.git` file is `marker` does not reach its clone here, if it does not."""
     checkout = marker.parent
-    repair = (
-        "keep the clone and its worktrees at the paths git recorded, or after a deliberate move run "
-        f"`git worktree repair {checkout}` from the clone; nothing was changed"
-    )
+    repair = _repair(checkout)
     try:
         named = marker.read_text(encoding="utf-8", errors="replace").strip()
     except OSError as error:
@@ -298,6 +308,40 @@ def _worktree_problems(config: ModuleType) -> list[str]:
     return [problem for problem in found if problem]
 
 
+def _registration_problems(slug: str, clone: Path) -> list[str]:
+    """Each worktree the clone of `slug` at `clone` registers where this container has no checkout."""
+    registrations = clone / ".git" / "worktrees"
+    try:
+        entries = sorted(registrations.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as error:
+        return [f"{slug}: its clone's worktree registrations {registrations} cannot be read ({error})"]
+    found = []
+    for entry in entries:
+        try:
+            recorded = (entry / "gitdir").read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        # The path is relative to the registration where git wrote it so.
+        marker = entry / recorded
+        if not marker.is_file():
+            checkout = marker.parent
+            found.append(
+                f"{slug}: its clone {clone} registers a worktree at {checkout}, which this container does not "
+                f"reach; {_repair('NEW_PATH')}",
+            )
+    return found
+
+
+def _registered_problems(config: ModuleType) -> list[str]:
+    """Each worktree a configured clone registers that this container does not reach, named with its repository."""
+    found = []
+    for spec in config.default_repo_specs():
+        found.extend(_registration_problems(spec.slug, Path(spec.target_root)))
+    return found
+
+
 def _polling_problems(config: ModuleType) -> list[str]:
     """Everything that keeps the daemon from polling its repositories as configured, a line each."""
     return [
@@ -305,6 +349,7 @@ def _polling_problems(config: ModuleType) -> list[str]:
         *_database_problems(),
         *_path_problems(config),
         *_worktree_problems(config),
+        *_registered_problems(config),
     ]
 
 

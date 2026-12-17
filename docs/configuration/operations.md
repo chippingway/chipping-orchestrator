@@ -988,20 +988,29 @@ on every later start, in any container given the same home. The volume is theref
 whoever can read the volume can read every sign-in in it, which is no more than Docker access already grants.
 
 To check the sign-ins and settings the way the daemon's start will, without polling, run the daemon's mode on
-`--help`, with the project directory mounted at its own path as the working directory, since the settings load only
-where the checkouts they name are there:
+`--help` with what the [start checks](#what-the-daemons-start-checks) require of polling: the project directory and
+the logs leaf mounted at their own paths, the first as the working directory, the deployment's `REPOS`,
+`WORKTREES_DIR`, `LOG_DIR`, and `ALLOWED_ISSUE_AUTHORS`, and a token for every repository. Here, with the example's
+paths, the token is a `GITHUB_TOKEN` the shell exports, passed by name, which needs no token directory in the volume:
 
 ```sh
+projects=/srv/chipping-orchestrator/projects
+logs=/home/operator/.local/state/chipping-orchestrator/logs/agent
 docker run --rm --init \
   --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
-  --mount type=bind,source=/srv/projects,target=/srv/projects --workdir /srv/projects \
+  --mount type=bind,source=$projects,target=$projects --workdir $projects \
+  --mount type=bind,source=$logs,target=$logs \
+  --env "REPOS=acme/api|$projects/api|main" --env WORKTREES_DIR=$projects/wt-orchestrator \
+  --env LOG_DIR=$logs --env ALLOWED_ISSUE_AUTHORS=operator-login --env GITHUB_TOKEN \
   chipping-orchestrator:agent run --help
 ```
 
 Printing the console script's help shows that, in this container, the settings loaded and hand the agents no billing
-setting, the keyring unlocked, and each CLI `AGENT_LOGINS` names reported its account's sign-in. It speaks for the
-daemon's container only when that gets the same environment, `AGENT_LOGINS` included, and mounts; and no provider is
-asked, so a sign-in revoked there still passes until an agent runs.
+setting, every repository has a token and its paths, the keyring unlocked, and each CLI `AGENT_LOGINS` names reported
+its account's sign-in. It speaks for the daemon's container only when that gets the same environment, `AGENT_LOGINS`
+included, and mounts; a deployment in token-file mode reads each repository's own file instead, which only its
+`deployment.sh up` binds; and no provider is asked, so a sign-in or token revoked there still passes until it is
+used.
 
 ### What the daemon's start checks
 
@@ -1022,9 +1031,11 @@ status 78 and nothing in the home deleted:
   but empty; an `ORCHESTRATOR_TOKEN_FILE`, which would read one file for every repository in place of each one's own;
   an `ANALYTICS_DB_URL`, which polling never reads and every agent would receive; a `WORKTREES_DIR` that is not set,
   or that, like `LOG_DIR` and the directory of each sink that is on, is not an existing directory the account writes,
-  since a mistyped root would start without the worktrees and host records the real one holds; and a worktree two
-  levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose clone
-  registers it at another path, with the `git worktree repair` a deliberate move needs;
+  naming every repository polled, since a mistyped root would start without the worktrees and host records the real
+  one holds; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not
+  reach, or whose clone registers it at another path; and a worktree a configured clone registers where the container
+  has no checkout, such as one moved out of the root, named with its repository. Each worktree refusal names the
+  `git worktree repair` a deliberate move needs and changes nothing;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
   finds them, so setup and the start both refuse while a `login_*.keyring` is there;
@@ -1192,7 +1203,7 @@ repositories' token files, an example:
   so name it explicitly, and change it only as [moving a repository](#moving-a-repository-between-roots) describes.
 - `ANALYTICS_LOG_PATH`, `EVENT_LOG_PATH`, and `TRAJECTORY_LOG_PATH` — the
   [sinks](external-storage.md#logs-and-sinks). The analytics sink is `analytics.jsonl` in `LOG_DIR` unless set, and
-  `off` turns it off; the other two stay off unless set. Each one on is a path below `LOG_DIR`.
+  set empty or `off`, it is off; the other two stay off unless set. Each one on is a path below `LOG_DIR`.
 - `ALLOWED_ISSUE_AUTHORS` — the logins whose issues and comments the orchestrator acts on, as the
   [comment trust boundary](../security.md#comment-trust-boundary-allowed_issue_authors) describes.
 - `VERIFY_COMMANDS` and `VERIFY_TIMEOUT` — the [verification gate](../configuration.md#local-verification-gate) of
@@ -1260,7 +1271,9 @@ storage from being mounted there is the operator's.
 `WORKTREES_DIR` that is not an existing directory below `PROJECT_DIR`, or that resolves out of it through a link; a
 worktree root that overlaps a clone; a sink that is on and not a path below `LOG_DIR` whose directory exists; a
 `VERIFY_TIMEOUT` that is not a positive number of seconds; each repository without credentials, or with them given
-both ways, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have.
+both ways, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It reads
+`REPOS` whole, one entry a line as well as `;`-separated, and the refusal of a missing directory every repository
+needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, names the repositories `REPOS` lists.
 
 ### Repositories and credentials
 
@@ -1276,13 +1289,14 @@ forbids:
   [`set-token`](../configuration.md#storing-a-token-with-set-token) file serves as it is. This is the mode for
   repositories of different owners, since a fine-grained token covers one owner's. `check` refuses a repository
   `REPOS` lists without a file, a file for one it does not list, a file that does not exist or that lies under
-  `PROJECT_DIR`, `LOG_DIR`, or the home volume's storage, and a shell that exports `GITHUB_TOKEN` too.
+  `PROJECT_DIR`, `LOG_DIR`, or the home volume's storage, and a shell that exports `GITHUB_TOKEN` too. Whether a file
+  is readable and holds a token is for the start checks in the container.
 - **A launch token.** With `GITHUB_TOKEN_FILES` empty, export `GITHUB_TOKEN` in the shell that runs `up`: the service
   passes it by name, so it is in the container's environment and in no file. `check` refuses the start, naming each
-  repository, where that shell exports none, and refuses a settings file that assigns `GITHUB_TOKEN`, which Compose
-  would pass otherwise. Docker keeps the value in the container's configuration, which `docker inspect` shows to
-  anyone the daemon answers, and a container Docker restarts keeps it; recreating the container needs it exported
-  again.
+  repository, where that shell exports none. In either mode, it refuses a settings file that gives `GITHUB_TOKEN`, in
+  any spelling Compose reads, such as `GITHUB_TOKEN: …`, which Compose would pass otherwise. Docker keeps the value
+  in the container's configuration, which `docker inspect` shows to anyone the daemon answers, and a container Docker
+  restarts keeps it; recreating the container needs it exported again.
 
 Inside the container, the [start checks](#what-the-daemons-start-checks) refuse, before anything polls, each
 repository left without a token, naming it and the file it would be read from. The agents' environment carries no
@@ -1294,9 +1308,10 @@ bound token file or the orchestrator's environment, as on a host: give each repo
 
 ### What the container mounts
 
-The container gets three read-write mounts and nothing else: the home volume at `/home/agent`, and `PROJECT_DIR` and
-`LOG_DIR` at their own paths, so a path in the orchestrator's settings, a `REPOS` clone or `LOG_DIR`, names the same
-directory on the host and in the container. Neither bind creates a missing source. The service mounts no other host
+The container gets three read-write mounts, the home volume at `/home/agent`, and `PROJECT_DIR` and `LOG_DIR` at their
+own paths, so a path in the orchestrator's settings, a `REPOS` clone or `LOG_DIR`, names the same directory on the
+host and in the container; in [token-file mode](#repositories-and-credentials), a read-only bind of each listed token
+file alone; and nothing else. No bind creates a missing source. The service mounts no other host
 path, neither the host's home, the deployment's settings, the analytics database, its backups, nor the state directory
 the logs leaf sits in, and no device, Docker socket, or SSH agent; it joins none of the host's mount, PID, IPC, UTS,
 network, or cgroup namespaces and adds no capability. An override file that adds any of these gives it up. It does
@@ -1546,7 +1561,8 @@ probe still passes, as it has throughout.
 
 `deployment.sh up` runs `check`, then starts the service, or recreates its container where the image, a setting, or a
 token file's bind changed; it passes any option on to `docker compose up`, such as `--force-recreate` to recreate it
-regardless. `deployment.sh render` prints the service as `up` creates it, the token binds included. Nothing the
+regardless. `deployment.sh render` prints the service as `up` creates it, the token binds included; it refuses only a
+token-file entry it cannot bind, and checks nothing else. Nothing the
 deployment keeps lives in the container: the sign-ins and the CLIs' conversation histories are in the home volume,
 the clones, worktrees, and host records under `PROJECT_DIR`, the token files on the host, and the logs in `LOG_DIR`,
 so a recreated container, on the same image or another, finds them as the last one left them.
@@ -1567,14 +1583,13 @@ instead. Remove the previous image only once the new one has polled for a while.
 
 ### Cutting a repository over
 
-A repository moves between a host poller and a deployment, either way, only with each of its pollers stopped, and
-only on these conditions. Operators perform every live move; [the trial sequence](#the-trial-sequence) orders them.
+A repository moves between a host poller and a deployment, either way, only on these conditions. Operators perform
+every live move; [the trial sequence](#the-trial-sequence) orders them.
 
 - **One poller per repository.** List the repository in exactly one poller on the host at a time: a host daemon, a
-  [`run.sh`](../development.md#development-restart-wrapper) wrapper, a `run --once`, or a deployment. Stop the old
-  poller and take the repository out of its `REPOS` before the new one starts, and start the old one again only
-  after the new one is stopped. Pollers with different worktree roots share no
-  [writer claim](#running-more-than-one-poller), so two of them on one repository are not supported.
+  [`run.sh`](../development.md#development-restart-wrapper) wrapper, a `run --once`, or a deployment. Pollers with
+  different worktree roots share no [writer claim](#running-more-than-one-poller), so two of them on one repository
+  are not supported.
 - **The original pinned-comment account.** The new poller's token has to authenticate as the account that wrote the
   repository's pinned state comments, since the orchestrator admits only those its own token's account wrote, as
   [pinned-state authentication](../security.md#pinned-state-authentication) describes; under another account, every
@@ -1589,30 +1604,55 @@ only on these conditions. Operators perform every live move; [the trial sequence
   used, so the container finds each worktree where its clone registered it. A clone or root that has to move moves
   deliberately, with `git worktree repair` run from the clone for its worktrees, before any poller starts; the
   [start checks](#what-the-daemons-start-checks) refuse a worktree whose clone the container does not reach, or
-  registers elsewhere, naming it and changing nothing. A worktree root whose path changes takes its host records with
-  it, as [below](#moving-a-repository-between-roots) describes.
+  registers elsewhere, and one a clone registers where the container has no checkout, naming it and changing
+  nothing. A worktree root whose path changes takes its host records with it, as
+  [below](#moving-a-repository-between-roots) describes.
 - **Verified conversation histories.** An issue's pinned record names the conversations its agents resume, in
   `dev_session_id`, `decomposer_session_id`, `question_session_id`, `discussion_session_id`, and `late_session_id`,
-  and a CLI resumes only a conversation its home keeps. Copy the CLIs' histories from the old home into the new one:
-  Codex's `~/.codex/sessions`, Claude Code's `~/.claude/projects`, and Antigravity's state under
-  `~/.gemini/antigravity-cli`. Claude Code files a conversation under the directory it ran in, so it finds one only
-  from a worktree that kept its path. Before the first start, confirm in a setup shell that each conversation the
-  repository's open issues name is there, for example with `grep -rl <id> ~/.codex/sessions ~/.claude/projects`.
+  and a CLI resumes only a conversation its home keeps. Every conversation an open issue of the repository names
+  moves with it, one the old side resumed, and so extended, as much as one it started: copy the files holding those
+  ids from Codex's `~/.codex/sessions`, Claude Code's `~/.claude/projects`, and Antigravity's
+  `~/.gemini/antigravity-cli`, and nothing else, never replacing a newer copy on the other side, so no other
+  repository's conversation, nor a newer state of this one, is overwritten by a stale copy. Claude Code files a
+  conversation under the directory it ran in, so it finds one only from a worktree that kept its path. Antigravity
+  may keep several conversations in one file; where such a file is newer on the other side, the copy keeps that one,
+  and the conversation is confirmed by hand before the move goes on.
 - **Nothing discarded.** Never remove a worktree with uncommitted work, reset or clean one, prune a clone's worktrees,
   delete a host record, or clear a session pin to get a start through. A start check's refusal names what to restore,
   and a conversation the home no longer holds comes back from a [backup of it](#back-up-and-restore-the-home).
 
-Copy the histories into a deployment's home volume with the account's IDs, as its backup restores the volume, here
-from the operator's home, naming only the directories it has:
+Move it in this order, in either direction:
+
+1. Stop every poller that runs over either worktree root, the one leaving and the one taking the repository, a host
+   poller that keeps polling other repositories under one of them included: each holds its root's artifact lock while
+   it runs, and the records move only with both free. Take the repository out of the old poller's `REPOS`.
+2. Where the root changes, [move the records](#moving-a-repository-between-roots), and list the new root's
+   `.issue-writer-claims/` to confirm it holds them.
+3. Keep or repair the worktrees, as above.
+4. Copy the conversations the repository's open issues name, then confirm in the new home that each is there, as
+   long as the old side's copy.
+5. Start the new poller, then restart every other poller stopped in the first step, the repository out of its
+   `REPOS`.
+
+Copy the conversations into a deployment's home volume with the account's IDs, as its backup restores the volume, here
+from the operator's home, naming the ids an open issue's pinned record holds; GNU tar's `--keep-newer-files` leaves
+each file the volume holds a newer copy of:
 
 ```sh
-tar -C "$HOME" -cf - .codex/sessions .claude/projects .gemini/antigravity-cli | docker run --rm --interactive \
-  --network none --entrypoint tar --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
-  chipping-orchestrator:agent -C /home/agent -xf -
+cd "$HOME" && grep -rlsF -e 019a2b3c-first-id -e 7d4e5f60-second-id .codex/sessions .claude/projects \
+  .gemini/antigravity-cli | tar -cf - --files-from=- | docker run --rm --interactive --network none \
+  --entrypoint tar --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
+  chipping-orchestrator:agent -C /home/agent --keep-newer-files -xf -
 ```
 
-Moving the other way, copy them out of the volume, as [its backup](#back-up-and-restore-the-home) does, into the home
-the host poller runs in.
+Moving the other way, select them in the volume the same way and extract them into the home the host poller runs in:
+
+```sh
+docker run --rm --network none --entrypoint sh \
+  --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent chipping-orchestrator:agent -c \
+  'cd /home/agent && grep -rlsF -e 019a2b3c-first-id -e 7d4e5f60-second-id .codex/sessions .claude/projects \
+  .gemini/antigravity-cli | tar -cf - --files-from=-' | tar -C "$HOME" --keep-newer-files -xf -
+```
 
 #### Moving a repository between roots
 
@@ -1636,9 +1676,15 @@ quota retirement among them that did not read `{}` is named, since it owed a ret
 carry: read its copy in the backup, and write it back by hand only where the issue still owes it. Records of other
 repositories stay where they are. The transfer refuses, changing nothing, while any process holds either root's
 `.artifact-maintenance.lock`, as every poller does while it runs; where `FROM` holds none of the repository's records
-while `TO` does, or only older ones, since the repository then last ran under `TO`; and a record or namespace that is
-a link or no regular file. Keep `BACKUP` outside both roots and every mount. A repository polled under a root it
-has no records in yet, a new one included, needs no transfer.
+while `TO` does, or only older ones, since the repository then last ran under `TO`; a record or namespace that is a
+link or no regular file, and a namespace this account cannot list and change. Keep `BACKUP` outside both roots and
+every mount. A repository polled under a root it has no records in yet, a new one included, needs no transfer.
+
+Until both roots hold what it moved, the transfer keeps a journal, `.transfer-repo-<id>` in `TO`'s namespace, naming
+both roots and the backup. One interrupted, such as by a failed removal from `FROM`, leaves it there, and every later
+transfer of the repository between either root refuses while it is: a retry would otherwise take a record it already
+moved for an older one and drop it. Make both roots' records of the repository what the backup's copies say, or
+finish the move by hand, then delete the journal and run the transfer again.
 
 ### The trial sequence
 
@@ -1652,17 +1698,20 @@ Cut repositories over one at a time, each after the previous one has run through
    back, and remove it.
 2. **The Swift target, isolated.** Give the Swift repository a deployment of its own, with the
    [Swift image](#swift-for-a-swift-package) and `VERIFY_COMMANDS=swift build;swift test`, while the host poller keeps
-   this repository. Take the Swift repository out of the host poller's `REPOS`, restart the host poller, and cut it
-   over as above.
+   this repository. Cut it over in the [order above](#cutting-a-repository-over): stop the host poller, take the Swift
+   repository out of its `REPOS`, move the records and conversations, start the deployment, and only then restart the
+   host poller.
 3. **This repository, last.** Cut this repository over only once the
    [storage gate](external-storage.md#who-runs-it-and-what-it-gates) is open, with the analytics database, its
    backups, and the logs confirmed outside every tree the deployment mounts.
 
 Before each start and after it, probe the deployment's bridge with the plan, live: every policy probe times out and
 every isolation probe stays unanswered, while the providers, GitHub, and the package sources the target needs answer.
-Roll back in the reverse order of the move: stop the deployment, move the records back where the root changed, copy
-any conversation the container started back to the host home, put the repository back in the host poller's `REPOS`,
-and start the host poller. Stop a deployment before removing its bridge from the outbound policy, never after.
+Roll back in the same order, the other way: stop the deployment and every host poller over the root the records
+return to, move the records back where the root changed and confirm them, copy back every conversation of the
+repository's open issues that the container started or resumed, never over a newer copy in the host home, put the
+repository back in the host poller's `REPOS`, and only then start the host poller. Stop a deployment before removing
+its bridge from the outbound policy, never after.
 
 ### Keeping a repository on the host
 
@@ -1683,14 +1732,17 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   widens the mounts and each polling setting the container cannot use. Without the Compose CLI it skips.
 - [`test_deployment_credentials.py`](../../tests/repository/test_deployment_credentials.py) renders, checks, and
   starts, against the stand-in, a deployment of two owners' repositories in both credential modes: each token file
-  bound alone and read-only, or a launch token passed by name, with every missing or doubled credential refused by
-  repository and nothing started; and two deployments keeping their own verification commands.
+  bound alone and read-only, or a launch token passed by name, with every missing or doubled credential and a
+  settings-file token in any spelling refused by repository and nothing started; `REPOS` read whole, one entry a
+  line; a missing shared path naming both repositories; and two deployments keeping their own verification commands.
 - [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point
   on the host, with fake CLIs, through the start checks above: both credential modes start, and each missing token,
-  override, database credential, path, and moved or unreachable worktree is refused by name.
+  override, database credential, path, and moved or unreachable worktree, a registered one moved out of reach
+  included, is refused by name.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
-  held, where the repository last ran under the target, and on unusable arguments or entries.
+  held, where the repository last ran under the target, on a namespace it cannot list, on a retry after an
+  interrupted transfer, and on unusable arguments or entries.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from
