@@ -18,7 +18,9 @@ and changed, and when an argument or a record is not what it should be. One
 interrupted while it removes the old root's records leaves its journal in the
 new root, and a retry is refused, changing nothing, while the journal is there,
 so no record it moved is taken for an older one; with both roots restored from
-the backup and the journal deleted, the retry moves the records.
+the backup and the journal deleted, the retry moves the records. One that cannot
+sync the new root, which holds a namespace it just made, stops before copying
+or removing a record.
 
 The script runs on the host with bash and util-linux's flock alone.
 """
@@ -67,6 +69,13 @@ if [ "$#" -gt 3 ]; then
     REAL -f -- "$3"
     exit 1
 fi
+exec REAL "$@"
+"""
+# A `sync` that fails where it is asked to sync the directory TARGET itself.
+_FAILING_SYNC = """#!/bin/sh
+for path; do
+    [ "$path" != "TARGET" ] || exit 1
+done
 exec REAL "$@"
 """
 _UNSETTLED = (
@@ -258,6 +267,19 @@ class RefusalTest(_TransferCase):
             (self.source / _CLAIMS / name).unlink()
         before = self.snapshot()
         self.assert_refused(self.transfer(*_FORWARD), "holds no record of repository 101", before)
+
+    def test_unsynced_new_namespace_keeps_the_source(self) -> None:
+        shutil.rmtree(self.target / _CLAIMS)
+        failing = Path(self.enterContext(TemporaryDirectory())) / "sync"
+        real = shutil.which("sync") or "/bin/sync"
+        script = _FAILING_SYNC.replace("REAL", real).replace("TARGET", str(self.target))
+        failing.write_text(script, encoding=support.ENCODING)
+        failing.chmod(_PRIVATE)
+        self.search_path = f"{failing.parent}{os.pathsep}{self.search_path}"
+        ran = self.transfer(*_FORWARD)
+        self.assertEqual(ran.returncode, _REFUSED, ran.stdout)
+        self.assertIn(f"syncing {self.target} and its namespace failed; nothing was copied", ran.stderr)
+        self.assertCountEqual(_listing(self.source), (*_MOVED, *_OTHERS_FROM))
 
     def test_unusable_arguments_are_refused(self) -> None:
         for arguments, said in _BAD_ARGUMENTS:

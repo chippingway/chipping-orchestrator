@@ -18,18 +18,20 @@ may replace for all of them; a `GITHUB_TOKEN` set empty is refused. The
 analytics database's `ANALYTICS_DB_URL`, which polling never reads and the
 agents would receive, is refused. `WORKTREES_DIR` has to be set and, like
 `LOG_DIR` and the directory each enabled sink lands in, links followed, an
-existing directory the account writes, so a mistyped root is never started on
-empty, without the worktrees and host records kept in the real one, and no
-audit event is lost to a missing directory; a refusal of one names every
+existing directory the account writes, and each sink has to land below LOG_DIR
+as it resolves here, so a mistyped root is never started on empty, without the
+worktrees and host records kept in the real one, and no audit event is lost to
+a missing directory or the container's private storage; a refusal of one names every
 repository polled, since each needs it. Every checkout two levels below it
 that is a linked worktree has to reach the clone metadata its `.git` names,
 registered back at its own path, and every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
 is a linked worktree itself, has to be there, wherever the clone registers it,
 to name that registration back, and to open in git as a worktree sharing the
-clone's git directory; and an issue's worktree, one named `issue-N` in the
-repository's directory or standing on the issue's branch, has to be where
-`WORKTREES_DIR` puts it, since git checks a branch out in one worktree only.
+clone's git directory; and an issue's worktree, the one standing on the
+issue's branch, or else one named `issue-N` in the repository's directory, has
+to be where `WORKTREES_DIR` puts it, since git checks a branch out in one
+worktree only.
 One moved without `git worktree repair`, left behind by a clone that moved,
 missing what git keeps for it, or left under a previous root is named, with
 its repository, and nothing is changed.
@@ -272,13 +274,29 @@ def _path_problems(config: ModuleType) -> list[str]:
         ("EVENT_LOG_PATH", config.EVENT_LOG_PATH),
         ("TRAJECTORY_LOG_PATH", settings.TRAJECTORY_LOG_PATH),
     )
-    for name, sink in sinks:
-        if sink is not None:
-            # Where the file lands, every link on the way and at the file itself followed.
-            landing = Path(os.path.realpath(sink)) if sink.is_absolute() else sink
-            found.append(_directory_problem(f"the directory of {name} {sink},", landing.parent))
+    logs = Path(os.path.realpath(config.LOG_DIR))
+    found.extend(_sink_problem(name, sink, logs) for name, sink in sinks if sink is not None)
     polled = ", ".join(spec.slug for spec in config.default_repo_specs())
     return [f"{problem}; every repository polled here needs it: {polled}" for problem in found if problem]
+
+
+def _sink_problem(name: str, sink: Path, logs: Path) -> str:
+    """Why the enabled sink `name` at `sink` would not land in a writable directory below `logs`, if it would not.
+
+    `logs` is LOG_DIR as it resolves here: the one log directory the
+    container mounts, so a file anywhere else, such as its private /tmp, is
+    gone with the container.
+    """
+    if not sink.is_absolute():
+        return _directory_problem(f"the directory of {name} {sink},", sink.parent)
+    # Where the file lands, every link on the way and at the file itself followed.
+    landing = Path(os.path.realpath(sink))
+    if landing == logs or not landing.is_relative_to(logs):
+        return (
+            f"{name} {sink} resolves to {landing} in the container, outside LOG_DIR, which resolves to {logs}, "
+            "so what it writes would not outlive the container; point it at a file below LOG_DIR"
+        )
+    return _directory_problem(f"the directory of {name} {sink},", landing.parent)
 
 
 def _repair(checkout: Path | str) -> str:
@@ -434,28 +452,40 @@ def _checked_out(entry: Path) -> str:
     return ""
 
 
-def _placement_problem(spec: Any, entry: Path, checkout: Path) -> str:
-    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's.
+def _issue_of(spec: Any, entry: Path, checkout: Path) -> int | None:
+    """The issue of the repository `spec` whose worktree `checkout`, registered as `entry`, is; None for none.
 
-    A worktree is the issue's where it is named `issue-N` in the directory
-    named for the repository, as the poller makes them under any root, or
-    stands on the issue's branch, which git checks out in one worktree only.
+    The issue whose branch it stands on, which git checks out in one worktree
+    only, whatever its directory says; otherwise the one its directory names,
+    `issue-N` in the directory named for the repository, as the poller makes
+    them under any root.
     """
     from orchestrator.git.worktrees import naming, paths
 
-    number = paths._issue_segment_number(checkout.name)
-    if number is None or checkout.parent.name != naming._sanitize_slug(spec.slug):
-        branch = _checked_out(entry)
-        number = paths._issue_segment_number(branch.rpartition("/")[2])
-        if number is None or branch != naming._branch_name(spec, number):
-            return ""
+    branch = _checked_out(entry)
+    number = paths._issue_segment_number(branch.rpartition("/")[2])
+    if number is not None and branch == naming._branch_name(spec, number):
+        return number
+    if checkout.parent.name != naming._sanitize_slug(spec.slug):
+        return None
+    return paths._issue_segment_number(checkout.name)
+
+
+def _placement_problem(spec: Any, entry: Path, checkout: Path) -> str:
+    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's."""
+    from orchestrator.git.worktrees import paths
+
+    number = _issue_of(spec, entry, checkout)
+    if number is None:
+        return ""
     expected = paths._worktree_path(spec, number)
     if os.path.realpath(checkout) == os.path.realpath(expected):
         return ""
     return (
         f"{checkout}, issue #{number}'s, which the poller looks for at {expected}, under WORKTREES_DIR, and could not "
         f"check out there; keep its work by moving it from the clone, `mkdir -p {expected.parent} && "
-        f"git worktree move {checkout} {expected}`, or set WORKTREES_DIR back; nothing was changed"
+        f"git worktree move {checkout} {expected}`, or, across filesystems, by copying it whole and running "
+        f"`git worktree repair {expected}` from the clone, or set WORKTREES_DIR back; nothing was changed"
     )
 
 

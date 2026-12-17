@@ -6,19 +6,23 @@ The settings name two repositories under different owners, each a clone, with
 a worktree root and a log directory; every CLI is signed in. Each repository
 reading its own token file starts the orchestrator, and so does one
 `GITHUB_TOKEN` for both with no file at all. A token file that is missing,
-empty, or unreadable stops the start naming its repository and the file, and
-only that repository; so does an `ORCHESTRATOR_TOKEN_FILE` in place of the
-files, and a `GITHUB_TOKEN` set empty. The analytics database's URL stops it
-unless it reads as off. A worktree root that is not set or does not exist, a
-missing log directory or sink directory, and a clone that is not there stop
+empty, or unreadable by the account stops the start naming its repository and
+the file, and only that repository; an `ORCHESTRATOR_TOKEN_FILE` in place of
+the files and a `GITHUB_TOKEN` set empty stop it for the container as a whole.
+The analytics database's URL stops it unless it reads as off. A worktree root
+that is not set or does not exist, a missing log directory or sink directory,
+a sink linked out of the log directory, and a clone that is not there stop
 it, each named, the shared paths with every repository and the clone with its
 own. A linked worktree moved away from where its clone registers it, or naming
 clone metadata that is not there, stops it naming the worktree and `git
-worktree repair`, every file kept; repaired, it starts. So does one a clone
-registers that the container does not reach, a dirty one moved out of the
-worktree root, named with its repository until it is back, the registrations
-of a target that is itself a linked worktree included. A refused start
-never starts the orchestrator.
+worktree repair`, every file kept; repaired, an issue's worktree that is then
+not at its issue's path stops it naming `git worktree move`, and put back, it
+starts. So does one a clone registers that the container does not reach, a
+dirty one moved out of the worktree root, named with its repository until it
+is back, the registrations of a target that is itself a linked worktree
+included; one left under a previous worktree root until it is moved; and one
+git cannot open, naming the clone's registration to restore, until it is
+restored. A refused start never starts the orchestrator.
 
 `test_agent_bootstrap.py` covers the sign-ins and billing settings, and
 `test_deployment_lifecycle.py` the same requirements in the image.
@@ -47,6 +51,8 @@ _TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
 _BROKEN_TOKENS = (("", "is empty"), (None, "does not exist"))
 _REPAIR = "git worktree repair"
 _AT = "-C"
+# Moving a worktree from its clone, as a refusal says to.
+_MOVE = ("worktree", "move")
 _DRAFT = "draft"
 _UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
@@ -62,7 +68,7 @@ def _settings_text(settings: dict[str, str | None]) -> str:
 
 def _missing_paths(missing: Path) -> tuple[_PathCase, ...]:
     """Settings naming the missing directory `missing`, what the refusal says, and what the same line adds."""
-    events = missing / "events.jsonl"
+    events = missing.parent / support.LOGS / missing.name / "events.jsonl"
     return (
         ({"WORKTREES_DIR": None}, "WORKTREES_DIR is not set", _NEEDED),
         ({"WORKTREES_DIR": str(missing)}, f"WORKTREES_DIR {missing} is not an existing directory", _NEEDED),
@@ -191,14 +197,24 @@ class PathStartTest(_PollingCase):
                 self.assert_refused_alongside(phrase, needed)
         self.assertFalse(missing.exists(), "the start made none of them")
 
-    def test_moved_worktree_is_named_until_repaired(self) -> None:
+    def test_moved_worktree_is_named_until_put_back(self) -> None:
         registered = self.linked_worktree()
         moved = registered.with_name("issue-2")
         shutil.move(registered, moved)
         self.assert_refused(f"{moved}: its clone registers it at {registered}", _REPAIR)
         self.assertTrue((moved / ".git").is_file(), "the moved worktree is kept")
         _git(_AT, str(self.session.project), "worktree", "repair", str(moved))
+        self.assert_refused(f"{moved}, issue #1's, which the poller looks for at {registered}", "git worktree move")
+        moving = (*_MOVE, str(moved), str(registered))
+        _git(_AT, str(self.session.project), *moving)
         self.assert_started()
+
+    def test_sink_linked_out_of_log_dir_is_named(self) -> None:
+        linked = self.session.root / support.LOGS / "linked.jsonl"
+        linked.symlink_to(self.session.root / "elsewhere.jsonl")
+        self.write_settings(EVENT_LOG_PATH=str(linked))
+        landing = self.session.root / "elsewhere.jsonl"
+        self.assert_refused(f"EVENT_LOG_PATH {linked} resolves to {landing} in the container, outside LOG_DIR", _NEEDED)
 
     def test_worktree_out_of_reach_is_named(self) -> None:
         registered = self.linked_worktree()
@@ -258,8 +274,8 @@ class MovedPathStartTest(_PollingCase):
         self.assert_refused(f"{support.REPOSITORY}: {registered}: its .git names", _REPAIR)
 
     def test_sink_linked_to_a_missing_directory(self) -> None:
-        missing = self.session.root / "missing"
-        linked = self.session.root / support.LOGS / "linked.jsonl"
+        missing = self.session.root / support.LOGS / "missing"
+        linked = missing.parent / "linked.jsonl"
         linked.symlink_to(missing / "events.jsonl")
         self.write_settings(EVENT_LOG_PATH=str(linked))
         self.assert_refused(f"EVENT_LOG_PATH {linked}, {missing} is not an existing directory in", _NEEDED)
@@ -275,7 +291,7 @@ class MovedPathStartTest(_PollingCase):
         self.assert_refused(named, f"looks for at {expected}", f"git worktree move {registered} {expected}`")
         self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
         expected.parent.mkdir()
-        moving = ("worktree", "move", str(registered), str(expected))
+        moving = (*_MOVE, str(registered), str(expected))
         _git(_AT, str(clone), *moving)
         self.assert_started()
         self.assertEqual((expected / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work moved")

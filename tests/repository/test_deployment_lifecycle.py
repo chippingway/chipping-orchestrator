@@ -74,6 +74,8 @@ _POLL_SECONDS = 0.5
 _STOPPED = 143
 _AGENT_STOPPED = (-15, _STOPPED)
 _BRANCH = "orchestrator/acme__api/issue-1"
+# The container's /tmp, its own tmpfs: a link there that resolves on the host resolves to nothing in it.
+_PRIVATE_TMP = Path("/tmp")
 # What a start without the script's token binds says, for each repository.
 _NOT_POLLING = "not starting: the orchestrator could not poll its repositories as configured."
 _NO_TOKEN = "{repository}: no GitHub token: /home/agent/.config/{repository}/token does not exist"
@@ -349,6 +351,19 @@ class PollingTest(_LifecycleCase):
         self.assertEqual(tokens, dict.fromkeys(_FILE_TOKENS, _LAUNCH_TOKEN))
         self.assertFalse(agent_token)
         self.assertNotIn(_LAUNCH_TOKEN, self.deployment.settings_file.read_text(encoding=support.ENCODING))
+
+    def test_sink_resolving_outside_logs_is_refused(self) -> None:
+        logs = self.deployment.logs
+        alias = _PRIVATE_TMP / self.deployment.root.with_suffix(".audit").name
+        alias.symlink_to(logs / "saved.jsonl")
+        self.addCleanup(alias.unlink)
+        sink = logs / "events.jsonl"
+        sink.symlink_to(alias)
+        self.deployment.write(EVENT_LOG_PATH=str(sink))
+        refused = self.deployment.one_off(support.SERVICE)
+        self.assertEqual(refused.returncode, fakes.REFUSED, refused.stdout)
+        self.assertIn(f"EVENT_LOG_PATH {sink} resolves to {alias} in the container, outside LOG_DIR", refused.stderr)
+        self.assertEqual(self.read_records(), [])
 
     def test_container_worktree_is_the_hosts(self) -> None:
         clone = self.deployment.project / support.CLONE

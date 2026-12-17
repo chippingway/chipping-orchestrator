@@ -68,7 +68,9 @@
 #                the repository that did not finish.
 #                Both roots' records are copied under the directory BACKUP
 #                first, and the journal, naming that copy, stays in TO's
-#                namespace until both roots hold what the transfer moved
+#                namespace until both roots hold what the transfer moved; TO,
+#                its namespace, and each record copied there are synced before
+#                anything is removed from FROM
 #
 # Settings come from the environment:
 #
@@ -724,7 +726,12 @@ transfer_records() {
     fi
     journal=$to/$CLAIMS/$JOURNAL$id
     printf 'from=%s\nto=%s\nbackup=%s\n' "$from" "$to" "$kept" > "$journal"
-    sync -- "$journal" "$to/$CLAIMS"
+    # TO itself too, holding the namespace's entry where this transfer made it,
+    # so nothing is removed from FROM before the namespace is durable.
+    if ! sync -- "$journal" "$to/$CLAIMS" "$to"; then
+        die "syncing $to and its namespace failed; nothing was copied or removed yet." \
+            "Remove $journal once both can be synced, and run the transfer again."
+    fi
     for record in "${source[@]}"; do
         name=${record##*/}
         cp -p -- "$record" "$to/$CLAIMS/.$name.transfer"
