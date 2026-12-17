@@ -208,6 +208,15 @@ and the LAN ranges it lists, adapted from an example policy and verified with re
 starts; the same runbook covers both, and the [agent container boundary][container-boundary] says what the container
 holds back and what stays the operator's.
 
+`docker/deployment.sh up` checks a deployment's settings and then starts the service polling the repositories they
+list, with an explicit worktree root, the external logs and sinks, the issue authors it acts for, and verification
+commands of its own, so a Swift package and a Poetry project run as separate deployments. Each repository's GitHub
+token is bound read-only from its own file, or passed by name from the launching shell, never written in a settings
+file, and a start missing a token or a path refuses, naming it, before anything polls. Recreating the service on a
+new image, and back on the previous one, keeps the sign-ins, conversation histories, worktrees, host records, and
+logs. Polling on the host stays supported; the runbook covers moving a repository between the host and a container,
+one poller per repository, and the trial sequence an operator follows.
+
 ## Asking the orchestrator a question
 
 Apply the `question` label to an open issue for a read-only answer. The configured `DECOMPOSE_AGENT` replies on the
