@@ -461,7 +461,7 @@ check_token_file() {
         return
     fi
     path=$(realpath -e -- "$value")
-    for name in PROJECT_DIR LOG_DIR "the home volume's storage"; do
+    for name in PROJECT_DIR LOG_DIR "the home volume" "the home volume's storage"; do
         if [[ -n "${resolved[$name]:-}" ]] && inside "$path" "${resolved[$name]}"; then
             problems+=("$slug's token file $value is in $name ${resolved[$name]}, which the container mounts.")
         fi
@@ -561,6 +561,8 @@ check() {
     root=$(docker info --format '{{.DockerRootDir}}') || die "the Docker daemon did not answer."
     volume=${settings[AGENT_HOME_VOLUME]:-}
     if mountpoint=$(docker volume inspect --format '{{.Mountpoint}}' -- "$volume" 2> /dev/null); then
+        # A token file kept there reaches the container through the writable home mount, its read-only bind aside.
+        resolved["the home volume"]=$(realpath -m -- "$mountpoint")
         device=$(docker volume inspect --format '{{index .Options "device"}}' -- "$volume")
         driver=$(docker volume inspect --format '{{.Driver}}' -- "$volume")
     else

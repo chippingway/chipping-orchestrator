@@ -10,12 +10,13 @@ In launch-environment mode the settings list none, and the service takes the
 GITHUB_TOKEN the shell that starts it exports, by name, never from the
 settings file. The check refuses, naming the repository, one left without a
 token, and refuses a token given both ways, given by the settings file in any
-spelling Compose reads, or kept in a directory the container mounts. It reads
-REPOS whole, an entry a line as well as `;`-separated, and a missing path
-every repository needs names them all. Before starting in token-file mode,
-`up` makes each bound file's directory in the home volume as the image's
-account, then layers the binds over the service. Two deployments on one host
-keep their own repositories and verification commands.
+spelling Compose reads, or kept in a directory the container mounts, the home
+volume's files included. It reads REPOS whole, an entry a line as well as
+`;`-separated, and a missing path every repository needs names them all.
+Before starting in token-file mode, `up` makes each bound file's directory in
+the home volume as the image's account, then layers the binds over the
+service. Two deployments on one host keep their own repositories and
+verification commands.
 
 What the script asks the daemon, and the containers it would start, are
 answered and recorded by a stand-in Docker CLI, so these checks need the
@@ -50,6 +51,8 @@ _SECOND_UNSET = f"{_SECOND} {_NO_FILE}"
 _DOUBLED = "this shell exports GITHUB_TOKEN and GITHUB_TOKEN_FILES lists token files"
 _ASSIGNS = "assigns GITHUB_TOKEN; export it in the shell that runs up instead"
 _GLOBAL = "synthetic-global"
+# Where a rootless daemon keeps a named volume's files, under the operator's home.
+_VOLUME_DATA = ".local/share/docker/volumes/agent-home/_data"
 # A GITHUB_TOKEN line the settings file ends with, the settings it is written
 # over, and what the shell exports.
 _SETTINGS_TOKENS = (
@@ -208,6 +211,14 @@ class CredentialModeTest(_CredentialCase):
             with self.subTest(settings=settings, exported=exported):
                 self.write_filled(settings)
                 self.assert_refused(self.run_script(_CHECK, **exported), phrases)
+
+    def test_token_in_the_home_volume_is_refused(self) -> None:
+        volume = self.deployment.home / _VOLUME_DATA
+        volume.mkdir(parents=True)
+        (volume / "token").write_text("synthetic-token-misplaced\n", encoding=support.ENCODING)
+        self.write_filled({_FILES: f"{_FIRST_FILE} {_SECOND}={volume}/token"})
+        checked = self.run_script(_CHECK, FAKE_VOLUME_MOUNTPOINT=str(volume))
+        self.assert_refused(checked, (f"{_SECOND}'s token file {volume}/token is in the home volume {volume},",))
 
     def test_settings_file_token_is_refused(self) -> None:
         for line, settings, exported in _SETTINGS_TOKENS:

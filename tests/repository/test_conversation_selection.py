@@ -9,11 +9,13 @@ moving with them but never standing in for them. It fails, removing the list,
 where no home holds a conversation by an id, naming the id, and where a lookup
 fails, though a later home's lookup succeeds, saying what `find` said. Each
 copy, into the home volume and back out of it, moves the selected files, and
-refuses after a failed selection, copying nothing. An Antigravity conversation
+refuses after a failed selection, copying nothing, and fails, unpacking nothing,
+where a selected file cannot be read. An Antigravity conversation
 crosses as one set: a round trip through the volume first moves aside the files
 each home held of it, so neither copy's database lands beside a stale
 write-ahead log, and the comparison passes after each copy and shows a file
-beside a database that only one home holds.
+beside a database that only one home holds. It fails where both homes lack a
+conversation, or cannot read one, alike.
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ _UNNAMED = "7d4e5f60-second-id"
 _BOTH = f"{_ID} {_UNNAMED}"
 _PROJECT = ".claude/projects/-srv-projects-api"
 _CLAUDE = f"{_PROJECT}/{_ID}.jsonl"
+_SECOND_CLAUDE = f"{_PROJECT}/{_UNNAMED}.jsonl"
 _BESIDE = f"{_PROJECT}/{_ID}"
 _SUBAGENT = f"{_BESIDE}/subagents/agent-a1.jsonl"
 _CODEX = f".codex/sessions/2026/01/02/rollout-2026-01-02T03-04-05-{_ID}.jsonl"
@@ -54,6 +57,8 @@ _FIRST_LINE = json.dumps({"payload": {"id": _ID}})
 _OPEN = 0o700
 _NO_LIST = "no list is shown"
 _NOTHING_COPIED = "nothing is copied"
+_ROOT_READS = "root reads a file its mode closes"
+_DENIED = "Permission denied"
 _REPLACED = ".replaced-conversations.*"
 _BOTH_TURNS = "1 2\n"
 # Leaves an Antigravity database whose first turn lives only in its write-ahead log, as a CLI killed mid-run does.
@@ -247,6 +252,23 @@ class TransferTest(_MoveCase):
         self.assert_unnamed(moved)
         self.assertEqual(list(self.home.iterdir()), [], _NOTHING_COPIED)
 
+    @unittest.skipIf(os.geteuid() == 0, _ROOT_READS)
+    def test_unreadable_conversation_fills_nothing(self) -> None:
+        into = (_selection(_BOTH), _block(_RECEIVE), _block(_INTO_VOLUME))
+        for source, destination, blocks in (
+            (self.home, self.volume, into),
+            (self.volume, self.home, self.moving_back(_BOTH)),
+        ):
+            with self.subTest(source=source.name):
+                shutil.rmtree(destination / ".claude", ignore_errors=True)
+                self.conversation(_CLAUDE, source)
+                self.conversation(_SECOND_CLAUDE, source)
+                (source / _SECOND_CLAUDE).chmod(0)
+                moved = self.run_blocks(*blocks)
+                self.assertNotEqual(moved.returncode, 0)
+                self.assertIn(_DENIED, moved.stderr)
+                self.assertEqual(list(destination.iterdir()), [], _NOTHING_COPIED)
+
     def test_lone_sidecar_fills_no_volume(self) -> None:
         self.conversation(_WAL)
         moved = self.copying_in()
@@ -280,6 +302,22 @@ class ConversationSetTest(_MoveCase):
         self.assertNotEqual(compared.returncode, 0)
         self.assertNotIn(_SAME, compared.stdout)
         self.assertIn(_WAL, compared.stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, _ROOT_READS)
+    def test_alike_failures_fail_the_comparison(self) -> None:
+        for held in (self.home, self.volume):
+            self.conversation(_SECOND_CLAUDE, held)
+        lacking = self.run_blocks(_settings(_BOTH), _block(_COMPARE))
+        # The first id's transcript, unreadable on both sides, is hashed before the second's, which reads.
+        for unread in (self.home, self.volume):
+            self.conversation(_CLAUDE, unread)
+            (unread / _CLAUDE).chmod(0)
+        unreadable = self.run_blocks(_settings(_BOTH), _block(_COMPARE))
+        for compared in (lacking, unreadable):
+            self.assertNotEqual(compared.returncode, 0, compared.stdout)
+            self.assertNotIn(_SAME, compared.stdout)
+        self.assertIn(f"no conversation is named {_ID}", lacking.stderr)
+        self.assertIn(_DENIED, unreadable.stderr)
 
     def leave_unsettled_logs(self) -> None:
         """Give the host a database whose first turn is in its log alone, and the volume a later, stale log of it."""

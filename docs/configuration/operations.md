@@ -1322,8 +1322,8 @@ forbids:
   [`set-token`](../configuration.md#storing-a-token-with-set-token) file serves as it is. This is the mode for
   repositories of different owners, since a fine-grained token covers one owner's. `check` refuses a repository
   `REPOS` lists without a file, a file for one it does not list, a file that does not exist or that lies under
-  `PROJECT_DIR`, `LOG_DIR`, or the home volume's storage, and a shell that exports `GITHUB_TOKEN` too. Whether a file
-  is readable and holds a token is for the start checks in the container.
+  `PROJECT_DIR`, `LOG_DIR`, the home volume's mountpoint, or its storage, and a shell that exports `GITHUB_TOKEN` too.
+  Whether a file is readable and holds a token is for the start checks in the container.
 - **A launch token.** With `GITHUB_TOKEN_FILES` empty, export `GITHUB_TOKEN` in the shell that runs `up`: the service
   passes it by name, so it is in the container's environment and in no file. `check` refuses the start, naming each
   repository, where that shell exports none. In either mode, it refuses a settings file that gives `GITHUB_TOKEN`, in
@@ -1784,14 +1784,20 @@ tar --keep-newer-files -xf -'
 Copy them into a deployment's home volume with the account's IDs, as its backup restores the volume. Set `volume` and
 `image` to the deployment's own `AGENT_HOME_VOLUME` and `AGENT_IMAGE`, such as `chipping-orchestrator-swift-home` and
 its Swift tag for the [Swift deployment](#swift-for-a-swift-package), in both directions. The copy refuses where no
-list is left:
+list is left, archives every selected file before it unpacks any, unpacking nothing where one cannot be read, and fails
+where archiving or unpacking fails:
 
 ```sh
 volume=chipping-orchestrator-agent-home image=chipping-orchestrator:agent
 if [ -s "$list" ]; then
-  tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint sh \
-    --mount type=volume,source="$volume",target=/home/agent \
-    "$image" -c "cd /home/agent || exit; $receive" receive $(grep '^\.gemini/.*\.db$' "$list")
+  archive=$(mktemp)
+  tar -C "$HOME" -cf "$archive" --files-from="$list" &&
+    docker run --rm --interactive --network none --entrypoint sh \
+      --mount type=volume,source="$volume",target=/home/agent \
+      "$image" -c "cd /home/agent || exit; $receive" receive $(grep '^\.gemini/.*\.db$' "$list") < "$archive"
+  copied=$?
+  rm -f -- "$archive"
+  [ "$copied" -eq 0 ]
 else
   echo "no selection to copy: select the conversations and settle what the selection says first" >&2
   false
@@ -1812,14 +1818,19 @@ else
 fi
 ```
 
-Then copy them into the home the host poller runs in, which refuses where no list is left:
+Then copy them into the home the host poller runs in, which refuses where no list is left, and archives, unpacks, and
+fails as the copy into the volume does:
 
 ```sh
 if [ -s "$list" ]; then
+  archive=$(mktemp)
   docker run --rm --interactive --network none --entrypoint tar \
     --mount type=volume,source="$volume",target=/home/agent \
-    "$image" -C /home/agent -cf - --files-from=- < "$list" |
-    (cd "$HOME" && sh -c "$receive" receive $(grep '^\.gemini/.*\.db$' "$list"))
+    "$image" -C /home/agent -cf - --files-from=- < "$list" > "$archive" &&
+    (cd "$HOME" && sh -c "$receive" receive $(grep '^\.gemini/.*\.db$' "$list")) < "$archive"
+  copied=$?
+  rm -f -- "$archive"
+  [ "$copied" -eq 0 ]
 else
   echo "no selection to copy: select the conversations and settle what the selection says first" >&2
   false
@@ -1829,15 +1840,20 @@ fi
 After either copy, and before any poller starts, compare both homes, with `ids`, `selection`, `volume`, and `image`
 set as above. This selects the conversations again on each side and compares every file each selection finds, byte for
 byte, so a newer copy the home kept, a file missing from it, or a file beside a database that the other side lacks
-shows as a difference. The old side's poller ran last, so its copies are the latest: start no poller until this prints
-that both homes hold the same conversations, and settle a difference by hand, never by discarding either copy.
+shows as a difference, and it fails where either side's selection, or its hashing of a file, fails. The old side's
+poller ran last, so its copies are the latest: start no poller until this prints that both homes hold the same
+conversations, and settle a difference by hand, never by discarding either copy.
 
 ```sh
-digest='while IFS= read -r found; do find "$found" -type f -exec sha256sum -- {} +; done | LC_ALL=C sort -k 2'
-host=$(cd "$HOME" && sh -c "$selection" | sh -c "$digest")
-held=$(docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
-  "$image" -c "cd /home/agent || exit; ($selection) | ($digest)")
-if [ -n "$host" ] && [ "$host" = "$held" ]; then
+digest='found=$(sh -c "$1") || exit
+sums=$(printf "%s\n" "$found" | while IFS= read -r each; do find "$each" -type f -exec sha256sum -- {} + || exit; done) ||
+  exit
+printf "%s\n" "$sums" | LC_ALL=C sort -k 2'
+held=
+if host=$(cd "$HOME" && sh -c "$digest" digest "$selection") &&
+  held=$(docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
+    "$image" -c "cd /home/agent || exit; $digest" digest "$selection") &&
+  [ "$host" = "$held" ]; then
   echo "both homes hold the same conversations"
 else
   printf 'the home holds:\n%s\nthe volume holds:\n%s\n' "$host" "$held" >&2
@@ -1997,9 +2013,10 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   starts, against the stand-in, a deployment of two owners' repositories in both credential modes: each token file
   bound alone and read-only, or a launch token passed by name, with each repository missing a credential refused by
   name, a token given both ways or by the settings file, in any spelling, refused for the deployment as a whole, and
-  nothing started; `render` and `probe` refusing a
-  settings-file token before running anything and printing none; `REPOS` read whole, one entry a line; a missing
-  shared path naming both repositories; and two deployments keeping their own verification commands.
+  nothing started; a token file in a directory the container mounts, the home volume's mountpoint included, refused
+  by repository; `render` and `probe` refusing a settings-file token before running anything and printing none;
+  `REPOS` read whole, one entry a line; a missing shared path naming both repositories; and two deployments keeping
+  their own verification commands.
 - [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point on
   the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is refused
   by repository, and an override in file mode and a database credential for the container; and each path, sink or
@@ -2018,9 +2035,10 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   for Docker: a home with one CLI's conversations alone lists them, a Claude Code conversation is found by its
   transcript and an Antigravity one by its database, never by the files beside them alone, and an id no home holds a
   conversation by, or a lookup that fails before one that succeeds, fails the selection and removes its list, so neither
-  copy copies anything. An Antigravity conversation with turns in its write-ahead log goes to the volume and back,
-  each copy moving aside the files the home it lands in held of it, a newer stale log included, keeps every turn, and
-  passes the comparison, which fails on a file beside a database that only one home holds.
+  copy copies anything. A copy with a selected file it cannot read, in either direction, unpacks nothing and fails. An
+  Antigravity conversation with turns in its write-ahead log goes to the volume and back, each copy moving aside the
+  files the home it lands in held of it, a newer stale log included, keeps every turn, and passes the comparison, which
+  fails on a file beside a database that only one home holds, and on a conversation both homes lack, or hold unreadable.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from
