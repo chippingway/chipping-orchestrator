@@ -535,9 +535,9 @@ httpcore2==2.17.0 ; python_version >= "3.12" and python_version < "3.15" and sys
 httpx2-jsfetch==1.0 ; python_version >= "3.12" and python_version < "3.15" and sys_platform == "emscripten" \
     --hash=sha256:70a0e3eabfef7cce5ad9c629f7d01ca05e418f586646f4ddf14782e4c1454c60 \
     --hash=sha256:cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32
-httpx2==2.17.0 ; python_version >= "3.12" and python_version < "3.15" \
-    --hash=sha256:4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1 \
-    --hash=sha256:807d9eb393c8d8c20accf33a6a596343dfda6c7cdbcb972ed4163c900dcdf89f
+httpx2==2.17.1 ; python_version >= "3.12" and python_version < "3.15" \
+    --hash=sha256:8bfe9522275b4ba60161493b4cd22d2c397ad31e52e99a594c46c91a519beae6 \
+    --hash=sha256:8d5130ce59b9fd78e1ee0c5bee4fe738ada7968897580e1037b7f68aba064dd3
 idna==3.20 ; python_version >= "3.12" and python_version < "3.15" \
     --hash=sha256:a7db850025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44 \
     --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
