@@ -6,21 +6,24 @@ A worktree-root change, the host's root to a container's or back, moves the
 records the orchestrator keeps for a repository under `.issue-writer-claims/`,
 the writer claims and quota retirements named for its numeric GitHub id. The
 transfer leaves the new root holding exactly the old root's records of that
-repository, contents and times kept, and drops the new root's older ones of
-it, naming each older quota retirement that still owed one, while another
+repository, contents and times kept, and drops the new root's older ones of it,
+naming each older quota retirement that still owed one, while another
 repository's records, one whose id merely starts the same included, stay where
 they are; both roots' records of it are copied to the backup directory first,
-and a transfer back restores the first root. It is refused, changing nothing,
-while a process holds either root's artifact lock, as every poller does for
-its whole run, when the old root holds none of the repository's records while
-the new one does, or holds older ones, when either namespace cannot be listed
-and changed, and when an argument or a record is not what it should be. One
-interrupted while it removes the old root's records leaves its journal in the
-new root, and a retry is refused, changing nothing, while the journal is there,
-so no record it moved is taken for an older one; with both roots restored from
-the backup and the journal deleted, the retry moves the records. One that cannot
-sync the new root, which holds a namespace it just made, stops before copying
-or removing a record.
+and a transfer back restores the first root. It is refused, leaving every record
+as it was, though taking the roots' locks may create the lock file in either,
+while a process holds either root's artifact lock, as a poller does for its
+whole run where it can open and lock it, when the old root holds none of the
+repository's records while the new one does, or the new root's newest was
+modified in a later whole second than the old root's newest, the two compared at
+one-second precision, when either namespace cannot be listed and changed, and
+when an argument or a record is not what it should be. One interrupted while it
+removes the old root's records leaves its journal in the new root, and a retry
+is refused, leaving every record as it was, while the journal is there, so no
+record it moved is taken for an older one; with both roots restored from the
+backup and the journal deleted, the retry moves the records. One that cannot
+sync the new root, which holds a namespace it just made, stops before copying or
+removing a record.
 
 The script runs on the host with bash and util-linux's flock alone.
 """

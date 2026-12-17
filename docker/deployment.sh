@@ -58,15 +58,19 @@
 #                numeric GitHub id in .issue-writer-claims/, quota retirements
 #                included, from the worktree root FROM the operator names as
 #                the one it leaves to the root TO, so that TO holds exactly
-#                those and FROM none. Refused while any process holds either
-#                root's artifact lock, as every poller does while it runs; when
-#                FROM holds none while TO holds some, or the newest of TO's
-#                was modified in a later whole second than the newest of
-#                FROM's, an equal second passing, since it replaces TO's on
-#                the operator's word that FROM's are current; when
-#                either namespace is not a directory this account can list and
-#                change; and while either holds the journal of a transfer of
-#                the repository that did not finish.
+#                those and FROM none. Refused, every record left as it was,
+#                though taking the roots' locks may create the lock file in
+#                either, while any process holds either root's artifact lock,
+#                which a poller holds while it runs where it can open and lock
+#                it, polling without it where it cannot, so the lock guards
+#                only against the processes holding it, beside stopping every
+#                poller of either root; when FROM holds none while TO holds
+#                some, or the newest of TO's was modified in a later whole
+#                second than the newest of FROM's, an equal second passing,
+#                since it replaces TO's on the operator's word that FROM's are
+#                current; when either namespace is not a directory this account
+#                can list and change; and while either holds the journal of a
+#                transfer of the repository that did not finish.
 #                Both roots' records are copied under the directory BACKUP
 #                first, and the journal, naming that copy, stays in TO's
 #                namespace until both roots hold what the transfer moved; TO,
@@ -110,8 +114,9 @@ readonly PLAIN_PATH='^/[A-Za-z0-9._@+,/-]+$'
 readonly POSITIVE='^[1-9][0-9]*$'
 # What a sink setting reads as off, beside an empty value.
 readonly SINK_OFF='^(off|disabled|none)$'
-# The host records' namespace in a worktree root, and the lock every poller
-# holds shared, and a maintenance pass exclusive, while it runs over the root.
+# The host records' namespace in a worktree root, and the lock a poller holds
+# shared, where it can open and lock it, and a maintenance pass exclusive,
+# while it runs over the root.
 readonly CLAIMS=.issue-writer-claims
 readonly ARTIFACT_LOCK=.artifact-maintenance.lock
 # The file a transfer leaves in the destination's namespace, beside the
@@ -364,11 +369,12 @@ check_below_project() {
 }
 
 # Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
-# path below LOG_DIR whose directory exists, and lands there, in a directory
-# that exists, once every link on the way, a link at the file itself
-# included, is followed. Off is empty, off, disabled, or none for every sink,
-# though EVENT_LOG_PATH reads only empty as off, so the container's start
-# checks refuse the others there.
+# path below LOG_DIR whose directory exists, and lands there once every link
+# on the way, a link at the file itself included, is followed as the
+# filesystem follows it: every directory it passes through, `..` steps
+# included, has to exist, the file alone may not. Off is empty, off, disabled,
+# or none for every sink, though EVENT_LOG_PATH reads only empty as off, so
+# the container's start checks refuse the others there.
 check_sink() {
     local name=$1 value logs=${settings[LOG_DIR]} landing
     value=$(trim "$2")
@@ -381,13 +387,11 @@ check_sink() {
         problems+=("$name $value is not below LOG_DIR $logs, the one log directory the container mounts.")
     elif [[ ! -d "$(dirname -- "$value")" ]]; then
         problems+=("$name $value is in a directory that does not exist.$(needed_by)")
-    else
-        landing=$(realpath -m -- "$value")
-        if [[ "$landing" == "${resolved[LOG_DIR]}" ]] || ! inside "$landing" "${resolved[LOG_DIR]}"; then
-            problems+=("$name $value resolves to $landing, outside LOG_DIR $logs.")
-        elif [[ ! -d "$(dirname -- "$landing")" ]]; then
-            problems+=("$name $value resolves to $landing, in a directory that does not exist.$(needed_by)")
-        fi
+    elif ! landing=$(realpath -- "$value" 2>&1); then
+        # Every directory on the way, as the links lead, has to exist; only the file itself may be missing.
+        problems+=("$name $value does not resolve into an existing directory: ${landing#realpath: }.$(needed_by)")
+    elif [[ "$landing" == "${resolved[LOG_DIR]}" ]] || ! inside "$landing" "${resolved[LOG_DIR]}"; then
+        problems+=("$name $value resolves to $landing, outside LOG_DIR $logs.")
     fi
 }
 
@@ -637,8 +641,11 @@ existing_directory() {
 }
 
 # Takes the artifact lock of the worktree root $1 exclusively, for as long as
-# this script runs: every poller holds it shared while it runs over the root,
-# and one starting meanwhile waits for it.
+# this script runs, creating the lock file where the root has none: a poller
+# holds it shared while it runs over the root, where it can open and lock it,
+# and one starting meanwhile waits for it. One that cannot polls without it,
+# so the lock refuses only the processes holding it; the operator stops the
+# pollers.
 lock_root() {
     local descriptor
     exec {descriptor}>> "$1/$ARTIFACT_LOCK"

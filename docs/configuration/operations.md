@@ -1034,20 +1034,22 @@ status 78 and nothing in the home deleted:
   repository in place of each one's own, while a non-empty launch token, which every repository reads first, starts with
   one set; an `ANALYTICS_DB_URL`, which polling never reads and every agent would receive; a `WORKTREES_DIR` that is not
   set, or that, like `LOG_DIR` and the directory of each sink that is on, where its links lead, is not an existing
-  directory the account writes, and a sink that is on and, its links followed in the container, lands anywhere but below
-  `LOG_DIR` as the container resolves it, such as in its private `/tmp` through a link `check` followed to the logs leaf
-  on the host, each naming every repository polled, since a mistyped root would start without the worktrees and host
-  records the real one holds, and a sink outside the logs leaf loses what it writes with the container; a worktree two
-  levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose clone registers
-  it at another path, and one in a configured repository's directory that is a worktree of another clone than the one
-  `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks every checkout against the
-  listed clone; a registration a configured clone holds, in the git directory it shares with its worktrees where the
-  clone is a linked worktree itself, whose `gitdir` file cannot be read, so that nothing names its checkout; and a
-  worktree such a clone registers where the container has no checkout, such as one moved out of the root, whose `.git`
-  names another registration, such as one a clone moved away from left behind, that git cannot open as a worktree
-  sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's checkout and stands
-  anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one moved to another issue's
-  directory, or one the new root reaches only through a link below it, which the poller does not follow, though
+  directory the account writes, a sink that is on and, its links followed as the filesystem follows them when the daemon
+  opens it, passes through a directory that does not exist, such as one a link steps back out of with `..`, since that
+  open fails and the audit sink loses its events, and a sink that is on and, its links followed in the container, lands
+  anywhere but below `LOG_DIR` as the container resolves it, such as in its private `/tmp` through a link `check`
+  followed to the logs leaf on the host, each naming every repository polled, since a mistyped root would start without
+  the worktrees and host records the real one holds, and a sink outside the logs leaf loses what it writes with the
+  container; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach,
+  or whose clone registers it at another path, and one in a configured repository's directory that is a worktree of
+  another clone than the one `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks
+  every checkout against the listed clone; a registration a configured clone holds, in the git directory it shares with
+  its worktrees where the clone is a linked worktree itself, whose `gitdir` file cannot be read, so that nothing names
+  its checkout; and a worktree such a clone registers where the container has no checkout, such as one moved out of the
+  root, whose `.git` names another registration, such as one a clone moved away from left behind, that git cannot open
+  as a worktree sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's checkout
+  and stands anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one moved to another
+  issue's directory, or one the new root reaches only through a link below it, which the poller does not follow, though
   `WORKTREES_DIR` itself may be one: an issue's checkout is the worktree standing on the issue's branch, which git
   checks out in one worktree only, whatever its directory says, or else one named `issue-N` in the repository's
   directory, or its detached decomposer checkout there, `decompose-N`, which a run that left changes in it keeps for
@@ -1293,10 +1295,11 @@ storage from being mounted there is the operator's.
 worktree root that overlaps a clone, compared as `REPOS` and `WORKTREES_DIR` spell them, with no link resolved, so where
 either reaches its directory through a link, confirm by hand that the resolved directories stay apart, such as with
 `realpath`; a sink that is on and not a path below `LOG_DIR` whose directory exists, that leaves `LOG_DIR` through a
-link on the way or at the file itself, or whose link lands in a directory that does not exist; a `VERIFY_TIMEOUT` that
-is not a positive number of seconds; each repository without credentials, by name, and a token given both ways, for the
-whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It takes a
-sink set empty, `off`, `disabled`, or `none` for off, every sink alike, though `EVENT_LOG_PATH` reads only an empty
+link on the way or at the file itself, or that, its links followed as the filesystem follows them, passes through a
+directory that does not exist, a `..` step in a link included, the file alone allowed to be missing; a `VERIFY_TIMEOUT`
+that is not a positive number of seconds; each repository without credentials, by name, and a token given both ways, for
+the whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It takes
+a sink set empty, `off`, `disabled`, or `none` for off, every sink alike, though `EVENT_LOG_PATH` reads only an empty
 value as off and the rest as its path, so `check` passes `EVENT_LOG_PATH=off` while the container's start checks refuse
 it as a relative path: leave the audit sink empty to turn it off. It reads `REPOS` whole, one entry a line as well as
 `;`-separated, and the refusal of a directory every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a
@@ -1687,10 +1690,13 @@ Move it in this order, in either direction:
 1. With the old poller still running, read each open issue's pinned record, and wait while any holds a pending
    `developer_completion`, or, where the audit log is to be settled rather than copied, a
    `pending_auto_base_rebase_…` field, as above.
-2. Stop every poller that runs over either worktree root, the one leaving and the one taking the repository, a host
-   poller that keeps polling other repositories under one of them included: each holds its root's artifact lock while
-   it runs, and the records move only with both free. Read the pinned records again, and where a run captured one
-   meanwhile, start the old poller again and begin over.
+2. [Stop and hold](#stop-and-hold-every-poller) every poller that runs over either worktree root, the one leaving and
+   the one taking the repository, a host poller that keeps polling other repositories under one of them included, and
+   check that each is down as that section does, keeping the supervisor of each host service or wrapper disabled so that
+   nothing relaunches it. The transfer refuses while a process holds either root's artifact lock, but that is a further
+   guard, not proof that no poller runs: a poller holds the lock where it can open and lock the file, and polls without
+   it where it cannot. Read the pinned records again, and where a run captured one meanwhile, start the old poller again
+   and begin over.
 3. Take the repository out of the old poller's `REPOS` and list it in the new one's. Before editing a host poller's
    `REPOS`, set its `WORKTREES_DIR` to the root it runs under where its settings leave it unset: unset, the root is
    `wt-orchestrator` beside the first `REPOS` entry's clone, as spelled there, as
@@ -1703,20 +1709,32 @@ Move it in this order, in either direction:
    long as the old side's copy, and that each Claude Code conversation's worktree kept its path.
 7. Where the audit log was not settled, copy it, as above.
 8. Start the new poller, then restart each other poller stopped in the second step whose `REPOS` still lists a
-   repository. Leave stopped a host poller whose `REPOS` the move emptied: started from a source checkout with no
-   `REPOS`, a host daemon or `run.sh` [falls back](../configuration.md#developer-fallback-and-target-checks) to that
-   checkout's own repository, `chippingway/chipping-orchestrator` by default, which would then have two pollers.
+   repository. Leave stopped a host poller whose `REPOS` the move emptied, with its supervisor held disabled as the
+   second step left it, since an enabled one relaunches it: started from a source checkout with no `REPOS`, a host
+   daemon or `run.sh` [falls back](../configuration.md#developer-fallback-and-target-checks) to that checkout's own
+   repository, `chippingway/chipping-orchestrator` by default, which would then have two pollers.
 
 Select the conversations by name in the old home, here the operator's, with the ids the open issues' pinned records
-hold, and look at the list: each Codex file has to print its own id.
+hold, and look at the list: each Codex file has to print its own id. The selection looks only in the CLI homes there
+are, and fails, showing no list, when a lookup fails, with what `find` said, or when no home holds a conversation by an
+id, naming it; settle that before copying anything, since every conversation a pinned record names has to move.
 
 ```sh
 ids='019a2b3c-first-id 7d4e5f60-second-id'
-selection='for id in '"$ids"'; do
-  find .codex/sessions -name "rollout-*-$id.jsonl"
-  find .claude/projects -mindepth 2 -maxdepth 2 \( -name "$id.jsonl" -o -name "$id" \)
-  find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*"
-done 2> /dev/null'
+selection='unnamed=0
+for id in '"$ids"'; do
+  found=$(
+    if [ -d .codex/sessions ]; then find .codex/sessions -name "rollout-*-$id.jsonl" || exit; fi
+    if [ -d .claude/projects ]; then
+      find .claude/projects -mindepth 2 -maxdepth 2 \( -name "$id.jsonl" -o -name "$id" \) || exit
+    fi
+    if [ -d .gemini/antigravity-cli/conversations ]; then
+      find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
+    fi
+  ) || exit
+  if [ -n "$found" ]; then printf "%s\n" "$found"; else echo "no conversation is named $id" >&2; unnamed=1; fi
+done
+exit "$unnamed"'
 list=$(mktemp)
 (cd "$HOME" && sh -c "$selection") > "$list" && cat "$list"
 (cd "$HOME" && grep '^\.codex/' "$list" | while read -r file; do head -n 1 "$file" | jq -r .payload.id; done)
@@ -1814,17 +1832,20 @@ journal in place, and only its recovery, below, settles the roots. The journal i
 namespace, so a failure of that sync alone leaves the records moved and no journal: confirm with `cmp` that `TO` holds
 exactly the backup's `from/` copies of the repository's records and `FROM` none of them, then run `sync` on `TO`'s
 namespace, and do not run the transfer again, since with `FROM` empty it would refuse; only where `TO`'s records differ
-from those copies, restore both roots from the backup and retry, as below. The transfer refuses, changing nothing, while
-any process holds either root's `.artifact-maintenance.lock`, as every poller does while it runs; where `FROM` holds
-none of the repository's records while `TO` holds some; where the newest of `TO`'s records was modified in a later whole
-second than the newest of `FROM`'s, the two compared at one-second precision, so a `TO` record newer within the same
-second passes and is replaced; a record or namespace that is a link or no regular file; and a namespace this account
-cannot list and change. The times are a guard, not proof of which poller ran last: which root's records are current is
-the operator's to establish before naming `FROM`. Keep `BACKUP` outside both roots and every mount. A repository with no
-records under the root it leaves, a new one included, needs no transfer where the root it moves to holds none of its
-records either. Where that root holds some, the orchestrator would read them as current, and the transfer refuses, as
-above: once `FROM` and `TO` are confirmed, copy them out of `.issue-writer-claims/` and remove them by hand, with every
-poller over that root stopped, before the repository polls there.
+from those copies, restore both roots from the backup and retry, as below. The transfer refuses, leaving every record of
+both roots as it was, though the roots' locks, taken before most of these refusals, create `.artifact-maintenance.lock`
+in a root that has none: while any process holds either root's lock, which a poller holds while it runs where it can
+open and lock it, polling without it where it cannot, so the lock only adds to
+[stopping and holding](#stop-and-hold-every-poller) every poller of both roots; where `FROM` holds none of the
+repository's records while `TO` holds some; where the newest of `TO`'s records was modified in a later whole second than
+the newest of `FROM`'s, the two compared at one-second precision, so a `TO` record newer within the same second passes
+and is replaced; a record or namespace that is a link or no regular file; and a namespace this account cannot list and
+change. The times are a guard, not proof of which poller ran last: which root's records are current is the operator's to
+establish before naming `FROM`. Keep `BACKUP` outside both roots and every mount. A repository with no records under the
+root it leaves, a new one included, needs no transfer where the root it moves to holds none of its records either. Where
+that root holds some, the orchestrator would read them as current, and the transfer refuses, as above: once `FROM` and
+`TO` are confirmed, copy them out of `.issue-writer-claims/` and remove them by hand, with every poller over that root
+stopped, before the repository polls there.
 
 Until both roots hold what it moved, the transfer keeps a journal, `.transfer-repo-<id>` in `TO`'s namespace, naming
 both roots and the backup. One interrupted, such as by a failed removal from `FROM` or a failed sync after the removals
@@ -1896,19 +1917,23 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   nothing started; `render` and `probe` refusing a
   settings-file token before running anything and printing none; `REPOS` read whole, one entry a line; a missing
   shared path naming both repositories; and two deployments keeping their own verification commands.
-- [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point
-  on the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is
-  refused by repository, and an override in file mode and a database credential for the container; and each path,
-  sink linked into a missing directory or out of the log directory, and moved, unreachable, or unopenable worktree
-  is refused by name, a registered one included whose clone moved, beside a new worktree root or under the old one,
-  an issue's worktree or decomposer checkout left under a previous root, an issue's reached through a link below the
-  new one or in another issue's directory, one of another clone than `REPOS` lists, and a registration whose `gitdir`
-  file is gone.
+- [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point on
+  the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is refused
+  by repository, and an override in file mode and a database credential for the container; and each path, sink linked
+  into a missing directory, through one by a `..` step, or out of the log directory, and moved, unreachable, or
+  unopenable worktree is refused by name, a registered one included whose clone moved, beside a new worktree root or
+  under the old one, an issue's worktree or decomposer checkout left under a previous root, an issue's reached through a
+  link below the new one or in another issue's directory, one of another clone than `REPOS` lists, and a registration
+  whose `gitdir` file is gone.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
-  held, where the target holds a newer record or the source none while the target has some, on a namespace it cannot
-  list, on a retry after an interrupted transfer, and on unusable arguments or entries, and stop with nothing
-  removed where the new root cannot be synced.
+  held, where the target's newest record was modified in a later whole second than the source's newest, or the source
+  holds none while the target has some, on a namespace it cannot list, on a retry after an interrupted transfer, and on
+  unusable arguments or entries, and stop with nothing removed where the new root cannot be synced.
+- [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
+  selection of a [cutover](#cutting-a-repository-over) on disposable homes: a home with one CLI's conversations alone
+  lists them, and an id no home holds a conversation by, or a lookup that fails before one that succeeds, fails it,
+  showing no list.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from

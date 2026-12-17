@@ -66,8 +66,10 @@ _DRAFT = "draft"
 _UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
 # A sink linked below the log directory, where the link leads, and what the refusal says.
+_UNRESOLVED = "does not resolve into an existing directory in the container, its links followed:"
 _LINKED_SINKS = (
-    ("missing/events.jsonl", "EVENT_LOG_PATH {linked}, {root}/logs/missing is not an existing directory in"),
+    ("missing/events.jsonl", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{root}}/logs/missing: No such file"),
+    ("missing/../current.jsonl", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{root}}/logs/missing: No such file"),
     ("../elsewhere.jsonl", "EVENT_LOG_PATH {linked} resolves to {root}/elsewhere.jsonl in the container, outside"),
 )
 # Settings naming a missing directory, what the refusal says, and what the same line adds.
@@ -87,7 +89,7 @@ def _missing_paths(missing: Path) -> tuple[_PathCase, ...]:
         ({"WORKTREES_DIR": None}, "WORKTREES_DIR is not set", _NEEDED),
         ({"WORKTREES_DIR": str(missing)}, f"WORKTREES_DIR {missing} is not an existing directory", _NEEDED),
         ({"LOG_DIR": str(missing)}, f"LOG_DIR {missing} is not an existing directory", _NEEDED),
-        ({"EVENT_LOG_PATH": str(events)}, f"the directory of EVENT_LOG_PATH {events}", _NEEDED),
+        ({"EVENT_LOG_PATH": str(events)}, f"EVENT_LOG_PATH {events} {_UNRESOLVED}", _NEEDED),
         ({"REPOS": f"{_SECOND}|{missing}|main"}, f"target {missing} for '{_SECOND}'", _SECOND),
     )
 

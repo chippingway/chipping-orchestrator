@@ -18,13 +18,14 @@ may replace for all of them; a `GITHUB_TOKEN` set empty is refused. The
 analytics database's `ANALYTICS_DB_URL`, which polling never reads and the
 agents would receive, is refused. `WORKTREES_DIR` has to be set and, like
 `LOG_DIR` and the directory each enabled sink lands in, links followed, an
-existing directory the account writes, and each sink has to land below LOG_DIR
-as it resolves here, so a mistyped root is never started on empty, without the
-worktrees and host records kept in the real one, and no audit event is lost to
-a missing directory or the container's private storage; a refusal of one names every
-repository polled, since each needs it. Every checkout two levels below it
-that is a linked worktree has to reach the clone metadata its `.git` names,
-registered back at its own path, and, in a configured repository's directory,
+existing directory the account writes, every directory the sink passes through
+on the way, `..` steps included, existing as well, and each sink has to land
+below LOG_DIR as it resolves here, so a mistyped root is never started on empty,
+without the worktrees and host records kept in the real one, and no audit event
+is lost to a missing directory or the container's private storage; a refusal of
+one names every repository polled, since each needs it. Every checkout two
+levels below it that is a linked worktree has to reach the clone metadata its
+`.git` names, registered back at its own path, and, in a configured repository's directory,
 to be a worktree of that repository's configured clone; every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
 is a linked worktree itself, has to have a readable `gitdir` file naming it,
@@ -51,6 +52,7 @@ its check also looks for the tokens in that file. Run as `start_checks.py
 settings, as the runbook's Codex import does before it replaces a saved login;
 it exits with 1 and says why when FILE holds no tokens.
 """
+import errno
 import json
 import os
 import shlex
@@ -87,6 +89,8 @@ _DATABASE_URL = "ANALYTICS_DB_URL"
 _WORKTREES_DIR = "WORKTREES_DIR"
 # How the directory of an issue's decomposer checkout starts, below its repository's.
 _DECOMPOSE = "decompose-"
+# How many links the kernel follows while opening one path before it gives up.
+_LINK_HOPS = 40
 # What a sink or the database setting reads as off.
 _OFF = frozenset(("", "off", "disabled", "none"))
 _BIND_TOKEN = (
@@ -295,14 +299,33 @@ def _sink_problem(name: str, sink: Path, logs: Path) -> str:
     """
     if not sink.is_absolute():
         return _directory_problem(f"the directory of {name} {sink},", sink.parent)
-    # Where the file lands, every link on the way and at the file itself followed.
-    landing = Path(os.path.realpath(sink))
+    try:
+        landing = _landing(sink)
+    except OSError as error:
+        return (
+            f"{name} {sink} does not resolve into an existing directory in the container, its links followed: "
+            f"{error.filename}: {error.strerror or error}; create the directory or point it at one below LOG_DIR"
+        )
     if landing == logs or not landing.is_relative_to(logs):
         return (
             f"{name} {sink} resolves to {landing} in the container, outside LOG_DIR, which resolves to {logs}, "
             "so what it writes would not outlive the container; point it at a file below LOG_DIR"
         )
     return _directory_problem(f"the directory of {name} {sink},", landing.parent)
+
+
+def _landing(sink: Path) -> Path:
+    """Where `sink` lands as the filesystem opens it, every link followed; only the file itself may be missing.
+
+    Each directory on the way is resolved strictly, so one a `..` step passes
+    through has to exist, as it does when the daemon opens the file. Raises
+    OSError where one does not, or where the links loop.
+    """
+    for _ in range(_LINK_HOPS):
+        if not sink.is_symlink():
+            return Path(os.path.realpath(sink.parent, strict=True)) / sink.name
+        sink = sink.parent / os.readlink(sink)
+    raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(sink))
 
 
 def _repair(checkout: Path | str) -> str:

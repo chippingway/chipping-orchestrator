@@ -213,6 +213,7 @@ _REFUSALS = (
     ({}, {"FAKE_IMAGE_MISSING": "1"}, ("AGENT_IMAGE chipping-orchestrator-test:absent is not on this host;",)),
 )
 _CLONE_AT = "acme/api|{at}|main"
+_STEPPING = "{logs}/stepping.jsonl does not resolve into an existing directory: {logs}/stepping.jsonl: No such file"
 # Polling settings the check is given, with `{root}`, `{project}`, and `{logs}`
 # the deployment's, and what its refusal says: the container reaches clones,
 # the worktree root, and sinks at the host's paths or not at all.
@@ -230,7 +231,8 @@ _POLLING_REFUSALS = (
     ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, (f"t.jsonl is in a directory that does not exist.{_NEEDED}",)),
     ({_EVENTS: "{logs}/archive/e.jsonl"}, ("{logs}/archive/e.jsonl resolves to {project}/api/e.jsonl, outside",)),
     ({_EVENTS: "{logs}/linked.jsonl"}, ("{logs}/linked.jsonl resolves to {project}/api/e.jsonl, outside",)),
-    ({_EVENTS: "{logs}/dangling.jsonl"}, (f"{{logs}}/absent/e.jsonl, in a directory that does not exist.{_NEEDED}",)),
+    ({_EVENTS: "{logs}/dangling.jsonl"}, (f"{{logs}}/dangling.jsonl: No such file or directory.{_NEEDED}",)),
+    ({_EVENTS: "{logs}/stepping.jsonl"}, (f"{_STEPPING} or directory.{_NEEDED}",)),
     ({"VERIFY_TIMEOUT": "0"}, ('VERIFY_TIMEOUT is "0", not a positive number of seconds.',)),
 )
 _ABSENT = "absent.env"
@@ -398,6 +400,8 @@ class DeploymentCheckTest(_ComposeCase):
         (self.deployment.logs / "archive").symlink_to(clone, target_is_directory=True)
         (self.deployment.logs / "linked.jsonl").symlink_to(clone / "e.jsonl")
         (self.deployment.logs / "dangling.jsonl").symlink_to("absent/e.jsonl")
+        # One stepping back out of a directory that does not exist, which the filesystem cannot pass through.
+        (self.deployment.logs / "stepping.jsonl").symlink_to("absent/../current.jsonl")
 
     def run_script(self, *arguments: str, **settings: str) -> subprocess.CompletedProcess[str]:
         """Run the script as the operator whose home the deployment's stand-in is, `settings` filled in."""
