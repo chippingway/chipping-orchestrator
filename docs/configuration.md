@@ -251,7 +251,8 @@ CLIs' sign-ins, histories, and caches across containers; the
 Claude Code, and Antigravity in to their accounts from a setup shell that never polls, and covers what the daemon's
 start refuses, backups, reauthentication, and each provider's limits. The
 [service runbook](configuration/operations.md#running-the-agent-container-as-a-service) runs the agent image as a
-contained Compose service: one project directory and the external logs leaf as its only host paths, a read-only root
+contained Compose service: one project directory and the external logs leaf as its only writable host paths, beside
+each repository's token file bound read-only on its own where the repositories read token files, a read-only root
 without capabilities, bounded resources, an executable `/tmp`, and a bridge whose outbound policy the operator
 installs from an example and verifies with reachability probes.
 

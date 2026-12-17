@@ -20,11 +20,13 @@ not at its issue's path stops it naming `git worktree move`, and put back, it
 starts. So does one a clone registers that the container does not reach, a
 dirty one moved out of the worktree root, named with its repository until it
 is back, the registrations of a target that is itself a linked worktree
-included; one left under a previous worktree root until it is moved, or
-reached through a link below the new root until the link is gone; one of
-another clone than `REPOS` lists until the list names its own; and one git
-cannot open, naming the clone's registration to restore, until it is
-restored. A refused start never starts the orchestrator.
+included; a registration whose gitdir file is gone, its checkout outside the
+root, until `git worktree repair` restores it and the root is set back; one left
+under a previous worktree root until it is moved, a retained decomposer checkout
+included, its changes moving with it, or reached through a link below the new
+root until the link is gone; one of another clone than `REPOS` lists until the
+list names its own; and one git cannot open, naming the clone's registration to
+restore, until it is restored. A refused start never starts the orchestrator.
 
 `test_agent_bootstrap.py` covers the sign-ins and billing settings, and
 `test_deployment_lifecycle.py` the same requirements in the image.
@@ -53,8 +55,13 @@ _TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
 _BROKEN_TOKENS = (("", "is empty"), (None, "does not exist"))
 _REPAIR = "git worktree repair"
 _AT = "-C"
-# Moving a worktree from its clone, as a refusal says to.
-_MOVE = ("worktree", "move")
+_WORKTREE = "worktree"
+_DOT_GIT = ".git"
+_KEPT = "the work is kept"
+_NEW_ROOT = "new"
+# Moving a worktree from its clone, as a refusal says to, and repairing one.
+_MOVE = (_WORKTREE, "move")
+_REPAIRING = (_WORKTREE, "repair")
 _DRAFT = "draft"
 _UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
@@ -155,10 +162,10 @@ class _PollingCase(unittest.TestCase):
     def add_worktree(self, branch: str, checkout: Path) -> None:
         """Add a worktree of the first clone at `checkout`, on the new branch `branch`."""
         clone = str(self.session.project)
-        _git(_AT, clone, "worktree", "add", "-q", "-b", branch, str(checkout))
+        _git(_AT, clone, _WORKTREE, "add", "-q", "-b", branch, str(checkout))
 
 
-class CredentialStartTest(_PollingCase):
+class SettingsStartTest(_PollingCase):
     def test_both_credential_modes_start(self) -> None:
         self.assert_started()
         for token in self.tokens.values():
@@ -194,8 +201,6 @@ class CredentialStartTest(_PollingCase):
         self.write_settings(**{_DATABASE_URL: "off"})
         self.assert_started()
 
-
-class PathStartTest(_PollingCase):
     def test_missing_paths_are_named(self) -> None:
         missing = self.session.root / "missing"
         for overrides, phrase, needed in _missing_paths(missing):
@@ -203,18 +208,6 @@ class PathStartTest(_PollingCase):
                 self.write_settings(**overrides)
                 self.assert_refused_alongside(phrase, needed)
         self.assertFalse(missing.exists(), "the start made none of them")
-
-    def test_moved_worktree_is_named_until_put_back(self) -> None:
-        registered = self.linked_worktree()
-        moved = registered.with_name("issue-2")
-        shutil.move(registered, moved)
-        self.assert_refused(f"{moved}: its clone registers it at {registered}", _REPAIR)
-        self.assertTrue((moved / ".git").is_file(), "the moved worktree is kept")
-        _git(_AT, str(self.session.project), "worktree", "repair", str(moved))
-        self.assert_refused(f"{moved}, issue #1's, which the poller looks for at {registered}", "git worktree move")
-        moving = (*_MOVE, str(moved), str(registered))
-        _git(_AT, str(self.session.project), *moving)
-        self.assert_started()
 
     def test_linked_sinks_are_named(self) -> None:
         root = self.session.root
@@ -224,6 +217,20 @@ class PathStartTest(_PollingCase):
                 linked.symlink_to(target)
                 self.write_settings(EVENT_LOG_PATH=str(linked))
                 self.assert_refused(said.format(linked=linked, root=root), _NEEDED)
+
+
+class PathStartTest(_PollingCase):
+    def test_moved_worktree_is_named_until_put_back(self) -> None:
+        registered = self.linked_worktree()
+        moved = registered.with_name("issue-2")
+        shutil.move(registered, moved)
+        self.assert_refused(f"{moved}: its clone registers it at {registered}", _REPAIR)
+        self.assertTrue((moved / _DOT_GIT).is_file(), "the moved worktree is kept")
+        _git(_AT, str(self.session.project), *_REPAIRING, str(moved))
+        self.assert_refused(f"{moved}, issue #1's, which the poller looks for at {registered}", "git worktree move")
+        moving = (*_MOVE, str(moved), str(registered))
+        _git(_AT, str(self.session.project), *moving)
+        self.assert_started()
 
     def test_worktree_of_another_clone_is_named(self) -> None:
         registered = self.linked_worktree()
@@ -242,7 +249,7 @@ class PathStartTest(_PollingCase):
         clone = self.session.project
         named = f"{support.REPOSITORY}: its clone {clone} registers a worktree at {registered}, which this container"
         self.assert_refused(named, _REPAIR)
-        self.assertEqual((saved / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
+        self.assertEqual((saved / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, _KEPT)
         saved.rename(registered)
         self.assert_started()
 
@@ -261,7 +268,7 @@ class PathStartTest(_PollingCase):
         self.assert_started()
 
     def test_unreachable_clone_metadata_is_named(self) -> None:
-        marker = self.linked_worktree() / ".git"
+        marker = self.linked_worktree() / _DOT_GIT
         linked = marker.read_text(encoding=support.ENCODING)
         gone = self.session.root / "gone"
         unreachable = f"gitdir: {gone}\n"
@@ -272,18 +279,50 @@ class PathStartTest(_PollingCase):
         self.assert_started()
 
 
+    def test_registration_without_gitdir_is_named(self) -> None:
+        registered = self.linked_worktree()
+        (registered / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
+        fresh = self.session.root / _NEW_ROOT
+        fresh.mkdir()
+        self.write_settings(WORKTREES_DIR=str(fresh))
+        clone = self.session.project
+        entry = clone / _DOT_GIT / "worktrees" / registered.name
+        (entry / "gitdir").unlink()
+        said = f"{support.REPOSITORY}: its clone {clone} holds the worktree registration {entry}, whose"
+        self.assert_refused(said, "`git worktree repair CHECKOUT`")
+        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, _KEPT)
+        _git(_AT, str(clone), *_REPAIRING, str(registered))
+        self.write_settings()
+        self.assert_started()
+
+    def test_decomposer_left_under_old_root_is_named(self) -> None:
+        clone = str(self.session.project)
+        issue = self.linked_worktree()
+        left = issue.with_name("decompose-1")
+        _git(_AT, clone, _WORKTREE, "remove", str(issue))
+        _git(_AT, clone, _WORKTREE, "add", "--detach", str(left))
+        (left / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
+        expected = self.session.root / _NEW_ROOT / left.parent.name / left.name
+        expected.parent.mkdir(parents=True)
+        self.write_settings(WORKTREES_DIR=str(expected.parent.parent))
+        said = f"at {left}, issue #1's decomposer checkout, which the poller looks for at {expected}"
+        self.assert_refused(f"{support.REPOSITORY}: its clone {clone} registers a worktree", said)
+        _git(_AT, clone, *_MOVE, str(left), str(expected))
+        self.assert_started()
+        self.assertEqual((expected / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work moved")
+
 
 class MovedPathStartTest(_PollingCase):
     def test_left_worktree_is_named_beside_a_new_root(self) -> None:
         registered = self.linked_worktree()
         (registered / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
         relocated = self.relocate_clone()
-        fresh = self.session.root / "new"
+        fresh = self.session.root / _NEW_ROOT
         fresh.mkdir()
         self.write_settings(REPOS=self.listed_at(relocated), WORKTREES_DIR=str(fresh))
         named = f"{support.REPOSITORY}: its clone {relocated} registers a worktree at {registered}, whose .git names"
         self.assert_refused(named, _REPAIR)
-        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
+        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, _KEPT)
 
     def test_left_worktree_under_its_root_is_named(self) -> None:
         registered = self.linked_worktree()
@@ -293,7 +332,7 @@ class MovedPathStartTest(_PollingCase):
 
     def test_root_linked_to_the_old_one_is_named(self) -> None:
         registered = self.linked_worktree()
-        fresh = self.session.root / "new"
+        fresh = self.session.root / _NEW_ROOT
         fresh.mkdir()
         link = fresh / registered.parent.name
         link.symlink_to(registered.parent)
@@ -308,13 +347,13 @@ class MovedPathStartTest(_PollingCase):
     def test_worktree_under_the_old_root_is_named(self) -> None:
         registered = self.linked_worktree()
         (registered / _DRAFT).write_text(_UNFINISHED, encoding=support.ENCODING)
-        expected = self.session.root / "new" / "acme__api" / "issue-1"
+        expected = self.session.root / _NEW_ROOT / "acme__api" / "issue-1"
         expected.parent.parent.mkdir()
         self.write_settings(WORKTREES_DIR=str(expected.parent.parent))
         clone = self.session.project
         named = f"{support.REPOSITORY}: its clone {clone} registers a worktree at {registered}, issue #1's, which"
         self.assert_refused(named, f"looks for at {expected}", f"git worktree move {registered} {expected}`")
-        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, "the work is kept")
+        self.assertEqual((registered / _DRAFT).read_text(encoding=support.ENCODING), _UNFINISHED, _KEPT)
         expected.parent.mkdir()
         moving = (*_MOVE, str(registered), str(expected))
         _git(_AT, str(clone), *moving)
@@ -324,7 +363,7 @@ class MovedPathStartTest(_PollingCase):
     def test_worktree_git_cannot_open_is_named(self) -> None:
         registered = self.linked_worktree()
         clone = self.session.project
-        common = clone / ".git" / "worktrees" / "issue-1" / "commondir"
+        common = clone / _DOT_GIT / "worktrees" / "issue-1" / "commondir"
         common.unlink()
         named = f"{support.REPOSITORY}: its clone {clone} registers a worktree at {registered}, which"
         self.assert_refused(named, "git cannot open", f"in {common.parent}, keeping the checkout")

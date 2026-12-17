@@ -71,9 +71,13 @@
 #                first, and the journal, naming that copy, stays in TO's
 #                namespace until both roots hold what the transfer moved; TO,
 #                its namespace, and each record copied there are synced before
-#                anything is removed, so a failure before then leaves FROM's
-#                records in place, while one once removals have begun leaves
-#                the journal for its recovery
+#                TO's older records and then FROM's are removed, so a failure
+#                before FROM's removal leaves every one of FROM's records in
+#                place, TO's older ones perhaps removed, and any failure after
+#                the journal is written and before it is deleted leaves the
+#                journal for its recovery. The journal is deleted before the
+#                last sync of TO's namespace, so that sync failing leaves the
+#                records moved and no journal
 #
 # Settings come from the environment:
 #
@@ -362,7 +366,9 @@ check_below_project() {
 # Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
 # path below LOG_DIR whose directory exists, and lands there, in a directory
 # that exists, once every link on the way, a link at the file itself
-# included, is followed.
+# included, is followed. Off is empty, off, disabled, or none for every sink,
+# though EVENT_LOG_PATH reads only empty as off, so the container's start
+# checks refuse the others there.
 check_sink() {
     local name=$1 value logs=${settings[LOG_DIR]} landing
     value=$(trim "$2")

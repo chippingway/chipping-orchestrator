@@ -27,13 +27,15 @@ that is a linked worktree has to reach the clone metadata its `.git` names,
 registered back at its own path, and, in a configured repository's directory,
 to be a worktree of that repository's configured clone; every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
-is a linked worktree itself, has to be there, wherever the clone registers it,
-to name that registration back, and to open in git as a worktree sharing the
-clone's git directory; and an issue's worktree, the one standing on the
-issue's branch, or else one named `issue-N` in the repository's directory, has
-to be where `WORKTREES_DIR` puts it, reached through no link below the root,
-since git checks a branch out in one worktree only and the poller follows no
-such link.
+is a linked worktree itself, has to have a readable `gitdir` file naming it,
+to be there, wherever the clone registers it, to name that registration back,
+and to open in git as a worktree sharing the clone's git directory; and an
+issue's checkout, the worktree standing on the issue's branch, or else one
+named `issue-N`, or its detached decomposer checkout `decompose-N`, in the
+repository's directory, has to be where `WORKTREES_DIR` puts it, reached
+through no link below the root, since git checks a branch out in one worktree
+only, the poller follows no such link, and a checkout it does not find is
+one it makes afresh, leaving the old one's changes behind.
 One moved without `git worktree repair`, left behind by a clone that moved,
 missing what git keeps for it, or left under a previous root is named, with
 its repository, and nothing is changed.
@@ -83,6 +85,8 @@ _GITHUB_TOKEN = "GITHUB_TOKEN"
 _TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
 _DATABASE_URL = "ANALYTICS_DB_URL"
 _WORKTREES_DIR = "WORKTREES_DIR"
+# How the directory of an issue's decomposer checkout starts, below its repository's.
+_DECOMPOSE = "decompose-"
 # What a sink or the database setting reads as off.
 _OFF = frozenset(("", "off", "disabled", "none"))
 _BIND_TOKEN = (
@@ -416,9 +420,17 @@ def _registration_problems(spec: Any) -> list[str]:
         return [f"{slug}: its clone's worktree registrations {registrations} cannot be read ({error})"]
     found = []
     for entry in entries:
+        if not entry.is_dir():
+            continue
         try:
             recorded = (entry / "gitdir").read_text(encoding="utf-8", errors="replace").strip()
-        except OSError:
+        except OSError as error:
+            found.append(
+                f"{slug}: its clone {clone} holds the worktree registration {entry}, whose gitdir file cannot be "
+                f"read ({error.strerror or error}), so nothing names its checkout, which `git worktree prune` would "
+                f"drop; run `git worktree repair CHECKOUT` from the clone with the checkout whose .git names {entry}, "
+                "keeping it and its changes; nothing was changed",
+            )
             continue
         # The path is relative to the registration where git wrote it so.
         checkout = (entry / recorded).parent
@@ -480,23 +492,34 @@ def _checked_out(entry: Path) -> str:
     return ""
 
 
-def _issue_of(spec: Any, entry: Path, checkout: Path) -> int | None:
-    """The issue of the repository `spec` whose worktree `checkout`, registered as `entry`, is; None for none.
+def _owned_path(spec: Any, entry: Path, checkout: Path) -> tuple[str, Path] | None:
+    """Whose checkout of the repository `spec` `checkout`, registered as `entry`, is, and where the poller keeps it.
 
-    The issue whose branch it stands on, which git checks out in one worktree
-    only, whatever its directory says; otherwise the one its directory names,
-    `issue-N` in the directory named for the repository, as the poller makes
-    them under any root.
+    An issue's where it stands on the issue's branch, which git checks out in
+    one worktree only, whatever its directory says; otherwise what its
+    directory names in the directory named for the repository, as the poller
+    makes them under any root: `issue-N`, the issue's worktree, or
+    `decompose-N`, the issue's detached decomposer checkout, which the poller
+    keeps where a run left changes in it. None for none of these.
     """
-    from orchestrator.git.worktrees import naming, paths
+    from orchestrator.git.worktrees import decomposition, naming, paths
 
     branch = _checked_out(entry)
     number = paths._issue_segment_number(branch.rpartition("/")[2])
     if number is not None and branch == naming._branch_name(spec, number):
-        return number
+        return f"issue #{number}'s", paths._worktree_path(spec, number)
     if checkout.parent.name != naming._sanitize_slug(spec.slug):
         return None
-    return paths._issue_segment_number(checkout.name)
+    number = paths._issue_segment_number(checkout.name)
+    if number is not None:
+        return f"issue #{number}'s", paths._worktree_path(spec, number)
+    if not checkout.name.startswith(_DECOMPOSE):
+        return None
+    # The same number, parsed as strictly as an issue directory's.
+    number = paths._issue_segment_number(checkout.name.replace(_DECOMPOSE, "issue-", 1))
+    if number is None:
+        return None
+    return f"issue #{number}'s decomposer checkout", decomposition._decompose_worktree_path(spec, number)
 
 
 def _linked_below(root: Path, layout: Path) -> Path | None:
@@ -510,27 +533,26 @@ def _linked_below(root: Path, layout: Path) -> Path | None:
 
 
 def _placement_problem(spec: Any, entry: Path, checkout: Path) -> str:
-    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's.
+    """Why `checkout`, an issue's checkout of the repository `spec`, is not where `WORKTREES_DIR` puts it.
 
     As the poller places one: `WORKTREES_DIR` may be reached through a link,
-    but nothing below it, so the checkout has to resolve to the issue's
-    directory below the resolved root.
+    but nothing below it, so the checkout has to resolve to its directory
+    below the resolved root.
     """
     from orchestrator import config
-    from orchestrator.git.worktrees import paths
 
-    number = _issue_of(spec, entry, checkout)
-    if number is None:
+    owned = _owned_path(spec, entry, checkout)
+    if owned is None:
         return ""
-    expected = paths._worktree_path(spec, number)
+    whose, expected = owned
     layout = expected.relative_to(config.WORKTREES_DIR)
     if Path(os.path.realpath(checkout)) == Path(os.path.realpath(config.WORKTREES_DIR)) / layout:
         return ""
     link = _linked_below(config.WORKTREES_DIR, layout)
     unlinked = f"remove the link {link}, which keeps what it names, then " if link is not None else ""
     return (
-        f"{checkout}, issue #{number}'s, which the poller looks for at {expected}, under WORKTREES_DIR, following no "
-        f"link below it, and could not check out there; {unlinked}keep its work by moving it from the clone, "
+        f"{checkout}, {whose}, which the poller looks for at {expected}, under WORKTREES_DIR, following no "
+        f"link below it, and would not use where it is; {unlinked}keep its work by moving it from the clone, "
         f"`mkdir -p {expected.parent} && "
         f"git worktree move {checkout} {expected}`, or, across filesystems, by copying it whole and running "
         f"`git worktree repair {expected}` from the clone, or set WORKTREES_DIR back; nothing was changed"
