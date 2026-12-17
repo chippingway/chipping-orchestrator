@@ -249,7 +249,11 @@ target's toolchain, such as Poetry for this repository or Swift. The agent's hom
 CLIs' sign-ins, histories, and caches across containers; the
 [sign-in runbook](configuration/operations.md#signing-the-agent-clis-in-in-a-container) provisions it, signs Codex,
 Claude Code, and Antigravity in to their accounts from a setup shell that never polls, and covers what the daemon's
-start refuses, backups, reauthentication, and each provider's limits.
+start refuses, backups, reauthentication, and each provider's limits. The
+[service runbook](configuration/operations.md#running-the-agent-container-as-a-service) runs the agent image as a
+contained Compose service: one project directory and the external logs leaf as its only host paths, a read-only root
+without capabilities, bounded resources, an executable `/tmp`, and a bridge whose outbound policy the operator
+installs from an example and verifies with reachability probes.
 
 ## Deploying without migration
 

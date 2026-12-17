@@ -1,0 +1,68 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# A plan for docker/deployment.sh probe, which docker/reachability.py reads
+# inside a one-off container of the agent service. Copy it beside the
+# deployment's settings, keep the probes this deployment's agents need, and
+# add the addresses of this host and its LAN:
+#
+#   DEPLOYMENT_ENV=~/.config/chipping-orchestrator/deployment.env \
+#     docker/deployment.sh probe ~/.config/chipping-orchestrator/reachability.plan
+#
+# Its deny probes are of two kinds. A policy probe, under "The policy
+# closes", proves the policy changed reachability: it connects, and fails,
+# when the plan is probed before the policy is loaded, and passes once it is.
+# An isolation probe, under "Never reachable", passes at every stage, before
+# the policy, with it, and after a rollback; one that ever connects means the
+# destination is open to the bridge whatever the policy does.
+
+timeout 5
+
+# DNS, through the resolver Docker gives the container.
+resolve github.com
+resolve api.anthropic.com
+
+# GitHub: the orchestrator's API calls, and every clone, fetch, and push.
+allow github.com:443
+allow api.github.com:443
+
+# Sign-in and inference for the CLIs the configured roles use: the hosts the
+# pinned releases name for them.
+allow chatgpt.com:443                       # Codex
+allow auth.openai.com:443                   # Codex sign-in refresh
+allow api.anthropic.com:443                 # Claude Code
+allow platform.claude.com:443               # Claude Code sign-in refresh
+allow cloudcode-pa.googleapis.com:443       # Antigravity
+allow daily-cloudcode-pa.googleapis.com:443 # Antigravity
+allow oauth2.googleapis.com:443             # Antigravity sign-in refresh
+
+# The target's package sources: PyPI for a Poetry target; for a Swift
+# package, the Git hosts its manifest names.
+allow pypi.org:443
+allow files.pythonhosted.org:443
+
+# The policy closes: the host, through the bridge's gateway, the first
+# address of AGENT_SUBNET, on a port it listens on: its SSH server here.
+deny 172.31.241.1:22                        # the host, through the gateway
+# With AGENT_IPV6=true, the same through the first address of AGENT_SUBNET_V6:
+# deny [fd5c:9e1b:7a42:241::1]:22           # the host, through the gateway, IPv6
+
+# The policy closes: this host's own addresses and a machine in each of the
+# LAN's prefixes, each on a port that answers there, a disposable listener's
+# where nothing does.
+# deny 192.168.1.10:22                      # the host, through its LAN address
+# deny 192.168.1.10:8080                    # a port the host publishes on all its addresses
+# deny 192.168.1.1:80                       # another machine on the LAN
+# deny [2001:db8:1::10]:22                  # the host, through its IPv6 address
+# deny [2001:db8:1::20]:8000                # a LAN machine in a delegated IPv6 prefix
+
+# Never reachable: the analytics database. Through the gateway and the
+# host's other addresses, on the host port its settings give POSTGRES_PORT,
+# 5432 by default, which analytics-db/compose.yml publishes on the host's
+# loopback alone; and at its container's address on its own Docker network,
+# which `docker inspect orchestrator-analytics-db` shows, on the container's
+# own port, 5432 whatever POSTGRES_PORT says.
+deny 172.31.241.1:5432                      # its host port, through the gateway
+# deny 192.168.1.10:5432                    # its host port, through the host's LAN address
+# deny [fd5c:9e1b:7a42:241::1]:5432         # its host port, through the gateway, IPv6
+# deny 172.19.0.2:5432                      # its container, on the container's port

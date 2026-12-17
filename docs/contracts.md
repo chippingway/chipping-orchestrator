@@ -1071,10 +1071,12 @@ container, or VM.
 
 **Specs:** [tokens](configuration.md#github-personal-access-token),
 [push authentication](architecture.md#push-path-gitbranch_transport_push_branch),
-[filtering](architecture.md#environment-filtering-agentsenvironmentfilter_agent_env).
+[filtering](architecture.md#environment-filtering-agentsenvironmentfilter_agent_env),
+[agent container](security.md#agent-container-boundary).
 
 **Checks:** [`.env` loading](../tests/config/test_dotenv.py),
-[resolution](../tests/config/test_credentials.py), [transport](../tests/git/test_credentials.py).
+[resolution](../tests/config/test_credentials.py), [transport](../tests/git/test_credentials.py),
+[container containment](../tests/repository/test_deployment_containment.py).
 
 ## C-12: Observation and the audit recovery exception
 

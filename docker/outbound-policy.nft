@@ -1,0 +1,115 @@
+#!/usr/sbin/nft -f
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# An example outbound policy for the agent service's bridges, for the operator
+# to copy, adapt, and install on the Docker host; nothing in this repository
+# installs it. docs/security.md says what it blocks and what it leaves open,
+# and docs/configuration/operations.md how to install, verify, and roll it
+# back.
+#
+# Everything sits in one table of its own, so loading the file replaces this
+# table alone, in one transaction, and leaves Docker's rules and every other
+# table as they are; deleting the table is the whole rollback:
+#
+#   nft delete table inet chipping_orchestrator_agent
+#
+# One host keeps one copy of this file, which polices every deployment's
+# bridge listed in agent_bridges: a second copy loading the same table would
+# replace the first's.
+#
+# The chains hook in at a priority ahead of the filter tables Docker's
+# iptables and nftables backends install. A packet any table's chain drops
+# stays dropped, so what this table drops nothing else lets through, and what
+# it accepts the other tables still judge.
+#
+# Matching is on the bridges' interface names, which docker/compose.yml fixes
+# with AGENT_BRIDGE, so the rules hold before a bridge exists and across its
+# recreation. From those bridges:
+#
+#   - traffic addressed to the host itself, through any of its addresses, is
+#     dropped, IPv6 neighbor discovery with the bridge's address aside;
+#   - forwarded traffic is dropped when Docker rewrote its destination for a
+#     port the host publishes, and when it is bound for a range the
+#     private_v4 and private_v6 sets list: the private, loopback,
+#     link-local, shared, and multicast ranges they start with, and the LAN
+#     prefixes the operator adds;
+#   - the exceptions sets let chosen destinations through both, such as a
+#     LAN package mirror, or a LAN resolver named for the containers
+#     explicitly, with a dns setting: Docker's embedded resolver asks the
+#     ones it takes from the host's resolv.conf from the host itself, which
+#     these chains never see;
+#   - everything else, the public internet with the providers, GitHub, and
+#     public package sources, is left to the host's other rules, and so is a
+#     LAN address in no listed range, such as one in a globally routed IPv6
+#     prefix delegated to the LAN that private_v6 does not list.
+#
+# These rules judge new connections. Both chains first accept the packets of
+# a connection already established, or related to one, so a connection
+# opened before this table was loaded, or before a reload that closes its
+# destination, carries on until it ends: load the table before the agent
+# service starts, and restart the service after such a reload.
+
+define agent_bridges = { "orch-agent0" }
+
+table inet chipping_orchestrator_agent
+delete table inet chipping_orchestrator_agent
+
+table inet chipping_orchestrator_agent {
+    # Add to these two sets every prefix the host's LAN uses outside their
+    # ranges, such as a globally routed IPv6 prefix delegated to the LAN,
+    # written into private_v6 as
+    #   elements = { ..., ff00::/8, 2001:db8:42:100::/56 }
+    set private_v4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
+            192.168.0.0/16, 224.0.0.0/3,
+        }
+    }
+
+    set private_v6 {
+        type ipv6_addr
+        flags interval
+        elements = { ::/127, ::ffff:0.0.0.0/96, fc00::/7, fe80::/10, ff00::/8 }
+    }
+
+    # Destinations the bridges may reach in spite of the rules below, written
+    # address . protocol . port, such as
+    #   elements = { 192.168.1.1 . udp . 53, 192.168.1.1 . tcp . 53, 192.168.1.20 . tcp . 3141 }
+    set exceptions_v4 {
+        type ipv4_addr . inet_proto . inet_service
+    }
+
+    set exceptions_v6 {
+        type ipv6_addr . inet_proto . inet_service
+    }
+
+    chain input {
+        type filter hook input priority filter - 10; policy accept;
+        iifname $agent_bridges jump agent_to_host
+    }
+
+    chain agent_to_host {
+        ct state established,related accept
+        icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+        ip daddr . meta l4proto . th dport @exceptions_v4 accept
+        ip6 daddr . meta l4proto . th dport @exceptions_v6 accept
+        counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter - 10; policy accept;
+        iifname $agent_bridges jump agent_forwarded
+    }
+
+    chain agent_forwarded {
+        ct state established,related accept
+        ct status dnat counter drop
+        ip daddr . meta l4proto . th dport @exceptions_v4 accept
+        ip6 daddr . meta l4proto . th dport @exceptions_v6 accept
+        ip daddr @private_v4 counter drop
+        ip6 daddr @private_v6 counter drop
+    }
+}
