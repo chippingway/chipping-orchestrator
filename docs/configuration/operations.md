@@ -1596,15 +1596,19 @@ probe still passes, as it has throughout.
 `deployment.sh up` runs `check`, then starts the service, or recreates its container where the image, a setting, or a
 token file's bind changed; it passes any option on to `docker compose up`, such as `--force-recreate` to recreate it
 regardless. `deployment.sh render` prints the service as `up` creates it, the token binds included; it refuses only a
-settings file that gives `GITHUB_TOKEN` and a token-file entry it cannot bind, and checks nothing else. Nothing the
-deployment keeps lives in the container: the sign-ins and the CLIs' conversation histories are in the home volume,
-the clones, worktrees, and host records under `PROJECT_DIR`, the token files on the host, and the logs in `LOG_DIR`,
-so a recreated container, on the same image or another, finds them as the last one left them.
+settings file that gives `GITHUB_TOKEN` and a `GITHUB_TOKEN_FILES` entry that is not `owner/name=` and an absolute,
+normalized path, or that repeats a repository, and checks nothing else: a bind it prints can name a file that does not
+exist, or one in a mounted directory, which `check` and `up` refuse. Nothing the deployment keeps lives in the
+container: the sign-ins and the CLIs' conversation histories are in the home volume, the clones, worktrees, and host
+records under `PROJECT_DIR`, the token files on the host, and the logs in `LOG_DIR`, so a recreated container, on the
+same image or another, finds them as the last one left them.
 
 Recreating stops the old container first, as `docker compose stop` does: Docker sends `SIGTERM`, and the orchestrator
-stops admitting work, ends its agents' process groups, each with every process its agent started, and exits within
-`SHUTDOWN_GRACE_SECONDS`, before `STOP_GRACE_PERIOD` lets Docker kill what is left. An agent stopped that way counts as
-interrupted, not failed, and the next start takes its issue up as [after a restart](#what-survives-a-restart).
+stops admitting work, signals the process group each agent was started in, which ends every process still in it, and
+exits within `SHUTDOWN_GRACE_SECONDS`, before `STOP_GRACE_PERIOD` lets Docker kill what is left. A process an agent
+started that put itself in a group or session of its own is not signalled then, and runs until the container stops.
+An agent stopped that way counts as interrupted, not failed, and the next start takes its issue up as
+[after a restart](#what-survives-a-restart).
 
 To upgrade, build the new revision under a tag of its own and keep the previous one, as
 [upgrade, roll back, and rebuild](#upgrade-roll-back-and-rebuild) describes; set `AGENT_IMAGE` in the settings file to
@@ -1839,15 +1843,17 @@ fi
 
 After either copy, and before any poller starts, compare both homes, with `ids`, `selection`, `volume`, and `image`
 set as above. This selects the conversations again on each side and compares every file each selection finds, byte for
-byte, so a newer copy the home kept, a file missing from it, or a file beside a database that the other side lacks
-shows as a difference, and it fails where either side's selection, or its hashing of a file, fails. The old side's
+byte, through any link to it, so a newer copy the home kept, a file missing from it, or a file beside a database that
+the other side lacks shows as a difference, and it fails where either side's selection, or its hashing of a file,
+fails, a link that leads to no file there included, such as one a copy carried whose target it did not. The old side's
 poller ran last, so its copies are the latest: start no poller until this prints that both homes hold the same
 conversations, and settle a difference by hand, never by discarding either copy.
 
 ```sh
 digest='found=$(sh -c "$1") || exit
-sums=$(printf "%s\n" "$found" | while IFS= read -r each; do find "$each" -type f -exec sha256sum -- {} + || exit; done) ||
-  exit
+sums=$(printf "%s\n" "$found" | while IFS= read -r each; do
+  find -L "$each" \( -type f -o -type l \) -exec sha256sum -- {} + || exit
+done) || exit
 printf "%s\n" "$sums" | LC_ALL=C sort -k 2'
 held=
 if host=$(cd "$HOME" && sh -c "$digest" digest "$selection") &&
@@ -2038,7 +2044,8 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   copy copies anything. A copy with a selected file it cannot read, in either direction, unpacks nothing and fails. An
   Antigravity conversation with turns in its write-ahead log goes to the volume and back, each copy moving aside the
   files the home it lands in held of it, a newer stale log included, keeps every turn, and passes the comparison, which
-  fails on a file beside a database that only one home holds, and on a conversation both homes lack, or hold unreadable.
+  fails on a file beside a database that only one home holds, on a conversation both homes lack, or hold unreadable,
+  and on a transcript linked to a file the copy does not carry.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from

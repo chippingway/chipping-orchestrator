@@ -654,7 +654,8 @@ read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the sh
 by name. On the host, `deployment.sh check`, which `up` runs first, refuses a repository left without one, by name, a
 token given both ways or by the settings file, for the deployment as a whole, and a token file that does not exist or
 lies inside a directory the container mounts; `render` and `probe` refuse a token the settings file gives, before
-running anything, and `render` checks otherwise only that each listed token file can be bound. Whether a token file is
+running anything, and `render` checks otherwise only that each `GITHUB_TOKEN_FILES` entry names one repository once
+and an absolute, normalized path, leaving whether that file exists, and where, to `check`. Whether a token file is
 readable and holds a token is for the image's start checks, which refuse, before anything polls, a repository without a
 token, by name, in file mode an `ORCHESTRATOR_TOKEN_FILE` in place of the files, and an `ANALYTICS_DB_URL`.
 [`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and

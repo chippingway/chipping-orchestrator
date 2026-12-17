@@ -40,8 +40,10 @@
 #   render [OPTION ...]
 #                print the service as `up` creates it, token-file binds
 #                included: `docker compose config OPTION ...`, refusing only a
-#                GITHUB_TOKEN the settings file gives and token-file entries
-#                it cannot bind; nothing else is checked
+#                GITHUB_TOKEN the settings file gives and a GITHUB_TOKEN_FILES
+#                entry that is not owner/name=/absolute/path or repeats a
+#                repository; nothing else is checked, the token files
+#                themselves included, which check and up examine
 #   up [OPTION ...]
 #                check; in token-file mode, make the directory each token file
 #                is bound in, in the home volume, as the image's account, since

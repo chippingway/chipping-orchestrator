@@ -15,7 +15,8 @@ crosses as one set: a round trip through the volume first moves aside the files
 each home held of it, so neither copy's database lands beside a stale
 write-ahead log, and the comparison passes after each copy and shows a file
 beside a database that only one home holds. It fails where both homes lack a
-conversation, or cannot read one, alike.
+conversation, or cannot read one, alike, and where a transcript is a link that
+the copy carries without its target.
 """
 from __future__ import annotations
 
@@ -47,6 +48,8 @@ _BOTH = f"{_ID} {_UNNAMED}"
 _PROJECT = ".claude/projects/-srv-projects-api"
 _CLAUDE = f"{_PROJECT}/{_ID}.jsonl"
 _SECOND_CLAUDE = f"{_PROJECT}/{_UNNAMED}.jsonl"
+# A file in the home a transcript can be linked to, outside every directory the selection copies.
+_SAVED = "saved.jsonl"
 _BESIDE = f"{_PROJECT}/{_ID}"
 _SUBAGENT = f"{_BESIDE}/subagents/agent-a1.jsonl"
 _CODEX = f".codex/sessions/2026/01/02/rollout-2026-01-02T03-04-05-{_ID}.jsonl"
@@ -269,17 +272,28 @@ class TransferTest(_MoveCase):
                 self.assertIn(_DENIED, moved.stderr)
                 self.assertEqual(list(destination.iterdir()), [], _NOTHING_COPIED)
 
-    def test_lone_sidecar_fills_no_volume(self) -> None:
-        self.conversation(_WAL)
-        moved = self.copying_in()
-        self.assert_unnamed(moved, _ID)
-        self.assertEqual(list(self.volume.iterdir()), [], _NOTHING_COPIED)
+    def test_lone_sidecar_fills_nothing(self) -> None:
+        into = (_selection(_ID), _block(_RECEIVE), _block(_INTO_VOLUME))
+        for source, destination, blocks in (
+            (self.home, self.volume, into),
+            (self.volume, self.home, self.moving_back(_ID)),
+        ):
+            with self.subTest(source=source.name):
+                shutil.rmtree(destination / ".gemini", ignore_errors=True)
+                self.conversation(_WAL, source)
+                moved = self.run_blocks(*blocks)
+                self.assert_unnamed(moved, _ID)
+                self.assertEqual(list(destination.iterdir()), [], _NOTHING_COPIED)
 
-    def test_lone_sidecar_fills_no_home(self) -> None:
-        self.conversation(_WAL, self.volume)
-        moved = self.run_blocks(*self.moving_back(_ID))
-        self.assert_unnamed(moved, _ID)
-        self.assertEqual(list(self.home.iterdir()), [], _NOTHING_COPIED)
+    def test_linked_transcript_fails_the_comparison(self) -> None:
+        transcript = self.home / _CLAUDE
+        transcript.parent.mkdir(parents=True)
+        self.conversation(_SAVED)
+        transcript.symlink_to(f"../../../{_SAVED}")
+        compared = self.copying_in(_block(_COMPARE))
+        self.assertNotEqual(compared.returncode, 0, "the copy carries the link alone, leading nowhere in the volume")
+        self.assertNotIn(_SAME, compared.stdout)
+        self.assertIn(f"sha256sum: {_CLAUDE}: No such file or directory", compared.stderr)
 
 
 class ConversationSetTest(_MoveCase):
