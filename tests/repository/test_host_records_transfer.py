@@ -17,7 +17,8 @@ the new one does, or holds older ones, when either namespace cannot be listed
 and changed, and when an argument or a record is not what it should be. One
 interrupted while it removes the old root's records leaves its journal in the
 new root, and a retry is refused, changing nothing, while the journal is there,
-so no record it moved is taken for an older one.
+so no record it moved is taken for an older one; with both roots restored from
+the backup and the journal deleted, the retry moves the records.
 
 The script runs on the host with bash and util-linux's flock alone.
 """
@@ -111,6 +112,17 @@ def _record(root: Path, name: str, when: int) -> None:
 
 
 @unittest.skipUnless(shutil.which("flock"), _FLOCK_SKIP)
+def _restore_from_backup(root: Path) -> None:
+    """Make both roots' records of the repository under `root` the backup's copies again, and delete the journal."""
+    kept = next((root / _BACKUP).iterdir())
+    for name, side in ((_FROM, "from"), (_TO, "to")):
+        namespace = root / name / _CLAIMS
+        for record in namespace.glob("repo-101-*"):
+            record.unlink()
+        shutil.copytree(kept / side, namespace, dirs_exist_ok=True)
+    (root / _TO / _CLAIMS / ".transfer-repo-101").unlink()
+
+
 class _TransferCase(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(TemporaryDirectory()))
@@ -216,6 +228,10 @@ class TransferTest(_TransferCase):
         said = f"repository 101 did not finish, and {self.target}/{_CLAIMS}/.transfer-repo-101 records it"
         self.assert_refused(self.transfer(*_FORWARD), said, before)
         self.assertLessEqual(set(_MOVED), set(_listing(self.target)), "every record it moved is kept")
+        _restore_from_backup(self.root)
+        retried = self.transfer(*_FORWARD)
+        self.assertEqual(retried.returncode, 0, retried.stderr)
+        self.assertCountEqual(_listing(self.target), (*_MOVED, _OTHER_TO))
 
     def test_unrecorded_repository_moves_nothing(self) -> None:
         ran = self.transfer(_FROM, _TO, "999", _BACKUP)

@@ -1027,17 +1027,22 @@ status 78 and nothing in the home deleted:
   any reason, a passing `git` failure included, are refused too, since what the agents would get is then unknown, and
   so are start checks that cannot run at all;
 - settings that cannot poll as configured, each problem named: a repository without a token, its own
-  `~/.config/<owner>/<repo>/token` missing, empty, or unreadable while no `GITHUB_TOKEN` is set; a `GITHUB_TOKEN` set
-  but empty; an `ORCHESTRATOR_TOKEN_FILE`, which would read one file for every repository in place of each one's own;
-  an `ANALYTICS_DB_URL`, which polling never reads and every agent would receive; a `WORKTREES_DIR` that is not set,
-  or that, like `LOG_DIR` and the directory of each sink that is on, where its links lead, is not an existing
-  directory the account writes, naming every repository polled, since a mistyped root would start without the
-  worktrees and host records the real one holds; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone
-  metadata the container does not reach, or whose clone registers it at another path; and a worktree a configured
-  clone registers, in the git directory it shares with its worktrees where the clone is a linked worktree itself,
-  where the container has no checkout, such as one moved out of the root, or whose `.git` names another
-  registration, such as one a clone moved away from left behind. Each worktree refusal names its repository and the
-  `git worktree repair` a deliberate move needs, and changes nothing;
+  `~/.config/<owner>/<repo>/token` missing, empty, or unreadable while no `GITHUB_TOKEN` is set, named by repository;
+  for the container as a whole, a `GITHUB_TOKEN` set but empty, and in file mode, with no `GITHUB_TOKEN` set, an
+  `ORCHESTRATOR_TOKEN_FILE`, which would read one file for every repository in place of each one's own, while a
+  non-empty launch token, which every repository reads first, starts with one set; an `ANALYTICS_DB_URL`, which polling
+  never reads and every agent would receive; a `WORKTREES_DIR` that is not set, or that, like `LOG_DIR` and the
+  directory of each sink that is on, where its links lead, is not an existing directory the account writes, naming every
+  repository polled, since a mistyped root would start without the worktrees and host records the real one holds; a
+  worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose
+  clone registers it at another path; and a worktree a configured clone registers, in the git directory it shares with
+  its worktrees where the clone is a linked worktree itself, where the container has no checkout, such as one moved out
+  of the root, whose `.git` names another registration, such as one a clone moved away from left behind, that git cannot
+  open as a worktree sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's and
+  stands anywhere but where `WORKTREES_DIR` puts that issue's, such as one left under a previous root: an issue's is one
+  named `issue-N` in the repository's directory or standing on the issue's branch, which git checks out in one worktree
+  only. Each worktree refusal names its repository and the `git worktree repair` or `git worktree move` a deliberate
+  move needs, and changes nothing;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
   finds them, so setup and the start both refuse while a `login_*.keyring` is there;
@@ -1273,11 +1278,11 @@ storage from being mounted there is the operator's.
 `WORKTREES_DIR` that is not an existing directory below `PROJECT_DIR`, or that resolves out of it through a link; a
 worktree root that overlaps a clone; a sink that is on and not a path below `LOG_DIR` whose directory exists, that
 leaves `LOG_DIR` through a link on the way or at the file itself, or whose link lands in a directory that does not
-exist; a `VERIFY_TIMEOUT` that is not a positive number of
-seconds; each repository without credentials, or with them given both ways, as [below](#repositories-and-credentials);
-and an `AGENT_IMAGE` this host does not have. It reads `REPOS` whole, one entry a line as well as `;`-separated, and the
-refusal of a directory every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, that is unset,
-empty, or missing names the repositories `REPOS` lists.
+exist; a `VERIFY_TIMEOUT` that is not a positive number of seconds; each repository without credentials, by name, and a
+token given both ways, for the whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this
+host does not have. It reads `REPOS` whole, one entry a line as well as `;`-separated, and the refusal of a directory
+every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a sink's, that is unset, empty, or missing names
+the repositories `REPOS` lists.
 
 ### Repositories and credentials
 
@@ -1607,11 +1612,14 @@ every live move; [the trial sequence](#the-trial-sequence) orders them.
 - **Preserved worktrees.** Keep every clone and worktree, the uncommitted work in them included, at the paths Git
   recorded: put the host's clones, and its `WORKTREES_DIR`, under `PROJECT_DIR` at the absolute paths the host poller
   used, so the container finds each worktree where its clone registered it. A clone or root that has to move moves
-  deliberately, with `git worktree repair` run from the clone for its worktrees, before any poller starts; the
+  deliberately, with `git worktree repair` run from the clone for its worktrees, before any poller starts. A root
+  whose path changes takes the repository's issue worktrees with it, each moved from the clone with
+  `git worktree move` to `WORKTREES_DIR/<owner>__<name>/issue-N` under the new root, since the poller looks for them
+  there and git will not check an issue's branch out a second time. The
   [start checks](#what-the-daemons-start-checks) refuse a worktree whose clone the container does not reach, or
-  registers elsewhere, and one a clone registers where the container has no checkout, naming it and changing
-  nothing. A worktree root whose path changes takes its host records with it, as
-  [below](#moving-a-repository-between-roots) describes.
+  registers elsewhere, one a clone registers where the container has no checkout or git cannot open, and an issue's
+  left anywhere but under the root, naming it and changing nothing. A worktree root whose path changes takes its host
+  records with it too, as [below](#moving-a-repository-between-roots) describes.
 - **Verified conversation histories.** An issue's pinned record names the conversations its agents resume, in
   `dev_session_id`, `decomposer_session_id`, `question_session_id`, `discussion_session_id`, and `late_session_id`,
   and a CLI resumes only a conversation its home keeps. Every conversation an open issue of the repository names
@@ -1736,27 +1744,35 @@ docker/deployment.sh transfer-records ~/git/wt-orchestrator /srv/chipping-orches
 
 `transfer-records FROM TO REPOSITORY_ID BACKUP` copies both roots' records of the repository into a new directory under
 `BACKUP` first, then leaves `TO` holding exactly the records `FROM` held, contents and times kept, and `FROM` none of
-them. It takes `FROM`'s records for the current ones on the operator's word, since `FROM` names the root the
-repository leaves: where `FROM` holds some, the repository's records already in `TO`, such as ones left from an
-earlier stint there, are backed up and then replaced by `FROM`'s of the same name or removed, with no step by hand. A
-removed quota retirement that did not read `{}` is named, since it owed a retirement the current records do not carry:
-read its copy in the backup, and write it back by hand only where the issue still owes it. One replaced by `FROM`'s of
-the same name is not named; its copy is in the backup too. Records of other repositories stay where they are. The
-transfer refuses, changing nothing, while any process holds either root's `.artifact-maintenance.lock`, as every
-poller does while it runs; where `FROM` holds none of the repository's records while `TO` holds some, and where `TO`
-holds one modified later than every one in `FROM`, since it replaces only older records, and a modification time does
-not say which poller ran last; a record or namespace that is a link or no regular file; and a namespace this account
-cannot list and change. Keep `BACKUP` outside both roots and every mount. A repository with no records under the root
-it leaves, a new one included, needs no transfer where the root it moves to holds none of its records either. Where
-that root holds some, the orchestrator would read them as current, and the transfer refuses, as above: once `FROM`
-and `TO` are confirmed, copy them out of `.issue-writer-claims/` and remove them by hand, with every poller over that
-root stopped, before the repository polls there.
+them. It takes `FROM`'s records for the current ones on the operator's word, since `FROM` names the root the repository
+leaves: where `FROM` holds some, the repository's records already in `TO`, such as ones left from an earlier stint
+there, are backed up and then replaced by `FROM`'s of the same name or removed, with no step by hand. A removed quota
+retirement that did not read `{}` is named, since it owed a retirement the current records do not carry: read its copy
+in the backup, and write it back by hand only where the issue still owes it. One replaced by `FROM`'s of the same name
+is not named; its copy is in the backup too. Records of other repositories stay where they are. The transfer refuses,
+changing nothing, while any process holds either root's `.artifact-maintenance.lock`, as every poller does while it
+runs; where `FROM` holds none of the repository's records while `TO` holds some; where the newest of `TO`'s records was
+modified in a later whole second than the newest of `FROM`'s, the two compared at one-second precision, so a `TO` record
+newer within the same second passes and is replaced; a record or namespace that is a link or no regular file; and a
+namespace this account cannot list and change. The times are a guard, not proof of which poller ran last: which root's
+records are current is the operator's to establish before naming `FROM`. Keep `BACKUP` outside both roots and every
+mount. A repository with no records under the root it leaves, a new one included, needs no transfer where the root it
+moves to holds none of its records either. Where that root holds some, the orchestrator would read them as current, and
+the transfer refuses, as above: once `FROM` and `TO` are confirmed, copy them out of `.issue-writer-claims/` and remove
+them by hand, with every poller over that root stopped, before the repository polls there.
 
 Until both roots hold what it moved, the transfer keeps a journal, `.transfer-repo-<id>` in `TO`'s namespace, naming
 both roots and the backup. One interrupted, such as by a failed removal from `FROM`, leaves it there, and every later
 transfer of the repository between either root refuses while it is: a retry would otherwise take a record it already
-moved for an older one and drop it. Make both roots' records of the repository what the backup's copies say, or
-finish the move by hand, then delete the journal and run the transfer again.
+moved for an older one and drop it. Recover one of two ways, never both:
+
+- **Restore, then retry.** Make the records of the repository in the root the journal names as `from` exactly the
+  backup's `from/` copies, and in its `to` exactly the backup's `to/` copies, then delete the journal and run the
+  transfer again.
+- **Finish by hand.** Confirm that `TO` holds exactly the backup's `from/` copies of the repository's records, with
+  `cmp` for each, remove the repository's records from `FROM`, then delete the journal, and do not run the transfer
+  again: with `FROM` empty and `TO` holding them, it would refuse, and the records in `TO` are the current ones, not
+  ones to remove by hand as above.
 
 ### The trial sequence
 
@@ -1771,9 +1787,10 @@ Cut repositories over one at a time, each after the previous one has run through
 2. **The Swift target, isolated.** Give the Swift repository a deployment of its own, with the
    [Swift image](#swift-for-a-swift-package) and `VERIFY_COMMANDS=swift build;swift test`, while the host poller keeps
    this repository. Cut it over in the [order above](#cutting-a-repository-over): stop the host poller, set its
-   `WORKTREES_DIR` where its settings leave it unset, take the Swift repository out of its `REPOS`, move the records
-   and conversations into the Swift deployment's home volume, start the deployment, and only then restart the host
-   poller.
+   `WORKTREES_DIR` where its settings leave it unset, take the Swift repository out of its `REPOS`, move its records
+   into the Swift deployment's `WORKTREES_DIR/.issue-writer-claims/` where the root changes, and its issue worktrees
+   under that root, copy its conversations into the Swift deployment's home volume, start the deployment, and only
+   then restart the host poller.
 3. **This repository, last.** Cut this repository over only once the
    [storage gate](external-storage.md#who-runs-it-and-what-it-gates) is open, with the analytics database and its
    backups confirmed outside every tree the deployment mounts, and the logs in the external logs leaf it mounts as
@@ -1808,14 +1825,17 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   widens the mounts and each polling setting the container cannot use. Without the Compose CLI it skips.
 - [`test_deployment_credentials.py`](../../tests/repository/test_deployment_credentials.py) renders, checks, and
   starts, against the stand-in, a deployment of two owners' repositories in both credential modes: each token file
-  bound alone and read-only, or a launch token passed by name, with every missing or doubled credential and a
-  settings-file token in any spelling refused by repository and nothing started; `render` and `probe` refusing a
+  bound alone and read-only, or a launch token passed by name, with each repository missing a credential refused by
+  name, a token given both ways or by the settings file, in any spelling, refused for the deployment as a whole, and
+  nothing started; `render` and `probe` refusing a
   settings-file token before running anything and printing none; `REPOS` read whole, one entry a line; a missing
   shared path naming both repositories; and two deployments keeping their own verification commands.
 - [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point
-  on the host, with fake CLIs, through the start checks above: both credential modes start, and each missing token,
-  override, database credential, path, sink linked into a missing directory, and moved or unreachable worktree is
-  refused by name, a registered one included whose clone moved, beside a new worktree root or under the old one.
+  on the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is
+  refused by repository, and an override in file mode and a database credential for the container; and each path,
+  sink linked into a missing directory, and moved, unreachable, or unopenable worktree is refused by name, a
+  registered one included whose clone moved, beside a new worktree root or under the old one, and an issue's left
+  under a previous root.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
   held, where the target holds a newer record or the source none while the target has some, on a namespace it cannot

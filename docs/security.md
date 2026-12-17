@@ -645,21 +645,20 @@ to keep sensitive storage out of.
 [`../tests/repository/test_deployment_containment.py`](../tests/repository/test_deployment_containment.py) checks
 the container Docker creates from them and what it reaches from inside.
 
-**What the container is given.** The service passes only the settings the start and the polling need, each named
-in the file: the repositories, the worktree root, the log directory and sinks, the issue authors, and the
-verification commands. The orchestrator inside still reads the `.env` in the home volume for every other setting, as
-on a host, with the service's environment winning for those it passes and any GitHub token there ignored. A GitHub
-token reaches the container one of two ways, never through a settings or `.env` file: each repository's token file
-bound alone and read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the shell starting the
-service exports, passed by name. On the host, `deployment.sh check`, which `up` runs first, refuses a repository left
-without one, a token given both ways or by the settings file, and a token file that does not exist or lies inside a
-directory the container mounts; `render` and `probe` refuse a token the settings file gives, before running
-anything, and `render` checks otherwise only that each listed token file can be bound. Whether a token file
-is readable and holds a token is for the image's start checks, which refuse, before anything polls, a repository
-without a token, by name, an `ORCHESTRATOR_TOKEN_FILE` in place of the files, and an `ANALYTICS_DB_URL`.
+**What the container is given.** The service passes only the settings the start and the polling need, each named in the
+file: the repositories, the worktree root, the log directory and sinks, the issue authors, and the verification
+commands. The orchestrator inside still reads the `.env` in the home volume for every other setting, as on a host, with
+the service's environment winning for those it passes and any GitHub token there ignored. A GitHub token reaches the
+container one of two ways, never through a settings or `.env` file: each repository's token file bound alone and
+read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the shell starting the service exports, passed
+by name. On the host, `deployment.sh check`, which `up` runs first, refuses a repository left without one, by name, a
+token given both ways or by the settings file, for the deployment as a whole, and a token file that does not exist or
+lies inside a directory the container mounts; `render` and `probe` refuse a token the settings file gives, before
+running anything, and `render` checks otherwise only that each listed token file can be bound. Whether a token file is
+readable and holds a token is for the image's start checks, which refuse, before anything polls, a repository without a
+token, by name, in file mode an `ORCHESTRATOR_TOKEN_FILE` in place of the files, and an `ANALYTICS_DB_URL`.
 [`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and
-[`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both
-modes.
+[`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both modes.
 
 **Recreation, rollback, and host polling.** Nothing a deployment keeps lives in its container, so the operator
 recreates it with `deployment.sh up`, which stops the old container with `SIGTERM` first, ending each agent's process

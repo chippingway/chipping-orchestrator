@@ -24,9 +24,10 @@
 #                sink outside LOG_DIR, links followed, or whose directory, as
 #                written or as its links resolve, does not exist, and a
 #                VERIFY_TIMEOUT that is not a positive number of seconds;
-#                GitHub credentials missing for a repository, which is named,
-#                or given both ways, a GITHUB_TOKEN the settings file gives,
-#                and a token file that is not an existing file outside every
+#                GitHub credentials missing for a repository, which is named;
+#                for the deployment as a whole, a token given both ways or a
+#                GITHUB_TOKEN the settings file gives; and a token file that
+#                is not an existing file outside every
 #                directory the container mounts; and an AGENT_IMAGE this host
 #                does not have. A directory every repository needs that is
 #                unset or missing names the repositories polled. Report the
@@ -58,9 +59,10 @@
 #                the one it leaves to the root TO, so that TO holds exactly
 #                those and FROM none. Refused while any process holds either
 #                root's artifact lock, as every poller does while it runs; when
-#                FROM holds none while TO holds some, or TO holds one modified
-#                later than every one in FROM, since it replaces only older
-#                records, on the operator's word that FROM's are current; when
+#                FROM holds none while TO holds some, or the newest of TO's
+#                was modified in a later whole second than the newest of
+#                FROM's, an equal second passing, since it replaces TO's on
+#                the operator's word that FROM's are current; when
 #                either namespace is not a directory this account can list and
 #                change; and while either holds the journal of a transfer of
 #                the repository that did not finish.
@@ -653,13 +655,15 @@ refuse_unfinished() {
         if [[ -e "$journal" || -L "$journal" ]]; then
             mapfile -t lines < "$journal" || true
             die "a transfer of repository $id did not finish, and $journal records it:" "${lines[@]}" \
-                "Restore both roots' records of the repository from the copies under backup, or finish the move" \
-                "by hand, then remove $journal and run the transfer again."
+                "Either restore both roots' records of the repository from the backup's copies, from's from" \
+                "its from/ and to's from its to/, then remove $journal and run the transfer again;" \
+                "or finish the move by hand: check that to holds exactly the backup's from/ copies of them," \
+                "remove from's, then remove $journal, and do not run the transfer again: from now holds none."
         fi
     done
 }
 
-# The latest modification time among the records given, in seconds.
+# The latest modification time among the records given, in whole seconds.
 newest() {
     stat -c %Y -- "$@" | sort -n | tail -n 1
 }
@@ -704,7 +708,7 @@ transfer_records() {
         return
     fi
     if ((${#target[@]})) && (($(newest "${target[@]}") > $(newest "${source[@]}"))); then
-        die "$to holds a record of repository $id newer than every one in $from:" \
+        die "$to holds a record of repository $id newer, by whole seconds, than every one in $from:" \
             "the transfer replaces only older ones; check FROM and TO, and settle them by hand."
     fi
     stamp=$(date -u +%Y%m%dT%H%M%SZ)

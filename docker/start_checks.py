@@ -26,9 +26,13 @@ that is a linked worktree has to reach the clone metadata its `.git` names,
 registered back at its own path, and every worktree a configured clone
 registers, in the git directory it shares with its worktrees where the clone
 is a linked worktree itself, has to be there, wherever the clone registers it,
-and to name that registration back: one moved without `git worktree repair`,
-or left behind by a clone that moved, is named, with its repository, and
-nothing is changed.
+to name that registration back, and to open in git as a worktree sharing the
+clone's git directory; and an issue's worktree, one named `issue-N` in the
+repository's directory or standing on the issue's branch, has to be where
+`WORKTREES_DIR` puts it, since git checks a branch out in one worktree only.
+One moved without `git worktree repair`, left behind by a clone that moved,
+missing what git keeps for it, or left under a previous root is named, with
+its repository, and nothing is changed.
 
 Each CLI the other arguments name is then asked, as the executable the
 orchestrator is configured to launch and in the environment its agents get,
@@ -49,7 +53,7 @@ import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType, ModuleType
-from typing import NoReturn
+from typing import Any, NoReturn
 
 REFUSED = 78
 CODEX_TOKENS = "--codex-tokens"
@@ -350,12 +354,14 @@ def _common_directory(clone: Path) -> Path:
     return own / common
 
 
-def _registration_problems(slug: str, clone: Path) -> list[str]:
-    """Each worktree the clone of `slug` at `clone` registers where this container has no checkout."""
+def _registration_problems(spec: Any) -> list[str]:
+    """Each worktree the clone of the repository `spec` registers that the poller could not use where it stands."""
+    slug, clone = spec.slug, Path(spec.target_root)
     try:
-        registrations = _common_directory(clone) / "worktrees"
+        common = _common_directory(clone)
     except OSError as error:
         return [f"{slug}: the git directory of its clone {clone} cannot be read ({error})"]
+    registrations = common / "worktrees"
     try:
         entries = sorted(registrations.iterdir())
     except (FileNotFoundError, NotADirectoryError):
@@ -369,7 +375,12 @@ def _registration_problems(slug: str, clone: Path) -> list[str]:
         except OSError:
             continue
         # The path is relative to the registration where git wrote it so.
-        problem = _backlink_problem(entry, entry / recorded)
+        checkout = (entry / recorded).parent
+        problem = (
+            _backlink_problem(entry, entry / recorded)
+            or _opened_problem(entry, checkout, common)
+            or _placement_problem(spec, entry, checkout)
+        )
         if problem:
             found.append(f"{slug}: its clone {clone} registers a worktree at {problem}")
     return found
@@ -389,11 +400,70 @@ def _backlink_problem(entry: Path, marker: Path) -> str:
     return ""
 
 
+def _opened_problem(entry: Path, checkout: Path, common: Path) -> str:
+    """Why git cannot open `checkout`, which the registration `entry` records, as a worktree sharing `common`."""
+    command = ("git", "-C", str(checkout), "rev-parse", "--git-common-dir")
+    try:
+        ran = subprocess.run(
+            command, capture_output=True, text=True, timeout=_STATUS_SECONDS, check=False, stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        said = str(error)
+    else:
+        # Git prints the directory relative to the checkout where it is below it.
+        opened = checkout / ran.stdout.strip()
+        if ran.returncode == 0 and os.path.realpath(opened) == os.path.realpath(common):
+            return ""
+        said = (ran.stderr.strip().splitlines() or [f"it shares {opened} instead"])[-1]
+    return (
+        f"{checkout}, which git cannot open as a worktree sharing {common} ({said}); restore what git keeps for it "
+        f"in {entry}, keeping the checkout and its changes; nothing was changed"
+    )
+
+
+def _checked_out(entry: Path) -> str:
+    """The branch the worktree the registration `entry` records stands on, or is being rebased; empty where none."""
+    for name in ("HEAD", "rebase-merge/head-name", "rebase-apply/head-name"):
+        try:
+            head = (entry / name).read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        head = head.removeprefix("ref:").strip()
+        if head.startswith("refs/heads/"):
+            return head.removeprefix("refs/heads/")
+    return ""
+
+
+def _placement_problem(spec: Any, entry: Path, checkout: Path) -> str:
+    """Why `checkout`, an issue's worktree of the repository `spec`, is not where `WORKTREES_DIR` puts that issue's.
+
+    A worktree is the issue's where it is named `issue-N` in the directory
+    named for the repository, as the poller makes them under any root, or
+    stands on the issue's branch, which git checks out in one worktree only.
+    """
+    from orchestrator.git.worktrees import naming, paths
+
+    number = paths._issue_segment_number(checkout.name)
+    if number is None or checkout.parent.name != naming._sanitize_slug(spec.slug):
+        branch = _checked_out(entry)
+        number = paths._issue_segment_number(branch.rpartition("/")[2])
+        if number is None or branch != naming._branch_name(spec, number):
+            return ""
+    expected = paths._worktree_path(spec, number)
+    if os.path.realpath(checkout) == os.path.realpath(expected):
+        return ""
+    return (
+        f"{checkout}, issue #{number}'s, which the poller looks for at {expected}, under WORKTREES_DIR, and could not "
+        f"check out there; keep its work by moving it from the clone, `mkdir -p {expected.parent} && "
+        f"git worktree move {checkout} {expected}`, or set WORKTREES_DIR back; nothing was changed"
+    )
+
+
 def _registered_problems(config: ModuleType) -> list[str]:
-    """Each worktree a configured clone registers that this container does not reach, named with its repository."""
+    """Each worktree a configured clone registers that the poller could not use, named with its repository."""
     found = []
     for spec in config.default_repo_specs():
-        found.extend(_registration_problems(spec.slug, Path(spec.target_root)))
+        found.extend(_registration_problems(spec))
     return found
 
 
