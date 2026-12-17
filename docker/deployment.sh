@@ -114,6 +114,8 @@ readonly PLAIN_PATH='^/[A-Za-z0-9._@+,/-]+$'
 readonly POSITIVE='^[1-9][0-9]*$'
 # What a sink setting reads as off, beside an empty value.
 readonly SINK_OFF='^(off|disabled|none)$'
+# A link target only a directory satisfies: one ending in `/`, `.`, or `..`.
+readonly NAMES_DIRECTORY='(^|/)\.{0,2}$'
 # The host records' namespace in a worktree root, and the lock a poller holds
 # shared, where it can open and lock it, and a maintenance pass exclusive,
 # while it runs over the root.
@@ -368,11 +370,35 @@ check_below_project() {
     return 1
 }
 
+# Prints where the sink $1 lands, its links followed as the daemon's open
+# follows them: every directory on the way, `..` steps included, has to exist,
+# and the file itself may be missing but may be no directory, nor named by a
+# link that only a directory satisfies; fails, saying why, where it would be.
+sink_landing() {
+    local path=$1 target hops=0
+    while [[ -L "$path" ]] && ((hops++ < 40)); do
+        target=$(readlink -- "$path")
+        if [[ "$target" =~ $NAMES_DIRECTORY ]]; then
+            printf '%s links to %s, which names a directory' "$path" "$target"
+            return 1
+        fi
+        if [[ "$target" != /* ]]; then
+            target=$(dirname -- "$path")/$target
+        fi
+        path=$target
+    done
+    path=$(realpath -- "$path") || return
+    if [[ -d "$path" ]]; then
+        printf '%s is a directory' "$path"
+        return 1
+    fi
+    printf '%s' "$path"
+}
+
 # Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
 # path below LOG_DIR whose directory exists, and lands there once every link
 # on the way, a link at the file itself included, is followed as the
-# filesystem follows it: every directory it passes through, `..` steps
-# included, has to exist, the file alone may not. Off is empty, off, disabled,
+# filesystem follows it, as sink_landing does. Off is empty, off, disabled,
 # or none for every sink, though EVENT_LOG_PATH reads only empty as off, so
 # the container's start checks refuse the others there.
 check_sink() {
@@ -387,9 +413,8 @@ check_sink() {
         problems+=("$name $value is not below LOG_DIR $logs, the one log directory the container mounts.")
     elif [[ ! -d "$(dirname -- "$value")" ]]; then
         problems+=("$name $value is in a directory that does not exist.$(needed_by)")
-    elif ! landing=$(realpath -- "$value" 2>&1); then
-        # Every directory on the way, as the links lead, has to exist; only the file itself may be missing.
-        problems+=("$name $value does not resolve into an existing directory: ${landing#realpath: }.$(needed_by)")
+    elif ! landing=$(sink_landing "$value" 2>&1); then
+        problems+=("$name $value does not land on a file in an existing directory: ${landing#realpath: }.$(needed_by)")
     elif [[ "$landing" == "${resolved[LOG_DIR]}" ]] || ! inside "$landing" "${resolved[LOG_DIR]}"; then
         problems+=("$name $value resolves to $landing, outside LOG_DIR $logs.")
     fi

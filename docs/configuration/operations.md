@@ -1035,21 +1035,22 @@ status 78 and nothing in the home deleted:
   one set; an `ANALYTICS_DB_URL`, which polling never reads and every agent would receive; a `WORKTREES_DIR` that is not
   set, or that, like `LOG_DIR` and the directory of each sink that is on, where its links lead, is not an existing
   directory the account writes, a sink that is on and, its links followed as the filesystem follows them when the daemon
-  opens it, passes through a directory that does not exist, such as one a link steps back out of with `..`, since that
-  open fails and the audit sink loses its events, and a sink that is on and, its links followed in the container, lands
-  anywhere but below `LOG_DIR` as the container resolves it, such as in its private `/tmp` through a link `check`
-  followed to the logs leaf on the host, each naming every repository polled, since a mistyped root would start without
-  the worktrees and host records the real one holds, and a sink outside the logs leaf loses what it writes with the
-  container; a worktree two levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach,
-  or whose clone registers it at another path, and one in a configured repository's directory that is a worktree of
-  another clone than the one `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks
-  every checkout against the listed clone; a registration a configured clone holds, in the git directory it shares with
-  its worktrees where the clone is a linked worktree itself, whose `gitdir` file cannot be read, so that nothing names
-  its checkout; and a worktree such a clone registers where the container has no checkout, such as one moved out of the
-  root, whose `.git` names another registration, such as one a clone moved away from left behind, that git cannot open
-  as a worktree sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's checkout
-  and stands anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one moved to another
-  issue's directory, or one the new root reaches only through a link below it, which the poller does not follow, though
+  opens it, passes through a directory that does not exist, such as one a link steps back out of with `..`, or lands on
+  a directory, or on a link only a directory satisfies, one ending in `/`, `.`, or `..`, since that open fails and the
+  audit sink loses its events, and a sink that is on and, its links followed in the container, lands anywhere but below
+  `LOG_DIR` as the container resolves it, such as in its private `/tmp` through a link `check` followed to the logs leaf
+  on the host, each naming every repository polled, since a mistyped root would start without the worktrees and host
+  records the real one holds, and a sink outside the logs leaf loses what it writes with the container; a worktree two
+  levels below `WORKTREES_DIR` whose `.git` names clone metadata the container does not reach, or whose clone registers
+  it at another path, and one in a configured repository's directory that is a worktree of another clone than the one
+  `REPOS` lists, such as one left by the clone `REPOS` named before, since the poller checks every checkout against the
+  listed clone; a registration a configured clone holds, in the git directory it shares with its worktrees where the
+  clone is a linked worktree itself, whose `gitdir` file cannot be read, so that nothing names its checkout; and a
+  worktree such a clone registers where the container has no checkout, such as one moved out of the root, whose `.git`
+  names another registration, such as one a clone moved away from left behind, that git cannot open as a worktree
+  sharing the clone's git directory, such as one whose `commondir` is gone, or that is an issue's checkout and stands
+  anywhere but where `WORKTREES_DIR` puts it, such as one left under a previous root, one moved to another issue's
+  directory, or one the new root reaches only through a link below it, which the poller does not follow, though
   `WORKTREES_DIR` itself may be one: an issue's checkout is the worktree standing on the issue's branch, which git
   checks out in one worktree only, whatever its directory says, or else one named `issue-N` in the repository's
   directory, or its detached decomposer checkout there, `decompose-N`, which a run that left changes in it keeps for
@@ -1296,12 +1297,13 @@ worktree root that overlaps a clone, compared as `REPOS` and `WORKTREES_DIR` spe
 either reaches its directory through a link, confirm by hand that the resolved directories stay apart, such as with
 `realpath`; a sink that is on and not a path below `LOG_DIR` whose directory exists, that leaves `LOG_DIR` through a
 link on the way or at the file itself, or that, its links followed as the filesystem follows them, passes through a
-directory that does not exist, a `..` step in a link included, the file alone allowed to be missing; a `VERIFY_TIMEOUT`
-that is not a positive number of seconds; each repository without credentials, by name, and a token given both ways, for
-the whole deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It takes
-a sink set empty, `off`, `disabled`, or `none` for off, every sink alike, though `EVENT_LOG_PATH` reads only an empty
-value as off and the rest as its path, so `check` passes `EVENT_LOG_PATH=off` while the container's start checks refuse
-it as a relative path: leave the audit sink empty to turn it off. It reads `REPOS` whole, one entry a line as well as
+directory that does not exist, a `..` step in a link included, the file alone allowed to be missing, or lands on a
+directory or on a link ending in `/`, `.`, or `..`, which only a directory satisfies; a `VERIFY_TIMEOUT` that is not a
+positive number of seconds; each repository without credentials, by name, and a token given both ways, for the whole
+deployment, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It takes a sink set
+empty, `off`, `disabled`, or `none` for off, every sink alike, though `EVENT_LOG_PATH` reads only an empty value as off
+and the rest as its path, so `check` passes `EVENT_LOG_PATH=off` while the container's start checks refuse it as a
+relative path: leave the audit sink empty to turn it off. It reads `REPOS` whole, one entry a line as well as
 `;`-separated, and the refusal of a directory every repository needs, `PROJECT_DIR`, `LOG_DIR`, the worktree root, or a
 sink's, that is unset, empty, or missing names the repositories `REPOS` lists.
 
@@ -1716,8 +1718,10 @@ Move it in this order, in either direction:
 
 Select the conversations by name in the old home, here the operator's, with the ids the open issues' pinned records
 hold, and look at the list: each Codex file has to print its own id. The selection looks only in the CLI homes there
-are, and fails, showing no list, when a lookup fails, with what `find` said, or when no home holds a conversation by an
-id, naming it; settle that before copying anything, since every conversation a pinned record names has to move.
+are, and fails when a lookup fails, with what `find` said, or when no home holds a conversation by an id, naming it,
+removing the list either way, so nothing is copied until every conversation a pinned record names is found. A Claude
+Code conversation is found by its transcript, `<id>.jsonl`; the directory beside it named for the id, holding its
+subagents' transcripts and tool output, moves with it but does not stand in for it.
 
 ```sh
 ids='019a2b3c-first-id 7d4e5f60-second-id'
@@ -1726,7 +1730,12 @@ for id in '"$ids"'; do
   found=$(
     if [ -d .codex/sessions ]; then find .codex/sessions -name "rollout-*-$id.jsonl" || exit; fi
     if [ -d .claude/projects ]; then
-      find .claude/projects -mindepth 2 -maxdepth 2 \( -name "$id.jsonl" -o -name "$id" \) || exit
+      transcripts=$(find .claude/projects -mindepth 2 -maxdepth 2 -name "$id.jsonl") || exit
+      printf "%s\n" "$transcripts" | while IFS= read -r transcript; do
+        [ -n "$transcript" ] || continue
+        echo "$transcript"
+        if [ -d "${transcript%.jsonl}" ]; then echo "${transcript%.jsonl}"; fi
+      done
     fi
     if [ -d .gemini/antigravity-cli/conversations ]; then
       find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
@@ -1736,30 +1745,57 @@ for id in '"$ids"'; do
 done
 exit "$unnamed"'
 list=$(mktemp)
-(cd "$HOME" && sh -c "$selection") > "$list" && cat "$list"
-(cd "$HOME" && grep '^\.codex/' "$list" | while read -r file; do head -n 1 "$file" | jq -r .payload.id; done)
+if (cd "$HOME" && sh -c "$selection") > "$list"; then
+  cat "$list"
+  (cd "$HOME" && grep '^\.codex/' "$list" | while read -r file; do head -n 1 "$file" | jq -r .payload.id; done)
+else
+  rm -f -- "$list"
+  false
+fi
 ```
 
 Copy them into a deployment's home volume with the account's IDs, as its backup restores the volume; GNU tar's
 `--keep-newer-files` leaves each file the volume holds a newer copy of. Set `volume` and `image` to the deployment's
 own `AGENT_HOME_VOLUME` and `AGENT_IMAGE`, such as `chipping-orchestrator-swift-home` and its Swift tag for the
-[Swift deployment](#swift-for-a-swift-package), in both directions:
+[Swift deployment](#swift-for-a-swift-package), in both directions. The copy refuses where no list is left:
 
 ```sh
 volume=chipping-orchestrator-agent-home image=chipping-orchestrator:agent
-tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint tar \
-  --mount type=volume,source="$volume",target=/home/agent \
-  "$image" -C /home/agent --keep-newer-files -xf -
+if [ -s "$list" ]; then
+  tar -C "$HOME" -cf - --files-from="$list" | docker run --rm --interactive --network none --entrypoint tar \
+    --mount type=volume,source="$volume",target=/home/agent \
+    "$image" -C /home/agent --keep-newer-files -xf -
+else
+  echo "no selection to copy: select the conversations and settle what the selection says first" >&2
+  false
+fi
 ```
 
-Moving the other way, select them in the volume, look at the list the same way, and copy them into the home the host
-poller runs in:
+Moving the other way, select them in the volume, with `ids` and `selection` set as above, and look at the list the same
+way; a failed selection removes the list here too:
 
 ```sh
-docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
-  "$image" -c "cd /home/agent && $selection" > "$list" && cat "$list"
-docker run --rm --interactive --network none --entrypoint tar --mount type=volume,source="$volume",target=/home/agent \
-  "$image" -C /home/agent -cf - --files-from=- < "$list" | tar -C "$HOME" --keep-newer-files -xf -
+list=$(mktemp)
+if docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
+  "$image" -c "cd /home/agent && $selection" > "$list"; then
+  cat "$list"
+else
+  rm -f -- "$list"
+  false
+fi
+```
+
+Then copy them into the home the host poller runs in, which refuses where no list is left:
+
+```sh
+if [ -s "$list" ]; then
+  docker run --rm --interactive --network none --entrypoint tar \
+    --mount type=volume,source="$volume",target=/home/agent \
+    "$image" -C /home/agent -cf - --files-from=- < "$list" | tar -C "$HOME" --keep-newer-files -xf -
+else
+  echo "no selection to copy: select the conversations and settle what the selection says first" >&2
+  false
+fi
 ```
 
 #### Moving an issue's worktree to another root
@@ -1920,20 +1956,21 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
 - [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point on
   the host, with fake CLIs, through the start checks above: both credential modes start; each missing token is refused
   by repository, and an override in file mode and a database credential for the container; and each path, sink linked
-  into a missing directory, through one by a `..` step, or out of the log directory, and moved, unreachable, or
-  unopenable worktree is refused by name, a registered one included whose clone moved, beside a new worktree root or
-  under the old one, an issue's worktree or decomposer checkout left under a previous root, an issue's reached through a
-  link below the new one or in another issue's directory, one of another clone than `REPOS` lists, and a registration
-  whose `gitdir` file is gone.
+  into a missing directory, through one by a `..` step, to a directory, or out of the log directory, and moved,
+  unreachable, or unopenable worktree is refused by name, a registered one included whose clone moved, beside a new
+  worktree root or under the old one, an issue's worktree or decomposer checkout left under a previous root, an issue's
+  reached through a link below the new one or in another issue's directory, one of another clone than `REPOS` lists, and
+  a registration whose `gitdir` file is gone.
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
   records between two roots and back with `deployment.sh transfer-records`, and has it refuse while a root's lock is
   held, where the target's newest record was modified in a later whole second than the source's newest, or the source
   holds none while the target has some, on a namespace it cannot list, on a retry after an interrupted transfer, and on
   unusable arguments or entries, and stop with nothing removed where the new root cannot be synced.
 - [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
-  selection of a [cutover](#cutting-a-repository-over) on disposable homes: a home with one CLI's conversations alone
-  lists them, and an id no home holds a conversation by, or a lookup that fails before one that succeeds, fails it,
-  showing no list.
+  selection and both copies of a [cutover](#cutting-a-repository-over) as written, on disposable homes and a stand-in
+  for Docker: a home with one CLI's conversations alone lists them, a Claude Code conversation is found by its
+  transcript alone, and an id no home holds a conversation by, or a lookup that fails before one that succeeds, fails
+  the selection and removes its list, so neither copy copies anything.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from

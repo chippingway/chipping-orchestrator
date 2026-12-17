@@ -213,7 +213,8 @@ _REFUSALS = (
     ({}, {"FAKE_IMAGE_MISSING": "1"}, ("AGENT_IMAGE chipping-orchestrator-test:absent is not on this host;",)),
 )
 _CLONE_AT = "acme/api|{at}|main"
-_STEPPING = "{logs}/stepping.jsonl does not resolve into an existing directory: {logs}/stepping.jsonl: No such file"
+_UNLANDED = "does not land on a file in an existing directory:"
+_MISSING = f": No such file or directory.{_NEEDED}"
 # Polling settings the check is given, with `{root}`, `{project}`, and `{logs}`
 # the deployment's, and what its refusal says: the container reaches clones,
 # the worktree root, and sinks at the host's paths or not at all.
@@ -231,8 +232,10 @@ _POLLING_REFUSALS = (
     ({"TRAJECTORY_LOG_PATH": "{logs}/absent/t.jsonl"}, (f"t.jsonl is in a directory that does not exist.{_NEEDED}",)),
     ({_EVENTS: "{logs}/archive/e.jsonl"}, ("{logs}/archive/e.jsonl resolves to {project}/api/e.jsonl, outside",)),
     ({_EVENTS: "{logs}/linked.jsonl"}, ("{logs}/linked.jsonl resolves to {project}/api/e.jsonl, outside",)),
-    ({_EVENTS: "{logs}/dangling.jsonl"}, (f"{{logs}}/dangling.jsonl: No such file or directory.{_NEEDED}",)),
-    ({_EVENTS: "{logs}/stepping.jsonl"}, (f"{_STEPPING} or directory.{_NEEDED}",)),
+    ({_EVENTS: "{logs}/dangling.jsonl"}, (f"dangling.jsonl {_UNLANDED} {{logs}}/absent/e.jsonl{_MISSING}",)),
+    ({_EVENTS: "{logs}/stepping.jsonl"}, (f"stepping.jsonl {_UNLANDED} {{logs}}/absent/../current.jsonl{_MISSING}",)),
+    ({_EVENTS: "{logs}/slashed.jsonl"}, (f"slashed.jsonl links to absent/, which names a directory.{_NEEDED}",)),
+    ({_EVENTS: "{logs}/folder.jsonl"}, (f"folder.jsonl {_UNLANDED} {{logs}}/nested is a directory.{_NEEDED}",)),
     ({"VERIFY_TIMEOUT": "0"}, ('VERIFY_TIMEOUT is "0", not a positive number of seconds.',)),
 )
 _ABSENT = "absent.env"
@@ -402,6 +405,10 @@ class DeploymentCheckTest(_ComposeCase):
         (self.deployment.logs / "dangling.jsonl").symlink_to("absent/e.jsonl")
         # One stepping back out of a directory that does not exist, which the filesystem cannot pass through.
         (self.deployment.logs / "stepping.jsonl").symlink_to("absent/../current.jsonl")
+        # One a trailing slash makes name a directory, which no file satisfies, and one naming a directory.
+        (self.deployment.logs / "slashed.jsonl").symlink_to("absent/")
+        (self.deployment.logs / "nested").mkdir()
+        (self.deployment.logs / "folder.jsonl").symlink_to("nested")
 
     def run_script(self, *arguments: str, **settings: str) -> subprocess.CompletedProcess[str]:
         """Run the script as the operator whose home the deployment's stand-in is, `settings` filled in."""

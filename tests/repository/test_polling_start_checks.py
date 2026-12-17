@@ -66,10 +66,12 @@ _DRAFT = "draft"
 _UNFINISHED = "unfinished"
 _NEEDED = f"; every repository polled here needs it: {support.REPOSITORY}, {_SECOND}"
 # A sink linked below the log directory, where the link leads, and what the refusal says.
-_UNRESOLVED = "does not resolve into an existing directory in the container, its links followed:"
+_UNRESOLVED = "does not land on a file in an existing directory in the container, its links followed:"
 _LINKED_SINKS = (
     ("missing/events.jsonl", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{root}}/logs/missing: No such file"),
     ("missing/../current.jsonl", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{root}}/logs/missing: No such file"),
+    ("missing/", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{linked}}: it links to missing/, which names a directory"),
+    ("../logs", f"EVENT_LOG_PATH {{linked}} {_UNRESOLVED} {{root}}/logs: Is a directory"),
     ("../elsewhere.jsonl", "EVENT_LOG_PATH {linked} resolves to {root}/elsewhere.jsonl in the container, outside"),
 )
 # Settings naming a missing directory, what the refusal says, and what the same line adds.
