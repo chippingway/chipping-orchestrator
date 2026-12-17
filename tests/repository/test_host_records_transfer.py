@@ -1,0 +1,235 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+"""Moving one repository's host records between worktree roots with docker/deployment.sh transfer-records.
+
+A worktree-root change, the host's root to a container's or back, moves the
+records the orchestrator keeps for a repository under `.issue-writer-claims/`,
+the writer claims and quota retirements named for its numeric GitHub id. The
+transfer leaves the new root holding exactly the old root's records of that
+repository, contents and times kept, and drops the new root's older ones of
+it, naming each older quota retirement that still owed one, while another
+repository's records, one whose id merely starts the same included, stay where
+they are; both roots' records of it are copied to the backup directory first,
+and a transfer back restores the first root. It is refused, changing nothing,
+while a process holds either root's artifact lock, as every poller does for
+its whole run, when the old root holds none of the repository's records while
+the new one does, or holds older ones, and when an argument or a record is not
+what it should be.
+
+The script runs on the host with bash and util-linux's flock alone.
+"""
+from __future__ import annotations
+
+import fcntl
+import os
+import shutil
+import stat
+import subprocess
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from tests.repository import deployment_test_support as support
+
+_SCRIPT = support.DOCKER_DIR / "deployment.sh"
+_TRANSFER = "transfer-records"
+_CLAIMS = ".issue-writer-claims"
+_LOCK = ".artifact-maintenance.lock"
+_ID = "101"
+_FROM = "host-root"
+_TO = "container-root"
+_BACKUP = "backups"
+_FORWARD = (_FROM, _TO, _ID, _BACKUP)
+_BACK = (_TO, _FROM, _ID, _BACKUP)
+_PRIVATE = 0o700
+_REFUSED = 1
+_USAGE = 2
+_EARLIER = 1_000_000_000
+_LATER = 2_000_000_000
+_CLAIM = "repo-101-issue-1.lock"
+_RETIRED_CLAIM = "repo-101-issue-2.lock"
+_RETIREMENT = "repo-101-issue-2.quota-retirement"
+_STALE = "repo-101-issue-7.lock"
+# Records of other repositories, the first with an id 101 only starts.
+_OTHERS_FROM = ("repo-1011-issue-3.lock", "repo-202-issue-9.lock")
+_OTHER_TO = "repo-303-issue-4.lock"
+_MOVED = (_CLAIM, _RETIRED_CLAIM, _RETIREMENT)
+_FLOCK_SKIP = "util-linux's flock is required to transfer host records"
+_IRREGULAR = "repo-101-issue-5.lock"
+_UNSETTLED = (
+    "unsettled quota retirement(s) repo-101-issue-7.quota-retirement did not read {{}}: what each owed is in"
+    " {backups}/{kept}/to."
+)
+# What a transfer is given, with `{root}` the temporary root, and what its refusal says.
+_BAD_ARGUMENTS = (
+    ((_FROM, _TO, "abc", _BACKUP), 'REPOSITORY_ID "abc" is not a numeric GitHub repository id.'),
+    ((_FROM, _TO, "0", _BACKUP), 'REPOSITORY_ID "0" is not a numeric GitHub repository id.'),
+    (("relative", _TO, _ID, _BACKUP), 'FROM "relative" is not an absolute, normalized path'),
+    (("{root}/absent", _TO, _ID, _BACKUP), 'FROM "{root}/absent" is not an absolute, normalized path'),
+    (("{root}/host-root/", _TO, _ID, _BACKUP), 'FROM "{root}/host-root/" is not an absolute, normalized path'),
+    ((_FROM, _FROM, _ID, _BACKUP), "FROM {root}/host-root and TO {root}/host-root overlap."),
+    ((_FROM, "{root}/host-root/nested", _ID, _BACKUP), "and TO {root}/host-root/nested overlap."),
+    ((_FROM, _TO, _ID, "{root}/container-root/kept"), "BACKUP {root}/container-root/kept is inside the worktree"),
+)
+
+
+def _listing(root: Path) -> dict[str, str]:
+    """The entries in `root`'s namespace, each record with what it holds, any other entry with an empty name."""
+    listed = {}
+    namespace = root / _CLAIMS
+    entries = namespace.iterdir() if namespace.is_dir() else ()
+    for entry in entries:
+        held = entry.read_text(encoding=support.ENCODING) if entry.is_file() else ""
+        listed[entry.name] = held
+    return listed
+
+
+def _names(directory: Path) -> list[str]:
+    """The names in `directory`, sorted."""
+    return sorted(entry.name for entry in directory.iterdir())
+
+
+def _record(root: Path, name: str, when: int) -> None:
+    """Write the record `name` in `root`'s namespace, last modified at `when`."""
+    namespace = root / _CLAIMS
+    namespace.mkdir(mode=_PRIVATE, exist_ok=True)
+    path = namespace / name
+    path.write_text(f"synthetic {name}\n", encoding=support.ENCODING)
+    os.utime(path, (when, when))
+
+
+@unittest.skipUnless(shutil.which("flock"), _FLOCK_SKIP)
+class _TransferCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.source = self.root / _FROM
+        self.target = self.root / _TO
+        self.backups = self.root / _BACKUP
+        nested = (self.source / "nested", self.target / "kept")
+        for directory in (*nested, self.backups):
+            directory.mkdir(parents=True)
+        for name in (*_MOVED, *_OTHERS_FROM):
+            _record(self.source, name, _LATER)
+        _record(self.target, _STALE, _EARLIER)
+        _record(self.target, _OTHER_TO, _EARLIER)
+
+    def transfer(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        """Run the transfer with `arguments`, each a name under the root or a path with `{root}` in it."""
+        given = [self.path_of(argument) for argument in arguments]
+        environment = {"PATH": os.environ["PATH"], "HOME": str(self.root)}
+        return subprocess.run(
+            (str(_SCRIPT), _TRANSFER, *given), capture_output=True, text=True, check=False,
+            timeout=support.TIMEOUT, env=environment, stdin=subprocess.DEVNULL,
+        )
+
+    def path_of(self, argument: str) -> str:
+        """`argument` with the root in it, or the root's entry it names."""
+        if argument in {_FROM, _TO, _BACKUP}:
+            return str(self.root / argument)
+        return argument.format(root=self.root)
+
+    def snapshot(self) -> tuple:
+        """Both roots' records and the backups made."""
+        return _listing(self.source), _listing(self.target), _names(self.backups)
+
+    def assert_refused(self, ran: subprocess.CompletedProcess[str], said: str, before: tuple) -> None:
+        """`ran` was refused saying `said`, and left both roots and the backups as `before`."""
+        self.assertEqual(ran.returncode, _REFUSED, ran.stdout)
+        self.assertIn(self.path_of(said), ran.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+
+class TransferTest(_TransferCase):
+    def test_new_root_holds_exactly_the_records(self) -> None:
+        source = _listing(self.source)
+        expected = {name: source[name] for name in _MOVED}
+        expected[_OTHER_TO] = _listing(self.target)[_OTHER_TO]
+        ran = self.transfer(*_FORWARD)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(_listing(self.target), expected)
+        self.assertEqual(sorted(_listing(self.source)), sorted(_OTHERS_FROM))
+        namespace = self.target / _CLAIMS
+        times = {(namespace / name).stat().st_mtime for name in _MOVED}
+        self.assertEqual(times, {_LATER}, "each record keeps its time")
+        self.assertIn("moved 3 record(s) of repository 101, 1 quota retirement(s) among them", ran.stdout)
+        self.assertIn("removed 1 older record(s)", ran.stdout)
+
+    def test_both_roots_are_backed_up_first(self) -> None:
+        self.transfer(*_FORWARD)
+        backups = _names(self.backups)
+        self.assertEqual(len(backups), 1)
+        self.assertTrue(backups[0].startswith("host-records-repo-101-"), backups)
+        kept = self.backups / backups[0]
+        self.assertEqual(_names(kept / "from"), sorted(_MOVED))
+        self.assertEqual(_names(kept / "to"), [_STALE])
+        roots = (kept / "roots").read_text(encoding=support.ENCODING)
+        self.assertEqual(roots, f"from={self.source}\nto={self.target}\n")
+
+    def test_transfer_back_restores_the_first_root(self) -> None:
+        shutil.rmtree(self.target / _CLAIMS)
+        before = _listing(self.source)
+        for arguments in (_FORWARD, _BACK):
+            ran = self.transfer(*arguments)
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(_listing(self.source), before)
+        self.assertEqual(_listing(self.target), {})
+        made = (self.target / _CLAIMS).stat()
+        self.assertEqual(stat.S_IMODE(made.st_mode), _PRIVATE)
+
+    def test_unsettled_older_retirement_is_named(self) -> None:
+        for issue, held in ((7, "synthetic owed retirement\n"), (8, "{}")):
+            name = f"repo-101-issue-{issue}.quota-retirement"
+            _record(self.target, name, _EARLIER)
+            (self.target / _CLAIMS / name).write_text(held, encoding=support.ENCODING)
+        ran = self.transfer(*_FORWARD)
+        kept = _names(self.backups)[0]
+        self.assertIn(_UNSETTLED.format(backups=self.backups, kept=kept), ran.stdout)
+        self.assertNotIn("issue-8", ran.stdout)
+
+    def test_unrecorded_repository_moves_nothing(self) -> None:
+        ran = self.transfer(_FROM, _TO, "999", _BACKUP)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("holds a record of repository 999; nothing moved.", ran.stdout)
+        self.assertEqual(_names(self.backups), [])
+
+
+class RefusalTest(_TransferCase):
+    def test_refused_while_a_poller_holds_a_root(self) -> None:
+        for held in (self.source, self.target):
+            with self.subTest(held=held.name):
+                before = self.snapshot()
+                with (held / _LOCK).open("a", encoding=support.ENCODING) as presence:
+                    fcntl.flock(presence, fcntl.LOCK_SH)
+                    ran = self.transfer(*_FORWARD)
+                said = f"{held}/{_LOCK} is held, or cannot be locked: stop every poller"
+                self.assert_refused(ran, said, before)
+
+    def test_refused_where_it_last_ran_elsewhere(self) -> None:
+        before = self.snapshot()
+        self.assert_refused(self.transfer(*_BACK), "holds a record of repository 101 newer", before)
+        for name in _MOVED:
+            (self.source / _CLAIMS / name).unlink()
+        before = self.snapshot()
+        self.assert_refused(self.transfer(*_FORWARD), "holds no record of repository 101", before)
+
+    def test_unusable_arguments_are_refused(self) -> None:
+        for arguments, said in _BAD_ARGUMENTS:
+            with self.subTest(arguments=arguments):
+                self.assert_refused(self.transfer(*arguments), said, self.snapshot())
+        short = self.transfer(_FROM, _TO, _ID)
+        self.assertEqual(short.returncode, _USAGE, short.stderr)
+
+    def test_unusual_namespaces_are_refused(self) -> None:
+        irregular = self.source / _CLAIMS / _IRREGULAR
+        irregular.mkdir()
+        before = self.snapshot()
+        self.assert_refused(self.transfer(*_FORWARD), f"{_IRREGULAR} is not a regular file", before)
+        irregular.rmdir()
+        shutil.rmtree(self.target / _CLAIMS)
+        (self.target / _CLAIMS).symlink_to(self.source / "nested", target_is_directory=True)
+        before = self.snapshot()
+        self.assert_refused(self.transfer(*_FORWARD), f"{_CLAIMS} is a link", before)
+
+
+if __name__ == "__main__":
+    unittest.main()

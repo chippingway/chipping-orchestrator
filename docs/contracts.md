@@ -578,6 +578,7 @@ deletion, so a checkout not proven the issue's own, or whose head is no commit t
 **Specs:** [ownership](architecture.md#design-constraints), [claims](architecture.md#process-model),
 [artifact ownership](security.md#scheduled-artifact-reclamation),
 [poller setup](configuration/operations.md#running-more-than-one-poller),
+[root moves](configuration/operations.md#moving-a-repository-between-roots),
 [family writes](state-machine/labels-and-state.md#per-tick-flow-workflowengineticktick).
 
 **Checks:** [dispatch claims](../tests/workflow/engine/test_dispatch_writer_claims.py),
@@ -592,7 +593,8 @@ deletion, so a checkout not proven the issue's own, or whose head is no commit t
 [host exclusion](../tests/runtime/test_exclusion.py),
 [claimed release](../tests/workflow/stages/decomposition/test_claimed_release.py),
 [claimed finalize](../tests/workflow/stages/decomposition/test_claimed_closed_children.py),
-[capture freeze](../tests/git/base_sync/test_completion_freeze.py).
+[capture freeze](../tests/git/base_sync/test_completion_freeze.py),
+[root moves](../tests/repository/test_host_records_transfer.py).
 
 ## C-06: Guarded writes and recoverable effects
 
@@ -1072,11 +1074,15 @@ container, or VM.
 **Specs:** [tokens](configuration.md#github-personal-access-token),
 [push authentication](architecture.md#push-path-gitbranch_transport_push_branch),
 [filtering](architecture.md#environment-filtering-agentsenvironmentfilter_agent_env),
-[agent container](security.md#agent-container-boundary).
+[agent container](security.md#agent-container-boundary),
+[deployment credentials](configuration/operations.md#repositories-and-credentials).
 
 **Checks:** [`.env` loading](../tests/config/test_dotenv.py),
 [resolution](../tests/config/test_credentials.py), [transport](../tests/git/test_credentials.py),
-[container containment](../tests/repository/test_deployment_containment.py).
+[container containment](../tests/repository/test_deployment_containment.py),
+[deployment credentials](../tests/repository/test_deployment_credentials.py),
+[container start checks](../tests/repository/test_polling_start_checks.py),
+[deployment lifecycle](../tests/repository/test_deployment_lifecycle.py).
 
 ## C-12: Observation and the audit recovery exception
 

@@ -59,8 +59,47 @@ USER agent
 """
 
 _DOCKER = "docker"
+_EXECUTABLE = 0o755
+# A Docker CLI that answers what the check asks the daemon from FAKE_*
+# settings; with FAKE_RECORD set, records in that file each one-off container
+# and each start it is asked for, and the Compose file a start reads from its
+# input, in place of running them; and hands everything else to the real CLI.
+_FAKE_DOCKER = """#!/bin/sh
+case "$1 $2" in
+    "info --format") echo "${FAKE_DOCKER_ROOT:-/var/lib/docker}"; exit 0 ;;
+    "volume inspect")
+        [ -z "$FAKE_VOLUME_MISSING" ] || exit 1
+        case "$4" in
+            *Mountpoint*) echo "${FAKE_VOLUME_MOUNTPOINT:-/var/lib/docker/volumes/home/_data}" ;;
+            *Driver*) echo "${FAKE_VOLUME_DRIVER:-local}" ;;
+            *) echo "$FAKE_VOLUME_DEVICE" ;;
+        esac
+        exit 0 ;;
+    "image inspect")
+        [ -z "$FAKE_IMAGE_MISSING" ] || exit 1
+        echo "sha256:fake-image fake-revision"; exit 0 ;;
+esac
+if [ -n "$FAKE_RECORD" ]; then
+    [ "$1" != run ] || { printf '%s\n' "$*" >> "$FAKE_RECORD"; exit 0; }
+    for argument; do
+        [ "$argument" = up ] || continue
+        printf '%s\n' "$*" >> "$FAKE_RECORD"
+        case " $* " in *" -f - "*) cat >> "$FAKE_RECORD" ;; esac
+        exit 0
+    done
+fi
+exec REAL "$@"
+"""
 _SESSION_DOCKER_CONFIG = str(Path.home() / ".docker")
 _COPIED = ("compose.yml", "deployment.sh", "reachability.py")
+# The repository a deployment polls, its clone and the worktree root under the
+# project directory, and its token file, outside every mount, under the
+# operator's home stand-in.
+REPOSITORY = "acme/api"
+CLONE = "api"
+WORKTREES = "wt-orchestrator"
+TOKEN_FILE = ".config/acme/api/token"
+FAKE_TOKEN = "synthetic-token-acme"
 _STATE = ".local/state/chipping-orchestrator"
 # Files outside the two mounted directories, under the operator's home
 # stand-in, that the container must never read.
@@ -91,8 +130,8 @@ def _unique_subnets(token: uuid.UUID) -> tuple[str, str]:
     return str(ipv4), str(ipv6)
 
 
-def _unique_settings(project: Path, logs: Path) -> dict[str, str]:
-    """Settings naming a project, a home volume, a bridge, and subnets of their own."""
+def _unique_settings(project: Path, logs: Path, home: Path) -> dict[str, str]:
+    """Settings naming a project, a home volume, a bridge, and subnets of their own, polling as `_polling_settings`."""
     token = uuid.uuid4()
     short = token.hex[:_SHORT]
     bridge = token.hex[:_BRIDGE_TOKEN]
@@ -106,6 +145,18 @@ def _unique_settings(project: Path, logs: Path) -> dict[str, str]:
         "AGENT_BRIDGE": f"orct{bridge}",
         "AGENT_SUBNET": ipv4,
         "AGENT_SUBNET_V6": ipv6,
+        **_polling_settings(project, home),
+    }
+
+
+def _polling_settings(project: Path, home: Path) -> dict[str, str]:
+    """Settings polling one repository, its clone and the worktree root under `project`, its token file in `home`."""
+    clone = project / CLONE
+    return {
+        "REPOS": f"{REPOSITORY}|{clone}|main",
+        "WORKTREES_DIR": str(project / WORKTREES),
+        "ALLOWED_ISSUE_AUTHORS": "operator-login",
+        "GITHUB_TOKEN_FILES": f"{REPOSITORY}={home}/{TOKEN_FILE}",
     }
 
 
@@ -128,7 +179,7 @@ class Deployment:
         project, logs = root / "projects", home / _STATE / "logs"
         deployment = cls(
             root, home, project, logs, home / ".config" / "chipping-orchestrator" / "deployment.env",
-            _unique_settings(project, logs),
+            _unique_settings(project, logs, home),
         )
         deployment.plant()
         deployment.write()
@@ -138,9 +189,12 @@ class Deployment:
         return deployment
 
     def plant(self) -> None:
-        """Lay the root out, the sentinels and the copied deployment files included."""
-        for directory in (self.project, self.logs, self.settings_file.parent, self.root / _DOCKER):
+        """Lay the root out, the sentinels, the clone, the token file, and the copied deployment files included."""
+        token = self.home / TOKEN_FILE
+        polled = (self.project / CLONE, self.project / WORKTREES, token.parent)
+        for directory in (*polled, self.logs, self.settings_file.parent, self.root / _DOCKER):
             directory.mkdir(parents=True, exist_ok=True)
+        token.write_text(f"{FAKE_TOKEN}\n", encoding=ENCODING)
         for relative in _OUTSIDE:
             (self.home / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.home / relative).write_text(f"{SENTINEL}\n", encoding=ENCODING)
@@ -157,14 +211,16 @@ class Deployment:
         self.settings_file.write_text("\n".join(lines), encoding=ENCODING)
         return self.settings_file
 
-    def compose(self, *arguments: str, files: tuple[Path, ...] = ()) -> subprocess.CompletedProcess[str]:
-        """Run Compose on this deployment's copy of the service, with `files` layered over it."""
+    def compose(
+        self, *arguments: str, files: tuple[Path, ...] = (), **environment: str,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run Compose on this deployment's copy of the service, with `files` layered over it and `environment` set."""
         command = [analytics.DOCKER, "compose", "--env-file", str(self.settings_file)]
         for layer in (self.root / _DOCKER / "compose.yml", *files):
             command.extend(("-f", str(layer)))
         return subprocess.run(
             (*command, *arguments), capture_output=True, text=True, check=False, timeout=TIMEOUT,
-            env=analytics.scrubbed(),
+            env=analytics.scrubbed(**environment),
         )
 
     def provision(self, image: str, **settings: str) -> None:
@@ -193,7 +249,22 @@ class Deployment:
         scrubbed = analytics.scrubbed(**settings)
         return subprocess.run(
             command, capture_output=True, text=True, check=False, timeout=TIMEOUT, env=scrubbed,
+            stdin=subprocess.DEVNULL,
         )
+
+
+def fake_docker(enter: Callable) -> str:
+    """A PATH that finds a stand-in Docker CLI, in a directory `enter` removes, ahead of the session's.
+
+    `enter` is a case's `enterContext`. The stand-in answers the check's
+    questions of the daemon itself and hands every Compose rendering to the
+    real CLI, so the script's checks need the Compose CLI alone.
+    """
+    directory = Path(enter(TemporaryDirectory()))
+    fake = directory / _DOCKER
+    fake.write_text(_FAKE_DOCKER.replace("REAL", str(analytics.DOCKER)), encoding=ENCODING)
+    fake.chmod(_EXECUTABLE)
+    return f"{directory}{os.pathsep}{os.environ['PATH']}"
 
 
 def built_images(enter: Callable, cleanup: Callable) -> tuple[str, str]:

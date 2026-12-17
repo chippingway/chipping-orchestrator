@@ -10,7 +10,8 @@ whose GID the base image already names `users` too. Setup through it runs as
 the image's account with the volume as its home and the project directory
 mounted at its own path as its working directory, with the session bus up, and
 starts no orchestrator; the fake CLIs sign in there, Antigravity's into the
-image's GNOME Keyring, and the orchestrator's settings name the project. A new
+image's GNOME Keyring, and the orchestrator's settings name the project, a
+worktree root and logs directory in it, and a token file in the home. A new
 container over the same volume then runs the daemon's mode: the keyring setup
 created unlocks with the password beside it, every login is still there, and
 the orchestrator starts once, as the same account, in the same home and
@@ -68,10 +69,16 @@ _KEYRING_PROBE = f'cd {_HOME} && stat -c "%a %u:%g" {support.KEYRING} {support.U
 _PRIVATE = f"600 {_ACCOUNT}"
 _KEYRING_FILES = (_PRIVATE, _PRIVATE)
 _PROBE = r'id -u; id -g; id -un; printf "%s\n" "$HOME" "$PWD" "${DBUS_SESSION_BUS_ADDRESS:+bus}"'
-# Settings the orchestrator loads, naming the working directory, made a checkout, as its target.
+# Settings the orchestrator loads and can poll with, naming the working
+# directory, made a checkout, as its target, a worktree root and a logs
+# directory in it, and the target's token file in the home.
+_POLLED = f"{support.WORKTREES} {support.LOGS} ~/.config/{support.REPOSITORY}"
 _LOADABLE = (
-    "git init -q -b main && mkdir -p ~/.config/chipping-orchestrator"
-    f" && printf 'REPOS=acme/api|%s|main\\n' \"$PWD\" > ~/{support.SETTINGS}"
+    f"git init -q -b main && mkdir -p ~/.config/chipping-orchestrator {_POLLED}"
+    f" && echo synthetic-token > ~/.config/{support.REPOSITORY}/token"
+    f" && printf 'REPOS={support.REPOSITORY}|%s|main\\n"
+    f"WORKTREES_DIR=%s/{support.WORKTREES}\\nLOG_DIR=%s/{support.LOGS}\\n'"
+    f' "$PWD" "$PWD" "$PWD" > ~/{support.SETTINGS}'
 )
 _HOME_PROJECT = f"mkdir -p ~/project && cd ~/project && {_LOADABLE}"
 _SETUP_COMMAND = f"{_PROBE}; {support.SIGN_IN}; touch from-setup; {_LOADABLE}"

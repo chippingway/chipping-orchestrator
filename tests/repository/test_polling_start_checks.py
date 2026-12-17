@@ -1,0 +1,191 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+"""What the agent image's daemon mode requires of its repositories before it polls, run on the host against fakes.
+
+The settings name two repositories under different owners, each a clone, with
+a worktree root and a log directory; every CLI is signed in. Each repository
+reading its own token file starts the orchestrator, and so does one
+`GITHUB_TOKEN` for both with no file at all. A token file that is missing,
+empty, or unreadable stops the start naming its repository and the file, and
+only that repository; so does an `ORCHESTRATOR_TOKEN_FILE` in place of the
+files, and a `GITHUB_TOKEN` set empty. The analytics database's URL stops it
+unless it reads as off. A worktree root that is not set or does not exist, a
+missing log directory or sink directory, and a clone that is not there stop
+it, each named, the clone with its repository. A linked worktree moved away
+from where its clone registers it, or naming clone metadata that is not
+there, stops it naming the worktree and `git worktree repair`, every file
+kept; repaired, it starts. A refused start never starts the orchestrator.
+
+`test_agent_bootstrap.py` covers the sign-ins and billing settings, and
+`test_deployment_lifecycle.py` the same requirements in the image.
+"""
+from __future__ import annotations
+
+import operator
+import os
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from tests.repository import agent_bootstrap_test_support as support
+
+_RUN = "run"
+_SECOND = "other/app"
+_GIT = ("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.com")
+_BRANCH = "orchestrator/acme__api/issue-1"
+_UNREADABLE = 0
+_READABLE = 0o600
+_DATABASE_URL = "ANALYTICS_DB_URL"
+_TOKEN_FILE = "ORCHESTRATOR_TOKEN_FILE"
+# What a token file is made, and what the refusal then says of it.
+_BROKEN_TOKENS = (("", "is empty"), (None, "does not exist"))
+_REPAIR = "git worktree repair"
+
+
+def _settings_text(settings: dict[str, str | None]) -> str:
+    """`settings` as the lines of a `.env`, leaving out each one that is None or empty."""
+    kept = filter(operator.itemgetter(1), settings.items())
+    return "".join(f"{name}={setting}\n" for name, setting in kept)
+
+
+def _git(*arguments: str) -> None:
+    command = (*_GIT, *arguments)
+    subprocess.run(command, check=True, capture_output=True, timeout=support.TIMEOUT)
+
+
+class _PollingCase(unittest.TestCase):
+    def setUp(self) -> None:
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.session = support.HostSession.create(root)
+        self.second = root / "app"
+        self.worktrees = root / support.WORKTREES
+        project = self.session.project
+        first = f"{support.REPOSITORY}|{project}|main"
+        self.repos = f"{first};{_SECOND}|{self.second}|main"
+        _git("init", "-q", "-b", "main", str(self.second))
+        home = self.session.home
+        self.tokens = {
+            support.REPOSITORY: support.store_token(home, support.REPOSITORY, "synthetic-first"),
+            _SECOND: support.store_token(home, _SECOND, "synthetic-second"),
+        }
+        self.write_settings()
+        signed = self.session.entrypoint("setup", "sh", "-c", support.SIGN_IN)
+        self.assertEqual(signed.returncode, 0, signed.stderr)
+
+    def write_settings(self, **overrides: str | None) -> None:
+        """Write both repositories, the worktree root, and the log directory, `overrides` over them, None dropping."""
+        settings = {
+            "REPOS": self.repos,
+            "WORKTREES_DIR": str(self.worktrees),
+            "LOG_DIR": str(self.session.root / support.LOGS),
+            **overrides,
+        }
+        written = self.session.home / support.SETTINGS
+        written.write_text(_settings_text(settings), encoding=support.ENCODING)
+
+    def assert_refused(self, *phrases: str, settings: dict[str, str] | None = None) -> str:
+        """A run is refused naming every phrase, and starts no orchestrator; returns what it said."""
+        before = self.session.calls()
+        ran = self.session.entrypoint(_RUN, settings=settings)
+        self.assertEqual(ran.returncode, support.REFUSED, ran.stderr)
+        unsaid = [phrase for phrase in phrases if phrase not in ran.stderr]
+        self.assertEqual(unsaid, [], ran.stderr)
+        self.assertEqual(self.session.calls(), before, "the orchestrator never started")
+        return ran.stderr
+
+    def assert_started(self, settings: dict[str, str] | None = None) -> None:
+        """A run starts the orchestrator, once more than before."""
+        before = len(self.session.calls())
+        ran = self.session.entrypoint(_RUN, settings=settings)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(len(self.session.calls()), before + 1)
+
+
+class CredentialStartTest(_PollingCase):
+    def test_both_credential_modes_start(self) -> None:
+        self.assert_started()
+        for token in self.tokens.values():
+            token.unlink()
+        self.assert_started({"GITHUB_TOKEN": "synthetic-for-both"})
+
+    def test_repository_without_its_token_is_named(self) -> None:
+        stored = self.tokens[_SECOND]
+        named = f"{_SECOND}: no GitHub token: {stored}"
+        for written, reason in _BROKEN_TOKENS:
+            with self.subTest(token=written):
+                stored.unlink(missing_ok=True)
+                if written is not None:
+                    stored.write_text(written, encoding=support.ENCODING)
+                said = self.assert_refused(f"{named} {reason}", "GITHUB_TOKEN_FILES")
+                self.assertNotIn(f"{support.REPOSITORY}:", said, "the repository with a token is not named")
+        if os.getuid():
+            stored.write_text("synthetic-second", encoding=support.ENCODING)
+            stored.chmod(_UNREADABLE)
+            self.addCleanup(stored.chmod, _READABLE)
+            self.assert_refused(f"{named} cannot be read")
+
+    def test_overrides_are_refused_in_file_mode(self) -> None:
+        blank = {"GITHUB_TOKEN": " "}
+        self.assert_refused("GITHUB_TOKEN is set in the container's environment but empty", settings=blank)
+        self.write_settings(**{_TOKEN_FILE: str(self.tokens[support.REPOSITORY])})
+        self.assert_refused(f"{_TOKEN_FILE} names one token file for every repository")
+        self.assert_started({"GITHUB_TOKEN": "synthetic-for-both"})
+
+    def test_database_credentials_are_refused(self) -> None:
+        self.write_settings(**{_DATABASE_URL: "postgresql://analytics:secret@db:5432/analytics"})
+        self.assert_refused(f"{_DATABASE_URL} is set", "remove it")
+        self.write_settings(**{_DATABASE_URL: "off"})
+        self.assert_started()
+
+
+class PathStartTest(_PollingCase):
+    def test_missing_paths_are_named(self) -> None:
+        missing = self.session.root / "missing"
+        events = missing / "events.jsonl"
+        cases = (
+            ({"WORKTREES_DIR": None}, "WORKTREES_DIR is not set"),
+            ({"WORKTREES_DIR": str(missing)}, f"WORKTREES_DIR {missing} is not an existing directory"),
+            ({"LOG_DIR": str(missing)}, f"LOG_DIR {missing} is not an existing directory"),
+            ({"EVENT_LOG_PATH": str(events)}, f"the directory of EVENT_LOG_PATH {events}"),
+            ({"REPOS": f"{_SECOND}|{missing}|main"}, f"target {missing} for '{_SECOND}'"),
+        )
+        for overrides, phrase in cases:
+            with self.subTest(settings=overrides):
+                self.write_settings(**overrides)
+                self.assert_refused(phrase)
+        self.assertFalse(missing.exists(), "the start made none of them")
+
+    def test_moved_worktree_is_named_until_repaired(self) -> None:
+        registered = self.linked_worktree()
+        moved = registered.with_name("issue-2")
+        shutil.move(registered, moved)
+        self.assert_refused(f"{moved}: its clone registers it at {registered}", _REPAIR)
+        self.assertTrue((moved / ".git").is_file(), "the moved worktree is kept")
+        _git("-C", str(self.session.project), "worktree", "repair", str(moved))
+        self.assert_started()
+
+    def test_unreachable_clone_metadata_is_named(self) -> None:
+        marker = self.linked_worktree() / ".git"
+        linked = marker.read_text(encoding=support.ENCODING)
+        gone = self.session.root / "gone"
+        unreachable = f"gitdir: {gone}\n"
+        marker.write_text(unreachable, encoding=support.ENCODING)
+        self.assert_refused(f"{marker.parent}: its .git names {gone}, which this container does not reach", _REPAIR)
+        self.assertEqual(marker.read_text(encoding=support.ENCODING), unreachable, "the link is kept")
+        marker.write_text(linked, encoding=support.ENCODING)
+        self.assert_started()
+
+    def linked_worktree(self) -> Path:
+        """A worktree of the first clone under the worktree root, which starts; returns it."""
+        clone = str(self.session.project)
+        _git("-C", clone, "commit", "-q", "--allow-empty", "-m", "base")
+        registered = self.worktrees / "acme__api" / "issue-1"
+        _git("-C", clone, "worktree", "add", "-q", "-b", _BRANCH, str(registered))
+        self.assert_started()
+        return registered
+
+
+if __name__ == "__main__":
+    unittest.main()

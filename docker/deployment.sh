@@ -17,22 +17,54 @@
 #                directory hands the container that directory too, which is
 #                held to the same refusals and kept apart from both; one whose
 #                directory is missing is only reported as unmeasured, and
-#                Docker refuses to mount it. Report the space on each,
-#                and on the home volume's storage, which bounds what the
-#                container can write there
+#                Docker refuses to mount it. Then refuse polling settings the
+#                container cannot use as the host does: a REPOS clone or the
+#                WORKTREES_DIR that is not an existing directory below
+#                PROJECT_DIR, a worktree root overlapping a clone, an enabled
+#                sink outside LOG_DIR or without its directory, and a
+#                VERIFY_TIMEOUT that is not a positive number of seconds;
+#                GitHub credentials missing for a repository, which is named,
+#                or given both ways, a GITHUB_TOKEN written in the settings
+#                file, and a token file that is not an existing file outside
+#                every directory the container mounts; and an AGENT_IMAGE this
+#                host does not have. Report the space on each directory, and on
+#                the home volume's storage, which bounds what the container can
+#                write there, and the image's ID and source revision
+#   render [OPTION ...]
+#                print the service as `up` creates it, token-file binds
+#                included: `docker compose config OPTION ...`
+#   up [OPTION ...]
+#                check; in token-file mode, make the directory each token file
+#                is bound in, in the home volume, as the image's account, since
+#                Docker makes a missing one as root; then start the service,
+#                or recreate it where its image, settings, or binds changed:
+#                `docker compose up --detach OPTION ...`, such as
+#                --force-recreate
 #   probe PLAN   run docker/reachability.py on PLAN in a one-off container of
 #                the service, removed on exit, on the service's network and as
 #                its account, and exit with its status
+#   transfer-records FROM TO REPOSITORY_ID BACKUP
+#                move one repository's host records, the files named for its
+#                numeric GitHub id in .issue-writer-claims/, quota retirements
+#                included, from the worktree root FROM it last ran under to
+#                the root TO, so that TO holds exactly those and FROM none.
+#                Refused while any process holds either root's artifact lock,
+#                as every poller does while it runs, and when FROM holds none
+#                or older ones than TO. Both roots' records are copied under
+#                the directory BACKUP first
 #
 # Settings come from the environment:
 #
 #   DEPLOYMENT_ENV  the deployment's settings file, which every Compose command
 #                   here is given with --env-file (default
 #                   ~/.config/chipping-orchestrator/deployment.env)
+#   GITHUB_TOKEN    where the settings list no token files: the token check
+#                   requires, and the one up hands the container by name
 #
 # Compose takes a setting exported in the shell over the file's, and so does
 # every check here. Nothing here changes a file, a volume, or a container but
-# the one-off probe's. docs/configuration/operations.md has the runbook.
+# the one-off probe's, what up starts, and the records transfer-records moves.
+# docs/configuration/operations.md has the runbook.
 set -euo pipefail
 
 readonly HOME_TARGET=/home/agent
@@ -43,15 +75,43 @@ readonly SETTINGS=${DEPLOYMENT_ENV:-$HOME/.config/chipping-orchestrator/deployme
 # The external storage layout's state directory, which holds the analytics
 # database and its backups beside the logs leaf.
 readonly STATE=$HOME/.local/state/chipping-orchestrator
+readonly DEFAULT_IMAGE=chipping-orchestrator:agent
+# A repository as GitHub spells owner/name; a token file's path in characters
+# neither YAML nor Compose reads as anything but the path; a positive number;
+# and a numeric GitHub id.
+readonly REPOSITORY_NAME='^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'
+readonly PLAIN_PATH='^/[A-Za-z0-9._@+,/-]+$'
+readonly POSITIVE='^[1-9][0-9]*$'
+# What a sink setting reads as off, beside an empty value.
+readonly SINK_OFF='^(off|disabled|none)$'
+# The host records' namespace in a worktree root, and the lock every poller
+# holds shared, and a maintenance pass exclusive, while it runs over the root.
+readonly CLAIMS=.issue-writer-claims
+readonly ARTIFACT_LOCK=.artifact-maintenance.lock
+# Run as the image's account over the home volume: make each directory a
+# token file is bound in, the account's own and owner-only.
+# shellcheck disable=SC2016
+readonly TOKEN_DIRECTORIES='for directory; do
+    mkdir -p "$directory" && chmod 0700 "$directory" && continue
+    echo "cannot make $directory as $(id -un)" >&2
+    exit 1
+done'
 # The settings the check reads, as Compose interpolates them; the directories
-# among them that exist, resolved; and what the check refuses.
-declare -A settings=() resolved=()
+# among them that exist, resolved; the repositories REPOS lists, with their
+# clones; the token file listed for each repository, in the order listed; and
+# what the check refuses.
+declare -A settings=() resolved=() clones=() token_paths=()
+repositories=()
+token_order=()
 problems=()
 
 usage() {
     cat >&2 <<'EOF'
 usage: deployment.sh check
+       deployment.sh render [OPTION ...]
+       deployment.sh up [OPTION ...]
        deployment.sh probe PLAN
+       deployment.sh transfer-records FROM TO REPOSITORY_ID BACKUP
 EOF
     exit 2
 }
@@ -68,6 +128,26 @@ compose() {
     docker compose --env-file "$SETTINGS" -f "$COMPOSE_FILE" "$@"
 }
 
+# The token-file binds, one per listed repository, as a Compose file of their own.
+token_layer() {
+    local slug
+    printf 'services:\n  agent:\n    volumes:\n'
+    for slug in "${token_order[@]}"; do
+        printf '      - type: bind\n        source: %s\n        target: %s\n        read_only: true\n' \
+            "${token_paths[$slug]}" "$HOME_TARGET/.config/$slug/token"
+        printf '        bind:\n          create_host_path: false\n'
+    done
+}
+
+# Compose on the service with the token-file binds, if any, layered over it.
+compose_with_tokens() {
+    if ((${#token_order[@]} == 0)); then
+        compose "$@"
+        return
+    fi
+    token_layer | docker compose --env-file "$SETTINGS" -f "$COMPOSE_FILE" -f - "$@"
+}
+
 check_settings_file() {
     if [[ ! -f "$SETTINGS" || ! -r "$SETTINGS" ]]; then
         die "$SETTINGS is not a readable settings file." \
@@ -80,14 +160,29 @@ read_settings() {
     environment=$(compose config --environment) || die "Compose cannot read the settings in $SETTINGS."
     while IFS= read -r line; do
         case "${line%%=*}" in
-            PROJECT_DIR | LOG_DIR | AGENT_HOME_VOLUME) settings[${line%%=*}]=${line#*=} ;;
+            PROJECT_DIR | LOG_DIR | AGENT_HOME_VOLUME | AGENT_IMAGE | REPOS | WORKTREES_DIR | ANALYTICS_LOG_PATH \
+                | EVENT_LOG_PATH | TRAJECTORY_LOG_PATH | VERIFY_TIMEOUT | GITHUB_TOKEN_FILES)
+                settings[${line%%=*}]=${line#*=}
+                ;;
         esac
     done <<< "$environment"
+    settings[AGENT_IMAGE]=${settings[AGENT_IMAGE]:-$DEFAULT_IMAGE}
+}
+
+trim() {
+    local value=$1
+    value=${value#"${value%%[![:space:]]*}"}
+    printf '%s' "${value%"${value##*[![:space:]]}"}"
 }
 
 # Whether the path $1 is the path $2 or lies below it.
 inside() {
     [[ "$1" == "$2" || "$1" == "${2%/}/"* ]]
+}
+
+# Whether $1 is an absolute path written without ., .., //, or a trailing /.
+normalized() {
+    [[ "$1" == /* && "$(realpath -m -s -- "$1")" == "$1" ]]
 }
 
 # Refuses the directory $1 names, $2, unless it is an absolute, normalized,
@@ -152,11 +247,178 @@ volume_capacity() {
     fi
 }
 
+# The repositories REPOS lists, into `repositories`, each with its clone in
+# `clones`. What the orchestrator's own parser refuses beyond a missing field
+# or an owner/name GitHub would not spell is left to it.
+read_repositories() {
+    local entry slug fields=() listed=${settings[REPOS]:-}
+    while IFS= read -r entry; do
+        entry=$(trim "$entry")
+        if [[ -z "$entry" || "$entry" == '#'* ]]; then
+            continue
+        fi
+        IFS='|' read -r -a fields <<< "$entry"
+        slug=$(trim "${fields[0]-}")
+        if ((${#fields[@]} < 3)) || [[ ! "$slug" =~ $REPOSITORY_NAME ]]; then
+            problems+=("REPOS entry \"$entry\" is not owner/name|clone|base_branch.")
+            continue
+        fi
+        repositories+=("$slug")
+        clones[$slug]=$(trim "${fields[1]}")
+    done <<< "${listed//;/$'\n'}"
+}
+
+# The token files GITHUB_TOKEN_FILES lists, into `token_paths` and
+# `token_order`, refusing an entry that is not owner/name=/absolute/path.
+read_token_files() {
+    local entries=() entry slug value
+    read -r -a entries <<< "${settings[GITHUB_TOKEN_FILES]:-}"
+    for entry in "${entries[@]}"; do
+        slug=${entry%%=*}
+        value=${entry#*=}
+        if [[ "$entry" != *=* || ! "$slug" =~ $REPOSITORY_NAME ]]; then
+            problems+=("GITHUB_TOKEN_FILES entry \"$entry\" is not owner/name=/absolute/path.")
+        elif [[ -n "${token_paths[$slug]:-}" ]]; then
+            problems+=("GITHUB_TOKEN_FILES lists $slug twice.")
+        elif [[ ! "$value" =~ $PLAIN_PATH ]] || ! normalized "$value"; then
+            problems+=("$slug's token file \"$value\" is not an absolute, normalized path in letters, digits, ._@+,-/")
+        else
+            token_paths[$slug]=$value
+            token_order+=("$slug")
+        fi
+    done
+}
+
+# Refuses the directory $2, which $1 names, unless it is an existing directory
+# below PROJECT_DIR, at that path and through no link out of it, so that the
+# container reaches it at the same path as the host.
+check_below_project() {
+    local name=$1 value=$2 project=${settings[PROJECT_DIR]}
+    if ! normalized "$value"; then
+        problems+=("$name is \"$value\", not an absolute, normalized path.")
+    elif [[ "$value" == "$project" ]] || ! inside "$value" "$project"; then
+        problems+=("$name $value is not below PROJECT_DIR $project, so the container does not reach it there.")
+    elif [[ ! -d "$value" ]]; then
+        problems+=("$name $value is not an existing directory.")
+    elif ! inside "$(realpath -e -- "$value")" "${resolved[PROJECT_DIR]}"; then
+        problems+=("$name $value resolves to $(realpath -e -- "$value"), outside PROJECT_DIR $project.")
+    else
+        return 0
+    fi
+    return 1
+}
+
+# Refuses the sink $1, set to $2, unless it is off or an absolute, normalized
+# path below LOG_DIR whose directory exists.
+check_sink() {
+    local name=$1 value logs=${settings[LOG_DIR]}
+    value=$(trim "$2")
+    if [[ -z "$value" || "${value,,}" =~ $SINK_OFF ]]; then
+        return
+    fi
+    if ! normalized "$value"; then
+        problems+=("$name is \"$value\", not an absolute, normalized path.")
+    elif [[ "$value" == "$logs" ]] || ! inside "$value" "$logs"; then
+        problems+=("$name $value is not below LOG_DIR $logs, the one log directory the container mounts.")
+    elif [[ ! -d "$(dirname -- "$value")" ]]; then
+        problems+=("$name $value is in a directory that does not exist.")
+    fi
+}
+
+# Refuses clones and a worktree root the container would not find where the
+# host keeps them, sinks it would write outside the logs leaf, and a
+# verification timeout the orchestrator would not read.
+check_polling() {
+    local slug clone root=${settings[WORKTREES_DIR]:-} timeout=${settings[VERIFY_TIMEOUT]:-600}
+    if [[ -n "${resolved[PROJECT_DIR]:-}" ]]; then
+        for slug in "${repositories[@]}"; do
+            check_below_project "the clone of $slug in REPOS," "${clones[$slug]}" || true
+        done
+        if check_below_project WORKTREES_DIR "$root"; then
+            for slug in "${repositories[@]}"; do
+                clone=${clones[$slug]}
+                if inside "$root" "$clone" || inside "$clone" "$root"; then
+                    problems+=("WORKTREES_DIR $root overlaps the clone of $slug, $clone.")
+                fi
+            done
+        fi
+    fi
+    if [[ -n "${resolved[LOG_DIR]:-}" ]]; then
+        check_sink ANALYTICS_LOG_PATH "${settings[ANALYTICS_LOG_PATH]:-${settings[LOG_DIR]}/analytics.jsonl}"
+        check_sink EVENT_LOG_PATH "${settings[EVENT_LOG_PATH]:-}"
+        check_sink TRAJECTORY_LOG_PATH "${settings[TRAJECTORY_LOG_PATH]:-}"
+    fi
+    if [[ ! "$timeout" =~ $POSITIVE ]]; then
+        problems+=("VERIFY_TIMEOUT is \"$timeout\", not a positive number of seconds.")
+    fi
+}
+
+# Refuses the token file $2 of the repository $1 unless REPOS lists the
+# repository and the file exists outside every directory the container mounts.
+check_token_file() {
+    local slug=$1 value=$2 path name
+    if [[ -z "${clones[$slug]+listed}" ]]; then
+        problems+=("GITHUB_TOKEN_FILES lists a token file for $slug, which REPOS does not list.")
+    fi
+    if [[ ! -f "$value" ]]; then
+        problems+=("$slug's token file $value is not an existing file.")
+        return
+    fi
+    path=$(realpath -e -- "$value")
+    for name in PROJECT_DIR LOG_DIR "the home volume's storage"; do
+        if [[ -n "${resolved[$name]:-}" ]] && inside "$path" "${resolved[$name]}"; then
+            problems+=("$slug's token file $value is in $name ${resolved[$name]}, which the container mounts.")
+        fi
+    done
+}
+
+# Refuses a GitHub token written in the settings file, and repositories left
+# without credentials or given them both ways: the token files the settings
+# list, one per repository, or a GITHUB_TOKEN this shell exports for all.
+check_credentials() {
+    local slug unset='GITHUB_TOKEN_FILES lists no token file, and this shell exports no GITHUB_TOKEN.'
+    if grep -Eq '^[[:space:]]*(export[[:space:]]+)?GITHUB_TOKEN[[:space:]]*=' -- "$SETTINGS"; then
+        problems+=("$SETTINGS assigns GITHUB_TOKEN; export it in the shell that runs up instead, or list token files.")
+    fi
+    read_token_files
+    if [[ -z "$(trim "${settings[GITHUB_TOKEN_FILES]:-}")" ]]; then
+        if [[ -z "$(trim "${GITHUB_TOKEN:-}")" ]]; then
+            for slug in "${repositories[@]}"; do
+                problems+=("$slug has no GitHub token: $unset")
+            done
+        fi
+        return
+    fi
+    if [[ -v GITHUB_TOKEN ]]; then
+        problems+=("this shell exports GITHUB_TOKEN and GITHUB_TOKEN_FILES lists token files; unset it to use them.")
+    fi
+    for slug in "${repositories[@]}"; do
+        if [[ -z "${token_paths[$slug]:-}" ]]; then
+            problems+=("$slug has no GitHub token: GITHUB_TOKEN_FILES lists no token file for it.")
+        fi
+    done
+    for slug in "${token_order[@]}"; do
+        check_token_file "$slug" "${token_paths[$slug]}"
+    done
+}
+
+# Refuses an image this host does not have; otherwise prints its ID and the
+# source revision it was built from.
+check_image() {
+    local image=${settings[AGENT_IMAGE]} described
+    if ! described=$(docker image inspect --format \
+        '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' -- "$image" 2> /dev/null); then
+        problems+=("AGENT_IMAGE $image is not on this host; build it, or name the image to run.")
+        return
+    fi
+    image_report="deployment: AGENT_IMAGE $image: image ${described%% *}, source revision ${described#* }"
+}
+
 check() {
     check_settings_file
     compose config --quiet || die "Compose cannot render the service from $SETTINGS."
     read_settings
-    local root volume mountpoint='' device='' driver='' name path storage=''
+    local root volume mountpoint='' device='' driver='' name path storage='' image_report=''
     check_directory PROJECT_DIR "${settings[PROJECT_DIR]:-}"
     check_directory LOG_DIR "${settings[LOG_DIR]:-}"
     if [[ -n "${resolved[PROJECT_DIR]:-}" && -n "${resolved[LOG_DIR]:-}" ]] \
@@ -200,13 +462,54 @@ check() {
             problems+=("the home volume's storage $device holds $name ${settings[$name]}.")
         fi
     done
+    read_repositories
+    check_polling
+    check_credentials
+    check_image
     if ((${#problems[@]})); then
-        die "$SETTINGS would hand the agent container more of the host than its two directories:" "${problems[@]}"
+        die "$SETTINGS does not pass the check:" "${problems[@]}"
     fi
     capacity PROJECT_DIR "${settings[PROJECT_DIR]}"
     capacity LOG_DIR "${settings[LOG_DIR]}"
     volume_capacity "$volume" "$driver" "$device" "$root"
+    printf '%s\n' "$image_report"
     printf 'deployment: %s passes the check.\n' "$SETTINGS"
+}
+
+render() {
+    check_settings_file
+    read_settings
+    read_token_files
+    if ((${#problems[@]})); then
+        die "$SETTINGS lists token files the service cannot bind:" "${problems[@]}"
+    fi
+    compose_with_tokens config "$@"
+}
+
+# Makes, in the home volume, the directory each token file is bound in, as
+# the image's account: Docker makes a missing mount point's directories as
+# root, which would leave the account unable to write ~/.config.
+make_token_directories() {
+    local directories=() slug volume=${settings[AGENT_HOME_VOLUME]} image=${settings[AGENT_IMAGE]}
+    for slug in "${token_order[@]}"; do
+        directories+=("$HOME_TARGET/.config/$slug")
+    done
+    if ! docker run --rm --pull never --network none --read-only --user agent --entrypoint sh \
+        --mount "type=volume,source=$volume,target=$HOME_TARGET" \
+        "$image" -c "$TOKEN_DIRECTORIES" token-directories "${directories[@]}"; then
+        die "the account of $image cannot make the directories its token files are bound in, in the volume $volume." \
+            "A directory Docker made as root for an earlier bind can be given to the account, deliberately, with:" \
+            "docker run --rm --user 0:0 --entrypoint chown --mount type=volume,source=$volume,target=$HOME_TARGET" \
+            "  $image -R agent: $HOME_TARGET/.config"
+    fi
+}
+
+up() {
+    check
+    if ((${#token_order[@]})); then
+        make_token_directories
+    fi
+    compose_with_tokens up --detach "$@"
 }
 
 probe() {
@@ -221,14 +524,142 @@ probe() {
         --entrypoint python3 agent -I -c "$script" < "$plan"
 }
 
+# Refuses $2, which $1 names, unless it is an absolute, normalized, existing
+# directory.
+existing_directory() {
+    if ! normalized "$2" || [[ ! -d "$2" ]]; then
+        die "$1 \"$2\" is not an absolute, normalized path of an existing directory."
+    fi
+}
+
+# Takes the artifact lock of the worktree root $1 exclusively, for as long as
+# this script runs: every poller holds it shared while it runs over the root,
+# and one starting meanwhile waits for it.
+lock_root() {
+    local descriptor
+    exec {descriptor}>> "$1/$ARTIFACT_LOCK"
+    if ! flock --exclusive --nonblock "$descriptor"; then
+        die "$1/$ARTIFACT_LOCK is held, or cannot be locked: stop every poller using $1 first."
+    fi
+}
+
+# Refuses each of the records given that is not a regular file of its own,
+# such as a link or a directory standing at a record's name.
+refuse_irregular() {
+    local record
+    for record; do
+        if [[ -L "$record" || ! -f "$record" ]]; then
+            die "$record is not a regular file; move it aside by hand before the transfer."
+        fi
+    done
+}
+
+# The latest modification time among the records given, in seconds.
+newest() {
+    stat -c %Y -- "$@" | sort -n | tail -n 1
+}
+
+transfer_records() {
+    local from=$1 to=$2 id=$3 backup=$4 record name kept stamp retirements=0 removed=0 unsettled=()
+    local -A moved=()
+    [[ "$id" =~ $POSITIVE ]] || die "REPOSITORY_ID \"$id\" is not a numeric GitHub repository id."
+    existing_directory FROM "$from"
+    existing_directory TO "$to"
+    existing_directory BACKUP "$backup"
+    if inside "$(realpath -e -- "$from")" "$(realpath -e -- "$to")" \
+        || inside "$(realpath -e -- "$to")" "$(realpath -e -- "$from")"; then
+        die "FROM $from and TO $to overlap."
+    fi
+    for name in "$from" "$to"; do
+        if inside "$(realpath -e -- "$backup")" "$(realpath -e -- "$name")"; then
+            die "BACKUP $backup is inside the worktree root $name."
+        fi
+        if [[ -L "$name/$CLAIMS" ]]; then
+            die "$name/$CLAIMS is a link; give the worktree root its own namespace by hand first."
+        fi
+    done
+    command -v flock > /dev/null || die "flock, from util-linux, is not on PATH."
+    lock_root "$from"
+    lock_root "$to"
+    shopt -s nullglob
+    local source=("$from/$CLAIMS/repo-$id-"*) target=("$to/$CLAIMS/repo-$id-"*)
+    shopt -u nullglob
+    refuse_irregular "${source[@]}" "${target[@]}"
+    if ((${#source[@]} == 0)); then
+        if ((${#target[@]})); then
+            die "$from holds no record of repository $id and $to holds ${#target[@]}:" \
+                "the repository last ran under $to; check FROM and TO."
+        fi
+        printf 'deployment: neither %s nor %s holds a record of repository %s; nothing moved.\n' "$from" "$to" "$id"
+        return
+    fi
+    if ((${#target[@]})) && (($(newest "${target[@]}") > $(newest "${source[@]}"))); then
+        die "$to holds a record of repository $id newer than every one in $from:" \
+            "the repository last ran under $to; check FROM and TO."
+    fi
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    kept=$(mktemp -d -- "$backup/host-records-repo-$id-$stamp.XXXXXX")
+    mkdir -- "$kept/from" "$kept/to"
+    printf 'from=%s\nto=%s\n' "$from" "$to" > "$kept/roots"
+    cp -p -- "${source[@]}" "$kept/from/"
+    if ((${#target[@]})); then
+        cp -p -- "${target[@]}" "$kept/to/"
+    fi
+    if [[ ! -d "$to/$CLAIMS" ]]; then
+        mkdir -m 0700 -- "$to/$CLAIMS"
+    fi
+    for record in "${source[@]}"; do
+        name=${record##*/}
+        cp -p -- "$record" "$to/$CLAIMS/.$name.transfer"
+        sync -- "$to/$CLAIMS/.$name.transfer"
+        mv -f -- "$to/$CLAIMS/.$name.transfer" "$to/$CLAIMS/$name"
+        moved[$name]=1
+        if [[ "$name" == *.quota-retirement ]]; then
+            retirements=$((retirements + 1))
+        fi
+    done
+    for record in "${target[@]}"; do
+        if [[ -z "${moved[${record##*/}]:-}" ]]; then
+            if [[ "$record" == *.quota-retirement && "$(trim "$(< "$record")")" != '{}' ]]; then
+                unsettled+=("${record##*/}")
+            fi
+            rm -f -- "$record"
+            removed=$((removed + 1))
+        fi
+    done
+    sync -- "$to/$CLAIMS"
+    rm -f -- "${source[@]}"
+    sync -- "$from/$CLAIMS"
+    printf 'deployment: moved %d record(s) of repository %s, %d quota retirement(s) among them, from %s to %s.\n' \
+        "${#source[@]}" "$id" "$retirements" "$from" "$to"
+    printf 'deployment: removed %d older record(s) of it from %s; copies of what both roots held are in %s.\n' \
+        "$removed" "$to" "$kept"
+    if ((${#unsettled[@]})); then
+        printf 'deployment: among them, unsettled quota retirement(s) %s did not read {}: what each owed is in %s.\n' \
+            "${unsettled[*]}" "$kept/to"
+    fi
+}
+
 case "${1-}" in
     check)
         (($# == 1)) || usage
         check
         ;;
+    render)
+        shift
+        render "$@"
+        ;;
+    up)
+        shift
+        up "$@"
+        ;;
     probe)
         (($# == 2)) || usage
         probe "$2"
+        ;;
+    transfer-records)
+        (($# == 5)) || usage
+        transfer_records "$2" "$3" "$4" "$5"
         ;;
     *)
         usage

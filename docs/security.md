@@ -563,9 +563,12 @@ Operator drill checklist (run at least once after setup, then on a recurring cad
 2. Export open / recently-closed Issues via the GitHub API (`gh issue list --state all --json …`) off-host. The
    pinned-state JSON comment is part of the export.
 3. Back up `WORKTREES_DIR/.issue-writer-claims/` with the pollers stopped, and restore it into the new
-   `WORKTREES_DIR` before the first poller starts. Where it cannot be restored, list every Issue an Antigravity
-   developer ran on whose record did not read `{}`, and settle or write each one by hand on the new host, as the
-   [runbook](configuration/operations.md#running-more-than-one-poller) describes, before any poller runs.
+   `WORKTREES_DIR` before the first poller starts; moving one repository between roots on a host, such as into an
+   agent container's, moves its records with `docker/deployment.sh transfer-records`, as the
+   [runbook](configuration/operations.md#moving-a-repository-between-roots) describes. Where they cannot be restored,
+   list every Issue an Antigravity developer ran on whose record did not read `{}`, and settle or write each one by
+   hand on the new host, as the [runbook](configuration/operations.md#running-more-than-one-poller) describes, before
+   any poller runs.
 4. Verify that restoring target clones, that directory, and running `chipping-orchestrator run` against the restored
    `WORKTREES_DIR` recovers in-flight Issues from their labels + pinned comments and those records — the documented
    restart contract ([`configuration.md#what-survives-a-restart`](configuration.md#what-survives-a-restart)).
@@ -641,6 +644,17 @@ to keep sensitive storage out of.
 [`../tests/repository/test_deployment_containment.py`](../tests/repository/test_deployment_containment.py) checks
 the container Docker creates from them and what it reaches from inside.
 
+**What the container is given.** Only the settings the start and the polling need, each named in the file: the
+repositories, the worktree root, the log directory and sinks, the issue authors, and the verification commands. A
+GitHub token reaches it one of two ways, never through a settings or `.env` file: each repository's token file bound
+alone and read-only at the path the orchestrator reads it from, or a `GITHUB_TOKEN` the shell starting the service
+exports, passed by name. `deployment.sh check` refuses a repository left without one, a token given both ways or
+written in the settings file, and a token file inside a directory the container mounts; the image's start checks
+refuse a repository without a token, by name, and an `ANALYTICS_DB_URL`, before anything polls.
+[`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and
+[`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both
+modes.
+
 **What stays the operator's.**
 
 - **The host and the LAN.** A bridge keeps containers apart from each other, not from the host: without a firewall,
@@ -656,6 +670,10 @@ the container Docker creates from them and what it reaches from inside.
 - **The public internet.** The example policy leaves every public address open, since the providers, GitHub, and
   package sources need it. An agent can send what it can read, its sign-ins and the code included, anywhere public;
   narrowing egress to named hosts takes a filtering proxy, which these files do not provide.
+- **The tokens.** The agents' environment carries no GitHub token, since the orchestrator filters it out, but the
+  agents run as the orchestrator's account and can read what it can: a bound token file, or the orchestrator's own
+  environment holding a launch token. Docker also shows a launch token in the container's configuration to anyone the
+  daemon answers. Give each repository a fine-grained token limited to it, which bounds what one can do.
 - **What the mounts hold.** Everything under the project directory is the agents' to read and change: the clones
   with their history and hooks, and every worktree. Mounting `~/git` instead adds every sibling checkout, its ignored
   files, such as `.env` files and tokens, and its uncommitted work. The logs carry the issue and repository text the
