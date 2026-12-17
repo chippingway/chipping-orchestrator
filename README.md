@@ -201,7 +201,12 @@ checkout, and images derived from this one that add a target repository's build 
 repository or a Swift toolchain. The CLIs run on the accounts an operator signs in to once, in a setup shell over a
 named volume that keeps the agent's home across containers, and the container refuses to start polling until they are
 signed in; the [container image runbook][container-images] walks through it. Running the container as a service is
-not part of the image.
+not part of the image: `docker/compose.yml` runs it as a Compose service that mounts its home volume, one project
+directory, and the external logs leaf, on a read-only root without capabilities, with bounded CPU, memory, processes,
+and `/tmp`, on a bridge of its own. Only the operator installs the host firewall that keeps that bridge off the host
+and the LAN ranges it lists, adapted from an example policy and verified with reachability probes before the service
+starts; the same runbook covers both, and the [agent container boundary][container-boundary] says what the container
+holds back and what stays the operator's.
 
 ## Asking the orchestrator a question
 
@@ -348,6 +353,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#deploying-without-migration
 [container-images]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#container-images
+[container-boundary]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/security.md#agent-container-boundary
 [pinned-installation]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#pin-a-release-and-runtime-dependencies
 [operations]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#run-modes
