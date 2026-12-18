@@ -2,8 +2,9 @@
 
 How the orchestrator is installed, upgraded, checked, launched, supervised, and reconfigured: package installation
 and rollback, container images, deploying a build without migration, continuous integration, documentation publishing,
-run modes, the systemd user service, and when an edited `.env` takes effect. The environment-variable reference is in
-[`../configuration.md`](../configuration.md), which also routes to the observability settings beside this page.
+run modes, moving a repository and its work between worktree roots, the systemd user service, and when an edited `.env`
+takes effect. The environment-variable reference is in [`../configuration.md`](../configuration.md), which also routes
+to the observability settings beside this page.
 
 ## Package installation, upgrades, and rollback
 
@@ -3296,17 +3297,18 @@ fi
 These checks under `tests/repository/` need neither Docker nor a provider; each runs on disposable paths:
 
 - [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
-  records between two roots and back with `deployment.sh transfer-records`, keeping other repositories' records and
-  removing the target's older ones, naming one that still owed a retirement, and has it refuse while a root's lock, or
-  an issue's writer claim in either root, is held, where the target's newest record was modified in a later whole second
-  than the source's newest, or those times cannot be read, or the source holds none while the target has some, on a
-  namespace it cannot list, on a retry after an interrupted transfer, which succeeds once both roots are restored from
-  the backup, and on a transfer from its partly emptied source to a third root, on a root's lock or journal that is a
-  link, or a journal that is a FIFO, creating nothing it names, and on unusable arguments or entries, a backup whose
-  directory cannot be resolved, a backup inside the old root given through a link to a directory whose name ends in a
-  newline, and a claim kept aside under another suffix included, and stop with nothing removed where the backup or the
-  new root itself cannot be synced. A link standing at a name a copy might use leads no copy into another repository's
-  record. Without util-linux's `flock` it skips.
+  records between two roots and back with `deployment.sh transfer-records`, keeping other repositories' records,
+  replacing the target's older claim and quota retirement named like the source's, whose older contents the backup
+  keeps, and removing its other older ones, naming one that still owed a retirement, and has it refuse while a root's
+  lock, or an issue's writer claim in either root, is held, where the target's newest record was modified in a later
+  whole second than the source's newest, or those times cannot be read, or the source holds none while the target has
+  some, on a namespace it cannot list, on a retry after an interrupted transfer, which succeeds once both roots are
+  restored from the backup, and on a transfer from its partly emptied source to a third root, on a root's lock or
+  journal that is a link, or a journal that is a FIFO, creating nothing it names, and on unusable arguments or entries,
+  a backup whose directory cannot be resolved, a backup inside the old root given through a link to a directory whose
+  name ends in a newline, and a claim kept aside under another suffix included, and stop with nothing removed where the
+  backup or the new root itself cannot be synced. A link standing at a name a copy might use leads no copy into another
+  repository's record. Without util-linux's `flock` it skips.
 - [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
   selection, both copies, and the comparison as written, on disposable homes and a stand-in for Docker: a home with one
   CLI's conversations alone lists them, a Claude Code conversation is found by its transcript and an Antigravity one by
@@ -3328,23 +3330,24 @@ These checks under `tests/repository/` need neither Docker nor a provider; each 
   interrupted agent's uncommitted work, the check deciding which checkouts to save, and both worktree moves as written
   on a disposable worktree: the check tells a checkout holding work, an edit an assume-unchanged entry hides, an
   executable bit `core.fileMode` hides, an edit keeping a file's size and times, which git's cached times and sizes
-  hide, a deinitialized submodule's repository in the git directory, a repository nested in a tracked directory, and a
-  directory `status` cannot open included, from one made afresh, and fails, finding none free of work, where the
-  checkout's own settings point git at another directory's files; the checkout force-removed and added again as the next
-  developer run does, or added again under another root beside a clone moved and repaired, and the save put back, it
-  stages and holds what it did, its deletions, the tree its next commit would record, and a path intended to add
-  included, while a save its check cannot vouch for ends without naming it, a deleted path intended to add included,
-  whether or not the commit tracks it, one whose directory cannot be made copies nothing, the save refuses, copying
-  nothing, a checkout holding a submodule with work staged in it, staged itself or not, or one git does not read itself,
-  and a restore over a checkout holding work of its own, a directory `status` cannot open, an executable bit
-  `core.fileMode` hides, an edit keeping a file's size and times, and a repository nested in a tracked directory
-  included, an edit an assume-unchanged or skip-worktree entry hides from `status`, in an index too large for one pipe's
-  buffer under `pipefail` too, and a file named like a tracked one but for case, which `core.ignoreCase` hides,
-  included, over one holding a submodule whose settings hide its untracked files, over one whose own settings point git
-  at another directory's files, or over one its clone does not register where it stands, refuses, changing nothing,
-  while one whose copy leaves a saved file out fails. Each move refuses a path something stands at, a repository
-  directory under the root that is a link, or a checkout whose settings set `core.worktree`, then moves the checkout
-  there once it is clear, the clone registering it there.
+  hide, bytes a clean filter would store as the commit does, a deinitialized submodule's repository in the git
+  directory, a repository nested in a tracked directory, and a directory `status` cannot open included, from one made
+  afresh, and fails, finding none free of work, where the checkout's own settings point git at another directory's
+  files; the checkout force-removed and added again as the next developer run does, or added again under another root
+  beside a clone moved and repaired, and the save put back, it stages and holds what it did, its deletions, the tree its
+  next commit would record, and a path intended to add included, while a save its check cannot vouch for ends without
+  naming it, a deleted path intended to add included, whether or not the commit tracks it, one whose directory cannot be
+  made copies nothing, the save refuses, copying nothing, a checkout holding a submodule with work staged in it, staged
+  itself or not, or one git does not read itself, and a restore over a checkout holding work of its own, a directory
+  `status` cannot open, an executable bit `core.fileMode` hides, an edit keeping a file's size and times, bytes a clean
+  filter would store as the commit does, and a repository nested in a tracked directory included, an edit an
+  assume-unchanged or skip-worktree entry hides from `status`, in an index too large for one pipe's buffer under
+  `pipefail` too, and a file named like a tracked one but for case, which `core.ignoreCase` hides, included, over one
+  holding a submodule whose settings hide its untracked files, over one whose own settings point git at another
+  directory's files, or over one its clone does not register where it stands, refuses, changing nothing, while one whose
+  copy leaves a saved file out fails. Each move refuses a path something stands at, a repository directory under the
+  root that is a link, or a checkout whose settings set `core.worktree`, then moves the checkout there once it is clear,
+  the clone registering it there.
 
 ## Running under systemd (user service)
 
