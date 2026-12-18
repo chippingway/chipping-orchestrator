@@ -26,8 +26,8 @@ The companion pages carry what is read on its own rather than scanned for a valu
 - [`configuration/observability.md`](configuration/observability.md) — the sink paths and retention windows, the
   analytics database URL, skill-trigger tracking, the dashboard read mode, and the dashboard quickstart.
 - [`configuration/operations.md`](configuration/operations.md) — package installation, upgrades and rollback,
-  container images, deploying without migration, continuous integration, documentation publishing, run modes, the
-  systemd user service, and applying `.env` changes.
+  container images, deploying without migration, continuous integration, documentation publishing, run modes, moving
+  a repository between worktree roots, the systemd user service, and applying `.env` changes.
 - [`configuration/external-storage.md`](configuration/external-storage.md) — where the analytics database, logs, and
   backups live outside a checkout, the migration that moves an existing deployment there with evidence, its rollback,
   and the operator confirmation that gates mounting the checkout.

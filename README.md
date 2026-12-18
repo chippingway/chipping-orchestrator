@@ -206,7 +206,9 @@ directory, and the external logs leaf, on a read-only root without capabilities,
 and `/tmp`, on a bridge of its own. Only the operator installs the host firewall that keeps that bridge off the host
 and the LAN ranges it lists, adapted from an example policy and verified with reachability probes before the service
 starts; the same runbook covers both, and the [agent container boundary][container-boundary] says what the container
-holds back and what stays the operator's.
+holds back and what stays the operator's. Moving a repository between a host poller's worktree root and the container's,
+in either direction, takes its host records, checkouts, uncommitted work, and pinned conversations along, with every
+poller over either root stopped, as the [root-move runbook][root-move] describes.
 
 ## Asking the orchestrator a question
 
@@ -355,6 +357,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#container-images
 [container-boundary]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/security.md#agent-container-boundary
+[root-move]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#moving-a-repository-between-roots
 [pinned-installation]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#pin-a-release-and-runtime-dependencies
 [operations]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#run-modes
