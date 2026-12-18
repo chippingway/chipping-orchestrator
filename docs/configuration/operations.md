@@ -1469,6 +1469,8 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   skips.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
+- The procedures that move a repository's records, worktrees, and conversations between roots have
+  [checks of their own](#check-the-preservation-procedures), which need no Docker either.
 - [`test_deployment_containment.py`](../../tests/repository/test_deployment_containment.py) creates the service from
   the agent image and checks the container Docker made and, from inside it, the account, capabilities, cgroup limits,
   mount table, writable paths, devices, sockets, and namespaces, and that no sentinel planted outside the two
@@ -2639,10 +2641,710 @@ need the isolation described under
   are small, one per issue key ever claimed, and safe to remove once every poller has stopped; a `.quota-retirement`
   record beside one is not, unless it reads `{}` — removing one that is armed or owes a retirement drops that
   obligation, as [An owed quota retirement](#running-more-than-one-poller) describes.
-- **Not covered.** Pollers on different hosts, or on one host with different `WORKTREES_DIR` values, are not
-  coordinated at all and are not supported against the same repository. And the claim is separate from the artifact
-  presence on `WORKTREES_DIR/.artifact-maintenance.lock`: a maintenance pass neither takes nor reads a writer claim, and
-  holding one says nothing about the host's artifacts.
+- **Not covered.** Pollers on different hosts, or on one host with different `WORKTREES_DIR` values, are not coordinated
+  at all and are not supported against the same repository. A repository moved to a root of another path takes its
+  records along, as [moving a repository between roots](#moving-a-repository-between-roots) describes. And the claim is
+  separate from the artifact presence on `WORKTREES_DIR/.artifact-maintenance.lock`: a maintenance pass neither takes
+  nor reads a writer claim, and holding one says nothing about the host's artifacts.
+
+## Moving a repository between roots
+
+A repository's worktree root holds what its pollers resume from on the host: the issues' worktrees, each decomposer
+checkout a run kept for inspection, and the [host records](#running-more-than-one-poller) in `.issue-writer-claims/`.
+The root changes when a repository moves between a host poller and an
+[agent container](#running-the-agent-container-as-a-service), in either direction, between two deployments, or when a
+host poller's `WORKTREES_DIR` takes another path. On every such change the repository's records and checkouts move with
+it, and, where the poller taking it runs its agents in another home, so do the conversations its open issues resume. A
+root that keeps its path, such as a host root a deployment mounts where it was, is the same root, and nothing in it
+moves. These procedures run on the host with Git, GNU tar, util-linux's `flock`, `jq`, and, for Codex conversations,
+Python 3, which the agent image has too, beside the usual shell tools; the conversation copies also run the agent image
+in one-off containers over the [home volume](#the-home-volume), never the service, and none of them starts a poller.
+
+### Before a move
+
+- **Every poller over either root stopped.** [Stop and hold](#stop-and-hold-every-poller) every poller that runs over
+  the root the repository leaves or the one it moves to, a host poller that keeps polling other repositories under one
+  of them included: a host daemon, a [`run.sh`](../development.md#development-restart-wrapper) wrapper, a `run --once`,
+  and a deployment's container, with `docker compose stop`. Keep each supervisor disabled so nothing relaunches it.
+  Pollers over different roots share no writer claim, so nothing coordinates them while the files move. The record
+  transfer refuses while a process holds either root's artifact lock, or one of the repository's records, such as an
+  issue's writer claim, but that is a further guard, not proof that no poller runs: a poller holds the artifact lock
+  where it can open and lock the file, and polls without it where it cannot, and holds a claim only while it writes.
+- **No pending developer completion.** A developer run that has returned, but whose report the orchestrator has not
+  handed on yet, stays in the issue's pinned record as a `developer_completion` whose `stage` is `pending`. Its recovery
+  launches no developer and resumes no conversation: it rebuilds the run's result from the capture, settles the session
+  the capture names, and hands the report on. It admits the capture only while the issue's checkout stands at exactly
+  the path its `worktree` records, which `git worktree repair` does not change, and the conversation in its `session`,
+  which `dev_session_id` may not name yet, is the one later resumes continue. Where one is pending, let the old poller
+  run until its recovery settles it; only where every path stays as it was may the move go ahead, with the capture's
+  `session` among the conversations it copies. Never move a worktree root under a pending capture, and never edit or
+  clear the record to get a move through.
+- **The audit log a rebase finish asks.** A base rewrite whose finish a lost tick left to retry keeps
+  `pending_auto_base_rebase_…` fields in the issue's pinned record, and wherever an audit log is configured, its retry
+  files the `base_rebased` event again unless the log at `EVENT_LOG_PATH`, or a rotated copy beside it, already carries
+  it ([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception), [`EVENT_LOG_PATH`](observability.md)).
+  Where the new poller's `EVENT_LOG_PATH` is set and is not the file the old one wrote, settle those first: let the old
+  poller run while any open issue's record holds such a field. Where the old poller wrote a log, copying it does
+  instead: with both pollers stopped, copy the old log and every rotated copy beside it into the new log's directory,
+  each named the new log's name, a dot, and a tag of your own, keeping a compressed copy's suffix, such as
+  `events.jsonl.host` and `events.jsonl.host-2.gz`, and keep them there while a copied finish could still retry. Two
+  pollers without an audit log need neither.
+- **An explicit root.** A host poller whose settings leave `WORKTREES_DIR` unset takes its root from its first `REPOS`
+  entry, `wt-orchestrator` beside that clone as spelled there, as
+  [the default](../configuration.md#workspace-and-agent-identity) describes, so an edit that takes that entry out, or
+  puts another ahead of it, moves the root of every repository the poller keeps. Set `WORKTREES_DIR` to the root it runs
+  under before editing its `REPOS`, or move each of their records and checkouts too.
+- **Nothing discarded.** Never remove a worktree with uncommitted work, reset or clean one, prune a clone's worktrees,
+  delete a host record, or clear a session pin to get a move or a start through. Each refusal below names what to
+  settle, and a conversation a home no longer holds comes back from a [backup of it](#back-up-and-restore-the-home).
+
+Then move it in this order, in either direction:
+
+1. With the old poller still running, read each open issue's pinned record, and wait while any holds a pending
+   `developer_completion`, or, where the audit log is to be settled rather than copied, a `pending_auto_base_rebase_…`
+   field, as above.
+2. Stop and hold every poller over either root, while no agent runs where the work allows waiting. Where one was stopped
+   mid-run, [save its work](#saving-an-interrupted-agents-work) before any poller starts again, the old one included.
+   Read the pinned records again, and where a run captured a completion meanwhile, start the old poller again and begin
+   over.
+3. [Move the host records](#moving-the-host-records), and list the new root's `.issue-writer-claims/` to confirm it
+   holds them.
+4. [Move the issue worktrees and decomposer checkouts](#moving-an-issues-worktree-to-another-root).
+5. Where the new poller runs its agents in another home, [copy the conversations](#moving-conversation-histories) the
+   repository's open issues name, and compare both homes.
+6. Where the audit log was not settled, copy it, as above.
+7. Hand the configuration over: take the repository out of the `REPOS` of every poller over the root it leaves, and list
+   it in the one poller that takes it over the new root, wherever each sets `REPOS`, in its settings file, a process or
+   service override, or its launch command. Then, before starting any poller, read what each resolves, as
+   [the inventory](#take-an-inventory) does, from every one of those sources, and confirm that exactly one poller lists
+   the repository, the one over the new root, and that every poller resolves the `WORKTREES_DIR` it is meant to run
+   under. Pollers over different roots share no writer claim
+   ([C-05](../contracts.md#c-05-writer-claims-and-artifact-maintenance)), so one over the old root that still lists the
+   repository would write its issues beside the new one, unexcluded.
+8. Only then start the poller that takes the repository, over the new root, and the others the second step stopped,
+   leaving stopped, with its supervisor disabled, a host poller whose `REPOS` the move emptied: started from a source
+   checkout with no `REPOS`, it [falls back](../configuration.md#developer-fallback-and-target-checks) to that
+   checkout's own repository.
+
+### Saving an interrupted agent's work
+
+An agent stopped mid-run, by a poller's stop, a container's, or a crash, can leave its work uncommitted. An
+`implementing` run stopped before its first commit, on an issue with no pull request yet, leaves its changes in the
+issue's worktree, and when the next start launches the developer again, it removes that checkout, changes and all, and
+makes a fresh one at the base. Wherever one was stopped, before any poller starts over that root again, check each of
+the repository's issue worktrees and decomposer checkouts with the block below, `checkout` naming it, and save each it
+does not find free of work, as below, to a directory outside every worktree root and every mount, keeping the save until
+the issue's work is past it. It finds a checkout free of work only where git reads the checkout itself, not a directory
+a `core.worktree` setting names, `status` prints nothing, not an ignored file, since the next run's removal takes those
+too, nor a file named like a tracked one but for case, which a `core.ignoreCase` setting would hide, nor a changed
+executable bit, which a `core.fileMode` setting would hide, nor a warning, such as of a directory it cannot open, whose
+files it never looked at, and every tracked file holds what the commit does, compared by content in an index of the
+check's own, never by the times and sizes the checkout's index keeps, which an edit keeping a file's size and times, or
+a `core.trustctime` or `core.checkStat` setting, can leave matching, and byte for byte, with no clean filter or
+line-ending conversion between them, through which a file holding other bytes could match the commit, and the index tags
+every entry `H`, none an edit `git update-index --assume-unchanged` or `--skip-worktree` hides from `status`, and holds
+no submodule, mode `160000`, whose own work `status` may not show, and the checkout's git directory keeps no submodule's
+repository in `modules/`, as one unstaged or deinitialized leaves it, which the checkout's removal deletes with whatever
+it stages, and no directory in the checkout holds a `.git` of its own, a repository `status` never looks into, whose
+index the removal deletes too, nor a directory `find` cannot look through for one. On a filesystem that keeps no
+executable bits, where git sets `core.fileMode` false itself, a file's mode can differ from the one git recorded though
+nothing changed it, and the check then finds work and the restore below refuses: carry the work over by hand there. So
+too where the repository's attributes or settings check files out other than the commit stores them, through a smudge
+filter or a line-ending conversion: each file they change counts as work. Where git cannot read the checkout, or reads
+another directory for its files, the block fails, naming no verdict: inspect and save that one by hand. A save fails on
+a directory it cannot read too, so carry the work of one `status` warned of over by hand.
+
+```sh
+checkout=/srv/chipping-orchestrator/projects/wt-orchestrator/acme__api/issue-1
+if [ -z "$checkout" ] || ! top=$(git -C "$checkout" rev-parse --show-toplevel) ||
+  [ "$top" != "$(cd -- "$checkout" && pwd -P)" ] ||
+  ! changed=$(git -C "$checkout" -c core.ignoreCase=false -c core.fileMode=true \
+    status --porcelain=v1 --untracked-files=all --ignored 2>&1) ||
+  ! tags=$(git -C "$checkout" ls-files -s -v) || ! private=$(git -C "$checkout" rev-parse --absolute-git-dir); then
+  echo "git does not read $checkout itself; inspect and save it by hand" >&2
+  false
+elif [ -z "$changed" ] && [ ! -e "$private/modules" ] && [ ! -h "$private/modules" ] &&
+  nested=$(find "$checkout" -mindepth 1 -path "$checkout/.git" -prune -o -name .git -print -quit 2>&1) &&
+  [ -z "$nested" ] && printf '%s\n' "$tags" | awk '/^([^H]|H 160000 )/ { found = 1 } END { exit found }' &&
+  (fresh=$(mktemp -d) || exit; GIT_INDEX_FILE=$fresh/index git -C "$checkout" read-tree HEAD &&
+    GIT_INDEX_FILE=$fresh/index git -C "$checkout" -c core.fileMode=true update-index --refresh >&2
+    same=$?; rm -rf -- "$fresh"; exit "$same") && tree=$(git -C "$checkout" ls-tree -r HEAD) &&
+  stored=$(printf '%s\n' "$tree" | awk -F '\t' '/^100/ { split($1, field, " "); print field[3] }') &&
+  raw=$(printf '%s\n' "$tree" | awk -F '\t' '/^100/ { print $2 }' |
+    git -C "$checkout" hash-object --no-filters --stdin-paths) && [ "$raw" = "$stored" ]; then
+  echo "$checkout holds no work to save"
+else
+  echo "$checkout holds work; save it"
+fi
+```
+
+A worktree's index, which holds what is staged, lives in its clone's git directory, not in the checkout, so a copy of
+the checkout keeps the working versions alone. Save the staged ones beside it, as a patch against the commit the
+checkout stands at, with the paths `git add -N` marks as intended to add, which that patch shows as empty new files,
+listed beside it, and check the save before going on: `diff` prints nothing for a faithful copy, the patch, applied in
+an index of the check's own with the listed paths marked again, has to give back exactly what the checkout stages and
+what its next commit would record. A path intended to add whose file is gone, which `git add -N` cannot mark again,
+fails the save, whether or not the commit holds it: carry it over by hand. The save refuses, copying nothing, where git
+does not read the checkout itself, and where the checkout holds a submodule, or its git directory keeps a submodule's
+repository in `modules/`, as one added and then unstaged leaves it: a submodule's index, what it stages, and its commits
+live in the clone's git directory, under the checkout's registration, which the checkout's removal deletes, so a copy of
+the checkout keeps none of them. Save that work by hand before any poller starts, the submodule's commits pushed or
+bundled and what it stages and changes in patches of its own. Each step runs only after the one before it succeeded, so
+a save directory that cannot be made copies nothing, and the block fails. The check leaves the checkout as it was, and
+the work is saved only where it ends naming the save:
+
+```sh
+checkout=/srv/chipping-orchestrator/projects/wt-orchestrator/acme__api/issue-1
+saved=/srv/chipping-orchestrator/interrupted
+index=
+if [ -z "$checkout" ] || [ -z "$saved" ] || ! top=$(git -C "$checkout" rev-parse --show-toplevel) ||
+  [ "$top" != "$(cd -- "$checkout" && pwd -P)" ] || ! listed=$(git -C "$checkout" ls-files -s) ||
+  ! private=$(git -C "$checkout" rev-parse --absolute-git-dir); then
+  echo "git does not read $checkout itself; save it by hand" >&2
+  false
+elif [ -e "$private/modules" ] || [ -h "$private/modules" ] ||
+  ! printf '%s\n' "$listed" | awk '/^160000 / { found = 1 } END { exit found }'; then
+  echo "$checkout holds a submodule, or its git directory keeps one, which its removal deletes; save it by hand" >&2
+  false
+else
+  mkdir -p -- "$saved" &&
+    kept=$(mktemp -d "$saved/$(basename -- "$(dirname -- "$checkout")")-$(basename -- "$checkout").XXXXXX") &&
+    index=$(mktemp -d) &&
+    cp -a -- "$checkout/." "$kept/" &&
+    git -C "$checkout" rev-parse HEAD > "$kept.head" &&
+    git -C "$checkout" diff-index --cached --binary -p HEAD > "$kept.staged.patch" &&
+    git -C "$checkout" diff-files --name-only -z --diff-filter=A > "$kept.intent" &&
+    diff -r --no-dereference -- "$checkout" "$kept" &&
+    GIT_INDEX_FILE=$index/index git -C "$checkout" read-tree HEAD &&
+    { [ ! -s "$kept.staged.patch" ] ||
+      GIT_INDEX_FILE=$index/index git -C "$checkout" apply --cached --whitespace=nowarn -- "$kept.staged.patch"; } &&
+    { [ ! -s "$kept.intent" ] ||
+      { xargs -0 env GIT_INDEX_FILE="$index/index" git -C "$checkout" update-index --force-remove -- < "$kept.intent" &&
+        xargs -0 env GIT_INDEX_FILE="$index/index" git -C "$checkout" add -f -N -- < "$kept.intent"; }; } &&
+    GIT_INDEX_FILE=$index/index git -C "$checkout" diff-index --cached --binary -p HEAD > "$index/rebuilt" &&
+    git -C "$checkout" diff-index --cached --binary -p HEAD | cmp -- - "$index/rebuilt" &&
+    GIT_INDEX_FILE=$index/index git -C "$checkout" diff-index --cached --binary -p --ita-invisible-in-index HEAD \
+      > "$index/committed" &&
+    git -C "$checkout" diff-index --cached --binary -p --ita-invisible-in-index HEAD | cmp -- - "$index/committed" &&
+    echo "saved $checkout in $kept, what it stages in $kept.staged.patch and $kept.intent"
+fi
+saving=$?
+[ -z "$index" ] || rm -rf -- "$index"
+[ "$saving" -eq 0 ]
+```
+
+To put the work back, with `kept` naming the save, once no agent runs in the issue's checkout, the checkout has to stand
+at the commit the `.head` file names and hold nothing but that commit, no change, untracked file, or ignored file, as a
+checkout the next developer run made afresh does, no index entry git was told not to compare with its file, which
+`status` would not show, and no submodule, whose own work `status` may not show either, and no repository nested in it,
+whose `.git` `status` never looks into and the restore would delete with the rest, nor a directory `find` cannot look
+through for one, with git comparing names exactly, whatever `core.ignoreCase` says, executable bits, whatever
+`core.fileMode` says, and every tracked file holding what the commit does, compared by content and byte for byte as
+above, so a checkout whose files a smudge filter or line-ending conversion changes is refused too, and `status`
+has to warn of nothing it could not look at, such as a directory it cannot open; and git has to take the checkout itself
+for the files it compares, not a directory a `core.worktree` setting names, and the clone has to register the checkout
+where it stands, as `git worktree list` shows, a checkout added again at another root, or beside a clone moved and
+repaired with `git worktree repair`, included. Otherwise the restore refuses, before it changes anything, and the work
+is carried over by hand. The restore then replaces every file of the checkout but its `.git` with the saved copy, so a
+file the saved work deleted stays deleted, applies the patch to its index, marks the listed paths as intended to add
+again, and checks the result: `diff` has to find every file of the checkout but its own `.git` the saved copy's, and the
+saved `.git` alone may differ, since it names the registration the checkout had where it was saved, and the index has to
+stage exactly what the patch does, the same paths intended to add. An edit hidden from `status` in the saved checkout
+comes back as an ordinary change. The work is back only where it ends naming the save:
+
+```sh
+if ! head=$(git -C "$checkout" rev-parse HEAD) ||
+  ! held=$(git -C "$checkout" -c core.ignoreCase=false -c core.fileMode=true \
+    status --porcelain=v1 --untracked-files=all --ignored 2>&1) ||
+  ! tags=$(git -C "$checkout" ls-files -s -v) ||
+  ! top=$(git -C "$checkout" rev-parse --show-toplevel); then
+  echo "git cannot read $checkout; carry the work over by hand" >&2
+  false
+elif [ "$top" != "$(cd -- "$checkout" && pwd -P)" ]; then
+  echo "git takes $top for the files of $checkout; carry the work over by hand" >&2
+  false
+elif ! git -C "$checkout" worktree list --porcelain | grep -Fx "worktree $top" > /dev/null; then
+  echo "the clone does not register $checkout where it stands; run git worktree repair from the clone first" >&2
+  false
+elif [ "$head" != "$(cat -- "$kept.head")" ]; then
+  echo "$checkout is not at the commit $kept.head names; carry the work over by hand" >&2
+  false
+elif [ -n "$held" ]; then
+  echo "$checkout holds work of its own, or git could not look at all of it; carry the saved work over by hand" >&2
+  false
+elif ! printf '%s\n' "$tags" | awk '/^([^H]|H 160000 )/ { found = 1 } END { exit found }'; then
+  echo "$checkout has a submodule, or index entries git does not compare; carry the saved work over by hand" >&2
+  false
+elif ! nested=$(find "$checkout" -mindepth 1 -path "$checkout/.git" -prune -o -name .git -print -quit 2>&1) ||
+  [ -n "$nested" ]; then
+  echo "$checkout holds a repository of its own, or find could not look through it: $nested; carry it over by hand" >&2
+  false
+elif ! (fresh=$(mktemp -d) || exit; GIT_INDEX_FILE=$fresh/index git -C "$checkout" read-tree HEAD &&
+  GIT_INDEX_FILE=$fresh/index git -C "$checkout" -c core.fileMode=true update-index --refresh >&2
+  same=$?; rm -rf -- "$fresh"; exit "$same") || ! tree=$(git -C "$checkout" ls-tree -r HEAD) ||
+  ! stored=$(printf '%s\n' "$tree" | awk -F '\t' '/^100/ { split($1, field, " "); print field[3] }') ||
+  ! raw=$(printf '%s\n' "$tree" | awk -F '\t' '/^100/ { print $2 }' |
+    git -C "$checkout" hash-object --no-filters --stdin-paths) || [ "$raw" != "$stored" ]; then
+  echo "$checkout differs from its commit by content, or git could not compare it; carry the work over by hand" >&2
+  false
+else
+  find "$checkout" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} + &&
+    tar -C "$kept" --exclude=./.git -cf - . | tar -C "$checkout" -xf - &&
+    { [ ! -s "$kept.staged.patch" ] || git -C "$checkout" apply --cached --whitespace=nowarn -- "$kept.staged.patch"; } &&
+    { [ ! -s "$kept.intent" ] || { xargs -0 git -C "$checkout" update-index --force-remove -- < "$kept.intent" &&
+      xargs -0 git -C "$checkout" add -f -N -- < "$kept.intent"; }; } &&
+    differs=$(LC_ALL=C diff -rq --no-dereference -- "$kept" "$checkout" 2>&1 || [ "$?" -eq 1 ]) &&
+    ! printf '%s' "$differs" | grep -vFx -- "Files $kept/.git and $checkout/.git differ" >&2 &&
+    git -C "$checkout" diff-index --cached --binary -p HEAD | cmp -- - "$kept.staged.patch" &&
+    git -C "$checkout" diff-files --name-only -z --diff-filter=A | cmp -- - "$kept.intent" &&
+    echo "restored $checkout from $kept"
+fi
+```
+
+A restore that fails after it began replacing files leaves the save as it was, and the checkout holding no work the save
+does not.
+
+### Moving the host records
+
+The writer claims and the [quota retirements](#running-more-than-one-poller) a repository owes are host records in its
+worktree root's `.issue-writer-claims/`, named for its numeric GitHub id, `repo-<id>-issue-<n>.lock` and
+`repo-<id>-issue-<n>.quota-retirement`. Move exactly that repository's records with
+[`docker/deployment.sh`](../../docker/deployment.sh), which needs neither Docker nor a deployment's settings for this,
+and only once every poller over either root has stopped. Look the id up, then move them:
+
+```sh
+curl -fsS -H "Authorization: Bearer $(cat ~/.config/acme/api/token)" https://api.github.com/repos/acme/api | jq .id
+docker/deployment.sh transfer-records ~/git/wt-orchestrator /srv/chipping-orchestrator/projects/wt-orchestrator \
+  123456789 ~/.local/state/chipping-orchestrator/record-backups
+```
+
+`transfer-records FROM TO REPOSITORY_ID BACKUP` copies both roots' records of the repository into a new
+`host-records-repo-<id>-<time>.XXXXXX` directory under `BACKUP` first, `FROM`'s in its `from/`, `TO`'s in its `to/`, and
+the two roots in its `roots` file, and syncs the filesystem holding it. It then leaves `TO` holding exactly the records
+`FROM` held, contents and times kept, and `FROM` none of them, and prints how many it moved, quota retirements among
+them, and how many older ones it removed. Records of other repositories, one whose id merely starts the same included,
+stay where they are. Keep `BACKUP` outside both roots and every mount; the transfer refuses one inside either root.
+
+**Which root is current.** The transfer takes `FROM`'s records for the current ones on the operator's word, since `FROM`
+names the root the repository leaves: the root its last poller ran over. Establish that before naming it, from that
+poller's own settings: the `WORKTREES_DIR` its settings file or its environment, such as a systemd drop-in or a
+deployment's settings, gave it, or, where both leave it unset, `wt-orchestrator` beside its first `REPOS` entry's clone.
+`git -C "$clone" worktree list` shows where the repository's issue worktrees, on its
+`orchestrator/<owner>__<name>/issue-N` branches, stand; where they and the settings disagree, or the repository was
+polled under both roots, stop and settle which poller ran last before moving anything. Where `FROM` holds some of the
+repository's records, those already in `TO`, such as ones left from an earlier stint there, are backed up and then
+replaced by `FROM`'s of the same name or removed, with no step by hand. A removed quota retirement that did not read
+`{}` is named, since it owed a retirement the current records do not carry: read its copy in the backup's `to/`, and
+write it back by hand only where the issue still owes it. One replaced by `FROM`'s of the same name is not named; its
+copy is in the backup too. The modification times are a guard, not proof of which poller ran last: the transfer refuses
+where the newest of `TO`'s records was modified in a later whole second than the newest of `FROM`'s, the two compared at
+one-second precision, so a `TO` record newer within the same second passes and is replaced. A refusal over newer or
+unmatched records says the roots are not what the transfer was told: check which root the repository's last poller ran
+over, and settle them by hand rather than swapping the arguments to get past it.
+
+**What it refuses.** The transfer refuses, leaving every record of both roots as it was, though the roots' locks, taken
+before the refusals over journals and records, create `.artifact-maintenance.lock` in a root that has none:
+
+- a `REPOSITORY_ID` that is not a positive number, a `FROM`, `TO`, or `BACKUP` that is not an absolute, normalized path
+  of an existing directory, roots that overlap, and a `BACKUP` inside either root;
+- while any process holds either root's lock, which a poller holds while it runs where it can open and lock it, polling
+  without it where it cannot, so the lock only adds to stopping and holding every poller of both roots;
+- while any process holds one of the repository's records in either root locked, as a poller holds an issue's writer
+  claim while it writes the issue, artifact lock or not: moving it would take the claim from a live writer;
+- while either root holds the journal of a transfer of the repository that did not finish, below, or anything but a
+  regular file at the journal's name, which it refuses unread, since reading a FIFO there would wait while it holds both
+  roots' locks;
+- where `FROM` holds none of the repository's records while `TO` holds some, since nothing says those are stale, where
+  `TO`'s newest was modified in a later whole second than `FROM`'s newest, as above, and where those times cannot be
+  read;
+- a root's `.artifact-maintenance.lock` that is a link or no regular file, before opening it, which would create the
+  file a link names, another repository's record included;
+- a namespace that is a link, or that this account cannot list and change, and a record that is a link or no regular
+  file, or an entry named for the repository but as no claim or quota retirement, such as a claim kept aside as
+  `repo-<id>-issue-<n>.lock.bak`, which would otherwise count as a current record, before it counts or compares any.
+
+A repository with no records under the root it leaves, a new one included, needs no transfer where the root it moves to
+holds none of its records either; the transfer says so and moves nothing. Where that root holds some, the orchestrator
+would read them as current, and the transfer refuses, as above: once `FROM` and `TO` are confirmed, copy them out of
+`.issue-writer-claims/` and remove them by hand, with every poller over that root stopped, before the repository polls
+there.
+
+**Its order, and what a failure leaves.** It writes its journal, `.transfer-repo-<id>`, naming both roots and the
+backup, in both roots' namespaces, and syncs both, the namespaces, and `TO` itself, which holds the namespace's entry
+where the transfer made it; a failure there, or of the backup's sync before it, stops it with nothing copied or removed.
+It then copies and syncs each record, under a hidden `.<record>.transfer.XXXXXX` name it makes afresh and renames into
+place, removes `TO`'s older records of the repository, syncs the namespace, and only then removes `FROM`'s: a failure
+before that last removal leaves every one of `FROM`'s records in place, though `TO`'s older ones may already be gone,
+their copies in the backup. Any failure from the journals' writing until their deletion leaves at least one of them in
+place, and only its recovery, below, settles the roots. The journals are deleted before the last sync of both
+namespaces, so a failure of that sync alone leaves the records moved and no journal: confirm with `cmp` that `TO` holds
+exactly the backup's `from/` copies of the repository's records and `FROM` none of them, then run
+`sync --file-system -- "$FROM/.issue-writer-claims" "$TO/.issue-writer-claims"` until it succeeds, and do not run the
+transfer again, since with `FROM` empty it would refuse; only where `TO`'s records differ from those copies, restore
+both roots from the backup and retry, as below.
+
+**An interrupted transfer.** While its journal is in either root, every later transfer of the repository to or from that
+root refuses, printing the journal: a retry would otherwise take a record it already moved for an older one and drop it,
+and a transfer out of a partly emptied `FROM` would carry an incomplete set. With every poller over both roots the
+journal names still stopped, recover one of two ways, never both. Files that compare equal are not yet durable, since
+the sync of their namespace may be the very step that failed, and records copied back by hand are not durable either
+until their contents reach the disk, so each step below that removes something waits until
+`sync --file-system -- "$root/.issue-writer-claims"`, which flushes the whole filesystem holding the namespace, the
+records' contents and its entries alike, has succeeded on each root it names:
+
+- **Restore, then retry.** Make the records of the repository in the root the journal names as `from` exactly the
+  backup's `from/` copies, and in its `to` exactly the backup's `to/` copies, removing any `.repo-<id>-….transfer.*`
+  file the transfer left in `to`'s namespace, and sync both roots. Only once that succeeds, delete the journal from both
+  roots, sync both roots again, and run the transfer again.
+- **Finish by hand.** Confirm that `TO` holds exactly the backup's `from/` copies of the repository's records, with
+  `cmp` for each, and sync `TO`. Only once that succeeds, remove the repository's records from `FROM` and sync `FROM`,
+  and only once that succeeds, delete the journal from both roots and sync both. Do not run the transfer again: with
+  `FROM` empty and `TO` holding them, it would refuse, and the records in `TO` are the current ones, not ones to remove
+  by hand as above.
+
+Keep the backup until the repository has polled under the new root and every quota retirement it named is settled.
+
+### Moving an issue's worktree to another root
+
+The poller looks for an issue's worktree at `WORKTREES_DIR/<owner>__<name>/issue-N` and its kept decomposer checkout at
+`decompose-N` beside it, under the root it runs over. Git checks an issue's branch out in one worktree only, so a
+checkout left under the old root keeps the new root from making one, and a decomposer checkout the poller does not find
+is one it makes afresh, leaving the kept one's changes behind. With every poller over either root stopped, move each of
+the repository's issue worktrees, and each decomposer checkout a run kept, to those paths under the root it moves to, in
+either direction, keeping everything in it. Git and `cp` both put a checkout inside a directory already standing at the
+path they are given, so each command below refuses, moving nothing, where anything stands at `$new`. The poller admits a
+checkout only where its path resolves to exactly that place under the root's own resolved path, so each refuses too
+where the repository's directory holding `$new` is a link, though the root itself may be one. Each ends naming the move
+only once the clone registers the checkout at exactly that path, as git records it with its links resolved, and git, run
+there, takes that directory for the checkout's files. Each refuses, moving nothing, a checkout whose settings set
+`core.worktree`, which, naming the old directory, would keep git reading it after the move: find where the setting is
+made with `git -C "$old" config --show-origin core.worktree`, and unset it there only where it names the checkout
+itself, before moving it; otherwise move that checkout by hand. Where both roots are on one filesystem,
+`git worktree move`, run from the clone, does it and updates the clone's registration:
+
+```sh
+clone=/srv/chipping-orchestrator/projects/api
+old=$HOME/git/wt-orchestrator/acme__api/issue-1
+new=/srv/chipping-orchestrator/projects/wt-orchestrator/acme__api/issue-1
+if [ -e "$new" ] || [ -h "$new" ]; then
+  echo "$new is already there; settle what stands there by hand first" >&2
+  false
+elif [ -h "$(dirname -- "$new")" ]; then
+  echo "$(dirname -- "$new") is a link; the poller admits no checkout through it" >&2
+  false
+elif git -C "$old" config core.worktree > /dev/null; then
+  echo "$old sets core.worktree, which would keep git reading the old path; settle it by hand first" >&2
+  false
+else
+  mkdir -p -- "$(dirname -- "$new")" &&
+    git -C "$clone" worktree move "$old" "$new" &&
+    git -C "$clone" worktree list --porcelain | grep -Fx "worktree $(realpath -e -- "$new")" > /dev/null &&
+    [ "$(git -C "$new" rev-parse --show-toplevel)" = "$(cd -- "$new" && pwd -P)" ] &&
+    echo "moved $old to $new"
+fi
+```
+
+`git worktree move` refuses to move one across filesystems, with `Invalid cross-device link`. Copy the checkout whole
+instead, with its uncommitted, untracked, and ignored files, leave the original untouched, point the clone's
+registration at the copy, and compare both before any poller starts:
+
+```sh
+if [ -e "$new" ] || [ -h "$new" ]; then
+  echo "$new is already there; settle what stands there by hand first" >&2
+  false
+elif [ -h "$(dirname -- "$new")" ]; then
+  echo "$(dirname -- "$new") is a link; the poller admits no checkout through it" >&2
+  false
+elif git -C "$old" config core.worktree > /dev/null; then
+  echo "$old sets core.worktree, which would keep git reading the old path; settle it by hand first" >&2
+  false
+else
+  status=$(mktemp) &&
+    git -C "$old" status --porcelain=v1 --ignored > "$status" &&
+    mkdir -p -- "$(dirname -- "$new")" &&
+    cp -a -- "$old" "$new" &&
+    git -C "$clone" worktree repair -- "$new" &&
+    git -C "$clone" worktree list --porcelain | grep -Fx "worktree $(realpath -e -- "$new")" > /dev/null &&
+    [ "$(git -C "$new" rev-parse --show-toplevel)" = "$(cd -- "$new" && pwd -P)" ] &&
+    diff -r --no-dereference -- "$old" "$new" &&
+    git -C "$new" status --porcelain=v1 --ignored | diff -- "$status" - &&
+    echo "copied $old to $new"
+fi
+```
+
+Both `diff`s print nothing for a faithful copy, and the copy is done only where the block ends naming it. Then move the
+original out of both roots, to a directory beside its root on the same filesystem: its `.git` still names the
+registration, which now names the copy. Keep it until the issue has run under the new root, then remove it. A clone that
+moves, rather than its root, moves deliberately too, with `git worktree repair` run from the clone at its new path for
+every worktree it registers, before any poller starts.
+
+Claude Code files a conversation under the directory it ran in, and finds it only from there, so an issue whose worktree
+moved loses the Claude Code conversation its record names, the file copied or not. Start no poller over an issue whose
+record names a Claude Code conversation until that issue's worktree stands at the path the conversation ran in, such as
+a deployment's root mounted at the host root's own path, or until a resume of it from the new path, in the new home, has
+been confirmed.
+
+### Moving conversation histories
+
+An issue's pinned record names the conversations its agents resume, in `dev_session_id`, `decomposer_session_id`,
+`question_session_id`, `discussion_session_id`, and `late_session_id`, and a pending `developer_completion`'s `session`;
+a CLI resumes only a conversation its home keeps. Where the poller taking a repository runs its agents in another home,
+the host's home or a deployment's [home volume](#the-home-volume), every conversation an open issue of the repository
+names moves between the two with it, in either direction, one the old side resumed, and so extended, as much as one it
+started, and nothing else. Select each by the name its CLI files it under, never by an id found anywhere in a file,
+since one conversation can quote another's: Codex's `sessions/…/rollout-…-<id>.jsonl`, whose first line is the
+`session_meta` of that id; Claude Code's `projects/<directory>/<id>.jsonl`, with the `<id>` directory beside it where
+there is one, under the directory it names for the worktree the issue ran in; and Antigravity's `conversations/<id>.db`
+with the files beside it that share its name, such as its write-ahead log. That Antigravity layout is what its 1.4.10
+release was seen to keep, not a format it documents: before moving an Antigravity conversation, confirm on each side's
+installed CLI that a conversation a pinned record names is filed there under that name, and move none until it is. Never
+overwrite a newer copy on the other side, and move an Antigravity conversation's database and the files beside it as one
+set, setting aside whole any copy of it there, newer or not: a write-ahead log left beside another copy of the database
+replays its own, older turns over it.
+
+These commands follow the default CLI homes alone, `~/.codex`, `~/.claude`, and `~/.gemini/antigravity-cli`, and say
+nothing of a CLI whose home a poller's settings or environment move. The selection refuses in a home whose settings
+file, `.config/chipping-orchestrator/.env`, sets `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, and with it each copy out of that
+home and the comparison, which selects in both; a copy into such a home still lands in the default directories, and a
+setting given anywhere else, such as in a source checkout's `.env` or a poller's environment, is for you to find. Where
+either side moves a CLI's home, map that CLI's directory on each side, copy its conversations between them by hand, and
+confirm in the destination's directory that each is there with the source's contents before starting either poller.
+
+Select the conversations by name in the old home, here the host's, with the ids the open issues' pinned records hold,
+and look at the list. A Codex rollout counts only where its first line's `payload.id` is the id its file is named for;
+one naming another fails the selection, naming the rollout and the session it names, in either direction and in the
+comparison, so no copy carries it. The selection reads nothing else of that line: before copying, read the first line of
+each rollout it lists with `head -n 1`, through a one-off container's shell for the volume, and copy none whose `type`
+is not `session_meta`. The selection looks only in the CLI homes there are, and fails when a lookup fails, with what
+`find` said, or when no home holds a conversation by an id, naming it, removing the list either way, so nothing is
+copied until every conversation a pinned record names is found. A Claude Code conversation is found by its transcript,
+`<id>.jsonl`; the directory beside it named for the id, holding its subagents' transcripts and tool output, moves with
+it but does not stand in for it. An Antigravity conversation is found by its database, `<id>.db`, and the files beside
+it that start with that name, such as its write-ahead log, move with it, but never stand in for it. Each of these, a
+Codex rollout too, counts only as a file, or a link leading to one: a directory by its name, or a link leading nowhere,
+does not. Each copy carries the file a link leads to in the link's place, with that file's modification time rather than
+the link's, so a link made after the older file it leads to cannot pass for a newer copy.
+
+```sh
+ids='019a2b3c-first-id 7d4e5f60-second-id'
+selection='unnamed=0
+if [ -f .config/chipping-orchestrator/.env ] &&
+  grep -Eq "^[[:space:]]*(CODEX_HOME|CLAUDE_CONFIG_DIR)[[:space:]]*=" .config/chipping-orchestrator/.env; then
+  echo "the settings here set CODEX_HOME or CLAUDE_CONFIG_DIR, which this selection does not follow" >&2
+  exit 1
+fi
+for id in '"$ids"'; do
+  found=$(
+    if [ -d .codex/sessions ]; then
+      rollouts=$(find .codex/sessions -name "rollout-*-$id.jsonl") || exit
+      printf "%s\n" "$rollouts" | while IFS= read -r rollout; do
+        [ -f "$rollout" ] || continue
+        named=$(python3 -I -c "import json, sys; print(json.loads(open(sys.argv[1], sys.argv[2]).readline())[sys.argv[3]][sys.argv[4]])" \
+          "$rollout" rb payload id) || exit
+        if [ "$named" != "$id" ]; then echo "$rollout names the session $named, not $id" >&2; exit 1; fi
+        echo "$rollout"
+      done || exit
+    fi
+    if [ -d .claude/projects ]; then
+      transcripts=$(find .claude/projects -mindepth 2 -maxdepth 2 -name "$id.jsonl") || exit
+      printf "%s\n" "$transcripts" | while IFS= read -r transcript; do
+        [ -f "$transcript" ] || continue
+        echo "$transcript"
+        if [ -d "${transcript%.jsonl}" ]; then echo "${transcript%.jsonl}"; fi
+      done
+    fi
+    if [ -d .gemini/antigravity-cli/conversations ]; then
+      database=$(find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db") || exit
+      if [ -f "$database" ]; then
+        find .gemini/antigravity-cli/conversations -maxdepth 1 -name "$id.db*" || exit
+      fi
+    fi
+  ) || exit
+  if [ -n "$found" ]; then printf "%s\n" "$found"; else echo "no conversation is named $id" >&2; unnamed=1; fi
+done
+exit "$unnamed"'
+list=$(mktemp)
+if (cd "$HOME" && sh -c "$selection") > "$list"; then
+  cat "$list"
+else
+  rm -f -- "$list"
+  false
+fi
+```
+
+Each copy hands its files to `receive`, run in the home they land in, with the Antigravity databases selected as its
+arguments. It first moves every file that home holds of each of those conversations aside, whole, into a new
+`.replaced-conversations.XXXXXX` directory there, naming each, so a database never lands beside another copy's
+write-ahead log and the copy it displaces stays to compare. It copies every one of a conversation's files there, through
+any link, before it removes any, so a log linked to another of its files is copied before that file goes, and the
+displaced database and its log stay readable together; a file a link leads to outside the set stays where it was. A link
+leading nowhere is not moved aside, so where the copy carries a file of its name, unpacking replaces the link with that
+file, and nothing keeps the link. A directory of those databases it cannot list, whose files it could not find to move
+aside, fails it before it moves or unpacks anything. Then GNU tar's `--keep-newer-files` unpacks the copy, leaving each
+other file the home holds a newer copy of, a link there judged by the file it leads to, and unpacking through a link
+there to a directory rather than replacing it, so a newer file behind a link stays where the home's CLI reads it:
+
+```sh
+receive='kept=
+for database in "$@"; do
+  [ ! -d "${database%/*}" ] || ls -A -- "${database%/*}" > /dev/null || exit
+  for held in "$database"*; do
+    [ -e "$held" ] || continue
+    if [ -z "$kept" ]; then kept=$(mktemp -d .replaced-conversations.XXXXXX) || exit; fi
+    mkdir -p -- "$kept/${held%/*}" && cp -pL -- "$held" "$kept/$held" || exit
+  done
+  for held in "$database"*; do
+    [ -n "$kept" ] && [ -e "$kept/$held" ] || continue
+    rm -- "$held" || exit
+    echo "moved $held aside to $kept/$held" >&2
+  done
+done
+tar --keep-newer-files --dereference --keep-directory-symlink -xf -'
+```
+
+Copy them into a home volume with the image's account, as its [backup](#back-up-and-restore-the-home) restores the
+volume, setting `volume` and `image` to the volume and the image its containers run, in both directions. The copy
+refuses where no list is left, or where `grep` fails to read the Antigravity databases it names from the list, so a
+lookup that fails never hands `receive` an empty selection, archives every selected file before it unpacks any,
+unpacking nothing where one cannot be read, and fails where archiving or unpacking fails:
+
+```sh
+volume=chipping-orchestrator-agent-home image=chipping-orchestrator:agent
+if [ ! -s "$list" ]; then
+  echo "no selection to copy: select the conversations and settle what the selection says first" >&2
+  false
+elif ! databases=$(grep '^\.gemini/.*\.db$' "$list" || [ "$?" -eq 1 ]); then
+  echo "the Antigravity databases in $list could not be listed; nothing copied" >&2
+  false
+else
+  archive=$(mktemp)
+  tar -C "$HOME" --dereference -cf "$archive" --files-from="$list" &&
+    docker run --rm --interactive --network none --entrypoint sh \
+      --mount type=volume,source="$volume",target=/home/agent \
+      "$image" -c "cd /home/agent || exit; $receive" receive $databases < "$archive"
+  copied=$?
+  rm -f -- "$archive"
+  [ "$copied" -eq 0 ]
+fi
+```
+
+Moving the other way, select them in the volume, with `ids`, `selection`, `volume`, and `image` set as above, and look
+at the list the same way; a failed selection removes the list here too:
+
+```sh
+list=$(mktemp)
+if docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
+  "$image" -c "cd /home/agent && $selection" > "$list"; then
+  cat "$list"
+else
+  rm -f -- "$list"
+  false
+fi
+```
+
+Then copy them into the host's home, which refuses where no list is left or its databases cannot be read from it, and
+archives, unpacks, and fails as the copy into the volume does:
+
+```sh
+if [ ! -s "$list" ]; then
+  echo "no selection to copy: select the conversations and settle what the selection says first" >&2
+  false
+elif ! databases=$(grep '^\.gemini/.*\.db$' "$list" || [ "$?" -eq 1 ]); then
+  echo "the Antigravity databases in $list could not be listed; nothing copied" >&2
+  false
+else
+  archive=$(mktemp)
+  docker run --rm --interactive --network none --entrypoint tar \
+    --mount type=volume,source="$volume",target=/home/agent \
+    "$image" -C /home/agent --dereference -cf - --files-from=- < "$list" > "$archive" &&
+    (cd "$HOME" && sh -c "$receive" receive $databases) < "$archive"
+  copied=$?
+  rm -f -- "$archive"
+  [ "$copied" -eq 0 ]
+fi
+```
+
+After either copy, and before any poller starts, compare both homes, with `ids`, `selection`, `volume`, and `image` set
+as above. This selects the conversations again on each side and compares every file each selection finds, byte for byte,
+through any link to it, so a newer copy the home kept, a file missing from it, or a file beside a database that the
+other side lacks shows as a difference, and it fails where either side's selection, or its hashing of a file, fails, a
+link that leads to no file there included. The old side's poller ran last, so its copies are the latest: start no poller
+until this prints that both homes hold the same conversations, which it says of the default CLI homes alone, and settle
+a difference by hand, never by discarding either copy. A displaced copy stays in its `.replaced-conversations.*`
+directory, in the home it was displaced from, until you remove it.
+
+```sh
+digest='found=$(sh -c "$1") || exit
+sums=$(printf "%s\n" "$found" | while IFS= read -r each; do
+  find -L "$each" \( -type f -o -type l \) -exec sha256sum -- {} + || exit
+done) || exit
+printf "%s\n" "$sums" | LC_ALL=C sort -k 2'
+held=
+if host=$(cd "$HOME" && sh -c "$digest" digest "$selection") &&
+  held=$(docker run --rm --network none --entrypoint sh --mount type=volume,source="$volume",target=/home/agent \
+    "$image" -c "cd /home/agent || exit; $digest" digest "$selection") &&
+  [ "$host" = "$held" ]; then
+  echo "both homes hold the same conversations"
+else
+  printf 'the home holds:\n%s\nthe volume holds:\n%s\n' "$host" "$held" >&2
+  false
+fi
+```
+
+### Check the preservation procedures
+
+These checks under `tests/repository/` need neither Docker nor a provider; each runs on disposable paths:
+
+- [`test_host_records_transfer.py`](../../tests/repository/test_host_records_transfer.py) moves a repository's host
+  records between two roots and back with `deployment.sh transfer-records`, keeping other repositories' records and
+  removing the target's older ones, naming one that still owed a retirement, and has it refuse while a root's lock, or
+  an issue's writer claim in either root, is held, where the target's newest record was modified in a later whole second
+  than the source's newest, or those times cannot be read, or the source holds none while the target has some, on a
+  namespace it cannot list, on a retry after an interrupted transfer, which succeeds once both roots are restored from
+  the backup, and on a transfer from its partly emptied source to a third root, on a root's lock or journal that is a
+  link, or a journal that is a FIFO, creating nothing it names, and on unusable arguments or entries, a backup whose
+  directory cannot be resolved, a backup inside the old root given through a link to a directory whose name ends in a
+  newline, and a claim kept aside under another suffix included, and stop with nothing removed where the backup or the
+  new root itself cannot be synced. A link standing at a name a copy might use leads no copy into another repository's
+  record. Without util-linux's `flock` it skips.
+- [`test_conversation_selection.py`](../../tests/repository/test_conversation_selection.py) runs the conversation
+  selection, both copies, and the comparison as written, on disposable homes and a stand-in for Docker: a home with one
+  CLI's conversations alone lists them, a Claude Code conversation is found by its transcript and an Antigravity one by
+  its database, never by the files beside them alone, nor by a directory or a link leading nowhere in their place or a
+  Codex rollout's, and an id no home holds a conversation by, a Codex rollout whose first line names another session, in
+  either direction, or a lookup that fails before one that succeeds, fails the selection and removes its list, so
+  neither copy copies anything. A copy with a selected file it cannot read, in either direction, unpacks nothing and
+  fails, one landing beside a newer copy of a file, in either direction, keeps that copy, which the comparison shows,
+  and one into a home whose directory of Antigravity databases cannot be listed, or whose lookup of the selected
+  databases in its list fails, in either direction, fails before it moves aside or unpacks anything. An Antigravity
+  conversation with turns in its write-ahead log goes to the volume and back, keeps every turn, and passes the
+  comparison, each copy moving aside the files the home it lands in held of it, a newer stale log included, and a log
+  linked to another of the conversation's files that sorts before it, copied before that file goes, so the displaced
+  database keeps its own turns too. The comparison fails on a file beside a database that only one home holds, on a
+  conversation both homes lack, or hold unreadable, and where the volume's settings move Claude Code's home. A
+  transcript linked, after it was last written, to an older file displaces no newer copy, nor does a copy replace an
+  older link to a newer transcript, or a link to a directory holding a newer file, in either direction.
+- [`test_interrupted_work_saving.py`](../../tests/repository/test_interrupted_work_saving.py) runs the save of an
+  interrupted agent's uncommitted work, the check deciding which checkouts to save, and both worktree moves as written
+  on a disposable worktree: the check tells a checkout holding work, an edit an assume-unchanged entry hides, an
+  executable bit `core.fileMode` hides, an edit keeping a file's size and times, which git's cached times and sizes
+  hide, a deinitialized submodule's repository in the git directory, a repository nested in a tracked directory, and a
+  directory `status` cannot open included, from one made afresh, and fails, finding none free of work, where the
+  checkout's own settings point git at another directory's files; the checkout force-removed and added again as the next
+  developer run does, or added again under another root beside a clone moved and repaired, and the save put back, it
+  stages and holds what it did, its deletions, the tree its next commit would record, and a path intended to add
+  included, while a save its check cannot vouch for ends without naming it, a deleted path intended to add included,
+  whether or not the commit tracks it, one whose directory cannot be made copies nothing, the save refuses, copying
+  nothing, a checkout holding a submodule with work staged in it, staged itself or not, or one git does not read itself,
+  and a restore over a checkout holding work of its own, a directory `status` cannot open, an executable bit
+  `core.fileMode` hides, an edit keeping a file's size and times, and a repository nested in a tracked directory
+  included, an edit an assume-unchanged or skip-worktree entry hides from `status`, in an index too large for one pipe's
+  buffer under `pipefail` too, and a file named like a tracked one but for case, which `core.ignoreCase` hides,
+  included, over one holding a submodule whose settings hide its untracked files, over one whose own settings point git
+  at another directory's files, or over one its clone does not register where it stands, refuses, changing nothing,
+  while one whose copy leaves a saved file out fails. Each move refuses a path something stands at, a repository
+  directory under the root that is a link, or a checkout whose settings set `core.worktree`, then moves the checkout
+  there once it is clear, the clone registering it there.
 
 ## Running under systemd (user service)
 

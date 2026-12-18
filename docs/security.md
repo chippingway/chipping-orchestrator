@@ -563,8 +563,11 @@ Operator drill checklist (run at least once after setup, then on a recurring cad
 2. Export open / recently-closed Issues via the GitHub API (`gh issue list --state all --json …`) off-host. The
    pinned-state JSON comment is part of the export.
 3. Back up `WORKTREES_DIR/.issue-writer-claims/` with the pollers stopped, and restore it into the new
-   `WORKTREES_DIR` before the first poller starts. Where it cannot be restored, list every Issue an Antigravity
-   developer ran on whose record did not read `{}`, and settle or write each one by hand on the new host, as the
+   `WORKTREES_DIR` before the first poller starts; moving one repository between roots on a host, such as into an
+   agent container's, moves its records with `docker/deployment.sh transfer-records`, which backs up both roots'
+   records of it first, as the [runbook](configuration/operations.md#moving-a-repository-between-roots) describes.
+   Where they cannot be restored, list every Issue an Antigravity developer ran on whose record did not read `{}`,
+   and settle or write each one by hand on the new host, as the
    [runbook](configuration/operations.md#running-more-than-one-poller) describes, before any poller runs.
 4. Verify that restoring target clones, that directory, and running `chipping-orchestrator run` against the restored
    `WORKTREES_DIR` recovers in-flight Issues from their labels + pinned comments and those records — the documented
