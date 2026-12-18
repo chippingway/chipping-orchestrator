@@ -578,6 +578,7 @@ deletion, so a checkout not proven the issue's own, or whose head is no commit t
 **Specs:** [ownership](architecture.md#design-constraints), [claims](architecture.md#process-model),
 [artifact ownership](security.md#scheduled-artifact-reclamation),
 [poller setup](configuration/operations.md#running-more-than-one-poller),
+[root moves](configuration/operations.md#moving-a-repository-between-roots),
 [family writes](state-machine/labels-and-state.md#per-tick-flow-workflowengineticktick).
 
 **Checks:** [dispatch claims](../tests/workflow/engine/test_dispatch_writer_claims.py),
@@ -592,7 +593,8 @@ deletion, so a checkout not proven the issue's own, or whose head is no commit t
 [host exclusion](../tests/runtime/test_exclusion.py),
 [claimed release](../tests/workflow/stages/decomposition/test_claimed_release.py),
 [claimed finalize](../tests/workflow/stages/decomposition/test_claimed_closed_children.py),
-[capture freeze](../tests/git/base_sync/test_completion_freeze.py).
+[capture freeze](../tests/git/base_sync/test_completion_freeze.py),
+[root moves](../tests/repository/test_host_records_transfer.py).
 
 ## C-06: Guarded writes and recoverable effects
 
