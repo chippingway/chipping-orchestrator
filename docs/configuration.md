@@ -26,8 +26,9 @@ The companion pages carry what is read on its own rather than scanned for a valu
 - [`configuration/observability.md`](configuration/observability.md) — the sink paths and retention windows, the
   analytics database URL, skill-trigger tracking, the dashboard read mode, and the dashboard quickstart.
 - [`configuration/operations.md`](configuration/operations.md) — package installation, upgrades and rollback,
-  container images, deploying without migration, continuous integration, documentation publishing, run modes, moving
-  a repository between worktree roots, the systemd user service, and applying `.env` changes.
+  container images, the agent container service and cutting repositories over to it, deploying without migration,
+  continuous integration, documentation publishing, run modes, moving a repository between worktree roots, the systemd
+  user service, and applying `.env` changes.
 - [`configuration/external-storage.md`](configuration/external-storage.md) — where the analytics database, logs, and
   backups live outside a checkout, the migration that moves an existing deployment there with evidence, its rollback,
   and the operator confirmation that gates mounting the checkout.
@@ -251,9 +252,13 @@ CLIs' sign-ins, histories, and caches across containers; the
 Claude Code, and Antigravity in to their accounts from a setup shell that never polls, and covers what the daemon's
 start refuses, backups, reauthentication, and each provider's limits. The
 [service runbook](configuration/operations.md#running-the-agent-container-as-a-service) runs the agent image as a
-contained Compose service: one project directory and the external logs leaf as its only host paths, a read-only root
+contained Compose service: one project directory and the external logs leaf as its only writable host paths, beside
+each repository's token file bound read-only on its own where the repositories read token files, a read-only root
 without capabilities, bounded resources, an executable `/tmp`, and a bridge whose outbound policy the operator
-installs from an example and verifies with reachability probes.
+installs from an example and verifies with reachability probes. The same settings file names the repositories it polls,
+its worktree root, logs and sinks, issue authors, and verification commands, and the runbook covers starting,
+recreating, and rolling it back, and [cutting a repository over](configuration/operations.md#cutting-a-repository-over)
+between a host poller and a container in either direction.
 
 ## Deploying without migration
 

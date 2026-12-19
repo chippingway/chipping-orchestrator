@@ -19,7 +19,8 @@ they were before.
 The agent service's own bridge, started from a disposable deployment with
 IPv6, resolves a container beside it on the bridge by name, over IPv4 and
 IPv6, and keeps the probe from reaching either address, which
-docker/deployment.sh reports through the probe's exit status.
+docker/deployment.sh reports through the probe's exit status; and the probe
+still runs once the deployment has handed its last repository back.
 
 The lab runs the agent image with the fixtures' tools, which building
 downloads, so these checks run only with `IMAGE_BUILD_TESTS=1`.
@@ -72,6 +73,9 @@ allow {_LISTENER_ALIAS}:8080          # the same, which no probe reaches
 _UNANSWERED = ("timed out", "timed out")
 _NEIGHBOUR = ((_OK, ()), (_OK, _UNANSWERED), ("FAIL", _UNANSWERED))
 _ADDRESSES = "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.GlobalIPv6Address}}{{end}}"
+# What the probe still asks once the deployment has handed its last
+# repository back, REPOS left empty, and the outbound policy is to go.
+_LOOPBACK_PLAN = "timeout 2\ndeny 127.0.0.1:8080\n"
 
 
 def _outcomes(report: str) -> tuple[tuple, ...]:
@@ -151,6 +155,15 @@ class AgentBridgeTest(unittest.TestCase):
         outcome = (probed.returncode, _outcomes(probed.stdout))
         self.assertEqual(outcome, (_UNMET, _NEIGHBOUR), probed.stdout)
         self.assertEqual(_resolved(probed.stdout), addresses)
+
+    def test_probe_runs_with_no_repository_left(self) -> None:
+        deployment = support.Deployment.create(self, started=True)
+        deployment.provision(self.agent)
+        deployment.write(REPOS="", GITHUB_TOKEN_FILES="")
+        written = deployment.root / "loopback.plan"
+        written.write_text(_LOOPBACK_PLAN, encoding=support.ENCODING)
+        probed = deployment.script("probe", str(written))
+        self.assertEqual(probed.returncode, _MET, f"{probed.stdout}{probed.stderr}")
 
     def start_listener(self, deployment: support.Deployment) -> list[str]:
         """Bring the agent bridge up with a listener on it under its alias, removed with the case; its addresses."""

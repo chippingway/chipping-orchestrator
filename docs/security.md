@@ -631,10 +631,11 @@ can. The [agent service](configuration/operations.md#running-the-agent-container
 environment to a container. This section says what that container holds back and what it does not.
 
 **What the files set.** [`../docker/compose.yml`](../docker/compose.yml) mounts the agent home volume, one project
-directory, and the external logs leaf, and no other host path, device, Docker socket, or SSH agent. It runs the
-image's non-root account on a read-only root with no capability, `no-new-privileges`, Docker's default seccomp profile,
-and private IPC and cgroup namespaces; bounds CPU, memory without swap, processes, `/tmp`, and Docker's log of the
-container; and joins a bridge of the deployment's own that carries no traffic between its containers.
+directory, and the external logs leaf, and no other host path, device, Docker socket, or SSH agent; in token-file mode,
+`deployment.sh up` adds a bind of each listed token file alone, read-only. It runs the image's non-root account on a
+read-only root with no capability, `no-new-privileges`, Docker's default seccomp profile, and private IPC and cgroup
+namespaces; bounds CPU, memory without swap, processes, `/tmp`, and Docker's log of the container; and joins a bridge of
+the deployment's own that carries no traffic between its containers.
 [`../docker/deployment.sh`](../docker/deployment.sh) `check` refuses settings that would mount the host's home, the
 settings file, the external state directory outside its logs leaf, Docker's data root, or the home volume's storage,
 whether through the project directory, the logs leaf, or an existing directory a local home volume binds. It compares
@@ -643,6 +644,43 @@ resolved paths alone: a filesystem mounted beneath one of those directories, whi
 to keep sensitive storage out of.
 [`../tests/repository/test_deployment_containment.py`](../tests/repository/test_deployment_containment.py) checks
 the container Docker creates from them and what it reaches from inside.
+
+**What the container is given.** The service passes only the settings the start and the polling need, each named in the
+file: the repositories, the worktree root, the log directory and sinks, the issue authors, the verification commands,
+and the CLIs to check. The orchestrator inside still reads the `.env` in the home volume for every other setting, as on
+a host, with the service's environment winning for those it passes and any GitHub token there ignored. A GitHub token
+reaches the container one of two ways, never through a settings or `.env` file: each repository's token file bound alone
+and read-only at the path the orchestrator reads it from, with neither `GITHUB_TOKEN` nor `ORCHESTRATOR_TOKEN_FILE` in
+the container's environment, or a `GITHUB_TOKEN` the shell starting the service exports, passed by name. On the host,
+`deployment.sh check`, which `up` runs first, refuses a repository left without one, by name, a token given both ways,
+a settings file that gives `GITHUB_TOKEN`, an alias of it such as `GH_TOKEN`, an `ANALYTICS_DB_URL`, off or not, or a
+`POSTGRES_PASSWORD` or `PGPASSWORD`, and a token file that does not exist, lies inside a directory the container mounts,
+or is the settings file; `render` and `probe` refuse a credential the settings file gives, and a token given both
+ways, before running anything. All three refuse, before Compose reads the settings with the value of a credential
+the shell exports in them, so that neither its diagnostics nor what it renders can quote one, a setting Compose fills in
+from a token, an `ANALYTICS_DB_URL` that is not off, or a database password the shell exports, as a verification command
+reading `$GITHUB_TOKEN` outside single quotes would be, which would carry the credential past the filters that keep it
+from the agents and verification commands, and a value spanning lines a further line of which reads as a setting, which
+would hide one from the check; `probe` checks the settings with its `REPOS` placeholder in place, as it runs them.
+Compose's diagnostic for a line of the settings file it cannot parse may quote that line, whatever it holds, a
+credential the file gives included. In the container, the start checks refuse, before anything polls, a repository whose
+token is missing, empty, or unreadable, by name, a token file that does not decode as UTF-8 among settings that do not
+load, naming neither, an `ORCHESTRATOR_TOKEN_FILE` in place of the files, an `ANALYTICS_DB_URL`, and a
+`POSTGRES_PASSWORD` or `PGPASSWORD`.
+[`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and
+[`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both modes.
+
+**Recreation, rollback, and host polling.** Nothing a deployment keeps lives in its container, so the operator
+recreates it with `deployment.sh up`, which stops the old container with `SIGTERM` first, ending each agent's process
+group, and rolls back by setting `AGENT_IMAGE` to the previous tag kept on the host and running `up` again, as
+[start, recreate, and roll back the service](configuration/operations.md#start-recreate-and-roll-back-the-service)
+describes; a rollback returns the code alone, and an older build reads only the formats it knows. Host polling with
+the systemd user service or [`run.sh`](development.md#development-restart-wrapper) stays supported for repositories no
+deployment polls. Each repository has exactly one poller, and moving one between a host poller and a deployment, in
+either direction, stops every poller over either worktree root first, keeps the root of every repository left behind
+where it was, and moves its host records, worktrees, conversations, and the audit log a retried rebase finish reads,
+as [cutting a repository over](configuration/operations.md#cutting-a-repository-over) orders; a rollback restores that
+state and restarts the host poller before the deployment's outbound policy is removed.
 
 **What stays the operator's.**
 
@@ -659,6 +697,11 @@ the container Docker creates from them and what it reaches from inside.
 - **The public internet.** The example policy leaves every public address open, since the providers, GitHub, and
   package sources need it. An agent can send what it can read, its sign-ins and the code included, anywhere public;
   narrowing egress to named hosts takes a filtering proxy, which these files do not provide.
+- **The tokens.** The agents' and the verification commands' environment carries no GitHub token, since the
+  orchestrator filters it out, but the agents run as the orchestrator's account and can read what it can: a bound
+  token file, or the orchestrator's own environment holding a launch token. Docker also shows a launch token in the
+  container's configuration to anyone the daemon answers. Give each repository a fine-grained token limited to it,
+  which bounds what one can do.
 - **What the mounts hold.** Everything under the project directory is the agents' to read and change: the clones
   with their history and hooks, and every worktree. Mounting `~/git` instead adds every sibling checkout, its ignored
   files, such as `.env` files and tokens, and its uncommitted work. The logs carry the issue and repository text the

@@ -210,6 +210,16 @@ holds back and what stays the operator's. Moving a repository between a host pol
 in either direction, takes its host records, checkouts, uncommitted work, and pinned conversations along, with every
 poller over either root stopped, as the [root-move runbook][root-move] describes.
 
+`docker/deployment.sh up` checks a deployment's settings and then starts the service polling the repositories they
+list, with an explicit worktree root, the external logs and sinks, the issue authors it acts for, and verification
+commands of its own, so a Swift package and a Poetry project run as separate deployments. Each repository's GitHub
+token is bound read-only from its own file, or passed by name from the launching shell, never written in a settings
+file, and a start missing a token or a path refuses, naming it, before anything polls. Recreating the service on a
+new image, and back on the previous one, keeps the sign-ins, conversation histories, worktrees, host records, and
+logs. Polling on the host, with the systemd user service or the `run.sh` development wrapper, stays supported for
+repositories no deployment polls; the [cutover runbook][cutover] covers moving a repository between the host and a
+container in either direction, one poller per repository, and the trial sequence an operator follows.
+
 ## Asking the orchestrator a question
 
 Apply the `question` label to an open issue for a read-only answer. The configured `DECOMPOSE_AGENT` replies on the
@@ -357,6 +367,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#container-images
 [container-boundary]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/security.md#agent-container-boundary
+[cutover]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#cutting-a-repository-over
 [root-move]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#moving-a-repository-between-roots
 [pinned-installation]:
