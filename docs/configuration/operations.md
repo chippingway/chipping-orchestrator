@@ -564,7 +564,8 @@ carry an unreleased commit as well as a release. It has two targets, both run by
   releases of Codex, Claude Code, and Antigravity, through an entry point that first checks that the CLIs are signed
   in, and starts the session bus and keyring Antigravity keeps its sign-in in.
 - `runtime` carries the installed package alone, launching the console script directly, for a consumer that launches
-  no agent.
+  no agent, such as the
+  [scheduled analytics sync](../observability/analytics-database.md#scheduled-sync-in-a-container).
 
 This section builds, checks, records, and rebuilds the images and derives images with a target's toolchain.
 [Signing the agent CLIs in](#signing-the-agent-clis-in-in-a-container) covers the agent's home volume and its

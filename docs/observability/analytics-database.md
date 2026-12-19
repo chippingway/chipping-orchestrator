@@ -334,7 +334,8 @@ comes from:
 
 Run analytics sync from the installed poller's pipx environment on whatever cadence you prefer. It reads
 `~/.config/chipping-orchestrator/.env` and the process environment; set `ANALYTICS_DB_URL` to the provisioned database's
-libpq URL.
+libpq URL. A process environment setting both `ANALYTICS_LOG_PATH` and `ANALYTICS_DB_URL` configures the sync whole:
+then it reads neither that `.env` nor the rest of the orchestrator's configuration, and needs no `REPOS`.
 `ANALYTICS_LOG_PATH` defaults to the installed poller's `LOG_DIR/analytics.jsonl`. Use the same service user and any
 process/service overrides as the poller. Launch from outside an orchestrator source checkout so Python imports the
 installed package:
@@ -361,9 +362,10 @@ mkdir -p "$HOME/.local/state/chipping-orchestrator/logs"
 
 Cron does not inherit the poller's systemd `Environment=` or `EnvironmentFile=` settings. Copy any service-only
 settings, including `REPOS`, `LOG_DIR`, `ANALYTICS_LOG_PATH`, and `ANALYTICS_DB_URL`, into the installed `.env`, or
-uncomment and edit the matching assignments below. The command loads the full orchestrator configuration at startup,
-so `REPOS` must name valid local clones even for analytics sync. Crontab assignments override `.env`; use literal
-values and absolute paths because they do not expand `$HOME` or other variables.
+uncomment and edit the matching assignments below. Unless the crontab sets both `ANALYTICS_LOG_PATH` and
+`ANALYTICS_DB_URL`, the command loads the full orchestrator configuration at startup, so `REPOS` must name valid local
+clones even for analytics sync. Crontab assignments override `.env`; use literal values and absolute paths because
+they do not expand `$HOME` or other variables.
 
 ```cron
 # Optional overrides: uncomment and match the poller's service environment.
@@ -378,6 +380,121 @@ The installed `.env` supplies settings not overridden in the cron environment; t
 Rotate the cron log, and stop maintenance jobs as well as the poller before upgrading or replacing their shared pipx
 environment.
 Source-checkout commands for development are in the [developer guide](../development.md#analytics-sync-and-dashboard).
+
+## Scheduled sync in a container
+
+A deployment whose orchestrator runs as the
+[agent container service](../configuration/operations.md#running-the-agent-container-as-a-service) replays its
+analytics with [`../../docker/analytics-sync.yml`](../../docker/analytics-sync.yml): an on-demand Compose service,
+`sync`, that runs the sync command once in a one-off container of the `runtime` image and is removed when it exits.
+[`../../docker/analytics-sync.sh`](../../docker/analytics-sync.sh) checks its settings against the host and Docker and
+launches it on a schedule. It is a Compose project of its own: it starts no poller and provisions no database, the
+agent service is handed no database setting, and the database stays in the Compose project
+[service layout](#service-layout) starts, so a sync that fails stops nothing but itself. Run its commands, like the
+agent service's, from a checkout outside every directory a container mounts that only the operator can write.
+
+**What the container gets.** The orchestrator's logs directory, mounted read-only at its own path, and nothing else of
+the host: no project directory, clone, home volume, agent sign-in, provider credential, or GitHub token. Its
+environment is three settings: `ANALYTICS_LOG_PATH`, the JSONL file inside that directory; `ANALYTICS_DB_URL`, which
+the service builds as `postgresql://USER@HOST:5432/NAME?connect_timeout=30` from the settings below; and `PGPASSFILE`,
+the libpq password file Compose binds as a secret. The password is in that file alone, never in a setting, the
+container's environment, or a rendering. With both analytics settings given, the sync reads none of the
+orchestrator's configuration, so the image needs no `.env`, `REPOS`, or clone. The container joins one network, the
+database's, which only its own project creates, and reaches the database there by its alias on the database's own
+port 5432, not by the port the host publishes. Its root filesystem is read-only, `/tmp` is a 16 MiB tmpfs, and it
+holds no capability.
+
+**Settings.** Copy [`../../docker/analytics-sync.env.example`](../../docker/analytics-sync.env.example) to
+`~/.config/chipping-orchestrator/analytics-sync.env`, outside every mounted directory, and pass it with `SYNC_ENV`:
+
+- `LOG_DIR` (required) is the `LOG_DIR` the orchestrator's deployment writes, in the
+  [external logs leaf](../configuration/external-storage.md); `ANALYTICS_LOG_PATH` is the file inside it, by default
+  `LOG_DIR/analytics.jsonl`.
+- `ANALYTICS_DB_NETWORK` (required) is the database project's default network, `<project>_default`. Started from
+  `analytics-db/` under that directory's name, it is `analytics-db_default`; `docker network ls` lists it.
+- `ANALYTICS_DB_HOST` is the alias the sync dials, by default `analytics-db`, the database's Compose service name,
+  which stays the same when the container is recreated. `ANALYTICS_DB_NAME` and `ANALYTICS_DB_USER` default to
+  `orchestrator_analytics` and `orchestrator`, the database's own defaults.
+- `ANALYTICS_DB_PASSFILE` (required) is a libpq password file, mode 0600, owned by the operator, outside `LOG_DIR` and
+  every mounted directory, holding the line `analytics-db:5432:orchestrator_analytics:orchestrator:<password>` with
+  the database's `POSTGRES_PASSWORD`. Create it empty with `install -m 0600 /dev/null <path>` and write the line with
+  an editor, so the password reaches no shell history.
+- `SYNC_IMAGE` is the `runtime` image the [image build](../configuration/operations.md#build-an-image) tags, built
+  with the operator's IDs so its account reads the password file.
+- `SYNC_OUTPUT` is the file each run appends to, by default
+  `~/.local/state/chipping-orchestrator/logs/analytics-sync.log`, and `SYNC_LOCK` the lock a run holds, by default
+  the output's path with `.lock` appended. Both are absolute paths outside the checkout.
+- `COMPOSE_PROJECT_NAME`, `SYNC_CPUS`, `SYNC_MEMORY`, `SYNC_PIDS`, and `SYNC_TMP_SIZE` name the project and bound the
+  container.
+
+```sh
+settings=$HOME/.config/chipping-orchestrator/analytics-sync.env
+SYNC_ENV=$settings docker/analytics-sync.sh check    # refuse what the sync cannot run on
+SYNC_ENV=$settings docker/analytics-sync.sh render   # the service as run starts it; it holds no password
+SYNC_ENV=$settings docker/analytics-sync.sh run      # one replay, as the schedule runs it
+```
+
+`check` refuses a logs directory that is not an existing absolute path, a JSONL file outside it, a password file that
+is missing, open to its group or others, which libpq ignores, or inside the logs directory, a database URL or
+password the settings file sets, a network Docker has not got, an alias no running container on that network answers
+to, more than one answers to, or whose container does not expose port 5432, an image the host has not got, and an
+output or lock inside the checkout. It reports the one container answering to the alias. A second container joining
+the network under the same alias, which Docker would answer with either, refuses the next run.
+
+**Scheduling.** Run `run` hourly, at a minute of your choosing, from the operator's crontab:
+
+```cron
+SYNC_ENV=/home/<user>/.config/chipping-orchestrator/analytics-sync.env
+17 * * * * /opt/chipping-orchestrator/docker/analytics-sync.sh run
+```
+
+Cron's default `PATH` has to find `docker` and `flock`; add a `PATH=` line where it does not. Each run takes
+`SYNC_LOCK` without waiting, checks, replays, and appends a start line, the check's report, the sync's own log and
+summary, and an exit line to `SYNC_OUTPUT`, then exits with the sync's status. A run that finds another holding the
+lock runs nothing, appends a `skipped` line, and exits 75; a connection the network neither refuses nor answers gives
+up after 30 seconds, so no run holds the lock on a dead endpoint. A refused check exits 1 without starting a
+container. Every exit line other than `exit 0` also goes to standard error, which cron mails where `MAILTO` is set.
+Each run opens `SYNC_OUTPUT` anew, so rotating it by renaming between runs loses nothing. Stop the schedule before
+replacing the image or the checkout it runs from.
+
+**When the database is down.** A stopped database leaves its network, so the next run's check refuses the alias and
+exits 1; a database that refuses the connection or the password fails the sync itself, which exits 1 with the
+driver's error. Either way the failure is in that run's exit status, its output, and standard error, and nowhere
+else: the agent service polls on, and the JSONL file keeps every record. The first run after the database returns
+replays what it missed, since replay is idempotent.
+
+**Dashboard continuity.** The dashboard keeps reading the same database through its own `ANALYTICS_DB_URL`, the
+loopback port the database publishes, as the [developer guide](../development.md#analytics-sync-and-dashboard)
+launches it; the sync's alias resolves only on the database's network, so neither URL replaces the other. New records
+appear once the next scheduled run commits and refreshes the rollup. Trajectories never pass through the sync: the
+trajectory viewer reads `TRAJECTORY_LOG_PATH` directly, so a container deployment that enables that sink points the
+viewer at the same absolute path inside its external logs directory, which the agent service mounts at its own path
+([trajectory viewer](../development.md#trajectory-viewer)).
+
+**Readiness and the operator's checks.** The repository's tests run the service, the launcher, and the replay
+against disposable databases, networks, and logs:
+[`test_analytics_sync_compose.py`](../../tests/repository/test_analytics_sync_compose.py) renders the service and
+reads the settings example with the Compose CLI alone;
+[`test_analytics_sync_launcher.py`](../../tests/repository/test_analytics_sync_launcher.py) runs `check` and `run`
+against a stand-in for the daemon, with Compose and `flock`; and
+[`test_analytics_sync_live.py`](../../tests/repository/test_analytics_sync_live.py) checks the alias against real
+containers and, with `IMAGE_BUILD_TESTS=1`, replays into a disposable database from the built `runtime` image. Each
+skips without what it needs. Nobody has run them against a production host; these steps are the operator's. The
+container deployment is ready when the
+[external storage migration](../configuration/external-storage.md) is verified, every agent CLI signs in and resumes
+after the container is recreated
+([what the operator confirms](../configuration/operations.md#what-the-operator-confirms)), the outbound policy's
+[probes](../configuration/operations.md#verify-it-then-start-the-service) pass on the host, every repository is listed
+in exactly one poller ([cutover](../configuration/operations.md#cutting-a-repository-over)), and analytics reaches the
+existing database through this service. To schedule it in production:
+
+1. Point `LOG_DIR` at the relocated logs directory the external storage layout established, the agent service's own
+   `LOG_DIR`, never a directory inside a checkout, and confirm `check` passes, naming the database's container.
+2. Read `render`'s output: one read-only bind of that directory, the password file's secret, and an environment of
+   `ANALYTICS_LOG_PATH`, `ANALYTICS_DB_URL`, and `PGPASSFILE`, with no password anywhere in it.
+3. Install the cron entry, and after its first run read the exit line and summary in `SYNC_OUTPUT`; a run over
+   unchanged input reports every line a duplicate.
+4. Record the runtime image's ID, which `check` reports, beside the agent image's and CLI versions.
 
 ## Review usefulness read
 
