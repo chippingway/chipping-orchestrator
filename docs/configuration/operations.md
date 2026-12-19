@@ -1053,21 +1053,21 @@ status 78 and nothing in the home deleted:
   or names no git directory, as an empty one does; anything at an `issue-N` path there that holds no `.git`, such as
   a copy of a worktree that left it behind, its contents kept; a worktree a configured clone registers whose `gitdir`
   file cannot be read, that the account cannot search, that the container does not reach, that does not name the
-  registration back, that git cannot open as one of the clone's worktrees, or
-  whose work tree git reads elsewhere, as a `core.worktree` setting makes it; a clone `REPOS` lists that is a linked
-  worktree its registration names elsewhere, as it does a copy, a primary checkout whose `.git` file names a git
-  directory of its own, as `git clone --separate-git-dir` makes one, passing; a clone whose git directory, or the
-  `worktrees` directory in it where git registers each worktree, is there but no directory the account writes, such as
-  a file, which is kept, and a repository's directory below `WORKTREES_DIR`, where the poller makes its checkouts,
-  that is there but no directory the account writes, or is a link, which the poller does not follow, even before any
-  checkout is made through it; a clone whose primary checkout stands on an issue's branch, which git then
-  checks out nowhere else; an issue's checkout, the worktree on the issue's branch, or else
-  `issue-N` or the decomposer's `decompose-N` in the repository's directory, standing anywhere but where
-  `WORKTREES_DIR` puts it, such as under a previous root or behind a link below the root, which the poller does not
-  follow, a link at an issue's checkout path, to another's checkout or dangling, included, the link kept; and a
-  checkout at `issue-N` that stands on another branch than the issue's, which the poller refuses to work in, reuse, or
-  remove, though one rebasing the issue's branch, as an interrupted rebase leaves it, passes; git resolves each
-  checkout's branch, so a clone that keeps its refs in a reftable is read like any other;
+  registration back, that git cannot open as one of the clone's worktrees, or whose work tree git reads elsewhere, as a
+  `core.worktree` setting makes it; a clone `REPOS` lists that is a linked worktree its registration names elsewhere,
+  as it does a copy, a primary checkout whose `.git` file names a git directory of its own, as
+  `git clone --separate-git-dir` makes one, passing; a clone whose git directory, or the `worktrees` directory in it
+  where git registers each worktree, is there but no directory the account writes, such as a file, which is kept, and
+  a repository's directory below `WORKTREES_DIR`, where the poller makes its checkouts, that is there but no directory
+  the account writes, or is a link, which the poller does not follow, even before any checkout is made through it; a
+  clone whose primary checkout stands on an issue's branch, which git then checks out nowhere else; an issue's
+  checkout, the worktree on the issue's branch, or else `issue-N` or the decomposer's `decompose-N` in the
+  repository's directory, standing anywhere but where `WORKTREES_DIR` puts it, such as under a previous root or behind
+  a link below the root, which the poller does not follow, a link at an issue's checkout path, to another's checkout
+  or dangling, included, the link kept; and a checkout at `issue-N` that stands on another branch than the issue's,
+  which the poller refuses to work in, reuse, or remove, though one rebasing the issue's branch, as an interrupted
+  rebase leaves it, passes; git resolves each checkout's branch, so a clone that keeps its refs in a reftable is read
+  like any other;
 - a worktree root, or a directory in it, that the account writes but cannot list, or a directory below the root that
   it cannot search, each of which would hide a checkout there, one of another clone included, from the checks above:
   the root named with every repository polled, a configured repository's directory, or one in it, with that
@@ -1836,10 +1836,9 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   container's private `/tmp` and a worktree root inside a directory the account cannot search, named with both
   repositories on the image's Python; a worktree made, committed in, and verified in a one-off container is the
   host's; an issue's worktree in a clone whose refs the image's git moved to a reftable passes the start checks, and
-  so does a
-  rebase of its branch stopped in it; `docker compose stop` ends the agent and what it started by `SIGTERM`; and a
-  recreation on another image and back keeps the logs, tokens, sessions, and host records, the previous image
-  reading back the quota retirement the other one left owed.
+  so does a rebase of its branch stopped in it; `docker compose stop` ends the agent and what it started by
+  `SIGTERM`; and a recreation on another image and back keeps the logs, tokens, sessions, and host records, the
+  previous image reading back the quota retirement the other one left owed.
 
 The last four build the images and run only with `IMAGE_BUILD_TESTS=1`, like the image checks, skipping otherwise:
 

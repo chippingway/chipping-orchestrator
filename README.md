@@ -214,11 +214,12 @@ poller over either root stopped, as the [root-move runbook][root-move] describes
 list, with an explicit worktree root, the external logs and sinks, the issue authors it acts for, and verification
 commands of its own, so a Swift package and a Poetry project run as separate deployments. Each repository's GitHub
 token is bound read-only from its own file, or passed by name from the launching shell, never written in a settings
-file, and a start missing a token or a path refuses, naming it, before anything polls. Recreating the service on a
-new image, and back on the previous one, keeps the sign-ins, conversation histories, worktrees, host records, and
-logs. Polling on the host, with the systemd user service or the `run.sh` development wrapper, stays supported for
-repositories no deployment polls; the [cutover runbook][cutover] covers moving a repository between the host and a
-container in either direction, one poller per repository, and the trial sequence an operator follows.
+file. A start missing a token or a path, or finding a checkout the poller could not use where it stands, refuses
+before anything polls, naming each repository affected and changing nothing. Recreating the service on a new image,
+and back on the previous one, keeps the sign-ins, conversation histories, worktrees, host records, and logs. Polling
+on the host, with the systemd user service or the `run.sh` development wrapper, stays supported for repositories no
+deployment polls; the [cutover runbook][cutover] covers moving a repository between the host and a container in either
+direction, one poller per repository, and the trial sequence an operator follows.
 
 ## Asking the orchestrator a question
 
