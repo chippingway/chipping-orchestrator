@@ -221,6 +221,15 @@ on the host, with the systemd user service or the `run.sh` development wrapper, 
 deployment polls; the [cutover runbook][cutover] covers moving a repository between the host and a container in either
 direction, one poller per repository, and the trial sequence an operator follows.
 
+`docker/analytics-sync.sh` replays a deployment's analytics into the existing database on the operator's cron
+schedule. Each run takes a lock, running nothing while an earlier run still holds it, checks its settings, and starts
+the sync once in a one-off container of the `runtime` image. That container mounts only the external logs, read-only,
+and the database's password file, reaches the database on that database's own network, and holds no token, clone, or
+agent sign-in. A failed run stops nothing but itself: it shows in the run's exit status and on standard error, and, once
+the run holds the lock, in its output file outside the checkout, while the dashboard and the trajectory viewer keep
+reading the database and the logs directly. The [scheduled sync runbook][scheduled-sync] covers its settings, the
+readiness criteria, and the checks an operator runs before scheduling it in production.
+
 ## Asking the orchestrator a question
 
 Apply the `question` label to an open issue for a read-only answer. The configured `DECOMPOSE_AGENT` replies on the
@@ -372,6 +381,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#cutting-a-repository-over
 [root-move]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#moving-a-repository-between-roots
+[scheduled-sync]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/observability/analytics-database.md#scheduled-sync-in-a-container
 [pinned-installation]:
   https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration/operations.md#pin-a-release-and-runtime-dependencies
 [operations]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#run-modes

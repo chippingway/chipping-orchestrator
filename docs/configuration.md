@@ -258,7 +258,10 @@ without capabilities, bounded resources, an executable `/tmp`, and a bridge whos
 installs from an example and verifies with reachability probes. The same settings file names the repositories it polls,
 its worktree root, logs and sinks, issue authors, and verification commands, and the runbook covers starting,
 recreating, and rolling it back, and [cutting a repository over](configuration/operations.md#cutting-a-repository-over)
-between a host poller and a container in either direction.
+between a host poller and a container in either direction. The `runtime` image runs the deployment's
+[scheduled analytics sync](observability/analytics-database.md#scheduled-sync-in-a-container): a one-off Compose
+service of its own that a cron launcher starts against the existing analytics database, mounting only the external logs,
+read-only, and the database's password file.
 
 ## Deploying without migration
 
@@ -286,7 +289,9 @@ not supported procedures. The package and source-checkout steps are in
 - `REPOS` — default _(unset)_, required for an installed package. the repositories to manage, one
   `owner/name|target_root|base_branch` entry each ([syntax](#repos-syntax)), every `target_root` a local
   git checkout. Unset or blank, an installed package exits with status 1 before any GitHub call; only a source
-  checkout falls back to the [developer settings](#developer-fallback-and-target-checks).
+  checkout falls back to the [developer settings](#developer-fallback-and-target-checks). The analytics sync given both
+  its JSONL path and its database URL replays without it
+  ([analytics settings](configuration/observability.md#settings)).
 - `ORCHESTRATOR_TOKEN_FILE` — default `~/.config/<owner>/<repo>/token` for each configured repository. path to one
   personal access token file that answers for every repository (used when `GITHUB_TOKEN` is not in env)
 - `HITL_HANDLE` — default `geserdugarov`. comma-separated GitHub logins to @-mention when a human is needed
@@ -1229,8 +1234,10 @@ credentials but not of issue or repository content; the sink's disable values an
 ### Analytics dashboard quickstart
 
 Analytics sync runs directly from the installed pipx environment; commands and scheduling are in the
-[operator workflow](observability/analytics-database.md#operator-workflow). The Streamlit pages need a source checkout
-and optional dashboard dependencies; setup and launch commands are in the
+[operator workflow](observability/analytics-database.md#operator-workflow). A deployment polling from the agent
+container schedules it as a container of its own instead
+([scheduled sync in a container](observability/analytics-database.md#scheduled-sync-in-a-container)). The Streamlit
+pages need a source checkout and optional dashboard dependencies; setup and launch commands are in the
 [developer guide](development.md#analytics-sync-and-dashboard). The pipeline and its settings are described in
 [`configuration/observability.md#analytics-dashboard-quickstart`](configuration/observability.md#analytics-dashboard-quickstart).
 

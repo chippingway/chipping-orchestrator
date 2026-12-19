@@ -30,8 +30,8 @@ summary that names that page — so a link written against this page still lands
   file-backed **trajectory viewer** (`orchestrator/apps/trajectory_dashboard.py`) that renders it as its own Streamlit
   page.
 - **[Analytics database](observability/analytics-database.md)** (`analytics-db/`) — the operator-deployed Postgres
-  service the analytics sink is replayed into: the compose layout, the endpoint knob, the schema, the sync CLI, and
-  the cron shape an unattended replay runs under.
+  service the analytics sink is replayed into: the compose layout, the endpoint knob, the schema, the sync CLI, the
+  cron shape an unattended replay runs under, and the container a deployment schedules it in.
 - **[Read model and dashboard](observability/analytics-dashboard.md)** — the connection-injectable read layer over
   those tables (`orchestrator/observability/analytics/query/`) and the Streamlit page composed on top of it
   (`orchestrator/apps/analytics_dashboard.py`), down to the banner every empty or misconfigured case surfaces as.
@@ -164,7 +164,16 @@ Summarized here; the reference is
 Replay cadence is operator-chosen: the JSONL sink is already the authoritative analytics surface on disk.
 The sync runs directly from the installed pipx environment, including its runtime Postgres driver, and reads
 `~/.config/chipping-orchestrator/.env`. The reference above carries launch commands and an hourly `flock`-guarded
-cron example. `--log-path` and `--db-url` override the settings for one-off replays of archived JSONL files.
+cron example. `--log-path` and `--db-url` override the settings for one-off replays of archived JSONL files. Given both
+its JSONL path and its database URL, as those arguments or as settings, the sync replays without a `REPOS` naming
+valid clones.
+
+A deployment polling from the agent container schedules the sync as a container of its own instead:
+[scheduled sync in a container](observability/analytics-database.md#scheduled-sync-in-a-container) carries its Compose
+service, which mounts the external logs read-only and reaches the existing database on that database's network with a
+libpq password file, the cron launcher that keeps runs from overlapping and makes each failure visible, how the
+dashboard and the trajectory viewer keep reading what they read, and the readiness criteria and production checks the
+operator runs.
 
 ### Read model (`orchestrator/observability/analytics/query/`)
 
