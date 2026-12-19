@@ -670,6 +670,16 @@ load, naming neither, an `ORCHESTRATOR_TOKEN_FILE` in place of the files, an `AN
 [`../tests/repository/test_deployment_credentials.py`](../tests/repository/test_deployment_credentials.py) and
 [`../tests/repository/test_deployment_lifecycle.py`](../tests/repository/test_deployment_lifecycle.py) check both modes.
 
+**The analytics sync.** The deployment's
+[scheduled analytics sync](observability/analytics-database.md#scheduled-sync-in-a-container) runs in a container and
+Compose project of its own, from the `runtime` image, with no agent: it mounts the external logs directory read-only
+and the database's libpq password file as a secret, no other host path, carries no GitHub token, clone, agent home, or
+sign-in, and joins the database's network alone. The password reaches it in that file only, and
+[`../docker/analytics-sync.sh`](../docker/analytics-sync.sh) `check` refuses a settings file that sets the database URL
+or a password, and a password file its group or others can open.
+[`../tests/repository/test_analytics_sync_compose.py`](../tests/repository/test_analytics_sync_compose.py) and
+[`../tests/repository/test_analytics_sync_live.py`](../tests/repository/test_analytics_sync_live.py) check it.
+
 **Recreation, rollback, and host polling.** Nothing a deployment keeps lives in its container, so the operator
 recreates it with `deployment.sh up`, which stops the old container with `SIGTERM` first, ending each agent's process
 group, and rolls back by setting `AGENT_IMAGE` to the previous tag kept on the host and running `up` again, as

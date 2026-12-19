@@ -44,11 +44,14 @@ guard for the first, and the owner's own tests for each channel of the second, s
   wherever it is read. Reading one back is the configuration owner beside them: every adapter resolves a knob off a
   holder inside the call rather than at import, which is what lets a caller settle *which* holder answers — the
   trajectory app hands its page one explicitly, while the analytics page resolves the live one through the
-  configuration owner as it reads. That holder is also the only place a knob is read out of `orchestrator.config`,
-  for the `LOG_DIR` the default sink lives under, and the parse defers that import to a call so nothing on the
-  append path pays for it until a record is written. The one other reach into the configuration layer is not a knob
-  at all: the trajectory writer and the observation redaction each import the secret redactor inside the call that
-  redacts, so a producer on either path pays for the credential owner only once a record is actually written.
+  configuration owner as it reads. That holder is also the only place a knob is read out of `orchestrator.config`:
+  the `.env` its import loads, and the `LOG_DIR` the default sink lives under. The holder imports it before parsing
+  unless the launch environment sets both `ANALYTICS_LOG_PATH` and `ANALYTICS_DB_URL`, which leave it nothing to
+  answer, so an installed sync configured that way needs no `REPOS`; the parse of an unset path defers its own
+  import to a call, and nothing on the append path pays for either until a record is written. The one other reach
+  into the configuration layer is not a knob at all: the trajectory writer and the observation redaction each import
+  the secret redactor inside the call that redacts, so a producer on either path pays for the credential owner only
+  once a record is actually written.
 - **Operator log channels are spelled literally** rather than derived from `__name__`, because an operator's level
   and handler selection is keyed on them: `orchestrator.analytics` for a refused sink write or a lost observation,
   `orchestrator.analytics.sync` for a replay, `orchestrator.analytics.connection` for a read-path driver failure,

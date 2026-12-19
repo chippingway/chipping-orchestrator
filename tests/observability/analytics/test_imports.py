@@ -161,8 +161,10 @@ _IDENTITY_ADAPTERS = (
 )
 
 # The one owner allowed outside the observability tree, and what it reaches:
-# the default analytics sink lives under `config.LOG_DIR`, so the module that
-# binds the knobs is where that dependency is paid -- the parse defers the
+# the `.env` the configuration loads may set any knob, and the default
+# analytics sink lives under `config.LOG_DIR`, so the module that binds the
+# knobs is where that dependency is paid -- unless the launch environment sets
+# both knobs a sync reads, the holder imports it, and the parse defers its own
 # import to the call, so it is planted by this holder's import and by no
 # other. `live_settings` names the holder inside the call in turn, so no
 # producer pays for it at import.
