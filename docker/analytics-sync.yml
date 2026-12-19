@@ -1,0 +1,97 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+#
+# The analytics sync as an on-demand Compose service: one replay of the
+# orchestrator's analytics JSONL file into the analytics database, run in a
+# one-off container of the runtime image and removed when it exits. Every
+# value comes from the sync's settings file, a copy of
+# docker/analytics-sync.env.example kept outside every directory a container
+# mounts. docker/analytics-sync.sh checks those settings against the host and
+# Docker, and runs the sync under a lock, appending its output to a file
+# outside the checkout:
+#
+#   SYNC_ENV=~/.config/chipping-orchestrator/analytics-sync.env \
+#     docker/analytics-sync.sh run
+#
+# It is a Compose project of its own, apart from the agent service in
+# docker/compose.yml and the database in analytics-db/compose.yml: it starts
+# no poller and provisions no database, and neither of them reads anything
+# here, so a sync that fails, a stopped database included, stops nothing but
+# itself. docs/observability/analytics-database.md has the runbook.
+#
+# The container mounts the orchestrator's logs directory read-only at its own
+# path, and the password file as a secret, and nothing else of the host: no
+# project directory, clone, home volume, agent sign-in, or GitHub token. The
+# service sets three variables in its environment: ANALYTICS_LOG_PATH, the
+# JSONL file inside that directory, ANALYTICS_DB_URL, built here from the
+# database's alias, port 5432, database, and user, and PGPASSFILE, the libpq
+# password file Compose binds as a secret, so the password is in no setting,
+# the container's environment, or the service's rendering. Both analytics
+# settings given, the sync replays even though the orchestrator's
+# configuration, which it loads first, refuses a package with no REPOS, so it
+# needs none. It joins one network, the database's own, which the database's
+# Compose project creates and this one only references, and reaches the
+# database there by its alias on the database's own port, not by the port the
+# host publishes.
+# The root filesystem is read-only, /tmp a small tmpfs, and the container holds
+# no capability.
+
+name: chipping-orchestrator-analytics-sync
+
+services:
+  sync:
+    image: ${SYNC_IMAGE:-chipping-orchestrator:runtime}
+    pull_policy: never
+    # The image's account by name, so a derived image that ends on root still
+    # runs unprivileged; built with the operator's IDs, it reads the password
+    # file the operator owns.
+    user: agent
+    # Replacing the entry point drops the image's command, so the replay runs
+    # with the command's defaults alone.
+    entrypoint:
+      - /opt/chipping-orchestrator/bin/python
+      - -m
+      - orchestrator.observability.analytics.sync.cli
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=builtin
+    ipc: private
+    cpus: ${SYNC_CPUS:-1}
+    mem_limit: ${SYNC_MEMORY:-512m}
+    memswap_limit: ${SYNC_MEMORY:-512m}
+    pids_limit: ${SYNC_PIDS:-64}
+    tmpfs:
+      - /tmp:size=${SYNC_TMP_SIZE:-16m},mode=1777
+    # connect_timeout bounds only establishing the connection: one the network
+    # neither refuses nor answers gives up after 30 seconds. Nothing bounds a
+    # run once connected, so a server that stops answering keeps the run, and
+    # the launcher's lock, for as long as the driver waits.
+    environment:
+      ANALYTICS_LOG_PATH: ${ANALYTICS_LOG_PATH-${LOG_DIR:?set LOG_DIR}/analytics.jsonl}
+      ANALYTICS_DB_URL: "postgresql://${ANALYTICS_DB_USER:-orchestrator}@${ANALYTICS_DB_HOST:-analytics-db}:5432/\
+        ${ANALYTICS_DB_NAME:-orchestrator_analytics}?connect_timeout=30"
+      PGPASSFILE: /run/secrets/analytics-db-pgpass
+    volumes:
+      - type: bind
+        source: ${LOG_DIR:?set LOG_DIR to the orchestrator's absolute logs directory}
+        target: ${LOG_DIR:?set LOG_DIR to the orchestrator's absolute logs directory}
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - source: analytics-db-pgpass
+        target: analytics-db-pgpass
+    networks:
+      - database
+
+networks:
+  database:
+    name: ${ANALYTICS_DB_NETWORK:?set ANALYTICS_DB_NETWORK to the analytics database's Docker network}
+    external: true
+
+secrets:
+  analytics-db-pgpass:
+    file: ${ANALYTICS_DB_PASSFILE:?set ANALYTICS_DB_PASSFILE to the absolute path of the database's password file}

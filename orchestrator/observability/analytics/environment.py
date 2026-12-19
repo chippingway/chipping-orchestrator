@@ -13,10 +13,17 @@ coincidence across separate leaves.
 
 Every parse reads the environment inside the call, never at this module's
 import, so a holder rebuilt against a patched environment resolves to what
-that environment implies. Where the parsed values are *bound* is the
-`settings` owner, which calls each parse below once at its own import; how an
-adapter reads one of them back afterwards is the `config` owner's question,
-not this one's.
+that environment implies. Only the sink path's default reaches the
+orchestrator's configuration, and only when the environment leaves the path
+unset. Where the parsed values are *bound* is the `settings` owner, which
+calls each parse below once at its own import, after loading that
+configuration; how an adapter reads one of them back afterwards is the
+`config` owner's question, not this one's. A replay given both its source
+and its destination, as arguments, exported variables, or settings in the
+`.env`, whose binding of the holder the configuration refuses, is the
+exception: the sync's request resolution calls the sink path's and the
+database URL's parses itself for the ones no argument gives, after that
+configuration loaded its `.env`.
 """
 
 from __future__ import annotations
@@ -53,16 +60,24 @@ def parse_log_path() -> Path | None:
     `prune_old_records` become silent no-ops in that mode and no file is ever
     opened.
 
-    `config` is imported inside the call rather than bound at module import so
-    the default follows whichever `orchestrator.config` is current: a test that
-    pops and re-imports it beside the `settings` holder to land a patched
-    `LOG_DIR` sees the patched one.
+    A value the environment already holds answers without the orchestrator's
+    configuration, whose import validates the polling settings and exits
+    without a `REPOS` naming existing clones in an installed package: an
+    explicit path is no reason to need either. Only an unset variable imports
+    `config`, whose `.env` may set it, so the variable is read again after the
+    import; only a path set nowhere takes the default. `config` is imported
+    inside the call rather than bound at module import so the default follows
+    whichever `orchestrator.config` is current: a test that pops and
+    re-imports it beside the `settings` holder to land a patched `LOG_DIR`
+    sees the patched one.
     """
-    from orchestrator import config
-
     raw = os.environ.get("ANALYTICS_LOG_PATH")
     if raw is None:
-        return config.LOG_DIR / "analytics.jsonl"
+        from orchestrator import config
+
+        raw = os.environ.get("ANALYTICS_LOG_PATH")
+        if raw is None:
+            return config.LOG_DIR / "analytics.jsonl"
     return _explicit_path(raw)
 
 

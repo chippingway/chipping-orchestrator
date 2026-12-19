@@ -3,6 +3,7 @@
 """What an omitted input falls back to, and which states are a no-op."""
 from __future__ import annotations
 
+import os
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -28,6 +29,8 @@ _LOG_PATH_SETTING = "ANALYTICS_LOG_PATH"
 _DB_URL_SETTING = "ANALYTICS_DB_URL"
 
 _ABSENT_FILENAME = "never-written.jsonl"
+
+_EXPORTED_DB_URL = "postgresql://exported/analytics"
 
 # Where the source path sits in the row: third from the end, ahead of the line
 # number and the hash.
@@ -107,6 +110,17 @@ class ConfiguredFallbackTest(unittest.TestCase):
             self.assertEqual(sync_result.inserted, 1)
             _, row_values = fake.inserts[0]
             self.assertEqual(row_values[_SOURCE_PATH_CELL], str(path))
+
+    def test_a_bound_holder_beats_exported_knobs(self) -> None:
+        # The environment exporting both knobs answers only where the
+        # configuration refuses; a bound holder, a value patched on it
+        # included, still answers.
+        dial_log = _DialLog()
+        with jsonl_log([sample_record()]) as path:
+            exported = {_LOG_PATH_SETTING: str(path.parent / _ABSENT_FILENAME), _DB_URL_SETTING: _EXPORTED_DB_URL}
+            with patch.dict(os.environ, exported), _configured_sink(path, DB_URL):
+                sync_result = run.sync_jsonl_to_postgres(connect=dial_log.connect, json_adapter=keep_payload)
+        self.assertEqual((sync_result.inserted, dial_log.dialed), (1, [DB_URL]))
 
 
 if __name__ == "__main__":

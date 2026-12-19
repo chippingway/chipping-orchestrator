@@ -143,8 +143,9 @@ _CONFIG_ADAPTERS = (
     "orchestrator.observability.analytics.sync.run",
 )
 
-# The one adapter of the parse, which is what makes a knob's spelling answer
-# the same way for every reader downstream of the holder.
+# The adapter that binds the parse, so a knob's spelling answers the same way
+# for every reader of the holder. The sync request also calls the two endpoint
+# parses itself, for a replay given both whose configuration refuses.
 _ENVIRONMENT_ADAPTERS = ("orchestrator.observability.analytics.settings",)
 
 # Every writer and reader of a run record's invocation identity: the
@@ -161,8 +162,10 @@ _IDENTITY_ADAPTERS = (
 )
 
 # The one owner allowed outside the observability tree, and what it reaches:
-# the default analytics sink lives under `config.LOG_DIR`, so the module that
-# binds the knobs is where that dependency is paid -- the parse defers the
+# the `.env` the configuration loads may set any knob, and the default
+# analytics sink lives under `config.LOG_DIR`, so the module that binds the
+# knobs is where that dependency is paid -- the holder imports it before
+# parsing, and the parse defers its own
 # import to the call, so it is planted by this holder's import and by no
 # other. `live_settings` names the holder inside the call in turn, so no
 # producer pays for it at import.
@@ -255,8 +258,10 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_every_adapter_names_the_config_owner(self) -> None:
-        # Configuration has one source, so an adapter that parses a knob or
-        # re-reads the environment itself would be a second one.
+        # Each adapter reads its knobs back off the holder through the config
+        # owner. The sync request parses its two endpoints itself only where
+        # the configuration refuses a replay given both, and reads them back
+        # the same way otherwise.
         for adapter in _CONFIG_ADAPTERS:
             with self.subTest(adapter=adapter):
                 self.assertIn(
@@ -273,8 +278,9 @@ class LayeringTest(unittest.TestCase):
                 )
 
     def test_the_holder_names_the_environment_owner(self) -> None:
-        # The parse is reached only to bind the knobs: a reader that wants a
-        # value asks the holder for it rather than parsing a second time.
+        # The parse is reached to bind the knobs: a reader that wants a value
+        # asks the holder for it rather than parsing a second time, except the
+        # sync request's two endpoints where the configuration refuses.
         for adapter in _ENVIRONMENT_ADAPTERS:
             with self.subTest(adapter=adapter):
                 self.assertIn(

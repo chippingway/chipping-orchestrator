@@ -26,10 +26,7 @@ proposals; expand one into a design document when it is picked up.
   best-effort on merge and folded into decomposer / implementer
   prompts with strict caps. Treat as orchestrator-owned context, not
   PR content.
-- **Container / VM isolation + GitHub App migration.** Container or VM
-  isolation remains proposed; the host is the current sandbox boundary.
-  The [Docker deployment plan](docker-deployment.md) covers container setup
-  and external runtime storage. Migration from per-repo PATs to a GitHub App
+- **GitHub App migration.** Migration from per-repo PATs to a GitHub App
   installation token remains a separate proposal.
 - **Architectural review at `validating`.** Optional reviewer pass that
   flags structural issues (oversized files, layering violations) that
