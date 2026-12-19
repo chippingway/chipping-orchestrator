@@ -1069,16 +1069,22 @@ in depth, not isolation.
 
 **Limits:** There is no exception for `.env` loading. Environment filtering does not isolate agents or verification
 commands: they run as the orchestrator's OS user and can read its credential files. Isolation comes from the host,
-container, or VM.
+container, or VM. An agent container's deployment settings file carries no token either: its tooling refuses one there,
+or a setting Compose fills in from one, and hands each repository a read-only token file or a `GITHUB_TOKEN` the
+launching shell exports, never both.
 
 **Specs:** [tokens](configuration.md#github-personal-access-token),
 [push authentication](architecture.md#push-path-gitbranch_transport_push_branch),
 [filtering](architecture.md#environment-filtering-agentsenvironmentfilter_agent_env),
-[agent container](security.md#agent-container-boundary).
+[agent container](security.md#agent-container-boundary),
+[deployment credentials](configuration/operations.md#repositories-and-credentials).
 
 **Checks:** [`.env` loading](../tests/config/test_dotenv.py),
 [resolution](../tests/config/test_credentials.py), [transport](../tests/git/test_credentials.py),
-[container containment](../tests/repository/test_deployment_containment.py).
+[container containment](../tests/repository/test_deployment_containment.py),
+[deployment credentials](../tests/repository/test_deployment_credentials.py),
+[container start checks](../tests/repository/test_polling_start_checks.py),
+[deployment lifecycle](../tests/repository/test_deployment_lifecycle.py).
 
 ## C-12: Observation and the audit recovery exception
 

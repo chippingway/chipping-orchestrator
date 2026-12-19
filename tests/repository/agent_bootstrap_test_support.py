@@ -20,7 +20,9 @@ password it reads and unlocks it for the session only when the password
 matches. The interpreter that runs its start checks is this checkout's own,
 with the package read as an installed one, so the real settings loader reads
 the `.env` in the disposable home as it does in the image; each session starts
-with one that loads, naming its project as the target. Fake Claude Code
+with one that loads and can poll, naming its project as the target, beside an
+existing worktree root and log directory and the target's token file in the
+home. Fake Claude Code
 reports a token login whenever `CLAUDE_CODE_OAUTH_TOKEN` is set, as the real
 one does. In an image, the CLIs replace the real ones and the real D-Bus and
 GNOME Keyring serve them. Every run gets a scrubbed environment, so no setting
@@ -55,6 +57,11 @@ TIMEOUT = 120
 CALLS = "orchestrator-calls"
 CLAUDE_STATUS = ".claude/fake-status.json"
 SETTINGS = ".config/chipping-orchestrator/.env"
+# The repository a configured session polls, and the worktree root and log
+# directory its settings name, under the session's root.
+REPOSITORY = "acme/api"
+WORKTREES = "worktrees"
+LOGS = "logs"
 KEYRINGS = ".local/share/keyrings"
 KEYRING = f"{KEYRINGS}/login.keyring"
 UNLOCK = f"{KEYRINGS}/login.password"
@@ -215,15 +222,35 @@ def host_settings(**settings: str) -> dict[str, str]:
 
 
 def configure(session: HostSession, lines: str = "", *, repos: bool = True) -> None:
-    """Write the orchestrator's settings in `session`'s home: `lines`, after a `REPOS` naming its project if `repos`."""
+    """Write the orchestrator's settings in `session`'s home: `lines`, after what polling needs if `repos`.
+
+    That is a `REPOS` naming its project, made a checkout, as the target, its
+    token file, and an existing worktree root and log directory.
+    """
     targets = ""
     if repos:
         project = str(session.project)
         subprocess.run((*_GIT_INIT, project), check=True, timeout=TIMEOUT)
-        targets = f"REPOS=acme/api|{project}|main\n"
+        for directory in (WORKTREES, LOGS):
+            (session.root / directory).mkdir(exist_ok=True)
+        store_token(session.home, REPOSITORY, "synthetic-token")
+        targets = "\n".join((
+            f"REPOS={REPOSITORY}|{project}|main",
+            f"WORKTREES_DIR={session.root}/{WORKTREES}",
+            f"LOG_DIR={session.root}/{LOGS}",
+            "",
+        ))
     settings = session.home / SETTINGS
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(f"{targets}{lines}\n", encoding=ENCODING)
+
+
+def store_token(home: Path, repository: str, token: str) -> Path:
+    """Write `token` where the orchestrator in `home` reads `repository`'s token; returns the file."""
+    stored = home / ".config" / repository / "token"
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_text(f"{token}\n", encoding=ENCODING)
+    return stored
 
 
 def runbook_setup(marker: str, start_checks: str = IMAGE_START_CHECKS) -> tuple[str, ...]:

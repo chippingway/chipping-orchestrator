@@ -1,10 +1,11 @@
 # Operations
 
 How the orchestrator is installed, upgraded, checked, launched, supervised, and reconfigured: package installation
-and rollback, container images, deploying a build without migration, continuous integration, documentation publishing,
-run modes, moving a repository and its work between worktree roots, the systemd user service, and when an edited `.env`
-takes effect. The environment-variable reference is in [`../configuration.md`](../configuration.md), which also routes
-to the observability settings beside this page.
+and rollback, container images, polling from the agent container and cutting repositories over to it, deploying a
+build without migration, continuous integration, documentation publishing, run modes, moving a repository and its work
+between worktree roots, the systemd user service, and when an edited `.env` takes effect. The environment-variable
+reference is in [`../configuration.md`](../configuration.md), which also routes to the observability settings beside
+this page.
 
 ## Package installation, upgrades, and rollback
 
@@ -989,20 +990,29 @@ on every later start, in any container given the same home. The volume is theref
 whoever can read the volume can read every sign-in in it, which is no more than Docker access already grants.
 
 To check the sign-ins and settings the way the daemon's start will, without polling, run the daemon's mode on
-`--help`, with the project directory mounted at its own path as the working directory, since the settings load only
-where the checkouts they name are there:
+`--help` with what the [start checks](#what-the-daemons-start-checks) require of polling: the project directory and
+the logs leaf mounted at their own paths, the first as the working directory, the deployment's `REPOS`,
+`WORKTREES_DIR`, `LOG_DIR`, and `ALLOWED_ISSUE_AUTHORS`, and a token for every repository. Here, with the example's
+paths, the token is a `GITHUB_TOKEN` the shell exports, passed by name, which needs no token directory in the volume:
 
 ```sh
+projects=/srv/chipping-orchestrator/projects
+logs=/home/operator/.local/state/chipping-orchestrator/logs/agent
 docker run --rm --init \
   --mount type=volume,source=chipping-orchestrator-agent-home,target=/home/agent \
-  --mount type=bind,source=/srv/projects,target=/srv/projects --workdir /srv/projects \
+  --mount type=bind,source=$projects,target=$projects --workdir $projects \
+  --mount type=bind,source=$logs,target=$logs \
+  --env "REPOS=acme/api|$projects/api|main" --env WORKTREES_DIR=$projects/wt-orchestrator \
+  --env LOG_DIR=$logs --env ALLOWED_ISSUE_AUTHORS=operator-login --env GITHUB_TOKEN \
   chipping-orchestrator:agent run --help
 ```
 
 Printing the console script's help shows that, in this container, the settings loaded and hand the agents no billing
-setting, the keyring unlocked, and each CLI `AGENT_LOGINS` names reported its account's sign-in. It speaks for the
-daemon's container only when that gets the same environment, `AGENT_LOGINS` included, and mounts; and no provider is
-asked, so a sign-in revoked there still passes until an agent runs.
+setting, every repository has a token and its paths, the keyring unlocked, and each CLI `AGENT_LOGINS` names reported
+its account's sign-in. It speaks for the daemon's container only when that gets the same environment, `AGENT_LOGINS`
+included, and mounts; a deployment in token-file mode reads each repository's own file instead, which only its
+`deployment.sh up` binds; and no provider is asked, so a sign-in or token revoked there still passes until it is
+used.
 
 ### What the daemon's start checks
 
@@ -1017,7 +1027,51 @@ status 78 and nothing in the home deleted:
   its agents. The entry point runs its start checks on the orchestrator's interpreter, which loads those settings as
   the daemon will; a key the agents never receive, such as `GEMINI_API_KEY`, passes. Settings that do not load, for
   any reason, a passing `git` failure included, are refused too, since what the agents would get is then unknown, and
-  so are start checks that cannot run at all;
+  so are start checks that cannot run at all. A `REPOS` clone the container does not have is among them, named by the
+  settings' own diagnostic;
+- a repository without a token: with no `GITHUB_TOKEN` set, its own `~/.config/<owner>/<repo>/token` missing, empty,
+  or unreadable by the account, named with the repository and the file. A token file that does not decode as UTF-8 stops
+  the settings from loading instead, so its refusal is the one above for settings that do not load, naming neither the
+  repository nor the file. For the container as a whole, a `GITHUB_TOKEN` set but empty, and, with none set, an
+  `ORCHESTRATOR_TOKEN_FILE`, which would read one file for every repository in place of each one's own. An
+  `ANALYTICS_DB_URL` that is not off is refused too, and a `POSTGRES_PASSWORD` or `PGPASSWORD` that is not empty:
+  polling never reads them; the agents' environment filter keeps the URL and `PGPASSWORD`, so every agent would receive
+  them, and strips `POSTGRES_PASSWORD`, which the orchestrator itself would still hold;
+- a `WORKTREES_DIR` that is not set, and a worktree root, `LOG_DIR`, or directory of a sink that is on, the runtime log
+  `LOG_DIR/orchestrator.log` among them, that is not an existing directory the account reaches and writes, such as one
+  inside a directory the account cannot search; and a sink that, its
+  links followed as the daemon's open follows them, passes through a missing directory, lands on a directory, on a file
+  the account cannot write or that is no regular file, such as a socket or a FIFO, or on a link ending in `/`, `.`, or
+  `..`, or lands anywhere but below `LOG_DIR` as the container resolves it, such as in its private `/tmp`. Each of
+  these names every repository polled, since a mistyped root would start without the worktrees and host records the
+  real one holds, and a sink outside the logs is lost with the container;
+- a checkout the poller could not use where it stands, named with its repository and the `git worktree repair` or
+  `git worktree move` that puts it back, changing nothing: a linked worktree two levels below `WORKTREES_DIR` whose
+  `.git` names clone metadata the container does not reach, or whose clone registers it elsewhere, and one in a
+  configured repository's directory that belongs to another clone than `REPOS` lists or is a repository of its own, its
+  `.git` a directory, or whose `.git` is a link, through which git reads another checkout's registration and branch,
+  or names no git directory, as an empty one does; anything at an `issue-N` path there that holds no `.git`, such as
+  a copy of a worktree that left it behind, its contents kept; a worktree a configured clone registers whose `gitdir`
+  file cannot be read, that the account cannot search, that the container does not reach, that does not name the
+  registration back, that git cannot open as one of the clone's worktrees, or
+  whose work tree git reads elsewhere, as a `core.worktree` setting makes it; a clone `REPOS` lists that is a linked
+  worktree its registration names elsewhere, as it does a copy, a primary checkout whose `.git` file names a git
+  directory of its own, as `git clone --separate-git-dir` makes one, passing; a clone whose git directory, or the
+  `worktrees` directory in it where git registers each worktree, is there but no directory the account writes, such as
+  a file, which is kept, and a repository's directory below `WORKTREES_DIR`, where the poller makes its checkouts,
+  that is there but no directory the account writes, or is a link, which the poller does not follow, even before any
+  checkout is made through it; a clone whose primary checkout stands on an issue's branch, which git then
+  checks out nowhere else; an issue's checkout, the worktree on the issue's branch, or else
+  `issue-N` or the decomposer's `decompose-N` in the repository's directory, standing anywhere but where
+  `WORKTREES_DIR` puts it, such as under a previous root or behind a link below the root, which the poller does not
+  follow, a link at an issue's checkout path, to another's checkout or dangling, included, the link kept; and a
+  checkout at `issue-N` that stands on another branch than the issue's, which the poller refuses to work in, reuse, or
+  remove, though one rebasing the issue's branch, as an interrupted rebase leaves it, passes; git resolves each
+  checkout's branch, so a clone that keeps its refs in a reftable is read like any other;
+- a worktree root, or a directory in it, that the account writes but cannot list, or a directory below the root that
+  it cannot search, each of which would hide a checkout there, one of another clone included, from the checks above:
+  the root named with every repository polled, a configured repository's directory, or one in it, with that
+  repository, and any other directory by its path, what it holds kept;
 - a keyring that is there without its password, or that does not unlock with it, and one GNOME Keyring could not
   read: it keeps new sign-ins in a `login_1.keyring` beside the unreadable one instead, where no later container
   finds them, so setup and the start both refuse while a `login_*.keyring` is there;
@@ -1142,11 +1196,14 @@ sits in the container's keyring, with `agy login --status` succeeding after a re
 [`docker/compose.yml`](../../docker/compose.yml) runs the agent image as one Compose service, `agent`, contained by
 what it mounts, what it may do, how much it may use, and the network it leaves through. Every value it reads comes
 from a settings file of the deployment's own, which [`docker/deployment.sh`](../../docker/deployment.sh) checks
-against the host before a start, and with which it probes what the container reaches. The service mounts the
-[home volume](#the-home-volume) and starts the image's `run` mode, so the CLIs are signed in first. The orchestrator's
-own settings, the repositories it polls among them, stay in the home's `~/.config/chipping-orchestrator/.env`; this
-section does not set them. The [agent container boundary](../security.md#agent-container-boundary) describes what
-the container keeps the agents from and what it leaves to the operator.
+against the host before it starts the service, and with which it probes what the container reaches. The service
+mounts the [home volume](#the-home-volume) and starts the image's `run` mode, so the CLIs are signed in first. The
+same settings file gives the orchestrator what it polls with: the repositories, the worktree root, the logs and sinks,
+the issue authors it acts for, and the verification commands, each over whatever the home's
+`~/.config/chipping-orchestrator/.env` sets for it. Every other orchestrator setting, such as the agents and roles,
+stays in that `.env`, and neither file holds a GitHub token: the deployment hands each repository its
+[credentials](#repositories-and-credentials). The [agent container boundary](../security.md#agent-container-boundary)
+describes what the container keeps the agents from and what it leaves to the operator.
 
 Run every command in this section, Compose's, the scripts', and the policy's installation, from a checkout of this
 repository outside `PROJECT_DIR`, `LOG_DIR`, and every other directory the container mounts, such as one in
@@ -1160,8 +1217,9 @@ you have read, and read what changes before updating it.
 
 Copy [`docker/deployment.env.example`](../../docker/deployment.env.example) to
 `~/.config/chipping-orchestrator/deployment.env`, outside every directory the container mounts, and edit the copy. It
-holds no secret. `AGENT_HOME_VOLUME`, `PROJECT_DIR`, and `LOG_DIR` are required, and Compose renders nothing without
-them; every other line repeats the file's default:
+holds no secret. `AGENT_HOME_VOLUME`, `PROJECT_DIR`, `LOG_DIR`, `REPOS`, `WORKTREES_DIR`, and `ALLOWED_ISSUE_AUTHORS`
+are required, and Compose renders nothing without them; every other line repeats the file's default, or, for the
+repositories' token files, an example:
 
 - `COMPOSE_PROJECT_NAME` — the Compose project, `chipping-orchestrator`. Give each deployment on a host its own, with
   its own home volume, bridge name, and subnets, and list each bridge in the host's
@@ -1172,13 +1230,70 @@ them; every other line repeats the file's default:
 - `AGENT_HOME_VOLUME` — the volume `docker/bootstrap.sh volume` provisions. The file declares it external, so
   `docker compose down`, with or without `--volumes`, leaves it.
 - `PROJECT_DIR` and `LOG_DIR` — absolute, normalized paths of existing directories, mounted at the same paths in the
-  container, as [below](#what-the-container-mounts).
+  container, as [below](#what-the-container-mounts). `LOG_DIR` is the orchestrator's log directory too: give each
+  deployment a directory of its own in the logs leaf, since [two pollers](#running-more-than-one-poller) never share
+  one.
+- `REPOS` — the repositories this deployment polls, in the [`REPOS` syntax](../configuration.md#repos-syntax), each
+  clone an absolute path below `PROJECT_DIR`, so the host and the container name it alike.
+- `WORKTREES_DIR` — the worktree root, an absolute path below `PROJECT_DIR` apart from every clone. It holds the
+  issues' worktrees and the [host records](#running-more-than-one-poller), so name it explicitly, and change it only
+  as [moving a repository between roots](#moving-a-repository-between-roots) describes.
+- `ANALYTICS_LOG_PATH`, `EVENT_LOG_PATH`, and `TRAJECTORY_LOG_PATH` — the
+  [sinks](external-storage.md#logs-and-sinks), each one on a path below `LOG_DIR`. The analytics sink is
+  `analytics.jsonl` in `LOG_DIR` unless set, and off when set empty or `off`; the other two stay off unless set. Turn
+  the audit sink, `EVENT_LOG_PATH`, off by leaving it empty: it reads any other value, `off` included, as its path.
+- `ALLOWED_ISSUE_AUTHORS` — the logins whose issues and comments the orchestrator acts on, as the
+  [comment trust boundary](../security.md#comment-trust-boundary-allowed_issue_authors) describes.
+- `VERIFY_COMMANDS` and `VERIFY_TIMEOUT` — the [verification gate](../configuration.md#local-verification-gate) of
+  this deployment's repositories, none by default, and its per-command timeout in seconds, 600 by default.
+- `AGENT_LOGINS` — the CLIs the [start checks](#what-the-daemons-start-checks) require signed in.
+- `GITHUB_TOKEN_FILES` — each repository's token file on the host, `owner/name=/absolute/path` entries separated by
+  spaces, read by `docker/deployment.sh` alone, as [credentials](#repositories-and-credentials) describes.
 - `AGENT_CPUS`, `AGENT_MEMORY`, `AGENT_PIDS`, `TMP_SIZE`, `CACHE_DIR`, `STOP_GRACE_PERIOD`, `LOG_MAX_SIZE`, and
   `LOG_MAX_FILES` — [resources and storage](#resources-and-storage).
 - `AGENT_BRIDGE`, `AGENT_SUBNET`, `AGENT_IPV6`, and `AGENT_SUBNET_V6` — the
   [network](#the-network-and-its-outbound-policy).
 
-Check the file, and give it to every Compose command:
+Compose fills in a `$NAME` in a value written bare or in double quotes from the shell that runs it, or from an earlier
+line, so write a value that keeps a `$` for the container, such as a verification command that reads a variable, in
+single quotes, `VERIFY_COMMANDS='test -n "$HOME"'`, or with `$$` for each `$`. `check`, `render`, and `probe` refuse a
+settings file that gives a GitHub token, under any of its names, an `ANALYTICS_DB_URL`, off or not, since a line can
+read it before a later one turns it off, or the database's password as `POSTGRES_PASSWORD` or `PGPASSWORD`, and a
+setting Compose fills in from a token, an `ANALYTICS_DB_URL` that is not off, or a database password that the shell
+exports, since the credential would reach the container in it, past the filters that keep it from the agents and the
+verification commands. They name each setting alone, and refuse both before Compose reads the settings with the value of
+a credential the shell exports in them: they ask Compose first with a stand-in for every credential, showing any problem
+it finds in the file; then with none exported, its diagnostics silenced, for the credentials the file gives; and then
+with a stand-in in place of each exported credential that is not empty, leaving every other one as it is, so that a
+`${NAME:-…}` or `${NAME:+…}` takes the branch it takes for the service. `probe` asks with its `REPOS` placeholder in
+place, as it runs. Compose's diagnostic in the first step names no credential the shell exports, but one for a line it
+cannot parse, such as an unterminated quote, may quote that line, whatever it holds, a credential the file gives
+included. They also refuse a value quoted over several lines a further line of which starts with `NAME=`, since the
+settings Compose lists cannot tell it from a setting of its own.
+
+A target whose verification differs gets a deployment of its own, with its own settings file, Compose project, home
+volume, project directory, log directory, bridge, and subnets. A Swift package verified with `swift build` and
+`swift test` on a [Swift image](#swift-for-a-swift-package), beside a deployment for a Poetry project, differs from the
+example in these lines, here with the example's paths and a Swift image built under its revision:
+
+```sh
+COMPOSE_PROJECT_NAME=chipping-orchestrator-swift
+AGENT_IMAGE=chipping-orchestrator:swift-0123abc
+AGENT_HOME_VOLUME=chipping-orchestrator-swift-home
+PROJECT_DIR=/srv/chipping-orchestrator/swift
+LOG_DIR=/home/operator/.local/state/chipping-orchestrator/logs/swift
+REPOS=acme/money|/srv/chipping-orchestrator/swift/money|main
+WORKTREES_DIR=/srv/chipping-orchestrator/swift/wt-orchestrator
+GITHUB_TOKEN_FILES=acme/money=/home/operator/.config/acme/money/token
+VERIFY_COMMANDS=swift build;swift test
+VERIFY_TIMEOUT=1800
+AGENT_MEMORY=12g
+AGENT_BRIDGE=orch-swift0
+AGENT_SUBNET=172.31.242.0/24
+AGENT_SUBNET_V6=fd5c:9e1b:7a42:242::/64
+```
+
+Check the file, and give it to every command:
 
 ```sh
 settings=~/.config/chipping-orchestrator/deployment.env
@@ -1186,10 +1301,13 @@ DEPLOYMENT_ENV=$settings docker/deployment.sh check
 ```
 
 Start the service only after its bridge's outbound policy is installed and verified, as
-[the network](#the-network-and-its-outbound-policy) describes, and stop it before removing that policy.
+[the network](#the-network-and-its-outbound-policy) describes, and stop it before removing that policy. Start it, and
+recreate it after a change, with `deployment.sh up`, never a bare `docker compose up`, which binds no token file and
+skips the check.
 
 Compose takes a variable exported in the shell over the file's, and so does the check, so run both from a shell that
-exports none of these names. `check` refuses, naming each problem, a `PROJECT_DIR` or `LOG_DIR` that is not an
+exports none of these names but, in [launch-token mode](#repositories-and-credentials), `GITHUB_TOKEN`. `check`
+refuses, naming each problem, a `PROJECT_DIR` or `LOG_DIR` that is not an
 absolute, normalized, existing directory, that is `/`, or that overlaps the other, `/home/agent`, or the
 [external storage](external-storage.md#layout) state directory, `~/.local/state/chipping-orchestrator` under the
 home of the account running the check, anywhere but its `logs` leaf; either one holding the host's home, the settings
@@ -1199,17 +1317,70 @@ it on the same grounds, and when it holds Docker's data root, `PROJECT_DIR`, or 
 `check` judges nothing of it and reports its storage as unmeasured, and Docker refuses to mount the volume when a
 container starts, creating nothing. Otherwise it prints the filesystem under each directory and under the home volume,
 with its size and free space: Docker's data root for a local volume, the directory a local volume binds, and, for
-storage it cannot measure, such as another driver's, a block device's, or a missing directory's, a line saying so.
+storage it cannot measure, such as another driver's, a block device's, or a missing directory's, a line saying so,
+and then the `AGENT_IMAGE` it found, with its image ID and the source revision it was built from.
 Docker itself refuses a relative or missing directory when it creates the container, and creates neither. Each of
 these refusals compares resolved paths alone: `check` does not look at filesystems mounted beneath either directory,
 which a bind mount [carries with it](https://docs.docker.com/engine/storage/bind-mounts/#recursive-mounts) by
 default, so keeping sensitive storage from being mounted there is the operator's.
 
+`check` then refuses the polling settings the container could not use where the host does: a `REPOS` clone or the
+`WORKTREES_DIR` that is not an existing directory below `PROJECT_DIR`, or that resolves out of it through a link; a
+worktree root that overlaps a clone, compared as the settings spell them, with no link resolved, so where either
+reaches its directory through a link, confirm with `realpath` that the two stay apart; a sink that is on and is not
+below `LOG_DIR`, whose directory does not exist, or that, its links followed as the filesystem follows them, leaves
+`LOG_DIR`, passes through a missing directory, or lands on a directory or on a link ending in `/`, `.`, or `..`; a
+`VERIFY_TIMEOUT` that is not a positive number of seconds; each repository without credentials, by name, and a token
+given both ways, as [below](#repositories-and-credentials); and an `AGENT_IMAGE` this host does not have. It reads
+`REPOS` whole, an entry a line as well as `;`-separated, and its refusal of `PROJECT_DIR`, `LOG_DIR`, the worktree
+root, or a sink's directory, unset, empty, or missing, names every repository `REPOS` lists. It takes a sink set
+empty, `off`, `disabled`, or `none` as off, while the orchestrator reads `EVENT_LOG_PATH` as off only when empty, so
+the container's start checks refuse `EVENT_LOG_PATH=off` as a relative path that `check` passed.
+
+### Repositories and credentials
+
+The orchestrator reads a repository's GitHub token from `GITHUB_TOKEN` when its environment has one, and otherwise
+from the repository's own file, `~/.config/<owner>/<repo>/token` in its home, as on a host
+([tokens](../configuration.md#github-personal-access-token)). A deployment supplies one of the two, chosen by
+`GITHUB_TOKEN_FILES`, and never a settings or `.env` line, which
+[C-11](../contracts.md#c-11-credentials-and-execution-boundaries) forbids:
+
+- **Token files.** `GITHUB_TOKEN_FILES` lists each repository's token file on the host, and `deployment.sh up` binds
+  each file alone, read-only, at `/home/agent/.config/<owner>/<repo>/token`, after making the directory it is bound in,
+  in the home volume, as the image's account, since Docker would make it as root. A host poller's
+  [`set-token`](../configuration.md#storing-a-token-with-set-token) file serves as it is. This is the mode for
+  repositories of different owners, since a fine-grained token covers one owner's. The container's environment then
+  holds neither `GITHUB_TOKEN` nor `ORCHESTRATOR_TOKEN_FILE`. `check` refuses a repository `REPOS` lists without a
+  file, a file for one it does not list, a file that does not exist or that lies under `PROJECT_DIR`, `LOG_DIR`, the
+  home volume's mountpoint, or its storage, or that is the settings file itself, and a shell that exports
+  `GITHUB_TOKEN` as well. Whether a file is readable and holds a token is for the start checks in the container.
+- **A launch token.** With `GITHUB_TOKEN_FILES` empty, export `GITHUB_TOKEN` in the shell that runs `up`: the service
+  passes it by name, so it is in the container's environment and in no file. `check` refuses, naming each repository,
+  where that shell exports none. Docker keeps the value in the container's configuration, which `docker inspect` shows
+  to anyone the daemon answers, and a container Docker restarts keeps it; recreating the container needs it exported
+  again.
+
+In either mode, `check`, `render`, and `probe` refuse, before running anything, so that none hands a credential to a
+container, and naming the setting, never its value, a settings file that gives `GITHUB_TOKEN`, in any spelling Compose
+reads, such as `GITHUB_TOKEN: …` or `export GITHUB_TOKEN=…`, which Compose would pass otherwise, a GitHub token under
+one of the aliases `.env` refuses, such as `GH_TOKEN`, any `ANALYTICS_DB_URL`, or a `POSTGRES_PASSWORD` or
+`PGPASSWORD`, and a setting [filled in from a credential](#the-deployments-settings); a line Compose
+[cannot parse](#the-deployments-settings) may be quoted in its diagnostic. Inside the
+container, the [start checks](#what-the-daemons-start-checks) refuse, before anything polls, each repository left
+without a token, naming it and the file it would be read from, except a token file that does not decode, which stops
+the settings from loading. No database credential reaches the container: the service passes none, and the start
+checks refuse an `ANALYTICS_DB_URL`, `POSTGRES_PASSWORD`, or `PGPASSWORD` the home's settings give. The agents'
+environment, and the verification commands', carry no GitHub token in either mode, since the orchestrator
+[filters](../architecture.md#environment-filtering-agentsenvironmentfilter_agent_env) it out; the agents run as the
+orchestrator's account, though, so one that looks for it can read a bound token file or the orchestrator's own
+environment, as on a host: give each repository a fine-grained token limited to it.
+
 ### What the container mounts
 
-The container gets three read-write mounts and nothing else: the home volume at `/home/agent`, and `PROJECT_DIR` and
-`LOG_DIR` at their own paths, so a path in the orchestrator's settings, a `REPOS` clone or `LOG_DIR`, names the same
-directory on the host and in the container. Neither bind creates a missing source. The service mounts no other host
+The container gets three read-write mounts, the home volume at `/home/agent`, and `PROJECT_DIR` and `LOG_DIR` at their
+own paths, so a path in the orchestrator's settings, a `REPOS` clone or `LOG_DIR`, names the same directory on the
+host and in the container; in [token-file mode](#repositories-and-credentials), a read-only bind of each listed token
+file alone; and nothing else. No bind creates a missing source. The service mounts no other host
 path, neither the host's home, the deployment's settings, the analytics database, its backups, nor the state directory
 the logs leaf sits in, and no device, Docker socket, or SSH agent; it joins none of the host's mount, PID, IPC, UTS,
 network, or cgroup namespaces and adds no capability. An override file that adds any of these gives it up. It does
@@ -1219,22 +1390,19 @@ into the container, since Docker's bind mounts are recursive by default: mount n
 
 - **The project directory.** By default, a directory used for nothing else, such as
   `/srv/chipping-orchestrator/projects`, holding fresh clones made for the deployment. Put each target's clone
-  directly under it, so the default `WORKTREES_DIR`, `wt-orchestrator` beside the first clone, lands inside it too:
-  the project directory is the storage the deployment sizes for worktrees and keeps on the host at the same path.
+  directly under it, and `WORKTREES_DIR`, such as `wt-orchestrator`, beside them: the project directory is the storage
+  the deployment sizes for worktrees and keeps on the host at the same path.
   Everything under it is the agents' to read and change: the clones with their history and hooks, every worktree,
   and whatever the orchestrator keeps there.
 - **Mounting `~/git` instead.** It also hands the agents every sibling checkout under it, not only the targets: other
   repositories' files, history, hooks, and remotes; their ignored files, such as `.env` files, tokens, build output,
   and virtual environments; and their uncommitted work and stashes, which an agent can read, change, or lose. Mount it
   only where all of that is the agents' already.
-- **The logs leaf.** The external `LOG_DIR` alone, such as `~/.local/state/chipping-orchestrator/logs` in the
-  [external storage](external-storage.md#layout) layout, never the state directory above it, where the analytics
-  database and the backups sit. Compose mounts the leaf; the orchestrator writes its log and analytics sink there
-  only when its own settings, the home's `~/.config/chipping-orchestrator/.env`, set `LOG_DIR` to the same absolute
-  path. Package setup writes [that line](external-storage.md#logs-and-sinks) as
-  `/home/agent/.local/state/chipping-orchestrator/logs`, in the home volume, where the mount never sees what lands,
-  so edit it to the deployment's `LOG_DIR`. The agents can read the issue and repository text the log and sink
-  carry.
+- **The logs.** The deployment's `LOG_DIR` alone, a directory of its own in the logs leaf of the
+  [external storage](external-storage.md#layout) layout, such as `~/.local/state/chipping-orchestrator/logs/agent`,
+  never the state directory above the leaf, where the analytics database and the backups sit. The orchestrator writes
+  its log and its sinks there, since the service hands it the same `LOG_DIR`, over whatever the home's settings say.
+  The agents can read the issue and repository text the log and sinks carry.
 - **Docker's own storage.** Keep Docker's data root, and the home volume's storage, outside both directories, or the
   container reaches other containers' files, or its own sign-ins, through its project mount; `check` refuses either.
 
@@ -1427,18 +1595,21 @@ the tables Docker installed as well, until Docker restarts.
 
 Probe the same plan again with the policy loaded. Every probe has to pass now, each policy probe timing out where it
 connected in the baseline and each isolation probe still unanswered, and the counters on the drop rules in
-`sudo nft list table inet chipping_orchestrator_agent` grow. Only then start the service:
+`sudo nft list table inet chipping_orchestrator_agent` grow. Only then start the service, which `up` checks first:
 
 ```sh
-docker compose --env-file "$settings" -f docker/compose.yml up -d
+DEPLOYMENT_ENV=$settings docker/deployment.sh up
 docker compose --env-file "$settings" -f docker/compose.yml logs --follow agent
 ```
 
-Probe again after a change to the host's addresses, the LAN, the settings, or the policy.
+Once it polls, probe the same plan again, live: the running service's bridge has to give the same answers, every
+policy probe timing out, every isolation probe unanswered, and the providers, GitHub, and the package sources the
+target needs answering. Probe again after a change to the host's addresses, the LAN, the settings, or the policy.
 
 #### Roll back
 
-Stop the service before removing its policy, so that it never runs without it:
+Stop the service before removing its policy, so that it never runs without it, and where it polls repositories, hand
+each back first, as [cutting a repository over](#cutting-a-repository-over) orders:
 
 ```sh
 docker compose --env-file "$settings" -f docker/compose.yml down
@@ -1456,7 +1627,153 @@ sudo nft delete table inet chipping_orchestrator_agent
 ```
 
 Probed then with the same plan, each policy probe connects again and fails, as in the baseline, and each isolation
-probe still passes, as it has throughout.
+probe still passes, as it has throughout. `deployment.sh probe` polls nothing, so it stands a placeholder in for
+`REPOS`, checking the settings with it in place, as it runs them, and probes a deployment that has handed its last
+repository back, its `REPOS` empty, as it probes one that polls. Like `render`, it refuses a `GITHUB_TOKEN` the shell
+exports while `GITHUB_TOKEN_FILES` lists token files, since the service would pass that token by name.
+
+### Start, recreate, and roll back the service
+
+`deployment.sh up` runs `check`, then, in token-file mode, makes the directory each file is bound in, and starts the
+service, or recreates its container where the image, a setting, or a token file's bind changed; it passes any option
+on to `docker compose up --detach`, such as `--force-recreate` to recreate it regardless. `deployment.sh render`
+prints the service as `up` creates it, the token binds included, and, where the shell exports `GITHUB_TOKEN`, the
+token's value in the service's environment, as Compose renders a setting passed by name. It refuses only a settings
+file that gives a credential, fills a setting in from one, or cannot be read apart, a token given both ways, token
+files listed over several lines included, and a
+`GITHUB_TOKEN_FILES` entry that is not `owner/name=` and an absolute, normalized path, or that repeats a repository,
+so a bind it prints can name a file that does not exist, or one in a mounted directory, which `check` and `up`
+refuse.
+
+Nothing the deployment keeps lives in the container: the sign-ins and the CLIs' conversation histories are in the
+home volume, the clones, worktrees, and host records under `PROJECT_DIR`, the token files on the host, and the logs in
+`LOG_DIR`, so a recreated container, on the same image or another, finds them as the last one left them.
+
+Recreating stops the old container first, as `docker compose stop` does: Docker sends `SIGTERM`, and the orchestrator
+stops admitting work, signals the process group each agent was started in, which ends every process still in it, and
+exits within `SHUTDOWN_GRACE_SECONDS`, before `STOP_GRACE_PERIOD` lets Docker kill what is left. A process an agent
+started in a group or session of its own is not signalled then, and runs until the container stops. An agent stopped
+that way counts as interrupted, not failed, and the next start takes its issue up as
+[after a restart](#what-survives-a-restart). Its uncommitted work can still be lost, so recreate while no agent runs,
+as the [safe restart guidance](#safe-restart-guidance) asks, wherever the work allows waiting:
+`docker compose --env-file "$settings" -f docker/compose.yml top agent` lists the service's processes, a `codex`,
+`claude`, or `agy` among them while an agent runs. Where one may be running, stop the service with
+`docker compose --env-file "$settings" -f docker/compose.yml stop`, [save its work](#saving-an-interrupted-agents-work),
+and only then run `up`.
+
+To upgrade, build the new revision under a tag of its own and keep the previous one, as
+[upgrade, roll back, and rebuild](#upgrade-roll-back-and-rebuild) describes; set `AGENT_IMAGE` in the settings file to
+the new tag, run `check`, which prints the ID and source revision of the image `up` will start, and run `up`. To roll
+back, set `AGENT_IMAGE` to the previous tag, still on the host, and run `up` again: the same recreation, the other way.
+A rollback returns the code alone. What the newer build wrote stays, and an older build reads only the formats it
+knows, within the limits [returning to the previous package version](#return-to-the-previous-package-version) sets;
+where a newer build cannot read the running work, [deploy without migration](#deploying-without-migration) instead.
+Remove the previous image only once the new one has polled for a while.
+
+### Cutting a repository over
+
+A repository moves between a host poller and a deployment, in either direction, only on these conditions, beside
+those [before a move](#before-a-move) between roots lists. Operators perform every live move, and
+[the trial sequence](#the-trial-sequence) orders them.
+
+- **Exactly one poller per repository.** List the repository in one poller on the host at a time: a host daemon, a
+  [`run.sh`](../development.md#development-restart-wrapper) wrapper, a `run --once`, or a deployment. Pollers over
+  different worktree roots share no [writer claim](../contracts.md#c-05-writer-claims-and-artifact-maintenance), so two
+  of them on one repository are not supported.
+- **The original pinned-comment account.** The new poller's token has to authenticate as the account that wrote the
+  repository's pinned state comments, since the orchestrator admits only those its own token's account wrote, as
+  [pinned-state authentication](../security.md#pinned-state-authentication) describes; under another account, every
+  issue's state reads as untrusted. Compare the login each token answers to with the author of a pinned comment:
+
+  ```sh
+  curl -fsS -H "Authorization: Bearer $(cat ~/.config/acme/api/token)" https://api.github.com/user | jq -r .login
+  ```
+
+- **Stable or deliberately repaired Git paths.** Keep every clone and worktree at the paths Git recorded: put the
+  host's clones, and its `WORKTREES_DIR`, under `PROJECT_DIR` at the absolute paths the host poller used, so the
+  container finds each worktree where its clone registered it, and a root that keeps its path is the same root, with
+  nothing in it to move. A clone or root that has to move does so deliberately before any poller starts: a clone with
+  `git worktree repair` run from it, and a root with its checkouts
+  [moved under the new one](#moving-an-issues-worktree-to-another-root). The
+  [start checks](#what-the-daemons-start-checks) refuse a checkout the poller could not use where it stands, naming it
+  and changing nothing.
+- **Verified histories.** Where the new poller runs its agents in another home, copy the conversations the
+  repository's open issues name and compare both homes, as
+  [moving conversation histories](#moving-conversation-histories) describes, with `volume` and `image` set to the
+  deployment's own `AGENT_HOME_VOLUME` and `AGENT_IMAGE`. Start no poller until the comparison says both homes hold the
+  same conversations.
+- **Explicit roots for the repositories left behind.** A host poller that keeps polling other repositories keeps their
+  root where it was: set its `WORKTREES_DIR` to the root it runs under before taking the repository out of its `REPOS`,
+  as [an explicit root](#before-a-move) describes, since unset, it follows the first `REPOS` entry.
+
+**From the host into a deployment**, follow the [order of a move](#before-a-move). Before stopping the host poller,
+probe the deployment's bridge with the policy loaded, as [verify it, then start the
+service](#verify-it-then-start-the-service) describes. A `deployment.sh check` on the deployment's settings as they will
+read after the move can pass this early only where the clone and the worktree root keep the paths the host poller uses,
+since it refuses a `REPOS` clone that is not yet where the settings name it; it is the final path check, not a network
+one. Then stop every poller over the repository's root, holding their supervisors disabled; move a clone that has to
+move into the deployment's `PROJECT_DIR`, running `git worktree repair` from it; where the deployment's `WORKTREES_DIR`
+is another path than the host poller's root, move the records with `transfer-records` from the host root to the
+deployment's, and the checkouts under it; and copy and compare the conversations. Run `DEPLOYMENT_ENV=$settings
+docker/deployment.sh check` on the final settings, the deployment still stopped, and only once it passes, start the
+deployment with `deployment.sh up`, confirm in its log that it polls the repository, probe the bridge again, live, and
+only then restart the host poller for the repositories it keeps.
+
+**From a deployment back to the host**, which is the rollback of a cutover, the order is the same, the other way, and
+restores the state before anything starts:
+
+1. With the deployment still running, read each open issue's pinned record, and wait while any holds a pending
+   `developer_completion`, or, where the audit log is to be settled, a `pending_auto_base_rebase_…` field.
+2. Stop the deployment with `docker compose --env-file "$settings" -f docker/compose.yml stop`, and every host poller
+   over the root the repository returns to, holding their supervisors disabled, and
+   [save what an agent stopped mid-run left uncommitted](#saving-an-interrupted-agents-work). Read the pinned records
+   again, and where a run captured a completion meanwhile, start the deployment again with `up` and begin over, before
+   moving any record or checkout.
+3. Restore the state on the host. Where the roots differ, move the records back with `transfer-records`, from the
+   deployment's root to the host poller's, list them, and move the issue worktrees and decomposer checkouts back under
+   the host root. Copy back, from the deployment's own home volume, every conversation of the repository's open issues
+   the container started or resumed, never over a newer copy in the host home, and compare both homes. Unless the
+   first step settled them, copy the deployment's audit log and its rotated copies beside the host poller's, where
+   its `EVENT_LOG_PATH` is another file.
+4. Take the repository out of the deployment's `REPOS`, and its entry out of `GITHUB_TOKEN_FILES` where the deployment
+   binds token files, since `check` refuses a file for a repository `REPOS` does not list, and put it back in the host
+   poller's, with its `WORKTREES_DIR` explicit, and confirm that exactly one poller lists it. Where the deployment
+   keeps another repository, run `DEPLOYMENT_ENV=$settings docker/deployment.sh check` on it, still stopped.
+5. Start the host poller, and confirm in its log that it polls the repository. Restart the deployment with `up` only
+   where its `REPOS` still lists another repository; Compose renders nothing with `REPOS` empty.
+6. Only once the host poller runs, remove what the deployment no longer needs: for a deployment left with no
+   repository, `docker compose --env-file "$settings" -f docker/compose.yml down`, then its bridge from the outbound
+   policy, as [roll back](#roll-back) describes, never before the deployment is stopped.
+
+### The trial sequence
+
+Cut repositories over one at a time, each after the previous one has run through issues in its container, and at each
+step probe the deployment's bridge with its plan, live, before the start and again once it polls: every policy probe
+times out and every isolation probe stays unanswered, while the providers, GitHub, and the package sources the target
+needs answer.
+
+1. **A disposable repository.** Create a repository for the trial alone, with its own clone, `WORKTREES_DIR`, log
+   directory, settings file, Compose project, home volume, and bridge, and a token limited to it. Start the deployment
+   and drive issues through it: one implemented and merged, one parked and resumed, and one stopped mid-run by
+   `docker compose stop`, its uncommitted work saved, and resumed by the next `up`. Then recreate it on another image
+   tag, roll it back, cut its repository over to a host poller and back, and remove it.
+2. **The Swift target, isolated.** Give the Swift repository a deployment of its own, with the
+   [Swift image](#swift-for-a-swift-package) and `VERIFY_COMMANDS=swift build;swift test`, as
+   [the settings](#the-deployments-settings) show, while the host poller keeps this repository. Cut it over from the
+   host as [above](#cutting-a-repository-over), restarting the host poller for this repository only after the Swift
+   deployment polls.
+3. **This repository, last.** Cut this repository over only once the
+   [storage gate](external-storage.md#who-runs-it-and-what-it-gates) is open, with the analytics database and its
+   backups confirmed outside every tree the deployment mounts, and the logs in the external logs leaf it mounts as
+   `LOG_DIR`, outside the project tree, with every enabled sink resolving there.
+
+### Keeping a repository on the host
+
+Host polling stays supported beside deployments: the [systemd user service](#running-under-systemd-user-service), a
+[`run.sh`](../development.md#development-restart-wrapper) development wrapper, or `chipping-orchestrator run` in a
+shell polls a repository exactly as before. A repository is polled by a host poller or by a deployment, never both,
+and the host poller keeps its `REPOS`, `WORKTREES_DIR`, `LOG_DIR`, and tokens in its own settings, apart from every
+deployment's.
 
 ### Check the service
 
@@ -1464,10 +1781,38 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
 
 - [`test_deployment_compose.py`](../../tests/repository/test_deployment_compose.py) renders the service from a
   disposable deployment with the Compose CLI alone: every control above, the three mounts and nothing else, the
-  bridge, each setting reaching its field, and the example listing every setting with the file's default. It runs
-  `deployment.sh check` against a stand-in for the daemon, which has to pass the deployment, reporting where each
-  kind of home volume keeps its files, and refuse each setting that widens the mounts. Without the Compose CLI it
-  skips.
+  environment, the bridge, each setting reaching its field, and the example listing every setting with the file's
+  default. It runs `deployment.sh check` against a stand-in for the daemon, which has to pass the deployment,
+  reporting where each kind of home volume keeps its files and the image's revision, and refuse each setting that
+  widens the mounts and each polling setting the container cannot use. Without the Compose CLI it skips, as the
+  next one does.
+- [`test_deployment_credentials.py`](../../tests/repository/test_deployment_credentials.py) renders, checks, and
+  starts, against the stand-in, a deployment of two owners' repositories in both credential modes: each token file bound
+  alone and read-only, or a launch token passed by name. Each repository missing a credential is refused by name, a
+  token given both ways or by the settings file, in any spelling or alias, and a database URL there, off or not, one a
+  line turns off after a verification command reads it included, or a database password under either name, for the
+  deployment as a whole, never printing a value, and a token file in a directory the container mounts, the home volume's
+  mountpoint included, or that is the settings file, and nothing starts; `check` and `render` refuse the settings file's
+  credentials too, `render` and `probe` a token given both ways, and a settings-file token, before running
+  anything; `check` and `render` refuse, printing no credential, Compose's own diagnostics included, a verification
+  command, token-file path, or project name Compose fills in from the launch token, a conditional on another token name
+  included, or from an exported `ANALYTICS_DB_URL` or `PGPASSWORD`, and pass it single-quoted, and `check` a value
+  spanning lines that reads as a setting; `probe` checks the settings with its `REPOS` placeholder in place, refusing a
+  token read behind a condition on it and launching with `REPOS` empty; `REPOS` is read whole, a missing shared path
+  names both repositories, and two deployments keep their own verification commands.
+- [`test_polling_start_checks.py`](../../tests/repository/test_polling_start_checks.py) runs the image's entry point on
+  the host, with fake CLIs, through the [start checks](#what-the-daemons-start-checks): both credential modes start,
+  and each missing token is refused by repository, an override in file mode and a database URL or password for the
+  container, and each missing path, each sink or runtime log that lands outside the logs, in a missing directory, or
+  on a file the account cannot write or a socket, and each moved, unreachable, unopenable, misplaced, or
+  elsewhere-rooted worktree, each repository of its own, a copied linked clone, a git directory or a repository's
+  directory below the root the account cannot write, the root or a repository's directory below it the account
+  cannot list or can read but not search, an issue's worktree it cannot search, a copy at an issue's path left
+  without its `.git`, with one linked to another checkout's, or with an empty one, its contents kept, a file where the
+  clone registers worktrees, which is kept, a repository's directory below the root that is a link, before any
+  checkout is made through it, a link at an issue's checkout path, to another's or dangling, an issue's checkout on
+  another branch, and an issue's branch in the primary checkout by name, starting nothing and changing nothing until
+  it is put back, an interrupted rebase of the issue's branch starting.
 - [`test_reachability_probes.py`](../../tests/repository/test_reachability_probes.py) runs the probes against
   listeners on this host's loopback, without Docker, and reads the example plan.
 - The procedures that move a repository's records, worktrees, and conversations between roots have
@@ -1484,11 +1829,24 @@ The checks under `tests/repository/` install no rule on the host, reach no provi
   stand-ins for a provider, a LAN, and the host's own addresses, and probes before, with, and after deleting it. It
   also probes the service's own bridge.
 
-The last three build the images and run only with `IMAGE_BUILD_TESTS=1`, like the image checks, skipping otherwise:
+- [`test_deployment_lifecycle.py`](../../tests/repository/test_deployment_lifecycle.py) starts the service with
+  `deployment.sh up` on an image whose poller is a stand-in using the orchestrator's own credentials, process
+  registry, and shutdown: two owners' fake tokens resolve in each mode, with none in the agents' environment and no
+  database credential in the container; a start without them is refused by name, and so are a sink linked into the
+  container's private `/tmp` and a worktree root inside a directory the account cannot search, named with both
+  repositories on the image's Python; a worktree made, committed in, and verified in a one-off container is the
+  host's; an issue's worktree in a clone whose refs the image's git moved to a reftable passes the start checks, and
+  so does a
+  rebase of its branch stopped in it; `docker compose stop` ends the agent and what it started by `SIGTERM`; and a
+  recreation on another image and back keeps the logs, tokens, sessions, and host records, the previous image
+  reading back the quota retirement the other one left owed.
+
+The last four build the images and run only with `IMAGE_BUILD_TESTS=1`, like the image checks, skipping otherwise:
 
 ```sh
 IMAGE_BUILD_TESTS=1 .venv/bin/python -m pytest tests/repository/test_deployment_containment.py \
-  tests/repository/test_deployment_tmp_execution.py tests/repository/test_outbound_policy.py -ra
+  tests/repository/test_deployment_tmp_execution.py tests/repository/test_outbound_policy.py \
+  tests/repository/test_deployment_lifecycle.py -ra
 ```
 
 ## Deploying without migration

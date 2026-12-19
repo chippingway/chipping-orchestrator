@@ -26,6 +26,7 @@ handler reads and writes.
 | deploy a build that cannot read the work in flight, without migration | [deploying without migration][deploying] |
 | run a second poller beside the first on one host | [running more than one poller][pollers] |
 | move a repository to another worktree root, such as a container's | [moving between roots][root-move] |
+| poll from the agent container, cut a repository over to it, or roll it back | [cutting a repository over][cutover] |
 | see what the orchestrator did, and what it cost | [`observability.md`](observability.md) |
 | trace release functionality and upgrade requirements | [`release-timeline.md`](release-timeline.md) |
 | publish a release | [maintainer notes](../CONTRIBUTING.md#notes-for-maintainers) |
@@ -63,6 +64,7 @@ Grouped the way the site's navigation groups them.
 [add-repo]: configuration.md#adding-a-repository-with-add-repo
 [pollers]: configuration/operations.md#running-more-than-one-poller
 [root-move]: configuration/operations.md#moving-a-repository-between-roots
+[cutover]: configuration/operations.md#cutting-a-repository-over
 [user-service]: configuration.md#running-under-systemd-user-service
 [deploying]: configuration.md#deploying-without-migration
 [publishing]: configuration/operations.md#publishing-the-documentation
