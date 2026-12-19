@@ -38,17 +38,23 @@ guard for the first, and the owner's own tests for each channel of the second, s
   module has to import cleanly with the two blocked outright *and* with no attempt on either recorded — a
   module-scope import that swallows its own `ImportError` is still a load in the install that has the package.
   Pandas joins them one level up: no launch path under `apps/` may cost one of the three at import.
-- **One knob binder, and one lazy reach past it.** `analytics/environment.py` parses the six sink and database
-  knobs — the disable vocabulary with them, so what "off" spells is settled once — and `analytics/settings.py` is
-  the sole module that calls those parses and the sole module that binds them, so a knob answers the same way
-  wherever it is read. Reading one back is the configuration owner beside them: every adapter resolves a knob off a
+- **One knob binder, and one lazy reach past it.** `analytics/environment.py` parses the six sink and database knobs —
+  the disable vocabulary with them, so what "off" spells is settled once — and `analytics/settings.py` is the sole
+  module that binds them, and the sole caller of those parses but for the sync's two below, so a knob answers the same
+  way wherever it is read. Reading one back is the configuration owner beside them: every adapter resolves a knob off a
   holder inside the call rather than at import, which is what lets a caller settle *which* holder answers — the
-  trajectory app hands its page one explicitly, while the analytics page resolves the live one through the
-  configuration owner as it reads. That holder is also the only place a knob is read out of `orchestrator.config`,
-  for the `LOG_DIR` the default sink lives under, and the parse defers that import to a call so nothing on the
-  append path pays for it until a record is written. The one other reach into the configuration layer is not a knob
-  at all: the trajectory writer and the observation redaction each import the secret redactor inside the call that
-  redacts, so a producer on either path pays for the credential owner only once a record is actually written.
+  trajectory app hands its page one explicitly, while the analytics page resolves the live one through the configuration
+  owner as it reads. That holder is also the only place a knob is read out of `orchestrator.config`: the `.env` its
+  import loads, and the `LOG_DIR` the default sink lives under. The holder imports it before parsing, whatever the
+  launch environment exports; the parse of an unset path defers its own import to a call, and nothing on the append path
+  pays for either until a record is written. The sync alone reads two knobs without the holder: given both its source
+  and its destination, as arguments, exported variables, or settings in the `.env`, it still binds the holder first, and
+  only where the configuration refuses, as an installed package's without `REPOS` does, calls the path's and the URL's
+  parses itself for the ones no argument gives. That configuration loads its `.env` before it refuses, so the host's
+  settings there, the libpq ones among them, still reach the driver, and a value exported or set there is the one the
+  holder would bind. The one other reach into the configuration layer is not a knob at all: the trajectory writer and
+  the observation redaction each import the secret redactor inside the call that redacts, so a producer on either path
+  pays for the credential owner only once a record is actually written.
 - **Operator log channels are spelled literally** rather than derived from `__name__`, because an operator's level
   and handler selection is keyed on them: `orchestrator.analytics` for a refused sink write or a lost observation,
   `orchestrator.analytics.sync` for a replay, `orchestrator.analytics.connection` for a read-path driver failure,

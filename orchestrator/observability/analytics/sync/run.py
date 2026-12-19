@@ -8,7 +8,11 @@ source and the destination are the caller's own values or the two knobs, read
 live rather than bound at import so they follow whichever environment the
 caller set up; the connection factory and the JSON adapter are the caller's own
 or the defaults, which is what lets a whole run be driven over a connection of
-its own with no driver installed.
+its own with no driver installed. A replay given both values, as arguments,
+as variables the environment exports, or as settings in the orchestrator's
+`.env`, needs no `REPOS` or clone: where the orchestrator's configuration
+refuses, it reads the two itself, with the `.env` that configuration loaded
+before refusing still in its environment.
 
 Three configured states are a no-op rather than a failure: the sink disabled,
 the database URL unset, and a JSONL file that does not exist yet. Each is
@@ -26,13 +30,14 @@ documented recovery path for a rollup left behind by an earlier failed refresh.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from orchestrator.observability.analytics import config as analytics_config
+from orchestrator.observability.analytics import config as analytics_config, environment
 from orchestrator.observability.analytics.sync import (
     database as _database,
     ingest as _ingest,
@@ -42,6 +47,13 @@ from orchestrator.observability.analytics.sync import (
 )
 
 log = logging.getLogger("orchestrator.analytics.sync")
+
+# The two knobs a replay reads.
+_SOURCE = "ANALYTICS_LOG_PATH"
+_DESTINATION = "ANALYTICS_DB_URL"
+
+# A replay's source and destination, either of them possibly unset.
+_Endpoints = tuple[Path | None, str | None]
 
 
 @dataclass(frozen=True)
@@ -61,10 +73,10 @@ class SyncRequest:
         connect: Callable[[str], Any] | None,
         json_adapter: Callable[[Any], Any] | None,
     ) -> SyncRequest:
-        settings = analytics_config.live_settings()
+        source, destination = _configured(log_path, db_url)
         return cls(
-            log_path=(settings.log_path if log_path is None else log_path),
-            db_url=(settings.db_url if db_url is None else db_url),
+            log_path=source,
+            db_url=destination,
             connect_fn=connect or _database.default_connect,
             json_adapter=json_adapter or _database.default_json_adapter,
         )
@@ -167,6 +179,42 @@ class SyncRun:
     def _ingest_and_commit(self, conn: Any) -> None:
         _ingest.ingest_records(conn, self.ingest_context())
         self.commit(conn)
+
+
+def _configured(log_path: Path | None, db_url: str | None) -> _Endpoints:
+    """The source and destination one replay reads: the caller's own, else the knobs.
+
+    The knobs are read off the settings holder, bound as every reader binds
+    it: with the orchestrator's configuration and its `.env`, so a host's
+    settings there -- its libpq ones among them -- apply, and a value patched
+    on the holder answers. A replay given both values outlives that
+    configuration's refusal, such as an installed package's without `REPOS`,
+    and reads the two itself. The configuration refuses only after loading its
+    `.env` into the environment, so a value is given as an argument, as an
+    exported variable, or as a setting in that `.env`, and the host's other
+    settings still reach the driver. A value given none of those ways takes
+    its default from the configuration, so its refusal stands.
+    """
+    try:
+        settings = analytics_config.live_settings()
+    except SystemExit:
+        source_given = log_path is not None or _SOURCE in os.environ
+        destination_given = db_url is not None or _DESTINATION in os.environ
+        if not (source_given and destination_given):
+            raise
+        return _parsed(log_path, db_url)
+    return (
+        settings.log_path if log_path is None else log_path,
+        settings.db_url if db_url is None else db_url,
+    )
+
+
+def _parsed(log_path: Path | None, db_url: str | None) -> _Endpoints:
+    """The caller's own source and destination, else the environment's, parsed."""
+    return (
+        environment.parse_log_path() if log_path is None else log_path,
+        environment.parse_db_url() if db_url is None else db_url,
+    )
 
 
 def sync_jsonl_to_postgres(

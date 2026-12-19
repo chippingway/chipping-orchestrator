@@ -2,15 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """How an adapter reads an analytics knob back, and off which holder.
 
-`Settings` is the view every one of the six sink and database knobs is read
-through, and the two ways it is entered are what settle whose values answer:
+`Settings` is the view the six sink and database knobs are read through, and
+the two ways it is entered are what settle whose values answer:
 `settings_on` for the holder a caller captured at its own import,
 `live_settings` for whichever the settings module name resolves to now. Both
 indirections point at the `settings` owner beside this one for as long as
 patching a knob on it is the interception a caller makes; what they answer for
 is which holder is the caller's. `resolve_db_url` is the one policy above
 them, so a read helper's `db_url=` argument beats the knob in one place rather
-than at each call site.
+than at each call site. One read goes around them: the sync's request
+resolution, given both its source and its destination as arguments,
+exported variables, or settings in the orchestrator's `.env`, uses the
+arguments as given and the `environment` owner's parses for the others
+where binding the holder fails because the orchestrator's configuration
+refuses.
 
 Nothing here reads the environment: the vocabulary and the six parses are the
 `environment` owner's, and `settings` is where their results are bound. The
@@ -81,9 +86,11 @@ def live_settings() -> Settings:
     """Read the knobs off whichever settings holder the name resolves to.
 
     What a caller with nothing captured reads through -- both sinks' appends,
-    the two prunes, the read path, and the sync. The holder is imported inside
-    the call rather than bound here, so nothing pays for the process
-    configuration behind it until a knob is actually read.
+    the two prunes, the read path, and the sync, but for a replay given both
+    of its values whose configuration refuses, which reads them without it.
+    The holder is imported inside the call rather than bound here, so nothing
+    pays for the process configuration behind it until a knob is actually
+    read.
     """
     from orchestrator.observability.analytics import settings
 
