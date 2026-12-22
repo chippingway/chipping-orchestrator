@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Bounded model resolution, dated rate rows, request tiers, and dormant rows in the API price catalogue."""
 
+import dataclasses
 import itertools
 import unittest
 from datetime import date, datetime, timedelta
+from types import MappingProxyType
 
 from orchestrator.observability.usage import (
     codex_requests,
@@ -26,6 +28,7 @@ _UNDATED = ((prices.CLAUDE_PRICES, _cases.CLAUDE), (prices.OPENAI_PRICES, _cases
 _PROVIDERS = (*_UNDATED, (prices.GEMINI_PRICES, _cases.GEMINI))
 _TABLES = tuple(table for table, _provider in _PROVIDERS)
 _VERIFIED_ON = date.fromisoformat(_cases.VERIFIED_ON)
+_LAST_LISTED_ON = date.fromisoformat(_cases.LAST_LISTED_ON)
 _PRODUCTION_LOOKUPS = ((prices.claude_rates, _cases.CLAUDE), (prices.codex_row, _cases.OPENAI))
 
 
@@ -60,6 +63,7 @@ _UNPRICED_RUNS = (
     (_claude_run, "claude-opus-4-9"),
     (_codex_run, "gpt-5.5-mini"),
     (_codex_run, "gpt-5.6-pro"),
+    (_codex_run, "gpt-6.3-astra-law"),
 )
 _ALIAS_RUNNERS = ((_claude_run, _cases.CLAUDE), (_codex_record_run, _cases.OPENAI))
 # Each cache-write lifetime OpenAI prices and its rate as a multiple of input.
@@ -76,14 +80,26 @@ _SPAN_DATES = (
     ("2026-12-01T09:00:00+09:00", "2026-12-02T09:00:00+09:00", (_NOVEMBER_THIRTIETH, _DECEMBER_FIRST, "2026-12-02")),
     ("2026-12-02T00:00:00+00:00", "2026-12-01T00:00:00+00:00", ()),
 )
-# Instants around Gemini 4 Argon's change on 2026-12-01, each with the index of
-# the row a span at it resolves to -- the earlier or the later -- or None where
-# it touches both sides of the change.
-_ARGON_INSTANTS = (
-    ("2026-11-30T09:59:59+00:00", 0),
-    ("2026-11-30T10:00:00+00:00", None),
-    ("2026-12-01T11:59:59+00:00", None),
-    ("2026-12-01T12:00:00+00:00", 1),
+# Each dated Gemini model's rows, in the catalogue's order.
+_ARGON = _cases.GEMINI_FOUR_ARGON
+_DATED_ROWS = MappingProxyType({
+    model: tuple(row for row in prices.GEMINI_PRICES if row.answers_to(model))
+    for model in (_ARGON, *_cases.GEMINI_FOUR_MODELS)
+})
+# Instants around Gemini 4 Argon's change on 2026-12-01, its row's end on
+# 2026-12-14, and the other Gemini 4 rows' end on 2027-01-11: each with the
+# model and the index among its rows of the one a span at the instant resolves
+# to, or None where the span touches both sides of the change, or reaches the day
+# after a row's end in UTC+14.
+_GEMINI_FOUR_ENDS = (("2027-01-11T09:59:59+00:00", 0), ("2027-01-11T10:00:00+00:00", None))
+_DATED_INSTANTS = (
+    (_ARGON, "2026-11-30T09:59:59+00:00", 0),
+    (_ARGON, "2026-11-30T10:00:00+00:00", None),
+    (_ARGON, "2026-12-01T11:59:59+00:00", None),
+    (_ARGON, "2026-12-01T12:00:00+00:00", 1),
+    (_ARGON, "2026-12-14T09:59:59+00:00", 1),
+    (_ARGON, "2026-12-14T10:00:00+00:00", None),
+    *((model, instant, index) for model in _cases.GEMINI_FOUR_MODELS for instant, index in _GEMINI_FOUR_ENDS),
 )
 
 # A `_codex_run` on gpt-5.1-chat-latest: its 800 uncached input, 200 cached, and
@@ -138,10 +154,13 @@ class CatalogueIdentityTest(unittest.TestCase):
                     self.assertIsNone(price_catalogue.resolve(table, lookalike, _VERIFIED_ON))
 
     def test_every_row_records_its_check(self) -> None:
+        # A row whose model its page no longer lists keeps the date of its last
+        # check against that page.
         for table in _TABLES:
             for row in table:
                 with self.subTest(model=row.model, starting=row.starting):
-                    self.assertEqual(row.verified_on, _VERIFIED_ON)
+                    expected = _LAST_LISTED_ON if row.model in _cases.LAST_LISTED else _VERIFIED_ON
+                    self.assertEqual(row.verified_on, expected)
 
 
 class CatalogueTierTest(unittest.TestCase):
@@ -206,13 +225,15 @@ class CatalogueDateTest(unittest.TestCase):
                 row = price_catalogue.resolve(prices.GEMINI_PRICES, model, date.fromisoformat(on))
                 self.assertEqual(
                     row.rates if row else None,
-                    _cases.page_rates(_cases.GEMINI_COLUMNS, page_row),
+                    None if page_row is None else _cases.page_rates(_cases.GEMINI_COLUMNS, page_row),
                 )
 
     def test_dated_rows_need_a_usage_date(self) -> None:
-        self.assertIsNone(price_catalogue.resolve(prices.GEMINI_PRICES, _cases.GEMINI_FOUR_ARGON))
+        for dated in (_cases.GEMINI_FOUR_ARGON, *_cases.GEMINI_FOUR_MODELS):
+            with self.subTest(model=dated):
+                self.assertIsNone(price_catalogue.resolve(prices.GEMINI_PRICES, dated))
+                self.assertIsNone(prices.gemini_row(dated, None))
         self.assertIsNotNone(price_catalogue.resolve(prices.GEMINI_PRICES, _cases.GEMINI_PRO_PREVIEW))
-        self.assertIsNone(prices.gemini_row(_cases.GEMINI_FOUR_ARGON, None))
         sonnet = price_catalogue.active_row_throughout(prices.CLAUDE_PRICES, _usage_cases.SONNET, None)
         self.assertIs(sonnet, prices.claude_row(_usage_cases.SONNET))
 
@@ -231,37 +252,36 @@ class CatalogueDateTest(unittest.TestCase):
 
     def test_dated_row_prices_a_span_it_covers(self) -> None:
         # The Pro preview row stays dormant on any of those dates.
-        argon = _cases.GEMINI_FOUR_ARGON
-        argon_rows = dict(enumerate(
-            row for row in prices.GEMINI_PRICES if row.answers_to(argon)
-        ))
-        for instant, index in _ARGON_INSTANTS:
-            with self.subTest(instant=instant):
+        for model, instant, index in _DATED_INSTANTS:
+            with self.subTest(model=model, instant=instant):
                 span = price_catalogue.UsageSpan(*(datetime.fromisoformat(instant),) * 2)
-                self.assertIs(prices.gemini_row(argon, span), argon_rows.get(index))
+                expected = None if index is None else _DATED_ROWS[model][index]
+                self.assertIs(prices.gemini_row(model, span), expected)
                 self.assertIsNone(prices.gemini_row(_cases.GEMINI_PRO_PREVIEW, span))
 
     def test_review_trigger_changes_no_rate(self) -> None:
+        # No page states a guarantee date a row would be rechecked at, and a
+        # row carrying one resolves alike on either side of it.
         reviewed = [row.model for table in _TABLES for row in table if row.review_after is not None]
-        self.assertEqual(reviewed, [_cases.GPT_FIVE_SIX_SOL])
+        self.assertEqual(reviewed, [])
         sol = price_catalogue.resolve(prices.OPENAI_PRICES, _cases.GPT_FIVE_SIX_SOL)
         assert sol is not None
-        self.assertEqual(sol.review_after, date.fromisoformat("2026-11-21"))
+        guaranteed = dataclasses.replace(sol, review_after=date.fromisoformat("2026-11-21"))
         for on in ("2026-11-21", "2026-11-22", "2027-06-01"):
             with self.subTest(on=on):
                 self.assertIs(
-                    price_catalogue.resolve(prices.OPENAI_PRICES, _cases.GPT_FIVE_SIX, date.fromisoformat(on)),
-                    sol,
+                    price_catalogue.resolve((guaranteed,), _cases.GPT_FIVE_SIX, date.fromisoformat(on)),
+                    guaranteed,
                 )
 
     def _assert_consecutive(self, matching: list[price_catalogue.PriceRow]) -> None:
         # Rows sharing a spelling are one provider-scheduled change, listed in
-        # date order: the first has no start, the last no end, and each ends
-        # the day before the next begins.
+        # date order: the first has no start, and each ends the day before the
+        # next begins. The last ends only where its model's pricing does, as
+        # `GEMINI_DATED` checks.
         if len(matching) == 1:
             return
         self.assertIsNone(matching[0].starting)
-        self.assertIsNone(matching[-1].through)
         for earlier, later in itertools.pairwise(matching):
             assert earlier.through is not None
             self.assertEqual(later.starting, earlier.through + timedelta(days=1))

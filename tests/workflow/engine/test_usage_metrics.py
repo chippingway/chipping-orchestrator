@@ -69,7 +69,7 @@ _FLASH_CHARGES = (
 )
 _TOKENS_PER_MILLION = 1_000_000
 _AGY_STEP_USD = sum(tokens * rate for tokens, rate in _FLASH_CHARGES) / _TOKENS_PER_MILLION
-_AGY_ESTIMATE = _cost.CostContribution(_cost.GEMINI_API_ESTIMATE, _AGY_STEP_USD, (date.fromisoformat("2026-10-29"),))
+_AGY_ESTIMATE = _cost.CostContribution(_cost.GEMINI_API_ESTIMATE, _AGY_STEP_USD, (date.fromisoformat("2026-12-22"),))
 # The observed GPT-6 Astra run: a cumulative input past its 272,000-token tier, and no cache-write count printed.
 _ASTRA = "gpt-6-astra"
 _ASTRA_INPUT_TOKENS = 300_000

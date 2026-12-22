@@ -5,12 +5,14 @@
 `agy --output-format stream-json` names the model on `init` alone, as the `--model` slug it was given and only when one
 was, and a slug is an Antigravity deployment rather than an API ID: `API_MODELS` maps a slug only where Antigravity's
 documentation or its CLI lists it for a model the Gemini API prices under one ID. The headless guide
-(https://antigravity.google/docs/cli/headless/) lists `gemini-4-argon`, `gemini-3.8-flash`, and `gemini-3.6-flash` at
-high and medium thinking, and the model listing of agy 1.4.10 adds `gemini-3.8-flash-low`; a thinking level is a setting
-of the model, not another SKU. Gemini 3.7 Flash has no row, since the Developer API routes its deprecated ID to 3.8
-Flash while Antigravity still serves a 3.7 deployment; Gemini 3.1 Pro's API SKU and the request sizes it would be tiered
-on are not established; and the Claude and GPT-OSS models Antigravity also serves are no Gemini usage. Any of them, or
-any other slug, stays unpriced.
+(https://antigravity.google/docs/cli/headless/), as read on 2026-12-22, lists `gemini-4-neon`, `gemini-helium`, and
+`gemini-4-hydrogen` with the `-xhigh`, `-high`, `-medium`, and `-low` thinking suffixes, `gemini-4-carbon` with `-high`,
+`-medium`, and `-low`, and `gemini-4-argon`, `gemini-3.8-flash`, and `gemini-3.6-flash` with `-high` and `-medium`, and
+the model listing of agy 1.4.10 adds `gemini-3.8-flash-low`; a thinking level is a setting of the model, not another
+SKU. The guide's two `gemini-pro-orchestrator` slugs name no single API model; Gemini 3.7 Flash has no row, since the
+Developer API routes its deprecated ID to 3.8 Flash while Antigravity still serves a 3.7 deployment; Gemini 3.1 Pro's
+API SKU and the request sizes it would be tiered on are not established; and the Claude and GPT-OSS models Antigravity
+also serves are no Gemini usage. Any of them, or any other slug, stays unpriced.
 
 A completed step's usage is one generation's, on agy 1.4.10: its conversation store keeps each usage-bearing step's
 usage as one generation's, and every generation it records, a response's and each helper generation beside it, names the
@@ -21,11 +23,11 @@ its input on nearly every step that reads any, which no input holding them could
 whose model and usage the stream does not establish, so a run that spawned one has no estimate.
 
 The estimate prices each class at its own rate -- ordinary input, cached input, and output with thinking -- on the
-active row in effect throughout the run's usage span (`prices.gemini_row`). A run with no span, or one reaching both
-sides of a scheduled rate change, finds no one row; a request-tiered row needs a request size no step is read for; and a
-negative count is no count. Each of those leaves the run unpriced, and an unpriced run states every reason that applies
-(`unpriced`) -- its subagent, its model, and its steps' counts each answered on its own -- against each model it names,
-or `unknown` where it names none.
+active row in effect throughout the run's usage span (`prices.gemini_row`). A run with no span, one reaching both sides
+of a scheduled rate change, or one reaching past the last date a model's rows cover finds no one row; a request-tiered
+row needs a request size no step is read for; and a negative count is no count. Each of those leaves the run unpriced,
+and an unpriced run states every reason that applies (`unpriced`) -- its subagent, its model, and its steps' counts each
+answered on its own -- against each model it names, or `unknown` where it names none.
 """
 
 from __future__ import annotations
@@ -36,7 +38,27 @@ from typing import Any
 
 from orchestrator.observability.usage import agy_events, cost_evidence, price_catalogue, prices, protocol, unpriced
 
+_GEMINI_FOUR_NEON = "gemini-4-neon"
+_GEMINI_FOUR_CARBON = "gemini-4-carbon"
+_GEMINI_HELIUM = "gemini-helium"
+_GEMINI_FOUR_HYDROGEN = "gemini-4-hydrogen"
+
 API_MODELS = MappingProxyType({
+    "gemini-4-neon-xhigh": _GEMINI_FOUR_NEON,
+    "gemini-4-neon-high": _GEMINI_FOUR_NEON,
+    "gemini-4-neon-medium": _GEMINI_FOUR_NEON,
+    "gemini-4-neon-low": _GEMINI_FOUR_NEON,
+    "gemini-4-carbon-high": _GEMINI_FOUR_CARBON,
+    "gemini-4-carbon-medium": _GEMINI_FOUR_CARBON,
+    "gemini-4-carbon-low": _GEMINI_FOUR_CARBON,
+    "gemini-helium-xhigh": _GEMINI_HELIUM,
+    "gemini-helium-high": _GEMINI_HELIUM,
+    "gemini-helium-medium": _GEMINI_HELIUM,
+    "gemini-helium-low": _GEMINI_HELIUM,
+    "gemini-4-hydrogen-xhigh": _GEMINI_FOUR_HYDROGEN,
+    "gemini-4-hydrogen-high": _GEMINI_FOUR_HYDROGEN,
+    "gemini-4-hydrogen-medium": _GEMINI_FOUR_HYDROGEN,
+    "gemini-4-hydrogen-low": _GEMINI_FOUR_HYDROGEN,
     "gemini-4-argon-high": "gemini-4-argon",
     "gemini-4-argon-medium": "gemini-4-argon",
     "gemini-3.8-flash-high": "gemini-3.8-flash",

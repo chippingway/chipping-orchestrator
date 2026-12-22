@@ -22,7 +22,7 @@ several models states each model's own. The vocabulary is closed:
   input, or a lifetime split claiming more writes than its aggregate.
 - `missing-token-count`: an Antigravity step whose usage reports no count.
 - `indeterminate-rate-period`: no one dated Gemini row is in effect throughout the run's usage span -- a run with no
-  span, or one reaching both sides of a scheduled rate change.
+  span, one reaching both sides of a scheduled rate change, or one reaching past the last date its model's rows cover.
 - `subagent-usage`: the run spawned an Antigravity subagent, whose model and usage the stream does not establish.
 - `several-models`: an Antigravity run names more than one model, so none is the one its steps are priced as.
 
