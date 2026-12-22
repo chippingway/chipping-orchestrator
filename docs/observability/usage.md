@@ -46,9 +46,11 @@ its step fold, and its conversation attribution, and `request_claude.py` with `r
 `request_claude_messages.py`, `request_claude_counters.py`, and `request_claude_reports.py` the Claude collector, its
 stream fold, its request fold, the counters a usage block is read for, and what the stream reports of its process, and
 `request_codex.py` with `request_codex_scope.py`, `request_codex_turns.py`, `request_codex_fold.py`,
-`request_codex_settlement.py`, and `request_codex_counters.py` the Codex collector over the native session log lines the
-trajectory sink hands it. Those owners place the invocation's lines and turns, fold the log, decide which reports prove
-requests and which records they answer, and read the counters in each usage block. See [request usage
+`request_codex_history.py`, `request_codex_notes.py`, `request_codex_settlement.py`, and `request_codex_counters.py` the
+Codex collector over the native session log lines the trajectory sink hands it. Those owners place the invocation's
+lines and turns, fold the log, keep each branch's running sum, floor, and records awaiting a report, note the markers
+and subagent threads the lines name, decide which reports prove requests and which records they answer, and read the
+counters in each usage block. See [request usage
 observations](#request-usage-observations). The
 trajectory classifier reuses the same event decoder, pricing path, and skill evidence owners, so the resilience and
 cost-precedence contracts are defined once. Tests intercept parsers on the module their caller imports. The package
@@ -1202,11 +1204,15 @@ request the invocation's own lines of that log settled, on a sanitized codex-cli
 by a fresh run and five resumes: `request_codex_scope.py` proves which lines one invocation wrote,
 `request_codex_turns.py` follows the turns they open and the turn each usage line settles in, `request_codex_fold.py`
 applies each report's settlement, and `request_codex_counters.py` reads a usage block.
-`request_codex_settlement.py` decides what request a report proves and which pending record it answers, using the
-branch histories before the fold consumes the record. The collector reads `session_meta`,
-`turn_context`, and `compacted` lines, and `event_msg` lines naming `task_started`, `task_complete`, `turn_aborted`,
-`token_count`, `thread_rolled_back`, an `item_completed` subagent activity, or a legacy `sub_agent_activity`, and counts
-`token_usage_record` lines (below); a response item, the world state, and the settings lines are never read.
+`request_codex_history.py` owns each branch's history -- its model, running sum, floor, and the usage records awaiting
+a report within their retention bounds -- which the fold moves and `request_codex_settlement.py` reads to decide what
+request a report proves and which record it answers, before the history consumes the record; the fold imports the
+settlement, which imports nothing from the fold. `request_codex_notes.py` keeps the markers, context windows, and
+subagent threads the lines name.
+The collector reads `session_meta`, `turn_context`, and `compacted` lines, and `event_msg` lines naming
+`task_started`, `task_complete`, `turn_aborted`, `token_count`, `thread_rolled_back`, an `item_completed` subagent
+activity, or a legacy `sub_agent_activity`, and counts `token_usage_record` lines (below); a response item, the world
+state, and the settings lines are never read.
 
 `parse_agent_request_usage` calls `request_codex.collect(stdout, session, fallback_model)` for every Codex run, with the
 `session` the trajectory sink's native reader hands over (below); the collector itself does no I/O. Its `session`, a

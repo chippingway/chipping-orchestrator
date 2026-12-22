@@ -27,7 +27,9 @@ with its step fold and conversation attribution, the Claude collector with
 its stream fold, request fold, counter reading, and process reports, and the
 Codex collector over the native session log lines it is handed, with the
 scope proving which of them one invocation wrote and the turns they open and
-settle usage in, its log fold, report settlement, and counter reading, and the
+settle usage in, its log fold, the branch history the fold moves and the
+settlement reads, the markers and subagent threads the lines name, report
+settlement, and counter reading, and the
 compaction count an `agent_exit` record reads off a collection (``request_models``,
 ``request_normalization``, ``request_coverage``, ``request_compactions``, ``request_context``,
 ``request_scan``,
@@ -35,6 +37,7 @@ compaction count an `agent_exit` record reads off a collection (``request_models
 ``request_claude``, ``request_claude_stream``, ``request_claude_messages``,
 ``request_claude_counters``, ``request_claude_reports``, ``request_codex``,
 ``request_codex_scope``, ``request_codex_turns``, ``request_codex_fold``,
+``request_codex_history``, ``request_codex_notes``,
 ``request_codex_settlement``, ``request_codex_counters``). The request collectors are dispatched beside
 the trajectory parsers on ``trajectory``, the Codex one reading only the lines
 the trajectory sink's native reader hands it. None of them is published here,

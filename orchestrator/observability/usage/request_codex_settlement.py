@@ -1,30 +1,22 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Settle a Codex token_count against the branch history as it stood when the report arrived."""
+"""Settle a Codex token_count against the branch history as it stood when the report arrived.
+
+The history -- each branch's running sum, its floor, and the usage records awaiting a report -- is
+`request_codex_history`'s: this reads it and asks it which records a report could answer, and `request_codex_fold`'s
+pass applies the decision.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import chain, islice
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 from orchestrator.observability.usage.request_codex_counters import LAST_USAGE, Counters
+from orchestrator.observability.usage.request_codex_history import Branch, History, RecordMatch
 from orchestrator.observability.usage.request_codex_scope import Line
-
-if TYPE_CHECKING:
-    from orchestrator.observability.usage.request_codex_fold import Branch, Requests
-
-
-class RecordMatch(NamedTuple):
-    """The record to consume on this branch. Unkept records have only a count and are consumed in order."""
-
-    queue: Literal["pending", "unkept", "earlier"]
-    index: int = 0
-
-
-_PENDING_HEAD = RecordMatch("pending")
 
 
 class Settlement(NamedTuple):
@@ -56,36 +48,30 @@ class Report:
         raw = {} if self.own is None else self.own.raw
         return frozenset(counter for counter, count in raw.items() if count > 0)
 
-    def settle(self, branch: Branch, requests: Requests) -> Settlement:
+    def settle(self, branch: Branch, history: History) -> Settlement:
         """Decide which record this report answers and what usage it proves from the history preceding it.
 
         A repeat of a known sum answers nothing. A rise can answer a record even when its size or its origin is
         uncertain. Proving a request also takes an exact advance from a known sum and, for this invocation, enough
         evidence to distinguish it from a late report.
         """
-        current = branch.proven_at(requests.scan.unread_lines)
+        current = branch.proven_at(history.scan.unread_lines)
         if current and self.running.repeats(branch.running, self.moving):
             return Settlement(repeated=True)
-        record = self._match_record(branch, requests.scan.limits.branches)
+        record = self._match_record(branch, history.scan.limits.branches)
         own = self.own
         proven = current and own is not None and self.running.advanced_by(
             branch.running, own, branch.floor,
         )
         if proven and self.line.own:
-            proven = not self._ambiguous(branch, requests, record)
+            proven = not self._ambiguous(branch, history, record)
         return Settlement(gained=own if proven else None, record=record)
 
     def _match_record(self, branch: Branch, limit: int) -> RecordMatch | None:
         """Prefer the first matching pending record, then an unkept one, then the first match from an earlier run."""
         if not self._rises(branch):
             return None
-        index = self._first_match(islice(branch.pending, limit))
-        if index is not None:
-            return RecordMatch("pending", index)
-        if branch.unkept:
-            return RecordMatch("unkept")
-        index = self._first_match(branch.earlier)
-        return None if index is None else RecordMatch("earlier", index)
+        return branch.outstanding.match(self._agrees_with, limit)
 
     def _rises(self, branch: Branch) -> bool:
         """A record needs a sum above the branch's historical floor, including after a shrink or a sparse report."""
@@ -95,31 +81,21 @@ class Report:
                 return True
         return False
 
-    def _ambiguous(self, branch: Branch, requests: Requests, record: RecordMatch | None) -> bool:
+    def _ambiguous(self, branch: Branch, history: History, record: RecordMatch | None) -> bool:
         """Once another branch has reported, this branch needs a matching head record to establish a new request.
         Even then, a compatible outstanding record on another branch or from an earlier invocation could be the
-        source of a late report.
+        source of a late report, and so could any record past what a search rules out.
         """
-        others = [other for other in requests.branches.values() if other is not branch]
-        recorded = record == _PENDING_HEAD and branch.pending[0] is not None
-        if not recorded and any(other.reported for other in others):
+        rivals = history.rivals(branch)
+        if not branch.outstanding.recorded(record) and rivals.reported():
             return True
-        # Beyond the search bound even one more record could match any counters.
-        if any(other.unkept for other in others):
+        if rivals.unbounded():
             return True
-        retained = sum(len(other.pending) for other in others)
-        if retained > requests.scan.limits.branches:
-            return True
-        pending = chain.from_iterable(other.pending for other in others)
-        earlier = chain.from_iterable(other.earlier for other in requests.branches.values())
-        return self._first_match(chain(pending, requests.unplaced, earlier)) is not None
+        return any(map(self._agrees_with, rivals.records()))
 
-    def _first_match(self, records: Iterable[Counters | None]) -> int | None:
-        """The first record whose known counters are consistent with the request usage."""
-        for index, record in enumerate(records):
-            if _agrees(self.own, record):
-                return index
-        return None
+    def _agrees_with(self, record: Counters | None) -> bool:
+        """Whether a record's known counters are consistent with the request usage."""
+        return _agrees(self.own, record)
 
 
 def _agrees(given: Counters | None, other: Counters | None) -> bool:
