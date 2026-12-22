@@ -102,8 +102,9 @@ orchestrator/
                         head/tail truncation it passes through, the request usage field it charges and keeps, the
                         Codex launch observation and the bounded lookup and read of a Codex run's native session log,
                         and the fail-open write the whole of it rides, beside the request collection made once per
-                        exit, before either record is written and under a guard of its own, which the baseline
-                        `agent_exit` record reads its compaction count off
+                        exit, before the usage parse and either record and under a guard of its own -- a Codex run's
+                        whatever the sink, since its estimate prices each request the collection sizes -- which the
+                        baseline `agent_exit` record reads its compaction count off while the sink is on
     usage/              the provider payload parsers, publishing the parser surface and the result types it returns
                         (`__all__`): token and cost metering, skill evidence, and per-run trajectories, one family
                         per backend over a shared JSONL vocabulary and the first-party rate tables, beside the
