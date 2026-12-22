@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The Codex request fold's own state: the usage records it keeps awaiting a report, held to their bounds."""
+"""The branch history a Codex request fold moves: the usage records it keeps awaiting a report, held to their bounds."""
 
 import unittest
 from collections.abc import Iterable
@@ -9,7 +9,9 @@ from unittest.mock import patch
 
 from orchestrator.observability.usage import request_coverage as coverage, request_scan
 from orchestrator.observability.usage.request_codex_counters import Counters, usage_gaps
-from orchestrator.observability.usage.request_codex_fold import Branch, NativeFold, Notes, Requests
+from orchestrator.observability.usage.request_codex_fold import NativeFold, Requests
+from orchestrator.observability.usage.request_codex_history import Branch
+from orchestrator.observability.usage.request_codex_notes import Notes
 from orchestrator.observability.usage.request_codex_scope import Invocation, NativeScope
 from tests.observability.usage import (
     usage_codex_native_capture as capture,
@@ -107,17 +109,18 @@ def _fed(fold: NativeFold, lines: Iterable[str]) -> Requests:
 def _awaiting(requests: Requests) -> tuple[int, ...]:
     """The invocation's records `requests` keeps with their counters, in all and branch by branch, then the ones each
     branch counts without them."""
-    branches = requests.branches.values()
-    kept = [len(branch.pending) for branch in branches]
-    unkept = [branch.unkept for branch in branches]
-    return (requests.recorded, *kept, *unkept)
+    history = requests.history
+    outstanding = [branch.outstanding for branch in history.branches.values()]
+    kept = [len(records.pending) for records in outstanding]
+    unkept = [records.unkept for records in outstanding]
+    return (history.recorded, *kept, *unkept)
 
 
 def _told_apart(requests: Requests) -> tuple[int, ...]:
     """The earlier invocations' records `requests` keeps with their counters, in all and on the thread, then the ones
     on no branch."""
-    thread = requests.branches[None]
-    return (requests.held, len(thread.earlier), len(requests.unplaced))
+    history = requests.history
+    return (history.held, len(history.thread.outstanding.earlier), len(history.unplaced))
 
 
 class RetainedRecordsTest(unittest.TestCase):
@@ -155,8 +158,8 @@ class RetainedRecordsTest(unittest.TestCase):
     def test_a_repeat_held_to_the_request_beside_it(self) -> None:
         # A repeat is no request, but its sum holds the request reported beside it, so one past the sum contradicts it
         # and leaves the branch unproven -- but for the context estimate after a compaction, which is no request.
-        self.assertFalse(_fed(_opened(_FRESH), _REPEAT_PAST).branches[None].proven)
-        self.assertTrue(_fed(_opened(_FRESH), _ESTIMATED).branches[None].proven)
+        self.assertFalse(_fed(_opened(_FRESH), _REPEAT_PAST).history.thread.proven)
+        self.assertTrue(_fed(_opened(_FRESH), _ESTIMATED).history.thread.proven)
 
     def test_earlier_records_held_to_the_branch_bound(self) -> None:
         # Past the branch bound an earlier invocation's record is no longer told apart, and one ruling nothing out

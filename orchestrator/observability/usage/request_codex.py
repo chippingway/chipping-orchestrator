@@ -34,7 +34,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from orchestrator.observability.usage import request_coverage as coverage, request_models, request_scan
-from orchestrator.observability.usage.request_codex_fold import NativeFold, Notes, Requests
+from orchestrator.observability.usage.request_codex_fold import NativeFold, Requests
+from orchestrator.observability.usage.request_codex_notes import Notes
 from orchestrator.observability.usage.request_codex_scope import Invocation, NativeScope
 
 LIMITATIONS = (

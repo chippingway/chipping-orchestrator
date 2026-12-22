@@ -3,6 +3,7 @@
 """Inventory, layering, and public-surface checks for the usage owners."""
 from __future__ import annotations
 
+import ast
 import unittest
 from importlib import import_module
 from pathlib import Path
@@ -50,6 +51,8 @@ _OWNERS = (
     "request_codex",
     "request_codex_counters",
     "request_codex_fold",
+    "request_codex_history",
+    "request_codex_notes",
     "request_codex_scope",
     "request_codex_settlement",
     "request_codex_turns",
@@ -130,9 +133,32 @@ _CALLERS = (
 # package.
 _FLAT_MODULE_PATTERNS = ("_usage_*.py", "usage*.py")
 
+# The Codex owners each of these must never name, under `TYPE_CHECKING` or
+# otherwise: the branch history is what the pass and the report settlement
+# share, so the settlement reads it rather than the pass, and the history
+# reaches neither.
+_CODEX_UNNAMED = MappingProxyType({
+    "request_codex_settlement": ("request_codex_fold",),
+    "request_codex_history": ("request_codex_fold", "request_codex_settlement"),
+})
+
 
 def _qualified(owner: str) -> str:
     return f"{_PACKAGE}.{owner}"
+
+
+def _named_modules(owner: str) -> frozenset[str]:
+    """Every module an owner's source imports or imports a name from."""
+    source = Path(_OWNER_MODULES[owner].__file__).read_text(encoding="utf-8")
+    named: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            named.add(node.module)
+            names = (alias.name for alias in node.names)
+            named.update(f"{node.module}.{name}" for name in names)
+        elif isinstance(node, ast.Import):
+            named.update(alias.name for alias in node.names)
+    return frozenset(named)
 
 
 class OwnerInventoryTest(unittest.TestCase):
@@ -225,6 +251,13 @@ class LayeringTest(unittest.TestCase):
                         or imported == "orchestrator",
                         f"{owner} reaches {imported}",
                     )
+
+    def test_codex_pass_and_settlement_share_history(self) -> None:
+        for owner, unnamed in _CODEX_UNNAMED.items():
+            named = _named_modules(owner)
+            for forbidden in unnamed:
+                with self.subTest(owner=owner, forbidden=forbidden):
+                    self.assertNotIn(_qualified(forbidden), named)
 
     def test_every_caller_names_its_owner(self) -> None:
         # Every module that meters a run pays for the owner it is typed by at
