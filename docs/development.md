@@ -276,7 +276,7 @@ A target holds its reader's answer to the reader's contract rather than to a cop
 A refusal the reader documents is a normal answer. A raise, a broken rule (`AdmissionBreach`, `ManifestBreach`), a
 `SideEffectError`, a run past the per-input timeout, and a run past the memory limit are findings, and nothing in the
 targets catches them. Both targets start from `fuzz/isolation.py`. It refuses an interpreter older than 3.12. It
-registers `orchestrator.config` without running its initializer: the pinned-state owner's import runs the
+registers `orchestrator.config` without running its initializer: importing the pinned-state owners runs the
 `orchestrator.github` initializer, and its client imports that package, whose initializer asks git about every
 configured target and reads every token file, `ORCHESTRATOR_SKIP_DOTENV` notwithstanding. Every input is then parsed
 under an audit hook that refuses file opens, directory listings, processes, and connections, letting through only a
