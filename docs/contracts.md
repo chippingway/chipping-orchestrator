@@ -1219,9 +1219,9 @@ unsupported.
 
 **Limits:** Declared public exports are the supported entry points, changed only as [C-03] allows; importing workflow
 labels must still leave the workflow engine unloaded. Where an owner defines the typed request or context an entry is
-driven by -- an agent run's options, a scheduler submission, a dev resume, a base-sync route -- callers build that
-record and the entry takes it as its one signature, so a test patching the owner and a caller reaching it meet the same
-parameters.
+driven by -- an agent run's options, a scheduler submission, a dev resume, a coordinated developer run, a base-sync
+route -- callers build that record and the entry takes it as its one signature, so a test patching the owner and a
+caller reaching it meet the same parameters.
 
 **Specs:** [ownership](architecture.md#top-level-layout),
 [development conventions](../.agents/skills/develop/SKILL.md#workflow-owners-and-stage-modules).
@@ -1285,6 +1285,7 @@ back. A launch that owes nothing beside its charge is reserved, and parked, exac
 **Checks:** [charging](../tests/workflow/engine/test_run_circuit.py),
 [meter floor](../tests/workflow/engine/test_run_ledger.py),
 [handed replacement starts](../tests/workflow/stages/validating/test_review_launch_hold.py),
+[reserved developer charges](../tests/workflow/stages/implementing/test_launch_identity.py),
 [accounting once](../tests/workflow/engine/test_invocation_identity.py),
 [correction launches](../tests/workflow/stages/decomposition/test_correction_launch.py),
 [correction retries](../tests/workflow/stages/decomposition/test_correction_launch_holds.py),
