@@ -94,10 +94,20 @@ _DROPS_EXCESS_STEPS_RESULT_TEXT = 20
 _BUDGET_TOOL_PAIR_COUNT = 5
 
 
+# Both overflow fixtures are sized past the default budget: uncapped, these turns serialize to about 1.1 MB and these
+# metadata-only steps to about 1.8 MB.
 _MANY_TURNS_COUNT = 5_000
 
 
-_METADATA_ONLY_STEP_COUNT = 10_000
+_METADATA_ONLY_STEP_COUNT = 20_000
+
+
+# A run the default budget keeps whole: these metadata-only steps alone charge about 880,000 characters, well past the
+# floor below, which most review runs charge more than.
+_WHOLE_RUN_STEP_COUNT = 10_000
+
+
+_WHOLE_RUN_FLOOR = 200_000
 
 
 _STEP_TOOL_ID = "t0"
@@ -156,6 +166,21 @@ _ACCOUNTING_BUDGET_CASES = (
     ("accounting cut to a prefix", _ACCOUNTING_PREFIX_BUDGET, True),
     ("accounting cut away entirely", _ACCOUNTING_SPENT_BUDGET, True),
 )
+
+
+def _metadata_only_trajectory(step_count: int) -> _usage_records.AgentTrajectory:
+    return _usage_records.AgentTrajectory(
+        backend=_CLAUDE,
+        steps=tuple(
+            _usage_records.TrajectoryStep(
+                kind=_TOOL_CALL_KIND,
+                name="command_execution",
+                tool_id=f"id{index}",
+                content=None,
+            )
+            for index in range(step_count)
+        ),
+    )
 
 
 def _emit_stubbed_trajectory(test_case, trajectory) -> tuple[str, dict]:
@@ -218,7 +243,7 @@ class RecordAgentExitTrajectoryBudgetTest(_support.RecordAgentExitTrajectorySupp
         # under the record budget, not merely charged. A claude run with
         # thousands of turns but no steps would otherwise write the whole
         # array in full via `build_record` and overshoot the budget by its
-        # size -- the reviewer reproduced ~914 KB with zero steps kept.
+        # size, with zero steps kept.
         many = _usage_records.AgentTrajectory(
             backend=_CLAUDE,
             turns=tuple(
@@ -234,37 +259,37 @@ class RecordAgentExitTrajectoryBudgetTest(_support.RecordAgentExitTrajectorySupp
         raw, rec = _emit_stubbed_trajectory(self, many)
         self.assertTrue(rec[_TRUNCATED_KEY])
         self.assertLess(len(rec[_TURNS_KEY]), _MANY_TURNS_COUNT)
-        # The on-disk line is bounded near the budget, not the ~914 KB an
-        # uncapped turns array produced.
+        # The on-disk line is bounded near the budget, not the ~1.1 MB an
+        # uncapped turns array produces.
         self.assertLess(len(raw), getattr(trajectory_models, _RECORD_BUDGET) * 2)
 
     def test_metadata_only_steps_respect_total_budget(self) -> None:
         # Regression: the budget must count each step's serialized metadata,
-        # not just `len(content)`. A run of 10,000 empty-content steps -- each
-        # still ~80 bytes of `kind` / `name` / `tool_id` JSON -- would
-        # otherwise produce a multi-hundred-KB record with NO `truncated`
-        # flag, because the old content-length-only check never advanced.
-        many = _usage_records.AgentTrajectory(
-            backend=_CLAUDE,
-            steps=tuple(
-                _usage_records.TrajectoryStep(
-                    kind=_TOOL_CALL_KIND,
-                    name="command_execution",
-                    tool_id=f"id{index}",
-                    content=None,
-                )
-                for index in range(_METADATA_ONLY_STEP_COUNT)
-            ),
-        )
-        raw, rec = _emit_stubbed_trajectory(self, many)
+        # not just `len(content)`. A run of 20,000 empty-content steps -- each
+        # still ~90 characters of `kind` / `name` / `tool_id` JSON -- would
+        # otherwise produce a ~1.8 MB record with NO `truncated` flag, because
+        # a content-length-only check never advances.
+        raw, rec = _emit_stubbed_trajectory(self, _metadata_only_trajectory(_METADATA_ONLY_STEP_COUNT))
         self.assertTrue(rec[_TRUNCATED_KEY])
         self.assertLess(
             len(rec[_STEPS_KEY]),
             _METADATA_ONLY_STEP_COUNT,
         )
-        # The on-disk line is bounded near the budget, not the ~749 KB an
-        # uncapped run produced -- one step of overshoot plus the envelope.
+        # The on-disk line is bounded near the budget, not the ~1.8 MB an
+        # uncapped run produces -- one step of overshoot plus the envelope.
         self.assertLess(len(raw), getattr(trajectory_models, _RECORD_BUDGET) * 2)
+
+    def test_review_sized_run_is_recorded_whole(self) -> None:
+        # The default budget leaves room for a run whose steps alone charge
+        # several times the floor: every step is kept, and nothing is flagged
+        # truncated.
+        rec = _emit_stubbed_trajectory(self, _metadata_only_trajectory(_WHOLE_RUN_STEP_COUNT))[1]
+        steps = rec[_STEPS_KEY]
+        charged = sum(len(json.dumps(step)) for step in steps)
+        self.assertGreater(charged, _WHOLE_RUN_FLOOR)
+        self.assertLess(charged, getattr(trajectory_models, _RECORD_BUDGET))
+        self.assertEqual(len(steps), _WHOLE_RUN_STEP_COUNT)
+        self.assertNotIn(_TRUNCATED_KEY, rec)
 
     def test_absent_accounting_costs_no_budget(self) -> None:
         # A run that identifies no source items is charged for none: at the

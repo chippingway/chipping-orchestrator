@@ -184,8 +184,8 @@ accounting, and the request usage `markers` and `samples` are charged **and trun
 (turns first, then the accounting, then the markers, then the samples, then the steps, each kept as a prefix in its
 source order), so a pathological claude run of thousands of
 turns with no tool calls cannot write the whole array in full and blow the budget. Once the running total crosses
-`TRAJECTORY_RECORD_BUDGET` (`200_000`) bytes the remaining turns — then accounting rows, then markers and samples,
-then steps — are dropped and a
+`TRAJECTORY_RECORD_BUDGET` (`1_000_000`) characters the remaining turns — then accounting rows, then markers and
+samples, then steps — are dropped and a
 `truncated: true`
 flag is set; only the small bounded summaries are never cut (`run_usage`, `source_item_counts`, and the
 request usage `coverage` with its `checkpoints` and `context` summary), so one pathological run (thousands of turns
@@ -240,7 +240,9 @@ exists to close.
 size cap, long-lived descriptor, or compression. `prune_trajectory_records` is **not yet wired into the polling loop**,
 so beyond the by-age prune (which only an in-process caller drives today) retention and rotation are entirely
 operator-managed — pair `TRAJECTORY_LOG_PATH` with `logrotate` (or equivalent). Because every append re-resolves the
-path, create/rename or `copytruncate` rotation is safe between writes.
+path, create/rename or `copytruncate` rotation is safe between writes. Size that rotation for the record budget: one
+record may reach about 1 MB, and at the same workload the file grows about 60% larger than under the 200,000-character
+budget [v0.16.0](../release-timeline.md#v0160) and earlier releases capped a record at.
 
 **Local filesystem only.** A trajectory record is never written to `ANALYTICS_LOG_PATH`, never replayed into Postgres by
 the sync (which only reads `ANALYTICS_LOG_PATH`), and never surfaced in the **analytics** dashboard
