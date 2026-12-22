@@ -74,7 +74,7 @@ def read(state: PinnedState) -> _records.CompletionCapture | _records.ResolvedCa
 def unresolved(state: PinnedState) -> bool:
     """Whether the issue claims a capture still owed a decision: a pending one, or one nobody can read.
 
-    Every developer launch is held on one (`implementing.execution`): its
+    Every developer launch is held on one (`implementing.developer_run`): its
     return could not be captured beside it, and it would run again over work
     the capture already holds, or over whatever the damaged one was.
     """

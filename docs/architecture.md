@@ -825,7 +825,7 @@ lock, and the resume mechanic are documented in
   (`workflow/stages/implementing/parks.py`) takes the session-limit park on the quota verdict, asked through
   `session_read.py`'s quota classifier, and `workflow/engine/agent_diagnostics.py` reads `quota_reset` and
   `process_exit_code` for the notices it renders. The developer run coordinator
-  (`workflow/stages/implementing/execution.py`) asks the same verdict of every attempt as it returns, through
+  (`workflow/stages/implementing/developer_run.py`) asks the same verdict of every attempt as it returns, through
   `quota_retirement.py`: the conversation the quota stopped is retired for good (`dev_session_retirement`) before the
   result is handed back, and earns no AGY command continuation.
 - **Input**: prompt string; optional resume session id; timeout (`AGENT_TIMEOUT` / `REVIEW_TIMEOUT`).

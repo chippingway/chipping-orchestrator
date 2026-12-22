@@ -1301,7 +1301,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             which `report_binding.py` asks); which reports are bound and settled escaped in full
                             (`escapes_in_full`, which `report_binding.py` and `report_settling.py` ask); and whether
                             a capture nothing has decided stands, which holds every developer launch
-                            (`unresolved`, which `stages/implementing/execution.py` asks)
+                            (`unresolved`, which `stages/implementing/developer_run.py` asks)
     completion_commits.py   what every write over a capture is bound to -- the caller's comment read afresh and
                             admitted, the invocation's repository, issue, comment and cycle, and a capture or cycle
                             identity that reads -- and the four answers it comes to, what landed or was read back laid
@@ -4498,7 +4498,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             settlement can place
       requirements.py       the frozen issue title, body, and earlier human guidance accompanying PR feedback
                             on an existing developer session
-      resume.py             the dev run — routing through `implementing/execution.py`'s bounded coordinator to
+      resume.py             the dev run — routing through `implementing/developer_run.py`'s bounded coordinator to
                             recover premature AGY command exits before disposition — whose head is read on BOTH sides
                             of it however the run ended -- a timeout is a way to commit like any other, and the road
                             that holds a commit made over a standing report record has to see it -- the three refusals
@@ -4735,7 +4735,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and the retry-gated fresh spawn, which retires the pinned session wherever a
                             continuation is what paid for it: the grant is durable and the budget is shared, so the
                             tick that spends one is not always the tick -- or even the stage -- that granted it.
-                            The spawn routes through `execution.py`'s bounded developer run coordinator to resume
+                            The spawn routes through `developer_run.py`'s bounded developer run coordinator to resume
                             premature AGY command exits before disposition, the first implementation's road frozen
                             beside it (`completion_roads.py`). The spawn's prompt and the record of the
                             thread it quoted come off one read; an invoked run records the stretch it quoted, above
@@ -4773,7 +4773,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             back on that tick's state
       quota_retirement.py   the trigger that record is retired by live: an exhausted account quota on a developer
                             attempt's normalized failure record (Antigravity's, the only backend that keeps one),
-                            asked by the coordinator on `execution.py` as every attempt returns. It retires the
+                            asked by the coordinator on `developer_run.py` as every attempt returns. It retires the
                             conversation the failure names -- or the one the attempt was launched to resume, where
                             it names none -- through the guarded commit above before the result is handed back, so
                             neither a discarded tick write nor a publication can leave it pinned; a shutdown-sweep
@@ -4839,10 +4839,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             fetching the issue itself when the guard was disabled
       execution.py          one resume, the command its plan locked pinned to `dev_agent` before its first attempt,
                             its poisoned-session retry -- withheld on an issue a poll observed closed,
-                            since that retry is a SECOND agent -- and what each attempt is allowed to persist; the
-                            bounded AGY command-recovery coordinator (`_coordinate_developer_run`) that recognizes
-                            incomplete command outcomes and permits at most one immediate tracked continuation for
-                            both fresh spawns and resumes, never of a conversation `session_retirement` retired nor
+                            since that retry is a SECOND agent -- and what each attempt is allowed to persist; each
+                            attempt is one coordinated developer run (`developer_run.py`) launched as the
+                            conversation the plan names, or none for the fresh retry
+      developer_run.py      the coordinated developer run every attempt goes through -- the first spawn's and each
+                            of a resume's -- driven by one frozen request (`_DevRunRequest`: the budget, checkout,
+                            prompt, launch, extra arguments, live-pause guard, and completion road), and the bounded
+                            AGY command-recovery coordinator (`_coordinate_developer_run`) that recognizes
+                            incomplete command outcomes and permits at most one immediate tracked continuation,
+                            never of a conversation `session_retirement` retired nor
                             of one an account quota stopped, whose retirement every attempt -- the continuation
                             included -- lands as it returns (`quota_retirement.py`), ahead of its pause check, a
                             retirement that will not land holding the tick and refusing each launch until it does,
@@ -4854,10 +4859,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             attempt's prompt delivered, before quota retirement and the live pause check. The road
                             its caller froze then captures a return that finished on its report
                             and holds the tick where that capture did not settle;
-                            and the identity an attempt is charged under, spelled once
-                            (`_launch_identity`), so the fingerprint a resume's first attempt would be charged under is
-                            read without resuming (`_first_launch_fingerprint`) -- how a handed change request's
-                            recovery tells that developer's charge from another road's
+                            and the identity an attempt is charged under, one typed value (`_DevLaunch`) the
+                            tracked request is built from, so the fingerprint a resume's first attempt would be
+                            charged under is read without resuming (`_first_launch_fingerprint`) -- how a handed
+                            change request's recovery tells that developer's charge from another road's
       worktree.py           the checkout a resume runs in, its branch resolved first so a record naming none live
                             work may use is refused before any agent runs, a standing checkout used only once proven
                             the issue's own (mid-rebase of its branch included), and restored when reaped; the
@@ -4893,7 +4898,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             it launches from -- the prompt it hands each attempt (`asked`), ending on the task
                             snapshot request on an implementing road and, on any road, on the score request where it
                             delivers a change request, and
-                            the capture an attempt on it earns: asked by `execution.py` of every attempt, it captures
+                            the capture an attempt on it earns: asked by `developer_run.py` of each attempt, it captures
                             only a return the road's contract takes, at the head it left (`source`, which a road
                             asking more of the checkout a run returns over answers None for where that was not met
                             -- `stages/validating/refresh_road.py`) -- and the road the late developer revision
@@ -6842,7 +6847,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `agent_run_owed_replacement` at that count marks as a lost session's, or is spelled as
                             no count, `null` included, nor where the latest charge at or past that count -- one reserved
                             before the handoff is counted in it -- is STARTED under the fingerprint the developer's own
-                            launch is charged under (`implementing/execution.py`), nor where it stands with a record no
+                            launch is charged under (`implementing/developer_run`), nor where it stands with a record no
                             reader takes, which may be that very launch -- STARTED, or in a phase no reader takes, under
                             that fingerprint, any charge under a fingerprint gone or spelled as none, RESERVED included,
                             or a run count below the handed count, which only ever rises: none standing, an unstarted

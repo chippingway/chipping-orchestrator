@@ -29,7 +29,7 @@ from orchestrator.workflow.engine import (
     run_ledger as _run_ledger,
     run_ledger_values as _run_ledger_values,
 )
-from orchestrator.workflow.stages.implementing import execution as _execution
+from orchestrator.workflow.stages.implementing import developer_run as _developer_run
 from orchestrator.workflow.stages.validating import handler as _validating
 from orchestrator.workflow.state import stage_name
 from tests.support.fakes import FakeComment, FakeUser
@@ -155,7 +155,7 @@ class ChargesFirst:
     def _charges(self) -> None:
         github, issue = self._case.github, self._case.issue
         state = github.read_pinned_state(issue)
-        _run_ledger._reserve_run(state, _execution._first_launch_fingerprint(state, stage_name(LABEL_FIXING)))
+        _run_ledger._reserve_run(state, _developer_run._first_launch_fingerprint(state, stage_name(LABEL_FIXING)))
         _run_ledger._start_reserved_run(state)
         github.write_pinned_state(issue, state)
 

@@ -5983,7 +5983,7 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        declaration set aside once that is read, each check not shown passing kept as its diagnostic, and the very words
        the fix prompt quotes (`engine/review_findings.py`) -- then flips the label to `workflow:fixing` BEFORE spawning
        the dev so the active job is observably "fixing reviewer-requested changes". Resume the dev with the fix
-       prompt (routed through `implementing/execution.py`'s bounded coordinator to recover premature AGY command exits
+       prompt (routed via `implementing/developer_run.py`'s bounded coordinator to recover premature AGY command exits
        before disposition), and read what it hands back through `validating/fix_reports.py`, which holds the round to
        the developer report contract as the requirements-drift disposition holds a body-edit resume to it: on a new
        commit + clean tree the report is recorded as `developer_report_delivery` BEFORE the
@@ -6988,8 +6988,8 @@ of those recoverable without telling a human twice
      on either route, is decided on the park the resume answers as the tick read it
      (`stages/fixing/reporting._PARK_FLAGS`), since the write that hands the report on takes that park down: a park
      recorded meanwhile -- a spent run ledger's among them -- refuses the record and stands, rather than coming down
-     behind it. Resumed developer runs execute
-     through `implementing/execution.py`'s bounded coordinator, recovering premature AGY command exits with unfinished
+     behind it. Resumed developer runs execute through
+     `implementing/developer_run.py`'s bounded coordinator, recovering premature AGY command exits with unfinished
      steps in the existing worktree before inspecting commits or reports; runs that exit with unfinished steps across
      the continuation do not count as valid reports and park under retryable `agent_execution_failed` while
      preserving reviewer context, feedback watermarks, and uncommitted edits until a completed fix is published.

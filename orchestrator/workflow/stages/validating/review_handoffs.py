@@ -165,7 +165,7 @@ of the launch owed at the count the request was handed at, or at a later one
 (`run_ledger_values.AGENT_RUN_OWED_STARTED`), and where the ledger cannot say:
 that record spelled as no count, or the latest charge at or past the handed
 count STARTED under the very fingerprint the developer's own launch is charged
-under (`implementing/execution._first_launch_fingerprint`) with no start of
+under (`implementing/developer_run._first_launch_fingerprint`) with no start of
 the owed launch recorded -- at that count too, since a charge reserved before
 the handoff is counted in it, and starting that charge later moves the count
 no further -- or standing with a record no reader takes, which may be that
@@ -210,7 +210,7 @@ from orchestrator.workflow.engine import (
     run_ledger_models as _run_ledger_models,
     run_ledger_values as _run_ledger_values,
 )
-from orchestrator.workflow.stages.implementing import execution as _execution, worktree as _dev_worktree
+from orchestrator.workflow.stages.implementing import developer_run as _developer_run, worktree as _dev_worktree
 from orchestrator.workflow.stages.validating import (
     feedback_posts as _feedback_posts,
     models as _models,
@@ -711,7 +711,7 @@ class HandedLaunch:
         if not state.carries(_run_ledger_values.AGENT_RUN_RESERVATION):
             return True
         named = _run_ledger_values._fingerprint(state)
-        this_launch = _execution._first_launch_fingerprint(state, stage_name(WorkflowLabel.FIXING))
+        this_launch = _developer_run._first_launch_fingerprint(state, stage_name(WorkflowLabel.FIXING))
         return named is not None and (
             named != this_launch
             or _run_ledger_values._reservation(state) is _run_ledger_models.RunPhase.RESERVED

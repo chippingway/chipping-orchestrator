@@ -80,8 +80,8 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
+    developer_run as _developer_run,
     drift_preflight as _drift_preflight,
-    execution as _execution,
     models as _models,
     resume_batch as _resume_batch,
     session as _session,
@@ -118,14 +118,9 @@ def _spawn_implementer(
     session = _models._DevSession(*_session_read._read_dev_session(state))
     _session._pin_dev_command(state, session.spec)
     delivered = _prompt_context._delivered_thread(gh, issue, state)
-    agent_result, paused = _execution._coordinate_developer_run(
-        gh,
-        _run_charge_state.AgentRunBudget(issue=issue, state=state),
-        issue=issue,
-        state=state,
+    agent_result, paused = _developer_run._coordinate_developer_run(gh, _developer_run._DevRunRequest(
+        budget=_run_charge_state.AgentRunBudget(issue=issue, state=state),
         worktree=checkout.worktree,
-        backend=session.backend,
-        stage=_state._IMPLEMENTING_STAGE,
         prompt=_prompt_inputs.DeveloperPrompt(_prompts._build_implement_prompt(
             spec,
             delivered.issue_text,
@@ -133,13 +128,11 @@ def _spawn_implementer(
             config.default_repo_specs(),
             split_rationale=_decomposition_prompts._handed_split_rationale(state),
         ), delivered.requirements_revision),
-        agent_spec=session.spec,
+        launch=_developer_run._DevLaunch.for_session(state, _state._IMPLEMENTING_STAGE, session, None),
         extra_args=session.extra_args,
-        review_round=state.get("review_round", 0),
-        retry_count=state.get(_state._RETRY_COUNT),
         pause_guard=True,
         completion=implementation_road(state, delivered, checkout),
-    )
+    ))
     # The persistence every developer run's id goes through, so a spawn that
     # hands a retired conversation's id back -- the one its own quota stop just
     # retired included -- or none pins nothing and a recovery owed stays owed.

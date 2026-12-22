@@ -382,7 +382,7 @@ Where the contract is carried:
   candidate, `_DEVELOPER_CONTINUE_RETRY_PROMPT`, the retry a bare `/orchestrator continue` on a session-failure
   park resumes the developer on (`implementing/continue_command.py`, `validating/awaiting.py`), and
   `_DEVELOPER_AGY_RECOVERY_PROMPT`, the command recovery an initial AGY run that ended on an active command is resumed
-  on (`implementing/execution.py`). The resumes carry it whole because the transcript they continue may predate the
+  on (`implementing/developer_run.py`). The resumes carry it whole because the transcript they continue may predate the
   contract or hold another stage's prompt. The fix and PR-feedback prompts have an item that asks only for report
   content answered in the report, with no commit for it — in the fix prompt, a missing explanation, rationale, or risk;
   the PR-feedback prompt sends a developer whose comments say a human published or updated the report to read it

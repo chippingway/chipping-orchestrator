@@ -56,6 +56,7 @@ _OWNERS = (
     "checkout_recovery",
     "continue_command",
     "dev_pr",
+    "developer_run",
     "disposition",
     "drift",
     "drift_models",
