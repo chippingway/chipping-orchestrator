@@ -74,7 +74,11 @@ from dataclasses import dataclass, replace
 from github.Issue import Issue
 
 from orchestrator.agents.models import AgentInvocation
-from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.github import (
+    client as _client,
+    pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
+)
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_records as _records,
@@ -196,10 +200,10 @@ def admits_the_capture(
     too, with the publication receipt, the binding, and the settlement each
     reserves.
     """
-    rendered = len(_pinned_state.pinned_state_body(candidate.state_data, escaped_in_full=True))
-    if rendered > _pinned_state.MAX_PINNED_BODY:
+    rendered = len(_pinned_wire_format.pinned_state_body(candidate.state_data, escaped_in_full=True))
+    if rendered > _pinned_wire_format.MAX_PINNED_BODY:
         return CommentOverflow(
-            write=MeasuredWrite.RECORD, later=LaterWrites(), size=rendered, limit=_pinned_state.MAX_PINNED_BODY,
+            write=MeasuredWrite.RECORD, later=LaterWrites(), size=rendered, limit=_pinned_wire_format.MAX_PINNED_BODY,
         )
     delivered = _minting.minted_report(
         issue_number, candidate, _minting.outcome_fields(captured.outcome), _handed_run(captured),

@@ -24,7 +24,7 @@ from functools import partial
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.stages.validating import (
     review_parks as _parks,
     review_records as _review_records,

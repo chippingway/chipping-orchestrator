@@ -8,16 +8,14 @@ from collections.abc import Iterable
 from typing import Any
 
 from orchestrator import config
-from orchestrator.github import comments as _github_comments, events as _events, pinned_refusal as _pinned_refusal
-from orchestrator.github.pinned_state import (
-    PINNED_STATE_MARKER,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    AdmissionStatus,
-    PinnedAdmission,
-    PinnedState,
-    pinned_state_body,
+from orchestrator.github import (
+    comments as _github_comments,
+    events as _events,
+    pinned_admission as _pinned_admission,
+    pinned_refusal as _pinned_refusal,
+    pinned_wire_format as _pinned_wire_format,
 )
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, AdmissionStatus, PinnedState
 from orchestrator.observability.analytics.recording import events as _recording_events
 from orchestrator.workflow import (
     label_reading as _label_reading,
@@ -255,7 +253,7 @@ class _WorkflowStateService:
         if not raw and SCHEMA_VERSION_KEY not in payload:
             payload[SCHEMA_VERSION_KEY] = SUPPORTED_SCHEMA_VERSION
         version = payload.get(SCHEMA_VERSION_KEY)
-        refusal = PinnedAdmission.payload_refusal(payload)
+        refusal = _pinned_admission.PinnedAdmission.payload_refusal(payload)
         number = issue.number if isinstance(issue, FakeIssue) else issue
         self._pinned[number] = PinnedState(
             comment_id=self._next_comment_id(thread),
@@ -360,14 +358,14 @@ class _WorkflowStateService:
         if existing is not None and not existing.supported:
             raise _pinned_refusal.RecordRefused(f"issue #{issue.number} holds a pinned record admission refuses")
         state.state_data.setdefault(SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION)
-        if PinnedAdmission.payload_refusal(state.state_data) is not None:
+        if _pinned_admission.PinnedAdmission.payload_refusal(state.state_data) is not None:
             return state
         self._issue_history._write_state_calls += 1
         if state.comment_id is None:
             state.comment_id = self._next_comment_id(issue)
             issue.comments.append(FakeComment(
                 id=state.comment_id,
-                body=pinned_state_body(state.state_data),
+                body=_pinned_wire_format.pinned_state_body(state.state_data),
                 user=FakeUser(self._bot_login),
             ))
         self._pinned[issue.number] = PinnedState(
@@ -464,5 +462,5 @@ class _IssueCommentService:
     ) -> bool:
         """Whether this is the pinned comment, by identity or by marker."""
         if state_comment_id is None:
-            return PINNED_STATE_MARKER in (comment.body or "")
+            return _pinned_wire_format.PINNED_STATE_MARKER in (comment.body or "")
         return comment.id == state_comment_id

@@ -904,7 +904,7 @@ worker-thread clients), **and** its entire body is the state marker — exactly 
   built as JSON quoting the marker inside a string, which nothing in a comment's content can tell from a record that
   quotes it.
 - **Version-1 admission and refusal.** Authenticated comments undergo schema-version admission
-  (`github.pinned_state.admit_pinned_comment`): only an object carrying an actual integer `schema_version` equal to
+  (`github.pinned_admission.admit_pinned_comment`): only an object carrying an actual integer `schema_version` equal to
   `1` is admitted as current state. Missing versions, booleans, strings, floating-point numbers including `1.0`,
   unsupported integers, malformed JSON, and non-object payloads are refused, JSON the reader will not decode (an
   integer past the digit limit, a number that is not finite such as `NaN` or `1e309`, nesting past the recursion

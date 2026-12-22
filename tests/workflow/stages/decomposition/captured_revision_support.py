@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orchestrator.agents.models import AgentInvocation
-from orchestrator.github import labels as _labels, pinned_state as _pinned_state
+from orchestrator.github import labels as _labels, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.engine import (
     completion_records as _completion_records,
     completion_routes as _completion_routes,
@@ -128,8 +128,8 @@ class CapturedRevisionCase(_revision_support.RevisionCase):
         """Somebody fills the pinned comment until only `spare` characters are left; `spare` 0 empties the note."""
         self._hand_edit(**{_NOTE: ""})
         if spare:
-            size = len(_pinned_state.pinned_state_body(self._pinned(), escaped_in_full=True))
-            room = _pinned_state.MAX_PINNED_BODY - size - spare
+            size = len(_pinned_wire_format.pinned_state_body(self._pinned(), escaped_in_full=True))
+            room = _pinned_wire_format.MAX_PINNED_BODY - size - spare
             self._hand_edit(**{_NOTE: "x" * room})
 
     def _lost_at_the_handoff(self, lost: str, stage=HANDED_OFF) -> contextlib.AbstractContextManager:

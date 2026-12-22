@@ -14,7 +14,9 @@ from __future__ import annotations
 from orchestrator.git.verification import models as _verify_models
 from orchestrator.github import (
     developer_reports as _reports,
+    pinned_admission as _pinned_admission,
     pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
     verification_evidence as _evidence,
 )
 from orchestrator.github.pull_request_reports import ReportLocation
@@ -167,9 +169,9 @@ def reread(state: _pinned_state.PinnedState) -> _pinned_state.PinnedState:
         state_payload[_pinned_state.SCHEMA_VERSION_KEY] = _pinned_state.SUPPORTED_SCHEMA_VERSION
     comment = FakeComment(
         id=state.comment_id or 1,
-        body=_pinned_state.pinned_state_body(state_payload),
+        body=_pinned_wire_format.pinned_state_body(state_payload),
         user=FakeUser(DEFAULT_BOT_LOGIN),
     )
-    return _pinned_state.pinned_state_from_comment(
+    return _pinned_admission.pinned_state_from_comment(
         comment, trusted_login=DEFAULT_BOT_LOGIN, issue_number=ISSUE_NUMBER,
     )

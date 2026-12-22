@@ -25,7 +25,8 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
     report_records as _records,

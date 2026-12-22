@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.decomposition import correction_notices as _notices
 from tests.workflow.stages.decomposition import correction_test_support as support

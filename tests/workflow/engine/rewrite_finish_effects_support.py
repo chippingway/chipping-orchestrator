@@ -11,7 +11,7 @@ human's reply on the thread.
 from __future__ import annotations
 
 from orchestrator.github import comments as _trust
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.engine.rewrite_finish_test_support import (
     ISSUE,

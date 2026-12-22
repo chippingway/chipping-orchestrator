@@ -18,7 +18,7 @@ import json
 import unittest
 from types import MappingProxyType
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, SCHEMA_VERSION_KEY, pinned_state_body
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.observability.usage import cost_evidence as _usage_cost
 from orchestrator.observability.usage.metrics import UsageMetrics, parse_agent_usage
 from orchestrator.workflow.engine import (
@@ -193,8 +193,8 @@ _CHARGED_BEFORE_REPLACEMENT = (_FIRST, _SECOND)
 # room for the record as it reads, and none for a run and its receipt.
 _PADDING = "padding"
 _HEADROOM = 64
-_UNPADDED = len(pinned_state_body({SCHEMA_VERSION_KEY: 1, _PADDING: ""}))
-_FILLED = MAX_PINNED_BODY - _HEADROOM - _UNPADDED
+_UNPADDED = len(_pinned_wire_format.pinned_state_body({_pinned_state.SCHEMA_VERSION_KEY: 1, _PADDING: ""}))
+_FILLED = _pinned_wire_format.MAX_PINNED_BODY - _HEADROOM - _UNPADDED
 _FILLER = "x" * _FILLED
 
 # A record other roads own beside the meter -- a park, a watermark, and the
@@ -514,7 +514,9 @@ class RefusedRecordTest(unittest.TestCase):
         # before anything goes out; a comment it would overflow keeps its record.
         world = support.seeded(**{_PADDING: _FILLER})
 
-        self.assertLessEqual(len(pinned_state_body(world.record())), MAX_PINNED_BODY)
+        self.assertLessEqual(
+            len(_pinned_wire_format.pinned_state_body(world.record())), _pinned_wire_format.MAX_PINNED_BODY,
+        )
         self.assertEqual(world.refused_quietly(), (_REFUSED, _COMMIT_REFUSAL.OVERFLOW, (), True))
 
 

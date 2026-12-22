@@ -526,8 +526,8 @@ or delete it held stays uncompleted, a delete keeping the ref on the remote.
 
 Per-issue durable state lives in a single **pinned comment** on the issue (`<!--orchestrator-state {...json...}-->`).
 It is state only where the orchestrator's own account wrote it and its whole body is the marker, and a record only where
-its JSON object carries an integer `schema_version` of `1` (`github/pinned_state.py`): a comment refused admission is
-kept as it stands, never written over or replaced beside, and licenses nothing, ordinary dispatch of its issue and
+its JSON object carries an integer `schema_version` of `1` (`github/pinned_admission.py`): a comment refused admission
+is kept as it stands, never written over or replaced beside, and licenses nothing, ordinary dispatch of its issue and
 the base refresh of its worktree included; a whole-state write over one raises, so its caller stops
 ([pinned state][pinned-state]).
 Verification evidence is not in that record: each artifact is a comment of its own on the pull request, and the record

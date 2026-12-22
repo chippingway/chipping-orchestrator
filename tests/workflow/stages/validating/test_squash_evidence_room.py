@@ -16,7 +16,8 @@ from __future__ import annotations
 import unittest
 import uuid
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.verification_evidence import EvidenceSource
 from orchestrator.workflow.engine import (
     report_record_state as _report_record_state,

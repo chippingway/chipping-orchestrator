@@ -20,7 +20,7 @@ from __future__ import annotations
 import contextlib
 from unittest.mock import patch
 
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.stages.implementing import late_push as _late_push
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.stages.conflicts.report_debt_support import DEBT
@@ -41,8 +41,8 @@ def leaving_room(github, issue_number: int, staged: dict, *, room: int) -> None:
     the boundary is the one GitHub would hold the write to.
     """
     pinned = github.pinned_data(issue_number)
-    taken = len(_pinned_state.pinned_state_body({**pinned, _FILLER: "", **staged}))
-    pinned[_FILLER] = "x" * (_pinned_state.MAX_PINNED_BODY - taken - room)
+    taken = len(_pinned_wire_format.pinned_state_body({**pinned, _FILLER: "", **staged}))
+    pinned[_FILLER] = "x" * (_pinned_wire_format.MAX_PINNED_BODY - taken - room)
     github.seed_state(issue_number, **pinned)
 
 

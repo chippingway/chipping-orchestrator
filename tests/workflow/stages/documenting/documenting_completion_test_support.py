@@ -11,7 +11,7 @@ in place, as a maintainer's hand would.
 """
 from __future__ import annotations
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.workflow.stages.documenting import (
     documenting_gate_test_support as gate,
 )

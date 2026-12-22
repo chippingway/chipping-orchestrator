@@ -142,7 +142,7 @@ def authored_by_us(comment: Any, *, bot_login: str | None) -> bool:
     A client with no authenticated login of its own answers True. There is
     nothing to compare against there, so the content is the whole of what can
     be checked. The pinned-state read refuses that fallback and authenticates
-    no comment without a login (`github.pinned_state`): its answer is the
+    no comment without a login (`github.pinned_admission`): its answer is the
     durable state itself rather than a receipt for one effect.
     """
     if bot_login is None:

@@ -3,10 +3,7 @@
 """Interrupted notice delivery and oversized serialized records for unsplit cases."""
 from __future__ import annotations
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.stages.decomposition import (
     late_notice as _late_notice,
 )

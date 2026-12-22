@@ -3,13 +3,8 @@
 """Recorded and rendered unsplit explanations at quoting and pinned-state limits."""
 from __future__ import annotations
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PINNED_STATE_MARKER,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, PINNED_STATE_MARKER, pinned_state_body
 from orchestrator.workflow.stages.decomposition import (
     late_notice as _late_notice,
     late_session as _late_session,

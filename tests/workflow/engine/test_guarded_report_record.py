@@ -16,13 +16,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedState,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,

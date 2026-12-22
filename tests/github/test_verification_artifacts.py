@@ -20,7 +20,7 @@ from orchestrator.github import (
     verification_evidence as _evidence,
     verification_payloads as _payloads,
 )
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from tests.support.fakes import FakeComment, FakeUser, make_verification_artifact
 from tests.support.github import visible_evidence as _visible
 

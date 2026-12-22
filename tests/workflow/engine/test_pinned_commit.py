@@ -22,7 +22,7 @@ from itertools import product
 from types import MappingProxyType
 from typing import Any
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.engine import pinned_commit as _commit, pinned_commit_models as _models
 from tests.workflow.engine import pinned_commit_test_support as support
 
@@ -118,7 +118,7 @@ _UNDER_THE_EDIT = MappingProxyType({
 # settled record the comment is left carrying.
 _MEASURED = MappingProxyType({
     "at the limit": (("", 0), (_STATUS.COMMITTED, None, dict(support.SETTLED_ANEW))),
-    "one past the limit": (("", 1), (_STATUS.REFUSED, MAX_PINNED_BODY + 1, _SETTLED_READ)),
+    "one past the limit": (("", 1), (_STATUS.REFUSED, _pinned_wire_format.MAX_PINNED_BODY + 1, _SETTLED_READ)),
     "terminators, written unescaped": (("-->", 0), (_STATUS.COMMITTED, None, dict(support.SETTLED_ANEW))),
 })
 
@@ -146,8 +146,9 @@ _UNSPELLABLE = MappingProxyType({
 
 def _filler(unit: str, excess: int) -> str:
     """A value bringing the settled candidate's rendered body to `MAX_PINNED_BODY + excess`, of `unit` where it fits."""
-    unfilled = pinned_state_body(support.recorded(settled=True, **{support.UNKNOWN: ""}))
-    room = MAX_PINNED_BODY + excess - len(unfilled)
+    unfilled_record = support.recorded(settled=True, **{support.UNKNOWN: ""})
+    unfilled = _pinned_wire_format.pinned_state_body(unfilled_record)
+    room = _pinned_wire_format.MAX_PINNED_BODY + excess - len(unfilled)
     units = room // len(unit) if unit else 0
     return unit * units + "x" * (room - len(unit) * units)
 
@@ -374,7 +375,9 @@ class CommitBoundaryTest(unittest.TestCase):
                     (outcome.status, outcome.length, world.record()[support.SETTLED]),
                     measured,
                 )
-                self.assertLessEqual(len(pinned_state_body(world.record())), MAX_PINNED_BODY)
+                self.assertLessEqual(
+                    len(_pinned_wire_format.pinned_state_body(world.record())), _pinned_wire_format.MAX_PINNED_BODY,
+                )
 
     def test_the_check_judges_the_candidate_sent(self) -> None:
         # The guard's own domain check is asked of the very candidate a commit
@@ -457,7 +460,7 @@ class CommitBoundaryTest(unittest.TestCase):
                 self.assertEqual(world.record(), support.recorded())
                 self.assertEqual(world.github.write_state_calls, 0)
 
-    def _caps_the_total(self, candidate: PinnedState) -> str | None:
+    def _caps_the_total(self, candidate: _pinned_state.PinnedState) -> str | None:
         """A domain check refusing a candidate whose total is past the cap."""
         return _OVER_THE_CAP if candidate.get(support.TOTAL) > _CAP else None
 
@@ -468,7 +471,8 @@ class CommitCaptureTest(unittest.TestCase):
     def test_a_capture_is_not_moved_by_its_caller(self) -> None:
         # The caller's state is mutable and mutated in place; what the
         # commit was captured over is not.
-        state = PinnedState(comment_id=1, state_data={support.PR: {_IDS: [1]}})
+        captured = {support.PR: {_IDS: [1]}}
+        state = _pinned_state.PinnedState(comment_id=1, state_data=captured)
         guard = _models.PinnedCommit.capture(state, prerequisites=(support.PR,))
 
         state.get(support.PR)[_IDS].append(2)
@@ -489,7 +493,7 @@ class CommitCaptureTest(unittest.TestCase):
         _commit.takes_in(world.state, fresh, (support.TOTAL,))
         partly = json.loads(world.state.synced)
         _commit.takes_in(world.state, fresh)
-        unread = PinnedState(state_data=dict(fresh))
+        unread = _pinned_state.PinnedState(state_data=dict(fresh))
         _commit.takes_in(unread, fresh, (support.TOTAL,))
 
         self.assertEqual(

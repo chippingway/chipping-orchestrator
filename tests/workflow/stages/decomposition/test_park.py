@@ -7,7 +7,7 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from tests.support.fakes import (
     FakeComment,
     FakeGitHubClient,

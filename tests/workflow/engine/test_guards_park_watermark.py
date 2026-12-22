@@ -21,7 +21,7 @@ import contextlib
 import unittest
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from orchestrator.workflow.engine import comments as _comments, guards as _guards, park_watermarks as _park_watermarks
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
 from tests.workflow.fixtures import LABEL_IMPLEMENTING

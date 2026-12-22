@@ -8,7 +8,7 @@ size check uses the actual pinned-state serialization.
 """
 from __future__ import annotations
 
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.stages.decomposition import (
     late_budget as _budget,
     late_run_reading as _late_run_reading,
@@ -31,7 +31,7 @@ def _fits_the_comment(state_data: dict, ceiling: int) -> bool:
     completed outcome owes it only what other stages add later.
     """
     return len(
-        _pinned_state.pinned_state_body(state_data),
+        _pinned_wire_format.pinned_state_body(state_data),
     ) <= ceiling
 
 

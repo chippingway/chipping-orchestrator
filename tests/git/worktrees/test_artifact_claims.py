@@ -22,15 +22,9 @@ from unittest.mock import patch
 
 from orchestrator.git.worktrees import claims
 from orchestrator.git.worktrees.models import Retention, RetentionReason
-from orchestrator.github.pinned_comments import GitHubStateMixin
-from orchestrator.github.pinned_state import (
-    PINNED_STATE_TEMPLATE,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedState,
-    pinned_state_body,
-    pinned_state_from_comment,
-)
+from orchestrator.github import pinned_admission as _pinned_admission, pinned_comments as _pinned_comments
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_TEMPLATE, pinned_state_body
 from tests.git.worktrees import eligibility_test_support as _support
 from tests.git.worktrees.artifact_test_support import WIDGET_SLUG, _spec
 from tests.support.fakes import FakeComment, FakeUser
@@ -199,7 +193,7 @@ class PinnedStateTest(unittest.TestCase):
         # there are none -- and the claims living there would go unasked.
         for payload in _CORRUPT_PAYLOADS:
             with self.subTest(payload=payload):
-                corrupted = pinned_state_from_comment(
+                corrupted = _pinned_admission.pinned_state_from_comment(
                     FakeComment(
                         id=CORRUPT_COMMENT_ID,
                         body=PINNED_STATE_TEMPLATE.format(payload=payload),
@@ -237,7 +231,7 @@ class RecordAdmissionTest(unittest.TestCase):
         # would go unasked over an issue whose ending has already cleared.
         for version in _REFUSED_VERSIONS:
             with self.subTest(version=version):
-                refused = pinned_state_from_comment(
+                refused = _pinned_admission.pinned_state_from_comment(
                     FakeComment(
                         id=CORRUPT_COMMENT_ID,
                         body=pinned_state_body(_record_under(version)),
@@ -268,7 +262,7 @@ class RecordAdmissionTest(unittest.TestCase):
         # a deployed poller takes: a thread nobody pinned anything on is fresh
         # and classified as ever, and the same thread once an unsupported record
         # is pinned on it is kept.
-        with patch.object(type(self.gh), _READ_STATE, GitHubStateMixin.read_pinned_state):
+        with patch.object(type(self.gh), _READ_STATE, _pinned_comments.GitHubStateMixin.read_pinned_state):
             unpinned = claims._read_state(self.gh, self.issue, _support.ISSUE_NUMBER)
             self.issue.create_comment(pinned_state_body({PINNED_BRANCH_KEY: BRANCH}))
             with self.assertLogs(claims.log.name, level="WARNING"):

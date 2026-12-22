@@ -38,7 +38,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_record_state as _report_record_state,

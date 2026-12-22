@@ -21,7 +21,8 @@ import dataclasses
 import unittest
 from types import MappingProxyType
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_frozen as _frozen,

@@ -15,7 +15,8 @@ import sys
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
-from orchestrator.github.pinned_state import PINNED_STATE_TEMPLATE, SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_wire_format import PINNED_STATE_TEMPLATE
 from tests.support.fakes import FakeComment, FakeUser
 
 BOT = "orchestrator-bot"

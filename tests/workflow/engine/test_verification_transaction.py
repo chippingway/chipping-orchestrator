@@ -20,7 +20,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from orchestrator.github import verification_artifacts as _artifacts
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.github.verification_evidence import ArtifactRefusedError, EvidenceSource, VerifiedCommand
 from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,

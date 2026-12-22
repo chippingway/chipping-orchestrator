@@ -27,11 +27,8 @@ from unittest.mock import patch
 
 from orchestrator.git.worktrees import paths as _paths
 from orchestrator.github.pinned_comments import GitHubStateMixin
-from orchestrator.github.pinned_state import (
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_wire_format import pinned_state_body
 from tests.git.worktrees import maintenance_host as _maintenance_host
 from tests.git.worktrees.artifact_test_support import WIDGET_SLUG, _namespaced_branch
 from tests.git.worktrees.candidate_refs import _branch_at

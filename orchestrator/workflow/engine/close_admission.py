@@ -6,7 +6,7 @@ The close owners outside the ordinary stage guard -- the receipt a poll, a
 refused submit, or a pass's exit posts, the probe deciding whether a reading
 is still owed, a contender's tie to a cycle, the closed-owner sweep, and the
 check that an ending is over -- each decide on a record read under the
-issue's writer claim. One admission refuses (`github.pinned_state`) reads
+issue's writer claim. One admission refuses (`github.pinned_admission`) reads
 back empty, which is what an owner no cycle ever touched reads as, so each of
 them asks this before deciding anything off it.
 

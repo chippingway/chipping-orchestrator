@@ -7,22 +7,15 @@ import itertools
 import unittest
 from types import MappingProxyType
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PINNED_STATE_MARKER,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedState,
-    pinned_state_body,
-    pinned_state_from_comment,
-)
+from orchestrator.github import pinned_admission as _pinned_admission, pinned_wire_format as _pinned_wire_format
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
 from orchestrator.workflow.late_split.events import LateVerdictCategory
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
+    late_budget as _late_budget,
     late_run_reading as _late_run_reading,
     late_session as _session,
 )
-from orchestrator.workflow.stages.decomposition.late_budget import ESTIMATE
 from orchestrator.workflow.stages.decomposition.late_result_models import (
     MAX_RATIONALE,
     RATIONALE_TRUNCATION_MARKER,
@@ -93,7 +86,7 @@ _ANSWERED_RECORDS = (
     ("split", {
         _support.KEYS.verdict: str(LateVerdict.SPLIT),
         _support.KEYS.children: [
-            {"title": "A", "body": "a", "depends_on": [], ESTIMATE: _support.FIRST_ESTIMATE},
+            {"title": "A", "body": "a", "depends_on": [], _late_budget.ESTIMATE: _support.FIRST_ESTIMATE},
         ],
     }),
 )
@@ -151,11 +144,11 @@ _WHOLE_BESIDE_A_CUT = (
             verdict=LateVerdict.SPLIT,
             rationale=_LONG_PROSE,
             children=(
-                {"title": "A", "body": _LONG_PROSE, ESTIMATE: _support.FIRST_ESTIMATE},
+                {"title": "A", "body": _LONG_PROSE, _late_budget.ESTIMATE: _support.FIRST_ESTIMATE},
             ),
         ),
         _support.KEYS.children,
-        [{"title": "A", "body": _LONG_PROSE, "depends_on": [], ESTIMATE: _support.FIRST_ESTIMATE}],
+        [{"title": "A", "body": _LONG_PROSE, "depends_on": [], _late_budget.ESTIMATE: _support.FIRST_ESTIMATE}],
     ),
 )
 
@@ -174,7 +167,7 @@ _ADVERSARIAL_RECORD = MappingProxyType({
 # How much a held pull-request body has to take for the comment holding it
 # and that record to land exactly on the outcome budget.
 _CEILING_PADDING = _session.MAX_RECORDED_BODY - len(
-    pinned_state_body({_support.KEYS.plan_pr_body: "", **_ADVERSARIAL_RECORD}),
+    _pinned_wire_format.pinned_state_body({_support.KEYS.plan_pr_body: "", **_ADVERSARIAL_RECORD}),
 )
 
 # The argument the answer in hand carries on the settlement road. Never what
@@ -207,7 +200,7 @@ _HALF_BOUND = (MAX_RATIONALE - 1) // 2
 _QUOTED_RATIONALES = (
     ("prose", _support.SINGLE_RATIONALE),
     ("a fence line of each kind", "```\n~~~\nand <!-- after it"),
-    ("this orchestrator's markers", f"{PINNED_STATE_MARKER} and {_notice.COMMENT_MARKER} quoted"),
+    ("this orchestrator's markers", f"{_pinned_wire_format.PINNED_STATE_MARKER} and {_notice.COMMENT_MARKER} quoted"),
     ("carriage-return fence lines", "before it\r\n```\r<!-- the tail an opener would hide"),
     ("both fence runs at the bound", "\n".join(("`" * _HALF_BOUND, "~" * _HALF_BOUND))),
     ("cut, with every delimiter", _ADVERSARIAL_RECORD[_support.KEYS.rationale]),
@@ -302,8 +295,8 @@ class RationaleBoundTest(unittest.TestCase):
         # past it nothing does -- not the verdict, not the explanation, and
         # not the argument.
         self.assertGreater(
-            len(pinned_state_body(dict(_ADVERSARIAL_RECORD)))
-            - len(pinned_state_body({**_ADVERSARIAL_RECORD, _support.KEYS.rationale: ""})),
+            len(_pinned_wire_format.pinned_state_body(dict(_ADVERSARIAL_RECORD)))
+            - len(_pinned_wire_format.pinned_state_body({**_ADVERSARIAL_RECORD, _support.KEYS.rationale: ""})),
             2 * MAX_RATIONALE,
         )
         for named, padding, fits in (
@@ -328,9 +321,9 @@ class RationaleBoundTest(unittest.TestCase):
         # value a reader rebuilds is the bounded one the record kept.
         state = PinnedState(state_data=dict(_SCHEMA_RECORD))
         _session._record_late_result(state, _ADVERSARIAL_SINGLE)
-        body = pinned_state_body(state.state_data)
+        body = _pinned_wire_format.pinned_state_body(state.state_data)
 
-        parsed = pinned_state_from_comment(
+        parsed = _pinned_admission.pinned_state_from_comment(
             FakeComment(id=_STATE_COMMENT_ID, body=body, user=FakeUser(DEFAULT_BOT_LOGIN)),
             trusted_login=DEFAULT_BOT_LOGIN,
             issue_number=_support.LATE_ISSUE_NUMBER,
@@ -364,7 +357,7 @@ class AcceptedNoticeRationaleTest(_settlement.GuardedLateCase, unittest.TestCase
                 said = self._accepted_notice(**{_support.KEYS.rationale: recorded})
 
                 self.assertEqual(_notice.shown_rationale(said), recorded)
-                self.assertLessEqual(len(said), MAX_PINNED_BODY)
+                self.assertLessEqual(len(said), _pinned_wire_format.MAX_PINNED_BODY)
                 self.assertIn(_notice.COMMENT_MARKER, said)
                 self.assertNotIn(_notice.UNRECORDED_RATIONALE, said)
                 terms = said.partition(_notice.RATIONALE_LABEL)[0]

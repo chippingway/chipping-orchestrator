@@ -8,7 +8,7 @@ from typing import Any
 from github.IssueComment import IssueComment
 from github.PullRequest import PullRequest
 
-from orchestrator.github import pinned_state
+from orchestrator.github import pinned_wire_format
 from orchestrator.github.aliases import StaticMethodAlias
 
 REVIEW_CHANGES_REQUESTED = "CHANGES_REQUESTED"
@@ -96,7 +96,7 @@ class GitHubReviewMixin:
         """Return PR conversation comments newer than their watermark."""
         pr_comments: list[IssueComment] = []
         for pr_comment in pr.get_issue_comments():
-            if pinned_state.PINNED_STATE_MARKER in (pr_comment.body or ""):
+            if pinned_wire_format.PINNED_STATE_MARKER in (pr_comment.body or ""):
                 continue
             if after_id is None or pr_comment.id > after_id:
                 pr_comments.append(pr_comment)
@@ -120,7 +120,7 @@ class GitHubReviewMixin:
         """Return inline review comments newer than their own watermark."""
         review_comments: list = []
         for review_comment in pr.get_review_comments():
-            if pinned_state.PINNED_STATE_MARKER in (review_comment.body or ""):
+            if pinned_wire_format.PINNED_STATE_MARKER in (review_comment.body or ""):
                 continue
             if after_id is None or review_comment.id > after_id:
                 review_comments.append(review_comment)

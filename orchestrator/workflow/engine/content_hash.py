@@ -19,7 +19,8 @@ from github.Issue import Issue
 from github.IssueComment import IssueComment
 
 from orchestrator.github.comments import is_trusted_author
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,

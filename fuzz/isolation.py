@@ -5,7 +5,7 @@
 A target starts only on the interpreters this project supports, 3.12 and
 newer, wherever it runs: from a checkout or packaged in the fuzzing image.
 
-The pinned-state owner is imported through the `orchestrator.github`
+The pinned-state owners are imported through the `orchestrator.github`
 initializer, whose client imports `orchestrator.config`, and that package's
 initializer resolves every setting on import: it reads a `.env` unless
 `ORCHESTRATOR_SKIP_DOTENV` says not to, asks git whether each configured target

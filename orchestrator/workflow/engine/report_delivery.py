@@ -99,7 +99,11 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
-from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.github import (
+    client as _client,
+    pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
+)
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_commits as _commits,
@@ -481,7 +485,7 @@ def records_the_report(
     if landed.refusal is CommitRefusal.OVERFLOW:
         return CommentOverflow(
             write=MeasuredWrite.RECORD, later=LaterWrites(),
-            size=landed.length, limit=_pinned_state.MAX_PINNED_BODY,
+            size=landed.length, limit=_pinned_wire_format.MAX_PINNED_BODY,
         )
     if landed.status is CommitStatus.COMMITTED:
         log.info(

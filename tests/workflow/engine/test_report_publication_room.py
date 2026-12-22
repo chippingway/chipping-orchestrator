@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import report_record_state as _record_state
 from tests.workflow.engine import report_transaction_test_support as support
 

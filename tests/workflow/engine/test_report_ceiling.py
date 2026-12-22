@@ -31,11 +31,8 @@ import itertools
 import unittest
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PinnedState,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
     report_record_state as _record_state,

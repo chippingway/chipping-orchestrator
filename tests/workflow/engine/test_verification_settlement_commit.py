@@ -30,7 +30,8 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, SCHEMA_VERSION_KEY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_records as _report_records,

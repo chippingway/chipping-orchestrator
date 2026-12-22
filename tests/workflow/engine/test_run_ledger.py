@@ -16,13 +16,9 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.github.pinned_state import (
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedState,
-    pinned_state_body,
-    pinned_state_from_comment,
-)
+from orchestrator.github.pinned_admission import pinned_state_from_comment
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
+from orchestrator.github.pinned_wire_format import pinned_state_body
 from orchestrator.workflow.engine import (
     run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,

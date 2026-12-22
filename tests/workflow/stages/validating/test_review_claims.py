@@ -20,7 +20,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github import verification_evidence as _evidence
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import (
     report_records as _report_records,
     verification_record_state as _record_state,

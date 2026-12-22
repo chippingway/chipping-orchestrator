@@ -63,7 +63,7 @@ from orchestrator.github import (
     verification_compact_artifacts as _compact,
     verification_evidence as _evidence,
 )
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 
 # What a thread is searched for when a transaction asks whether its artifact
 # already landed. The delimiter after the receipt closes it, so a receipt that

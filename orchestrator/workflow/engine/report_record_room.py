@@ -35,7 +35,7 @@ import importlib
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     stage_targets as _stage_targets,
@@ -118,8 +118,8 @@ class CommentOverflow:
         return cls(
             write=write,
             later=later,
-            size=len(_pinned_state.pinned_state_body(staged, escaped_in_full=escaped_in_full)),
-            limit=_pinned_state.MAX_PINNED_BODY,
+            size=len(_pinned_wire_format.pinned_state_body(staged, escaped_in_full=escaped_in_full)),
+            limit=_pinned_wire_format.MAX_PINNED_BODY,
         )
 
 

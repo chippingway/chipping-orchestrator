@@ -28,7 +28,11 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.worktrees import naming as _worktree_naming, paths as _worktree_paths
-from orchestrator.github import pinned_comments as _pinned_comments, pinned_state as _pinned_state
+from orchestrator.github import (
+    pinned_comments as _pinned_comments,
+    pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
+)
 from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
 from tests.git.base_sync.recovery_git_support import _local_fetch, _LocalLeasePush
 from tests.git.worktrees import real_git_test_support as _real_git
@@ -186,7 +190,7 @@ class RefusedCheckouts:
         """
         self._pinned_under[number] = version
         stamped = {} if version is None else {"schema_version": version}
-        body = _pinned_state.pinned_state_body({**self.records[number], "agent_runs_used": _RUNS_USED, **stamped})
+        body = _pinned_wire_format.pinned_state_body({**self.records[number], "agent_runs_used": _RUNS_USED, **stamped})
         pinned = self._pins.get(number)
         if pinned is None:
             self._pins[number] = self._github.get_issue(number).create_comment(body)

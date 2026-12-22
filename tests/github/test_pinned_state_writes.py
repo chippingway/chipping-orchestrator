@@ -17,9 +17,13 @@ from dataclasses import dataclass
 from itertools import product
 from types import MappingProxyType
 
-from orchestrator.github import client as _github_client, pinned_refusal as _pinned_refusal
-from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
-from orchestrator.github.pinned_state import PINNED_STATE_TEMPLATE, PinnedState
+from orchestrator.github import (
+    client as _github_client,
+    comments as _github_comments,
+    pinned_refusal as _pinned_refusal,
+)
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_TEMPLATE
 from orchestrator.workflow.engine import comments as _engine_comments
 from tests.github.pinned_state_test_support import (
     BOT,
@@ -78,7 +82,7 @@ _REFUSED_RECORDS = MappingProxyType({
     "a constant JSON cannot spell": PINNED_STATE_TEMPLATE.format(payload='{"schema_version": 1, "usage_total": NaN}'),
     "an array carrying the terminator": PINNED_STATE_TEMPLATE.format(payload='["-->"]'),
     "an array quoting the ordinary marker": PINNED_STATE_TEMPLATE.format(
-        payload=json.dumps([ORCHESTRATOR_COMMENT_MARKER]),
+        payload=json.dumps([_github_comments.ORCHESTRATOR_COMMENT_MARKER]),
     ),
     "an object cut open on a dangling escape": PINNED_STATE_TEMPLATE.format(
         payload='{"schema_version": 1, "note": "unfinished\\',
@@ -88,7 +92,9 @@ _REFUSED_RECORDS = MappingProxyType({
     ),
     "a raw record quoting the ordinary marker, cut short": PINNED_STATE_TEMPLATE.format(
         payload=cut_short({
-            _SCHEMA_VERSION: 1, _BRANCH_KEY: _BRANCH, "note": f"{ORCHESTRATOR_COMMENT_MARKER}{RAW_TERMINATORS}",
+            _SCHEMA_VERSION: 1,
+            _BRANCH_KEY: _BRANCH,
+            "note": f"{_github_comments.ORCHESTRATOR_COMMENT_MARKER}{RAW_TERMINATORS}",
         }),
     ),
 })
@@ -102,7 +108,9 @@ _NOT_RECORDS = MappingProxyType({
         id=1, body=marker({_BRANCH_KEY: _ATTACKER_BRANCH}), user=FakeUser("mallory"),
     ),
     "an ordinary bot comment's": bot_comment(1, _engine_comments._with_orch_marker(
-        PINNED_STATE_TEMPLATE.format(payload=f'["x"] {ORCHESTRATOR_COMMENT_MARKER} ordinary explanation '),
+        PINNED_STATE_TEMPLATE.format(
+            payload=f'["x"] {_github_comments.ORCHESTRATOR_COMMENT_MARKER} ordinary explanation ',
+        ),
     )),
     "an ordinary bot comment's prose": bot_comment(1, _engine_comments._with_orch_marker(
         PINNED_STATE_TEMPLATE.format(payload=ORDINARY_PROSE),

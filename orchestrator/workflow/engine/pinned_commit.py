@@ -114,14 +114,9 @@ from typing import Any
 
 from github.Issue import Issue
 
+from orchestrator.github import pinned_admission as _pinned_admission, pinned_wire_format as _pinned_wire_format
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PinnedAdmission,
-    PinnedEdit,
-    PinnedState,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import PinnedEdit, PinnedState
 from orchestrator.workflow.engine import pinned_commit_models as _models
 
 log = logging.getLogger("orchestrator.workflow")
@@ -273,7 +268,7 @@ class _Change:
         unsupported by `unread_refusal`.
         """
         try:
-            admitted = PinnedAdmission.spellable(dict(staged))
+            admitted = _pinned_admission.PinnedAdmission.spellable(dict(staged))
         except (ValueError, RecursionError):
             return cls(guard=guard, staged=guard.read, derived=_NO_TRANSFORMS, spellable=False)
         return cls(
@@ -335,10 +330,10 @@ class _Change:
         self, issue: Issue, fresh: PinnedState, candidate: dict | None,
     ) -> _models.CommitOutcome:
         """`candidate` measured whole and held to the domain's own check, or the refusal it earns."""
-        if candidate is None or PinnedAdmission.payload_refusal(candidate) is not None:
+        if candidate is None or _pinned_admission.PinnedAdmission.payload_refusal(candidate) is not None:
             return _refused(issue, _models.CommitRefusal.UNSUPPORTED)
-        length = len(pinned_state_body(candidate))
-        if length > MAX_PINNED_BODY:
+        length = len(_pinned_wire_format.pinned_state_body(candidate))
+        if length > _pinned_wire_format.MAX_PINNED_BODY:
             return _refused(issue, _models.CommitRefusal.OVERFLOW, length=length)
         # The domain's own check is asked of this very candidate, a copy of it:
         # it is the one a commit sends, over the reading the edit lands on.
@@ -359,7 +354,7 @@ class _Change:
         which is never spelled, as a staged one is not.
         """
         try:
-            PinnedAdmission.spellable(list(derived.values()))
+            _pinned_admission.PinnedAdmission.spellable(list(derived.values()))
         except (ValueError, RecursionError):
             return None
         spellings = {field: _models.spelled(fresh, field) for field in fresh}

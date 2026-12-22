@@ -13,13 +13,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.github import comments as _trust
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedState,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
     report_delivery as _delivery,
