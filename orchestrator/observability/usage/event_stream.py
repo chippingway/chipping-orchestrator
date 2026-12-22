@@ -74,8 +74,13 @@ def select_cost(
     reported: float | None,
     estimated: cost_evidence.CostContribution | None,
     has_usage: bool,
+    floor: cost_evidence.CostContribution | None = None,
 ) -> cost_evidence.CostEvidence:
-    """A CLI-reported amount, an explicit zero included, wins over any estimate; unpriced usage states no amount."""
+    """A CLI-reported amount, an explicit zero included, wins over any estimate; unpriced usage has no complete amount.
+
+    `floor` is the least the unpriced usage can cost, where the estimator bounds it: it rides as the estimate's
+    contribution to an `incomplete` cost, a subtotal, and never beside a CLI-reported amount or a complete estimate.
+    """
     if reported is not None:
         return cost_evidence.CostEvidence(
             cost_evidence.COMPLETE,
@@ -85,4 +90,4 @@ def select_cost(
         return cost_evidence.CostEvidence(cost_evidence.COMPLETE, (estimated,))
     if not has_usage:
         return cost_evidence.CostEvidence(cost_evidence.NO_USAGE)
-    return cost_evidence.CostEvidence(cost_evidence.INCOMPLETE)
+    return cost_evidence.CostEvidence(cost_evidence.INCOMPLETE, () if floor is None else (floor,))

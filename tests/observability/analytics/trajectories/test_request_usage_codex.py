@@ -15,6 +15,7 @@ from orchestrator.observability.usage import (
     request_coverage as coverage,
     request_scan,
     trajectory as usage_trajectory,
+    unpriced,
 )
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import (
@@ -30,6 +31,9 @@ _REASONS = "reasons"
 _COLLECTOR = "parse_agent_request_usage"
 _LOOKUP = "discovered_log"
 _UNPRICED_MODEL = "unpriced-model"
+# A model charging cache writes by lifetime, and the fields a record states its cost in.
+_LIFETIME_MODEL = capture.SWITCHED_MODEL
+_COST_FIELDS = ("cost_usd", "cost_source", "cost_evidence", unpriced.UNPRICED_REASONS)
 _PRIVATE = (capture.TEXT_CANARY, capture.CREDENTIAL_CANARY, capture.WORKSPACE)
 _FRESH_INPUT = 37000
 _FRESH_STDOUT = capture.FRESH.stdout
@@ -104,8 +108,8 @@ class CodexRequestUsageRecordTest(_CodexRecordTest):
     """One tracked Codex exit writes its own requests beside the trajectory, and changes nothing else it says."""
 
     def test_the_record_carries_its_requests(self) -> None:
-        # Collected or not, the run's usage, its timeline, and its item accounting are what they would be; collecting
-        # request sizes never prices a run its accounting leaves unpriced.
+        # Collected or not, the run's usage, its timeline, and its item accounting are what they would be; a model with
+        # no price stays unpriced however its requests are sized.
         sessions.write_log(self.home, capture.log_text(capture.FRESH.end))
         record, baseline = self._codex_record(capture.FRESH, fallback_model=_UNPRICED_MODEL)
         with patch.object(usage_trajectory, _COLLECTOR, return_value=None):
@@ -182,7 +186,7 @@ class CodexRequestUsageRecordTest(_CodexRecordTest):
 
 
 class CodexRequestUsageFailureTest(_CodexRecordTest):
-    """A log the exit cannot read costs the record nothing but the field's samples, and the sink off reads none."""
+    """A log the exit cannot read costs the record nothing but the field's samples, and the sink off records none."""
 
     def test_no_log_and_no_session(self) -> None:
         # A log the lookup cannot find, and a run that returned no session -- which is looked up nowhere -- each
@@ -216,12 +220,22 @@ class CodexRequestUsageFailureTest(_CodexRecordTest):
                 self.assertIn(coverage.SCAN_LIMIT, _reasons(record))
                 self.assertEqual(support.compactions_stated(written), stated)
 
-    def test_a_disabled_sink_reads_nothing(self) -> None:
+    def test_a_disabled_sink_prices_alike(self) -> None:
+        # The log is read with the trajectory sink off too, since the estimate prices each request it sizes: the
+        # baseline record states the cost it states with the sink on -- the third request's zero write count a reason
+        # the stdout record alone would not give -- and no compaction count.
         sessions.write_log(self.home, capture.log_text(capture.FRESH.end))
+        exit_options = self._exit(capture.FRESH, fallback_model=_LIFETIME_MODEL)
         analytics_path = self.home / support.ANALYTICS_FILENAME
-        with patch.object(codex_sessions, _LOOKUP) as lookup:
-            self._emit(**self._exit(capture.FRESH), analytics_path=analytics_path)
-            lookup.assert_not_called()
-        baseline = read_records(analytics_path)
-        self.assertEqual(len(baseline), 1)
-        self.assertEqual(support.compactions_stated(baseline[0]), (None, None))
+        self._emit(**exit_options, analytics_path=analytics_path)
+        baseline = read_records(analytics_path)[0]
+        recorded = self._written_records(**exit_options)[1][0]
+        self.assertEqual(support.compactions_stated(baseline), (None, None))
+        self.assertEqual(
+            [baseline.get(name) for name in _COST_FIELDS],
+            [recorded.get(name) for name in _COST_FIELDS],
+        )
+        self.assertEqual(
+            [reason[unpriced.REASON] for reason in baseline[unpriced.UNPRICED_REASONS]],
+            [unpriced.MISSING_CACHE_WRITE_COUNT, unpriced.MISSING_CACHE_WRITE_LIFETIME],
+        )

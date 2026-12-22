@@ -6,15 +6,18 @@ One owner for the whole opt-in write: whether it happens at all, what the
 stream is parsed into, the request usage collected beside it, what a Codex
 run's missing capabilities are backfilled from, and the guard the entire block
 rides. They sit together because they are one decision -- the sink being off
-is what makes the parse and the request collection never run, and the parse
-failing is what the guard exists to swallow. The request collection rides a
-guard of its own, so a collector that fails costs the trajectory nothing; a
+is what makes the parse never run, and the parse failing is what the guard
+exists to swallow. The request collection rides a guard of its own, so a
+collector that fails costs the trajectory and the run's accounting nothing; a
 Codex run's native session log is looked up and read inside that same guard
-(`codex_sessions`), so neither its lookup nor its read runs with the sink off.
-It runs once per exit, before either record is written (`collected_request_usage`):
-the baseline `agent_exit` record carries the compaction count read off that
-collection whole, and the trajectory the same collection, truncated to its
-budget only when it is serialized. A stream the run parsers refused is parsed
+(`codex_sessions`). A Codex run's requests are collected whatever the sink,
+since its estimate prices each request its native log sizes and one run has
+one cost; every other run's only while the sink is on. The collection runs
+once per exit, before either record is written and before the usage parse
+(`collected_request_usage`): the estimate reads it, the baseline `agent_exit`
+record carries the compaction count read off it whole while the sink is on,
+and the trajectory the same collection, truncated to its budget only when it
+is serialized. A stream the run parsers refused is parsed
 into nothing -- the trajectory parse shares their decoder -- yet its request
 usage, which the collector reads past the refusal, is still written, on a
 record marked as refused and carrying no run usage.
@@ -96,15 +99,16 @@ def parsed_request_usage(
 def collected_request_usage(
     context: AgentExitContext,
 ) -> usage_request_coverage.RequestUsage | None:
-    """The run's one request usage collection where the opt-in trajectory sink is on, behind a failure boundary of its
-    own; None where the sink is off.
+    """The run's one request usage collection, behind a failure boundary of its own: a Codex run's whatever the sinks,
+    every other run's where the opt-in trajectory sink is on; None for those where it is off.
 
-    Collected once, before either record is written, so the baseline
-    `agent_exit` record's compaction count and the trajectory record's
-    `request_usage` are read off the same collection -- the count off all of
-    it, ahead of the budget the trajectory draws its markers under. With the
-    sink off nothing is collected, looked up, or read, and the baseline
-    record carries no count.
+    Collected once, before the usage parse and either record, so the Codex
+    estimate, the baseline `agent_exit` record's compaction count, and the
+    trajectory record's `request_usage` are read off the same collection --
+    the count off all of it, ahead of the budget the trajectory draws its
+    markers under -- and a Codex run's cost is the same whether or not the
+    sink is on. With the sink off nothing but a Codex run's native session
+    log is looked up or read, and the baseline record carries no count.
 
     The collector reads the run's stdout whether or not the CLI returned a
     session id, a failed or interrupted run's included, since what it printed
@@ -115,11 +119,13 @@ def collected_request_usage(
     checked here the way the sink writes a record. A collector, lookup, or
     read that raises, or a collection that would not serialize, logs and
     leaves a collection stating it failed, so the trajectory beside it is
-    written exactly as it would have been, the baseline `agent_exit` record
-    states its compaction count unavailable and nothing else differently, and
-    the workflow behind that is untouched.
+    written exactly as it would have been, the Codex estimate prices the run's
+    stdout record on its own, the baseline `agent_exit` record states its
+    compaction count unavailable while the sink is on and nothing else
+    differently, and the workflow behind that is untouched.
     """
-    if analytics_config.live_settings().trajectory_log_path is None:
+    trajectory_off = analytics_config.live_settings().trajectory_log_path is None
+    if trajectory_off and context.backend != protocol.CODEX:
         return None
     try:
         return serializable(parsed_request_usage(context))

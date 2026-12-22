@@ -107,6 +107,12 @@ _REASONED_RUNS = (
     ),
     ("recorded without reasons", cases.UNPRICED, (), unpriced_text.REASON_UNAVAILABLE),
     ("subtotal without reasons", cases.INCOMPLETE_SUBTOTAL, (), unpriced_text.REASON_UNAVAILABLE),
+    (
+        "floored subtotal",
+        cases.INCOMPLETE_SUBTOTAL,
+        (usage_unpriced.UnpricedReason(_ASTRA, usage_unpriced.MISSING_CACHE_WRITE_COUNT),),
+        f"{_ASTRA}: Missing cache-write count",
+    ),
     ("reported", cases.REPORTED, _ASTRA_REASONS, None),
     ("reported zero", cases.COMPLETE_ZERO, _ASTRA_REASONS, None),
     ("no usage", cases.NO_USAGE, (), None),

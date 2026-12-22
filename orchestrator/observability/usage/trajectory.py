@@ -4,7 +4,8 @@
 
 Two dispatches share this owner. `parse_agent_trajectory` reconstructs what a run did; `parse_agent_request_usage`
 collects the per-request usage observations its stream reports, which a caller attaches as the trajectory's
-`request_usage` under a failure boundary of its own, so a collector that fails costs the trajectory nothing. Every
+`request_usage`, and a Codex run's estimate prices the requests they size from (`codex_requests.sized_requests`), under
+a failure boundary of its own, so a collector that fails costs the trajectory and the run's accounting nothing. Every
 backend has a request collector: an Antigravity and a Claude run's read its stdout, and a Codex run's reads the native
 session log the caller's reader hands it, since its stdout reports no request.
 """

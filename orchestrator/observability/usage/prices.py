@@ -14,17 +14,18 @@ Every Claude row is active -- Opus 4 through 5.6, Sonnet 4 through 5.6, Fable 5 
 was reported under, as each request is billed. Every OpenAI row is active too -- GPT-5 through GPT-5.5 with their Codex
 and shut-down chat models, GPT-5.6 Sol, Terra, and Luna, GPT-6 Astra, Sol, and Luna, GPT-6.1 Sol and Terra, GPT-6.2
 Astra and Sol, and GPT-6.3 Astra -- since the Codex accounting (`codex_requests`) charges a cache write only at a
-lifetime its usage record reports and a request tier only where the record bounds every request it sums. Every model
-codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and `codex-auto-review`, which no page prices. The Gemini
-4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and 3.6 Flash rows are active, since the Antigravity
-accounting (`agy_requests`) prices a run on a CLI slug mapped to one of them over a span one row covers throughout;
-Gemini 3.1 Pro Preview stays dormant, since nothing confirms that Antigravity's Gemini 3.1 Pro is that SKU or sizes the
-requests its tier is charged on. The Gemini 4 rows end on 2027-01-11 -- Helium's too, which the Gemini API's
-model-selection guide counts among the Gemini 4 models -- since from 2027-01-12 the API bills their cache writes at
-1.25x the input rate and the Antigravity stream reports no write count. Argon's ends on 2026-12-14, since from
-2026-12-15 the API routes its ID to Carbon. The restricted Mythos models and OpenAI's Daybreak (cyber), Rosalind, law,
-and healthcare models carry no row: no captured stream shows a harness emitting their IDs, and `gpt-5.6-cyber` is a
-moving alias for whichever cyber model is current, as is the bare `chat-latest`.
+lifetime its usage record reports and a request tier only where the record bounds every request it sums or the native
+session log sizes each one. Every model codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and
+`codex-auto-review`, which no page prices. The Gemini 4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and
+3.6 Flash rows are active, since the Antigravity accounting (`agy_requests`) prices a run on a CLI slug mapped to one of
+them over a span one row covers throughout; Gemini 3.1 Pro Preview stays dormant, since nothing confirms that
+Antigravity's Gemini 3.1 Pro is that SKU or sizes the requests its tier is charged on. The Gemini 4 rows end on
+2027-01-11 -- Helium's too, which the Gemini API's model-selection guide counts among the Gemini 4 models -- since from
+2027-01-12 the API bills their cache writes at 1.25x the input rate and the Antigravity stream reports no write count.
+Argon's ends on 2026-12-14, since from 2026-12-15 the API routes its ID to Carbon. The restricted Mythos models and
+OpenAI's Daybreak (cyber), Rosalind, law, and healthcare models carry no row: no captured stream shows a harness
+emitting their IDs, and `gpt-5.6-cyber` is a moving alias for whichever cyber model is current, as is the bare
+`chat-latest`.
 
 An estimate priced from a table is a token-only list-price equivalent on that provider's API basis, carrying the
 `verified_on` date of every row it was priced at, as `cost_evidence` defines it -- never a subscription or credit

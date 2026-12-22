@@ -5,11 +5,14 @@
 A run any of whose messages has no price names every reason its messages give, each beside the message's model.
 """
 
+import functools
 import itertools
 import math
+import operator
 import unittest
 from types import MappingProxyType
 
+from orchestrator.observability.dashboard import cost_text as _cost_text
 from orchestrator.observability.usage import (
     metrics as _metrics,
     protocol as _protocol,
@@ -196,6 +199,17 @@ _CONFLICTING_WRITES = MappingProxyType({
 _CONFLICTING_RUN = _jsonl.jsonl(_claude.assistant(model=_HAIKU_FIVE_FIVE, usage=dict(_CONFLICTING_WRITES)))
 _UNKNOWN_MODEL = _usage_cases.UNKNOWN_MODEL
 _OPUS = _usage_cases.OPUS_FOUR_SEVEN
+# Three Opus 4.7 messages priced $0.0075, $0.009, and $0.0185: added in order they make the half cent the analytics
+# database stores, where a correctly rounded sum falls a floating-point residue short of it.
+_HALF_CENT_COUNTS = (
+    (1000, 0, 0, 0, 100),
+    (1300, 0, 0, 0, 100),
+    (3200, 0, 0, 0, 100),
+)
+_HALF_CENT_RUN = _jsonl.jsonl(*(
+    _requests.request(f"msg_{position}", _OPUS, counts) for position, counts in enumerate(_HALF_CENT_COUNTS)
+))
+_HALF_CENT_FIGURE = "$0.04"
 
 # Unpriced runs, and the reasons each names beside the model of the message giving it. The first prices every message
 # on its own, so a message on a model with no row stops none of the others from being read.
@@ -287,6 +301,16 @@ class RequestTierTest(unittest.TestCase):
         run_cost = round(sum(expected), _PLACES)
         self.assertEqual(_costs(_HAIKU_RUN), (run_cost, *expected))
         self.assertEqual(_metrics.parse_claude_usage(_HAIKU_RUN).cost_source, _usage_cases.ESTIMATED_COST_SOURCE)
+
+    def test_a_run_adds_its_messages_in_order(self) -> None:
+        # The run's estimate is its messages' prices added one by one, in
+        # order, so the viewer rounds the record to the cent the dashboard
+        # shows for the amount the analytics database stores.
+        run_usage = _metrics.parse_claude_usage(_HALF_CENT_RUN)
+        turns = _trajectory.parse_claude_trajectory(_HALF_CENT_RUN).turns
+        costs = [turn.cost_usd for turn in turns]
+        self.assertEqual(run_usage.cost_usd, functools.reduce(operator.add, costs))
+        self.assertEqual(_cost_text.cost_figure(run_usage.cost_evidence), _HALF_CENT_FIGURE)
 
     def test_conflicting_writes_size_no_prompt(self) -> None:
         # A one-hour split of 100,001 writes beside a zero aggregate cannot be

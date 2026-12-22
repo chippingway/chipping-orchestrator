@@ -26,8 +26,9 @@ as complete spend. A zero is a contribution like any other: a complete zero is s
 
 from __future__ import annotations
 
+import functools
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
@@ -86,6 +87,18 @@ class CostContribution:
         if amount is None or verified_on is None:
             return None
         return cls(raw[BASIS], amount, verified_on)
+
+    @classmethod
+    def total(cls, parts: Sequence[CostContribution], *, exact: bool = False) -> CostContribution | None:
+        """`parts`, all on one basis, added one by one in order, or, `exact`, in a single correctly rounded sum whatever
+        their order; None for none."""
+        if not parts:
+            return None
+        if not exact:
+            return functools.reduce(cls.plus, parts)
+        amount = math.fsum(part.amount_usd for part in parts)
+        verified_on = set().union(*(part.rates_verified_on for part in parts))
+        return cls(parts[0].basis, amount, tuple(sorted(verified_on)))
 
     def plus(self, other: CostContribution) -> CostContribution:
         verified_on = sorted({*self.rates_verified_on, *other.rates_verified_on})

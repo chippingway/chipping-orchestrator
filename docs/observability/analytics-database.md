@@ -139,9 +139,9 @@ matching `ANALYTICS_LOG_PATH`.
   objects the sink wrote ([`usage.md`](usage.md#usage-parser)), beside the promoted `cost_usd`, `cost_source`, and
   token columns they qualify — and, unlike the others, the sync also files what they mean in
   [columns of their own](#usage-evidence-columns), since SQL can neither validate nor fold the raw objects. Why an
-  unpriced run has no amount is a seventh: its `unpriced_reasons` ride in `extras` as the record wrote them, with no
-  column of their own and no view or rollup carrying them, and the read model reads them there, entry by entry, for
-  the recent-run listing and the count of a window's unpriced runs by model and reason
+  unpriced run has no complete amount is a seventh: its `unpriced_reasons` ride in `extras` as the record wrote them,
+  with no column of their own and no view or rollup carrying them, and the read model reads them there, entry by entry,
+  for the recent-run listing and the count of a window's unpriced runs by model and reason
   ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)). The
   process a run was is an eighth: its `invocation` identity rides in `extras` as the JSONB value Postgres stores for
   the object the record wrote, the same object an observation of its reply carries as `source`, and the recent-run
@@ -196,10 +196,10 @@ analytics_daily_rollup` followed by a reapply; the sync's refresh hook does NOT 
 ### Usage evidence columns
 
 `cost_usd` holds a run's complete amount alone and `cost_source` a coarse tag, and neither can say what a sum of them
-means: a CLI-reported amount and each provider's API estimate are different things, an unpriced run states no amount
-while its neighbours do, and a record an earlier build wrote names no basis at all. So for each `agent_exit` record the
-sync (`sync/evidence.py`) reads the raw evidence through the readers every usage surface shares —
-`usage.cost_evidence.recorded_cost` and `usage.token_evidence.recorded_tokens` ([`usage.md`](usage.md#usage-parser))
+means: a CLI-reported amount and each provider's API estimate are different things, an unpriced run states no
+complete amount while its neighbours do, and a record an earlier build wrote names no basis at all. So for each
+`agent_exit` record the sync (`sync/evidence.py`) reads the raw evidence through the readers every usage surface shares
+— `usage.cost_evidence.recorded_cost` and `usage.token_evidence.recorded_tokens` ([`usage.md`](usage.md#usage-parser))
 — and fills these `analytics_events` columns, NULL on every other event:
 
 - `cost_completeness` — `complete`, `incomplete`, `no-usage`, or `unknown`.

@@ -3,7 +3,7 @@
 """How many times the selection's runs had their context compacted: the read, and the fold-out it is worded in.
 
 The recorder states on a run's `agent_exit` how many compaction markers the run's own log carried and how much of that
-log the count covers (``usage.request_compactions``), and only while the trajectory sink collects; the sync keeps both
+log the count covers (``usage.request_compactions``), and only while the trajectory sink is on; the sync keeps both
 in the row's extras. The page sums them over the whole filtered selection (``query.compaction_totals``), so the total
 is not bounded by the run listing's cap. A run measured whole adds its count, a zero included. A run measured in part
 adds a lower bound, so one such run makes the total read ``at least``. A run with no marker to count -- an Antigravity

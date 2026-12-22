@@ -105,9 +105,10 @@ sync, and the analytics dashboard, because the free-text bodies do not belong in
 from the same stdout the usage parser reads -- an Antigravity or Claude run's request samples included -- behind its
 own fail-open guard, so a trajectory failure can never cost the baseline `agent_exit` record. A Codex run's request
 samples are read instead from the invocation's own lines of its native session log under `CODEX_HOME`, which the
-tracked spawn places by observing the launch -- for a resume, counting the lines the log already held -- only while
-this sink is on. That request usage is collected once per exit, before either record, and the baseline `agent_exit`
-record takes only the compaction count and its coverage from it, so with this sink off that record states no count.
+tracked spawn places by observing the launch -- for a resume, counting the lines the log already held -- whatever the
+sinks, since the run's estimate prices each request they size. That request usage is collected once per exit, before
+the usage parse and either record, and the baseline `agent_exit` record takes only the compaction count and its
+coverage from it, and only while this sink is on, so with this sink off that record states no count.
 Every free-text field is redacted and head/tail truncated and the whole
 record is budget-bounded — but **redaction is not anonymization**: issue content, quoted source, diffs, and the
 agent's own text turns survive in cleartext (a run's hidden reasoning payloads never enter the record), so scope the
@@ -238,9 +239,12 @@ published snapshot, and a model with no active row — unknown, or catalogued bu
 with `cost_usd=None` rather than a guess. A Claude estimate prices each API message on its own, each cache write at
 the lifetime its usage block reports and Haiku 5.5's tier on that message's own prompt, and a write of no reported
 lifetime, a block whose lifetime split contradicts its aggregate, or a tiered row of no established prompt is unpriced
-too. A Codex estimate prices the run's last usage block once, as the sum of every request it covers: a GPT-5.6 or later
-run is unpriced, since the CLI prints its cache writes with no lifetime and a zero write count that establishes none,
-and so is a tiered model's run past 272,000 input tokens, since no block sizes a single request. An Antigravity
+too. A Codex estimate prices each request on its own, at the tier its input reaches, where the native session log
+sizes every request and they add up to the run's last usage block, and otherwise that block once, as the sum of every
+request it covers, a tiered model's run past 272,000 input tokens then unpriced since no block sizes a single request.
+A GPT-5.6 or later run is unpriced either way, since the CLI prints its cache writes with no lifetime and a zero write
+count that establishes none, but it can state a floor, an incomplete subtotal, where it reports its cache reads and
+its tier is established. An Antigravity
 estimate prices the run's completed steps once, on the Gemini API model its documented CLI slug names, cache reads
 beside the input and thinking inside the output, over a span of the run one dated row covers in every time zone; a
 Gemini 3.7 Flash, 3.1 Pro, or `gemini-pro-orchestrator` run, another provider's model, mixed or unnamed models, a run
@@ -261,8 +265,9 @@ pinned comment once, by the accounting checkpoint the tracked spawn asks as the 
 included, and an exit no checkpoint landed is never reconstructed from the analytics or audit records, which stay
 observational. The same page defines the provider-neutral per-request usage records, their normalization, coverage,
 context changes, and bounded scan, and the Antigravity, Claude, and Codex collectors the trajectory sink records them
-through -- the Codex one reading the invocation's own lines of its native session log, which that sink looks up and
-reads.
+through -- the Codex one reading the invocation's own lines of its native session log, which the exit looks up and
+reads whatever the sinks, wherever the run's session id and launch observation place it, its sized requests pricing
+the run.
 
 ## Summary of "what runs when"
 

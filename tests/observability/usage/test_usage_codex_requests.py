@@ -3,7 +3,9 @@
 """Each Codex usage record priced on what it establishes: a write at a reported lifetime, a tier under its bound.
 
 A record with no price states every reason that applies, each beside the model it was priced as, and a run keeps them
-only where its cost is unpriced: a CLI-reported amount, a zero included, outranks the estimate and leaves none.
+only where its cost is unpriced: a CLI-reported amount, a zero included, outranks the estimate and leaves none. Where
+the record leaves only its cache writes' count or lifetime unestablished, it states a floor beside those reasons -- the
+run's subtotal, its `cost_usd` null -- and a record whose tier is indeterminate states none.
 """
 
 import json
@@ -21,6 +23,7 @@ from orchestrator.observability.usage import (
 )
 from tests.observability.usage import (
     usage_codex_events as _codex,
+    usage_codex_pricing_cases as _pricing,
     usage_codex_tool_events as _tool_events,
     usage_codex_usage_capture as _capture,
     usage_jsonl_helpers as _jsonl,
@@ -106,6 +109,7 @@ _INDETERMINATE_TIER = (_unpriced.INDETERMINATE_REQUEST_TIER,)
 _MISSING_COUNT = (_unpriced.MISSING_CACHE_WRITE_COUNT,)
 _MISSING_LIFETIME = (_unpriced.MISSING_CACHE_WRITE_LIFETIME,)
 _INVALID = (_unpriced.INVALID_TOKEN_COUNTS,)
+_Floored = _pricing.Floored
 
 # A captured stream, the model it is priced as, and the tokens it bills by class, or the reasons it has no price.
 _CAPTURED_PRICES = (
@@ -115,7 +119,12 @@ _CAPTURED_PRICES = (
         _GPT_FIVE_FIVE,
         {_INPUT: 8000, _CACHED: 4000, _OUTPUT: 500},
     ),
-    ("a write of no lifetime on GPT-5.6", _capture.ONE_REQUEST_STDOUT, _GPT_FIVE_SIX_SOL, _MISSING_LIFETIME),
+    (
+        "a write of no lifetime on GPT-5.6, floored at the 30-minute rate",
+        _capture.ONE_REQUEST_STDOUT,
+        _GPT_FIVE_SIX_SOL,
+        _Floored(_MISSING_LIFETIME, {_INPUT: 1000, _CACHED: 4000, _THIRTY_MIN: 7000, _OUTPUT: 500}),
+    ),
     (
         "two requests under the threshold that sum past it",
         _capture.TWO_REQUEST_STDOUT,
@@ -138,7 +147,7 @@ _CAPTURED_PRICES = (
         "the zero the CLI prints for a write count it was not given",
         _capture.UNREPORTED_WRITES_STDOUT,
         _GPT_FIVE_SIX_SOL,
-        _MISSING_COUNT,
+        _Floored(_MISSING_COUNT, {_INPUT: 6952, _CACHED: 2048, _OUTPUT: 300}),
     ),
     (
         "the same zero before GPT-5.6",
@@ -150,7 +159,7 @@ _CAPTURED_PRICES = (
         "codex-cli 0.148.0's zero write count on GPT-5.6",
         _tool_events.TOOL_RUN_STDOUT,
         _GPT_FIVE_SIX_SOL,
-        _MISSING_COUNT,
+        _Floored(_MISSING_COUNT, {_INPUT: 11657, _CACHED: 94464, _OUTPUT: 634}),
     ),
     (
         "codex-cli 0.148.0's run before GPT-5.6",
@@ -225,12 +234,23 @@ _FRAME_PRICES = (
     (
         "positive writes on GPT-5.6",
         (_frame(_GPT_FIVE_SIX_SOL, {_INPUT_FIELD: 10000, _CACHED_FIELD: 4000, _WRITES_FIELD: 3000}),),
-        _MISSING_LIFETIME,
+        _Floored(_MISSING_LIFETIME, {_INPUT: 3000, _CACHED: 4000, _THIRTY_MIN: 3000, _OUTPUT: 1000}),
     ),
     (
         "no write field on GPT-5.6",
         (_frame(_GPT_FIVE_SIX_SOL, {_INPUT_FIELD: 10000, _CACHED_FIELD: 4000}),),
+        _Floored(_MISSING_COUNT, {_INPUT: 6000, _CACHED: 4000, _OUTPUT: 1000}),
+    ),
+    # No cache-read count leaves the split of the input unknown, so no floor; an explicit zero is a count.
+    (
+        "no cached-input count on GPT-5.6",
+        (_frame(_GPT_FIVE_SIX_SOL, {_INPUT_FIELD: 10000, _WRITES_FIELD: 0}),),
         _MISSING_COUNT,
+    ),
+    (
+        "a zero cached-input count on GPT-5.6",
+        (_frame(_GPT_FIVE_SIX_SOL, {_INPUT_FIELD: 10000, _CACHED_FIELD: 0, _WRITES_FIELD: 0}),),
+        _Floored(_MISSING_COUNT, {_INPUT: 10000, _CACHED: 0, _OUTPUT: 1000}),
     ),
     (
         "reads and writes past the input",
@@ -281,14 +301,14 @@ _ROW_PRICES = (
         {_INPUT: 8000, _CACHED: 4000, _OUTPUT: 500},
     ),
     (
-        "lifetimes short of a whole write count",
+        "lifetimes short of a whole write count, floored at their own rates",
         _UsageRow(_GPT_FIVE_SIX_SOL, dict(_LIFETIMES_ALONE)),
-        _MISSING_COUNT,
+        _Floored(_MISSING_COUNT, {_INPUT: 1000, _CACHED: 4000, _THIRTY_MIN: 3000, _TWELVE_HOUR: 4000, _OUTPUT: 500}),
     ),
     (
-        "a write of unknown lifetime",
+        "a write of unknown lifetime beside both lifetimes",
         _UsageRow(_GPT_FIVE_SIX_SOL, {**_EXAMPLE, _UNKNOWN_LIFETIME: 1000}),
-        _MISSING_LIFETIME,
+        _Floored(_MISSING_LIFETIME, {_CACHED: 4000, _THIRTY_MIN: 4000, _TWELVE_HOUR: 4000, _OUTPUT: 500}),
     ),
     ("lifetimes past the input", _UsageRow(_GPT_FIVE_SIX_SOL, {**_EXAMPLE, _INPUT: 10000}), _INVALID),
     ("lifetimes past the input before GPT-5.6", _UsageRow(_GPT_FIVE_FIVE, {**_EXAMPLE, _INPUT: 10000}), _INVALID),
@@ -336,14 +356,19 @@ def _assert_priced(
     test_case: unittest.TestCase,
     metrics: _metrics.UsageMetrics,
     model: str,
-    answer: dict[str, int] | tuple[str, ...],
+    answer: _pricing.Answer,
 ) -> None:
-    """`metrics` is an estimate of what `answer` bills on OpenAI's basis, or unpriced for each reason it names."""
+    """`metrics` is an estimate of what `answer` bills on OpenAI's basis, or unpriced for each reason it names, beside
+    the floor a `Floored` answer bills, which is no complete amount."""
     cost = metrics.cost_evidence
     if isinstance(answer, tuple):
-        observed = (cost.cost_source, cost.complete_usd, cost.contributions)
-        test_case.assertEqual(observed, (_usage_cases.UNKNOWN_COST_SOURCE, None, ()))
-        named = tuple(sorted(_unpriced.UnpricedReason(model, reason) for reason in answer))
+        reasons = answer.reasons if isinstance(answer, _Floored) else answer
+        observed = (cost.cost_source, cost.complete_usd, cost.completeness, cost.basis)
+        floor_basis = _cost.OPENAI_API_ESTIMATE if isinstance(answer, _Floored) else None
+        test_case.assertEqual(observed, (_usage_cases.UNKNOWN_COST_SOURCE, None, _cost.INCOMPLETE, floor_basis))
+        if isinstance(answer, _Floored):
+            test_case.assertAlmostEqual(cost.total_usd, _amount(model, answer.billed), places=_PLACES)
+        named = tuple(sorted(_unpriced.UnpricedReason(model, reason) for reason in reasons))
         test_case.assertEqual(metrics.unpriced_reasons, named)
         return
     test_case.assertEqual(
@@ -438,5 +463,6 @@ class CodexUsageRowTest(unittest.TestCase):
         """A run whose one record is `row`, its cost selected with no CLI-reported amount beside the estimate."""
         pricing = row.price()
         metrics = _metrics.UsageMetrics(backend=_protocol.CODEX)
-        metrics.apply_cost(_event_stream.select_cost(None, pricing.estimate, has_usage=True), pricing.unpriced)
+        cost = _event_stream.select_cost(None, pricing.estimate, has_usage=True, floor=pricing.floor)
+        metrics.apply_cost(cost, pricing.unpriced)
         return metrics

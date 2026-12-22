@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.trajectories import codex_launch, codex_sessions
+from orchestrator.observability.analytics.trajectories import codex_launch
 from orchestrator.workflow.engine import usage as engine_usage
 from tests.observability.usage import usage_codex_native_capture as capture
 from tests.workflow.engine import usage_test_support as support
@@ -42,7 +42,7 @@ def _collected(record: dict) -> tuple[list[int], str, str]:
 
 
 class CodexLaunchHandoffTest(unittest.TestCase):
-    """The launch is observed before the process starts, against its effective environment, only with the sink on."""
+    """The launch is observed before the process starts, against its effective environment."""
 
     def setUp(self) -> None:
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -57,17 +57,6 @@ class CodexLaunchHandoffTest(unittest.TestCase):
         for record, (invocation, _, expected) in zip(records, _SESSION, strict=True):
             with self.subTest(end=invocation.end):
                 self.assertEqual(_collected(record), expected)
-
-    def test_nothing_observed_or_read_with_sink_off(self) -> None:
-        with (
-            patch.object(analytics_settings, support._TRAJECTORY_PATH_ATTR, None),
-            patch.object(codex_launch, "_observed") as observed,
-            patch.object(codex_sessions, "discovered_log") as lookup,
-        ):
-            agent_result = self._run(capture.FRESH, 0)
-            observed.assert_not_called()
-            lookup.assert_not_called()
-        self.assertEqual(agent_result.session_id, capture.SESSION_ID)
 
     def _session_records(self) -> list[dict]:
         """Run each invocation of the session in turn, each launched at its own moment; the records the exits wrote."""

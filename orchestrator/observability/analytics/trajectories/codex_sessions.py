@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Codex native session log a tracked run's request usage is read from: its lookup and its bounded read.
 
-Codex keeps the requests of a run in its own session log, not on stdout, so a Codex trajectory record's request usage
-is read from that log at exit, inside the request collection's failure boundary, and so only while the opt-in
-trajectory sink is on.
+Codex keeps the requests of a run in its own session log, not on stdout, so a Codex run's request usage -- what its
+estimate prices each request it sizes from, and its trajectory record's -- is read from that log at exit, inside the
+request collection's failure boundary, whatever the analytics sinks.
 
 The lookup. `native_session` looks the run's session up by the id the run returned, never by a guess: a run that
-returned none, or an empty one, or whose launch the sink did not observe (`codex_launch`), is looked up nowhere, and
+returned none, or an empty one, or whose launch was not observed (`codex_launch`), is looked up nowhere, and
 neither is a resumed run whose launch counted no line of its log, since nothing would place its own. The log is
 `sessions/YYYY/MM/DD/rollout-<time>-<session id>.jsonl` under the observed home, under the date the session began --
 an older one where the run resumed it -- so every date directory is walked, newest first, matching only a regular file

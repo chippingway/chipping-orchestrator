@@ -2741,7 +2741,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             optional runner arguments; prompt text is excluded so rebuilding a prompt cannot buy a
                             second charge, and the fingerprint, shared by every attempt at a round, is no accounting key
     run_reporting.py        agent-exit audit and analytics records, configured-model fallback, the launch a tracked
-                            spawn hands its exit (start time and the opt-in trajectory's Codex launch observation),
+                            spawn hands its exit (start time and the Codex launch observation its request collection
+                            places the run's requests by),
                             and triggered-skill emissions; a failure to emit those skill records cannot discard a
                             completed agent result
     issue_usage.py          cumulative per-issue usage totals and their terminal receipt: the cost evidence reduced by

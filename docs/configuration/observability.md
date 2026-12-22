@@ -58,11 +58,12 @@ Every path below, and the analytics database's data directory, belongs outside e
   / `disabled` / `none` (case-insensitive) all disable it; any other value is the explicit opt-in path. When enabled,
   `record_agent_exit` writes one redacted, head/tail-truncated `agent_trajectory` record per tracked run (the
   orchestrator prompt lands as `user_input`, and the record also carries the run's per-request usage counters -- a
-  Codex run's read from its native session log under the `CODEX_HOME` its launch environment names, so a Codex launch
-  is observed just before it starts, a resume's log counted then), and the baseline `agent_exit` record gains the
-  run's context-compaction count and its coverage, read off that same collection; when off, no trajectory work runs —
-  the per-request usage collection, the Codex launch observation, and every native session log lookup and read
-  included — and the `agent_exit` record states no compaction count. Trajectory records never reach
+  Codex run's read from its native session log under the `CODEX_HOME` its launch environment names, a resume's log
+  counted just before the launch), and the baseline `agent_exit` record gains the run's context-compaction count and
+  its coverage, read off that same collection; when off, no trajectory work runs and the `agent_exit` record states no
+  compaction count. Either way a Codex run's launch is observed and its native session log looked up and read where
+  the run's session id and launch observation place it, since its cost estimate prices each request that log sizes;
+  with the sink off nothing of that collection is written but the run's cost. Trajectory records never reach
   `ANALYTICS_LOG_PATH`, the analytics Postgres sync, or the analytics dashboard; that count and coverage are all the
   analytics record takes from this setting. Local filesystem only and observation-only — the polling loop never reads it
   back, so the file is safe to delete without affecting workflow state. A dedicated developer Streamlit viewer reads
