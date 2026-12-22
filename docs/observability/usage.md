@@ -3,8 +3,8 @@
 Pure-Python helpers that decode the JSONL stdout `agents.models.AgentResult` carries into a `UsageMetrics` dataclass —
 backend, distinct model(s), turn count, input / output / cached / cache-read / cache-write token totals, `cost_usd`, a
 `cost_source` tag of `reported` / `estimated` / `unknown-price` / `no-usage`, the cost and token evidence that say
-what those amounts and counters mean, and why an unpriced cost has no amount (below). No external dependency: the
-parser is jq-free.
+what those amounts and counters mean, and why an unpriced cost has no complete amount (below). No external dependency:
+the parser is jq-free.
 
 The pass runs once the audit `agent_exit` event has already fired, and `record_agent_exit` writes what it returns as
 the token / cost detail on the analytics [`agent_exit` record](event-streams.md#agent_exit-records) and the
@@ -47,7 +47,7 @@ its step fold, and its conversation attribution, and `request_claude.py` with `r
 stream fold, its request fold, the counters a usage block is read for, and what the stream reports of its process, and
 `request_codex.py` with `request_codex_scope.py`, `request_codex_turns.py`, `request_codex_fold.py`,
 `request_codex_history.py`, `request_codex_notes.py`, `request_codex_settlement.py`, and `request_codex_counters.py` the
-Codex collector over the native session log lines the trajectory sink hands it. Those owners place the invocation's
+Codex collector over the native session log lines the exit's native reader hands it. Those owners place the invocation's
 lines and turns, fold the log, keep each branch's running sum, floor, and records awaiting a report, note the markers
 and subagent threads the lines name, decide which reports prove requests and which records they answer, and read the
 counters in each usage block. See [request usage
@@ -81,14 +81,17 @@ CLI's `modelUsage` total: 358 on the main run, and 450 on the subagent run, whos
 stream with no `assistant` usage falls back to the `result` frame's `usage`. The sanitized Claude Code 2.1.295
 captures this accounting is pinned to, and the frame-by-frame evidence behind it, are in
 [`usage_claude_stream_capture.py`](../../tests/observability/usage/usage_claude_stream_capture.py).
-`parse_codex_usage(stdout, fallback_model=None)` consumes codex `--json` events and treats
+`parse_codex_usage(stdout, fallback_model=None, requests=None)` consumes codex `--json` events and treats
 usage as cumulative across the session: the *last* non-zero usage record is the authoritative total. Codex prints usage
 on `turn.completed` alone, and its block sums every API request of the thread — each request the turn made, and on
 `exec resume` the requests of the invocations before it too, so a resumed run's counters include theirs. No frame names
 the model, so the configured `-m` model the caller passes as `fallback_model` is what an estimate is priced as.
-`parse_agent_usage(backend, stdout, fallback_model=None, span=None)` dispatches by backend string the same way
-`agents.runner.run_agent` does, handing an Antigravity parse the `span` its dated Gemini rows are resolved over, as the
-Antigravity usage span below describes.
+`requests` is the run's request usage collection, read off its native session log: where it sizes every request the
+block sums, the estimate prices each at its own tier, as the Codex request tiers below describe, and the token totals
+stay the block's either way.
+`parse_agent_usage(backend, stdout, fallback_model=None, span=None, requests=None)` dispatches by backend string the
+same way `agents.runner.run_agent` does, handing an Antigravity parse the `span` its dated Gemini rows are resolved
+over, as the Antigravity usage span below describes, and a Codex parse its `requests`.
 
 **Claude cache lifetimes.** A Claude usage block reports its cache writes twice: `cache_creation_input_tokens` is
 their aggregate, and the `cache_creation` object splits it by lifetime into `ephemeral_5m_input_tokens` and
@@ -160,7 +163,8 @@ reported no write count at all, so a zero there, the 0.148.0 capture's included,
 written. `codex_rows.codex_usage_record` reads a positive count as that many writes of unknown lifetime and a zero or
 an absent field as no write count, and keeps a negative count, which then prices the run on no model. No nested
 lifetime field is parsed, since no CLI stream prints one.
-`codex_requests.CodexUsageRow.price` prices the authoritative record on its own, following
+`codex_requests.CodexUsageRow.price` prices the authoritative record, or each request the native session log sizes
+(below), on its own, following
 [OpenAI's cache accounting](https://developers.openai.com/api/docs/guides/prompt-caching#monitor-cache-performance),
 revalidated on 2026-10-31. A model whose row publishes cache-write rates — GPT-5.6 and later, a 30-minute write at
 1.25× ordinary input and a 12-hour one at 2.5× — bills as ordinary input the input less its reads and writes, and each
@@ -169,16 +173,40 @@ record establishing no whole write count cannot separate its ordinary input, so 
 `unknown-price`; on GPT-5.6 and later every run the CLI prints is one or the other. A model before GPT-5.6 charges no
 cache write of its own, so there a write is ordinary input and the run prices its input less its reads at the input
 rate. Reads and writes beyond the input, or a negative count, price nothing on any model.
+Where the write's count or lifetime is all a run leaves unestablished, and it reports a cache-read count, a zero
+included, it still states a floor: its cache reads at the cached rate, its output at the output rate, a write of a
+known lifetime at that lifetime's rate, a positive write count of no lifetime at the 30-minute rate, and the rest of its
+uncached input at the input rate, each request at the tier it is priced at. OpenAI bills each input token at exactly one
+of the input, cached-input, or cache-write rates, and both write rates exceed the input rate, so no split of those
+tokens costs less: the floor is the least the usage costs, never an amount for it, and no count or lifetime is assumed.
+`event_stream.select_cost` files it as the run's `openai-api-estimate` contribution beside its
+`missing-cache-write-count` or `missing-cache-write-lifetime` reason, the cost still `incomplete` and its `cost_usd`
+null, so the trajectory viewer, the dashboard, and the pinned totals read it as a subtotal and the analytics sync files
+it under `cost_openai_estimate_usd` with no column added. A usage reporting no cache-read count states none, since any
+of its input may have been a cheaper cache hit, and so does a run some of whose requests state no floor, or whose tier
+is indeterminate.
 
 **Codex request tiers.** A usage block sums the thread's requests, so it sizes none of them, and neither does a
-difference between two blocks: repeated and cumulative blocks are priced once, on the last. The tiered rows — GPT-5.4
-and GPT-5.5 with their pro models, and every GPT-5.6 and GPT-6 row — charge their long-context rates to a request
-over 272,000 input tokens, so a run on one prices at the base rates only where its whole input is at or under 272,000,
-which keeps every request it sums there too (`PriceRow.rates_for_requests_within`); past it the run is
-`unknown-price`, however small each request was. The
-captured turn of two requests, at 200,000 and 201,000 input tokens, prints 401,000 and is unpriced on GPT-5.5. The
-long-context rates are never charged, since no stream sizes a request past the threshold, and a flat-rate model
-prices any run.
+difference between two blocks: repeated and cumulative blocks are priced once, on the last. The native session log
+sizes them instead, one `token_count` per request ([request usage observations](#request-usage-observations)), and
+`codex_requests.sized_requests` reads each as a row of the classes the block counts, a write count of zero no count,
+where they are every request the block sums: the collection `complete`, every sample observing its request's input and
+output, and the samples adding up, class by class, to the block, a sample reporting no cache-read count then read as
+none where the block counts its reads. Each request is then priced on its own as the run's
+model (`PriceRow.rates_for_request`) and the run's estimate is their sum, rounded, like every floor whatever rule
+priced it, to the ten decimal places the analytics database keeps an amount to, so a viewer and the dashboard round one
+figure to the cent. The tiered rows —
+GPT-5.4 and GPT-5.5 with their pro models, and every GPT-5.6 and GPT-6 row — charge their long-context rates to a
+request over 272,000 input tokens, for the whole request, so a sized request at or under it pays the base rates however
+far the run's sum passes it, and one above it pays the long-context rates for itself alone. Short of that — no
+collection, one short of `complete`, or requests summing to anything else, such as an `exec resume` whose block also
+sums the invocations it resumed — the run is priced on its block: at the base rates only where its whole input is at or
+under 272,000, which keeps every request it sums there too (`PriceRow.rates_for_requests_within`); past it the run is
+`unknown-price` with an indeterminate tier, however small each request was, and states no floor. The captured turn of
+two requests, at 200,000 and 201,000 input tokens, prints 401,000 and is unpriced on GPT-5.5 where nothing sizes them. A
+flat-rate model prices any run. A recorded review of 68 requests on GPT-6.3 Astra, the largest 204,030 input tokens and
+10,150,726 in all, with the CLI's zero write count on every block, sizes every request at the base tier and states a
+$6.42 floor, `missing-cache-write-count` its one reason.
 
 **Codex estimates recorded before the request correction.** v0.14.0 and every earlier release price a Codex run's
 whole cumulative input at the long-context rates, output included, once it passes 272,000 tokens, and price the input
@@ -264,13 +292,14 @@ price catalogue below and produces an estimate (`"estimated"`, on that provider'
 its model resolves to no active row — or, for Claude, a cache write carries no lifetime, a lifetime split contradicts
 its aggregate, or a request-tiered model's row establishes no prompt, as the Claude paragraphs above describe, and for
 Codex, a GPT-5.6 or later run's cache writes carry no lifetime or no count, its reads and writes exceed its input, or a
-request-tiered model's run passes 272,000 input tokens, as the Codex paragraphs describe, and for Antigravity, a run's
+request-tiered model's run passes 272,000 input tokens with nothing sizing its requests, as the Codex paragraphs
+describe, and for Antigravity, a run's
 models are mixed or unnamed, a step spawned a subagent or reports no count or a negative one, or the run has no span
 one dated row covers throughout, as the Antigravity paragraphs describe — the parser returns
-`cost_source="unknown-price"` and `cost_usd=None` — an `incomplete` cost — rather than guess at zero, bill cached
-tokens at the input rate, or choose a rate the usage does not establish. An empty stream — or one with
-no usage frames at all — yields `"no-usage"`. One selection, `event_stream.select_cost`, builds the run's cost
-evidence, and `UsageMetrics.apply_cost` reads `cost_usd` and `cost_source` off it, so the three never disagree.
+`cost_source="unknown-price"` and `cost_usd=None` — an `incomplete` cost, a Codex floor its only amount — rather than
+guess at zero, bill cached tokens at the input rate, or choose a rate the usage does not establish. An empty stream —
+or one with no usage frames at all — yields `"no-usage"`. One selection, `event_stream.select_cost`, builds the run's
+cost evidence, and `UsageMetrics.apply_cost` reads `cost_usd` and `cost_source` off it, so the three never disagree.
 
 **Why a run is unpriced.** Each estimator answers an `unpriced.Pricing`: its estimate, or every reason no estimate is
 established, each an `UnpricedReason` naming the model the usage was priced as (`unknown` where the run named none).
@@ -280,8 +309,8 @@ read. The vocabulary is closed:
 
 - `missing-model-price` — no active catalogue row answers to the model: an unknown, unnamed, or dormant one, or an
   Antigravity slug no Gemini API model is mapped for.
-- `indeterminate-request-tier` — a request-tiered row, and usage sizing no request: a Codex input past 272,000, or a
-  Claude row that is not one message's whole prompt.
+- `indeterminate-request-tier` — a request-tiered row, and usage sizing no request: a Codex input past 272,000 whose
+  native session log sizes no request, or a Claude row that is not one message's whole prompt.
 - `missing-cache-write-count` — a row charging cache writes by lifetime, and no whole write count, such as the zero or
   missing count the Codex CLI prints.
 - `missing-cache-write-lifetime` — cache writes of no reported lifetime on a row charging each lifetime its own rate.
@@ -297,9 +326,11 @@ read. The vocabulary is closed:
 
 A Codex row with no active row gives `missing-model-price` alone, since nothing is left to read its counts at; past
 the tier, a record's counts are read at the row's base rates, which publish the classes its tier's rates do. The
-observed GPT-6 Astra runs give two at once, as GPT-6.2 and GPT-6.3 runs with the same counts do: a cumulative input
-past 272,000 leaves the tier indeterminate, and the CLI's zero or missing write count leaves the cache-write count
-missing. `UsageMetrics.apply_cost` keeps the reasons
+observed GPT-6 Astra runs give two at once where nothing sizes their requests, as GPT-6.2 and GPT-6.3 runs with the
+same counts do: a cumulative input past 272,000 leaves the tier indeterminate, and the CLI's zero or missing write count
+leaves the cache-write count missing. Where the native log sizes them, each request gives its own reasons, so a run's
+are its requests' together, and a write count or lifetime missing alone leaves a floor beside them, as the Codex cache
+writes above describe. `UsageMetrics.apply_cost` keeps the reasons
 only where the selected cost is `incomplete`: a CLI-reported amount, an explicit zero included, outranks the estimate
 and leaves none, as does a complete estimate, and a run with no usage has none to give. `UsageMetrics.to_dict()`
 serializes them, sorted and each pair once, as `unpriced_reasons` and only where it holds one, so the `agent_exit`
@@ -347,7 +378,8 @@ A basis says what an amount is:
   that carries no `cost_evidence`.
 
 Completeness is `complete` (the contributions cover all the observable usage), `incomplete` (some usage carries no
-amount, so the contributions are at most a subtotal — today an unpriced run states none), `no-usage` (the stream
+amount, so the contributions are at most a subtotal — a Codex floor is one, and any other unpriced run states none),
+`no-usage` (the stream
 showed nothing to price), or `unknown` (nothing states it). `complete_usd` is the total only when it is complete, which
 is what `cost_usd` records, so an `unknown-price` cost never exposes a complete amount; `basis` is the sole
 contribution's basis, `blended` across several. A complete zero keeps its contribution: spend of zero, not an absence.
@@ -444,8 +476,9 @@ the pro models' cached input, has no rate, so tokens of that class leave the est
 request tier carries the whole set of rates a request pays once its prompt exceeds the threshold: Claude Haiku 5.5
 above 100,000 prompt tokens, the GPT-5.4, GPT-5.5, and GPT-5.6 families and GPT-6 through GPT-6.3 above 272,000
 input tokens, and Gemini 3.1 Pro Preview above 200,000. The Claude estimate applies Haiku 5.5's tier to each API
-message's own prompt, as the request pricing above describes; the Codex estimate prices a tiered row's base rates
-only under a bound on every request, and its tier never, as the Codex request tiers above describe; and the
+message's own prompt, as the request pricing above describes; the Codex estimate prices each request the native
+session log sizes at its own tier, and an unsized record at a tiered row's base rates only under a bound on every
+request, as the Codex request tiers above describe; and the
 Antigravity estimate prices no tiered row, since no slug it maps is one.
 
 A provider-scheduled change is two rows over consecutive inclusive dates, and a dated row resolves only for a usage
@@ -468,15 +501,16 @@ Only active rows price a run: every Claude row — Opus 4 through 5.6, Sonnet 4 
 Haiku 3.5, 4.5, and 5.5, since the Claude accounting prices each message's cache writes and request tier as billed —
 and every OpenAI row: GPT-5 through GPT-5.5 with their Codex and chat models, GPT-5.6 Sol (also `gpt-5.6`), Terra,
 and Luna, GPT-6 Astra, Sol, and Luna, GPT-6.1 Sol and Terra, GPT-6.2 Astra and Sol, and GPT-6.3 Astra, since the
-Codex accounting prices a cache write only at a lifetime its record reports and a tier only under a bound on every
-request. Every model codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and `codex-auto-review`, which no
-page prices. The Gemini 4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and 3.6 Flash rows are active
-too, since the Antigravity accounting prices a mapped slug's steps at them over a span one row covers. Gemini 3.1 Pro
-Preview is the one dormant row — resolvable for its identity and rates, but priced by nothing, since no Antigravity
-slug is established as that SKU — so nothing a parser reads is priced on it. No Gemini 3.7 row exists: the Developer
-API routes that deprecated ID to 3.8. The restricted Claude Mythos models and OpenAI's Daybreak (cyber), Rosalind,
-law, and healthcare models carry no row, since no captured stream shows a harness emitting their IDs and
-`gpt-5.6-cyber` names whichever cyber model is current; nor does any `gpt-5.6-pro`, which OpenAI does not publish.
+Codex accounting prices a cache write only at a lifetime its usage reports and a tier only on a request the native
+session log sizes or under a bound on every request. Every model codex-cli 0.179.0 lists has a row but its hidden
+`gpt-reserve` and `codex-auto-review`, which no page prices. The Gemini 4 Argon, Carbon, Neon, and Hydrogen, Gemini
+Helium, 3.8 Flash, and 3.6 Flash rows are active too, since the Antigravity accounting prices a mapped slug's steps at
+them over a span one row covers. Gemini 3.1 Pro Preview is the one dormant row — resolvable for its identity and rates,
+but priced by nothing, since no Antigravity slug is established as that SKU — so nothing a parser reads is priced on it.
+No Gemini 3.7 row exists: the Developer API routes that deprecated ID to 3.8. The restricted Claude Mythos models and
+OpenAI's Daybreak (cyber), Rosalind, law, and healthcare models carry no row, since no captured stream shows a harness
+emitting their IDs and `gpt-5.6-cyber` names whichever cyber model is current; nor does any `gpt-5.6-pro`, which
+OpenAI does not publish.
 
 **Resilience.** Malformed JSON lines (banner text, truncated frames, partial flushes) are silently skipped so a single
 bad line never invalidates the rest of the stream. A line the decoder refuses although it parses -- a number past the
@@ -731,17 +765,20 @@ contributes its steps and nothing else. `AgentTrajectory.to_dict()` carries the 
 collects one run's usage request by request: a `RequestUsage` (`request_coverage.py`) holding one observation per
 request the source settled usage for, the explicit boundary markers it printed, its aggregate checkpoints, and the
 coverage of the collection. It is `AgentTrajectory`'s `request_usage` field, kept apart from Claude's per-turn
-`turns`: the trajectory parsers leave it `None`, and the trajectory writer collects it on every tracked exit behind a
-failure boundary of its own, as the [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes.
+`turns`: the trajectory parsers leave it `None`, and the exit collects it once, behind a failure boundary of its own
+-- every Codex run's whatever the analytics sinks, every other run's while the trajectory sink is on -- as the
+[trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes.
 Every backend has a collector: an Antigravity and a Claude run's read its stdout -- a resumed Claude run's beside the
-session it resumed, handed over as `resumed` -- and a Codex run's reads the native session log the trajectory writer
+session it resumed, handed over as `resumed` -- and a Codex run's reads the native session log the exit's native reader
 hands it as `native_session`, since its stdout prints no request (Codex requests, below). Request
 usage ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
 earlier releases included, leaves the field out, which means its run's requests were not collected, never that it made
 none.
-The contract is observation alone: pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned totals, the
-cost and token evidence, Claude's turns, and the viewer's timeline are computed exactly as they would be without it,
-and never read a sample, marker, checkpoint, or context change.
+The contract is observation alone but for one reader: a Codex run's estimate prices each request the samples size
+where they are every request its stdout record sums, as the Codex request tiers above describe, and its cost, wherever
+it is counted, carries that estimate. Otherwise pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned
+totals, the cost and token evidence, Claude's turns, and the viewer's timeline are computed exactly as they would be
+without it, and never read a sample, marker, checkpoint, or context change.
 
 **What an observation carries.** `request_models.py` defines the record; each sample serializes these keys, and a key
 the stream gave nothing for is absent rather than null:
@@ -984,7 +1021,7 @@ ending it: a newline, a carriage return, or the two as a pair -- is an `oversize
 line holding no object -- whitespace alone included -- a `malformed-lines` one, each scanned where it stands. The bounds
 a reader of that log is held to are defined beside these, so a collection reads them all from `current_limits`: 4,096
 session directories (`MAX_SESSION_DIRECTORIES`) and 262,144 directory entries (`MAX_SESSION_ENTRIES`) a lookup examines,
-and 64 MiB of the log (`MAX_LOG_BYTES`) beside `MAX_EVENTS` lines a read takes; the trajectory sink's lookup and
+and 64 MiB of the log (`MAX_LOG_BYTES`) beside `MAX_EVENTS` lines a read takes; the native reader's lookup and
 read of that log hold them, at a Codex launch and at its exit (Codex requests, below).
 
 **Antigravity requests.** `request_agy.py` produces one observation per completed usage-bearing step of the process's
@@ -1232,7 +1269,7 @@ activity, or a legacy `sub_agent_activity`, and counts `token_usage_record` line
 state, and the settings lines are never read.
 
 `parse_agent_request_usage` calls `request_codex.collect(stdout, session, fallback_model)` for every Codex run, with the
-`session` the trajectory sink's native reader hands over (below); the collector itself does no I/O. Its `session`, a
+`session` the exit's native reader hands over (below); the collector itself does no I/O. Its `session`, a
 `NativeSession`, carries the invocation's facts -- the session id the run returned, whether it resumed one, a UTC
 moment read just before its launch off the clock the CLI stamps by, and, for a resume, how many whole lines the log
 held at that moment -- and the log's lines as `(line, text)` pairs it reads one at a time, never holding the log
@@ -1249,13 +1286,16 @@ reason, keeping nothing the fold read beside the lines its scan counted. A nativ
 line holding none -- cut short, a value that is no object, plain text, or nothing but whitespace -- is a
 `malformed-lines` gap, a last line the process never finished writing among them.
 
-The native reader, `trajectories/codex_sessions.py`, runs only while the trajectory sink is on, inside the request
-collection's failure boundary: a lookup or read that raises leaves a `collector-error` collection, and the trajectory,
-the baseline `agent_exit` record, and the run's accounting are written as they would have been. It looks the session up
+The native reader, `trajectories/codex_sessions.py`, runs at a Codex exit, whatever the analytics sinks, inside the
+request collection's failure boundary, looking nothing up where the exit cannot place the run's log (below). A log it
+cannot find or open is a coverage reason, and a read that fails partway a `native-read-interrupted` gap that leaves the
+collection `partial`; only an exception escaping the reader is logged, leaving a `collector-error` collection. In each
+case the run is priced on its stdout record, and the trajectory, the baseline `agent_exit` record, and the run's
+accounting are written from the collection as it stands. It looks the session up
 by the id the run returned and nothing else. A run that returned none, or an empty one, is `no-session-identity` and is
 looked up nowhere; its stdout holds only cumulative `turn.completed` sums, aggregate evidence the run accounting
 already reads, so nothing of it is kept as a request. The home it looks under is the one the launch observed
-(`trajectories/codex_launch.py`): just before the tracked spawn starts a Codex process with the trajectory sink on, it
+(`trajectories/codex_launch.py`): just before the tracked spawn starts a Codex process, whatever the sinks, it
 records the `CODEX_HOME` the process's effective environment names -- built by the backend's own environment owner
 from the run's options, an override included, taken against the directory the process runs in where relative -- or
 Codex's `~/.codex` where it names none or an empty one; for a resume, the log the session already has, looked up as the
@@ -1263,7 +1303,7 @@ exit looks it up -- its device, inode, and bytes, and the whole lines it holds w
 it runs past the bound, and no count where its last line is unfinished; and then the launch moment, as precisely as
 the clock gives it, so every line counted precedes it. The observation rides the tracked spawn's own launch record to
 the exit's `launch_observation`, nothing the CLI is launched with changes, and an observation that fails is logged and
-leaves none. An exit with no observation -- the sink off at the launch, another backend's, or one that failed -- is
+leaves none. An exit with no observation -- one whose observation failed -- is
 `no-launch-observation`, and a resume whose launch counted no line is `invocation-unattributed`; neither is looked up.
 
 A resumed session's log stays under the date the session began, so every date directory is walked, newest first, for
@@ -1454,7 +1494,9 @@ them report, or the collection is `unreconciled-usage`. A resume no request sett
 failed, is `complete-empty`. Every collection lists `no-request-ids`, `no-cache-write-lifetimes`, and
 `ambiguous-zero-cache-writes` among its `limitations`, and adds `no-source-version`, `no-source-timestamps`, and
 `no-context-capacity` where its source left them out. No transcript text, working directory, or credential the log
-holds reaches the collection. The run accounting is unchanged: `codex_requests.py` and `codex_summary.py` still price
-the last cumulative `turn.completed` block once, and no sample is read by it.
+holds reaches the collection. The run's token totals stay the last cumulative `turn.completed` block's. Its estimate
+reads the samples only where the collection is `complete` and they add up, class by class, to that block, pricing
+each request at its own tier (`codex_requests.sized_requests`); otherwise it prices that block once, as the Codex
+request tiers above describe.
 
 [pinned-state]: ../state-machine/labels-and-state.md#pinned-state

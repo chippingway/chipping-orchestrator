@@ -53,11 +53,11 @@ class StageEvaluationRequest:
 class AgentExitContext:
     """Inputs that describe one completed tracked agent run.
 
-    `launch_observation` is what the opt-in trajectory sink observed of a Codex
-    process just before the tracked spawn launched it -- where its native
-    session log lives and when the launch was -- and None for every other run:
-    another backend's, one launched with that sink off, and one whose
-    observation failed. Only the trajectory's request collection reads it.
+    `launch_observation` is what the tracked spawn observed of a Codex
+    process just before launching it, whatever the analytics sinks -- where
+    its native session log lives and when the launch was -- and None for
+    every other run: another backend's, and one whose observation failed.
+    Only the request collection reads it.
     """
 
     repo: str

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Why a window's unpriced runs have no amount, counted by model and reason over the whole filtered selection.
+"""Why a window's unpriced runs have no complete amount, counted by model and reason over the whole filtered selection.
 
 A run's reasons are the `unpriced_reasons` its `agent_exit` record carried into the `extras` blob, which neither the
 agent-run view nor the rollup holds, so this read scans the events table and pins `event = 'agent_exit'` itself, as

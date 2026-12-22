@@ -1,7 +1,7 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What the opt-in trajectory sink observes of a Codex launch: where its native session log lives, what that log held,
-and when the launch was.
+"""What the tracked spawn observes of a Codex launch: where its native session log lives, what that log held, and when
+the launch was.
 
 Codex keeps a run's requests in its own session log rather than on stdout, and a resumed session's log already holds
 every earlier invocation's lines, appended to the same file with nothing marking where one process's lines end. The
@@ -13,8 +13,9 @@ the log the session already has (`PriorLog`): which file it is, how many bytes i
 everything the process appends lies past them; and the moment, read once that count is taken, so every line counted
 precedes it, as precisely as the clock gives it. The log is looked up the way the exit looks it up, by the session the
 run resumes, and its lines are counted within the lookup and read bounds; a log whose last line was unfinished leaves
-no count, since what the process appends would join that line. Nothing the CLI is launched with changes; with the
-trajectory sink off, or for another backend, nothing is observed and nothing read, and an observation that fails costs
+no count, since what the process appends would join that line. Every Codex launch is observed, whatever the analytics
+sinks, since the run's estimate prices each request its native log sizes, and one run has one cost. Nothing the CLI is
+launched with changes; for another backend nothing is observed and nothing read, and an observation that fails costs
 the launch nothing.
 """
 
@@ -27,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from orchestrator.observability.analytics import config as analytics_config, sink
+from orchestrator.observability.analytics import sink
 from orchestrator.observability.analytics.trajectories import codex_sessions
 from orchestrator.observability.usage import protocol, request_scan
 
@@ -63,7 +64,7 @@ class PriorLog:
 
 @dataclass(frozen=True)
 class LaunchObservation:
-    """What the trajectory sink observed of one Codex process just before it was launched.
+    """What the tracked spawn observed of one Codex process just before it was launched.
 
     `codex_home` is the directory the effective launch environment points the CLI's state at, `launched_at` the moment
     of the launch in UTC, as precisely as the clock gives it, and `prior` the log a resumed session already had -- None
@@ -139,8 +140,9 @@ def observed_launch(
     extra_env: dict[str, str] | None,
     resume_session_id: str | None,
 ) -> LaunchObservation | None:
-    """What a Codex launch looks like to the trajectory sink, observed only while it is on; None otherwise."""
-    if backend != protocol.CODEX or analytics_config.live_settings().trajectory_log_path is None:
+    """What a Codex launch looks like to the request collection at its exit; None for another backend, or one that
+    fails."""
+    if backend != protocol.CODEX:
         return None
     try:
         return _observed(cwd, extra_env, resume_session_id)

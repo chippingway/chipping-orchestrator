@@ -134,9 +134,10 @@ def _run_agent_tracked(
     The `prompt` is forwarded to `record_agent_exit` so it can land as the
     redacted `user_input` of the separate, opt-in trajectory record -- and ONLY
     when `TRAJECTORY_LOG_PATH` is enabled. With the trajectory sink off (the
-    default) the prompt is never stored and no request usage is collected, so
-    the `agent_exit` record carries every field but the compaction count and
-    its coverage, `invocation` among them; with the sink on, the record adds
+    default) the prompt is never stored and only a Codex run's request usage
+    is collected, which its estimate prices each sized request from, so the
+    `agent_exit` record carries every field but the compaction count and its
+    coverage, `invocation` among them; with the sink on, the record adds
     the coverage, and the count beside it unless that coverage is
     `unavailable`, both read off the run's one request usage collection -- a
     count that cannot be read off it leaves both out. That
@@ -144,14 +145,14 @@ def _run_agent_tracked(
     fail-open guard inside `record_agent_exit`, so neither disturbs the
     baseline record or the `skill_triggered` events below.
 
-    Just before the process starts, the launch is observed for the opt-in
-    trajectory sink (`run_reporting._launched`): for a Codex run with that
-    sink on, the `CODEX_HOME` the backend's own environment owner names for it,
+    Just before the process starts, the launch is observed for the request
+    collection at exit (`run_reporting._launched`): for a Codex run, whatever
+    the sinks, the `CODEX_HOME` the backend's own environment owner names for it,
     for a resume the whole lines the session's log already holds, and the
     launch moment, handed to `record_agent_exit` as `launch_observation`, so
     its exit can place the run's requests in a native session log earlier
     invocations of the session also wrote. Nothing the CLI is launched with
-    changes, and with the sink off nothing is observed.
+    changes, and for another backend nothing is observed.
 
     The worktree `cwd` is also forwarded so `record_agent_exit` can discover
     a codex run's offered skills out-of-band from the filesystem -- codex's

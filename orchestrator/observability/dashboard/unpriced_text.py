@@ -1,8 +1,8 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Why an unpriced run has no amount, as the analytics page words it: on a listed run, and over a selection.
+"""Why an unpriced run has no complete amount, as the analytics page words it: on a listed run, and over a selection.
 
-The usage estimators record the reasons an unpriced run has no amount, each beside the model it concerns
+The usage estimators record the reasons an unpriced run has no complete amount, each beside the model it concerns
 (``usage.unpriced``), and the sync keeps them on the run's row as recorded. A listed run reads its own reasons grouped
 by model; the Cost details section lists the selection's unpriced runs counted under each model and reason, and
 explains every reason once. An unpriced run whose record states no reason -- every one an earlier build recorded --
@@ -48,7 +48,8 @@ REASON_MEANINGS = (
     )),
     (REASON_LABELS[usage_unpriced.INDETERMINATE_REQUEST_TIER], (
         "The model's price depends on each request's prompt size, and the usage does not establish it, such as a Codex"
-        " run whose cumulative input passes the tier's threshold."
+        " run whose cumulative input passes the tier's threshold where its native session log does not size each"
+        " request."
     )),
     (REASON_LABELS[usage_unpriced.MISSING_CACHE_WRITE_COUNT], (
         "The model charges cache writes by lifetime, and the usage does not say how many there were, such as the zero"

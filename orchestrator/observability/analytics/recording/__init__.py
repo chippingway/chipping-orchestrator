@@ -39,9 +39,10 @@ One finished run's second record -- the opt-in trajectory -- belongs to the
 so the trajectory is written under a guard of its own and its failure never
 costs the baseline record. The two records share their inputs: both are built
 from the same bound context and parsed metrics, and the run's request usage is
-collected once, by ``persistence`` and only while the trajectory sink is on,
-for the trajectory's ``request_usage`` and the baseline record's compaction
-count. The dependency runs one way: nothing under ``trajectories`` names these
+collected once, by ``persistence`` -- a Codex run's whatever the sinks, for its
+estimate, and every other run's only while the trajectory sink is on -- for the
+trajectory's ``request_usage`` and the baseline record's compaction count, which
+the record states only while that sink is on. The dependency runs one way: nothing under ``trajectories`` names these
 recorders, because the envelope it builds and the channel it logs a failure on
 both come off ``sink`` above both packages.
 

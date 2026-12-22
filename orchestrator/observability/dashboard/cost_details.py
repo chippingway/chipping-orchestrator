@@ -17,7 +17,7 @@ was priced, and the bar sizing the selection by the cost source each run
 recorded. A selection whose runs left that much of it unpriced or only partly
 priced -- `UNPRICED_WARNING_THRESHOLD` of its runs or more -- says so in the
 section's own label, so the warning is read without opening it and is raised
-nowhere else. Why those runs have no amount is said here too, from a
+nowhere else. Why those runs have no complete amount is said here too, from a
 first-wave read of its own over the whole selection, uncapped: the runs counted
 under each model and each reason their records give (``unpriced_text``), the
 runs recorded with none counted as ``Reason unavailable``, and every reason
@@ -110,7 +110,7 @@ _SOURCES_LEAD = "No amount on this page is a verified charge. Each comes from on
 
 _STATUSES_LEAD = "Each value shows its amount and, where needed, one of these statuses:"
 
-_REASONS_LEAD = "An unpriced run records why it has no amount, as one or more of these reasons:"
+_REASONS_LEAD = "An unpriced run records why it has no complete amount, as one or more of these reasons:"
 
 # One glossary entry: the term, then what it means.
 _TERM_HTML = "<li><b>{0}</b>: {1}</li>"

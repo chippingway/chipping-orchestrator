@@ -18,7 +18,7 @@ tag: a CLI-reported amount stays the amount its record ranked ahead of any
 estimate, an estimate keeps the dates its rates were verified on, and a row
 stored with no evidence reads `unknown`, its `cost_usd` under that basis. Its
 tokens are the stored non-overlapping total, NULL where the evidence leaves it
-unknown. Why an unpriced run has no amount is the `unpriced_reasons` its
+unknown. Why an unpriced run has no complete amount is the `unpriced_reasons` its
 record carried into `extras`, read through the usage owner's reader, so an
 entry the current vocabulary does not write is no reason and a row an earlier
 build recorded without one states none. Which process the run was is the

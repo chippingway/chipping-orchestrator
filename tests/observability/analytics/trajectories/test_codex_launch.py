@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What the trajectory sink observes of a Codex launch: the home its environment names, a resumed log, the moment."""
+"""What the tracked spawn observes of a Codex launch: the home its environment names, a resumed log, the moment."""
 
 import os
 import tempfile
@@ -17,7 +17,6 @@ from tests.observability.analytics.trajectories import codex_session_support as 
 from tests.observability.usage import usage_codex_native_capture as capture
 
 _TRAJECTORY_LOG_PATH = "TRAJECTORY_LOG_PATH"
-_SINK_PATH = Path("/sink/trajectory.jsonl")
 _CWD = Path("/worktrees/issue-1")
 _CODEX = "codex"
 _CODEX_HOME = "CODEX_HOME"
@@ -45,18 +44,18 @@ def _observed(
     extra_env: dict[str, str] | None = None,
     resume_session_id: str | None = None,
 ) -> codex_launch.LaunchObservation | None:
-    with patch.object(analytics_settings, _TRAJECTORY_LOG_PATH, _SINK_PATH):
-        return codex_launch.observed_launch(backend, _CWD, extra_env, resume_session_id)
+    return codex_launch.observed_launch(backend, _CWD, extra_env, resume_session_id)
 
 
 class LaunchObservationTest(unittest.TestCase):
-    """A launch is observed only for Codex with the trajectory sink on, against the environment it is launched with."""
+    """Every Codex launch is observed, whatever the sinks, against the environment it is launched with."""
 
-    def test_observed_only_where_collected(self) -> None:
-        # With the sink off, or for another backend, nothing is observed and no environment is built.
+    def test_observed_for_every_codex_launch(self) -> None:
+        # The trajectory sink off leaves a Codex launch observed, since its estimate reads the requests the launch
+        # places; another backend's builds no environment and is not observed.
+        with patch.object(analytics_settings, _TRAJECTORY_LOG_PATH, None):
+            self.assertEqual(_observed().codex_home, Path(os.environ[_CODEX_HOME]))
         with patch.object(agent_environment, "agent_env") as agent_env:
-            with patch.object(analytics_settings, _TRAJECTORY_LOG_PATH, None):
-                self.assertIsNone(codex_launch.observed_launch(_CODEX, _CWD, None, capture.SESSION_ID))
             self.assertIsNone(_observed("claude"))
             agent_env.assert_not_called()
 

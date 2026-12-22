@@ -3,11 +3,11 @@
 """Agent-exit analytics and triggered-skill audit records for completed invocations.
 
 The actual request supplies the model fallback and round identity. What the
-tracked spawn measured around the process -- when it was started, and what the
-opt-in trajectory sink observed of its launch -- rides from the launch to the
-exit as one record (`_Launch`), so the observation is made before the process
-starts and read only by that sink's request collection at exit. A failure to
-record triggered skills cannot discard an agent result the workflow must settle."""
+tracked spawn measured around the process -- when it was started, and what it
+observed of a Codex launch -- rides from the launch to the exit as one record
+(`_Launch`), so the observation is made before the process starts and read only
+by the request collection at exit. A failure to record triggered skills cannot
+discard an agent result the workflow must settle."""
 from __future__ import annotations
 
 import logging
@@ -27,11 +27,11 @@ log = logging.getLogger("orchestrator.workflow")
 
 @dataclass(frozen=True)
 class _Launch:
-    """When the tracked spawn started one process, and what the trajectory sink observed of its launch.
+    """When the tracked spawn started one process, and what it observed of its launch.
 
     `started` is the monotonic clock the run's duration is measured from;
-    `observation` is None unless the trajectory sink was on and the backend is
-    Codex, whose request usage lives in a native log only the launch can place.
+    `observation` is None unless the backend is Codex, whose request usage
+    lives in a native log only the launch can place, and its observation held.
     """
 
     started: float

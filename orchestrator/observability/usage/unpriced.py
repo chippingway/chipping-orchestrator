@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Why an estimate leaves usage unpriced: the reasons an estimator records, each beside the model it concerns.
 
-An estimator that establishes no amount for a run's usage says why, evaluating every check that applies rather than
-stopping at the first: a Codex record past its request tier that also reports no cache-write count names both. A
-reason concerns one model -- the one the usage was priced as, `unknown` where the run named none -- so a run spanning
-several models states each model's own. The vocabulary is closed:
+An estimator that establishes no complete amount for a run's usage says why, evaluating every check that applies
+rather than stopping at the first: a Codex stdout record priced on its own, no native session log sizing its requests,
+that passes its request tier and reports no cache-write count names both. A reason concerns one model -- the one the
+usage was priced as, `unknown` where the run named none -- so a run spanning several models states each model's own.
+The vocabulary is closed:
 
 - `missing-model-price`: no active price-catalogue row answers to the model -- an unknown or unnamed model, one whose
   row is dormant, or an Antigravity CLI slug no Gemini API model is established for.
 - `indeterminate-request-tier`: the row charges a request by its prompt size, and the usage establishes no request's
-  size -- a Codex record whose summed input passes the tier's threshold, or a Claude row that is no one message's
-  whole prompt.
+  size -- a Codex stdout record whose summed input passes the tier's threshold, priced on its own because no native
+  session log sizes its requests, or a Claude row that is no one message's whole prompt.
 - `missing-cache-write-count`: the row charges cache writes by lifetime, and the usage does not establish how many
   there were, such as the zero or the missing count the Codex CLI prints.
 - `missing-cache-write-lifetime`: cache writes the usage reports no lifetime for, on a row charging each lifetime at
@@ -25,6 +26,12 @@ several models states each model's own. The vocabulary is closed:
   span, one reaching both sides of a scheduled rate change, or one reaching past the last date its model's rows cover.
 - `subagent-usage`: the run spawned an Antigravity subagent, whose model and usage the stream does not establish.
 - `several-models`: an Antigravity run names more than one model, so none is the one its steps are priced as.
+
+An unpriced answer may state a floor beside its reasons: the least its usage can cost, where the reasons are only a
+missing cache-write count or lifetime, so the rest of it is priced and those writes are bounded from below. A Codex
+estimate states one where its usage also reports its cache reads (`codex_requests`), and a run selecting it keeps the
+floor as its estimate's contribution beside an `incomplete` completeness -- a subtotal, never a complete amount, so its
+`cost_usd` stays null.
 
 A run keeps its reasons only where its selected cost is unpriced (`incomplete`): a CLI-reported amount, an explicit
 zero included, and a complete estimate leave none, and a run with no usage has nothing to price. A usage record
@@ -100,36 +107,52 @@ class UnpricedReason:
 
 @dataclass(frozen=True)
 class Pricing:
-    """What an estimator answers for some usage: its estimate, or every reason it has none.
+    """What an estimator answers for some usage: its estimate, or every reason it has none and any floor it states.
 
-    A priced answer carries no reason, and an unpriced answer over some usage at least one; an answer over no usage at
-    all carries neither, which the cost selection reads as no usage.
+    A priced answer carries no reason and no floor, and an unpriced answer over some usage at least one reason, beside
+    the least its usage can cost where the estimator bounds it (`floor`); an answer over no usage at all carries none of
+    them, which the cost selection reads as no usage.
     """
 
     estimate: cost_evidence.CostContribution | None = None
     unpriced: tuple[UnpricedReason, ...] = ()
+    floor: cost_evidence.CostContribution | None = None
 
     @classmethod
-    def refused(cls, models: Iterable[str], reasons: Iterable[str]) -> Pricing:
-        """The usage of each of `models` unpriced for each of `reasons`, every pair once and in order."""
+    def refused(
+        cls,
+        models: Iterable[str],
+        reasons: Iterable[str],
+        floor: cost_evidence.CostContribution | None = None,
+    ) -> Pricing:
+        """The usage of each of `models` unpriced for each of `reasons`, each pair once and in order, beside `floor`."""
         pairs = itertools.product(models, reasons)
-        return cls(None, _ordered(itertools.starmap(UnpricedReason, pairs)))
+        return cls(None, _ordered(itertools.starmap(UnpricedReason, pairs)), floor)
 
 
-def summed(pricings: Iterable[Pricing]) -> Pricing:
+def summed(pricings: Iterable[Pricing], *, exact: bool = False) -> Pricing:
     """Several answers added: their estimates summed where every one is priced, else every reason any of them states.
 
-    An estimate is never partial, so one unpriced answer leaves the sum unpriced, and the sum of none is no usage.
+    An estimate is never partial, so one unpriced answer leaves the sum unpriced, and the sum of none is no usage. The
+    unpriced sum states a floor only where every unpriced answer does: the priced answers' estimates and those floors
+    added together. The amounts are added one by one in order, or, `exact`, in one correctly rounded sum that the same
+    answers in any order reach alike.
     """
-    total: cost_evidence.CostContribution | None = None
     reasons: list[UnpricedReason] = []
+    parts: list[cost_evidence.CostContribution] = []
+    floored = True
     for pricing in pricings:
         reasons.extend(pricing.unpriced)
-        if pricing.estimate is not None:
-            total = pricing.estimate if total is None else total.plus(pricing.estimate)
-    if reasons:
+        part = pricing.floor if pricing.unpriced else pricing.estimate
+        if part is None:
+            floored = floored and not pricing.unpriced
+        else:
+            parts.append(part)
+    if not reasons:
+        return Pricing(cost_evidence.CostContribution.total(parts, exact=exact))
+    if not floored:
         return Pricing(None, _ordered(reasons))
-    return Pricing(total)
+    return Pricing(None, _ordered(reasons), cost_evidence.CostContribution.total(parts, exact=exact))
 
 
 def unrated(rates: protocol.RateMap, bucket: protocol.TokenBucket) -> tuple[str, ...]:

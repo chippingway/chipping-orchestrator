@@ -33,27 +33,29 @@ orchestrator-built `prompt` so it can land as the redacted `user_input`; `record
 without a re-parse. The whole block rides its **own** inner fail-open `try/except`: a parser, redactor, or sink
 failure logs (`log.exception`) and is swallowed, so it can never drop the baseline `agent_exit` usage / cost record or
 the `skill_triggered` audit events, all of which were already produced before it runs. The run's request usage is
-collected once per exit, before either record is written and only while the sink is on
-(`persistence.collected_request_usage`), behind a guard of its own, which covers the field's serialization as the
+collected once per exit, before the usage parse and either record -- a Codex run's whatever this sink's setting, since
+its estimate prices each request the collection sizes, and every other run's only while the sink is on
+(`persistence.collected_request_usage`) -- behind a guard of its own, which covers the field's serialization as the
 sink writes it, so a collector that raises, or a collection that would not serialize, logs and leaves a field stating
-`collector-error` while the trajectory beside it is written whole. The baseline `agent_exit` record takes only the
-[compaction count and its coverage](event-streams.md#agent_exit-records) off that collection, every marker it kept
-counted before this record's budget drops any, and the trajectory carries the same collection, so a failed collection
-leaves that count `unavailable` and is never collected twice. A Codex run's requests are
+`collector-error` while the trajectory beside it is written whole. While the sink is on, the baseline `agent_exit`
+record takes only the [compaction count and its coverage](event-streams.md#agent_exit-records) off that collection,
+every marker it kept counted before this record's budget drops any, and the trajectory carries the same collection, so a
+failed collection leaves that count `unavailable` and is never collected twice. A Codex run's requests are
 in its native session log, so the same guard covers looking that log up and reading it (`codex_sessions`), by the
-session id the run returned and the launch the tracked spawn observed for it: just before starting a Codex process
-with the sink on, `_run_agent_tracked` records the `CODEX_HOME` its effective environment names, for a resume the
-whole lines the session's log already holds, read once within the lookup and read bounds, and then the launch moment
-(`codex_launch.observed_launch`), and hands them to `record_agent_exit` as `launch_observation`, changing nothing the
-CLI is launched with; the run's own lines are the ones past that count. A stream the usage parser refuses -- a line
+session id the run returned and the launch the tracked spawn observed for it: just before starting a Codex process,
+whatever this sink's setting, `_run_agent_tracked` records the `CODEX_HOME` its effective environment names, for a
+resume the whole lines the session's log already holds, read once within the lookup and read bounds, and then the launch
+moment (`codex_launch.observed_launch`), and hands them to `record_agent_exit` as `launch_observation`, changing nothing
+the CLI is launched with; the run's own lines are the ones past that count. A stream the usage parser refuses -- a line
 the JSON decoder refuses although it parses -- still writes no `agent_exit` record and publishes no total, and nothing
 is reconstructed from it; the block then writes a
 record carrying only the run's context -- its `invocation` included, so the process is named even where no baseline
 record is -- its `user_input`, the request usage the collector read past the refusal -- its
 requests naming no trajectory turn, since the record has none -- and a `stream_refused` flag set to true, with no
-`run_usage` and no steps. With the sink off (the default) the block is a no-op before any parse work or request
-collection — no Codex launch is observed and no native session log is looked up or read, the prompt is never read into
-a record, and the `agent_exit` record carries no compaction count or coverage, its shape otherwise the same: whichever
+`run_usage` and no steps. With the sink off (the default) the block is a no-op before any parse work, the prompt is
+never read into a record, and the `agent_exit` record carries no compaction count or coverage, its shape otherwise the
+same; only a Codex run's launch is still observed and its native session log looked up and read where the exit can
+place it, for its estimate alone, and nothing of that collection is written beyond the run's cost. Whichever
 this sink's setting, that record is written only where the usage parse was accepted and carries the run's
 `invocation`. `runtime.ticks.run_tick` does not yet call
 `prune_trajectory_records`, so trajectory retention stays operator-driven for now.
@@ -79,9 +81,12 @@ that reports none), and the final `output`. `run_usage`
 is the denormalized `UsageMetrics` (`models`, `input_tokens`, `output_tokens`, `cached_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `turns` count, `cost_usd`, `cost_source`, `cost_evidence`, `token_evidence`, and on an unpriced
 run the `unpriced_reasons` its estimate gave) minus `backend` (already on the record) — the run headline, and the
-codex surface too, since codex has no per-turn detail: a codex run's estimate there is its last usage block priced
-once, `incomplete` with no amount wherever that block cannot establish a cache write's lifetime or a tiered request's
-size, as [`usage.md`](usage.md#usage-parser) describes, and
+codex surface too, since codex has no per-turn detail: a codex run's estimate there is each request its native
+session log sizes priced at its own tier, where those requests add up to its last usage block, and otherwise that block
+priced once; it is `incomplete` where its rates charge cache writes by lifetime and its usage leaves a write's count or
+lifetime unestablished, or where, unsized, its cumulative input passes a tiered row's threshold, and then states no
+complete amount, only the floor a write's missing count or lifetime alone can leave, an incomplete subtotal, as
+[`usage.md`](usage.md#usage-parser) describes, and
 an agy run's is its completed steps priced once as a Gemini API estimate, `incomplete` with no amount wherever its
 model or the dated row in effect over its span is not established. Its two evidence objects, and its unpriced
 reasons, are the ones the same run's `agent_exit` record carries. Each `turns[]` entry is one claude
@@ -133,10 +138,12 @@ run's record opens at its own first request, and a reader compares it with the r
 records on `session_id`, each naming its process by `invocation` (Join keys, below) -- never where the summary's
 endpoints name another `session_id` than the record does, as a resumed Claude run whose stream names another session
 than the one it resumed would, even in a record the budget cut. It is collected on every tracked
-exit while the sink is on, a failed, interrupted, or timed-out run's, one
+exit while the sink is on -- a Codex run's at every exit, since its estimate prices each request the collection
+sizes -- a failed, interrupted, or timed-out run's, one
 that returned no session id, and one whose stdout the run parsers refused included, since what the process left is
 attributable to it either way -- a Codex run that returned no session id, or whose launch was not observed, is looked
-up nowhere and carries a collection saying so; with the sink off no collector runs and no native log is read. The
+up nowhere and carries a collection saying so; with the sink off only a Codex run's collector runs and its native log
+is looked up and read where the exit can place it, and nothing of either is recorded beyond the run's cost. The
 field ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
 earlier releases included, carries no such key: the field's absence means its requests were not collected, never that
 the run made none, and no reader infers or backfills a breakdown in its place. A Claude
@@ -210,9 +217,9 @@ web-search queries it ran, the plan a codex run wrote for itself and the paths e
 agent's own text turns, all in cleartext after redaction. Two payloads a stream carries stay out of the record: a
 codex `reasoning` item never enters it — the accounting names that id and its type and nothing else, never the hidden
 text — and a web search records the query and the `action` it resolved to but no result body, because the stream
-carries none and nothing reconstructs one. A Codex run's native session log under `CODEX_HOME`, which the sink opens
-read-only at that run's launch and exit, contributes only the `request_usage` counters and correlation metadata: none
-of its instructions, messages, or tool text enters the record. An enabled trajectory file therefore
+carries none and nothing reconstructs one. A Codex run's native session log under `CODEX_HOME`, which the tracked
+spawn opens read-only at that run's launch and exit, contributes only the `request_usage` counters and correlation
+metadata: none of its instructions, messages, or tool text enters the record. An enabled trajectory file therefore
 carries the same sensitivity as the repositories the orchestrator works on; scope its filesystem permissions (and any
 retention) accordingly. This is why the sink is off by default and why it never leaves the local filesystem (next
 paragraphs).

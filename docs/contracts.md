@@ -142,7 +142,7 @@ optional field's absence, an ID-less CLI run, an unpriced cost, and a malformed 
 answers. A trajectory record's
 `request_usage` is read only as its collector wrote it: absent is a run whose requests were not collected -- every
 record an earlier build wrote, a Codex run's included -- never an empty breakdown, and nothing infers or backfills one.
-The Codex request collector reads only the native session log the trajectory sink's reader hands it, which looks a log
+The Codex request collector reads only the native session log the exit's reader hands it, which looks a log
 up by the session id the run returned alone, under the `CODEX_HOME` the launch's effective environment named, and adopts
 one regular file of exactly that session's name -- a resume's only the very file its launch counted, neither replaced
 nor shorter -- never a nearby name, a worktree, a branch, or another session: a run that returned no id, or whose launch
@@ -212,10 +212,25 @@ arbitrary suffix, or a dormant row is an unpriced cost, never another row's rate
 row on its own, a run and its turns alike: a cache write at the lifetime its usage block reports as a whole number, a
 write it reports no lifetime for at neither lifetime's rate, a block whose lifetime split contradicts its aggregate at
 no rate at all, and a request-tiered rate only on one API message's own prompt, never on a `result` total or an
-output-only hand-back. A Codex estimate prices a run's last usage record once, as the sum of every request it covers:
-on a model charging cache writes by lifetime, a write only at a lifetime the record reports, never one the CLI's flat
-count or its zero leaves unknown; reads and writes past the input at no rate at all; and a request-tiered row's base
-rates only where the record's input keeps every request at or under its threshold, the tier's rates never. An
+output-only hand-back. A Codex estimate prices each request of a run on its own where its native session log sizes
+every one -- the collection `complete`, each sample sizing its request's input and output, and the samples summing,
+class by class, to the run's last usage record -- and otherwise that record once, as the sum of every request it
+covers: on a model charging cache writes by lifetime, a write only at a lifetime its usage reports, never one the CLI's
+flat count or its zero leaves unknown; reads and writes past the input at no rate at all; and a request-tiered row's
+rates at the tier a sized request's own input reaches, for that whole request, but on a record its base rates only
+where the record's input keeps every request at or under the threshold, the tier's rates never. A sized request whose
+sample reports no cache-read count read none where that record counts them, since the others add up to it, and a sized
+run's summed estimate, like every Codex floor, is rounded to the ten decimal places the analytics database keeps an
+amount to, so the record and the row synced from it state one figure. A resumed run whose record also sums the requests
+of the invocations it resumed is never sized, since its own requests do not add up to it.
+Where all a Codex usage leaves unestablished is a cache write's count or lifetime, and it reports a cache-read count, a
+zero included, its unpriced cost states a floor beside those reasons: cache reads at the cached rate, output at the
+output rate, a write of a known lifetime at that lifetime's rate, a positive write count of no lifetime at the
+30-minute rate, and the rest of the uncached input at the input rate, each request at its
+own tier -- the least that usage bills, never an assumed count or lifetime or an amount above it. The run stays
+`incomplete`, states no `cost_usd`, and keeps its reasons, the floor its `openai-api-estimate` contribution; an
+indeterminate tier, a missing price, a contradictory count, or no cache-read count states none, and nor does a run any
+request of which states none. An
 Antigravity estimate prices a run's own completed steps once, each once however often its frame repeats, as the Gemini
 API model its one CLI slug is documented as -- cache reads beside the input at the cached rate, thinking inside the
 output -- and only over a usage span one dated row is in effect for on every date it touches in any time zone: a slug
@@ -278,10 +293,10 @@ the `uuid` an earlier one named, whatever session either names, a `compacted` li
 one did, an earlier invocation's included, a boundary that could be repeating one the collector never kept, a reset, a
 model switch, or a token drop. Only a run whose requests were collected states either
 field: a record without them -- every one an earlier build wrote, and every one written while the trajectory sink was
-off -- states no count, and nothing infers one from a trajectory or backfills it. The sync keeps both in `extras`, and
-the dashboard sums them over the whole filtered selection: a count that is not a non-negative JSON integer, a coverage
-the recorder does not write, an `unavailable` run holding a count, and a `partial` or `complete` run holding none are
-unknown, never zero.
+off, a Codex run whose requests priced its cost included -- states no count, and nothing infers one from a
+trajectory or backfills it. The sync keeps both in `extras`, and the dashboard sums them over the whole filtered
+selection: a count that is not a non-negative JSON integer, a coverage the recorder does not write, an `unavailable` run
+holding a count, and a `partial` or `complete` run holding none are unknown, never zero.
 A task snapshot attachment occupies one `ANALYTICS: task-snapshot v1` line outside a fence, with zero to three
 leading spaces. It runs to the next line feed and ends before the first report marker outside a Markdown fence.
 The same boundary applies when the conservative report check refuses that marker. The snapshot's JSON object
@@ -451,6 +466,7 @@ or lost write interrupted are current state, not historical compatibility.
 [price catalogue](../tests/observability/usage/test_usage_price_catalogue.py),
 [Claude requests](../tests/observability/usage/test_usage_claude_requests.py),
 [Codex requests](../tests/observability/usage/test_usage_codex_requests.py),
+[Codex request tiers and floors](../tests/observability/usage/test_usage_codex_request_tiers.py),
 [Antigravity requests](../tests/observability/usage/test_usage_agy_requests.py),
 [cost evidence](../tests/observability/usage/test_usage_cost_evidence.py),
 [token evidence](../tests/observability/usage/test_usage_token_evidence.py),
@@ -1097,18 +1113,28 @@ launching shell exports, never both.
 Deleting a rotated copy or truncating the log without keeping a copy while a finish awaits retry can emit
 `base_rebased` twice. The per-issue usage counters are the accounting checkpoint's alone: an exit no usable checkpoint
 landed is not counted, and nothing reconstructs it from the analytics or audit sinks. The request usage samples,
-markers, checkpoints, and context changes a trajectory record carries are observation alone: no price, usage total,
-accounting recovery, or workflow decision reads one. They are collected only where the opt-in trajectory sink is on,
-once per exit, before either record is written, apart from the trajectory parse and behind a failure boundary of its own
--- a Codex run's native session log looked up and read inside it -- so a request collector, lookup, or read that fails
-costs neither the trajectory nor the run's accounting, and leaves the baseline `agent_exit` record written with its
-compaction coverage `unavailable`. That record takes only the compaction count and its coverage off the collection,
-counted over every marker it kept before the trajectory's record budget drops any, never a sample, marker, checkpoint,
-or trajectory body; a count that fails is left off behind a boundary of its own, the record otherwise unchanged. The
-tracked spawn observes a Codex launch for that collection alone, before the process starts and
-behind a fail-open guard, changing nothing the CLI is launched with; with the trajectory sink off no launch is
-observed, no native log is looked up or read, and no collector runs. A stream
-the usage parser refuses still writes no `agent_exit` record and publishes no total; its request usage alone is
+markers, checkpoints, and context changes a trajectory record carries are observation alone: no token total,
+accounting recovery, or workflow decision reads one, and no price reads a trajectory record. One price reads the
+collection itself: a Codex run's estimate, at its exit, prices each request the samples size where they are every
+request its stdout record sums ([C-03](#c-03-persisted-and-externally-consumed-formats)), and the run's cost carries
+that estimate wherever it is counted. The requests are collected once per exit, before the usage parse and either
+record, apart from the trajectory parse and behind a failure boundary of their own -- a Codex run's native session log
+looked up and read inside it -- a Codex run's whatever the analytics sinks, and every other run's only where the opt-in
+trajectory sink is on. A request collector, lookup, or read that fails costs neither the trajectory nor the run's
+accounting nor its `agent_exit` record. A native log the exit cannot find or open is a coverage reason, and a read
+interrupted partway a `native-read-interrupted` gap that leaves the collection `partial`; only an exception escaping the
+collector or the native reader is logged, leaving a collection that states `collector-error`. Short of a `complete`
+collection the Codex estimate prices the stdout record alone, and with the trajectory sink on the baseline record
+states the compaction coverage that collection gives -- `unavailable` after a collector error, and `partial` where an
+interrupted read had reached the invocation's own lines. That record takes only the compaction count and
+its coverage off the collection, and only while the trajectory sink is on, counted over every marker it kept before
+the trajectory's record budget drops any, never a sample, marker, checkpoint, or trajectory body; a count that fails is
+left off behind a boundary of its own, the record otherwise unchanged. The tracked spawn observes every Codex launch
+for that collection, before the process starts and behind a fail-open guard, changing nothing the CLI is launched with,
+so a Codex run's cost is the same with the trajectory sink on or off; another backend's launch is observed nowhere.
+The span a run's usage is priced over ends before the collection starts, so however long it takes, no run's dated
+rates depend on which sinks are on.
+A stream the usage parser refuses still writes no `agent_exit` record and publishes no total; its request usage alone is
 recorded, on a trajectory record marked `stream_refused`. A task snapshot, a finding assessment, and their diagnostics
 are observation alone: no usage total, accounting, completion capture, report settlement, or workflow decision reads
 one. Their recorders write only where the analytics sink is on, needing no usage parse, trajectory sink, or database,
@@ -1195,6 +1221,8 @@ unsupported.
 [rotation](../tests/github/test_event_log.py),
 [request isolation](../tests/workflow/engine/test_usage_trajectory.py),
 [Codex launch handoff](../tests/workflow/engine/test_usage_codex_launch.py),
+[one Codex cost whatever the sinks](../tests/workflow/engine/test_usage_codex_request_pricing.py),
+[usage span ahead of the collection](../tests/observability/analytics/recording/test_usage_span.py),
 [request usage records](../tests/observability/analytics/trajectories/test_request_usage.py),
 [Claude request records](../tests/observability/analytics/trajectories/test_request_usage_claude.py),
 [Codex request records](../tests/observability/analytics/trajectories/test_request_usage_codex.py),

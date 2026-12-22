@@ -533,9 +533,9 @@ evidence; draws the cost-source coverage bar; explains in plain language what a 
 estimate, a mix of sources, and an amount of unknown basis are — none of them a verified charge — what every status
 above means, and that a token-share split is an allocation rather than a measured cache charge; and carries the
 unpriced-run warning in its label once a tenth of the selection's runs or more are unpriced or partly priced. Why
-those runs have no amount is `unpriced_text.py`'s to word: the label each reason the estimators record reads as, a
-listed run's reasons grouped by model or `Reason unavailable` for a run recorded without them, and the section's list
-of the selection's unpriced runs counted under each model and reason, every reason explained beneath it.
+those runs have no complete amount is `unpriced_text.py`'s to word: the label each reason the estimators record reads
+as, a listed run's reasons grouped by model or `Reason unavailable` for a run recorded without them, and the section's
+list of the selection's unpriced runs counted under each model and reason, every reason explained beneath it.
 `breakdown_text.py` says what fits on a grouped breakdown's bar: the
 figure drawn past it (the stated amount, or `Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero), the
 line under its label (the run count, then the group's own status, or one such line per role where a label heads a

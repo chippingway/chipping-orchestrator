@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pytest fixtures shared by the whole test suite.
 
-Two autouse fixtures keep the suite off the operator's own files: one
-disables the analytics sinks, and one gives every test its own issue
-writer-claim namespace.
+Three autouse fixtures keep the suite off the operator's own files: one
+disables the analytics sinks, one gives every test its own issue
+writer-claim namespace, and one points the Codex home at an empty
+directory.
 
 The first disables the analytics sinks for every test.
 `_run_agent_tracked` on `workflow/engine/usage.py` appends a record per
@@ -43,10 +44,20 @@ So each test claims in a directory of its own under one session root,
 made only if the test takes a claim at all, and a claim a test leaves
 held cannot reach the next one. A test that needs the real
 namespace patches `_namespace` back for itself.
+
+The third exists because every tracked Codex run observes its launch and
+reads its native session log at exit, whatever the analytics sinks, so its
+estimate can price each request the log sizes. Both look under the
+`CODEX_HOME` the launch environment names, which unset is the operator's own
+`~/.codex`, holding every real session they ran: a test driving a Codex run
+would walk it. So `CODEX_HOME` names an empty directory under the session
+root for every test, and a test that writes logs of its own patches the
+variable to its own directory, as the trajectory tests do.
 """
 from __future__ import annotations
 
 import itertools
+import os
 from importlib import import_module
 from unittest.mock import patch
 
@@ -95,4 +106,15 @@ def _writer_claim_root(tmp_path_factory):
 def _isolate_writer_claims(_writer_claim_root):
     namespace = _writer_claim_root / str(next(_claim_namespaces))
     with patch.object(writer_claims, "_namespace", lambda: namespace):
+        yield
+
+
+@pytest.fixture(scope="session")
+def _empty_codex_home(tmp_path_factory):
+    return tmp_path_factory.mktemp("codex-home")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_codex_home(_empty_codex_home):
+    with patch.dict(os.environ, {"CODEX_HOME": str(_empty_codex_home)}):
         yield
