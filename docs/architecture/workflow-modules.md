@@ -129,12 +129,25 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             to, so a prompt and the mark taken for it cannot be two readings; the comments a caller
                             already answered as controls -- the bare continue a retry spent -- come out of that read,
                             which keeps every reply past the watermark of the batch it answers whole
-    prompt_delivery.py      shared process-local input-delivery snapshot and conservative settlement contract recording
-                            exact delivered issue-thread, PR-conversation, inline-review, and review-summary inputs;
-                            preserves distinct namespaces, watermark fields, bounded-excerpt omissions, filtering decisions,
-                            and requirements revisions without copying live thread tips or taking unrestricted maximums.
-                            `IssuePromptDelivery` carries the frozen issue text and builds a developer prompt with
-                            the revision of that read.
+    delivery_fields.py      the names a prompt's delivery is spelled in: the four input surfaces, the status each
+                            evaluated input is recorded under, the reason a filtered one was refused for, and the
+                            pinned watermark fields a settlement writes, a current format (C-03). It
+                            imports nothing from `orchestrator.github` or the rest of the engine, so an owner that
+                            only names a field or a surface imports this module alone
+    delivery_records.py     the record of exactly which issue-thread, PR-conversation, inline-review, and
+                            review-summary inputs entered a developer prompt (`PromptDeliverySnapshot`), each under
+                            its own surface with the status the prompt left it in -- delivered whole, cut, dropped
+                            by the excerpt bound, or filtered -- the requirements revision of the read, and no copy
+                            of a live thread tip. `IssuePromptDelivery` adds the frozen issue text that read
+                            rendered, and `apply_bounds` is the excerpt bound, which keeps the tail of the rendered
+                            text. Classification and settlement both import these records; the records import neither
+                            `orchestrator.github.comments` nor `PinnedState`
+    prompt_delivery.py      the classification of the raw inputs a caller hands it and the snapshot built over them
+                            (`create_prompt_delivery_snapshot`, and `create_issue_prompt_delivery` for an issue-thread
+                            read with its frozen issue text and revision), carrying the starting watermarks the read
+                            was bounded by and every filtering decision. Entries earlier snapshots already classified
+                            and bounded are handed in whole (`entries`) and recorded as given, neither classified nor
+                            bounded again.
                             A caller that names the pinned state comment has it excluded by id on the issue thread, so a
                             reply quoting its marker is still a reply; one that does not keeps the marker test. The
                             forged-marker refusal is the two IssueComment surfaces' alone, because those are the two
@@ -146,6 +159,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the pinned comment, our own posts by recorded id, and a marker the ledger cannot vouch for
                             -- for the roads that decide who OWNS a batch before anything builds a prompt from it, so a
                             command classifier and a delivery record cannot become two readings of one thread
+    delivery_settlement.py  the conservative settlement of a delivery record, spelled here alone: `consumed_pairs`
+                            derives the forward watermark updates a record earns, for a durable report or checkpoint
+                            to freeze, and `settle(snapshot, state)` writes the same pairs into pinned state,
+                            idempotently. Distinct namespaces stay distinct, a filtered entry is neither delivered
+                            nor blocking, and no update copies a live thread tip or takes an unrestricted maximum
     thread_delivery.py      the stretch of the issue thread developer prompts were handed, kept apart from the
                             reply boundary a park waits above: above `delivered_after_comment_id`, through
                             `delivered_through_comment_id`, and nothing on a record missing either. A prompt quoting
@@ -1000,7 +1018,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             in memory only and never written to the pinned comment
     report_consumed_values.py the bookkeeping a recovered record may write, per key and per shape -- the delivery
                             watermarks and the requirements baseline a completion advances, read off
-                            `prompt_delivery.py`'s own field names rather than respelled, plus the round and
+                            `delivery_fields.py`'s own field names rather than respelled, plus the round and
                             bookmark fields it closes through the held-pair vocabulary. A group is read
                             all or nothing -- its members shape-checked before either table is asked, since a
                             recorded field name JSON wrote as an array would raise out of the lookup -- and the
@@ -4449,7 +4467,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the pull request never does (a bare `/orchestrator add-agent-runs` is no
                             feedback there, as in in_review) -- the quiet window a fresh batch settles
                             through before a resume spends the session on a fragment of it, and the settlement a
-                            consumed batch earns: one reader per surface, derived through `engine/prompt_delivery.py`
+                            consumed batch earns: one reader per surface, derived through
+                            `engine/delivery_settlement.py` from a record `engine/prompt_delivery.py` classified
                             -- whose classifier the two REVIEW surfaces are scanned through, since an item the scan
                             admits and the settlement refuses reaches a developer and moves no reader, so the next
                             tick hands the identical comment to a second one (the pinned record is dropped by
@@ -4794,7 +4813,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             something after it demoted it. An owned batch is handed back whole, delivering and
                             settling nothing. `answered` -- the frozen comments at or below the park's watermark
                             -- is what the drift check measures a parked issue's requirements by. Settlement is the
-                            ordinary issue-only `prompt_delivery` ratchet, taken after the run and only for an
+                            ordinary issue-only `delivery_settlement` ratchet, taken after the run and only for an
                             outcome that counts as delivered: not a live pause, a shutdown kill, or a launch never
                             invoked. It records `user_content_hash` too, the fingerprint of the frozen read through
                             the last reply delivered, so a delivered reply is never answered again as an edit

@@ -65,17 +65,20 @@ from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_records as _records,
     completion_routes as _routes,
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
+    delivery_settlement as _delivery_settlement,
     prompt_inputs as _inputs,
     prompt_notes as _prompt_notes,
     thread_delivery as _thread_delivery,
 )
-from orchestrator.workflow.stages.implementing import resume_batch as _resume_batch, session_read as _session_read
-from orchestrator.workflow.state import WorkflowLabel
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
+from orchestrator.workflow.stages.implementing import (
+    resume_batch as _resume_batch,
+    session_read as _session_read,
+    state as _state,
+)
 
 log = logging.getLogger("orchestrator.workflow")
-
-_IMPLEMENTING = WorkflowLabel.IMPLEMENTING
 
 # The roads whose every attempt ends on the task snapshot request: the first
 # implementation and the resumes that continue it.
@@ -189,7 +192,7 @@ class CompletionRoad:
 
 def implementation_road(
     state: _pinned_state.PinnedState,
-    delivered: _prompt_delivery.PromptDeliverySnapshot,
+    delivered: PromptDeliverySnapshot,
     checkout: RoadCheckout,
 ) -> CompletionRoad:
     """The first implementation's road, frozen over the thread `delivered` is the prompt's record of.
@@ -200,12 +203,12 @@ def implementation_road(
     edit (`drift._settle_edit_on_the_spawn`).
     """
     revision = delivered.requirements_revision or ""
-    owed = revision != state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+    owed = revision != state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.IMPLEMENTATION,
-        origin=_IMPLEMENTING,
+        origin=_state._REPORT_ROUTE,
         requirements_revision=revision,
-        watermarks=delivered.consumed_pairs(state) if owed else (),
+        watermarks=_delivery_settlement.consumed_pairs(delivered, state) if owed else (),
         delivered=_thread_delivery.DeliveredThread.quoted(delivered).recorded(),
     ), checkout)
 
@@ -214,9 +217,9 @@ def reply_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> Comp
     """A human reply's resume, frozen over the one read its batch was cut from: it settles the batch it delivers."""
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.RESUME,
-        origin=_IMPLEMENTING,
+        origin=_state._REPORT_ROUTE,
         requirements_revision=batch.regrounding.requirements_revision,
-        watermarks=batch.delivery.consumed_pairs(batch.state),
+        watermarks=_delivery_settlement.consumed_pairs(batch.delivery, batch.state),
     ), checkout)
 
 
@@ -232,10 +235,10 @@ def retry_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> Comp
     beside such an edit is past what the issue now asks for when recovered.
     """
     consumed = max(seen.id for seen in batch.comments)
-    baseline = batch.state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+    baseline = batch.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.RESUME,
-        origin=_IMPLEMENTING,
+        origin=_state._REPORT_ROUTE,
         requirements_revision=baseline if isinstance(baseline, str) else "",
-        watermarks=((_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, consumed),),
+        watermarks=((_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, consumed),),
     ), checkout)

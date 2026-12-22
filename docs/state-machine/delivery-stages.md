@@ -801,12 +801,12 @@ because there it is the claim that this stage has already rerouted rather than a
      reading of their own, but the disposition's write would carry a staged boundary, and the read-only park a
      shutdown-killed run's worktree earns would walk from past replies nobody read. Behind the run, past the pause
      and accounting holds and ahead of every park the run earns, a run that read
-     the replies settles them through `prompt_delivery`: `last_action_comment_id` through the last reply delivered and
-     `user_content_hash` to the frozen read's fingerprint through it, so a delivered reply is never met again as an
+     the replies settles them through `delivery_settlement`: `last_action_comment_id` through the last reply delivered
+     and `user_content_hash` to the frozen read's fingerprint through it, so a delivered reply is never met again as an
      edit, here or on `workflow:ready`. A launch the agent-run circuit refused, an unresolved accounting, a live hold,
-     and a shutdown-killed run consume none of them. A spent lifetime ledger is held by the dispatcher before
-     this handler runs at all, and the `/orchestrator add-agent-runs` grant puts back the park its refusal displaced,
-     so the grant's own tick resumes on the reply the refused launch left unread.
+     and a shutdown-killed run consume none of them. A spent lifetime ledger is held by the dispatcher before this
+     handler runs at all, and the `/orchestrator add-agent-runs` grant puts back the park its refusal displaced, so the
+     grant's own tick resumes on the reply the refused launch left unread.
 
      The fresh decomposition an edit buys on a parked tick is handed the same frozen read rather than a live one
      (`DecomposerReplies.conversation`): what the park had already read as the excerpt every decompose prompt
@@ -6492,17 +6492,17 @@ What that settlement waits for is the RUN. `_resume_developer_on_human_reply` re
 `_resume_dev_with_text` returns, and only for an outcome that counts the input as delivered: a launch the run circuit
 refused (`invoked=False`), a shutdown-killed run (`interrupted`), and a live pause consume nothing, while a timeout, an
 empty result, and a question park all do. Delivery is not resolution: the park's reason and the question it poses are
-written by the disposition behind the resume and are untouched by the settlement, which is `engine/prompt_delivery.py`'s
-ordinary pinned ratchet (the report transaction a run may record carries no consumed watermarks). A batch the
-authorization or the measurement park reserves is neither resumed on nor consumed. An explicit `/orchestrator continue`
-retry keeps its own semantics — it consumes the command and re-issues the orchestrator's continue prompt — and where its
-session is missing or retired it is re-grounded off the conversation the SAME freeze took less the commands it consumes
-(`_ReplyBatch.retrying`), so a comment written after the classification is neither quoted nor crossed. A launch
-the lifetime agent-run circuit refuses keeps the batch unread end to end: its notice is bounded, the repair of its lost
-write walks rather than ratchets, and the `/orchestrator add-agent-runs` grant puts back the park the refusal displaced,
-so its own tick is that resume, run on the same reply. The REFUSAL that answers a bare continue on a park needing real
-guidance is handed the batch its caller classified and consumes that, then walks through its own note with
-`park_watermarks`, rather than reading the thread's tip.
+written by the disposition behind the resume and are untouched by the settlement, which is
+`engine/delivery_settlement.py`'s ordinary pinned ratchet (the report transaction a run may record carries no consumed
+watermarks). A batch the authorization or the measurement park reserves is neither resumed on nor consumed. An explicit
+`/orchestrator continue` retry keeps its own semantics — it consumes the command and re-issues the orchestrator's
+continue prompt — and where its session is missing or retired it is re-grounded off the conversation the SAME freeze
+took less the commands it consumes (`_ReplyBatch.retrying`), so a comment written after the classification is neither
+quoted nor crossed. A launch the lifetime agent-run circuit refuses keeps the batch unread end to end: its notice is
+bounded, the repair of its lost write walks rather than ratchets, and the `/orchestrator add-agent-runs` grant puts back
+the park the refusal displaced, so its own tick is that resume, run on the same reply. The REFUSAL that answers a bare
+continue on a park needing real guidance is handed the batch its caller classified and consumes that, then walks through
+its own note with `park_watermarks`, rather than reading the thread's tip.
 
 Each stage takes that batch ONCE per parked tick and hands it on: `workflow:implementing`'s handler freezes it before
 `_handle_parked_continue_command`, whose passthrough hands the same batch to the drift check and the resume, and
@@ -6782,12 +6782,12 @@ of those recoverable without telling a human twice
 
      The two REVIEW surfaces are read through the delivery owner's own classifier
      (`prompt_delivery.classify_review_trust`) rather than through the trust gate beside it, because that classifier
-     is what the settlement applies: an item the scan admitted and the settlement refused is quoted to a developer
-     and recorded for nobody — a refused entry is neither delivered nor blocking, so the surface's watermark does not
-     move and the next tick hands the identical comment to a second developer. That classifier carries no
+     classifies them again when their record is built: an item the scan admitted and that build refused is quoted to a
+     developer and recorded for nobody — a refused entry is neither delivered nor blocking, so the surface's watermark
+     does not move and the next tick hands the identical comment to a second developer. That classifier carries no
      forged-marker rule, and its absence is deliberate: the orchestrator posts no review and no inline comment, so a
-     body quoting `<!--orchestrator-comment-->` there is a reviewer quoting it and nothing else. On the two
-     IssueComment surfaces, where the orchestrator does post and the id ledger evicts, the marker rule stands.
+     body quoting `<!--orchestrator-comment-->` there is a reviewer quoting it and nothing else. On the two IssueComment
+     surfaces, where the orchestrator does post and the id ledger evicts, the marker rule stands.
   6. If `awaiting_human`, first handle the **`/orchestrator continue` operator command** (`_handle_continue_command`).
      It is matched as an EXACT LINE (`^\s*/orchestrator continue\s*$`), so a comment carrying the command line AND real
      guidance still counts as the command; the command is handled on BOTH routes so a session-limit / session-failure
@@ -7050,13 +7050,13 @@ of those recoverable without telling a human twice
       cursor stays below that reply for the next scan to deliver. Where the pull request carries a comment above what
       the thread's read and the records prove, the thread is read once more for that bound alone, so a delivered PR
       comment is not handed back round after round. The pairs are derived through
-      `workflow/engine/prompt_delivery.py`, the same producer a durable report transaction's recorded watermarks come
-      from, and carry that bound either way. A round that finished on a **report outcome**
-      settles nothing here, because the report it owes is a publication this tick cannot promise and feedback recorded
-      as answered for a report no reviewer has is the reading that fork refuses: those same pairs are frozen onto the
-      report's own record instead — beside the round and the bookmarks — so the readers move in the one write that
-      settles the report, and a reporting round whose report could NOT be recorded at all (a report over a tree
-      carrying loose work, one this build cannot write down) settles the batch on its park, since nothing else would.
+      `workflow/engine/delivery_settlement.py`, the same producer a durable report transaction's recorded watermarks
+      come from, and carry that bound either way. A round that finished on a **report outcome** settles nothing here,
+      because the report it owes is a publication this tick cannot promise and feedback recorded as answered for a
+      report no reviewer has is the reading that fork refuses: those same pairs are frozen onto the report's own record
+      instead — beside the round and the bookmarks — so the readers move in the one write that settles the report, and a
+      reporting round whose report could NOT be recorded at all (a report over a tree carrying loose work, one this
+      build cannot write down) settles the batch on its park, since nothing else would.
       The `pending_fix_*` bookmarks are NOT touched here:
       an explicit `/orchestrator continue` retry rebuilds its batch from them after these readers have moved past it,
       and what such a retry settles is the batch it REPLAYED joined with the fresh rescan — so the bare

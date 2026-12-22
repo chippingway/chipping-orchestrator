@@ -33,7 +33,7 @@ one read, built by the owner that decides what a prompt may carry.
 What is settled is settled AFTER the run, from the frozen batch, and only for
 an outcome that counts the input as delivered. The report transaction a run
 may record carries no consumed watermarks, so the settlement is the ordinary
-pinned one: `prompt_delivery` ratchets the issue-thread watermark forward and
+pinned one: `delivery_settlement` ratchets the issue-thread watermark forward and
 touches no field it did not deliver against.
 """
 from __future__ import annotations
@@ -49,9 +49,12 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     conversation_prompts as _conversation_prompts,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
+    delivery_settlement as _delivery_settlement,
     messages as _messages,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
+    prompt_delivery as _prompt_delivery,
 )
 from orchestrator.workflow.stages.implementing import (
     late_command as _late_command,
@@ -68,7 +71,7 @@ _UNBOUNDED_EXCERPT = None
 
 # What a batch nobody may consume carries in place of a delivery: no input was
 # evaluated, so there is nothing for a settlement to advance.
-_DELIVERED_NOTHING = _delivery.create_prompt_delivery_snapshot(entries=())
+_DELIVERED_NOTHING = _prompt_delivery.create_prompt_delivery_snapshot(entries=())
 
 # What `_continue_command_action` answers for a batch the retry classifier
 # leaves to the ordinary resume: no command on it, or a command somebody wrote
@@ -110,10 +113,10 @@ class _ReplyBatch:
     """
 
     state: PinnedState
-    delivery: _delivery.PromptDeliverySnapshot
+    delivery: _delivery_records.PromptDeliverySnapshot
     comments: tuple
-    regrounding: _delivery.IssuePromptDelivery
-    retrying: _delivery.IssuePromptDelivery
+    regrounding: _delivery_records.IssuePromptDelivery
+    retrying: _delivery_records.IssuePromptDelivery
     reserved: bool = False
     read: tuple = ()
     floor: int | None = None
@@ -144,7 +147,7 @@ class _ReplyBatch:
     def delivering(
         cls,
         state: PinnedState,
-        delivery: _delivery.PromptDeliverySnapshot,
+        delivery: _delivery_records.PromptDeliverySnapshot,
         quoted: tuple,
         *,
         read: _prompt_context.IssueRequirements,
@@ -206,7 +209,7 @@ class _ReplyBatch:
         thread -- so unseen pull-request feedback is left for the scan that
         owns it rather than skipped by a maximum taken across both.
         """
-        return _delivery.settle_delivery(self.state, self.delivery)
+        return _delivery_settlement.settle(self.delivery, self.state)
 
 
 def _freeze(
@@ -252,7 +255,7 @@ def _freeze(
         seen for seen in filter_trusted(_since(read.comments, state))
         if seen.id not in read.retained_ids
     ]
-    delivery = _delivery.create_prompt_delivery_snapshot(
+    delivery = _prompt_delivery.create_prompt_delivery_snapshot(
         issue_comments=_ReplyBatch.for_the_developer(unclaimed, state),
         max_chars=_UNBOUNDED_EXCERPT,
         retained_ids=read.retained_ids,
@@ -310,7 +313,7 @@ def _last_word_reserved(unclaimed: list, state: PinnedState) -> bool:
 
 
 def _quoted(
-    read: list, delivery: _delivery.PromptDeliverySnapshot,
+    read: list, delivery: _delivery_records.PromptDeliverySnapshot,
 ) -> tuple:
     """The comments behind the delivered half of one snapshot, in thread order.
 
@@ -319,7 +322,7 @@ def _quoted(
     """
     delivered_ids = {
         entry.id
-        for entry in delivery.delivered_inputs(_delivery.SURFACE_ISSUE_THREAD)
+        for entry in delivery.delivered_inputs(_delivery_fields.SURFACE_ISSUE_THREAD)
     }
     return tuple(seen for seen in read if seen.id in delivered_ids)
 

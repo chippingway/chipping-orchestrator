@@ -34,7 +34,7 @@ from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.github import developer_reports as _dev_reports
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
     report_records as _records,
     report_settlement_state as _settlement,
 )
@@ -206,7 +206,7 @@ class FixingReportCase:
             **{
                 PR_NUMBER_FIELD: PR_NUMBER,
                 BRANCH_FIELD: BRANCH,
-                _prompt_delivery.PINNED_USER_CONTENT_HASH: self.requirements(),
+                _delivery_fields.PINNED_USER_CONTENT_HASH: self.requirements(),
                 PR_WATERMARK: UNREAD_ID,
                 REVIEW_ROUND: 1,
                 PENDING_FIX_AT: OPENED_AT,

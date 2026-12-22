@@ -8,6 +8,7 @@ import unittest
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    delivery_settlement as _delivery_settlement,
     prompt_context as _prompt_context,
     prompt_delivery as _prompt_delivery,
     thread_delivery as _thread_delivery,
@@ -160,7 +161,8 @@ class ReadsThroughTest(unittest.TestCase):
             with self.subTest(boundary=boundary):
                 state = _recorded(0, QUOTED_ID, boundary)
                 reply = FakeComment(id=READ_TO, body="go on", user=FakeUser(AUTHOR))
-                _prompt_delivery.create_prompt_delivery_snapshot(issue_comments=[reply], state=state).settle(state)
+                snapshot = _prompt_delivery.create_prompt_delivery_snapshot(issue_comments=[reply], state=state)
+                _delivery_settlement.settle(snapshot, state)
                 self.assertEqual(state.get(LAST_ACTION), READ_TO)
                 self.assertEqual(state.get(DELIVERED_THROUGH), through)
 

@@ -71,6 +71,7 @@ from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
     prompt_context as _prompt_context,
+    prompt_inputs as _prompt_inputs,
     prompts as _prompts,
     retry_budget as _retry_budget,
     retry_ledger as _retry_ledger,
@@ -125,13 +126,13 @@ def _spawn_implementer(
         worktree=checkout.worktree,
         backend=session.backend,
         stage=_state._IMPLEMENTING_STAGE,
-        prompt=delivered.prompt(_prompts._build_implement_prompt(
+        prompt=_prompt_inputs.DeveloperPrompt(_prompts._build_implement_prompt(
             spec,
             delivered.issue_text,
             delivered.rendered_text,
             config.default_repo_specs(),
             split_rationale=_decomposition_prompts._handed_split_rationale(state),
-        )),
+        ), delivered.requirements_revision),
         agent_spec=session.spec,
         extra_args=session.extra_args,
         review_round=state.get("review_round", 0),

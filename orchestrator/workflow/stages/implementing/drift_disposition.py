@@ -43,7 +43,11 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.workflow.engine import comments as _comments, guards as _guards
+from orchestrator.workflow.engine import (
+    comments as _comments,
+    delivery_settlement as _delivery_settlement,
+    guards as _guards,
+)
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
     disposition as _disposition,
@@ -72,7 +76,7 @@ def _dispose_implementing_drift(
     # Every run that consumes nothing has returned by now, so what is left
     # read the prompt -- a timeout and a question included, since what the
     # park that follows says is wrong is the answer rather than the input.
-    drift.delivery.settle(state)
+    _delivery_settlement.settle(drift.delivery, state)
     # A quota stop's commit publishes only over a tree provably clean, as on
     # the ordinary disposition: any other the publication seam would park
     # under a reason that refuses the bare continue the quota needs.

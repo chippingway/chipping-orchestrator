@@ -72,6 +72,7 @@ from orchestrator.git.worktrees import naming as _naming
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
+    delivery_settlement as _delivery_settlement,
     guards as _guards,
     messages as _messages,
     report_delivery as _report_delivery,
@@ -518,7 +519,7 @@ def _resume_fixing_and_dispatch_result(
     # remains intact until publication.
     consumed = ()
     if run.reported:
-        consumed = _feedback._consumed_delivery(ctx.state, delivered).consumed_pairs(ctx.state)
+        consumed = _delivery_settlement.consumed_pairs(_feedback._consumed_delivery(ctx.state, delivered), ctx.state)
     elif not run.dev_result.unfinished_steps:
         _feedback._settle_consumed_feedback(ctx.state, delivered)
     _finishes_the_run(ctx, run, consumed, owed, routed=pending_fix_at_was_set)

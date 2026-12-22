@@ -85,7 +85,7 @@ from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    prompt_delivery as _delivery,
+    delivery_records as _delivery_records,
     report_records as _records,
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
@@ -156,7 +156,7 @@ def _resolves_the_subject(
     issue: Issue,
     state: PinnedState,
     pr_number,
-    delivered: _delivery.PromptDeliverySnapshot,
+    delivered: _delivery_records.PromptDeliverySnapshot,
 ) -> _review_comment._ResolvedSubject | None:
     """The subject this round's reviewer is handed, or None where it is not.
 

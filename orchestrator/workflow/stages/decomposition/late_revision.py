@@ -75,10 +75,10 @@ from orchestrator.agents import models as _agent_models, provider_failures as _p
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_records as _delivery_records,
     guards as _guards,
     messages as _messages,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
     prompt_notes as _prompt_notes,
     thread_delivery as _thread_delivery,
     usage as _usage,
@@ -359,7 +359,7 @@ def _revision_request(context: _LateContext, signal: _LateContentSignal) -> _dev
         _revision_prompt(issue_text, signal.guidance),
         stage=_DECOMPOSING_STAGE,
         pause_guard=True,
-        delivery=_delivery.IssuePromptDelivery(
+        delivery=_delivery_records.IssuePromptDelivery(
             entries=(), issue_text=issue_text, requirements_revision=signal.requirements_hash,
             rendered_text=_prompt_context._thread_text(signal.read),
         ),

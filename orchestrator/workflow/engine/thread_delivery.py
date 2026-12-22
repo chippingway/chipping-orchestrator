@@ -21,7 +21,7 @@ where it cut nothing -- through the newest it read that was quoted or is
 nobody's input. The documenting resume's full prompt quotes it the same way
 and records the same way, so a reply its excerpt cut stays unread while the
 boundary it answered moves over it. Every settlement after that moves the
-upper end from its own value (`prompt_delivery`), stopping below the first
+upper end from its own value (`delivery_settlement`), stopping below the first
 omission above it, and only where it already reaches the boundary the settled
 read began at -- below that, a park's stamp may stand over a reply the read
 never saw. A road that moves the boundary over replies it read -- a resume
@@ -57,8 +57,9 @@ from orchestrator.github.comments import is_trusted_author
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
     messages as _messages,
-    prompt_delivery as _prompt_delivery,
     run_grant_request as _run_grant_request,
 )
 
@@ -67,12 +68,12 @@ from orchestrator.workflow.engine import (
 DELIVERED_AFTER = "delivered_after_comment_id"
 
 # The newest issue-thread comment a developer prompt has been handed.
-DELIVERED_THROUGH = _prompt_delivery.PINNED_DELIVERED_THROUGH
+DELIVERED_THROUGH = _delivery_fields.PINNED_DELIVERED_THROUGH
 
 # What the floor reads as where the prompt that set it left nothing out.
 _FROM_THE_BEGINNING = 0
 
-_THREAD = _prompt_delivery.SURFACE_ISSUE_THREAD
+_THREAD = _delivery_fields.SURFACE_ISSUE_THREAD
 
 # A road that quoted no reply whole vouches for none.
 _NOTHING_QUOTED: frozenset = frozenset()
@@ -139,7 +140,7 @@ class DeliveredThread:
         return (self.after, self.through)
 
     @classmethod
-    def quoted(cls, delivered: _prompt_delivery.PromptDeliverySnapshot) -> DeliveredThread:
+    def quoted(cls, delivered: _delivery_records.PromptDeliverySnapshot) -> DeliveredThread:
         """The stretch `delivered`, a prompt over the WHOLE issue thread, quoted of it, before it joins a recorded one.
 
         The excerpt drops the oldest comments first, so what it left out is
@@ -195,7 +196,7 @@ class DeliveredThread:
 
 
 def records_delivery(
-    state: PinnedState, delivered: _prompt_delivery.PromptDeliverySnapshot | DeliveredThread,
+    state: PinnedState, delivered: _delivery_records.PromptDeliverySnapshot | DeliveredThread,
 ) -> None:
     """Record what `delivered`, a prompt over the WHOLE issue thread, quoted of it.
 
@@ -232,10 +233,10 @@ def reads_through(state: PinnedState, through: int) -> None:
     carries the stretch itself (`DeliveredThread.carry`).
     """
     delivered = DeliveredThread.read(state)
-    boundary = _whole(state.get(_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID))
+    boundary = _whole(state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID))
     if boundary is not None and delivered.reaches(boundary, None, None, state):
         state.set(DELIVERED_THROUGH, max(through, delivered.through))
-    state.set(_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, through)
+    state.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, through)
 
 
 def known_through(first_read: list, *recorded) -> int | None:

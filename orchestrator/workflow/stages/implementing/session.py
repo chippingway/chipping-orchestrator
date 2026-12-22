@@ -54,7 +54,7 @@ from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     prompts as _prompts,
 )
-from orchestrator.workflow.engine.prompt_delivery import IssuePromptDelivery
+from orchestrator.workflow.engine.delivery_records import IssuePromptDelivery
 from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
 from orchestrator.workflow.stages.implementing import (
     models as _models,
@@ -244,7 +244,7 @@ def _build_dev_spawn_prompt(
     preamble = _prompts._build_fresh_respawn_preamble(
         request.spec, delivery.issue_text, delivery.rendered_text, preamble_specs, split_rationale,
     )
-    prompt = delivery.prompt(f"{preamble}\n\n{request.followup_text}")
+    prompt = DeveloperPrompt(f"{preamble}\n\n{request.followup_text}", delivery.requirements_revision)
     return replace(prompt, findings=request.findings)
 
 

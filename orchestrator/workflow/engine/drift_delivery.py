@@ -59,9 +59,11 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
     drift as _drift,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
+    prompt_delivery as _prompt_delivery,
 )
 
 # What a surface a prompt quotes ENTIRE is recorded under: no bound at all, so
@@ -92,7 +94,7 @@ class _DriftPrompt:
     nothing invoked leaves the edit exactly as unanswered as it was.
     """
 
-    delivery: _delivery.IssuePromptDelivery
+    delivery: _delivery_records.IssuePromptDelivery
     text: str
 
 
@@ -162,7 +164,7 @@ def _pr_drift_resume_prompt(
     )
 
 
-def _settled_half(record: _delivery.PromptDeliverySnapshot) -> _delivery.PromptDeliverySnapshot:
+def _settled_half(record: _delivery_records.PromptDeliverySnapshot) -> _delivery_records.PromptDeliverySnapshot:
     """The half of a two-surface record its road settles from: the issue thread's, with the requirements revision.
 
     What it names on the pull request's conversation is left to the walk
@@ -171,12 +173,12 @@ def _settled_half(record: _delivery.PromptDeliverySnapshot) -> _delivery.PromptD
     an open pull request makes once its run is back, and the one its capture
     freezes for a recovery to make.
     """
-    return replace(record, entries=record.surface_provenance(_delivery.SURFACE_ISSUE_THREAD))
+    return replace(record, entries=record.surface_provenance(_delivery_fields.SURFACE_ISSUE_THREAD))
 
 
 def _delivered_pr_conversation(
     pr_comments: list, state: PinnedState,
-) -> _delivery.PromptDeliverySnapshot:
+) -> _delivery_records.PromptDeliverySnapshot:
     """The record of the PR-conversation comments a prompt appends WHOLE.
 
     Uncapped, because every comment handed over is quoted: a record taken
@@ -192,7 +194,7 @@ def _delivered_pr_conversation(
     while an entry nothing recorded would have stopped that walk there
     forever.
     """
-    return _delivery.create_prompt_delivery_snapshot(
+    return _prompt_delivery.create_prompt_delivery_snapshot(
         pr_conversation_comments=pr_comments,
         max_chars=_UNBOUNDED_EXCERPT,
         retained_ids=frozenset(_comments._orchestrator_ids(state)),
@@ -200,7 +202,7 @@ def _delivered_pr_conversation(
     )
 
 
-def _quoted_back(thread: list, conversation: list, state: PinnedState) -> _delivery.PromptDeliverySnapshot:
+def _quoted_back(thread: list, conversation: list, state: PinnedState) -> _delivery_records.PromptDeliverySnapshot:
     """The record of the comments a two-surface prompt quoted, read back by a recovery, for the cursor carry alone.
 
     Each surface's comments are the ones inside the stretch its capture froze
@@ -212,7 +214,7 @@ def _quoted_back(thread: list, conversation: list, state: PinnedState) -> _deliv
     what the trust filter refuses are recorded as the prompt's own record
     recorded them.
     """
-    return _delivery.create_prompt_delivery_snapshot(
+    return _prompt_delivery.create_prompt_delivery_snapshot(
         issue_comments=thread,
         pr_conversation_comments=conversation,
         max_chars=_UNBOUNDED_EXCERPT,
@@ -222,8 +224,8 @@ def _quoted_back(thread: list, conversation: list, state: PinnedState) -> _deliv
 
 
 def _both_surfaces(
-    issue_side: _delivery.PromptDeliverySnapshot,
-    appended: _delivery.PromptDeliverySnapshot,
+    issue_side: _delivery_records.PromptDeliverySnapshot,
+    appended: _delivery_records.PromptDeliverySnapshot,
 ) -> str:
     """The conversation two surfaces make, in the order the prompt reads it.
 
@@ -232,7 +234,7 @@ def _both_surfaces(
     """
     lines = [
         entry.rendered_line
-        for entry in appended.delivered_inputs(_delivery.SURFACE_PR_CONVERSATION)
+        for entry in appended.delivered_inputs(_delivery_fields.SURFACE_PR_CONVERSATION)
     ]
     if not lines:
         return issue_side.rendered_text

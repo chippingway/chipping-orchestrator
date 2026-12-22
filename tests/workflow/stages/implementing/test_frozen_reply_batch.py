@@ -22,7 +22,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     conversation_prompts as _conversation_prompts,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing import (
     late_command as _late_command,
@@ -269,7 +269,7 @@ class FrozenReadTest(_ParkedThread):
         self.assertNotIn(_LATE_REPLY, batch.followup + batch.regrounding.rendered_text)
         self.assertIn(f"@{_TRUSTED_AUTHOR}: {_GUIDANCE}", batch.followup)
         self.assertEqual(batch.regrounding.requirements_revision, revision)
-        self.assertEqual(self.state.get(_delivery.PINNED_USER_CONTENT_HASH), revision)
+        self.assertEqual(self.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), revision)
         self.assertNotIn(_LATE_REPLY, (batch.regrounding.issue_text.title, batch.regrounding.issue_text.body))
         self.assertEqual(self._watermark(), spoke)
         self.assertLess(spoke, landed)
@@ -280,7 +280,7 @@ class FrozenReadTest(_ParkedThread):
         # settled twice, or under a mark something later moved past it. The
         # requirements baseline is recorded through the reply it delivers, so
         # the drift check does not answer that reply again as an edit.
-        self.state.set(_delivery.PINNED_PR_LAST_COMMENT_ID, self.floor)
+        self.state.set(_delivery_fields.PINNED_PR_LAST_COMMENT_ID, self.floor)
         spoke = self._seed(_GUIDANCE)
         batch = self._freeze()
 
@@ -288,7 +288,7 @@ class FrozenReadTest(_ParkedThread):
             batch.settle(),
             (
                 (_state._LAST_ACTION_COMMENT_ID, spoke),
-                (_delivery.PINNED_USER_CONTENT_HASH, _content_hash._compute_user_content_hash(
+                (_delivery_fields.PINNED_USER_CONTENT_HASH, _content_hash._compute_user_content_hash(
                     self.issue, set(), comments=[
                         seen for seen in self.issue.comments if seen.id <= spoke
                     ],
@@ -298,7 +298,7 @@ class FrozenReadTest(_ParkedThread):
         batch.settle()
         self.assertEqual(self._watermark(), spoke)
         self.assertEqual(
-            self.state.get(_delivery.PINNED_PR_LAST_COMMENT_ID), self.floor,
+            self.state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID), self.floor,
         )
         later = self._seed(_LATE_REPLY)
         self.state.set(_state._LAST_ACTION_COMMENT_ID, later)

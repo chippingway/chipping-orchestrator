@@ -54,7 +54,8 @@ from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
+    delivery_settlement as _delivery_settlement,
 )
 from orchestrator.workflow.stages.fixing import (
     bookmarks as _bookmarks,
@@ -80,9 +81,9 @@ FROZEN = (
     _frozen.PUBLISHED_COMMIT,
     _frozen.PUBLISHED_LEASE,
     _frozen.PUBLISHED_PULL_REQUEST,
-    _prompt_delivery.PINNED_PR_LAST_COMMENT_ID,
-    _prompt_delivery.PINNED_PR_LAST_REVIEW_COMMENT_ID,
-    _prompt_delivery.PINNED_PR_LAST_REVIEW_SUMMARY_ID,
+    _delivery_fields.PINNED_PR_LAST_COMMENT_ID,
+    _delivery_fields.PINNED_PR_LAST_REVIEW_COMMENT_ID,
+    _delivery_fields.PINNED_PR_LAST_REVIEW_SUMMARY_ID,
 )
 
 
@@ -102,7 +103,7 @@ def road(
         route=_routes.CompletionRoute.PR_FEEDBACK,
         origin=WorkflowLabel.FIXING,
         requirements_revision=requirements,
-        watermarks=_feedback._consumed_delivery(ctx.state, delivered).consumed_pairs(ctx.state),
+        watermarks=_delivery_settlement.consumed_pairs(_feedback._consumed_delivery(ctx.state, delivered), ctx.state),
         spends=owed.fields + _reporting._SETTLES_THE_ROUND,
         frozen=_frozen.frozen_over_the_comment(ctx.state, FROZEN),
     ), checkout)

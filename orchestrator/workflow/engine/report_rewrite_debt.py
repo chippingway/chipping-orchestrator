@@ -91,7 +91,7 @@ from dataclasses import dataclass, replace
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
     report_record_state as _report_record_state,
     report_record_values as _record_values,
     report_records as _records,
@@ -235,7 +235,7 @@ class RewriteDebt:
             return False
         if settled.source_sha in {self.previous_head, self.rewritten_head}:
             return True
-        return squashed and settled.requirements_revision == state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+        return squashed and settled.requirements_revision == state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
 
     def _settled_subject(self, state: PinnedState) -> _records.ReportSubject | None:
         """What the report `state` last settled is about, on this debt's pull request and branch, or None."""
@@ -314,7 +314,7 @@ def pays_the_debt(state: PinnedState, head: str) -> bool:
     subject = settled.subject
     return (subject.pr_number, subject.source_sha, subject.requirements_revision, settled.mode) == (
         pinned_pull_request(state), head,
-        state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH), _records.ReportMode.PUBLISH,
+        state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), _records.ReportMode.PUBLISH,
     )
 
 

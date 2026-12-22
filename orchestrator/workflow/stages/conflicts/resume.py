@@ -54,14 +54,16 @@ from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_settlement as _delivery_settlement,
     drift_delivery as _drift_delivery,
     guards as _guards,
     messages as _messages,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
     prompt_notes as _prompt_notes,
     usage as _usage,
 )
+from orchestrator.workflow.engine.delivery_fields import PINNED_LAST_ACTION_COMMENT_ID
+from orchestrator.workflow.engine.delivery_records import IssuePromptDelivery
 from orchestrator.workflow.stages.conflicts import (
     guards as _conflict_guards,
     models as _models,
@@ -201,7 +203,7 @@ def _run_drift_resume(
     retried = None if reply is None else reply.retried
     answered = _drift_delivery._drift_resume_prompt(ctx.gh, ctx.issue, ctx.state, answering=retried)
     prompt = f"{_prompt_notes._CONTINUE_RETRY_PROMPT}\n\n{answered.text}" if retried else answered.text
-    consumed = ((_delivery.PINNED_LAST_ACTION_COMMENT_ID, reply.through),) if retried else ()
+    consumed = ((PINNED_LAST_ACTION_COMMENT_ID, reply.through),) if retried else ()
     settled = _drift_road.DriftReading.settled_by(answered.delivery, ctx.state)
     return _run_conflict_resume(
         ctx, prompt,
@@ -236,7 +238,7 @@ def _settles_what_it_delivered(
     if run.delivered is None:
         return
     if _resume_batch._counts_as_delivered(run.dev_result, run.paused):
-        run.delivered.settle(ctx.state)
+        _delivery_settlement.settle(run.delivered, ctx.state)
 
 
 def _resume_awaiting_human(
@@ -393,7 +395,7 @@ def _run_conflict_resume(
     followup: str,
     *,
     reply: _models._ParkedReply | None = None,
-    delivered: _delivery.IssuePromptDelivery | None = None,
+    delivered: IssuePromptDelivery | None = None,
     completion: CompletionRoad | None = None,
 ) -> _models._ConflictResumeRun:
     """Resume the locked dev session over `followup` and stamp the agent

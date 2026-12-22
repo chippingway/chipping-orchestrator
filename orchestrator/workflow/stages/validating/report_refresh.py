@@ -85,10 +85,10 @@ from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    delivery_records as _delivery_records,
     drift as _drift,
     guards as _guards,
     prompt_context as _prompt_context,
-    prompt_delivery as _prompt_delivery,
     prompts as _prompts,
     report_docs_lineage as _docs_lineage,
     report_rewrite_debt as _rewrite_debt,
@@ -208,7 +208,7 @@ def _answers_the_debt(
 
 
 def _waits_for_the_drift_road(
-    gh: GitHubClient, issue: Issue, state: PinnedState, delivery: _prompt_delivery.IssuePromptDelivery | None = None,
+    gh: GitHubClient, issue: Issue, state: PinnedState, delivery: _delivery_records.IssuePromptDelivery | None = None,
 ) -> bool:
     """Hold for requirements the drift check stood down for, dropping the note it stood down for.
 
@@ -309,7 +309,7 @@ def _refreshes_a_squashed_report(
     return True
 
 
-def _refreshes_the_report(refresh: _models._ReportRefresh, delivery: _prompt_delivery.IssuePromptDelivery) -> None:
+def _refreshes_the_report(refresh: _models._ReportRefresh, delivery: _delivery_records.IssuePromptDelivery) -> None:
     """Ask the developer for a fresh report of the rewritten head, over a world frozen first.
 
     A refusal parks before anything runs; a reading nobody could take holds.

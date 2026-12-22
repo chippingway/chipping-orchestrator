@@ -77,9 +77,9 @@ from types import MappingProxyType
 from orchestrator.git.base_sync import attempts as _attempts, state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    delivery_fields as _delivery_fields,
     guards as _guards,
     pinned_commit_models as _commit_models,
-    prompt_delivery as _prompt_delivery,
     report_commits as _commits,
     report_rewrite_debt as _rewrite_debt,
     rewrite_finish_debt as _debt,
@@ -159,13 +159,13 @@ ANNOUNCED_EVENT = _commits.ReportWrite(
 
 FINISH = _commits.ReportWrite(
     owned=_ATTEMPT | _PARK_FLAGS | {
-        _ROUND, _prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, FAILED_VERIFICATION,
+        _ROUND, _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, FAILED_VERIFICATION,
     },
     decided_on=frozenset(_durable._BOUND_RECORDS) | _ATTEMPT | _PARK_FLAGS | {_ROUND, _rewrite_debt.REWRITE_DEBT},
 )
 
 PARK = _commits.ReportWrite(
-    owned=_PARK_FLAGS | {_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID},
+    owned=_PARK_FLAGS | {_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID},
     decided_on=_CLAIM | _ATTEMPT | _PARK_FLAGS | {_ROUND},
 )
 
@@ -205,7 +205,7 @@ def retirement(finish: LandedFinish) -> PinnedState:
     """
     staged = staging(finish)
     if finish.retry is not None:
-        staged.set(_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, finish.retry)
+        staged.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, finish.retry)
         staged.set(_base_sync_state._AWAITING_HUMAN, False)
         staged.set(_base_sync_state._PARK_REASON, None)
     _attempts._clears_the_attempt(staged)

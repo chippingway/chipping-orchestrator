@@ -53,15 +53,15 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
+    delivery_fields as _delivery_fields,
     messages as _messages,
-    prompt_delivery as _prompt_delivery,
 )
 from orchestrator.workflow.late_split import formats as _formats
 
 log = logging.getLogger("orchestrator.workflow")
 
-_FLOOR = _prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID
-_BASELINE = _prompt_delivery.PINNED_USER_CONTENT_HASH
+_FLOOR = _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID
+_BASELINE = _delivery_fields.PINNED_USER_CONTENT_HASH
 
 # The two marks a spent retry is recorded read on, which a write spending one owns.
 REPLY_FIELDS = (_FLOOR, _BASELINE)

@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
-from orchestrator.workflow.engine.prompt_delivery import PromptDeliverySnapshot
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.stages.implementing.late_gate_models import _Spends
 
 

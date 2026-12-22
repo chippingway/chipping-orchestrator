@@ -54,7 +54,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
-    prompt_delivery as _delivery,
+    delivery_records as _delivery_records,
     run_grant_request as _run_grant_request,
     thread_delivery as _thread_delivery,
 )
@@ -127,7 +127,7 @@ def _nobody_is_owed(
 
 
 def _delivered_here(
-    delivered: _delivery.PromptDeliverySnapshot | None,
+    delivered: _delivery_records.PromptDeliverySnapshot | None,
 ) -> set:
     """The ids one frozen prompt record leaves no reader owed.
 
@@ -152,7 +152,7 @@ def _delivered_here(
 def _bump_in_review_watermarks(
     ctx: _models._InReviewContext,
     *,
-    delivered: _delivery.PromptDeliverySnapshot | None = None,
+    delivered: _delivery_records.PromptDeliverySnapshot | None = None,
 ) -> bool:
     """Carry the issue-side watermark (`pr_last_comment_id`) over what this
     tick wrote, and stop there.

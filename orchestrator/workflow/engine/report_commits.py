@@ -116,9 +116,9 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_fields as _delivery_fields,
     pinned_commit as _commit,
     pinned_commit_models as _models,
-    prompt_delivery as _prompt_delivery,
     report_record_values as _record_values,
     report_records as _records,
     stage_targets as _stage_targets,
@@ -233,7 +233,7 @@ class ReportCommit:
             supported=staged.supported,
         )
         if notice:
-            reserved.set(_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
+            reserved.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
         guard, kept = self._guarded(reserved, write, notice=notice or ledger_entry)
         prepared = _commit.prepare(self.gh, self.issue, guard, reserved.state_data, kept)
         self.withholds(prepared)

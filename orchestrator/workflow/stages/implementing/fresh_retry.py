@@ -11,11 +11,11 @@ from github.Issue import Issue
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import (
+    delivery_records as _delivery_records,
     observations as _observations,
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
     run_ledger as _run_ledger,
     run_ledger_values as _ledger,
 )
@@ -42,7 +42,7 @@ class FreshRetry:
     def observe(self, issue: Issue) -> None:
         self.issue_after_run = issue
 
-    def prepare(self, failed_session: str | None) -> _delivery.IssuePromptDelivery | None:
+    def prepare(self, failed_session: str | None) -> _delivery_records.IssuePromptDelivery | None:
         """Drop the failed session durably before any fallible replacement read or new charge."""
         if not self._drop_session(failed_session):
             return None

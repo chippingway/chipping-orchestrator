@@ -67,9 +67,9 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
+    delivery_fields as _delivery_fields,
     guards as _guards,
     messages as _messages,
-    prompt_delivery as _delivery,
 )
 from orchestrator.workflow.stages.validating import (
     models as _models,
@@ -196,9 +196,9 @@ def _parks(
     that report as stale. The usage limit's park records the baseline the
     round settled, as it always did.
     """
-    baseline = reviewer_run.resolved_over.get(_delivery.PINNED_USER_CONTENT_HASH)
+    baseline = reviewer_run.resolved_over.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
     if park[0] == _state._REASON_REVIEWER_CYBER_POLICY and baseline is not None:
-        state.set(_delivery.PINNED_USER_CONTENT_HASH, baseline)
+        state.set(_delivery_fields.PINNED_USER_CONTENT_HASH, baseline)
     correlation = {
         "agent_role": "reviewer",
         "session_id": reviewer_run.agent_result.session_id,

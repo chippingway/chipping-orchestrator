@@ -43,8 +43,8 @@ from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github.comments import filter_trusted
 from orchestrator.workflow.engine import (
+    delivery_records as _delivery_records,
     prompt_context as _prompt_context,
-    prompt_delivery as _prompt_delivery,
     prompts as _prompts,
     thread_delivery as _thread_delivery,
 )
@@ -145,7 +145,7 @@ def _prepare_documenting_worktree(ctx: _models._DocumentingContext, wt):
 
 
 def _documentation_request(
-    ctx: _models._DocumentingContext, delivery: _prompt_delivery.IssuePromptDelivery,
+    ctx: _models._DocumentingContext, delivery: _delivery_records.IssuePromptDelivery,
 ) -> _dev_resume_request._DevResumeRequest:
     """Render the documentation instructions over the issue and thread captured together."""
     prompt = _prompts._build_documentation_prompt(
@@ -157,7 +157,7 @@ def _documentation_request(
     )
 
 
-def _answered_reply(ctx: _models._DocumentingContext) -> _prompt_delivery.IssuePromptDelivery | None:
+def _answered_reply(ctx: _models._DocumentingContext) -> _delivery_records.IssuePromptDelivery | None:
     """Move the reply boundary over the new trusted replies, and read the thread the resume's prompt quotes.
 
     None, moving nothing, where no trusted reply has arrived.

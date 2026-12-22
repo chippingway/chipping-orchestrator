@@ -55,8 +55,8 @@ from pathlib import Path
 
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
+    delivery_records as _delivery_records,
     drift_delivery as _drift_delivery,
-    prompt_delivery as _prompt_delivery,
 )
 from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift, captured_rereads as _rereads
 from orchestrator.workflow.stages.in_review import drift as _drift, models as _models, state as _state
@@ -107,7 +107,7 @@ def _context(admitted: _recovery_models.AdmittedCompletion) -> _models._InReview
 
 def _carried(
     context: _models._InReviewContext, admitted: _recovery_models.AdmittedCompletion,
-) -> _prompt_delivery.PromptDeliverySnapshot | None:
+) -> _delivery_records.PromptDeliverySnapshot | None:
     """The record the cursor carry is handed: what the run's prompt quoted on either surface, read back; None unread.
 
     Read back over the stretches the capture froze

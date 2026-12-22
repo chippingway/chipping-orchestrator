@@ -84,8 +84,8 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_fields as _delivery_fields,
     pinned_commit_models as _commit_models,
-    prompt_delivery as _prompt_delivery,
     report_commits as _commits,
     report_record_values as _record_values,
     review_subjects as _review_subjects,
@@ -120,7 +120,7 @@ _RETURNED = frozenset((
 _PARKED = frozenset((
     _AWAITING_HUMAN,
     _state._PARK_REASON,
-    _prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID,
+    _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID,
     _comments._ORCH_COMMENT_IDS,
     _state._CYBER_POLICY_FLOOR,
     _state._CYBER_POLICY_NOTICE,

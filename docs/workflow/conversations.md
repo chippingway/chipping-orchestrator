@@ -142,7 +142,7 @@ about it:
   A parked decomposition's tick, and one spending an attempt a `retry_cap` continuation bought, quotes its own frozen
   read instead (`DecomposerReplies.conversation`, built on `_thread_delivery`): the part the park had read under the
   same bound, the replies past it whole, and the record its run settles.
-- `_delivered_thread` takes the read itself and hands back a `prompt_delivery` snapshot: the same text, plus the
+- `_delivered_thread` takes the read itself and hands back an `IssuePromptDelivery` snapshot: the same text, plus the
   record of which comments it is made of, which ones the bound left out, and the requirements revision that read
   fingerprints to. The implementing fresh spawn, every requirements-drift resume and the validating reviewer round
   build their prompts from it. The drift resumes always settle it afterwards; the fresh spawn settles it only where
@@ -520,16 +520,16 @@ run may record carries no consumed watermarks to freeze it onto. The settlement 
 the question the run came back with is still the disposition's to answer.
 
 The **PR-feedback fix round** on `workflow:fixing` records the same thing through the same producer
-(`workflow/engine/prompt_delivery.py`): a pushed fix, an `ACK:`, a timeout, a dirty-tree park, and a question park all
-delivered the prompt, so all of them record what it carried, while a run the circuit never invoked, one a shutdown
+(`workflow/engine/delivery_settlement.py`): a pushed fix, an `ACK:`, a timeout, a dirty-tree park, and a question park
+all delivered the prompt, so all of them record what it carried, while a run the circuit never invoked, one a shutdown
 killed, and one an operator paused mid-run record nothing. Each surface of that batch settles the reader that owns it,
 so the issue-thread half moves `last_action_comment_id` and the delivered stretch and the pull-request halves do not —
 `pr_last_comment_id` moving no further than the round's thread and pull-request reads prove complete — and an accepted
 `/orchestrator continue` settles the batch it replayed joined with the fresh rescan — including the bare command the
 prompt deliberately never hands the developer, on the surface that command was typed into. That replay is rebuilt per
 surface from the id list the `in_review` route recorded and from nothing else: a surface whose list is missing or
-damaged replays nothing, since no other field names the batch's members, so a fresh developer is never handed part of
-a round as the whole of it, and a park left with nothing to replay refuses the bare command.
+damaged replays nothing, since no other field names the batch's members, so a fresh developer is never handed part of a
+round as the whole of it, and a park left with nothing to replay refuses the bare command.
 
 That round can also end on a report outcome, since its prompt teaches the contract like every other developer prompt
 and asks by name for an item wanting report content only to be answered in the report with no commit for it. Such a

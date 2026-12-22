@@ -32,7 +32,7 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
     report_delivery_state as _delivery_state,
     report_outcome_models as _outcome_models,
     report_outcomes as _outcomes,
@@ -50,7 +50,7 @@ log = logging.getLogger("orchestrator.workflow")
 # never written.
 MINTED_FROM = frozenset((
     _records.DELIVERED_REPORT, _records.PENDING_REPORT, _records.CURRENT_REPORT,
-    _prompt_delivery.PINNED_USER_CONTENT_HASH,
+    _delivery_fields.PINNED_USER_CONTENT_HASH,
 ))
 
 # How a transaction minted here is named. The revision is what makes it
@@ -66,7 +66,7 @@ def report_requirements(state: _pinned_state.PinnedState, handed_revision: str |
     snapshot's `requirements_revision` names the newer revision the attempt
     received.
     """
-    revision = handed_revision or state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+    revision = handed_revision or state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
     return revision if isinstance(revision, str) else ""
 
 
@@ -210,7 +210,7 @@ def _boundaries(watermarks: tuple) -> tuple:
     """
     return tuple(
         (consumed_field, consumed) for consumed_field, consumed in watermarks
-        if consumed_field != _prompt_delivery.PINNED_USER_CONTENT_HASH
+        if consumed_field != _delivery_fields.PINNED_USER_CONTENT_HASH
     )
 
 

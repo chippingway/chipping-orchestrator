@@ -73,6 +73,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_settlement as _delivery_settlement,
     drift as _engine_drift,
     drift_delivery as _drift_delivery,
     guards as _guards,
@@ -166,7 +167,7 @@ def _finish_validating_drift(
     # parks -- and for none that did not: delivery says the developer was
     # handed those words, never that they are resolved.
     if _resume_batch._counts_as_delivered(run.agent_result, run.paused):
-        run.delivery.settle(state)
+        _delivery_settlement.settle(run.delivery, state)
     owed = _rounds._spends_next_round(state) if run.spends is None else run.spends
     outcome = _outcomes._post_user_content_change_result(
         gh,
