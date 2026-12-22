@@ -873,9 +873,10 @@ as the check's run itself, with the error pytest printed, unless an entry gives 
 print `ERROR:` and a message too, and the entry's scenario name leads it. Where a summary line carries no error — pytest
 drops it from a line too long for the terminal — the exception the section pytest printed for that failure shows gives
 one, each section going to one summary line of its own run, else the error of the entry naming the failure, else a line
-saying the summary gave none. pytest's output is read as `workflow/engine/review_findings_pytest.py` reads it, so
-nothing pytest captured from a test, or reported under a heading for what did not fail, is read as a failure of its own,
-and each of several runs in one check's output leads with its own failures. Otherwise the check leads with each entry
+saying the summary gave none. pytest's output is read as `workflow/engine/review_findings_pytest.py` and the run
+structure under it, `review_findings_pytest_runs.py` and `review_findings_pytest_regions.py`, read it, so nothing pytest
+captured from a test, or reported under a heading for what did not fail, is read as a failure of its own, and each of
+several runs in one check's output leads with its own failures. Otherwise the check leads with each entry
 whose error its output shows whole — ending a line of it, no word running on into its start, so an error opening
 another's, `stale` beside `stale report`, backs no run showing only the longer — matched by that error, never by the
 command, so two runs of `.venv/bin/python -` each lead with their own scenario and are never merged — or with a line
