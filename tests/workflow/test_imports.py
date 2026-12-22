@@ -48,6 +48,9 @@ _ENGINE_OWNERS = (
     "publication_holds",
 
     "prompt_context",
+    "delivery_fields",
+    "delivery_records",
+    "delivery_settlement",
     "prompt_delivery",
     "prompt_inputs",
     "park_watermarks",
@@ -284,6 +287,24 @@ _FLAT_MODULES = (
     "orchestrator.workflow_messages",
 )
 
+# The prompt-delivery owners, split by job. The vocabulary is read by owners
+# that only name a pinned field or a surface, so it loads nothing from the
+# GitHub layer or the rest of the engine. The records are what classification
+# and settlement both build on, so they load neither owner, nor the comment
+# trust rules the first needs, nor the pinned-state model the second writes.
+_DELIVERY_FIELDS = "orchestrator.workflow.engine.delivery_fields"
+
+_DELIVERY_RECORDS = "orchestrator.workflow.engine.delivery_records"
+
+_FIELDS_HELD_FROM = ("orchestrator.github", "orchestrator.workflow.engine.")
+
+_RECORDS_HELD_FROM = (
+    "orchestrator.github.comments",
+    "orchestrator.github.pinned_state",
+    "orchestrator.workflow.engine.prompt_delivery",
+    "orchestrator.workflow.engine.delivery_settlement",
+)
+
 # The vocabularies and transition guard retain one defining owner each.
 _STATE_NAMES = ("ControlLabel", "WorkflowLabel")
 
@@ -400,6 +421,26 @@ class OwnerImportSiteTest(unittest.TestCase):
         for module in _FLAT_MODULES:
             with self.subTest(module=module):
                 self.assertIsNone(find_spec(module))
+
+
+class DeliveryOwnerDirectionTest(unittest.TestCase):
+    """The prompt-delivery owners depend one way: vocabulary, records, then classification and settlement."""
+
+    def test_vocabulary_loads_no_github_or_engine(self) -> None:
+        probe = probe_import(_DELIVERY_FIELDS)
+        self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+        reached = [
+            name for name in sorted(probe.modules)
+            if name.startswith(_FIELDS_HELD_FROM) and name != _DELIVERY_FIELDS
+        ]
+        self.assertEqual(reached, [])
+
+    def test_records_load_no_trust_or_pinned_state(self) -> None:
+        probe = probe_import(_DELIVERY_RECORDS)
+        self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+        self.assertEqual(
+            [name for name in _RECORDS_HELD_FROM if name in probe.modules], [],
+        )
 
 
 if __name__ == "__main__":

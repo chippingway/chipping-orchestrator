@@ -37,7 +37,7 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import prompt_delivery as _delivery, thread_delivery as _thread_delivery
+from orchestrator.workflow.engine import delivery_records as _delivery_records, thread_delivery as _thread_delivery
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ class _ConflictResumeRun:
     worktree: Path
     dev_result: AgentResult
     paused: bool
-    delivered: _delivery.PromptDeliverySnapshot | None = None
+    delivered: _delivery_records.PromptDeliverySnapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,7 @@ class _ParkedReply:
     followup: str
     through: int
     retried: frozenset = frozenset()
-    grounding: _delivery.IssuePromptDelivery | None = None
+    grounding: _delivery_records.IssuePromptDelivery | None = None
     quoted: frozenset = frozenset()
 
     def delivered_by(self, run_result: AgentResult, gh: GitHubClient, issue: Issue, state: PinnedState) -> None:

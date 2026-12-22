@@ -25,7 +25,9 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    prompt_delivery,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
+    prompt_delivery as _prompt_delivery,
     prompt_inputs,
 )
 
@@ -157,16 +159,16 @@ def _thread_delivery(
     *,
     retained_ids: frozenset = _NO_RETAINED_IDS,
     **naming,
-) -> prompt_delivery.PromptDeliverySnapshot:
+) -> _delivery_records.PromptDeliverySnapshot:
     """Build a delivery snapshot for an already-read list of comments.
 
-    `naming` carries what the snapshot is told about who wrote what, beyond
-    the recorded ids: `pat_login`, `requirements_revision`, the
-    `state_comment_id` of a read taken by the pinned comment's identity, and
-    the `state` whose watermarks the read was bounded by -- which is what
-    keeps an omission already below a cursor from holding that cursor back.
+    `naming` carries what the snapshot is told beyond the recorded ids:
+    `requirements_revision`, the `state_comment_id` of a read taken by the
+    pinned comment's identity, and the `state` whose watermarks the read was
+    bounded by -- which is what keeps an omission already below a cursor from
+    holding that cursor back.
     """
-    return prompt_delivery.create_prompt_delivery_snapshot(
+    return _prompt_delivery.create_prompt_delivery_snapshot(
         issue_comments=issue_comments,
         max_chars=max_chars,
         retained_ids=retained_ids,
@@ -181,7 +183,7 @@ def _delivered_thread(
     max_chars: int = _EXCERPT_CHARS,
     *,
     answering: frozenset | None = None,
-) -> prompt_delivery.IssuePromptDelivery:
+) -> _delivery_records.IssuePromptDelivery:
     """One read of an issue thread: the text a prompt quotes, and its record.
 
     Taking the read here is what keeps those from being two questions.
@@ -222,7 +224,7 @@ def _delivered_thread(
         thread = [seen for seen in thread if seen.id not in answering]
     read = IssueRequirements.read(issue, state, comments=thread)
     if answering is not None:
-        cursor = state.get(prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID)
+        cursor = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
         replies = read.comments
         if isinstance(cursor, int):
             replies = [seen for seen in read.comments if seen.id > cursor]
@@ -258,14 +260,14 @@ class IssueRequirements:
             read = tuple(seen for seen in read if seen.id <= through)
         return _content_hash._hash_requirements(self.issue.title, self.issue.body, read, self.retained_ids)
 
-    def delivery(self, **options) -> prompt_delivery.IssuePromptDelivery:
+    def delivery(self, **options) -> _delivery_records.IssuePromptDelivery:
         """Fingerprint the whole issue read, including context the prompt's excerpt may omit."""
-        return prompt_delivery.IssuePromptDelivery.from_read(
+        return _prompt_delivery.create_issue_prompt_delivery(
             self.issue, self.requirements_revision,
             retained_ids=self.retained_ids, state_comment_id=self.state_comment_id, **options,
         )
 
-    def conversation(self, *, excluding: frozenset = _NOTHING_LEFT_OUT) -> prompt_delivery.IssuePromptDelivery:
+    def conversation(self, *, excluding: frozenset = _NOTHING_LEFT_OUT) -> _delivery_records.IssuePromptDelivery:
         """A re-grounding excerpt that settles no watermarks."""
         quoted = (seen for seen in self.comments if seen.id not in excluding)
         history = self.delivery(issue_comments=quoted, max_chars=_EXCERPT_CHARS)

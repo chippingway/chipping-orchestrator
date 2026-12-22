@@ -48,7 +48,7 @@ from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.stages.validating import models as _models, review_verdicts as _verdicts
@@ -68,7 +68,7 @@ def road(context: _models._RequestedChanges, before_sha: str, spends: tuple) -> 
     caller froze it for that report.
     """
     state = context.state
-    baseline = state.get(_prompt_delivery.PINNED_USER_CONTENT_HASH)
+    baseline = state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
     handoff = _records.CompletionHandoff(
         route=_routes.CompletionRoute.REQUESTED_CHANGES,
         origin=WorkflowLabel.FIXING,

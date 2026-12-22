@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import delivery_settlement as _delivery_settlement
 from orchestrator.workflow.stages.fixing import feedback as _feedback
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakePR, FakeUser, make_issue
 
@@ -57,7 +58,8 @@ class CrossReadRaceTest(unittest.TestCase):
     def test_a_report_freezes_no_pair_over_the_reply(self) -> None:
         # A round finishing on a report freezes its pairs for the write that
         # settles it, and those carry the same bound as the direct settlement.
-        frozen = _feedback._consumed_delivery(self.state, self._raced_scan()).consumed_pairs(self.state)
+        delivered = _feedback._consumed_delivery(self.state, self._raced_scan())
+        frozen = _delivery_settlement.consumed_pairs(delivered, self.state)
 
         self.assertLess(dict(frozen).get(PR_LAST, SETTLED_ID), RACED_REPLY_ID)
 

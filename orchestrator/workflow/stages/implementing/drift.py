@@ -45,6 +45,7 @@ from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_settlement as _delivery_settlement,
     drift_delivery as _drift_delivery,
     retry_ledger as _retry_ledger,
     usage as _usage,
@@ -172,4 +173,4 @@ def _settle_edit_on_the_spawn(
     agent ran for, which carries no record at all.
     """
     if prepared.delivery is not None and prepared.agent_result.invoked:
-        prepared.delivery.settle(state)
+        _delivery_settlement.settle(prepared.delivery, state)

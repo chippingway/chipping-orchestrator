@@ -35,7 +35,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
-    prompt_delivery as _delivery,
+    prompt_delivery as _prompt_delivery,
     run_grant_request as _run_grant_request,
 )
 from orchestrator.workflow.stages.implementing import state as _state
@@ -65,7 +65,7 @@ def _fresh_replies(
     quoting the state marker is a reply, and a road that could not see it
     would decide over the words meant to end the park.
     """
-    return _answering(_delivery.human_replies(
+    return _answering(_prompt_delivery.human_replies(
         gh.comments_after(
             issue, state.get(_state._LAST_ACTION_COMMENT_ID),
             state_comment_id=state.comment_id,

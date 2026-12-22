@@ -59,7 +59,9 @@ from orchestrator.config import models as _config_models
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
     comments as _comments,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
+    delivery_settlement as _delivery_settlement,
     review_evidence_prompts as _evidence_prompts,
     review_subjects as _review_subjects,
     review_verification_models as _verification_models,
@@ -80,7 +82,7 @@ class _ReviewerRun:
     # the batch a park froze for a developer prompt: the two are different
     # reads under different bounds, and a mark taken from the wider one
     # crosses words this reviewer's excerpt cut short.
-    delivery: _delivery.PromptDeliverySnapshot
+    delivery: _delivery_records.PromptDeliverySnapshot
     # The pull request, head, requirements, and report this round's prompt
     # handed the reviewer, which is what an approval of it covers.
     subject: _review_subjects.ReviewSubject
@@ -354,17 +356,17 @@ class _AwaitingValidation:
         road has carried and the bounded round a grant buys may never quote.
         """
         answered = getattr(command, "id", None)
-        _delivery.settle_delivery(
-            self.state,
+        _delivery_settlement.settle(
             replace(
                 self.batch.delivery,
                 requirements_revision=None,
                 entries=tuple(
                     entry if entry.id == answered or entry.is_filtered
-                    else entry.with_status(_delivery.STATUS_OMITTED)
+                    else entry.with_status(_delivery_fields.STATUS_OMITTED)
                     for entry in self.batch.delivery.entries
                 ),
             ),
+            self.state,
         )
 
     def already_answered(self, command) -> bool:

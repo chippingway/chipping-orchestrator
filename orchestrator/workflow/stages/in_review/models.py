@@ -35,7 +35,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import prompt_delivery as _delivery, thread_delivery as _thread_delivery
+from orchestrator.workflow.engine import delivery_records as _delivery_records, thread_delivery as _thread_delivery
 
 
 @dataclass(frozen=True)
@@ -110,8 +110,8 @@ class _DriftResume:
     dev_result: Any
     paused: bool
     before_sha: Any
-    delivery: _delivery.PromptDeliverySnapshot
-    carried: _delivery.PromptDeliverySnapshot | None = None
+    delivery: _delivery_records.PromptDeliverySnapshot
+    carried: _delivery_records.PromptDeliverySnapshot | None = None
 
     @property
     def requirements_revision(self) -> str:

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
-from orchestrator.workflow.engine.prompt_delivery import PromptDeliverySnapshot
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 
 # What one fresh spawn answers with: the run, the live-pause decision read
 # after it, and the record of the conversation its prompt quoted.

@@ -49,6 +49,7 @@ from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
+    delivery_settlement as _delivery_settlement,
     report_records as _report_records,
     verification_records as _evidence_records,
 )
@@ -108,7 +109,7 @@ def road(
         route=_routes.CompletionRoute.REQUESTED_CHANGES,
         origin=WorkflowLabel.FIXING,
         requirements_revision=requirements,
-        watermarks=_feedback._consumed_delivery(ctx.state, delivered).consumed_pairs(ctx.state),
+        watermarks=_delivery_settlement.consumed_pairs(_feedback._consumed_delivery(ctx.state, delivered), ctx.state),
         spends=owed.fields + _reporting._SETTLES_THE_ROUND,
         frozen=_frozen.frozen_over_the_comment(ctx.state, FROZEN),
     ), checkout)

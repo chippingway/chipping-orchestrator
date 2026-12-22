@@ -30,7 +30,8 @@ from orchestrator.observability.analytics.observations.assessments import Delive
 from orchestrator.workflow import state as _workflow_state
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
 )
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
 from orchestrator.workflow.stages.implementing import (
@@ -54,8 +55,8 @@ class _DevResumeRequest:
     pause_guard: bool = False
     # The requirements delivered with the followup. A bare retry resumes
     # its transcript and carries only the context for a replacement session.
-    delivery: _delivery.PromptDeliverySnapshot | None = None
-    regrounding: _delivery.IssuePromptDelivery | None = None
+    delivery: _delivery_records.PromptDeliverySnapshot | None = None
+    regrounding: _delivery_records.IssuePromptDelivery | None = None
     # The launch the resume is, where it is owed exactly once -- a handed
     # change request's developer: the lifetime run count it is owed at and
     # what else it stands on, which the run circuit holds it to on the
@@ -80,10 +81,10 @@ class _DevResumeRequest:
     findings: DeliveredFindings | None = None
 
     @property
-    def fresh_delivery(self) -> _delivery.IssuePromptDelivery | None:
+    def fresh_delivery(self) -> _delivery_records.IssuePromptDelivery | None:
         if self.regrounding is not None:
             return self.regrounding
-        return self.delivery if isinstance(self.delivery, _delivery.IssuePromptDelivery) else None
+        return self.delivery if isinstance(self.delivery, _delivery_records.IssuePromptDelivery) else None
 
     @property
     def resumed_requirements(self) -> str | None:
@@ -91,7 +92,7 @@ class _DevResumeRequest:
             return self.delivery.requirements_revision
         if self.completion is not None:
             return self.completion.handoff.requirements_revision or None
-        baseline = self.state.get(_delivery.PINNED_USER_CONTENT_HASH)
+        baseline = self.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
         return baseline if isinstance(baseline, str) else None
 
     @property

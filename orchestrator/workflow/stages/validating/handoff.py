@@ -81,8 +81,8 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_fields as _delivery_fields,
     pinned_commit_models as _commit_models,
-    prompt_delivery as _prompt_delivery,
     report_commits as _commits,
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
@@ -190,7 +190,7 @@ SQUASH_PARK = _commits.ReportWrite(
     owned=frozenset((
         _verdicts.RETURNED_VERDICT,
         *_PARK_FLAGS,
-        _prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID,
+        _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID,
         _comments._ORCH_COMMENT_IDS,
     )),
     decided_on=HELD_ON,

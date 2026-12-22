@@ -29,13 +29,14 @@ Watermarks may only go FORWARD, which is what makes replaying a settlement safe
 is one no later comment is ever fresh against.
 
 The watermark half of the table is not spelled here at all: it is BUILT from
-`prompt_delivery`'s own `WATERMARK_FIELDS` and `PINNED_USER_CONTENT_HASH`, the
-owner that produces the pairs a transaction freezes. Two lists would be two
-lists, and the failure a drifted one causes is silent at exactly the wrong
-moment: a producer surface this table had never heard of makes one member
-unreadable, which refuses the WHOLE group, which holds a transaction whose
-report is written and whose feedback is already answered. Read off the
-producer, that cannot happen -- and what each field may hold still belongs
+`delivery_fields`' own `WATERMARK_FIELDS` and `PINNED_USER_CONTENT_HASH`, the
+vocabulary the settlement that produces the pairs a transaction freezes
+(`delivery_settlement`) writes them under. Two lists would be two lists, and
+the failure a drifted one causes is silent at exactly the wrong moment: a
+producer surface this table had never heard of makes one member unreadable,
+which refuses the WHOLE group, which holds a transaction whose report is
+written and whose feedback is already answered. Read off the producer's
+vocabulary, that cannot happen -- and what each field may hold still belongs
 here, because a key names a shape this domain has to bound.
 """
 from __future__ import annotations
@@ -44,7 +45,7 @@ from collections.abc import Callable
 from types import MappingProxyType
 
 from orchestrator.workflow.engine import (
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
     report_record_values as _record_values,
 )
 from orchestrator.workflow.late_split import formats as _formats
@@ -90,8 +91,8 @@ def _digest(consumed: object) -> bool:
 # the same snapshot settles -- so a surface added there is consumable here on
 # the commit that adds it rather than on the tick that refuses a record for it.
 _CONSUMABLE_FIELDS = MappingProxyType({
-    **dict.fromkeys(_delivery.WATERMARK_FIELDS, _counted),
-    _delivery.PINNED_USER_CONTENT_HASH: _digest,
+    **dict.fromkeys(_delivery_fields.WATERMARK_FIELDS, _counted),
+    _delivery_fields.PINNED_USER_CONTENT_HASH: _digest,
 })
 
 

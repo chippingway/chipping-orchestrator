@@ -85,14 +85,15 @@ import logging
 
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_settlement as _delivery_settlement,
     drift as _engine_drift,
     drift_delivery as _drift_delivery,
     guards as _guards,
-    prompt_delivery as _delivery,
     report_delivery as _report_delivery,
     report_records as _records,
     usage as _usage,
 )
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.stages.implementing import (
     drift_road as _drift_road,
     resume as _dev_resume,
@@ -273,7 +274,7 @@ def _dispose_drift_result(
 
 def _settles_what_it_delivered(
     ctx: _models._InReviewContext, resume: _models._DriftResume,
-) -> _delivery.PromptDeliverySnapshot | None:
+) -> PromptDeliverySnapshot | None:
     """Record the frozen prompt as read, and say whether it may be.
 
     The issue thread's reply boundary and delivered stretch, and the
@@ -310,7 +311,7 @@ def _settles_what_it_delivered(
     """
     if not _resume_batch._counts_as_delivered(resume.dev_result, resume.paused):
         return None
-    _drift_delivery._settled_half(resume.delivery).settle(ctx.state)
+    _delivery_settlement.settle(_drift_delivery._settled_half(resume.delivery), ctx.state)
     return resume.delivery if resume.carried is None else resume.carried
 
 

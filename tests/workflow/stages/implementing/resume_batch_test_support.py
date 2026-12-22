@@ -19,7 +19,7 @@ from orchestrator.github.pinned_state import PINNED_STATE_MARKER
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing import (
     resume as _resume,
@@ -123,7 +123,7 @@ class _ParkedThread(_PatchedWorkflowMixin):
         self.github.seed_state(ISSUE_NUMBER, **{
             _state._AWAITING_HUMAN: True,
             _state._LAST_ACTION_COMMENT_ID: PARKED_AT,
-            _delivery.PINNED_USER_CONTENT_HASH: _content_hash._compute_user_content_hash(
+            _delivery_fields.PINNED_USER_CONTENT_HASH: _content_hash._compute_user_content_hash(
                 self.issue, set(), comments=[
                     seen for seen in self.issue.comments if seen.id <= floor
                 ],

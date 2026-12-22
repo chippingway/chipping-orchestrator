@@ -65,7 +65,6 @@ exact lease.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _probes
@@ -75,13 +74,14 @@ from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
+    delivery_settlement as _delivery_settlement,
     drift_delivery as _drift_delivery,
-    prompt_delivery as _prompt_delivery,
     report_delivery as _report_delivery,
     report_records as _report_records,
     thread_delivery as _thread_delivery,
 )
-from orchestrator.workflow.engine.prompt_delivery import PromptDeliverySnapshot
+from orchestrator.workflow.engine.delivery_fields import PINNED_PR_LAST_COMMENT_ID, SURFACE_PR_CONVERSATION
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
@@ -140,7 +140,7 @@ class DriftReading:
     @classmethod
     def settled_by(cls, delivery: PromptDeliverySnapshot, state: PinnedState) -> DriftReading:
         """The frozen reading `delivery` is the record of, settled as its own pairs advance the comment `state` is."""
-        return cls(delivery.requirements_revision or "", delivery.consumed_pairs(state))
+        return cls(delivery.requirements_revision or "", _delivery_settlement.consumed_pairs(delivery, state))
 
     @classmethod
     def over_both_surfaces(cls, delivery: PromptDeliverySnapshot, state: PinnedState) -> DriftReading:
@@ -156,7 +156,7 @@ class DriftReading:
         """
         settled = cls.settled_by(_drift_delivery._settled_half(delivery), state)
         thread = _thread_delivery.DeliveredThread.quoted(delivery).recorded()
-        quoted = [entry.id for entry in delivery.surface_provenance(_prompt_delivery.SURFACE_PR_CONVERSATION)]
+        quoted = [entry.id for entry in delivery.surface_provenance(SURFACE_PR_CONVERSATION)]
         if not quoted:
             return replace(settled, delivered=thread)
         floor = _read_above(state, min(quoted))
@@ -165,11 +165,11 @@ class DriftReading:
 
 def _read_above(state: PinnedState, lowest: int) -> int:
     """The mark the pull request's conversation was read above, as `state` records it; 0 with none below `lowest`."""
-    mark = _payloads.as_count(state.get(_prompt_delivery.PINNED_PR_LAST_COMMENT_ID))
+    mark = _payloads.as_count(state.get(PINNED_PR_LAST_COMMENT_ID))
     return mark if mark is not None and mark < lowest else 0
 
 
-def launched_in(spec: _config_models.RepoSpec, number: int, state: PinnedState, worktree: Path) -> RoadCheckout:
+def launched_in(spec: _config_models.RepoSpec, number: int, state: PinnedState, worktree) -> RoadCheckout:
     """The checkout a resume is launched in: `worktree` on the branch the record pins, at its head as it is launched."""
     return RoadCheckout(worktree, _naming._resolve_branch_name(state, spec, number), _probes._head_sha(worktree))
 

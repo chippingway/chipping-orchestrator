@@ -7,6 +7,7 @@ import unittest
 
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
+    delivery_settlement as _delivery_settlement,
     drift as _engine_drift,
     drift_delivery as _drift_delivery,
     prompt_context as _prompt_context,
@@ -297,7 +298,7 @@ class DriftResumeDeliveryTest(unittest.TestCase):
             [support._QUOTED_COMMENT_ID],
         )
         self.assertEqual(
-            dict(answered.delivery.settle(state))[
+            dict(_delivery_settlement.settle(answered.delivery, state))[
                 support.KEY_LAST_ACTION_COMMENT_ID
             ],
             support._QUOTED_COMMENT_ID,
@@ -318,7 +319,7 @@ class DriftResumeDeliveryTest(unittest.TestCase):
         delivery = _prompt_context._delivered_thread(
             gh, issue, state, support._JUST_THE_TAIL,
         )
-        settled = dict(delivery.settle(state))
+        settled = dict(_delivery_settlement.settle(delivery, state))
 
         self.assertNotIn(support.OMITTED_CONTEXT, delivery.rendered_text)
         self.assertIn(support.QUOTED_EDIT, delivery.rendered_text)
@@ -345,7 +346,7 @@ class DriftResumeDeliveryTest(unittest.TestCase):
             ),
         )
 
-        answered.delivery.settle(state)
+        _delivery_settlement.settle(answered.delivery, state)
 
         self.assertNotIn(support.LANDED_MID_RUN, answered.text)
         self.assertEqual(

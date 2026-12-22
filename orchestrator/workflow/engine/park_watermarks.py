@@ -46,7 +46,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
     thread_delivery as _thread_delivery,
 )
 
@@ -114,7 +114,7 @@ def _read_this_far(
     ours = _comments._orchestrator_ids(state)
     if ours == said_before:
         return None
-    read_to = state.get(_delivery.PINNED_LAST_ACTION_COMMENT_ID)
+    read_to = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
     if not isinstance(read_to, int):
         return None
     try:

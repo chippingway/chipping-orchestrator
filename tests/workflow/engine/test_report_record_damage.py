@@ -21,7 +21,7 @@ import unittest
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
-    prompt_delivery as _delivery,
+    delivery_fields as _delivery_fields,
     report_consumed_values as _consumed,
     report_record_reading as _reading,
     report_record_state as _record_state,
@@ -312,7 +312,7 @@ class BookkeepingVocabularyTest(unittest.TestCase):
         # member unreadable -- which refuses the whole group and holds a
         # transaction whose report is written and whose feedback is answered.
         self.assertEqual(_consumed.CONSUMABLE_FIELDS, frozenset((
-            *_delivery.WATERMARK_FIELDS, _delivery.PINNED_USER_CONTENT_HASH,
+            *_delivery_fields.WATERMARK_FIELDS, _delivery_fields.PINNED_USER_CONTENT_HASH,
         )))
         for field_name, allowed in (
             (support.PR_WATERMARK, _BEHIND),
@@ -326,14 +326,14 @@ class BookkeepingVocabularyTest(unittest.TestCase):
         # the stages that scan and ratchet them already carry on live issues,
         # so neither list can move without the other being wrong here.
         self.assertEqual(
-            _delivery.PINNED_PR_LAST_COMMENT_ID,
+            _delivery_fields.PINNED_PR_LAST_COMMENT_ID,
             _in_review_state._PR_LAST_COMMENT_ID,
         )
         self.assertEqual(
-            _delivery.PINNED_USER_CONTENT_HASH, _content_hash.USER_CONTENT_HASH,
+            _delivery_fields.PINNED_USER_CONTENT_HASH, _content_hash.USER_CONTENT_HASH,
         )
-        self.assertEqual(support.PR_WATERMARK, _delivery.PINNED_PR_LAST_COMMENT_ID)
-        self.assertEqual(support.BASELINE, _delivery.PINNED_USER_CONTENT_HASH)
+        self.assertEqual(support.PR_WATERMARK, _delivery_fields.PINNED_PR_LAST_COMMENT_ID)
+        self.assertEqual(support.BASELINE, _delivery_fields.PINNED_USER_CONTENT_HASH)
 
 
 class ConsumedWatermarkTest(unittest.TestCase):

@@ -48,8 +48,8 @@ than on success alone -- and on none that does not.
 
 DIRECTLY, though, only where no report is owed for it. A round that finished on
 a report outcome records these same pairs onto its report transaction instead,
-and the write that completes that publication applies them; this owner still
-derives them, so the two roads write the same fields the same way.
+applied by the write completing that publication. Both roads write the pairs
+`delivery_settlement` derives from the one record built here, field for field.
 
 Orchestrator comments are stripped from the two IssueComment surfaces by
 recorded id AND by the hidden body marker, because the id ledger is capped and
@@ -71,19 +71,20 @@ from datetime import UTC, datetime
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.comments import filter_trusted
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import client as _client, comments as _trust, pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
     comments as _comments,
-    prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
+    delivery_settlement as _delivery_settlement,
+    prompt_delivery as _prompt_delivery,
     report_consumed_values as _consumed,
     report_delivery_state as _delivery_state,
     report_record_state as _record_state,
     run_grant_request as _run_grant_request,
     thread_delivery as _thread_delivery,
 )
+from orchestrator.workflow.engine.delivery_fields import PINNED_LAST_ACTION_COMMENT_ID, PINNED_PR_LAST_COMMENT_ID
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
+from orchestrator.workflow.engine.prompt_context import IssueRequirements
 from orchestrator.workflow.engine.prompt_inputs import Comment
 from orchestrator.workflow.stages.fixing import models as _models
 from orchestrator.workflow.stages.in_review import (
@@ -99,7 +100,7 @@ _UNBOUNDED_EXCERPT = None
 
 # What the delivery owner answers for an item nobody here wrote and nothing
 # here refuses: admitted, under no reason of ours. Anything else is an item
-# that owner would decline to advance a reader for, so it may not reach a
+# the settlement would decline to advance a reader for, so it may not reach a
 # prompt either.
 _ADMITTED = (True, None)
 
@@ -129,36 +130,36 @@ def _unclaimed(comments, state) -> list:
         and _comments._ORCH_COMMENT_MARKER not in (comment.body or "")
         and not _run_grant_request._is_bare_command(comment)
     ]
-    return filter_trusted(sorted(unread, key=lambda comment: comment.id))
+    return _trust.filter_trusted(sorted(unread, key=lambda comment: comment.id))
 
 
 def _reviewed(read) -> list:
     """One review surface's unread items a developer prompt may quote.
 
     Asked of the DELIVERY owner's own classifier rather than of the trust
-    gate beside it, because what this returns is what that same owner is
-    later asked to settle. Any reading this scan admits and that classifier
-    refuses is fed to a developer and then recorded nowhere: a refused entry
-    is neither delivered nor blocking, so the surface's watermark does not
-    move and the next tick hands the identical comment to a second developer,
-    every tick, forever. One predicate is the only way two owners cannot come
-    to disagree about a batch they both read.
+    gate beside it, because the record that classifier builds over what this
+    returns is what the settlement later advances over. Any reading this scan
+    admits and that classifier refuses is fed to a developer and recorded
+    nowhere: a refused entry is neither delivered nor blocking, so the
+    surface's watermark does not move and the next tick hands the identical
+    comment to a second developer, every tick, forever. One predicate is the
+    only way two owners cannot come to disagree about a batch they both read.
 
     `_ADMITTED` is the whole of the test: refused, and admitted under a
     reason of OURS, are both answers a settlement declines to advance for.
     No retained ids are handed over on either surface, because the
     orchestrator posts no review and no inline comment -- the same empty set
-    the settlement derives for them.
+    the classifier derives for them.
     """
     frozen = Comment.read_all(read)
     return [
         found for found in sorted(frozen, key=lambda seen: seen.id)
-        if _delivery.classify_review_trust(found) == _ADMITTED
+        if _prompt_delivery.classify_review_trust(found) == _ADMITTED
     ]
 
 
 def _rescan_fixing_feedback(
-    gh: GitHubClient, issue: Issue, pr, state,
+    gh: _client.GitHubClient, issue: Issue, pr, state,
 ) -> _models._FixingFeedback:
     """Rescan the four PR-feedback surfaces for comments past the in_review
     watermarks (NOT the `pending_fix_*` bookmarks -- those stay in pinned
@@ -170,10 +171,10 @@ def _rescan_fixing_feedback(
     inline review comments, then review summaries.
 
     The two review surfaces are read through the delivery owner's own
-    classifier (`_reviewed`), which is the classifier the settlement applies:
-    a reading the scan admitted and the settlement refused would be quoted to
-    a developer and recorded for nobody, and its watermark would hand it back
-    on the next tick.
+    classifier (`_reviewed`), the one that classifies them again when their
+    record is built: a reading the scan admitted and that build refused would
+    be quoted to a developer and recorded for nobody, and its watermark would
+    hand it back on the next tick.
 
     The two IssueComment surfaces are read through the in_review owner that
     holds their cursors, and the pair of cursors is not the same on both. The
@@ -209,7 +210,7 @@ def _rescan_fixing_feedback(
     watermarks settled here stop below it and hand it to a second developer on
     the next poll.
     """
-    thread = _prompt_context.IssueRequirements.read(issue, state)
+    thread = IssueRequirements.read(issue, state)
     conversation = Comment.read_all(_in_review_surfaces._unread_pr_conversation(gh, pr, state))
     return _models._FixingFeedback(
         issue_thread=_unclaimed(
@@ -231,8 +232,8 @@ def _rescan_fixing_feedback(
             issue,
             thread.comments,
             conversation,
-            state.get(_delivery.PINNED_PR_LAST_COMMENT_ID),
-            state.get(_delivery.PINNED_LAST_ACTION_COMMENT_ID),
+            state.get(PINNED_PR_LAST_COMMENT_ID),
+            state.get(PINNED_LAST_ACTION_COMMENT_ID),
             *_thread_delivery.DeliveredThread.read(state).recorded(),
             *_comments._orchestrator_ids(state),
         ),
@@ -271,7 +272,7 @@ def _fixing_debounce_open(
 
 def _consumed_delivery(
     state, feedback: _models._FixingFeedback,
-) -> _delivery.PromptDeliverySnapshot:
+) -> PromptDeliverySnapshot:
     """The record of exactly what this batch put in front of a developer.
 
     Built on the shared delivery owner rather than on a per-field maximum of
@@ -298,13 +299,13 @@ def _consumed_delivery(
     with it, and a second writer would settle a baseline this batch never
     measured.
 
-    A caller that has to FREEZE these pairs rather than write them reads them
-    off the same snapshot (`consumed_pairs`): a round that finished on a
-    report may not record its feedback as answered until that report reaches
-    the pull request, so the pairs travel on the report's own record and are
-    applied by the write that settles it.
+    A caller that has to FREEZE these pairs rather than write them derives them
+    off the same snapshot (`delivery_settlement.consumed_pairs`): a round that
+    finished on a report may not record its feedback as answered until that
+    report reaches the pull request, so the pairs travel on the report's own
+    record and are applied by the write that settles it.
     """
-    return _delivery.create_prompt_delivery_snapshot(
+    return _prompt_delivery.create_prompt_delivery_snapshot(
         issue_comments=feedback.issue_thread,
         pr_conversation_comments=feedback.pr_conversation,
         inline_review_comments=feedback.review_comments,
@@ -313,7 +314,7 @@ def _consumed_delivery(
         retained_ids=frozenset(_comments._orchestrator_ids(state)),
         state=state,
         state_comment_id=state.comment_id,
-        issue_watermark_field=_delivery.PINNED_PR_LAST_COMMENT_ID,
+        issue_watermark_field=PINNED_PR_LAST_COMMENT_ID,
         known_through=feedback.known_through,
     )
 
@@ -361,11 +362,11 @@ def _read_by_an_owed_report(state, feedback: _models._FixingFeedback) -> bool:
         )
     if not recorded.watermarks:
         return False
-    answered = PinnedState(
+    answered = _pinned_state.PinnedState(
         comment_id=state.comment_id, state_data=dict(state.state_data),
     )
     _consumed.advance_consumed(answered, recorded.watermarks)
-    return not _consumed_delivery(answered, feedback).consumed_pairs(answered)
+    return not _delivery_settlement.consumed_pairs(_consumed_delivery(answered, feedback), answered)
 
 
 def _settle_consumed_feedback(
@@ -396,4 +397,4 @@ def _settle_consumed_feedback(
     in_review tick would miss it) and on the park/failure path (the next fixing
     tick's `awaiting_human and not new_feedback` gate would drop it).
     """
-    _delivery.settle_delivery(state, _consumed_delivery(state, feedback))
+    _delivery_settlement.settle(_consumed_delivery(state, feedback), state)

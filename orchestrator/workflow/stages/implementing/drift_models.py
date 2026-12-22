@@ -31,7 +31,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import messages as _messages, report_redelivery as _report_redelivery
-from orchestrator.workflow.engine.prompt_delivery import PromptDeliverySnapshot
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 
 
 @dataclass(frozen=True)

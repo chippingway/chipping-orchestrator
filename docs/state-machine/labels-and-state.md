@@ -1765,13 +1765,12 @@ The keys that matter for the state machine fall into a few groups:
   crash leaves the round unspent and the replay anchor intact. Applied from the frozen
   pair rather than recomputed, so a settlement a crash hid and a later tick replays counts the round once. The
   WATERMARKS are frozen there for the same handover and by the same producer the settlement itself derives them from
-  (`workflow/engine/prompt_delivery.py`): a round whose report is the whole of what reached the pull request may not
+  (`workflow/engine/delivery_settlement.py`): a round whose report is the whole of what reached the pull request may not
   record the feedback it answered as read until that report lands, so those readers move in the write that settles it
-  and in no other. Every other road answered its feedback in something already there — a pushed fix in code, a park in
-  a notice a human is being asked to read — so those settle in the tick and the record's own pairs re-apply as a
-  no-op. A PARK settles them in its own write rather than in a caller's behind it, because the park is durable the
-  moment it is taken and one left over feedback that still reads as unanswered is one the next tick resumes the
-  developer over again.
+  and in no other. Every other road answered its feedback in something already there — a pushed fix in code, a park in a
+  notice a human is being asked to read — so those settle in the tick and the record's own pairs re-apply as a no-op. A
+  PARK settles them in its own write rather than in a caller's behind it, because the park is durable the moment it is
+  taken and one left over feedback that still reads as unanswered is one the next tick resumes the developer over again.
 
   Both groups also carry what the record **supersedes**. A record minted while an unsettled one is on the comment
   replaces it — the delivery by the write that records the new one, the transaction by the binding behind it — and
@@ -2107,11 +2106,12 @@ The keys that matter for the state machine fall into a few groups:
   (`workflow/engine/report_refusal_notices.py`), and it is gone once that park is announced.
 
   The watermark fields a record may advance are not spelled in this domain at all: they are read off
-  `workflow/engine/prompt_delivery.py`, the owner that produces the consumed pairs a transaction freezes. Two lists
-  would be two lists, and a drifted one fails silently at exactly the wrong moment — a producer surface the record
-  reader had never heard of makes one member unreadable, which refuses the whole group, which holds a transaction
-  whose report is written and whose feedback is already answered. What each field may HOLD is still bounded here,
-  because a key names a shape this domain has to prove.
+  `workflow/engine/delivery_fields.py`, the vocabulary the settlement producing the consumed pairs a transaction freezes
+  (`workflow/engine/delivery_settlement.py`) writes them under. Two lists would be two lists, and a drifted one fails
+  silently at exactly the wrong moment — a producer surface the record reader had never heard of makes one member
+  unreadable, which refuses the whole group, which holds a transaction whose report is written and whose feedback is
+  already answered. What each field may HOLD is still bounded here, because a key names a shape this domain has to
+  prove.
 - **A captured developer completion.** `developer_completion` is one nested object holding at most one developer
   return a report-producing road finished, so a later tick can hand its report to the transaction above instead of
   asking an agent to write it again. The implementing stage's shared developer coordinator takes one as the first
@@ -3128,12 +3128,13 @@ The keys that matter for the state machine fall into a few groups:
   request second, so a reply landing on the thread between them is in neither, and the cursor stays below it for the
   next scan to deliver — the thread is read once more where the pull request carries a comment above what the first read
   proves, so a delivered PR comment is not held under the cap round after round. The pairs come from
-  `workflow/engine/prompt_delivery.py` (the producer a recovered report transaction's watermarks are also read against,
-  and the owner whose classifier the `fixing` scan asks of the two review surfaces, so no item is prompted that the
-  settlement would then refuse to record), and a run that was never invoked, a shutdown-killed run, and a live-paused
-  run settle nothing at all — delivery is what the field records, and none of those delivered anything. A round that
-  finished on a report outcome settles nothing either: the publication it owes is not this tick's to promise, and
-  feedback recorded as answered for a report no reviewer has is the one reading that fork exists to refuse.
+  `workflow/engine/delivery_settlement.py` (a recovered report transaction's watermark fields are read against the
+  names `workflow/engine/delivery_fields.py` spells), over a record built by `workflow/engine/prompt_delivery.py`, whose
+  classifier the `fixing` scan asks of the two review surfaces, so no item is prompted that the settlement would then
+  refuse to record; and a run that was never invoked, a shutdown-killed run, and a live-paused run settle nothing at all
+  — delivery is what the field records, and none of those delivered anything. A round that finished on a report outcome
+  settles nothing either: the publication it owes is not this tick's to promise, and feedback recorded as answered for a
+  report no reviewer has is the one reading that fork exists to refuse.
 
   Every writer of these fields stops before unread human input, and none of them reads a tip. The
   approval handoff's seed walk crosses only our own posts, the issue-thread comments the delivered stretch covers,

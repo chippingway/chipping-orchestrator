@@ -56,7 +56,7 @@ from orchestrator.workflow.engine import (
     verification_records as _evidence_records,
     verification_settlement_state as _evidence_settlement,
 )
-from orchestrator.workflow.engine.prompt_delivery import (
+from orchestrator.workflow.engine.delivery_fields import (
     PINNED_PR_LAST_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_SUMMARY_ID,

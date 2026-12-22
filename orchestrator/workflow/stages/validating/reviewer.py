@@ -115,9 +115,10 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     completion_verdicts as _completion_verdicts,
+    delivery_records as _delivery_records,
+    delivery_settlement as _delivery_settlement,
     guards as _guards,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
     review_prompts as _review_prompts,
     run_charge_state as _run_charge_state,
     usage as _usage,
@@ -336,7 +337,7 @@ def _read_again_on_return(
 def _review_prompt(
     spec: config.RepoSpec,
     state: PinnedState,
-    delivered: _delivery.IssuePromptDelivery,
+    delivered: _delivery_records.IssuePromptDelivery,
     handover: _review_comment._ResolvedSubject,
 ) -> str:
     """The prompt one round's reviewer is handed, over the subject and evidence the round resolved."""
@@ -390,7 +391,7 @@ def _settles_what_bought_the_round(
         return
     _state._discharges_the_owed_round(state)
     if parked is not None or owed == _state._ROUND_BOUGHT_BY_A_REPLY:
-        reviewer_run.delivery.settle(state)
+        _delivery_settlement.settle(reviewer_run.delivery, state)
 
 
 def _dispatch_reviewer_result(

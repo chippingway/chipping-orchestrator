@@ -55,7 +55,7 @@ from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    prompt_delivery as _prompt_delivery,
+    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.late_split import formats as _formats, keys as _late_keys
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
@@ -117,14 +117,14 @@ def road(context: _LateContext, signal: _LateContentSignal) -> _completion_roads
 
 def read_through(capture: _records.CompletionCapture) -> int | None:
     """The newest trusted comment the reading `capture`'s revision was handed counted; None where it froze none."""
-    through = dict(capture.handoff.watermarks).get(_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID)
+    through = dict(capture.handoff.watermarks).get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
     return through if _formats.whole_number(through) else None
 
 
 def _consumed(signal: _LateContentSignal) -> tuple:
     """The reading's consumption, as pairs: the newest trusted comment it counted, and the requirements it hashed to."""
-    hashed = ((_prompt_delivery.PINNED_USER_CONTENT_HASH, signal.requirements_hash),)
+    hashed = ((_delivery_fields.PINNED_USER_CONTENT_HASH, signal.requirements_hash),)
     through = signal.fingerprint.comment_watermark_id
     if not _formats.whole_number(through):
         return hashed
-    return ((_prompt_delivery.PINNED_LAST_ACTION_COMMENT_ID, through), *hashed)
+    return ((_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, through), *hashed)

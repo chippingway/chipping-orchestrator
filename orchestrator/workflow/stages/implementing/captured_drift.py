@@ -46,6 +46,7 @@ from pathlib import Path
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
+    delivery_records as _delivery_records,
     prompt_delivery as _prompt_delivery,
     report_consumed_values as _consumed,
     usage as _usage,
@@ -103,7 +104,7 @@ def settled_resume(admitted: _recovery_models.AdmittedCompletion) -> AgentResult
     return rebuilt
 
 
-def frozen_reading(admitted: _recovery_models.AdmittedCompletion) -> _prompt_delivery.PromptDeliverySnapshot:
+def frozen_reading(admitted: _recovery_models.AdmittedCompletion) -> _delivery_records.PromptDeliverySnapshot:
     """The frozen reading the run was handed, reduced to its requirements revision, as each disposition reads it.
 
     It names no comment, so its settlement records that revision as the

@@ -74,11 +74,14 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
+    delivery_fields as _delivery_fields,
+    delivery_settlement as _delivery_settlement,
     prompt_context as _prompt_context,
-    prompt_delivery as _delivery,
+    prompt_delivery as _prompt_delivery,
     retry_ledger as _retry_ledger,
     run_grant_request as _run_grant_request,
 )
+from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.stages.decomposition import (
     correction_standing as _correction_standing,
     state as _state,
@@ -112,7 +115,7 @@ class DecomposerReplies:
 
     read: tuple
     floor: int | None
-    delivery: _delivery.PromptDeliverySnapshot
+    delivery: PromptDeliverySnapshot
 
     @property
     def answered(self) -> tuple:
@@ -127,7 +130,7 @@ class DecomposerReplies:
     @property
     def followup(self) -> str | None:
         """The resume prompt, or None where nothing past the boundary is a reply to deliver."""
-        if not self.delivery.delivered_inputs(_delivery.SURFACE_ISSUE_THREAD):
+        if not self.delivery.delivered_inputs(_delivery_fields.SURFACE_ISSUE_THREAD):
             return None
         return self.delivery.rendered_text
 
@@ -162,7 +165,7 @@ class DecomposerReplies:
         """
         earlier = _quoted(self.answered, state)
         replies = _quoted(self.pending, state, max_chars=_UNBOUNDED_EXCERPT)
-        return replace(self, delivery=_delivery.create_prompt_delivery_snapshot(
+        return replace(self, delivery=_prompt_delivery.create_prompt_delivery_snapshot(
             entries=earlier.entries + replies.entries,
             rendered_text=_SECTION_BREAK.join(text for text in (earlier.rendered_text, replies.rendered_text) if text),
             requirements_revision=_content_hash._compute_user_content_hash(
@@ -193,7 +196,7 @@ class DecomposerReplies:
         next resume to deliver.
         """
         if not is_shutdown_sweep_interrupted(agent_result):
-            _delivery.settle_delivery(state, self.delivery)
+            _delivery_settlement.settle(self.delivery, state)
 
 
 def freeze(gh: GitHubClient, issue: Issue, state: PinnedState) -> DecomposerReplies | None:
@@ -213,7 +216,7 @@ def freeze(gh: GitHubClient, issue: Issue, state: PinnedState) -> DecomposerRepl
         )
         return None
     replies = _replies_past(thread, state)
-    delivery = _delivery.create_prompt_delivery_snapshot(
+    delivery = _prompt_delivery.create_prompt_delivery_snapshot(
         issue_comments=replies,
         max_chars=_UNBOUNDED_EXCERPT,
         retained_ids=frozenset(_comments._orchestrator_ids(state)),
@@ -258,7 +261,7 @@ def _replies_past(thread: tuple, state: PinnedState) -> list:
     """The comments past the reply boundary a human wrote to the park, in thread order."""
     floor = state.get(_state._LAST_ACTION_COMMENT_ID)
     return [
-        seen for seen in _delivery.human_replies(
+        seen for seen in _prompt_delivery.human_replies(
             [seen for seen in thread if not isinstance(floor, int) or seen.id > floor],
             frozenset(_comments._orchestrator_ids(state)),
             state_comment_id=state.comment_id,
@@ -267,7 +270,7 @@ def _replies_past(thread: tuple, state: PinnedState) -> list:
     ]
 
 
-def _quoted(comments: tuple, state: PinnedState, **bound) -> _delivery.PromptDeliverySnapshot:
+def _quoted(comments: tuple, state: PinnedState, **bound) -> PromptDeliverySnapshot:
     """One stretch of this read as a decompose prompt quotes it, our own posts kept by recorded id.
 
     Under the excerpt bound every decompose prompt quotes its thread under,
