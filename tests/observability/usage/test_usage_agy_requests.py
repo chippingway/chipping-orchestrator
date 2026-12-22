@@ -28,7 +28,7 @@ _Counts = tuple[int, int, int]
 _PageRow = tuple[float, float, float]
 
 _TOKENS_PER_MILLION = 1_000_000
-_VERIFIED_ON = (date.fromisoformat("2026-10-29"),)
+_VERIFIED_ON = (date.fromisoformat("2026-12-22"),)
 _INPUT_FIELD = "input_tokens"
 
 _ARGON_HIGH = "gemini-4-argon-high"
@@ -36,9 +36,28 @@ _FLASH_HIGH = "gemini-3.8-flash-high"
 _ARGON = "gemini-4-argon"
 _FLASH = "gemini-3.8-flash"
 _EARLIER_FLASH = "gemini-3.6-flash"
+_CARBON = "gemini-4-carbon"
+_NEON = "gemini-4-neon"
+_HELIUM = "gemini-helium"
+_HYDROGEN = "gemini-4-hydrogen"
 # Each slug the CLI's documentation or its 1.4.10 model listing names for a
 # Gemini API model, and that model.
 _MAPPED = MappingProxyType({
+    "gemini-4-neon-xhigh": _NEON,
+    "gemini-4-neon-high": _NEON,
+    "gemini-4-neon-medium": _NEON,
+    "gemini-4-neon-low": _NEON,
+    "gemini-4-carbon-high": _CARBON,
+    "gemini-4-carbon-medium": _CARBON,
+    "gemini-4-carbon-low": _CARBON,
+    "gemini-helium-xhigh": _HELIUM,
+    "gemini-helium-high": _HELIUM,
+    "gemini-helium-medium": _HELIUM,
+    "gemini-helium-low": _HELIUM,
+    "gemini-4-hydrogen-xhigh": _HYDROGEN,
+    "gemini-4-hydrogen-high": _HYDROGEN,
+    "gemini-4-hydrogen-medium": _HYDROGEN,
+    "gemini-4-hydrogen-low": _HYDROGEN,
     _ARGON_HIGH: _ARGON,
     "gemini-4-argon-medium": _ARGON,
     _FLASH_HIGH: _FLASH,
@@ -47,31 +66,59 @@ _MAPPED = MappingProxyType({
     "gemini-3.6-flash-high": _EARLIER_FLASH,
     "gemini-3.6-flash-medium": _EARLIER_FLASH,
 })
-# Each model's page rows before its scheduled change and after it.
+# Gemini 4 Argon's and the Flash models' page rows before their scheduled change and after it.
 _ARGON_PAGE_ROWS = ((2, 10, 0.1), (4, 20, 0.2))
 _FLASH_PAGE_ROWS = ((0.75, 3.75, 0.075), (1.5, 7.5, 0.15))
-_PAGE_ROWS = MappingProxyType({_ARGON: _ARGON_PAGE_ROWS, _FLASH: _FLASH_PAGE_ROWS, _EARLIER_FLASH: _FLASH_PAGE_ROWS})
+_CARBON_PAGE_ROW = (4, 20, 0.2)
+_NEON_PAGE_ROW = (3, 15, 0.15)
+_HYDROGEN_PAGE_ROW = (1.5, 7.5, 0.075)
+# Instants long before any scheduled change; the last a span can end at and touch
+# no date past 2027-01-11 in UTC+14, and the first that reaches one; and one long
+# after every change.
+_EARLIER = "2026-10-31T12:00:00+00:00"
+_LATER = "2027-02-01T12:00:00+00:00"
+_INSTANTS = (_EARLIER, "2027-01-11T09:59:59+00:00", "2027-01-11T10:00:00+00:00", _LATER)
+# Each model's page row in effect at each of those instants, or None where none
+# is: Argon's row ends on 2026-12-14 and the other Gemini 4 rows on 2027-01-11.
+_FLASH_PERIODS = (_FLASH_PAGE_ROWS[0], *(_FLASH_PAGE_ROWS[1],) * 3)
+_PAGE_ROWS = MappingProxyType({
+    _ARGON: (_ARGON_PAGE_ROWS[0], None, None, None),
+    _FLASH: _FLASH_PERIODS,
+    _EARLIER_FLASH: _FLASH_PERIODS,
+    _CARBON: (_CARBON_PAGE_ROW, _CARBON_PAGE_ROW, None, None),
+    _NEON: (_NEON_PAGE_ROW, _NEON_PAGE_ROW, None, None),
+    _HELIUM: (_HYDROGEN_PAGE_ROW, _HYDROGEN_PAGE_ROW, None, None),
+    _HYDROGEN: (_HYDROGEN_PAGE_ROW, _HYDROGEN_PAGE_ROW, None, None),
+})
+# Each mapped slug, an instant, and the page row a run at it pays, if any.
+_MAPPED_PERIODS = tuple(
+    (slug, instant, page_row)
+    for slug, model in _MAPPED.items()
+    for instant, page_row in zip(_INSTANTS, _PAGE_ROWS[model], strict=True)
+)
 # Slugs the CLI lists for a deployment no Gemini API row is established for,
 # models Antigravity serves from other providers, bare API IDs, and spellings
-# near a mapped slug.
+# near a mapped slug, unlisted thinking levels among them.
 _UNMAPPED = (
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-neon",
     "gemini-3.7-flash-high",
     "gemini-3.7-flash-medium",
     "gemini-3.1-pro-high",
     "gemini-3.1-pro-low",
     "gemini-4-argon-low",
     "gemini-3.6-flash-low",
+    "gemini-4-carbon-xhigh",
+    "gemini-helium-minimal",
     _FLASH,
     _ARGON,
+    _HELIUM,
     _usage_cases.SONNET,
     "claude-opus-4-6-thinking",
     "gpt-oss-120b-medium",
     "gemini-3.8-flash-high[1m]",
     "GEMINI-3.8-FLASH-HIGH",
 )
-# Instants long before either scheduled change, and long after both.
-_EARLIER = "2026-10-31T12:00:00+00:00"
-_LATER = "2027-02-01T12:00:00+00:00"
 # One step's counts, and the usage block reporting them.
 _COUNTS = (1000, 200, 100)
 _STEP_USAGE = MappingProxyType({
@@ -98,7 +145,7 @@ _GUIDE_RUNS = (
 _ARGON_INIT = _stream.event(agy_events.INIT, model=_ARGON_HIGH)
 _MIXED_LINES = (_ARGON_INIT, _stream.init_event(), _PRICED_STEP)
 _MIXED_MODELS = (_ARGON_HIGH, _stream.MODEL)
-# Spans around Gemini 4 Argon's change, each with the page row it pays, if any.
+# Spans around Gemini 4 Argon's change and its row's end, each with the page row it pays, if any.
 _ARGON_SPANS = (
     (("2026-11-30T09:59:59+00:00",), 0),
     (("2026-11-30T10:00:00+00:00",), None),
@@ -106,6 +153,9 @@ _ARGON_SPANS = (
     (("2026-12-01T11:59:59+00:00",), None),
     (("2026-12-01T12:00:00+00:00",), 1),
     (("2026-12-01T21:00:00+09:00",), 1),
+    (("2026-12-14T09:59:59+00:00",), 1),
+    (("2026-12-14T10:00:00+00:00",), None),
+    (("2026-12-22T12:00:00+00:00",), None),
 )
 _NEGATIVE_STEP = _stream.step(1, usage={**_STEP_USAGE, _INPUT_FIELD: -1})
 
@@ -183,12 +233,16 @@ class AntigravityEstimateTest(unittest.TestCase):
                 self.assertAlmostEqual(usage.cost_usd, _usd(counts, page_row))
 
     def test_mapped_slugs_price_at_model_rates(self) -> None:
+        # A span reaching a date past the last its model's rows cover, in any
+        # time zone, has no rate period.
         self.assertEqual(dict(agy_requests.API_MODELS), dict(_MAPPED))
-        for slug, model in _MAPPED.items():
-            for period, instant in enumerate((_EARLIER, _LATER)):
-                with self.subTest(slug=slug, instant=instant):
-                    usage = _parse(_run_on(slug, _PRICED_STEP), _span(instant))
-                    self.assertAlmostEqual(usage.cost_usd, _usd(_COUNTS, _PAGE_ROWS[model][period]))
+        for slug, instant, page_row in _MAPPED_PERIODS:
+            with self.subTest(slug=slug, instant=instant):
+                usage = _parse(_run_on(slug, _PRICED_STEP), _span(instant))
+                if page_row is None:
+                    self._assert_unpriced(usage, _unpriced.INDETERMINATE_RATE_PERIOD)
+                else:
+                    self.assertAlmostEqual(usage.cost_usd, _usd(_COUNTS, page_row))
 
     def test_unestablished_attribution_stays_unpriced(self) -> None:
         runs = [(_run_on(slug, _PRICED_STEP), (slug,), _unpriced.MISSING_MODEL_PRICE) for slug in _UNMAPPED]
@@ -205,7 +259,8 @@ class AntigravityEstimateTest(unittest.TestCase):
     def test_span_has_to_settle_one_row(self) -> None:
         # Gemini 4 Argon's rates change on 2026-12-01 in a time zone its page
         # does not name, so a span touching both dates in any zone -- UTC-12
-        # through UTC+14 -- is unpriced, as is a run given no span at all.
+        # through UTC+14 -- is unpriced, as is a run given no span at all, and
+        # one reaching 2026-12-15, when the API routes Argon's ID to Carbon.
         stdout = _run_on(_ARGON_HIGH, _PRICED_STEP)
         self._assert_unpriced(_parse(stdout, None), _unpriced.INDETERMINATE_RATE_PERIOD)
         for instants, period in _ARGON_SPANS:

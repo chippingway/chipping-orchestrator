@@ -26,6 +26,8 @@ from tests.support import agy_stream as _agy
 _COST_SOURCE = "cost_source"
 _VERIFIED_ON = "2026-10-29"
 _LATER_VERIFIED_ON = "2026-11-30"
+# The date the catalogue rows a run below is priced at were checked.
+_CATALOGUE_VERIFIED_ON = "2026-12-22"
 _MILLION_TOKENS = 1_000_000
 # A million input tokens at Claude Sonnet 4.6's and GPT-5 mini's API input rates.
 _SONNET_MILLION_INPUT_USD = 3.0
@@ -83,7 +85,10 @@ _RUN_CASES = (
         "claude estimate",
         _usage_cases.CLAUDE,
         _jsonl.jsonl(_SONNET_MILLION_INPUT),
-        _evidence(_cost.COMPLETE, _contribution(_cost.ANTHROPIC_API_ESTIMATE, _SONNET_MILLION_INPUT_USD, _VERIFIED_ON)),
+        _evidence(
+            _cost.COMPLETE,
+            _contribution(_cost.ANTHROPIC_API_ESTIMATE, _SONNET_MILLION_INPUT_USD, _CATALOGUE_VERIFIED_ON),
+        ),
         (_SONNET_MILLION_INPUT_USD, _usage_cases.ESTIMATED_COST_SOURCE),
     ),
     _Case(
@@ -101,7 +106,7 @@ _RUN_CASES = (
         _jsonl.jsonl(_GPT_FIVE_MINI_MILLION_INPUT),
         _evidence(
             _cost.COMPLETE,
-            _contribution(_cost.OPENAI_API_ESTIMATE, _GPT_FIVE_MINI_MILLION_INPUT_USD, _VERIFIED_ON),
+            _contribution(_cost.OPENAI_API_ESTIMATE, _GPT_FIVE_MINI_MILLION_INPUT_USD, _CATALOGUE_VERIFIED_ON),
         ),
         (_GPT_FIVE_MINI_MILLION_INPUT_USD, _usage_cases.ESTIMATED_COST_SOURCE),
     ),

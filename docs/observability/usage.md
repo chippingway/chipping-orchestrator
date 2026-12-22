@@ -210,10 +210,13 @@ inside the output. A resumed run's steps are its own, while its `result` usage c
 estimate prices the same deduplicated steps the counters sum, each once.
 
 `agy_requests.API_MODELS` maps a slug to the Gemini API model it is priced as only where the headless guide or the
-CLI's model listing names it: `gemini-4-argon-high` and `-medium` to `gemini-4-argon`; `gemini-3.8-flash-high`,
-`-medium`, and `-low` (the last from the 1.4.10 listing) to `gemini-3.8-flash`; and `gemini-3.6-flash-high` and
-`-medium` to `gemini-3.6-flash`. A thinking level is a setting of the model, not another SKU. Nothing else maps.
-Gemini 3.7 Flash stays unpriced: the Developer API
+CLI's model listing names it: `gemini-4-neon-xhigh`, `-high`, `-medium`, and `-low` to `gemini-4-neon`;
+`gemini-4-carbon-high`, `-medium`, and `-low` to `gemini-4-carbon`; `gemini-helium-xhigh`, `-high`, `-medium`, and
+`-low` to `gemini-helium`; `gemini-4-hydrogen-xhigh`, `-high`, `-medium`, and `-low` to `gemini-4-hydrogen`;
+`gemini-4-argon-high` and `-medium` to `gemini-4-argon`; `gemini-3.8-flash-high`, `-medium`, and `-low` (the last
+from the 1.4.10 listing) to `gemini-3.8-flash`; and `gemini-3.6-flash-high` and `-medium` to `gemini-3.6-flash`. A
+thinking level is a setting of the model, not another SKU. Nothing else maps: the guide's `gemini-pro-orchestrator`
+and `gemini-pro-orchestrator-neon` name no single API model. Gemini 3.7 Flash stays unpriced: the Developer API
 [routes its deprecated ID to 3.8 Flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.7-flash) while
 Antigravity still serves a 3.7 deployment, and neither is the other's price. Gemini 3.1 Pro stays unpriced too, since
 nothing confirms that it is the `gemini-3.1-pro-preview` SKU or sizes the requests its 200,000-token tier is charged
@@ -231,8 +234,10 @@ of the instants it started and ended — and `record_agent_exit` hands it the `d
 record is built, right after the run exits. A dated row prices the run only where the same row is in effect on every
 calendar date the span touches in any time zone, UTC-12 through UTC+14 (`price_catalogue.active_row_throughout`): a
 run ending by 09:59:59 UTC on 2026-11-30 pays Argon's first rates, one starting at or after 12:00 UTC on 2026-12-01
-its second, and one touching both dates is `unknown-price`. A parse given no span prices no dated row, so every Gemini
-estimate needs one; the Claude and OpenAI rows carry no dates and ignore it.
+its second, and one touching both dates is `unknown-price`. A row's end is read alike: Argon's ends on 2026-12-14 and
+every other Gemini 4 row's on 2027-01-11, so a Gemini 4 run ending by 09:59:59 UTC on 2027-01-11 pays its row's rates,
+and one ending at or after 10:00 UTC, when UTC+14 reaches 2027-01-12, is `unknown-price`. A parse given no span prices
+no dated row, so every Gemini estimate needs one; the Claude and OpenAI rows carry no dates and ignore it.
 
 **Antigravity costs recorded before the estimate.** v0.14.0 and every earlier release record every Antigravity run as
 `unknown-price`, and its cache reads with a cache overlap nothing establishes, so its token total is unknown wherever
@@ -285,15 +290,16 @@ read. The vocabulary is closed:
 - `invalid-token-counts` — a negative count, reads and writes past the input, or a lifetime split larger than its
   aggregate.
 - `missing-token-count` — an Antigravity step reporting no count.
-- `indeterminate-rate-period` — no one dated Gemini row in effect throughout the run's span: no span, or one crossing
-  a scheduled change.
+- `indeterminate-rate-period` — no one dated Gemini row in effect throughout the run's span: no span, one crossing
+  a scheduled change, or one reaching past the last date a model's rows cover.
 - `subagent-usage` — an Antigravity run spawning a subagent, whose model and usage the stream does not establish.
 - `several-models` — an Antigravity run naming more than one model, given against each of them.
 
 A Codex row with no active row gives `missing-model-price` alone, since nothing is left to read its counts at; past
 the tier, a record's counts are read at the row's base rates, which publish the classes its tier's rates do. The
-observed GPT-6 Astra runs give two at once: a cumulative input past 272,000 leaves the tier indeterminate, and the
-CLI's zero or missing write count leaves the cache-write count missing. `UsageMetrics.apply_cost` keeps the reasons
+observed GPT-6 Astra runs give two at once, as GPT-6.2 and GPT-6.3 runs with the same counts do: a cumulative input
+past 272,000 leaves the tier indeterminate, and the CLI's zero or missing write count leaves the cache-write count
+missing. `UsageMetrics.apply_cost` keeps the reasons
 only where the selected cost is `incomplete`: a CLI-reported amount, an explicit zero included, outranks the estimate
 and leaves none, as does a complete estimate, and a run with no usage has none to give. `UsageMetrics.to_dict()`
 serializes them, sorted and each pair once, as `unpriced_reasons` and only where it holds one, so the `agent_exit`
@@ -416,7 +422,8 @@ and the non-overlapping total — as [columns the database sums](analytics-datab
 
 **Price catalogue.** `prices.py` holds one table of rows per provider — Anthropic, OpenAI, and Gemini — at Standard
 first-party API list rates in USD per million tokens, each row recording the date it was last checked against its
-provider's page (`verified_on`, 2026-10-29 for every row):
+provider's page (`verified_on`): 2026-12-22 for every row but Claude 3.5 Haiku and Gemini 4 Argon, which their pages
+no longer list and whose rows keep 2026-10-29, the date of their last check. The pages are
 [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing),
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing) with each model's page for its aliases and snapshots,
 and [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing). A row answers to its canonical model ID, the
@@ -435,31 +442,41 @@ reads, and output; OpenAI's input, cached input, and output, with 30-minute and 
 lists them; Gemini's input, cached input, and output including thinking tokens. A class the page leaves blank, such as
 the pro models' cached input, has no rate, so tokens of that class leave the estimate unknown. A model-specific
 request tier carries the whole set of rates a request pays once its prompt exceeds the threshold: Claude Haiku 5.5
-above 100,000 prompt tokens, the GPT-5.4, GPT-5.5, GPT-5.6, and GPT-6 families above 272,000 input tokens, and Gemini
-3.1 Pro Preview above 200,000. The Claude estimate applies Haiku 5.5's tier to each API message's own prompt, as
-the request pricing above describes; the Codex estimate prices a tiered row's base rates only under a bound on every
-request, and its tier never, as the Codex request tiers above describe; and the Antigravity estimate prices no tiered
-row, since no slug it maps is one.
+above 100,000 prompt tokens, the GPT-5.4, GPT-5.5, and GPT-5.6 families and GPT-6 through GPT-6.3 above 272,000
+input tokens, and Gemini 3.1 Pro Preview above 200,000. The Claude estimate applies Haiku 5.5's tier to each API
+message's own prompt, as the request pricing above describes; the Codex estimate prices a tiered row's base rates
+only under a bound on every request, and its tier never, as the Codex request tiers above describe; and the
+Antigravity estimate prices no tiered row, since no slug it maps is one.
 
 A provider-scheduled change is two rows over consecutive inclusive dates, and a dated row resolves only for a usage
 date inside its interval, and prices a run only for a usage span it covers on every date the span touches in any time
 zone, as the Antigravity usage span above describes: Gemini 4 Argon is $2 / $0.10 / $10 for input, cached input, and
-output through 2026-11-30 and $4 / $0.20 / $20 from 2026-12-01; Gemini 3.8 Flash and 3.6 Flash are $0.75 / $0.075 /
-$3.75 through 2026-12-31 and $1.50 / $0.15 / $7.50 from 2027-01-01, rates the Gemini page still listed when
-revalidated on 2026-10-31. GPT-5.6 Sol's promotional rates are guaranteed at least through
-2026-11-21; the row records that date as a review trigger (`review_after`), which changes no rate by itself.
+output through 2026-11-30 and $4 / $0.20 / $20 from 2026-12-01 through 2026-12-14, after which the API routes its ID
+to `gemini-4-carbon` ([deprecations](https://ai.google.dev/gemini-api/docs/deprecations)); Gemini 3.8 Flash and 3.6
+Flash are $0.75 / $0.075 / $3.75 through 2026-12-31 and $1.50 / $0.15 / $7.50 from 2027-01-01, rates the Gemini page
+still listed on 2026-12-22. The Gemini 4 Carbon ($4 / $0.20 / $20), Neon ($3 / $0.15 / $15), and Hydrogen and Gemini
+Helium ($1.50 / $0.075 / $7.50) rows end on 2027-01-11: from 2027-01-12 the API bills cache writes on every Gemini 4
+model at 1.25 times its input rate
+([caching changes](https://ai.google.dev/gemini-api/docs/caching#gemini-4-caching-pricing-changes)), and the
+Antigravity stream reports no write count. Helium's model page names no family, but the
+[model-selection guide](https://ai.google.dev/gemini-api/docs/choosing-a-model) counts it among the Gemini 4 models.
+A row's `review_after` marks a published guarantee whose expiry calls for a recheck, and changes no rate by itself; no
+row carries one, since no page states such a date. A recheck changes only what a later run is priced at: a record
+already written keeps the amount and the `rates_verified_on` dates it was priced with, and nothing reprices it.
 
-Only active rows price a run: every Claude row — Opus 4 through 5.5, Sonnet 4 through 5.5, Fable 5 and 5.1, and Haiku
-3.5, 4.5, and 5.5, since the Claude accounting prices each message's cache writes and request tier as billed — and
-every OpenAI row: GPT-5 through GPT-5.5 with their Codex and chat models, GPT-5.6 Sol (also `gpt-5.6`), Terra, and
-Luna, GPT-6 Astra, Sol, and Luna, and GPT-6.1 Sol and Terra, since the Codex accounting prices a cache write only at a
-lifetime its record reports and a tier only under a bound on every request. The Gemini 4 Argon, 3.8 Flash, and 3.6
-Flash rows are active too, since the Antigravity accounting prices a mapped slug's steps at them over a span one row
-covers. Gemini 3.1 Pro Preview is the one dormant row — resolvable for its identity and rates, but priced by nothing,
-since no Antigravity slug is established as that SKU — so nothing a parser reads is priced on it. No Gemini 3.7 row
-exists: the Developer API routes that deprecated ID to 3.8. The restricted Claude Mythos and OpenAI Daybreak (cyber)
-models carry no row, since no captured stream shows a harness emitting their IDs and `gpt-5.6-cyber` names whichever
-cyber model is current; nor does any `gpt-5.6-pro`, which OpenAI does not publish.
+Only active rows price a run: every Claude row — Opus 4 through 5.6, Sonnet 4 through 5.6, Fable 5 through 5.2, and
+Haiku 3.5, 4.5, and 5.5, since the Claude accounting prices each message's cache writes and request tier as billed —
+and every OpenAI row: GPT-5 through GPT-5.5 with their Codex and chat models, GPT-5.6 Sol (also `gpt-5.6`), Terra,
+and Luna, GPT-6 Astra, Sol, and Luna, GPT-6.1 Sol and Terra, GPT-6.2 Astra and Sol, and GPT-6.3 Astra, since the
+Codex accounting prices a cache write only at a lifetime its record reports and a tier only under a bound on every
+request. Every model codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and `codex-auto-review`, which no
+page prices. The Gemini 4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and 3.6 Flash rows are active
+too, since the Antigravity accounting prices a mapped slug's steps at them over a span one row covers. Gemini 3.1 Pro
+Preview is the one dormant row — resolvable for its identity and rates, but priced by nothing, since no Antigravity
+slug is established as that SKU — so nothing a parser reads is priced on it. No Gemini 3.7 row exists: the Developer
+API routes that deprecated ID to 3.8. The restricted Claude Mythos models and OpenAI's Daybreak (cyber), Rosalind,
+law, and healthcare models carry no row, since no captured stream shows a harness emitting their IDs and
+`gpt-5.6-cyber` names whichever cyber model is current; nor does any `gpt-5.6-pro`, which OpenAI does not publish.
 
 **Resilience.** Malformed JSON lines (banner text, truncated frames, partial flushes) are silently skipped so a single
 bad line never invalidates the rest of the stream. A line the decoder refuses although it parses -- a number past the

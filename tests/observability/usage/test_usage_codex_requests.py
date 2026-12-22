@@ -50,13 +50,13 @@ _THRESHOLD = 272_000
 _PAST_THRESHOLD = _THRESHOLD + 1
 _PLACES = 9
 _UsageRow = codex_requests.CodexUsageRow
-_VERIFIED_ON = (date.fromisoformat("2026-10-29"),)
+_VERIFIED_ON = (date.fromisoformat("2026-12-22"),)
 _CAPTURED_INPUT = 12000
 
 # GPT-5.6 Sol's page rates, its writes OpenAI's 1.25x and 2.5x of its input rate.
-_SOL_INPUT_RATE = 4
-_SOL_CACHED_RATE = 0.4
-_SOL_OUTPUT_RATE = 20
+_SOL_INPUT_RATE = 5
+_SOL_CACHED_RATE = 0.5
+_SOL_OUTPUT_RATE = 30
 _THIRTY_MIN_MULTIPLE = 1.25
 _TWELVE_HOUR_MULTIPLE = 2.5
 # Per-million rates by the class a token is billed as; the models before GPT-5.6 charge no write.
@@ -84,9 +84,9 @@ _EXAMPLE = MappingProxyType({
     _OUTPUT: 500,
 })
 # OpenAI's worked example prices that input at $0.01515 where input costs $1 and cached input $0.10 per million;
-# GPT-5.6 Sol's $4 and $0.40 are four times those, and its 500 output tokens cost $0.01.
+# GPT-5.6 Sol's $5 and $0.50 are five times those, and its 500 output tokens cost $0.015.
 _GUIDE_INPUT_COST_USD = 0.01515
-_EXAMPLE_OUTPUT_COST_USD = 0.01
+_EXAMPLE_OUTPUT_COST_USD = 0.015
 _LIFETIMES_ALONE = MappingProxyType({
     token_class: count for token_class, count in _EXAMPLE.items() if token_class != _UNKNOWN_LIFETIME
 })
@@ -171,8 +171,11 @@ def _frame(model: str, usage: dict[str, int], output: int = 1000) -> dict:
 
 _SMALL_FRAME = _frame(_GPT_FIVE_FIVE, {_INPUT_FIELD: 100000, _CACHED_FIELD: 50000})
 # What the observed GPT-6 Astra runs printed: a cumulative input past the tier, and the CLI's zero write count.
-_ASTRA_FRAME = _frame(_GPT_SIX_ASTRA, {_INPUT_FIELD: _PAST_THRESHOLD, _CACHED_FIELD: 200000, _WRITES_FIELD: 0})
+_ASTRA_USAGE = MappingProxyType({_INPUT_FIELD: _PAST_THRESHOLD, _CACHED_FIELD: 200000, _WRITES_FIELD: 0})
+_ASTRA_FRAME = _frame(_GPT_SIX_ASTRA, dict(_ASTRA_USAGE))
 _ASTRA_REASONS = (_unpriced.INDETERMINATE_REQUEST_TIER, _unpriced.MISSING_CACHE_WRITE_COUNT)
+# The GPT-6.2 and GPT-6.3 models Codex runs on, each priced at a request tier and cache-write lifetimes alike.
+_TIERED_CODEX_MODELS = ("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol")
 # The frames a stream printed, priced as the model the last one names, and the tokens the run bills, or the reasons
 # it has no price.
 _FRAME_PRICES = (
@@ -200,6 +203,10 @@ _FRAME_PRICES = (
     ),
     ("a GPT-5.4 run past the threshold", (_frame("gpt-5.4", {_INPUT_FIELD: _PAST_THRESHOLD}),), _INDETERMINATE_TIER),
     ("the observed GPT-6 Astra run", (_ASTRA_FRAME,), _ASTRA_REASONS),
+    *(
+        (f"the observed GPT-6 Astra run's usage on {model}", (_frame(model, dict(_ASTRA_USAGE)),), _ASTRA_REASONS)
+        for model in _TIERED_CODEX_MODELS
+    ),
     (
         "positive writes past the threshold on GPT-5.6",
         (_frame(_GPT_FIVE_SIX_SOL, {_INPUT_FIELD: _PAST_THRESHOLD, _WRITES_FIELD: 3000}),),

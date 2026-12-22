@@ -2,23 +2,29 @@
 # SPDX-License-Identifier: Apache-2.0
 """Standard first-party API price catalogue and the usage-cost estimates priced from it.
 
-One table of `price_catalogue.PriceRow` per provider, verified on 2026-10-29 against the provider pricing pages --
+One table of `price_catalogue.PriceRow` per provider, verified on 2026-12-22 against the provider pricing pages --
 https://platform.claude.com/docs/en/about-claude/pricing, https://developers.openai.com/api/docs/pricing, and
 https://ai.google.dev/gemini-api/docs/pricing -- with each model page for the aliases and snapshot IDs a row answers
-to. Each rate tuple copies one row of its provider's page in that page's column order, a dash on the page being
+to. Claude 3.5 Haiku and Gemini 4 Argon are off those pages, so their rows keep 2026-10-29, the date of their last
+check. Each rate tuple copies one row of its provider's page in that page's column order, a dash on the page being
 `None`, so a recheck compares them cell by cell.
 
-Every Claude row is active -- Opus 4 through 5.5, Sonnet 4 through 5.5, Fable 5 and 5.1, and Haiku 3.5, 4.5, and
-5.5 -- since the Claude accounting (`claude_requests`) prices each API message on its own, at the lifetime each cache
-write was reported under, as each request is billed. Every OpenAI row is active too -- GPT-5 through GPT-5.5 with
-their Codex and shut-down chat models, and the GPT-5.6 and GPT-6 families -- since the Codex accounting
-(`codex_requests`) charges a cache write only at a lifetime its usage record reports and a request tier only where the
-record bounds every request it sums. The Gemini 4 Argon, 3.8 Flash, and 3.6 Flash rows are active, since the
-Antigravity accounting (`agy_requests`) prices a run on a CLI slug mapped to one of them over a span one row covers
-throughout; Gemini 3.1 Pro Preview stays dormant, since nothing confirms that Antigravity's Gemini 3.1 Pro is that SKU
-or sizes the requests its tier is charged on. The restricted Mythos and Daybreak (cyber) models carry no row: no
-captured stream shows a harness emitting their IDs, and `gpt-5.6-cyber` is a moving alias for whichever cyber model is
-current, as is the bare `chat-latest`.
+Every Claude row is active -- Opus 4 through 5.6, Sonnet 4 through 5.6, Fable 5 through 5.2, and Haiku 3.5, 4.5, and 5.5
+-- since the Claude accounting (`claude_requests`) prices each API message on its own, at the lifetime each cache write
+was reported under, as each request is billed. Every OpenAI row is active too -- GPT-5 through GPT-5.5 with their Codex
+and shut-down chat models, GPT-5.6 Sol, Terra, and Luna, GPT-6 Astra, Sol, and Luna, GPT-6.1 Sol and Terra, GPT-6.2
+Astra and Sol, and GPT-6.3 Astra -- since the Codex accounting (`codex_requests`) charges a cache write only at a
+lifetime its usage record reports and a request tier only where the record bounds every request it sums. Every model
+codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and `codex-auto-review`, which no page prices. The Gemini
+4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and 3.6 Flash rows are active, since the Antigravity
+accounting (`agy_requests`) prices a run on a CLI slug mapped to one of them over a span one row covers throughout;
+Gemini 3.1 Pro Preview stays dormant, since nothing confirms that Antigravity's Gemini 3.1 Pro is that SKU or sizes the
+requests its tier is charged on. The Gemini 4 rows end on 2027-01-11 -- Helium's too, which the Gemini API's
+model-selection guide counts among the Gemini 4 models -- since from 2027-01-12 the API bills their cache writes at
+1.25x the input rate and the Antigravity stream reports no write count. Argon's ends on 2026-12-14, since from
+2026-12-15 the API routes its ID to Carbon. The restricted Mythos models and OpenAI's Daybreak (cyber), Rosalind, law,
+and healthcare models carry no row: no captured stream shows a harness emitting their IDs, and `gpt-5.6-cyber` is a
+moving alias for whichever cyber model is current, as is the bare `chat-latest`.
 
 An estimate priced from a table is a token-only list-price equivalent on that provider's API basis, carrying the
 `verified_on` date of every row it was priced at, as `cost_evidence` defines it -- never a subscription or credit
@@ -32,12 +38,16 @@ from functools import partial
 
 from orchestrator.observability.usage import cost_evidence, price_catalogue, protocol, unpriced
 
-_VERIFIED_ON = date.fromisoformat("2026-10-29")
-# The page guarantees GPT-5.6 Sol's promotional rates at least through this
-# date; past it the row needs a recheck, and its rates stand until one.
-_GPT_FIVE_SIX_SOL_REVIEW = date.fromisoformat("2026-11-21")
+_VERIFIED_ON = date.fromisoformat("2026-12-22")
+# The last check of a row its provider's page no longer lists.
+_LAST_LISTED_ON = date.fromisoformat("2026-10-29")
 _GEMINI_FOUR_ARGON_THROUGH = date.fromisoformat("2026-11-30")
 _GEMINI_FOUR_ARGON_STARTING = date.fromisoformat("2026-12-01")
+# The API routes Gemini 4 Argon's ID to Gemini 4 Carbon from the day after.
+_GEMINI_FOUR_ARGON_RETIRED_AFTER = date.fromisoformat("2026-12-14")
+# The API bills a cache write on a Gemini 4 model from the day after, which no
+# Antigravity stream counts.
+_GEMINI_FOUR_WRITES_UNBILLED_THROUGH = date.fromisoformat("2027-01-11")
 _GEMINI_FLASH_THROUGH = date.fromisoformat("2026-12-31")
 _GEMINI_FLASH_STARTING = date.fromisoformat("2027-01-01")
 
@@ -85,6 +95,12 @@ _SONNET_FOUR_TO_FOUR_SIX = _claude((3, 3.75, 6, 0.3, 15))
 
 CLAUDE_PRICES: tuple[price_catalogue.PriceRow, ...] = (
     price_catalogue.PriceRow(
+        "claude-fable-5-2",
+        _claude((8, 10, 16, 0.2, 40)),
+        _VERIFIED_ON,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
         "claude-fable-5-1",
         _claude((10, 12.5, 20, 0.25, 50)),
         _VERIFIED_ON,
@@ -93,6 +109,12 @@ CLAUDE_PRICES: tuple[price_catalogue.PriceRow, ...] = (
     price_catalogue.PriceRow(
         "claude-fable-5",
         _claude((10, 12.5, 20, 1, 50)),
+        _VERIFIED_ON,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "claude-opus-5-6",
+        _claude((4, 5, 8, 0.2, 20)),
         _VERIFIED_ON,
         active=True,
     ),
@@ -125,6 +147,12 @@ CLAUDE_PRICES: tuple[price_catalogue.PriceRow, ...] = (
         _OPUS_FOUR_AND_FOUR_ONE,
         _VERIFIED_ON,
         aliases=("claude-opus-4-0",),
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "claude-sonnet-5-6",
+        _claude((2, 2.5, 4, 0.1, 10)),
+        _VERIFIED_ON,
         active=True,
     ),
     price_catalogue.PriceRow(
@@ -171,18 +199,44 @@ CLAUDE_PRICES: tuple[price_catalogue.PriceRow, ...] = (
     price_catalogue.PriceRow(
         "claude-3-5-haiku-20241022",
         _claude((0.8, 1, 1.6, 0.08, 4)),
-        _VERIFIED_ON,
+        _LAST_LISTED_ON,
         aliases=("claude-3-5-haiku-latest",),
         active=True,
     ),
 )
 
+_ASTRA_SIX_TWO_TO_SIX_THREE = _openai((8, 40, 0.4, 10, 20))
+_ASTRA_SIX_TWO_TO_SIX_THREE_LONG_CONTEXT = price_catalogue.RequestTier(
+    _OPENAI_LONG_CONTEXT_TIER,
+    _openai((16, 60, 0.8, 20, 40)),
+)
 _GPT_FIVE_PRO_LONG_CONTEXT = price_catalogue.RequestTier(_OPENAI_LONG_CONTEXT_TIER, _openai((60, 270, None)))
 _GPT_FIVE_ONE = _openai((1.25, 10, 0.125))
 _GPT_FIVE_TWO = _openai((1.75, 14, 0.175))
 _GPT_FIVE_MINI = _openai((0.25, 2, 0.025))
 
 OPENAI_PRICES: tuple[price_catalogue.PriceRow, ...] = (
+    price_catalogue.PriceRow(
+        "gpt-6.3-astra",
+        _ASTRA_SIX_TWO_TO_SIX_THREE,
+        _VERIFIED_ON,
+        tier=_ASTRA_SIX_TWO_TO_SIX_THREE_LONG_CONTEXT,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "gpt-6.2-astra",
+        _ASTRA_SIX_TWO_TO_SIX_THREE,
+        _VERIFIED_ON,
+        tier=_ASTRA_SIX_TWO_TO_SIX_THREE_LONG_CONTEXT,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "gpt-6.2-sol",
+        _openai((2, 10, 0.1, 2.5, 5)),
+        _VERIFIED_ON,
+        tier=price_catalogue.RequestTier(_OPENAI_LONG_CONTEXT_TIER, _openai((4, 15, 0.2, 5, 10))),
+        active=True,
+    ),
     price_catalogue.PriceRow(
         "gpt-6-astra",
         _openai((10, 50, 1, 12.5, 25)),
@@ -220,11 +274,10 @@ OPENAI_PRICES: tuple[price_catalogue.PriceRow, ...] = (
     ),
     price_catalogue.PriceRow(
         "gpt-5.6-sol",
-        _openai((4, 20, 0.4, 5, 10)),
+        _openai((5, 30, 0.5, 6.25, 12.5)),
         _VERIFIED_ON,
         aliases=("gpt-5.6",),
-        tier=price_catalogue.RequestTier(_OPENAI_LONG_CONTEXT_TIER, _openai((8, 30, 0.8, 10, 20))),
-        review_after=_GPT_FIVE_SIX_SOL_REVIEW,
+        tier=price_catalogue.RequestTier(_OPENAI_LONG_CONTEXT_TIER, _openai((10, 45, 1, 12.5, 25))),
         active=True,
     ),
     price_catalogue.PriceRow(
@@ -335,20 +388,50 @@ OPENAI_PRICES: tuple[price_catalogue.PriceRow, ...] = (
 
 _GEMINI_FLASH_BEFORE_CHANGE = _gemini((0.75, 3.75, 0.075))
 _GEMINI_FLASH_AFTER_CHANGE = _gemini((1.5, 7.5, 0.15))
+_GEMINI_FOUR_HYDROGEN_AND_HELIUM = _gemini((1.5, 7.5, 0.075))
 
 GEMINI_PRICES: tuple[price_catalogue.PriceRow, ...] = (
     price_catalogue.PriceRow(
+        "gemini-4-carbon",
+        _gemini((4, 20, 0.2)),
+        _VERIFIED_ON,
+        through=_GEMINI_FOUR_WRITES_UNBILLED_THROUGH,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "gemini-4-neon",
+        _gemini((3, 15, 0.15)),
+        _VERIFIED_ON,
+        through=_GEMINI_FOUR_WRITES_UNBILLED_THROUGH,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "gemini-helium",
+        _GEMINI_FOUR_HYDROGEN_AND_HELIUM,
+        _VERIFIED_ON,
+        through=_GEMINI_FOUR_WRITES_UNBILLED_THROUGH,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
+        "gemini-4-hydrogen",
+        _GEMINI_FOUR_HYDROGEN_AND_HELIUM,
+        _VERIFIED_ON,
+        through=_GEMINI_FOUR_WRITES_UNBILLED_THROUGH,
+        active=True,
+    ),
+    price_catalogue.PriceRow(
         "gemini-4-argon",
         _gemini((2, 10, 0.1)),
-        _VERIFIED_ON,
+        _LAST_LISTED_ON,
         through=_GEMINI_FOUR_ARGON_THROUGH,
         active=True,
     ),
     price_catalogue.PriceRow(
         "gemini-4-argon",
         _gemini((4, 20, 0.2)),
-        _VERIFIED_ON,
+        _LAST_LISTED_ON,
         starting=_GEMINI_FOUR_ARGON_STARTING,
+        through=_GEMINI_FOUR_ARGON_RETIRED_AFTER,
         active=True,
     ),
     price_catalogue.PriceRow(

@@ -65,8 +65,8 @@ REASON_MEANINGS = (
     )),
     (REASON_LABELS[usage_unpriced.MISSING_TOKEN_COUNT], "An Antigravity step reported no token count."),
     (REASON_LABELS[usage_unpriced.INDETERMINATE_RATE_PERIOD], (
-        "No one dated Gemini API price covers the run's usage: it reaches both sides of a scheduled rate change, or"
-        " nothing dates it."
+        "No one dated Gemini API price covers the run's usage: it reaches both sides of a scheduled rate change or"
+        " past the last date its model's price covers, or nothing dates it."
     )),
     (REASON_LABELS[usage_unpriced.SUBAGENT_USAGE], (
         "The run handed work to an Antigravity subagent whose model and usage the stream does not report."
