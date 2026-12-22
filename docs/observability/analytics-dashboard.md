@@ -355,13 +355,13 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   dormant (Gemini 3.1 Pro Preview). On Claude it also counts usage the catalogue cannot price as
   reported: a cache write of no reported lifetime, a lifetime split contradicting its aggregate, or Haiku 5.5 usage
   whose request size no row establishes. On Codex it counts every GPT-5.6 and later run, whose cache writes the CLI
-  reports with no lifetime or a zero that establishes none, and a request-tiered model's run past 272,000 input
-  tokens, whose request sizes no block establishes. On Antigravity it counts a run on a slug no Gemini API model is
-  established for — Gemini 3.7 Flash and 3.1 Pro, the `gemini-pro-orchestrator` slugs, the Claude and GPT-OSS models
-  Antigravity serves — a run whose models are mixed or unnamed or that spawned a subagent, and a run whose span
-  touches both sides of a scheduled rate change or a date past its model's last row (after 2026-12-14 for Gemini 4
-  Argon, after 2027-01-11 for the other Gemini 4 models), besides every run an earlier build recorded. NULL
-  `cost_source` buckets under `"unknown"`.
+  reports with no lifetime or a zero that establishes none, a run stating a floor among them, and a request-tiered
+  model's run past 272,000 input tokens whose native session log does not size every request. On Antigravity it counts a
+  run on a slug no Gemini API model is established for — Gemini 3.7 Flash and 3.1 Pro, the `gemini-pro-orchestrator`
+  slugs, the Claude and GPT-OSS models Antigravity serves — a run whose models are mixed or unnamed or that spawned a
+  subagent, and a run whose span touches both sides of a scheduled rate change or a date past its model's last row
+  (after 2026-12-14 for Gemini 4 Argon, after 2027-01-11 for the other Gemini 4 models), besides every run an earlier
+  build recorded. NULL `cost_source` buckets under `"unknown"`.
 - `get_unpriced_reasons` (base table) — the window's unpriced runs (`cost_completeness = 'incomplete'`, pinned beside
   `event = 'agent_exit'`) counted per model and reason, uncapped, so a count covers every unpriced run the filters
   select rather than the newest the run listing shows. Each `{"model", "reason"}` entry of a run's `unpriced_reasons`
