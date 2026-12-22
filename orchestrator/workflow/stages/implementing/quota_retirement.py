@@ -5,7 +5,7 @@
 `session_retirement` keeps the record of a conversation retired as failed and
 decides nothing about THAT one failed. This owner decides it for an exhausted
 account quota, and it is asked at the one boundary every developer launch
-returns through -- each attempt `execution._DevRunCoordinator` makes, so the
+returns through -- each attempt `developer_run._DevRunCoordinator` makes, so the
 first spawn, an ordinary resume, a rotated or poisoned-session fresh spawn, and
 the one continuation an AGY run that stopped mid-command earns all alike. A
 backend can keep handing the same stale quota terminal back on a conversation

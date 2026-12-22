@@ -673,7 +673,7 @@ named not captured, where the timeout killed the run; either notice tells the op
 `/orchestrator continue` once the quota resets.
 
 An Antigravity quota stop also retires the developer conversation it stopped, on every stage and whether or not the run
-committed, at the one boundary every developer launch returns through: the coordinator on `implementing/execution.py`,
+committed, at the one boundary every developer launch returns through: `implementing/developer_run.py`'s coordinator,
 deciding through `implementing/quota_retirement.py`. Each attempt -- a first spawn, an ordinary resume, a rotated or
 poisoned-session fresh spawn, and the AGY command continuation -- is asked as it returns, and the conversation its
 failure names, or the one it was launched to resume where it names none, is recorded in `dev_session_retirement` and

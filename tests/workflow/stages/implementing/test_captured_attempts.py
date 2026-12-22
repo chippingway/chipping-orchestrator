@@ -25,9 +25,10 @@ from orchestrator.workflow.engine import (
     guards as _guards,
     prompt_inputs as _inputs,
     prompt_notes as _prompt_notes,
+    run_charge_state as _run_charge_state,
 )
 from orchestrator.workflow.stages.implementing import (
-    execution as _execution,
+    developer_run as _developer_run,
     resume as _resume,
     resume_request as _resume_request,
 )
@@ -42,6 +43,7 @@ _AGY_SPEC = "agy:gemini-3.8-flash"
 _POISONED = "poisoned-sess"
 _FRESH = "fresh-sess"
 _CONVERSATION = "agy-convo"
+_RESUMED = "agy-resumed"
 # The seams the runs here stand on, patched on their defining owners.
 _RUNNER = "orchestrator.agents.runner.run_agent"
 _HEAD = "orchestrator.git.verification.probes._head_sha"
@@ -59,6 +61,21 @@ _UNFINISHED = (ToolLifecycle(step_index=1, tool_name="run_command", state="ACTIV
 _RECOVERY_PROMPT = hashlib.sha256(
     f"{_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT}\n\n{_prompt_notes._TASK_SNAPSHOT_NOTE}".encode(),
 ).hexdigest()
+
+
+
+def _launch(backend: str, spec: str, resumed: str | None = None) -> _developer_run._DevLaunch:
+    """An implementing launch of `spec` on `backend`, resuming `resumed`, at round 0 with no retry counted."""
+    return _developer_run._DevLaunch(
+        stage="implementing", backend=backend, agent_spec=spec, resume_session_id=resumed,
+        review_round=0, retry_count=None,
+    )
+
+
+# The fresh Claude launch a coordinated run here makes unless a case names
+# another, and the fresh Antigravity one a case continues.
+_LAUNCH = _launch("claude", _SPEC)
+_AGY_LAUNCH = _launch(_protocol.AGY, _AGY_SPEC)
 
 
 class CapturedAttemptTest(TestCase):
@@ -82,12 +99,8 @@ class CapturedAttemptTest(TestCase):
         capture = _held.road(_ISSUE, _routes.CompletionRoute.IMPLEMENTATION)
         revision = _content_hash._compute_user_content_hash(self.issue, set())
         continued, paused = self._coordinated(
-            [
-                _agent(session_id=_CONVERSATION, last_message=_ATTACHMENT, exit_code=1, unfinished_steps=_UNFINISHED),
-                _agent(session_id=_CONVERSATION, last_message=_FINISHED),
-            ],
-            backend=_protocol.AGY,
-            agent_spec=_AGY_SPEC,
+            _continued(),
+            launch=_AGY_LAUNCH,
             completion=capture,
             prompt=_inputs.DeveloperPrompt(_PROMPT.text, revision),
         )
@@ -105,13 +118,27 @@ class CapturedAttemptTest(TestCase):
         self.assertEqual(accounted(self.github.pinned_data(_ISSUE)), (2, 2))
         _assert_attempt_snapshot(self, captured.invocation, revision, capture.handoff.requirements_revision)
 
+    def test_a_continuation_records_the_run_resumed(self) -> None:
+        # The run resumed one conversation and its first exit handed back
+        # another: the continuation is charged as, and runs, a resume of the
+        # conversation that exit returned, while its capture records the
+        # conversation the coordinated run resumed.
+        _returned, paused = self._coordinated(
+            _continued(), launch=_launch(_protocol.AGY, _AGY_SPEC, _RESUMED), completion=_held.road(_ISSUE),
+        )
+        spawned = [
+            event["session_id"] for event in self.github.recorded_events if event["event"] == "agent_spawn"
+        ]
+        resumed = _held.capture_of(self.github.pinned_data(_ISSUE)).run.resumed
+        self.assertEqual((paused, spawned, resumed), (False, [_RESUMED, _CONVERSATION], _RESUMED))
+
     def test_only_the_fresh_retry_is_captured(self) -> None:
         # Resuming the pinned conversation fails as one the backend lost:
         # accounted, never captured. The fresh retry it buys reports, and is
         # captured on the resume's road as the fresh conversation it opened.
         capture = _held.road(_ISSUE)
         edits = _EditedRetry(self.github)
-        with self._seams(edits.attempts), mock.patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
+        with _seams(edits.attempts), mock.patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
             _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
                 self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=capture, pause_guard=True,
             ))
@@ -163,19 +190,29 @@ class CapturedAttemptTest(TestCase):
 
     def _coordinated(self, attempts: list, **options):
         """Coordinate one developer run whose processes come back as `attempts`, the checkout on HEAD_AFTER_RUN."""
-        launch = {
-            "issue": self.issue, "state": self.state, "worktree": _FAKE_WT,
-            "backend": "claude", "stage": "implementing", "prompt": _PROMPT, "agent_spec": _SPEC,
+        run = {
+            "budget": _run_charge_state.AgentRunBudget(issue=self.issue, state=self.state),
+            "worktree": _FAKE_WT, "prompt": _PROMPT, "launch": _LAUNCH, "extra_args": (), "pause_guard": True,
         }
-        with self._seams(mock.MagicMock(side_effect=attempts)):
-            return _execution._coordinate_developer_run(self.github, **{**launch, **options})
+        with _seams(mock.MagicMock(side_effect=attempts)):
+            return _developer_run._coordinate_developer_run(
+                self.github, _developer_run._DevRunRequest(**{**run, **options}),
+            )
 
-    def _seams(self, attempts: mock.MagicMock) -> contextlib.ExitStack:
-        """The runner answering as `attempts`, and the checkout's head the commit the run left."""
-        seams = contextlib.ExitStack()
-        seams.enter_context(mock.patch(_RUNNER, attempts))
-        seams.enter_context(mock.patch(_HEAD, return_value=_held.SOURCE))
-        return seams
+def _seams(attempts: mock.MagicMock) -> contextlib.ExitStack:
+    """The runner answering as `attempts`, and the checkout's head the commit the run left."""
+    seams = contextlib.ExitStack()
+    seams.enter_context(mock.patch(_RUNNER, attempts))
+    seams.enter_context(mock.patch(_HEAD, return_value=_held.SOURCE))
+    return seams
+
+
+def _continued() -> list:
+    """An Antigravity exit that left a command running, and the continuation behind it finishing on the report."""
+    return [
+        _agent(session_id=_CONVERSATION, last_message=_ATTACHMENT, exit_code=1, unfinished_steps=_UNFINISHED),
+        _agent(session_id=_CONVERSATION, last_message=_FINISHED),
+    ]
 
 
 def _assert_attempt_snapshot(case, source, revision: str, report_revision: str) -> None:

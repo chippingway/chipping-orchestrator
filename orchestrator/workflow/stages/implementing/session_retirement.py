@@ -34,7 +34,7 @@ ships. It is recorded in a field nothing else writes
   recovery. The retired ids stay recorded after that, a late restart's
   projection included (`decomposition/late_restart_state`): it drops the pin
   through `_clear_dev_session_pins` and `dev_agent` with the cycle, and keeps
-  this record. The one continuation an incomplete AGY run earns (`execution`)
+  this record. The one continuation an incomplete AGY run earns (`developer_run`)
   is refused a retired id the same way, before that pin is asked.
 * `_commit_dev_session_retirement` lands the same retirement on the pinned
   comment through the guarded commit (`engine/pinned_commit.py`), over a fresh

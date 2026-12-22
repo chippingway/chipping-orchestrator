@@ -8,7 +8,7 @@ in. `spawn` decides whether anything runs at all -- an awaiting-human tick
 belongs to the human's reply, and a worktree that already carries commits is a
 publication an earlier tick was interrupted mid-way through.
 
-The locked dev session is seven owners because a resume is not one act:
+The locked dev session is eight owners because a resume is not one act:
 `session_read` says what the pinned state claims the session is and what a
 failed run's own text says about its health, `session` decides when it is
 retired and gates a fresh spawn against the per-issue daily cap,
@@ -16,9 +16,11 @@ retired and gates a fresh spawn against the per-issue daily cap,
 refuses to pin it again, `quota_retirement` decides an exhausted account quota
 is such a failure as each attempt returns, `quota_record` keeps the host's
 record of one owed from before the launch that could owe it, `resume` is the
-entry every other stage hands one typed request (`resume_request`), and
+entry every other stage hands one typed request (`resume_request`),
 `execution` runs one attempt plus the single poisoned-session retry behind it,
-in `worktree`'s checkout.
+in `worktree`'s checkout, and `developer_run` coordinates every developer
+attempt -- the first spawn's and each of a resume's -- from one typed request,
+under the launch identity its charge is recognized by.
 `resume_batch` freezes one read of a parked thread into what a resume
 quotes, records, re-grounds with, and settles -- here and on `validating` --
 and `parked_replies` is the cut of that thread's fresh replies the command

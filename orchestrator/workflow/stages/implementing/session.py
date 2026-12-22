@@ -172,7 +172,7 @@ def _planned_dev_session(state: PinnedState) -> tuple[_models._DevSession, str |
 
     Read only: `_resolve_dev_session_for_resume` stages the retirement, so a
     reader asking which launch a resume would be -- the charge a handed change
-    request's recovery correlates (`execution._first_launch_fingerprint`) --
+    request's recovery correlates (`developer_run._first_launch_fingerprint`) --
     plans it without retiring anything.
 
     The retirement record is asked before either counter, because publication

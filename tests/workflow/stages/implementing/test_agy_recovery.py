@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import signal
-from dataclasses import fields
+from dataclasses import fields, replace
 from unittest import TestCase, main, mock
 
 from orchestrator.agents.models import AgentResult, TerminalFailure, ToolLifecycle
@@ -18,10 +18,11 @@ from orchestrator.workflow.engine import (
     prompt_notes as _prompt_notes,
     run_charge_state as _run_charge_state,
     run_circuit as _run_circuit,
+    run_requests as _run_requests,
     usage as _usage,
 )
 from orchestrator.workflow.stages.implementing import (
-    execution as _execution,
+    developer_run as _developer_run,
     quota_record as _quota_record,
 )
 from tests.support import fakes
@@ -34,7 +35,6 @@ _PROMPT = _inputs.DeveloperPrompt("Implement feature XYZ", None)
 _AGENT_SPEC = "agy:gemini-3.8-flash"
 _SESSION_ID = "agy-convo-42"
 _CLAUDE_BACKEND = "claude"
-_TIMEOUT = 1200
 _EXTRA_ARGS = ("--wait",)
 _STEP_ONE = 1
 _STEP_TWO = 2
@@ -54,17 +54,9 @@ _AGENT_SPAWN = "agent_spawn"
 _AGENT_RUN_BUDGET = "agent_run_budget"
 _STARTED_PHASE = "started"
 _RUNS_USED = "agent_runs_used"
-_BACKEND_KEY = "backend"
-_PROMPT_KEY = "prompt"
-_RESUME_SESSION_KEY = "resume_session_id"
-_TIMEOUT_KEY = "timeout"
 _EVENT_KEY = "event"
 _PHASE_KEY = "phase"
 _SESSION_ID_KEY = "session_id"
-_CWD_KEY = "cwd"
-_STAGE_KEY = "stage"
-_AGENT_SPEC_KEY = "agent_spec"
-_EXTRA_ARGS_KEY = "extra_args"
 
 _RUNNER_RUN_AGENT = "orchestrator.agents.runner.run_agent"
 _PIN_KEY = "dev_session_id"
@@ -138,11 +130,21 @@ def _completed_result(
     return AgentResult(**defaults)
 
 
-# A quota stop naming its conversation, and one naming none, each beside the
-# result handed to the coordinator in place of a run -- None where it runs.
+# A quota stop naming its conversation, and one naming none.
 _NAMED_QUOTA = _incomplete_result(terminal_failure=_QUOTA_FAILURE)
 _UNNAMED_QUOTA = _incomplete_result(session_id=None, terminal_failure=_QUOTA_FAILURE)
-_QUOTA_ATTEMPTS = ((_NAMED_QUOTA, None), (_UNNAMED_QUOTA, None), (_NAMED_QUOTA, _NAMED_QUOTA))
+_QUOTA_STOPS = (_NAMED_QUOTA, _UNNAMED_QUOTA)
+
+# The fresh AGY launch a coordinated run here makes unless a case names
+# another: the configured command, at round 0 with no retry counted.
+_LAUNCH = _developer_run._DevLaunch(
+    stage=_STAGE,
+    backend=_protocol.AGY,
+    agent_spec=_AGENT_SPEC,
+    resume_session_id=None,
+    review_round=0,
+    retry_count=None,
+)
 
 # Stops that retire nothing: a Claude quota notice in the final message, a
 # failure record naming some other failure, and an AGY quota stop the shutdown
@@ -177,29 +179,38 @@ class _AGYRecoveryBase(TestCase):
             expected_field = getattr(expected, attribute.name)
             self.assertEqual(getattr(actual, attribute.name), expected_field, attribute.name)
 
-    def _assert_call_invariants(self, tracked_call: mock.MagicMock) -> None:
-        self.assertEqual(tracked_call.args, (self.gh, self.budget))
-        self.assertEqual(tracked_call.kwargs[_BACKEND_KEY], _protocol.AGY)
-        self.assertEqual(tracked_call.kwargs[_CWD_KEY], self.worktree)
-        self.assertEqual(tracked_call.kwargs[_STAGE_KEY], _STAGE)
-        self.assertEqual(tracked_call.kwargs[_AGENT_SPEC_KEY], _AGENT_SPEC)
-        self.assertEqual(tracked_call.kwargs[_EXTRA_ARGS_KEY], _EXTRA_ARGS)
-        self.assertEqual(tracked_call.kwargs[_TIMEOUT_KEY], _TIMEOUT)
+    def _assert_call_invariants(self, tracked_call: mock.MagicMock) -> _run_requests._AgentRunRequest:
+        """The attempt was charged and run on the coordinated run's budget, checkout, command, and stage."""
+        gh, budget, request = tracked_call.args
+        self.assertIs(gh, self.gh)
+        self.assertIs(budget, self.budget)
+        self.assertEqual(
+            (request.agent_role, request.backend, request.cwd, request.stage, request.agent_spec, request.extra_args),
+            ("developer", _protocol.AGY, self.worktree, _STAGE, _AGENT_SPEC, _EXTRA_ARGS),
+        )
+        return request
 
     def _assert_continuation_calls(
         self, tracked_mock: mock.MagicMock,
     ) -> None:
-        first_call = tracked_mock.call_args_list[0]
-        second_call = tracked_mock.call_args_list[1]
-        self._assert_call_invariants(first_call)
-        self._assert_call_invariants(second_call)
-        self.assertEqual(first_call.kwargs[_PROMPT_KEY], _PROMPT.text)
-        self.assertIsNone(first_call.kwargs[_RESUME_SESSION_KEY])
+        first = self._assert_call_invariants(tracked_mock.call_args_list[0])
+        second = self._assert_call_invariants(tracked_mock.call_args_list[1])
+        self.assertEqual((first.prompt, first.resume_session_id), (_PROMPT.text, None))
         self.assertEqual(
-            second_call.kwargs[_PROMPT_KEY],
-            _prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT,
+            (second.prompt, second.resume_session_id),
+            (_prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT, _SESSION_ID),
         )
-        self.assertEqual(second_call.kwargs[_RESUME_SESSION_KEY], _SESSION_ID)
+
+    def _coordinate(self, **launch: object) -> tuple[AgentResult, bool]:
+        """Coordinate one run of `_PROMPT` in the fake checkout as `_LAUNCH`, `launch` replacing its fields."""
+        return _developer_run._coordinate_developer_run(self.gh, _developer_run._DevRunRequest(
+            budget=self.budget,
+            worktree=self.worktree,
+            prompt=_PROMPT,
+            launch=replace(_LAUNCH, **launch),
+            extra_args=_EXTRA_ARGS,
+            pause_guard=True,
+        ))
 
     def _assert_circuit_and_events(self) -> None:
         spawn_events = [
@@ -245,52 +256,25 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
             unfinished_steps=(_UNFINISHED_STEP,),
         )
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=claude_result) as tracked_mock:
-            untouched, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_CLAUDE_BACKEND,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            untouched, paused = self._coordinate(backend=_CLAUDE_BACKEND)
             self._assert_backend_result(untouched, claude_result)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
-            self.assertEqual(tracked_mock.call_args.kwargs[_BACKEND_KEY], _CLAUDE_BACKEND)
+            self.assertEqual(tracked_mock.call_args.args[2].backend, _CLAUDE_BACKEND)
 
     def test_normally_completed_result_untouched(self) -> None:
         completed = _completed_result()
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=completed) as tracked_mock:
-            untouched, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            untouched, paused = self._coordinate()
             self._assert_backend_result(untouched, completed)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
-            self.assertEqual(tracked_mock.call_args.kwargs[_BACKEND_KEY], _protocol.AGY)
+            self.assertEqual(tracked_mock.call_args.args[2].backend, _protocol.AGY)
 
     def test_missing_conversation_stops_recovery(self) -> None:
         incomplete = _incomplete_result(session_id=None)
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=incomplete) as tracked_mock:
-            untouched, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            untouched, paused = self._coordinate()
             self._assert_backend_result(untouched, incomplete)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
@@ -298,16 +282,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
     def test_empty_conversation_id_stops_recovery(self) -> None:
         incomplete = _incomplete_result(session_id="")
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=incomplete) as tracked_mock:
-            untouched, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            untouched, paused = self._coordinate()
             self._assert_backend_result(untouched, incomplete)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
@@ -321,19 +296,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
         with mock.patch.object(
             _usage, _RUN_AGENT_TRACKED, side_effect=[_incomplete_result(), recovered],
         ) as tracked_mock:
-            continued, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-                agent_spec=_AGENT_SPEC,
-                timeout=_TIMEOUT,
-                extra_args=_EXTRA_ARGS,
-            )
+            continued, paused = self._coordinate()
             self._assert_backend_result(continued, recovered)
             self.assertFalse(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
@@ -347,16 +310,7 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
         with mock.patch.object(
             _usage, _RUN_AGENT_TRACKED, side_effect=[_incomplete_result(), second_exit],
         ) as tracked_mock:
-            continued, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            continued, paused = self._coordinate()
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
             self._assert_backend_result(continued, second_exit)
             self.assertFalse(paused)
@@ -365,53 +319,13 @@ class AGYRecoveryContinuationTest(_AGYRecoveryBase):
                 continued.unfinished_steps[0].step_index, _STEP_TWO,
             )
 
-    def test_initial_result_can_be_provided_directly(self) -> None:
-        recovered = _completed_result()
-        with mock.patch.object(
-            _usage, _RUN_AGENT_TRACKED, return_value=recovered,
-        ) as tracked_mock:
-            continued, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                initial_result=_incomplete_result(),
-                initial_paused=False,
-            )
-            self._assert_backend_result(continued, recovered)
-            self.assertFalse(paused)
-            tracked_mock.assert_called_once()
-            self.assertEqual(
-                tracked_mock.call_args.kwargs[_PROMPT_KEY],
-                _prompt_notes._DEVELOPER_AGY_RECOVERY_PROMPT,
-            )
-            self.assertEqual(
-                tracked_mock.call_args.kwargs[_RESUME_SESSION_KEY],
-                _SESSION_ID,
-            )
-
     def test_backend_cancellation_resumes(self) -> None:
         canceled = _incomplete_result(interrupted=True, exit_code=1)
         recovered = _completed_result()
         with mock.patch.object(
             _usage, _RUN_AGENT_TRACKED, side_effect=[canceled, recovered],
         ) as tracked_mock:
-            continued, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-                agent_spec=_AGENT_SPEC,
-                timeout=_TIMEOUT,
-                extra_args=_EXTRA_ARGS,
-            )
+            continued, paused = self._coordinate()
             self._assert_backend_result(continued, recovered)
             self.assertFalse(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
@@ -424,16 +338,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
     def test_timeout_stops_recovery(self) -> None:
         timed_out = _incomplete_result(timed_out=True)
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=timed_out) as tracked_mock:
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, timed_out)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
@@ -443,16 +348,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
             interrupted=True, exit_code=-signal.SIGTERM,
         )
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=interrupted) as tracked_mock:
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, interrupted)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
@@ -461,16 +357,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
         refused = _run_circuit._refused_run()
         refused.unfinished_steps = (_UNFINISHED_STEP,)
         with mock.patch.object(_usage, _RUN_AGENT_TRACKED, return_value=refused) as tracked_mock:
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, refused)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
@@ -484,15 +371,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
         self.gh.pinned_failures.lost.add(_ISSUE_NUMBER)
         incomplete = _incomplete_result()
         with mock.patch(_RUNNER_RUN_AGENT, return_value=incomplete) as runner:
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            guarded, paused = self._coordinate()
             runner.assert_called_once()
 
         self._assert_backend_result(guarded, incomplete)
@@ -507,17 +386,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
         ) as tracked_mock, mock.patch.object(
             _guards, "_paused_during_agent_run", return_value=True,
         ):
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-                pause_guard=True,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, incomplete)
             self.assertTrue(paused)
             tracked_mock.assert_called_once()
@@ -529,17 +398,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
         ) as tracked_mock, mock.patch.object(
             _guards, "_paused_during_agent_run", side_effect=[False, True],
         ):
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                self.budget,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-                pause_guard=True,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, recovered)
             self.assertTrue(paused)
             self.assertEqual(tracked_mock.call_count, _EXPECTED_RUNS)
@@ -578,15 +437,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
             "orchestrator.agents.runner.run_agent",
             side_effect=[incomplete, recovered],
         ):
-            guarded, paused = _execution._coordinate_developer_run(
-                self.gh,
-                issue=self.issue,
-                state=self.state,
-                worktree=self.worktree,
-                backend=_protocol.AGY,
-                stage=_STAGE,
-                prompt=_PROMPT,
-            )
+            guarded, paused = self._coordinate()
             self._assert_backend_result(guarded, recovered)
             self.assertFalse(paused)
             self._assert_circuit_and_events()
@@ -608,25 +459,25 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
 
     def test_quota_retires_without_a_continuation(self) -> None:
         # The run names its conversation, or names none and the one it was
-        # launched to resume stands in, whether it ran here or was handed in;
-        # the step it left running buys nothing -- asked of a state holding no
-        # retirement too -- so the one attempt is the only run charged.
-        for stopped, handed in _QUOTA_ATTEMPTS:
-            with self.subTest(named=stopped.session_id, handed=handed is not None):
+        # launched to resume stands in; the step it left running buys nothing
+        # -- asked of a state holding no retirement too -- so the one attempt
+        # is the only run charged.
+        for stopped in _QUOTA_STOPS:
+            with self.subTest(named=stopped.session_id):
                 self.setUp()
                 with mock.patch(_RUNNER_RUN_AGENT, return_value=stopped) as run_agent:
-                    actual, paused = self._coordinate(initial_result=handed)
+                    actual, paused = self._coordinate()
                     self._assert_backend_result(actual, stopped)
                     self.assertFalse(paused)
-                    self.assertEqual(run_agent.call_count, int(handed is None))
+                    run_agent.assert_called_once()
                     self.assertEqual(
-                        self.gh.pinned_data(_ISSUE_NUMBER).get(_RUNS_USED, 0), run_agent.call_count,
+                        self.gh.pinned_data(_ISSUE_NUMBER).get(_RUNS_USED, 0), 1,
                         "the one attempt is the only run charged",
                     )
                 self._assert_retired(stopped.session_id or _LAUNCHED_SESSION)
         self.assertEqual(
             [
-                _execution._should_recover_incomplete_agy(_protocol.AGY, ran, False, PinnedState())
+                _developer_run._should_recover_incomplete_agy(_protocol.AGY, ran, False, PinnedState())
                 for ran in (_incomplete_result(terminal_failure=_QUOTA_FAILURE), _incomplete_result())
             ],
             [False, True],
@@ -702,20 +553,9 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
             "a landed retirement is owed, and landed again, no more",
         )
 
-    def _coordinate(self, **options: object) -> tuple[AgentResult, bool]:
-        launch = {"resume_session_id": _LAUNCHED_SESSION, **options}
-        return _execution._coordinate_developer_run(
-            self.gh,
-            self.budget,
-            issue=self.issue,
-            state=self.state,
-            worktree=self.worktree,
-            backend=_protocol.AGY,
-            stage=_STAGE,
-            prompt=_PROMPT,
-            agent_spec=_AGENT_SPEC,
-            **launch,
-        )
+    def _coordinate(self, **launch: object) -> tuple[AgentResult, bool]:
+        """Coordinate one run resuming `_LAUNCHED_SESSION` unless `launch` names another."""
+        return super()._coordinate(**{"resume_session_id": _LAUNCHED_SESSION, **launch})
 
     def _assert_retired(self, session_id: str) -> None:
         """The tick's state and the comment both retire `session_id`, the AGY command kept."""

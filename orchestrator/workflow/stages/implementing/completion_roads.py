@@ -13,7 +13,7 @@ checkout is the run's own output. Every attempt on these three is handed its
 prompt ending on the task snapshot request (`asked`), and no other road's is;
 on any road, a prompt delivering a change request ends on the score request.
 
-The shared coordinator (`execution`) asks the road about every actual
+The shared coordinator (`developer_run`) asks the road about every actual
 attempt as it returns, behind the attempt's own accounting, quota retirement,
 and live-pause reading (`captures`): an attempt the outcome owner and the
 road's contract take is captured whole, as the issue's pending
