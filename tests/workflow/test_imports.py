@@ -158,6 +158,9 @@ _ENGINE_OWNERS = (
     "review_findings_failures",
     "review_findings_fences",
     "review_findings_pytest",
+    "review_findings_pytest_regions",
+    "review_findings_pytest_runs",
+    "review_findings_pytest_shapes",
     "review_findings_summary",
     "run_budget",
     "run_circuit",
@@ -305,6 +308,15 @@ _RECORDS_HELD_FROM = (
     "orchestrator.workflow.engine.delivery_settlement",
 )
 
+# The pytest output reader's owners, from the top: the sections and the
+# summary lines they go to, the walk settling where each line stands, where one
+# line stands, and the line shapes and exception text both layers read. Each
+# loads none of the owners above it.
+_PYTEST_READER = tuple(
+    f"orchestrator.workflow.engine.review_findings_pytest{layer}"
+    for layer in ("", "_runs", "_regions", "_shapes")
+)
+
 # The vocabularies and transition guard retain one defining owner each.
 _STATE_NAMES = ("ControlLabel", "WorkflowLabel")
 
@@ -441,6 +453,19 @@ class DeliveryOwnerDirectionTest(unittest.TestCase):
         self.assertEqual(
             [name for name in _RECORDS_HELD_FROM if name in probe.modules], [],
         )
+
+
+
+class PytestReaderDirectionTest(unittest.TestCase):
+    """The pytest output reader's owners depend one way: sections, then run structure, then line shapes."""
+
+    def test_no_owner_loads_one_above_it(self) -> None:
+        for depth, owner in enumerate(_PYTEST_READER):
+            with self.subTest(owner=owner):
+                probe = probe_import(owner)
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+                above = [name for name in _PYTEST_READER[:depth] if name in probe.modules]
+                self.assertEqual(above, [])
 
 
 if __name__ == "__main__":
