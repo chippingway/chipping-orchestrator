@@ -7,16 +7,13 @@ import sys
 import unittest
 from types import MappingProxyType
 
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
-from orchestrator.github.pinned_state import (
+from orchestrator.github import client as _github_client, comments as _github_comments
+from orchestrator.github.pinned_admission import admit_pinned_comment
+from orchestrator.github.pinned_state import SUPPORTED_SCHEMA_VERSION, AdmissionStatus, PinnedState
+from orchestrator.github.pinned_wire_format import (
     MAX_PINNED_BODY,
     PINNED_STATE_MARKER,
     PINNED_STATE_TEMPLATE,
-    SUPPORTED_SCHEMA_VERSION,
-    AdmissionStatus,
-    PinnedState,
-    admit_pinned_comment,
     pinned_state_body,
 )
 from orchestrator.workflow.engine import comments as _engine_comments
@@ -96,7 +93,10 @@ _TERMINATED_NON_OBJECTS = ('["-->"]', '"a --> b"', '[{"note": "-->"}]')
 # every other comment this orchestrator posts carries: still the marker alone,
 # so each is a corrupted state comment, refused and kept, as one carrying the
 # comment terminator is.
-_QUOTING_NON_OBJECTS = (json.dumps([ORCHESTRATOR_COMMENT_MARKER]), json.dumps(ORCHESTRATOR_COMMENT_MARKER))
+_QUOTING_NON_OBJECTS = (
+    json.dumps([_github_comments.ORCHESTRATOR_COMMENT_MARKER]),
+    json.dumps(_github_comments.ORCHESTRATOR_COMMENT_MARKER),
+)
 
 # Every non-object payload the bot's own state-only comment is refused for.
 _NON_OBJECTS = ("[]", '"str"', "7", "null", "true", "false", *_TERMINATED_NON_OBJECTS, *_QUOTING_NON_OBJECTS)
@@ -104,8 +104,8 @@ _NON_OBJECTS = ("[]", '"str"', "7", "null", "true", "false", *_TERMINATED_NON_OB
 # Payloads that carry that marker outside any JSON string, where only an
 # ordinary comment's prose puts it: text an agent wrote, never a state comment.
 _PROSE_NON_OBJECTS = (
-    f"7 {ORCHESTRATOR_COMMENT_MARKER}",
-    f'["x"]--> {ORCHESTRATOR_COMMENT_MARKER} ["y"]',
+    f"7 {_github_comments.ORCHESTRATOR_COMMENT_MARKER}",
+    f'["x"]--> {_github_comments.ORCHESTRATOR_COMMENT_MARKER} ["y"]',
 )
 
 # An ordinary comment's prose shaped as an object, cut short and closed: it
@@ -239,7 +239,7 @@ class ReadPinnedStateTrustsAuthorTest(unittest.TestCase):
         # A client that does not know whose token it holds cannot tell the
         # orchestrator's record from anybody's, so it takes none: not an
         # outsider's, and not the one the bot did write.
-        client = GitHubClient.__new__(GitHubClient)
+        client = _github_client.GitHubClient.__new__(_github_client.GitHubClient)
         forged = marker({_BRANCH_KEY: _ATTACKER_BRANCH})
         legit = marker({_BRANCH_KEY: REAL_BRANCH})
         issue = make_issue(5, comments=[

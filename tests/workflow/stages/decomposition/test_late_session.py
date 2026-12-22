@@ -8,15 +8,16 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.late_split.events import LateVerdictCategory
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
+    late_budget as _late_budget,
     late_result_models as _late_result_models,
     late_run_reading as _late_run_reading,
     late_session as _session,
 )
-from orchestrator.workflow.stages.decomposition.late_budget import ESTIMATE
 from tests.workflow.fixtures import BACKEND_CODEX
 from tests.workflow.stages.decomposition import late_test_support as _support
 
@@ -37,12 +38,12 @@ FIRST_BODY = "a"
 SECOND_BODY = "b"
 
 SPLIT_CHILDREN = (
-    {TITLE: FIRST_TITLE, BODY: FIRST_BODY, DEPENDS_ON: [], ESTIMATE: _support.FIRST_ESTIMATE},
+    {TITLE: FIRST_TITLE, BODY: FIRST_BODY, DEPENDS_ON: [], _late_budget.ESTIMATE: _support.FIRST_ESTIMATE},
     {
         TITLE: SECOND_TITLE,
         BODY: SECOND_BODY,
         DEPENDS_ON: [0],
-        ESTIMATE: _support.SECOND_ESTIMATE,
+        _late_budget.ESTIMATE: _support.SECOND_ESTIMATE,
     },
 )
 
@@ -68,7 +69,7 @@ def recorded_child(
     """
     recorded = {TITLE: title, BODY: body, DEPENDS_ON: []}
     if estimated is not None:
-        recorded[ESTIMATE] = estimated
+        recorded[_late_budget.ESTIMATE] = estimated
     return recorded
 
 
@@ -221,7 +222,7 @@ class LateResultRecordTest(unittest.TestCase):
                     TITLE: SECOND_TITLE,
                     BODY: SECOND_BODY,
                     DEPENDS_ON: [0],
-                    ESTIMATE: _support.SECOND_ESTIMATE,
+                    _late_budget.ESTIMATE: _support.SECOND_ESTIMATE,
                 },
             ],
         )
@@ -238,7 +239,7 @@ class LateResultRecordTest(unittest.TestCase):
             children=({
                 TITLE: FIRST_TITLE,
                 BODY: FIRST_BODY,
-                ESTIMATE: _support.FIRST_ESTIMATE,
+                _late_budget.ESTIMATE: _support.FIRST_ESTIMATE,
                 "notes": "x",
             },),
         ))
@@ -259,7 +260,7 @@ class LateResultRecordTest(unittest.TestCase):
                 {
                     TITLE: SECOND_TITLE,
                     BODY: SECOND_BODY,
-                    ESTIMATE: UNESTIMATED,
+                    _late_budget.ESTIMATE: UNESTIMATED,
                 },
             ),
         ))
@@ -314,7 +315,7 @@ class LateResultRecordTest(unittest.TestCase):
         )
         self.assertEqual(recovered.children[1][DEPENDS_ON], [0])
         self.assertEqual(
-            [child[ESTIMATE] for child in recovered.children],
+            [child[_late_budget.ESTIMATE] for child in recovered.children],
             [_support.FIRST_ESTIMATE, _support.SECOND_ESTIMATE],
         )
 
@@ -521,10 +522,10 @@ class LateRunAnswersTest(unittest.TestCase):
         # would be created stating no size, and one whose dependency list is
         # missing or null would be released as having no prerequisites. So
         # the manifest reads back as none, and nothing is created from it.
-        unstated = {TITLE: FIRST_TITLE, BODY: FIRST_BODY, ESTIMATE: _support.FIRST_ESTIMATE}
+        unstated = {TITLE: FIRST_TITLE, BODY: FIRST_BODY, _late_budget.ESTIMATE: _support.FIRST_ESTIMATE}
         cases = (
             ("a slice with no budget", recorded_child(estimated=None)),
-            ("a budget that is not a count", {**recorded_child(), ESTIMATE: UNESTIMATED}),
+            ("a budget that is not a count", {**recorded_child(), _late_budget.ESTIMATE: UNESTIMATED}),
             ("a missing dependency list", unstated),
             ("a null dependency list", {**unstated, DEPENDS_ON: None}),
         )
@@ -554,7 +555,7 @@ class LateRunAnswersTest(unittest.TestCase):
 
         self.assertTrue(run.answers(_support.late_generation()))
         self.assertEqual(run.children, (recorded_child(),))
-        self.assertEqual(run.children[0][ESTIMATE], _support.FIRST_ESTIMATE)
+        self.assertEqual(run.children[0][_late_budget.ESTIMATE], _support.FIRST_ESTIMATE)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,8 @@ import dataclasses
 import unittest
 
 from orchestrator.git.verification import models as _verify_models
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.verification_evidence import EvidenceSource
 from orchestrator.workflow.engine import (
     verification_local_runs as _local_runs,

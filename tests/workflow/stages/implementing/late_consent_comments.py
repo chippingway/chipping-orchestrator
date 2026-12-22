@@ -3,10 +3,8 @@
 """Human replies, visible pinned records, and notice counts on a consent thread."""
 from __future__ import annotations
 
-from orchestrator.github.pinned_state import (
-    PinnedState,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import pinned_state_body
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.stages.implementing import (
     late_consent_payloads as _consent_payloads,

@@ -29,11 +29,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PINNED_STATE_BODY_RE,
-    pinned_state_body,
-)
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, PINNED_STATE_BODY_RE, pinned_state_body
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
     late_notice as _late_notice,

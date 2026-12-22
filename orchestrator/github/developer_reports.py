@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from orchestrator.github import comments as _comments
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 
 # What a thread is searched for when a transaction asks whether its report
 # already landed. The delimiter after the receipt closes it, so a receipt that

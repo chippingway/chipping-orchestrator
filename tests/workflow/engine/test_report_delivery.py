@@ -21,7 +21,8 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     report_delivery as _delivery,
     report_delivery_state as _delivery_state,

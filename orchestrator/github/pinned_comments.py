@@ -17,16 +17,9 @@ from github.IssueComment import IssueComment
 
 from orchestrator.github import edit_questions as _edit_questions, pinned_refusal as _pinned_refusal
 from orchestrator.github.issue_polling import GitHubIssuePollingMixin
-from orchestrator.github.pinned_state import (
-    PINNED_STATE_MARKER,
-    SCHEMA_VERSION_KEY,
-    SUPPORTED_SCHEMA_VERSION,
-    PinnedAdmission,
-    PinnedEdit,
-    PinnedState,
-    pinned_state_body,
-    pinned_state_from_comment,
-)
+from orchestrator.github.pinned_admission import PinnedAdmission, pinned_state_from_comment
+from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedEdit, PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER, pinned_state_body
 
 log = logging.getLogger("orchestrator.github")
 

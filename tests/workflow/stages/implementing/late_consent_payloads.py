@@ -13,11 +13,7 @@ from orchestrator.git.measurement.models import (
     FingerprintFailure,
     MeasurementFailure,
 )
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PINNED_STATE_MARKER,
-    PinnedState,
-)
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.late_split.phases import LatePhase
@@ -128,7 +124,7 @@ PARK_RECEIPT = _consent_state._RECEIPTS["parked"].format(
 # put there.
 AT_THE_LIMIT = MappingProxyType({
     "late_park_notice": {
-        "reason": "late_question", "message": "x" * MAX_PINNED_BODY,
+        "reason": "late_question", "message": "x" * _pinned_wire_format.MAX_PINNED_BODY,
     },
 })
 
@@ -142,7 +138,7 @@ def refusal_receipt(comment_id: int) -> str:
 # A reply that merely QUOTES the pinned comment's marker -- an operator
 # pasting a payload back to ask about it, or writing under one they copied.
 # The record is named by its id, so this is somebody's word like any other.
-QUOTES_THE_RECORD = f"hold off -- this issue says {PINNED_STATE_MARKER} ... -->"
+QUOTES_THE_RECORD = f"hold off -- this issue says {_pinned_wire_format.PINNED_STATE_MARKER} ... -->"
 
 KEY_OVERRIDE_CANDIDATE_SHA = "late_override_candidate_sha"
 KEY_OVERRIDE_BASE_SHA = "late_override_base_sha"
@@ -203,7 +199,7 @@ def measured_pair(**overrides) -> dict:
     number is what the gate acts on instead of taking the reading again. What
     the announce-once guard compares is the COMMIT.
     """
-    recorded = PinnedState(state_data={})
+    recorded = _pinned_state.PinnedState(state_data={})
     _late_state.write_late_generation(
         recorded, replace(measured(), additions=None, **overrides),
     )

@@ -25,7 +25,12 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from orchestrator.github import comments as _comments, pinned_state as _pinned_state
+from orchestrator.github import (
+    comments as _comments,
+    pinned_admission as _pinned_admission,
+    pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
+)
 
 _TRUSTED_LOGIN = "chipping-orchestrator-bot"
 _COMMENT_ID = 4242
@@ -51,7 +56,7 @@ class AdmissionBreach(AssertionError):
 def admit(body: str, author: str | None = _TRUSTED_LOGIN, trusted: str | None = _TRUSTED_LOGIN):
     """The reader's answer for one in-memory comment carrying `body`."""
     user = None if author is None else SimpleNamespace(login=author)
-    return _pinned_state.PinnedAdmission.admit(
+    return _pinned_admission.PinnedAdmission.admit(
         SimpleNamespace(id=_COMMENT_ID, body=body, user=user),
         trusted_login=trusted,
         issue_number=_ISSUE_NUMBER,
@@ -94,7 +99,7 @@ class _Reading:
         """Hold the comment to the marker rule and its payload to the version rule."""
         whole = self._body.strip()
         _require(
-            whole.startswith(_pinned_state.PINNED_STATE_MARKER) and whole.endswith(_TERMINATOR),
+            whole.startswith(_pinned_wire_format.PINNED_STATE_MARKER) and whole.endswith(_TERMINATOR),
             "a comment that is not the whole marker authenticated",
         )
         _require(
@@ -102,7 +107,7 @@ class _Reading:
             "an ordinary comment authenticated",
         )
         _require(self._admission.comment_id == _COMMENT_ID, "a reading named another comment")
-        payload = _pinned_state.PINNED_STATE_BODY_RE.match(self._body).group(1)
+        payload = _pinned_wire_format.PINNED_STATE_BODY_RE.match(self._body).group(1)
         if self._admission.is_supported:
             self._check_supported(payload)
         else:
@@ -145,8 +150,8 @@ class _Reading:
 def _check_round_trip(state_data: dict) -> None:
     """Write `state_data` in both renderings and read each back as exactly itself."""
     for rendered in (
-        _pinned_state.pinned_state_body(state_data),
-        _pinned_state.pinned_state_body(state_data, escaped_in_full=True),
+        _pinned_wire_format.pinned_state_body(state_data),
+        _pinned_wire_format.pinned_state_body(state_data, escaped_in_full=True),
     ):
         state = admit(rendered).state
         _require(state is not None and state.reads_as(state_data), "a written record did not read back as itself")

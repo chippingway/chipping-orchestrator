@@ -24,7 +24,7 @@ from orchestrator.github import (
     developer_reports as _reports,
     verification_artifacts as _artifacts,
 )
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.pull_request_reports import (
     ReportLocation,
     ReportLookup,

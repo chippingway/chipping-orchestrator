@@ -25,7 +25,8 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.stages.validating import review_records as _review_records
 from tests.agents import codex_stream_cases as _streams
 from tests.workflow.published_reports import publishes_the_report

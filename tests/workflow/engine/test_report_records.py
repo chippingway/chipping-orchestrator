@@ -12,12 +12,8 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PinnedState,
-    pinned_state_body,
-)
-from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.github import pinned_wire_format as _pinned_wire_format, pull_request_reports as _pull_request_reports
+from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     prompt_notes as _prompt_notes,
@@ -110,8 +106,10 @@ def _reserved() -> int:
     _settlement.record_handoff(labelled, _WIDEST_HANDOFF)
     _settlement.record_handoff(bare, replace(_WIDEST_HANDOFF, settled_under=None))
     return (
-        len(pinned_state_body(entered.state_data)) - len(pinned_state_body({}))
-        + len(pinned_state_body(labelled.state_data)) - len(pinned_state_body(bare.state_data))
+        len(_pinned_wire_format.pinned_state_body(entered.state_data))
+        - len(_pinned_wire_format.pinned_state_body({}))
+        + len(_pinned_wire_format.pinned_state_body(labelled.state_data))
+        - len(_pinned_wire_format.pinned_state_body(bare.state_data))
     )
 
 
@@ -168,7 +166,7 @@ class RoundTripTest(unittest.TestCase):
             # The description is a real location, and the only one whose
             # comment field is recorded as the `null` that means it.
             ("described", _verified(
-                location=ReportLocation(pr_number=support.PR_NUMBER),
+                location=_pull_request_reports.ReportLocation(pr_number=support.PR_NUMBER),
             )),
         ):
             with self.subTest(shape=shape):
@@ -225,7 +223,7 @@ class RoundTripTest(unittest.TestCase):
             (
                 "current location elsewhere",
                 _settlement.record_current_report,
-                replace(support.CURRENT, location=ReportLocation(
+                replace(support.CURRENT, location=_pull_request_reports.ReportLocation(
                     pr_number=support.PR_NUMBER + 1,
                     comment_id=support.COMMENT_ID,
                 )),
@@ -343,7 +341,7 @@ class BoundedRecordTest(unittest.TestCase):
         recorded = measured.get(_records.PENDING_REPORT)
         # Crowd the comment to exactly what the pending record itself needs, so
         # the only room left to refuse on is the settling write's.
-        room = MAX_PINNED_BODY - len(pinned_state_body({
+        room = _pinned_wire_format.MAX_PINNED_BODY - len(_pinned_wire_format.pinned_state_body({
             _FILLER: "", _records.PENDING_REPORT: recorded,
         }))
         crowded = PinnedState(state_data={_FILLER: _CROWDING * room})
@@ -353,20 +351,20 @@ class BoundedRecordTest(unittest.TestCase):
             _room.CommentOverflow(
                 write=_room.MeasuredWrite.SETTLEMENT,
                 later=_room.LaterWrites(),
-                size=len(pinned_state_body(
+                size=len(_pinned_wire_format.pinned_state_body(
                     _record_state.settled_payload(crowded, support.PUBLISHED),
                 )),
-                limit=MAX_PINNED_BODY,
+                limit=_pinned_wire_format.MAX_PINNED_BODY,
             ),
         )
         self.assertFalse(_record_state.carries_pending_report(crowded))
         # The record itself fitted exactly: it is the room settlement needs
         # that this refusal is about.
         self.assertEqual(
-            len(pinned_state_body({
+            len(_pinned_wire_format.pinned_state_body({
                 **crowded.state_data, _records.PENDING_REPORT: recorded,
             })),
-            MAX_PINNED_BODY,
+            _pinned_wire_format.MAX_PINNED_BODY,
         )
         # And the bookkeeping is part of that room: the same transaction owing
         # none of it is accepted where this one was refused, once the writes
@@ -405,14 +403,14 @@ class BoundedRecordTest(unittest.TestCase):
                 support.SUBJECT, branch=support.LONE_SURROGATE,
             )), "unencodable branch", _REFUSAL.INVALID_RECORD),
             (
-                _verified(location=ReportLocation(support.PR_NUMBER + 1)),
+                _verified(location=_pull_request_reports.ReportLocation(support.PR_NUMBER + 1)),
                 "elsewhere",
                 _REFUSAL.INVALID_RECORD,
             ),
             (_verified(location=None), "unplaced", _REFUSAL.INVALID_RECORD),
         ):
             with self.subTest(refused=refused):
-                state = PinnedState(state_data={_FILLER: _CROWDING * MAX_PINNED_BODY})
+                state = PinnedState(state_data={_FILLER: _CROWDING * _pinned_wire_format.MAX_PINNED_BODY})
                 found = dict(state.state_data)
 
                 self.assertIs(
@@ -422,7 +420,7 @@ class BoundedRecordTest(unittest.TestCase):
                 self.assertEqual(state.state_data, found)
 
     def test_an_unfittable_record_is_not_written(self) -> None:
-        half = MAX_PINNED_BODY // 2
+        half = _pinned_wire_format.MAX_PINNED_BODY // 2
         state = PinnedState(state_data={_FILLER: _CROWDING * half})
         oversized = _records.PendingReport(
             receipt=support.RECEIPT,
@@ -438,11 +436,11 @@ class BoundedRecordTest(unittest.TestCase):
             _room.CommentOverflow(
                 write=_room.MeasuredWrite.RECORD,
                 later=_room.LaterWrites(),
-                size=len(pinned_state_body({
+                size=len(_pinned_wire_format.pinned_state_body({
                     **state.state_data,
                     _records.PENDING_REPORT: support.recorded(oversized),
                 })),
-                limit=MAX_PINNED_BODY,
+                limit=_pinned_wire_format.MAX_PINNED_BODY,
             ),
         )
         self.assertFalse(_record_state.carries_pending_report(state))
@@ -454,7 +452,7 @@ class BoundedRecordTest(unittest.TestCase):
         # carrying the receipt, since that is room the gate spends rather than
         # anything the record or its report takes.
         bare = PinnedState(state_data={_FILLER: ""})
-        room = MAX_PINNED_BODY - len(pinned_state_body(
+        room = _pinned_wire_format.MAX_PINNED_BODY - len(_pinned_wire_format.pinned_state_body(
             _record_state.settled_payload(bare, support.PUBLISHED),
         ))
         crowded = PinnedState(state_data={_FILLER: _CROWDING * room})
@@ -468,10 +466,10 @@ class BoundedRecordTest(unittest.TestCase):
             _room.CommentOverflow(
                 write=_room.MeasuredWrite.SETTLEMENT,
                 later=_room.LaterWrites(receipt=True),
-                size=len(pinned_state_body(
+                size=len(_pinned_wire_format.pinned_state_body(
                     _record_state.settled_payload(pushed, support.PUBLISHED),
                 )),
-                limit=MAX_PINNED_BODY,
+                limit=_pinned_wire_format.MAX_PINNED_BODY,
             ),
         )
         self.assertFalse(_record_state.carries_pending_report(crowded))
@@ -482,7 +480,7 @@ class BoundedRecordTest(unittest.TestCase):
         # -- here on a comment too full for the record as well, whose room
         # would otherwise be the answer. Nothing a caller passes reaches that
         # refusal, so the handoff's writer is stubbed refusing on its owner.
-        full = {_FILLER: _CROWDING * MAX_PINNED_BODY}
+        full = {_FILLER: _CROWDING * _pinned_wire_format.MAX_PINNED_BODY}
         state = PinnedState(state_data=dict(full))
 
         with patch.object(_settlement, _HANDOFF_WRITER, return_value=False):
@@ -524,7 +522,7 @@ class BoundedRecordTest(unittest.TestCase):
         _settlement.record_current_report(state, support.CURRENT)
         _settlement.record_handoff(state, support.HANDOFF)
         _record_state.record_pending_report(state, support.PUBLISHED)
-        room = MAX_PINNED_BODY - len(pinned_state_body(state.state_data))
+        room = _pinned_wire_format.MAX_PINNED_BODY - len(_pinned_wire_format.pinned_state_body(state.state_data))
         state.set(_FILLER, _CROWDING * room)
         return state
 

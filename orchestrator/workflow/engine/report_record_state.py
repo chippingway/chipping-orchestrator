@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import importlib
 
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
     comments as _comments,
@@ -254,8 +254,8 @@ def fits_the_comment(staged: dict, *, escaped_in_full: bool = False) -> bool:
     comment with every terminator escaped, never the unescaped rendering the
     writer falls back to past the ceiling (`pinned_state_body`).
     """
-    written = len(_pinned_state.pinned_state_body(staged, escaped_in_full=escaped_in_full))
-    return written <= _pinned_state.MAX_PINNED_BODY
+    written = len(_pinned_wire_format.pinned_state_body(staged, escaped_in_full=escaped_in_full))
+    return written <= _pinned_wire_format.MAX_PINNED_BODY
 
 
 def settled_payload(

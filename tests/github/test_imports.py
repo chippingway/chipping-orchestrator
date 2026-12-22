@@ -4,16 +4,21 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
 import unittest
 from importlib.util import find_spec
+from types import MappingProxyType, ModuleType
 
 from orchestrator import github as _github
 from orchestrator.github import (
     client as _github_client,
     comments as _comments,
     issue_polling as _issue_polling,
+    pinned_admission as _pinned_admission,
     pinned_comments as _pinned_comments,
     pinned_state as _pinned_state,
+    pinned_wire_format as _pinned_wire_format,
 )
 from tests.support.import_probes import probe_import
 
@@ -35,9 +40,11 @@ _MODULES = (
     "orchestrator.github.issue_polling",
     "orchestrator.github.issues",
     "orchestrator.github.labels",
+    "orchestrator.github.pinned_admission",
     "orchestrator.github.pinned_comments",
     "orchestrator.github.pinned_refusal",
     "orchestrator.github.pinned_state",
+    "orchestrator.github.pinned_wire_format",
     "orchestrator.github.pull_requests",
     "orchestrator.github.pull_request_reads",
     "orchestrator.github.pull_request_reports",
@@ -83,6 +90,48 @@ _FORBIDDEN_PREFIXES = (
 # leaves bind at import time.
 _TRUST_NAMES = ("filter_trusted", "is_trusted_author")
 
+# The three pinned-state owners and the names each defines: the model 350
+# modules import, the comment wire format, and admission over both.
+_PINNED_OWNERS = MappingProxyType({
+    _pinned_state: ("AdmissionStatus", "PinnedEdit", "PinnedState", "SCHEMA_VERSION_KEY", "SUPPORTED_SCHEMA_VERSION"),
+    _pinned_wire_format: (
+        "MAX_PINNED_BODY",
+        "PINNED_STATE_BODY_RE",
+        "PINNED_STATE_MARKER",
+        "PINNED_STATE_RE",
+        "PINNED_STATE_TEMPLATE",
+        "pinned_state_body",
+    ),
+    _pinned_admission: ("PinnedAdmission", "admit_pinned_comment", "pinned_state_from_comment"),
+})
+
+# What the model and the wire format may not import at any scope: admission,
+# which reads both, and, for the model, PyGithub and the rest of this package.
+_PINNED_HELD_FROM = MappingProxyType({
+    _pinned_state: ("github.", "orchestrator.github."),
+    _pinned_wire_format: (f"{_pinned_admission.__name__}.", f"{_pinned_state.__name__}."),
+})
+
+
+def _imported(module: ModuleType) -> frozenset[str]:
+    """Every dotted target `module` imports, a `from` import reported down to the name it takes."""
+    targets: set[str] = set()
+    for node in ast.walk(ast.parse(inspect.getsource(module))):
+        if isinstance(node, ast.ImportFrom):
+            root = f"{node.module}."
+            targets.update(f"{root}{alias.name}" for alias in node.names)
+        if isinstance(node, ast.Import):
+            targets.update(alias.name for alias in node.names)
+    return frozenset(f"{target}." for target in targets)
+
+
+def _defining_module(owner: ModuleType, name: str) -> str:
+    """Where `owner`'s `name` was defined: a class's or routine's own module, a value's holder."""
+    defined = getattr(owner, name)
+    if inspect.isclass(defined) or inspect.isroutine(defined):
+        return defined.__module__
+    return owner.__name__
+
 
 class CleanProcessImportTest(unittest.TestCase):
     """Each affected module imports standalone in a fresh interpreter.
@@ -127,6 +176,26 @@ class LayeringTest(unittest.TestCase):
                     imported.startswith(_FORBIDDEN_PREFIXES),
                     f"the trust owner inverts the dependency via {imported}",
                 )
+
+
+class PinnedOwnerTest(unittest.TestCase):
+    """Admission reads the wire format and the model, and each name answers on its defining owner alone."""
+
+    def test_imports_run_toward_the_model(self) -> None:
+        for owner, held_from in _PINNED_HELD_FROM.items():
+            for target in sorted(_imported(owner)):
+                with self.subTest(owner=owner.__name__, target=target):
+                    self.assertFalse(target.startswith(held_from), f"{owner.__name__} imports {target}")
+
+    def test_each_name_answers_on_its_owner_alone(self) -> None:
+        # Admission binds the model's and the wire format's names to use them,
+        # so only the two owners below it are held to carrying nobody else's.
+        for owner, names in _PINNED_OWNERS.items():
+            lower = _PINNED_HELD_FROM.keys() - {owner}
+            for name in names:
+                with self.subTest(owner=owner.__name__, name=name):
+                    self.assertEqual(_defining_module(owner, name), owner.__name__)
+                    self.assertEqual([held.__name__ for held in lower if hasattr(held, name)], [])
 
 
 class PublicSurfaceTest(unittest.TestCase):

@@ -20,7 +20,7 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import rewrite_takeover as _takeover
 from orchestrator.workflow.stages.decomposition import (
     late_replay_debt as _late_replay_debt,

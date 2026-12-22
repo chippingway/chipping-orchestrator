@@ -214,7 +214,7 @@ def _dispatch_state(gh: GitHubClient, issue: Issue) -> PinnedState | None:
     nothing else was making progress either.
 
     A record admission refused -- an unsupported version or a payload that
-    will not parse (`github.pinned_state`) -- is refused the same way, and it
+    will not parse (`github.pinned_admission`) -- is refused the same way, and it
     is the authoritative reading that decides: the dispatcher takes this under
     the issue's writer claim, after whatever the poll or a scheduling
     classification read. That reading comes back empty, which is exactly what

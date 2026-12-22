@@ -11,7 +11,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github import comments as _trust, developer_reports as _reports
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from tests.support.fakes import FakeComment, FakeUser, make_developer_report
 
 _BOT_LOGIN = "orchestrator"

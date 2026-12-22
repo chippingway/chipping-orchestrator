@@ -16,7 +16,7 @@ from orchestrator.github.developer_reports import (
     content_digest,
     render_developer_report,
 )
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.pull_request_reports import (
     ReportLocation,
     ReportLookup,

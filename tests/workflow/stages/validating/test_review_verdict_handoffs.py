@@ -21,7 +21,7 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING
 from tests.workflow.stages.validating import (
     disposed_verdict_test_support as _disposed,

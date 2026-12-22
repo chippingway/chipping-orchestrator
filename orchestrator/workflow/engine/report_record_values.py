@@ -49,7 +49,7 @@ import re
 from enum import StrEnum
 
 from orchestrator.github import comments as _trust
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.late_split import payloads as _payloads
 
 # What the rest of a pinned comment is left when a report is recorded in it.

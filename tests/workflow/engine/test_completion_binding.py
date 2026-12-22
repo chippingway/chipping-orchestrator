@@ -19,7 +19,7 @@ import dataclasses
 import unittest
 
 from orchestrator.agents.models import AgentInvocation
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_handoff as _handoff,

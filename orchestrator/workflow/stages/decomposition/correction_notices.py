@@ -42,7 +42,8 @@ from functools import partial
 from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,

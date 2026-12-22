@@ -17,7 +17,7 @@ import unittest
 from functools import partial
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.git.base_sync.journey_push_support import LosesTheMark
 from tests.git.base_sync.refresh_scenarios import PUSH_PATCH, _clean_rebase_scenario, _landed_recovery_scenario
 from tests.git.base_sync.refresh_test_support import (

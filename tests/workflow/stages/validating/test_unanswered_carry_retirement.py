@@ -24,7 +24,7 @@ from __future__ import annotations
 import itertools
 import unittest
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,

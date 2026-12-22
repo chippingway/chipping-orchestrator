@@ -14,7 +14,8 @@ from __future__ import annotations
 from orchestrator.git.worktrees import maintenance
 from orchestrator.git.worktrees.maintenance_results import MaintenanceOutcome, MaintenanceReason
 from orchestrator.git.worktrees.models import Retention, RetentionReason
-from orchestrator.github.pinned_state import PINNED_STATE_TEMPLATE, SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_state import SUPPORTED_SCHEMA_VERSION
+from orchestrator.github.pinned_wire_format import PINNED_STATE_TEMPLATE
 from tests.git.worktrees import (
     maintenance_payloads as _maintenance_payloads,
     maintenance_test_support as _support,

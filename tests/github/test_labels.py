@@ -11,9 +11,9 @@ from github import GithubException
 from github.Label import Label
 from github.Repository import Repository
 
-from orchestrator.github import labels as _labels
+from orchestrator.github import labels as _labels, pinned_admission as _pinned_admission
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import AdmissionStatus, admit_pinned_comment
+from orchestrator.github.pinned_state import AdmissionStatus
 from orchestrator.workflow.state import ControlLabel, WorkflowLabel
 from tests.support.fakes import DEFAULT_BOT_LOGIN, FakeComment, FakeIssue, FakeLabel, FakeUser
 
@@ -248,7 +248,8 @@ class EnsureWorkflowLabelsTest(unittest.TestCase):
         self.gh.ensure_workflow_labels()
 
         self.assertIs(
-            admit_pinned_comment(record, trusted_login=DEFAULT_BOT_LOGIN).status, AdmissionStatus.UNSUPPORTED,
+            _pinned_admission.admit_pinned_comment(record, trusted_login=DEFAULT_BOT_LOGIN).status,
+            AdmissionStatus.UNSUPPORTED,
         )
         self.assertIn(_CREATIONS[WorkflowLabel.IMPLEMENTING], self.gh.repo.create_label.call_args_list)
         self.assertEqual(

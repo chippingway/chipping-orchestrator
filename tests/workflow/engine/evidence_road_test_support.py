@@ -18,7 +18,8 @@ from types import MappingProxyType
 from typing import Any
 from unittest.mock import patch
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import comments as _comments, pinned_commit_models as _commit_models
 
 # What another road writes that no evidence write owns.

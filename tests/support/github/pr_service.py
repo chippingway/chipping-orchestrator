@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from orchestrator.github import pull_request_reads as _pr_reads
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from tests.support.github.model_helpers import _review_has_feedback
 from tests.support.github.models import FakeComment, FakeLabel, FakeUser
 from tests.support.github.pr_helpers import (

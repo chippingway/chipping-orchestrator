@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import completion_verdicts as _completion_verdicts, prompts as _prompts
 from orchestrator.workflow.stages.validating import (
     feedback_posts as _feedback_posts,

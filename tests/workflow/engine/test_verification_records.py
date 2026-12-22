@@ -22,13 +22,11 @@ import uuid
 from dataclasses import replace
 from types import MappingProxyType
 
-from orchestrator.github.pinned_state import (
-    MAX_PINNED_BODY,
-    PINNED_STATE_MARKER,
-    PinnedState,
-    pinned_state_body,
+from orchestrator.github import (
+    pinned_wire_format as _pinned_wire_format,
+    verification_evidence as _verification_evidence,
 )
-from orchestrator.github.verification_evidence import EvidenceSource
+from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_values as _record_values,
@@ -52,7 +50,7 @@ _TESTED_MEMBERS = ("tested_sha", "tested_tree", "target_head", "review_subject")
 
 # A transcript the artifact carries in half a comment, and the pinned record,
 # whose JSON escapes each of these characters six characters wide, in none.
-_ESCAPED_TRANSCRIPT = "é" * (MAX_PINNED_BODY // 2)
+_ESCAPED_TRANSCRIPT = "é" * (_pinned_wire_format.MAX_PINNED_BODY // 2)
 
 # Text a JSON escape can spell and UTF-8 cannot carry.
 _LONE_SURROGATE = "12 passed \ud800"
@@ -125,13 +123,13 @@ _READERS = MappingProxyType({
 # Each witness, over a passing run, a run with a failure, and a run of nothing,
 # with whether the record says it passed.
 _SHAPES = (
-    (EvidenceSource.ORCHESTRATOR_EXECUTED, (support.ran(),), True),
+    (_verification_evidence.EvidenceSource.ORCHESTRATOR_EXECUTED, (support.ran(),), True),
     (
-        EvidenceSource.REVIEWER_REPORTED,
+        _verification_evidence.EvidenceSource.REVIEWER_REPORTED,
         (support.ran(), support.ran("1 failed", exit_status=1)),
         False,
     ),
-    (EvidenceSource.REVIEWER_REPORTED, (), False),
+    (_verification_evidence.EvidenceSource.REVIEWER_REPORTED, (), False),
 )
 
 
@@ -151,7 +149,7 @@ def _filling_the_record() -> str:
     _record_state.record_pending_evidence(
         state, support.minted(state, commands=(support.ran(""),)),
     )
-    return "x" * (MAX_PINNED_BODY - len(pinned_state_body(state.state_data)))
+    return "x" * (_pinned_wire_format.MAX_PINNED_BODY - len(_pinned_wire_format.pinned_state_body(state.state_data)))
 
 
 class AbsentRecordsTest(unittest.TestCase):
@@ -302,7 +300,9 @@ class RoundTripTest(unittest.TestCase):
         unnamed = replace(pending, copied_from=None)
         self.assertNotIn(_COPIED_FROM, _fields.pending_object(unnamed))
         self.assertEqual(_fields.pending_from(_fields.pending_object(unnamed)), unnamed)
-        account = replace(unnamed, binding=replace(unnamed.binding, source=EvidenceSource.REVIEWER_REPORTED))
+        account = replace(
+            unnamed, binding=replace(unnamed.binding, source=_verification_evidence.EvidenceSource.REVIEWER_REPORTED),
+        )
         self.assertIsNone(_fields.pending_from(_fields.pending_object(account)))
         for damaged in (None, "", 7, "a receipt nobody spells"):
             with self.subTest(copied_from=damaged):
@@ -412,7 +412,7 @@ class RecordingTest(unittest.TestCase):
         # -- its ledger entry included -- and the invalidation after it end at
         # exactly the ceiling.
         self.assertTrue(_record_state.record_pending_evidence(fitted, pending))
-        self.assertEqual(self._landed(fitted, pending), MAX_PINNED_BODY)
+        self.assertEqual(self._landed(fitted, pending), _pinned_wire_format.MAX_PINNED_BODY)
 
     def test_a_spent_revision_or_receipt_is_refused(self) -> None:
         # A transaction minted before another settled shares that one's
@@ -498,9 +498,11 @@ class RecordingTest(unittest.TestCase):
         landed.state_data = _settlement.settled_state(
             landed, pending, _WIDEST_COMMENT, _WIDEST_LABEL,
         ).state_data
-        self.assertLessEqual(len(pinned_state_body(landed.state_data)), MAX_PINNED_BODY)
+        self.assertLessEqual(
+            len(_pinned_wire_format.pinned_state_body(landed.state_data)), _pinned_wire_format.MAX_PINNED_BODY,
+        )
         self.assertTrue(_settlement.retire_current_evidence(landed))
-        return len(pinned_state_body(landed.state_data))
+        return len(_pinned_wire_format.pinned_state_body(landed.state_data))
 
     def _measured(self, pending: _records.PendingEvidence) -> tuple[int, int]:
         """The room a bare filler leaves `pending`'s record, and the most what follows adds.
@@ -511,12 +513,12 @@ class RecordingTest(unittest.TestCase):
         """
         probe = PinnedState(state_data={_FILLER: ""})
         self.assertTrue(_record_state.record_pending_evidence(probe, pending))
-        written = len(pinned_state_body(probe.state_data))
+        written = len(_pinned_wire_format.pinned_state_body(probe.state_data))
         lasting = PinnedState(state_data=_record_state.settled_payload(probe, pending))
-        settling = len(pinned_state_body(lasting.state_data))
+        settling = len(_pinned_wire_format.pinned_state_body(lasting.state_data))
         self.assertTrue(_settlement.retire_current_evidence(lasting))
-        invalidating = len(pinned_state_body(lasting.state_data))
-        return MAX_PINNED_BODY - written, max(settling, invalidating) - written
+        invalidating = len(_pinned_wire_format.pinned_state_body(lasting.state_data))
+        return _pinned_wire_format.MAX_PINNED_BODY - written, max(settling, invalidating) - written
 
 
 class SettlementTest(unittest.TestCase):
@@ -568,7 +570,7 @@ class SettlementTest(unittest.TestCase):
 
         settled = gh.read_pinned_state(issue)
         self.assertEqual(
-            [comment.id for comment in issue.comments if PINNED_STATE_MARKER in comment.body],
+            [comment.id for comment in issue.comments if _pinned_wire_format.PINNED_STATE_MARKER in comment.body],
             [recording.comment_id],
         )
         self.assertEqual(settled.comment_id, recording.comment_id)

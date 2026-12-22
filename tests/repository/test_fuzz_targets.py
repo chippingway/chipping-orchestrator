@@ -34,7 +34,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from fuzz import manifest_reply, pinned_admission, split_contract
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.stages.decomposition import manifest as _manifest
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -142,7 +142,10 @@ print("unsealed")
 
 # The owners each entry point has to report instrumenting.
 _INSTRUMENTED = (
-    (_ADMISSION, ("orchestrator.github.pinned_state",)),
+    (_ADMISSION, tuple(
+        f"orchestrator.github.{owner}"
+        for owner in ("pinned_admission", "pinned_wire_format", "pinned_state")
+    )),
     (_MANIFEST, tuple(
         f"orchestrator.workflow.stages.decomposition.{owner}"
         for owner in ("manifest", "validation", "child_validation")
@@ -201,10 +204,10 @@ class SeedCorpusTest(unittest.TestCase):
             with self.subTest(refusal=refusal):
                 self.assertIn(refusal, reasons)
         rendered = [
-            _pinned_state.pinned_state_body(pinned_admission.quoting_record(text), escaped_in_full=True)
+            _pinned_wire_format.pinned_state_body(pinned_admission.quoting_record(text), escaped_in_full=True)
             for text in self._texts(_ADMISSION)
         ]
-        self.assertGreater(max(map(len, rendered)), _pinned_state.MAX_PINNED_BODY)
+        self.assertGreater(max(map(len, rendered)), _pinned_wire_format.MAX_PINNED_BODY)
 
     def test_manifest_seeds_reach_every_outcome(self) -> None:
         answers = [_manifest._parse_manifest(text) for text in self._texts(_MANIFEST)]

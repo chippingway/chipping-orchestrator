@@ -25,7 +25,7 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.agents import models as _agent_models, runner as _agent_runner
-from orchestrator.github.pinned_state import MAX_PINNED_BODY
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import run_charge_state as _run_charge_state, usage as _usage
 from orchestrator.workflow.stages.decomposition import (
     correction_checkpoint as _checkpoint,

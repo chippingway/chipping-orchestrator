@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.git.publication import models as _publication
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import report_record_values as _record_values
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.support.fakes import FakeComment, FakeUser

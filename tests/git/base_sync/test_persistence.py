@@ -21,7 +21,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands
 from orchestrator.git.base_sync import persistence, recovery_holds
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.support.checkout_identity import stated_identity
 

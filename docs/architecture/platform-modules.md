@@ -550,42 +550,48 @@ orchestrator/
                         refuses: the whole-state write over one, with nothing written, and a stage handler's admitted
                         reading in `workflow/engine/record_admission.py`; a dispatch catches it around the handler
     pinned_state.py     the pinned durable-state model (`PinnedState`, built from keywords alone, which carries its
-                        payload as `state_data` alone), the comment body it is written as -- with the wrapper's own
+                        payload as `state_data` alone), the four outcomes a comment is admitted as (`AdmissionStatus`:
+                        no comment, supported, unsupported, malformed), what a strict rewrite came to (`PinnedEdit`),
+                        and the supported schema version and its key. It imports nothing from PyGithub or from the
+                        rest of `github/`. It keeps a reading carrying no readable state, whether it would not parse or
+                        parsed into an unsupported record, apart from an issue that recorded nothing, since both read
+                        back as `{}`, and never takes a state built as unparsed for a supported one, wherever it was
+                        built. A field is asked about two ways and the model answers both -- what one HOLDS, and
+                        whether the comment CARRIES it at all -- because every fail-closed reader in this repository
+                        turns a value nothing can act on into an absence, so a caller asking whether the record CLAIMS
+                        something could not otherwise tell an issue that never wrote a field from one whose field a
+                        hand edit truncated.
+    pinned_wire_format.py
+                        the comment wire format: the state marker, the patterns a body is read by, the template, and
+                        the comment body one state is written as (`pinned_state_body`) -- with the wrapper's own
                         terminator escaped in the SERIALIZED payload and never in the value, since a recorded
                         explanation or a preserved pull-request body carrying `-->` would close that comment early
                         and leave the rest of the record as visible issue text, and with that escape stood down for a
                         payload it would put past the limit, since the record is what a later tick reads while the
                         escape only decides how the comment LOOKS, and a write refused for a rendering takes whatever
                         park, notice or outcome it was carrying with it, though a caller deciding whether to accept a
-                        record at all asks for it escaped in full (`escaped_in_full`) -- and the length GitHub takes,
-                        its parser and
-                        schema-admission contract (`admit_pinned_comment`) -- which authenticates the bot author and
-                        that the whole body is the state marker before admitting anything, the ordinary comment marker
-                        `comments.py` defines bounding where a payload may run: whatever the payload is, closed or cut
-                        short, it may carry that marker inside a JSON string and never between strings or at the body's
-                        end, and a string cut open runs to the terminator even where the cut fell inside an escape, so a
-                        damaged record is identified rather than passed over whatever its strings quote -- save one cut
-                        to end exactly on a quoted marker, which is byte for byte an ordinary comment -- while ordinary
-                        prose opening on a forged marker is no record; admits only an object carrying integer
-                        schema_version equal to 1; refuses missing, non-integer, float, boolean, string, or unsupported
-                        integer versions, malformed JSON -- whatever the reader will not decode included: an integer
-                        past the digit limit, a number that is not finite such as `NaN` or `1e309`, nesting past the
-                        recursion limit, a bound of the reader's own -- and non-object payloads; answers one of four
-                        outcomes (`AdmissionStatus`: no comment, supported, unsupported, malformed), a refusal carrying
-                        the comment id, repository, issue number, found and supported versions, and reason for a caller
-                        to report locally. It states the payload rule once
-                        (`PinnedAdmission.payload_refusal`: the version, no value JSON cannot spell, no nesting past the
-                        recursion limit) for a reader or writer holding a payload rather than a comment, and its value
-                        half (`PinnedAdmission.spellable`) for a caller spelling a payload a value at a time; and
-                        authenticates nothing where the client does not know whose token it holds --
-                        and keeps the one carrying no readable state, whether it would not parse or parsed into an
-                        unsupported record, apart from an issue that recorded nothing, since both read back as `{}`, and
-                        never takes a state built as unparsed for a supported one, wherever it was built. A field is
-                        asked about two ways and the model answers both -- what one HOLDS, and whether the
-                        comment CARRIES it at all -- because every fail-closed reader in this repository turns a
-                        value nothing can act on into an absence, so a caller asking whether the record CLAIMS
-                        something could not otherwise tell an issue that never wrote a field from one whose
-                        field a hand edit truncated.
+                        record at all asks for it escaped in full (`escaped_in_full`) -- and the length GitHub takes
+                        (`MAX_PINNED_BODY`). The whole-body pattern is bounded by the ordinary comment marker
+                        `comments.py` defines: whatever the payload is, closed or cut short, it may carry that marker
+                        inside a JSON string and never between strings or at the body's end, and a string cut open
+                        runs to the terminator even where the cut fell inside an escape, so a damaged record is
+                        identified rather than passed over whatever its strings quote -- save one cut to end exactly
+                        on a quoted marker, which is byte for byte an ordinary comment -- while ordinary prose opening
+                        on a forged marker is no record. It imports neither admission nor the model.
+    pinned_admission.py the pinned comment's parser and schema-admission contract (`admit_pinned_comment`), over the
+                        wire format and the model, neither of which imports it: it authenticates the bot author and that
+                        the whole body is the state marker before admitting anything; admits only an object carrying
+                        integer schema_version equal to 1; refuses missing, non-integer, float, boolean, string, or
+                        unsupported integer versions, malformed JSON -- whatever the reader will not decode included: an
+                        integer past the digit limit, a number that is not finite such as `NaN` or `1e309`, nesting past
+                        the recursion limit, a bound of the reader's own -- and non-object payloads; answers one of the
+                        four outcomes, a refusal carrying the comment id, repository, issue number, found and supported
+                        versions, and reason for a caller to report locally (`pinned_state_from_comment` reads it back
+                        as the model, a refused comment as the stand-in carrying no readable state). It states the
+                        payload rule once (`PinnedAdmission.payload_refusal`: the version, no value JSON cannot spell,
+                        no nesting past the recursion limit) for a reader or writer holding a payload rather than a
+                        comment, and its value half (`PinnedAdmission.spellable`) for a caller spelling a payload a
+                        value at a time; and authenticates nothing where the client does not know whose token it holds.
     pinned_comments.py  `GitHubStateMixin` reads the first authenticated record on an issue and supplies the comment
                         watermarks. `comments_after` identifies the pin by ID when the caller supplies one. Otherwise
                         it filters by marker, which also hides comments quoting the marker. Receipt readers supply

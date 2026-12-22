@@ -17,7 +17,7 @@ from typing import Self
 from unittest.mock import patch
 
 from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import content_hash as _content_hash
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakePR, FakePRRef, FakeUser, make_issue
 from tests.workflow import verified_approvals as _verified

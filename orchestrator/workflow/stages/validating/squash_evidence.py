@@ -107,7 +107,8 @@ import logging
 from dataclasses import dataclass, replace
 
 from orchestrator.git.verification import models as _verify_models
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     report_evidence_models as _evidence_models,
     verification_carries as _carries,

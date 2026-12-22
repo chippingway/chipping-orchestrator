@@ -14,7 +14,8 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.github.pinned_state import PINNED_STATE_MARKER, PinnedState
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     delivery_fields as _delivery_fields,

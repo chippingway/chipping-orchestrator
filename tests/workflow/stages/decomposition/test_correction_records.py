@@ -15,7 +15,8 @@ import copy
 import dataclasses
 import unittest
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.stages.decomposition import (
     correction_records as _records,
     correction_standing as _standing,

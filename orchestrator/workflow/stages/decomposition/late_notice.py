@@ -13,7 +13,7 @@ import logging
 from types import MappingProxyType
 
 from orchestrator.github.comments import authored_by_us
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
     late_notice_fences as _notice_fences,
@@ -290,7 +290,7 @@ def _owe_notice(context: _LateContext, staged: _StagedPark) -> None:
     having broken it, in two ways that are the same way: one an older binary
     wrote was held to the whole outcome budget and reserved nothing out of it,
     and one written before the payload escaped the wrapper's own terminator
-    (`github.pinned_state`) renders five characters longer per `-->` today
+    (`github.pinned_wire_format`) renders five characters longer per `-->` today
     than on the tick that measured it -- an agent's explanation and a
     preserved pull-request body both carry those. Neither is anything the
     sentence did, and neither is anything a later tick can undo: the record is

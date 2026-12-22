@@ -12,7 +12,7 @@ notice of a failed run, or landing it and losing the answer.
 """
 from __future__ import annotations
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.workflow.engine import verification_evidence_test_support as support
 
 # A key nothing reads, standing in for whatever else fills the comment.

@@ -18,7 +18,8 @@ from unittest.mock import patch
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import ORCHESTRATOR_COMMENT_MARKER
-from orchestrator.github.pinned_state import PINNED_STATE_TEMPLATE, PinnedEdit, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedEdit, PinnedState
+from orchestrator.github.pinned_wire_format import PINNED_STATE_TEMPLATE, pinned_state_body
 from tests.github.pinned_state_test_support import (
     BOT,
     ORDINARY_PROSE,

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
-from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     usage as _usage,
@@ -66,7 +66,7 @@ _RESULT_KEYS = (
 # the failure onto whichever of them wrote next.
 _COMMENT_HEADROOM = 4096
 
-MAX_RECORDED_BODY = _pinned_state.MAX_PINNED_BODY - _COMMENT_HEADROOM
+MAX_RECORDED_BODY = _pinned_wire_format.MAX_PINNED_BODY - _COMMENT_HEADROOM
 
 # What a park's own sentence is measured at, once it has earned one. The
 # obligation NAMES the recorded explanation rather than copying it
@@ -87,7 +87,7 @@ MAX_NOTICE_BODY = 1024
 # quote itself may take of a delivered notice.
 _DELIVERY_HEADROOM = 2048
 
-MAX_QUOTED_BLOCK = _pinned_state.MAX_PINNED_BODY - _DELIVERY_HEADROOM
+MAX_QUOTED_BLOCK = _pinned_wire_format.MAX_PINNED_BODY - _DELIVERY_HEADROOM
 
 # What a notice itself is measured against, which is the reserve ON TOP of the
 # outcome budget rather than inside it. The headroom under GitHub's limit is

@@ -48,8 +48,8 @@ from dataclasses import dataclass
 from github.Issue import Issue
 
 from orchestrator.agents.models import AgentInvocation
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState
+from orchestrator.github import client as _client, pinned_wire_format as _pinned_wire_format
+from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_state as _state,
@@ -132,7 +132,7 @@ class CheckpointOutcome:
 class CompletionCommit:
     """One invocation's capture, the issue it is on, and the caller state its writes are laid back onto."""
 
-    gh: GitHubClient
+    gh: _client.GitHubClient
     issue: Issue
     state: PinnedState
     invocation: AgentInvocation
@@ -189,7 +189,7 @@ class CompletionCommit:
         if outcome.refusal is _commit_models.CommitRefusal.OVERFLOW:
             return self.refused(_room.CommentOverflow(
                 write=_room.MeasuredWrite.RECORD, later=_room.LaterWrites(),
-                size=outcome.length or 0, limit=MAX_PINNED_BODY,
+                size=outcome.length or 0, limit=_pinned_wire_format.MAX_PINNED_BODY,
             ), reread=True)
         if outcome.refusal is _commit_models.CommitRefusal.INADMISSIBLE:
             return self.refused(outcome.inadmissible, reread=True)

@@ -248,7 +248,7 @@ or guaranteed not to append trajectories.
 ## Fuzzing the parsers
 
 Two [Atheris](https://github.com/google/atheris) targets under `fuzz/` fuzz the readers that untrusted text reaches
-first. `pinned_admission_fuzzer` hands `PinnedAdmission.admit` in `orchestrator/github/pinned_state.py` one comment
+first. `pinned_admission_fuzzer` hands `PinnedAdmission.admit` in `orchestrator/github/pinned_admission.py` one comment
 body at a time, and `manifest_fuzzer` hands `_parse_manifest` one decomposer reply: its owner,
 `orchestrator/workflow/stages/decomposition/manifest.py`, with `validation.py` and `child_validation.py` behind it.
 Each entry script instruments every `orchestrator` module it imports and runs the real owner; the target logic beside
@@ -335,12 +335,13 @@ env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m fuzz.pinned_admission_fu
   fuzz/corpus/pinned_admission_fuzzer -runs=0
 ```
 
-The pytest module replays the seeds without Atheris and, when the `fuzz` group is installed, runs each entry point
-over them too. A replay prints `INFO: Instrumenting <module>` for every module it instrumented, `orchestrator.github`
-`.pinned_state` and the three manifest owners among them, and `cov:` with the edges the seeds reach. To see which
-lines they reach, run a target under coverage.py, which the `dev` group installs, over the seed directory for exactly
-the seeds plus the empty input Atheris always runs first. It then exits through Python, which is what writes the data;
-a run handed the seeds as separate files, or `-runs=0`, exits through libFuzzer and writes none:
+The pytest module replays the seeds without Atheris and, when the `fuzz` group is installed, runs each entry point over
+them too. A replay prints `INFO: Instrumenting <module>` for every module it instrumented, the three pinned-state owners
+under `orchestrator.github` (admission, the wire format, and the model) and the three manifest owners among them, and
+`cov:` with the edges the seeds reach. To see which lines they reach, run a target under coverage.py, which the `dev`
+group installs, over the seed directory for exactly the seeds plus the empty input Atheris always runs first. It then
+exits through Python, which is what writes the data; a run handed the seeds as separate files, or `-runs=0`, exits
+through libFuzzer and writes none:
 
 ```sh
 seeds=fuzz/corpus/manifest_fuzzer
@@ -350,8 +351,9 @@ env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m coverage run --branch --
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m coverage report -m --data-file=/tmp/manifest.coverage
 ```
 
-For the admission target, include `orchestrator/github/pinned_state.py` and use its corpus. Lines the seeds leave
-uncovered are what a new seed is for.
+For the admission target, include its three owners, `orchestrator/github/pinned_admission.py`,
+`pinned_wire_format.py`, and `pinned_state.py`, and use its corpus. Lines the seeds leave uncovered are what a new seed
+is for.
 
 ### Bounded fuzzing
 

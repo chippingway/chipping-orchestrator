@@ -28,7 +28,8 @@ import itertools
 import json
 import unittest
 
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     report_records as _report_records,
     review_subjects as _review_subjects,

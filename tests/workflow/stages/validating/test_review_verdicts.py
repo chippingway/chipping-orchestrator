@@ -16,7 +16,8 @@ import unittest
 from dataclasses import replace
 
 from orchestrator.github import verification_evidence as _evidence
-from orchestrator.github.pinned_state import MAX_PINNED_BODY, PinnedState, pinned_state_body
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,

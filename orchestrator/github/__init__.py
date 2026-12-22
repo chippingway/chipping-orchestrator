@@ -6,8 +6,10 @@ Each domain surface lives in its own owner module: the workflow / control label
 vocabulary in ``labels``, audit records in ``events``, issue writes and the
 issue-state vocabulary in ``issues``, the relabel that sends no label set in
 ``label_moves``, the repository-wide poll over them in
-``issue_polling``, the pinned-state model and wire format in ``pinned_state``,
-its GitHub comment reads and writes in ``pinned_comments``, the writer's
+``issue_polling``, the pinned-state model in ``pinned_state``, the comment
+wire format it is written in in ``pinned_wire_format``, the authentication and
+schema admission that read a comment back as one in ``pinned_admission``, its
+GitHub comment reads and writes in ``pinned_comments``, the writer's
 admission exception in ``pinned_refusal``, pull requests
 in ``pull_requests``, ``pull_request_reads``, ``pull_request_reports``,
 ``pull_request_retirement``, and ``pull_request_verification``, the
