@@ -208,10 +208,16 @@ flat-rate model prices any run. A recorded review of 68 requests on GPT-6.3 Astr
 10,150,726 in all, with the CLI's zero write count on every block, sizes every request at the base tier and states a
 $6.42 floor, `missing-cache-write-count` its one reason.
 
-**Codex estimates recorded before the request correction.** v0.14.0 and every earlier release price a Codex run's
-whole cumulative input at the long-context rates, output included, once it passes 272,000 tokens, and price the input
-a cache-read count exceeds at nothing. The correction ships in [v0.15.0](../release-timeline.md#v0150);
-[pull request #2455](https://github.com/chippingway/chipping-orchestrator/pull/2455) identifies the source boundary.
+**Codex estimates by release.** [v0.17.0](../release-timeline.md#v0170) introduced per-request tiers and the
+cache-write floor in [pull request #2623](https://github.com/chippingway/chipping-orchestrator/pull/2623).
+The estimator reads the native session log at exit and never uses a trajectory to reprice a run. v0.15.0 and
+v0.16.0 used the last usage block alone. They left a tiered run over 272,000 input tokens unpriced even when
+a v0.16.0 trajectory recorded every request.
+
+v0.14.0 and earlier releases applied long-context rates to the entire run, including output, once cumulative input
+exceeded 272,000 tokens. They also left the input unpriced when cache reads exceeded it.
+[Pull request #2455](https://github.com/chippingway/chipping-orchestrator/pull/2455) corrected both calculations
+in [v0.15.0](../release-timeline.md#v0150).
 A source checkout between the v0.14.0 and v0.15.0 tags can contain it while still reporting `0.14.0`, so its history
 decides which pricing it records, and records carry no orchestrator version. Records already written
 keep their values — an `estimated` `cost_usd` on `agent_exit` lines and trajectory `run_usage`, the analytics rows

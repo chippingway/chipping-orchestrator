@@ -144,9 +144,9 @@ that returned no session id, and one whose stdout the run parsers refused includ
 attributable to it either way -- a Codex run that returned no session id, or whose launch was not observed, is looked
 up nowhere and carries a collection saying so; with the sink off only a Codex run's collector runs and its native log
 is looked up and read where the exit can place it, and nothing of either is recorded beyond the run's cost. The
-field ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier build wrote, every one from v0.15.0 and
-earlier releases included, carries no such key: the field's absence means its requests were not collected, never that
-the run made none, and no reader infers or backfills a breakdown in its place. A Claude
+`request_usage` field shipped in [v0.16.0](../release-timeline.md#v0160). Records from v0.15.0 and earlier lack
+the field, which means their requests were never collected. [v0.17.0](../release-timeline.md#v0170) added
+`context_change` and the lead thread's `context` summary. No reader backfills either from older samples. A Claude
 sample also names the trajectory turn it is numbered under by the key it is settled under (`trajectory_turn`) -- the
 `turn` of its `turns` entry and of the steps it produced -- so a request's usage reads beside its turn; one numbered
 only under another key links none. A sample holds allowlisted counters and
@@ -247,9 +247,9 @@ exists to close.
 size cap, long-lived descriptor, or compression. `prune_trajectory_records` is **not yet wired into the polling loop**,
 so beyond the by-age prune (which only an in-process caller drives today) retention and rotation are entirely
 operator-managed — pair `TRAJECTORY_LOG_PATH` with `logrotate` (or equivalent). Because every append re-resolves the
-path, create/rename or `copytruncate` rotation is safe between writes. Size that rotation for the record budget: one
-record may reach about 1 MB, and at the same workload the file grows about 60% larger than under the 200,000-character
-budget [v0.16.0](../release-timeline.md#v0160) and earlier releases capped a record at.
+path, create/rename or `copytruncate` rotation is safe between writes. Size that rotation for the record budget.
+[v0.17.0](../release-timeline.md#v0170) raised the limit from 200,000 to 1,000,000 characters per record.
+One record may reach about 1 MB, and at the same workload the file grows about 60% larger than under v0.16.0.
 
 **Local filesystem only.** A trajectory record is never written to `ANALYTICS_LOG_PATH`, never replayed into Postgres by
 the sync (which only reads `ANALYTICS_LOG_PATH`), and never surfaced in the **analytics** dashboard

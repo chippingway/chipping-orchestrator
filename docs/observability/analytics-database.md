@@ -250,9 +250,14 @@ columns and read as described above.
 
 [v0.16.0](../release-timeline.md#v0160) changes no table, view, aggregate, or rollup. Its task snapshot, review, and
 finding assessment records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`, so a
-database already updated for v0.15.0 needs nothing reapplied before the v0.16.0 sync or dashboard reads it. The
-`compaction_count` and `compaction_coverage` fields of `agent_exit` ride in `extras` the same way and change no table
-either; rows synced before a build wrote them state no count, and nothing backfills one.
+database already updated for v0.15.0 needs nothing reapplied before the v0.16.0 sync or dashboard reads it.
+
+[v0.17.0](../release-timeline.md#v0170) also keeps the schema and rollup. The `compaction_count` and
+`compaction_coverage` fields of `agent_exit` go into `extras`. Rows from v0.16.0 and earlier have no count,
+and nothing backfills one. The v0.17.0 Compose file requires an absolute `POSTGRES_DATA_DIR` even for an
+existing database. Follow the
+[storage migration procedure](../configuration/external-storage.md#migrating-an-existing-deployment) to move a
+cluster out of the checkout and verify it before switching services.
 
 ## Sync CLI (`orchestrator/observability/analytics/sync/cli.py`)
 

@@ -153,9 +153,12 @@ sync or dashboard read: stop those processes, use the release's schema, reapply 
 and reapply to rebuild it. Stored events remain intact; historical usage is not repriced or backfilled.
 [v0.16.0](release-timeline.md#v0160) needs no schema update: its task snapshot, review finding, and usefulness score
 records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`. Those records hold
-bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from. The
-`compaction_count` and `compaction_coverage` fields of `agent_exit` ride in `extras` too, so they need no schema
-update either.
+bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from.
+
+[v0.17.0](release-timeline.md#v0170) keeps the schema and stores `compaction_count` and `compaction_coverage`
+in `extras` too. The Compose file now requires `POSTGRES_DATA_DIR`. For a database under `analytics-db/data/`,
+follow the [storage migration procedure](configuration/external-storage.md#migrating-an-existing-deployment)
+before recreating the service on an external directory.
 
 ### Operator workflow
 

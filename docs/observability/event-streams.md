@@ -546,9 +546,9 @@ every tracked agent run whose stdout the usage parser accepted, distinct from (a
   never kept, a reset, a model switch, and a token drop count nothing. The count is read off the run's one collection
   before the trajectory's record budget drops a marker, and nothing else of that collection — no sample, marker,
   checkpoint, or trajectory text — reaches this record; a count that cannot be read off it is left off, the record
-  otherwise written whole. With the sink off both keys are absent, as on every record an earlier build wrote, which
-  reads as no count rather than a zero; the database keeps both verbatim in `extras`, and the dashboard sums them over
-  the filtered selection
+  otherwise written whole. [v0.17.0](../release-timeline.md#v0170) introduced both keys. They are absent with the
+  sink off and on records from v0.16.0 and earlier. A missing count stays unknown. The database keeps both fields
+  verbatim in `extras`, and the dashboard sums the observed counts over the filtered selection
   ([`analytics-dashboard.md`](analytics-dashboard.md#read-model-orchestratorobservabilityanalyticsquery)).
 - **Skill triggers (opt-in)** — only when `TRACK_SKILL_TRIGGERS` is on (default off): `skills_triggered` (distinct
   skill names, first-seen order), `skills_triggered_count` (total trigger count, so three `develop` pulls read `3` while
