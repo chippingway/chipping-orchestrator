@@ -177,9 +177,6 @@ class InReviewRoutesFreshFeedbackToFixingTest(
         # No dev spawn during the debounce window (or after it -- the
         # in_review handler no longer spawns the dev at all).
         mocks["run_agent"].assert_not_called()
-        # No merge attempt either: the orchestrator never merges and
-        # the fresh feedback routes to fixing.
-        self.assertEqual(gh.merge_calls, [])
         # The label flipped to `fixing` this tick.
         self.assertIn((FRESH_FEEDBACK_ISSUE, LABEL_FIXING), gh.label_history)
         # Pending-fix metadata records the triggering comment id and an
@@ -285,8 +282,7 @@ class InReviewRoutesFreshFeedbackToFixingTest(
             **_verified.proving(gh, issue),
         )
 
-        # No merge, no fixing route, no terminal flip.
-        self.assertEqual(gh.merge_calls, [])
+        # No fixing route, no terminal flip.
         self.assertNotIn((FRESH_FEEDBACK_ISSUE, "done"), gh.label_history)
         self.assertNotIn((FRESH_FEEDBACK_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertNotIn("pending_fix_at", gh.pinned_data(FRESH_FEEDBACK_ISSUE))

@@ -26,7 +26,6 @@ _BRANCH = "orchestrator/issue-7"
 _BASE = "main"
 _OWNER_LOGIN = "geserdugarov"
 _LABEL_NAME = "workflow:community_contribution"
-_HEAD_SHA = "f00dcafe"
 # (merged, PyGithub state) -> the one state every workflow gate reads.
 _PR_STATE_CASES = (
     ((True, _STATE_OPEN), "merged"),
@@ -246,36 +245,6 @@ class PullRequestWriteTest(_PullRequestClientTestCase):
 
         pull_request.add_to_labels.assert_called_once_with(_LABEL_NAME)
         self.gh.repo.get_pull.assert_not_called()
-
-    def test_merge_pins_the_head_sha(self) -> None:
-        # Pinning the SHA makes GitHub reject the merge if the head moved
-        # since the caller read the checks and reviews it merged on.
-        pull_request = MagicMock()
-
-        self.assertTrue(self.gh.merge_pr(pull_request, sha=_HEAD_SHA))
-
-        pull_request.merge.assert_called_once_with(
-            sha=_HEAD_SHA,
-            merge_method="squash",
-        )
-
-    def test_merge_failure_is_reported_not_retried(self) -> None:
-        # A rejected merge (moved head, protected branch, lost race) is the
-        # caller's decision to make on the next tick, not ours to retry blind.
-        pull_request = MagicMock(number=_PR_NUMBER)
-        pull_request.merge.side_effect = GithubException(
-            _HTTP_FORBIDDEN,
-            {"message": "Required status check is expected"},
-            None,
-        )
-
-        merged = self.gh.merge_pr(pull_request, sha=_HEAD_SHA, method="merge")
-
-        self.assertFalse(merged)
-        pull_request.merge.assert_called_once_with(
-            sha=_HEAD_SHA,
-            merge_method="merge",
-        )
 
     def test_branch_delete_reports_the_outcome(self) -> None:
         for raised_status, expected in _BRANCH_DELETE_CASES:

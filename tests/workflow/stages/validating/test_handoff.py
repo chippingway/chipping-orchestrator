@@ -491,7 +491,6 @@ class ValidatingToInReviewHandoffTest(
         mocks_r["run_agent"].assert_not_called()
         # The orchestrator is manual-merge-only; in_review pings HITL
         # for the manual merge instead of merging itself.
-        self.assertEqual(gh.merge_calls, [])
         self.assertNotIn((HANDOFF_ISSUE, "done"), gh.label_history)
         self._assert_ready_ping(gh)
 

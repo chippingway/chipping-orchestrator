@@ -21,8 +21,8 @@ from github.Repository import Repository
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.github.checks import GitHubChecksMixin
 from orchestrator.github.labels import GitHubLabelMixin
+from orchestrator.github.pull_requests import GitHubPullRequestMixin
 from orchestrator.github.reviews import GitHubReviewMixin
 from orchestrator.observability.analytics.recording import events as _recording_events
 
@@ -50,11 +50,11 @@ def _open_repository(gh: Github, slug: str, *, lazy: bool) -> Repository:
 class GitHubClient(
     GitHubReviewMixin,
     GitHubLabelMixin,
-    GitHubChecksMixin,
+    GitHubPullRequestMixin,
 ):
     """Authenticated repository client with a worker-safe clone seam.
 
-    Review, label, and check collaborators own their respective operations.
+    Review, label, and pull-request collaborators own their respective operations.
     Repository identity is read from the same client that fetched a pull
     request, so a caller cannot prove ownership against a different spec.
     """

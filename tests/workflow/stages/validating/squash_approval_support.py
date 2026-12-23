@@ -302,7 +302,6 @@ class _SquashApprovalFixtureMixin(_PatchedWorkflowMixin):
 
     def _assert_ready_ping(self, github, mocks) -> None:
         mocks["run_agent"].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertNotIn(
             (APPROVAL_ISSUE, "done"),
             github.label_history,

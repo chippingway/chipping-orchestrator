@@ -10,7 +10,6 @@ from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from tests.support.github.model_helpers import _review_has_feedback
 from tests.support.github.models import FakeComment, FakeLabel, FakeUser
 from tests.support.github.pr_helpers import (
-    _pr_combined_check_state,
     _pr_has_changes_requested,
     _pr_has_label,
     _pr_is_approved,
@@ -124,7 +123,6 @@ class _PullStatusService:
     pr_is_mergeable = _pr_is_mergeable
     pr_is_approved = _pr_is_approved
     pr_has_changes_requested = _pr_has_changes_requested
-    pr_combined_check_state = _pr_combined_check_state
 
     def find_pr_for_commit(
         self, *, branch: str, head_sha: str, base: str | None = None,
@@ -156,20 +154,6 @@ class _PullStatusService:
         if unreadable:
             return _pr_reads.PR_LOOKUP_UNREADABLE
         return None
-
-    def merge_pr(
-        self,
-        pr: FakePR,
-        *,
-        sha: str,
-        method: str = "squash",
-    ) -> bool:
-        self.merge_calls.append((pr.number, sha, method))
-        if not self.merge_returns_ok:
-            return False
-        pr.merged = True
-        pr.state = _STATE_CLOSED
-        return True
 
     def supersede_pr(
         self,

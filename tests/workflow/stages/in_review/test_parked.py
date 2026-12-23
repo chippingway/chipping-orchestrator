@@ -145,7 +145,6 @@ class AwaitingHumanParkStaysParkedTest(
         )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(gh.label_history, [])
         # No new park comment posted on this tick.
         self.assertEqual(gh.posted_comments, [])
@@ -202,7 +201,6 @@ class ManuallyClosedInReviewIssueTest(
 
         # The handler must not fall through to the HITL ping over a
         # manually-closed issue even though the PR is otherwise mergeable.
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((CLOSED_ISSUE, LABEL_REJECTED), gh.label_history)
         self.assertNotIn((CLOSED_ISSUE, "done"), gh.label_history)
         self.assertIn("closed_without_merge_at", gh.pinned_data(CLOSED_ISSUE))
@@ -365,4 +363,3 @@ class StaleParkReasonClearedOnFixingRouteTest(unittest.TestCase, _PatchedWorkflo
             "stale 'unmergeable' park reason must be cleared by the route to fixing",
         )
         self.assertEqual(state.get("pending_fix_issue_max_id"), STALE_PARK_COMMENT_ID)
-        self.assertEqual(gh.merge_calls, [])

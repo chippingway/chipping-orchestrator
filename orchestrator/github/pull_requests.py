@@ -1,13 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Pull-request creation, editing, labeling, merging, and branch deletion.
+"""Pull-request creation, editing, labeling, and branch deletion.
 
 The complete client surface includes the read, developer-report,
 verification-artifact, and retirement owners through this mixin. Reads
 preserve unknown publication evidence, reports and verification artifacts are
 each appended beside the description rather than written into it, and
 retirement keeps its notice and close ordered; these mutation methods retain
-the exact SHA and ref the caller proved before asking GitHub to change them.
+the exact ref the caller proved before asking GitHub to change them.
 """
 from __future__ import annotations
 
@@ -92,26 +92,6 @@ class GitHubPullRequestMixin(
     def add_pr_label(self, pr: PullRequest, label_name: str) -> None:
         """Add one pull-request label idempotently at the GitHub layer."""
         pr.add_to_labels(label_name)
-
-    def merge_pr(
-        self,
-        pr: PullRequest,
-        *,
-        sha: str,
-        method: str = "squash",
-    ) -> bool:
-        """Attempt one SHA-pinned merge without blind retries."""
-        try:
-            pr.merge(sha=sha, merge_method=method)
-        except GithubException as error:
-            log.warning(
-                "merge failed for PR #%s (HTTP %s): %s",
-                pr.number,
-                error.status,
-                error.data,
-            )
-            return False
-        return True
 
     def delete_remote_branch(self, branch: str) -> bool:
         """Delete a remote branch, treating an absent ref as success."""

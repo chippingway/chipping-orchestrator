@@ -267,8 +267,6 @@ orchestrator/
                         repository identity, with `repo_id` the numeric id no rename changes
     aliases.py          the descriptor a stateless helper is bound onto the client with, so class, instance, and module
                         access all answer alike
-    checks.py           status / check-run normalization, failure-before-pending folding, and the fail-closed check
-                        reads
     comments.py         the `ALLOWED_ISSUE_AUTHORS` trust policy, whether a comment on a thread was written by us, the
                         reserved prefix every hidden receipt shares, the ordinary marker every comment this orchestrator
                         posts carries, and the raw low-level comment and review readers
@@ -313,8 +311,8 @@ orchestrator/
     pull_request_verification.py
                         finding and posting the workflow verification artifacts on a pull request's conversation, every
                         reading present, absent, changed, or unconfirmed, plus `reread_verification_artifact`
-    pull_requests.py    PR creation, comments, body edits, labels, SHA-pinned merge, and remote-branch deletion; the
-                        mutation mixin includes the read, retirement, and both evidence owners
+    pull_requests.py    PR creation, comments, body edits, labels, and remote-branch deletion; the mutation mixin
+                        includes the read, retirement, and both evidence owners
     reviews.py          current-head review aggregation: approval verdicts and unread-feedback watermarks, and the pull
                         request's conversation read whole (`pr_conversation_thread`)
     verification_artifacts.py

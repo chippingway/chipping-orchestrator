@@ -154,7 +154,6 @@ class ValidatingHandoffSeedsAllWatermarksTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((ALL_WATERMARKS_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(ALL_WATERMARKS_ISSUE).get("pending_fix_review_summary_max_id"),
@@ -203,7 +202,6 @@ class ValidatingHandoffSeedsAllWatermarksTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((ALL_WATERMARKS_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(ALL_WATERMARKS_ISSUE).get("pending_fix_review_max_id"),
@@ -304,7 +302,6 @@ class HandoffInlineIdCollisionTest(unittest.TestCase, _PatchedWorkflowMixin):
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((WATERMARK_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(WATERMARK_ISSUE).get("pending_fix_review_max_id"),

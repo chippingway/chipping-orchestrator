@@ -200,13 +200,11 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
 
     def test_auto_merge_skips_fixing_label(self) -> None:
         # Headline merge-safeguard contract: an approved + mergeable PR
-        # whose linked issue is labeled `fixing` MUST NOT produce any
-        # `gh.merge_pr` call. The orchestrator is permanently manual-
-        # merge-only -- no handler calls `merge_pr` today -- but the
-        # dispatcher also routes `fixing` to `_handle_fixing` (not
-        # `_handle_in_review`), so a regression that smuggled a merge
-        # call back into in_review would still not fire here. The
-        # `merge_calls == []` assertion below catches either drift.
+        # whose linked issue is labeled `fixing` MUST NOT reach a terminal
+        # flip. The orchestrator is permanently manual-merge-only -- its
+        # client has no merge call -- and the dispatcher routes `fixing`
+        # to `_handle_fixing` (not `_handle_in_review`), so the in_review
+        # ready path never runs here.
         gh = FakeGitHubClient()
         issue = make_issue(AUTO_MERGE_ISSUE, label=LABEL_FIXING)
         gh.add_issue(issue)
@@ -238,7 +236,6 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
             run_agent=_agent(),
         )
 
-        # No merge call, no flip to done -- the dispatcher routed to
-        # fixing, so the in_review merge path never ran.
-        self.assertEqual(gh.merge_calls, [])
+        # No flip to done -- the dispatcher routed to fixing, so the
+        # in_review ready path never ran.
         self.assertNotIn((AUTO_MERGE_ISSUE, LABEL_DONE), gh.label_history)

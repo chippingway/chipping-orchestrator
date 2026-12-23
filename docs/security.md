@@ -604,7 +604,7 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   [Required checks](#required-checks) lists what each one covers. Mark every one of those checks **required** in
   branch protection.
 - **Human merge by default.** The orchestrator is permanently manual-merge-only — it pings HITL handles when a PR is
-  mergeable but never calls `gh.merge_pr`. A human clicks Merge on every PR that lands.
+  mergeable, and its GitHub client has no merge call. A human clicks Merge on every PR that lands.
 - **Sandboxing reminder.** Agents are spawned with sandbox-bypass flags; the host (or container / VM) is the real trust
   boundary. Agent env is stripped of GitHub tokens, production-secret-shaped vars, and credential-file locators, but a
   hostile dependency executed inside a verify command still runs as the orchestrator's OS user. Keep the orchestrator on

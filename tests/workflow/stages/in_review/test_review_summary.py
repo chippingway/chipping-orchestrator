@@ -98,7 +98,6 @@ class InReviewPRReviewSummaryTest(
         mocks[RUN_AGENT].assert_not_called()
         self.assertIn((REVIEW_SUMMARY_ISSUE, LABEL_FIXING), github.label_history)
         self.assertNotIn((REVIEW_SUMMARY_ISSUE, "workflow:validating"), github.label_history)
-        self.assertEqual(github.merge_calls, [])
         state = github.pinned_data(REVIEW_SUMMARY_ISSUE)
         self.assertEqual(state.get("pending_fix_review_summary_max_id"), CHANGE_REQUEST_REVIEW_ID)
         self.assertEqual(state.get("pr_last_review_summary_id"), 0)
@@ -123,7 +122,6 @@ class InReviewPRReviewSummaryTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertIn((REVIEW_SUMMARY_ISSUE, LABEL_FIXING), github.label_history)
         self.assertEqual(
             github.pinned_data(REVIEW_SUMMARY_ISSUE).get("pending_fix_review_summary_max_id"),
@@ -154,7 +152,6 @@ class InReviewPRReviewSummaryTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertNotIn((REVIEW_SUMMARY_ISSUE, LABEL_FIXING), github.label_history)
         self.assertNotIn((REVIEW_SUMMARY_ISSUE, "done"), github.label_history)
         ping_comments = [body for _, body in github.posted_comments if READY_MESSAGE in body]
@@ -182,5 +179,4 @@ class InReviewPRReviewSummaryTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertNotIn((REVIEW_SUMMARY_ISSUE, LABEL_FIXING), github.label_history)

@@ -26,7 +26,6 @@ class _FakePullHistory:
     _posted_pr_comments: _CommentHistory = field(default_factory=list)
     _opened_prs: list[FakePR] = field(default_factory=list)
     _edited_pr_bodies: _CommentHistory = field(default_factory=list)
-    _merge_calls: list[tuple[int, str, str]] = field(default_factory=list)
     _deleted_remote_branches: list[str] = field(default_factory=list)
     # Every thread scan a supersession made for itself. A caller that already
     # holds the answer hands it over instead, so this stays empty on the paths
@@ -77,7 +76,6 @@ class _FakePullState:
     _report_failures: _FakeReportFailures = field(default_factory=_FakeReportFailures)
     _existing_open_pr: dict[str, FakePR] = field(default_factory=dict)
     _pulls: dict[int, FakePR] = field(default_factory=dict)
-    _merge_returns_ok: bool = True
     _delete_remote_branch_returns_ok: bool = True
     # PR numbers whose supersession GitHub refuses, which the real client
     # reports as False rather than raising -- the caller retries the whole
