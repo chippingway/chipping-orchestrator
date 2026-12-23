@@ -168,10 +168,14 @@ examples. The [operations guide][operations] covers run modes, upgrades and roll
 on one host, and systemd deployment. For unconstrained, unpinned installs, use `pipx upgrade chipping-orchestrator`
 after stopping the poller and reviewing release notes. Constrained installs upgrade by repeating the pinned
 procedure in the operations guide with the new release's constraints. Package upgrades are operator-initiated.
-Read the [v0.16.0 release and upgrade notes][release-0.16.0] before upgrading. v0.16.0 admits the pinned workflow
-state v0.15.0 wrote and needs no analytics schema update; its analytics log now also records bounded text agents
-write, and its reviewer and developer prompts change for every repository. Follow the
-[package upgrade procedure][installation] before restarting.
+Read the [v0.17.0 release and upgrade notes][release-0.17.0] before upgrading. v0.17.0 accepts v0.16.0 pinned
+state and keeps the analytics schema. The [analytics database][analytics-db] Compose file now requires an absolute
+`POSTGRES_DATA_DIR`. If your database lives in the checkout, follow the guide's storage migration procedure
+before recreating its container. Host polling remains supported. Follow the [package upgrade procedure][installation]
+before restarting.
+
+Upgrading from v0.15.0 or earlier also changes the review and developer prompts and adds agent-written text to
+the default analytics log. See the [v0.16.0 notes][release-0.16.0] for the privacy and review handoff changes.
 Upgrading from v0.14.0 or earlier also crosses the v0.15.0 boundary: pinned workflow state written by v0.14.0 lacks
 the required `schema_version: 1` and cannot resume, and analytics databases need a schema and rollup update. Read the
 [v0.15.0 notes][release-0.15.0] and follow the deployment procedure below before restarting.
@@ -397,6 +401,8 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
 [controls]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#control-labels
 [delivery]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/state-machine/delivery-stages.md
 [observability]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/observability.md
+[analytics-db]:
+  https://github.com/chippingway/chipping-orchestrator/blob/main/docs/observability.md#analytics-database-analytics-db
 [development]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/development.md
 [repos]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/configuration.md#repos-syntax
 [adding-repo]:
@@ -410,6 +416,7 @@ Licensed under the Apache License, Version 2.0. See [LICENSE][license] for the f
 [documentation]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/README.md
 [architecture]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/architecture.md
 [releases]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/release-timeline.md
+[release-0.17.0]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/release-timeline.md#v0170
 [release-0.16.0]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/release-timeline.md#v0160
 [release-0.15.0]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/release-timeline.md#v0150
 [release-0.14.0]: https://github.com/chippingway/chipping-orchestrator/blob/main/docs/release-timeline.md#v0140

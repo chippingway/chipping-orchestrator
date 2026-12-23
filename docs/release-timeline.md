@@ -1,6 +1,6 @@
 # chipping-orchestrator release timeline
 
-Source material for a public timeline of `chipping-orchestrator`: all **18 published releases**, from `v0.16.0` back to
+Source material for a public timeline of `chipping-orchestrator`: all **19 published releases**, from `v0.17.0` back to
 `v0.1.0`, with links to the [GitHub release history][releases] and tagged changes. Releases run newest first. The table
 gives each milestone a date, version, and suggested title; the lists below supply its functionality, upgrade guidance,
 and supporting sources.
@@ -13,6 +13,7 @@ shipped at its tag. Historical names and controls are retained where they explai
 
 | Published date | Release | Suggested timeline title |
 |---|---|---|
+| 2026-12-23 | [v0.17.0](#v0170) | Container deployments, context tracking, and per-request Codex pricing |
 | 2026-12-11 | [v0.16.0](#v0160) | Issue-scoped reviews, review usefulness records, and per-request usage |
 | 2026-11-10 | [v0.15.0](#v0150) | Recoverable agent completions and explicit usage evidence |
 | 2026-10-22 | [v0.14.0](#v0140) | Guided service setup and recoverable verification |
@@ -31,6 +32,88 @@ shipped at its tag. Historical names and controls are retained where they explai
 | 2026-06-03 | [v0.3.0](#v030) | Analytics dashboard and scheduled issue processing |
 | 2026-05-26 | [v0.2.0](#v020) | Documentation, Q&A, verification, and parallel work |
 | 2026-05-19 | [v0.1.0](#v010) | GitHub issues become reviewed pull requests |
+
+## v0.17.0
+
+Published **2026-12-23**. See the [release notes][v0.17.0] and [tagged changes][changes-0.17.0].
+
+**Added functionality**
+
+- Two [Linux container images](configuration.md#container-images) built from a checkout. The `runtime` target
+  installs the package and its locked runtime dependencies. The default `agent` target adds Git, ripgrep, Codex
+  0.177.4, Claude Code 2.1.348, and Antigravity 1.5.31. Both run as a non-root user with the host owner's IDs.
+  A setup shell lets operators sign in once. A named home volume keeps those sign-ins and conversation histories
+  across container replacements.
+- A Compose service for polling. Each deployment specifies its repositories, worktree root, logs, trusted authors,
+  and verification commands. `docker/deployment.sh up` checks the settings, paths, and credentials before polling.
+  The service runs with a read-only root, resource limits, and its own network bridge. The deployment includes
+  an example outbound firewall policy and probes for checking which destinations the container can reach.
+- A [runbook for moving repositories](configuration/operations.md#moving-a-repository-between-roots) between
+  worktree roots on the host or in containers. `docker/deployment.sh transfer-records` backs up both roots' records
+  for the selected repository and journals the transfer of writer claims and quota retirements. The runbook
+  covers preserving worktrees, uncommitted changes, and conversations separately.
+- A [scheduled analytics sync](observability/analytics-database.md#scheduled-sync-in-a-container) that runs once
+  per cron invocation in a separate `runtime` container. `docker/analytics-sync.sh` prevents overlapping runs.
+  The container reads the external logs and a database password file and joins the existing database's network.
+  It needs no project checkout, agent sign-in, or GitHub token.
+- Context tracking in opt-in trajectories. Each request's `context_change` compares its input with the preceding
+  request on the same thread or subagent branch. The first request sets the baseline. A change of model leaves
+  the difference unknown. The lead thread's `context` summary survives even when the record omits individual
+  samples for space.
+- A **Context compactions** section in the analytics dashboard. With trajectory logging enabled, `agent_exit`
+  records observed Codex and Claude compactions and their coverage. The dashboard totals the entire filtered
+  selection, marks partial counts as lower bounds, and distinguishes a measured zero from missing data.
+  Antigravity reports no compaction markers.
+
+**Improvements and changes**
+
+- A Codex review stopped by the provider's cybersecurity filter parks under `reviewer_cyber_policy`. This stops
+  automatic retries on every poll and keeps the review round, pull request, and worktree intact. A trusted
+  `/orchestrator continue` posted after the notice authorizes one fresh reviewer. That reviewer receives any
+  accompanying guidance. A second stop needs a new command.
+- Codex estimates apply the long-context rate to each request over 272,000 input tokens on tiered models.
+  For example, two requests of 200,000 and 201,000 tokens both use the base rate when the native session log
+  accounts for the full 401,000 tokens and all other usage counters agree. If the requests cannot be reconciled
+  with the CLI total, a run over the threshold still has an unknown tier.
+- When only the cache-write count or lifetime is missing and cache reads are known, the Codex estimate supplies
+  a lower bound. The dashboard, trajectory viewer, and issue totals show that amount as a subtotal. The run keeps
+  its unpriced reason, `incomplete` status, and null `cost_usd`.
+- The [price catalogue](observability/usage.md#usage-parser) adds GPT-6.2 Astra and Sol, GPT-6.3 Astra, Claude
+  Fable 5.2, Opus 5.6, Sonnet 5.6, Gemini 4 Carbon, Neon, Hydrogen, and Gemini Helium. It corrects GPT-5.6 Sol's
+  rates and ends Gemini 4 Argon's rates on 2026-12-14. Existing records and issue totals keep their original values.
+- The sync CLI works without `REPOS` or local clones when given both `--log-path` and `--db-url`, or the equivalent
+  `ANALYTICS_LOG_PATH` and `ANALYTICS_DB_URL` settings.
+
+**Upgrade notes from v0.16.0**
+
+- **Existing pollers.** Pinned state stays at `schema_version: 1`. v0.17.0 accepts v0.16.0 records, and host
+  polling remains supported with the same command and defaults. Stop the pollers, follow the
+  [package upgrade procedure](configuration.md#package-installation-upgrades-and-rollback), run `check`, and
+  restart deliberately. Running v0.16.0 against state written by v0.17.0 remains unsupported. Earlier installations
+  should also check the [v0.16.0 upgrade notes](#v0160).
+- **Analytics database.** The new Compose file requires an absolute `POSTGRES_DATA_DIR` in the database settings.
+  A running container keeps its existing mounts. Only the operator moves the database and logs. To move from
+  `analytics-db/data/`, follow the [storage runbook](configuration/external-storage.md#migrating-an-existing-deployment)
+  to stop writers, back up, restore to a separate directory, and verify the copy before recreating the service.
+  Reserve `POSTGRES_INITIALIZE_NEW_DATABASE=yes` for the first start of a new database. The schema and rollup
+  stay unchanged.
+  The sync stores `compaction_count` and `compaction_coverage` in `analytics_events.extras`. Older rows have no
+  count and are never backfilled.
+- **Logs.** Set `LOG_DIR` outside the checkout and project mounts. Update explicit sink paths, rotation rules,
+  and scheduled jobs separately. Keep every rotated audit log beside the active log for rebase recovery.
+  Trajectories remain off by default. If enabled, allow for larger files. The per-record limit rose from 200,000
+  to 1,000,000 characters to retain more of long reviews.
+- **Codex session logs.** Even with trajectories disabled, the poller observes Codex launches and reads the
+  matching native session log under the launch's `CODEX_HOME` for pricing. A missing or unreadable log leaves the
+  estimator with the CLI totals. The poller writes no trajectory or compaction count while the sink is off.
+- **Optional container deployment.** Before mounting this checkout, confirm that the database, backups, logs,
+  and retired copies are outside the mounted tree. Install and test the host firewall policy. Follow the
+  [cutover runbook](configuration/operations.md#cutting-a-repository-over) to keep one poller per repository
+  and the same GitHub account for pinned comments. Stop every poller using either root before transferring
+  records. Supply GitHub tokens through read-only files or the launching shell.
+  To upgrade an image, rebuild it and recreate the container, retaining the previous image for rollback.
+- **Source installations.** Run `env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync` with the optional groups you use.
+  The lock updates Streamlit to `1.68.0` and wemake-python-styleguide to `1.9.0`. Runtime dependencies are unchanged.
 
 ## v0.16.0
 
@@ -709,6 +792,7 @@ Published **2026-05-19**. Sources: [release notes][v0.1.0] and [tagged history][
 - A polling launcher with self-update/restart behavior, file logs, and GitHub Actions lint and test checks.
 
 [releases]: https://github.com/chippingway/chipping-orchestrator/releases
+[v0.17.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.17.0
 [v0.16.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.16.0
 [v0.15.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.15.0
 [v0.14.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.14.0
@@ -727,6 +811,7 @@ Published **2026-05-19**. Sources: [release notes][v0.1.0] and [tagged history][
 [v0.3.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.3.0
 [v0.2.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.2.0
 [v0.1.0]: https://github.com/chippingway/chipping-orchestrator/releases/tag/v0.1.0
+[changes-0.17.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.16.0...v0.17.0
 [changes-0.16.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.15.0...v0.16.0
 [changes-0.15.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.14.0...v0.15.0
 [changes-0.14.0]: https://github.com/chippingway/chipping-orchestrator/compare/v0.13.0...v0.14.0

@@ -264,6 +264,15 @@ successful migration; subsequent upgrades and rollback use the pipx procedures b
 
 ### Upgrade a package
 
+**v0.17.0 changes the analytics database's storage settings.** The package accepts v0.16.0 pinned state and the
+analytics schema is unchanged. If you run the database, use the matching `analytics-db/` files and set
+`POSTGRES_DATA_DIR` in the database's Compose settings. Follow the
+[storage migration procedure](external-storage.md#migrating-an-existing-deployment) before recreating the service
+on a new path. Reserve `POSTGRES_INITIALIZE_NEW_DATABASE=yes` for the first start of a brand-new database.
+The [v0.17.0 upgrade notes](../release-timeline.md#v0170) also cover Codex session log reads with trajectories
+disabled and the larger records when enabled. The [agent container](#running-the-agent-container-as-a-service)
+is optional.
+
 **v0.16.0 changes what agents are asked and what analytics records.** Pinned state stays at version 1, so records
 v0.15.0 wrote are admitted, and an analytics database needs no schema update. The analytics log, on by default, now
 also holds bounded text agents wrote — task descriptions, review findings, and usefulness scores — masked of
