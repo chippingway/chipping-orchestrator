@@ -1,17 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import, package-surface, and inventory checks for the worktrees owners."""
+"""Owner-definition and logger-channel checks for the worktrees owners."""
 
 from __future__ import annotations
 
-import subprocess
-import sys
+import logging
 import unittest
 from importlib import import_module
-from importlib.util import find_spec
 
-from orchestrator.git import worktrees as _worktrees_package
-from tests.git.inventory_test_support import inventory_modules
+from tests.support.package_owners import package_owners
 
 _CANDIDATES = 'candidates'
 _MAINTENANCE_RESULTS = 'maintenance_results'
@@ -58,95 +55,11 @@ _CHECKOUT_REMOVAL = "checkout_removal"
 
 _BRANCH_REMOVAL = "branch_removal"
 
-_PACKAGE = "orchestrator"
+_PACKAGE = "orchestrator.git.worktrees"
 
-# The spelling that answers as a logger and nowhere else: nothing resolves at
-# it as a module and no inventory in the package may name it as the module a
-# hub reads a name off, but it is still the channel the owners report on.
+# The channel the owners report on. It is a name rather than a module path, so
+# nothing resolves at the spelling it reads like.
 _LIFECYCLE_SPELLING = "orchestrator.worktree_lifecycle"
-
-# The aggregate spelling over every git domain at once, held to the same rule
-# minus the logger.
-_AGGREGATE_HUB = "orchestrator.worktrees"
-
-_ABSENT_TARGETS = (_AGGREGATE_HUB, _LIFECYCLE_SPELLING)
-
-_MODULES = (
-    "orchestrator.git.worktrees.evidence_reads",
-    "orchestrator.git.worktrees.tip_evidence",
-    "orchestrator.git.worktrees.activity_evidence",
-    "orchestrator.git.worktrees.checkout_listing",
-    "orchestrator.git.worktrees.retention_tips",
-    "orchestrator.git.worktrees.retention_checkouts",
-    "orchestrator.git.worktrees.maintenance_guards",
-    "orchestrator.git.worktrees.checkout_removal",
-    "orchestrator.git.worktrees.branch_removal",
-
-    "orchestrator.git.worktrees.remote_inventory",
-    "orchestrator.git.worktrees.candidate_layout",
-    "orchestrator.git.worktrees.inventory_roots",
-    "orchestrator.git.worktrees.maintenance_results",
-    "orchestrator.git.worktrees.candidates",
-    "orchestrator.git.worktrees",
-    "orchestrator.git.worktrees.anchoring",
-    "orchestrator.git.worktrees.attribution",
-    "orchestrator.git.worktrees.branch_probes",
-    "orchestrator.git.worktrees.checkout_attribution",
-    "orchestrator.git.worktrees.claims",
-    "orchestrator.git.worktrees.cleanup",
-    "orchestrator.git.worktrees.commit_claims",
-    "orchestrator.git.worktrees.creation",
-    "orchestrator.git.worktrees.decomposition",
-    "orchestrator.git.worktrees.discovery",
-    "orchestrator.git.worktrees.eligibility",
-    "orchestrator.git.worktrees.evidence",
-    "orchestrator.git.worktrees.inventory",
-    "orchestrator.git.worktrees.maintenance",
-    "orchestrator.git.worktrees.models",
-    "orchestrator.git.worktrees.naming",
-    "orchestrator.git.worktrees.paths",
-    "orchestrator.git.worktrees.probes",
-    "orchestrator.git.worktrees.reclaim",
-    "orchestrator.git.worktrees.recovery",
-    "orchestrator.git.worktrees.terminal",
-)
-
-# The module paths a second import site for these owners would take: the two
-# spellings themselves, and the inventory and resolver hooks either one would
-# be built from.
-_FLAT_MODULES = (
-    "orchestrator._worktree_lifecycle_export_manifest",
-    "orchestrator._worktree_lifecycle_exports",
-    "orchestrator._worktrees_export_manifest",
-    "orchestrator._worktrees_exports",
-    _AGGREGATE_HUB,
-    _LIFECYCLE_SPELLING,
-)
-
-# The initializer binds nothing, so each name answers on the owner that defines
-# it, never on the package itself.
-_OWNER_ONLY_NAMES = (
-    "ArtifactInventory",
-    "ArtifactVerdict",
-    "IssueArtifacts",
-    "MaintenanceResult",
-    "RetentionReason",
-    "_branch_has_unpushed_commits",
-    "_branch_name",
-    "_checkout_identity",
-    "_classify_artifacts",
-    "_cleanup_terminal_branch",
-    "_ensure_worktree",
-    "_decompose_worktree_path",
-    "_local_issue_inventory",
-    "_maintained_candidates",
-    "_maintenance_candidates",
-    "_remove_issue_worktree",
-    "_resolve_branch_name",
-    "_sanitize_slug",
-    "_terminal_retentions",
-    "_worktree_path",
-)
 
 # Every name the owners define, paired with the owner that defines it: the slug
 # pattern and the digest math behind it, the two sanitizers, the branch, root,
@@ -394,88 +307,28 @@ _OWNER_DEFINED = (
     ("_worktree_path", _PATHS),
 )
 
-# The owners that report, each binding the channel an operator's level and
-# handler selection is keyed on.
-_REPORTING_OWNERS = (
-    _EVIDENCE_READS,
-    _TIP_EVIDENCE,
-    _ACTIVITY_EVIDENCE,
-    _CHECKOUT_LISTING,
-    _MAINTENANCE_GUARDS,
 
-    _ANCHORING,
-    _ATTRIBUTION, _BRANCH_PROBES, _CHECKOUT_ATTRIBUTION, _CLAIMS, _CLEANUP,
-    _COMMIT_CLAIMS, _CREATION, _DECOMPOSITION, _EVIDENCE,
-    _MAINTENANCE, _NAMING, _PROBES, _RECLAIM, _TERMINAL,
-    _INVENTORY_ROOTS, _REMOTE_INVENTORY,
-)
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each owner imports standalone in a fresh interpreter.
-
-    Every owner depends only on config, pinned state, the git command /
-    lock / branch-transport owners, and its in-package siblings, so importing
-    any one of them first must not need a name a half-run module has not
-    defined yet. A subprocess per module gives each a clean `sys.modules` no
-    other test has already populated, exposing an import-order cycle a
-    package-first suite run would mask.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                completed = subprocess.run(
-                    [sys.executable, "-c", f"import {module}"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+def _bound_loggers(owner: str) -> tuple[tuple[str, logging.Logger], ...]:
+    """Every logger the owner binds at module scope, under whatever name."""
+    module = import_module(f"{_PACKAGE}.{owner}")
+    return tuple(
+        (name, bound)
+        for name, bound in module.__dict__.items()
+        if isinstance(bound, logging.Logger)
+    )
 
 
 class PackageSurfaceTest(unittest.TestCase):
-    """The initializer binds nothing and every name answers on its owner."""
-
-    def test_initializer_exposes_no_owner_names(self) -> None:
-        for owner_only_name in _OWNER_ONLY_NAMES:
-            with self.subTest(name=owner_only_name), self.assertRaises(AttributeError):
-                getattr(_worktrees_package, owner_only_name)
+    """Every name answers on its owner."""
 
     def test_every_name_is_defined_on_its_owner(self) -> None:
         # A helper lifted onto a sibling would still resolve for its callers,
         # so the defining module is what a patch aimed at the teardown ordering
         # or the digest math behind a slug has to land on.
         for owner_name, module in _OWNER_DEFINED:
-            owner = import_module(f"orchestrator.git.worktrees.{module}")
+            owner = import_module(f"{_PACKAGE}.{module}")
             with self.subTest(name=owner_name):
                 self.assertIn(owner_name, owner.__dict__)
-
-
-class OwnerImportSiteTest(unittest.TestCase):
-    """No surface over these owners sits beside them."""
-
-    def test_no_flat_module_exists(self) -> None:
-        # Anything importable at these paths would be a second identity for the
-        # branch and path derivations every worktree is created and torn down
-        # by -- free to drift from the owner silently and invisible to a patch
-        # aimed at it. Resolving the spec rather than stat-ing one path catches
-        # a copy planted anywhere the interpreter would find it.
-        for module in _FLAT_MODULES:
-            with self.subTest(module=module):
-                self.assertIsNone(find_spec(module))
-
-    def test_no_inventory_targets_an_absent_spelling(self) -> None:
-        # Nothing resolves at either spelling, so an inventory naming one is a
-        # dead target that stays quiet until whichever caller reads that name
-        # runs. Scanning every inventory in the package is what surfaces it
-        # before then.
-        for inventory_name in inventory_modules(_PACKAGE):
-            inventory = import_module(inventory_name)
-            targets = {target.module_name for target in inventory.EXPORTS}
-            for absent in _ABSENT_TARGETS:
-                with self.subTest(inventory=inventory_name, target=absent):
-                    self.assertNotIn(absent, targets)
 
 
 class ReportingChannelTest(unittest.TestCase):
@@ -487,10 +340,13 @@ class ReportingChannelTest(unittest.TestCase):
     """
 
     def test_owners_keep_the_operator_name(self) -> None:
-        for module in _REPORTING_OWNERS:
-            owner = import_module(f"orchestrator.git.worktrees.{module}")
-            with self.subTest(owner=owner.__name__):
-                self.assertEqual(owner.log.name, _LIFECYCLE_SPELLING)
+        # Every owner on disk is asked, and every logger it binds whatever the
+        # binding is called, so a new owner that reports -- or an existing one
+        # that rebinds its logger under another name -- is held to the channel.
+        for owner in package_owners(_PACKAGE):
+            for name, logger in _bound_loggers(owner):
+                with self.subTest(owner=owner, name=name):
+                    self.assertEqual(logger.name, _LIFECYCLE_SPELLING)
 
 
 if __name__ == "__main__":

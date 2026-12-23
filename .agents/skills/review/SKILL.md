@@ -193,8 +193,9 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
   children or PRs, repeated charging, extra API reads or pinned-state writes, timeout cleanup,
   write-before-publish ordering — or to literal label, pinned-state key, comment marker, watermark, and
   event payload checks. Reject a PR that trades one of those for a looser outcome check.
-- Reject a test-economy pass that drops a package's `test_imports.py` guards, or that probes fewer owners
-  or environments than before. One fresh process per owner and per environment is the floor.
+- Reject a test-economy pass that drops a package's `test_imports.py` guard no tree-wide check under
+  `tests/repository/` restates, or that narrows `tests/repository/test_clean_imports.py` to fewer modules or
+  environments. One fresh process per module and per environment is the floor.
 - Verify each added regression test fails before the fix and passes afterward.
 - Require tests for changed contracts to assert those contracts directly.
 - Allow tests that document and protect existing behavior, including coverage added before refactoring.

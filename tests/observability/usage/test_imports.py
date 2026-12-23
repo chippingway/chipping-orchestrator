@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, layering, and public-surface checks for the usage owners."""
+"""Layering and public-surface checks for the usage owners."""
 from __future__ import annotations
 
 import ast
@@ -13,72 +13,16 @@ from orchestrator.observability import usage as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.usage"
 
 # The owner every agent result and the per-issue meter is typed by.
 _METRICS_OWNER = "metrics"
 
-# The declared inventory. A new owner is a deliberate edit here and a
-# paragraph in the module map, which is what the inventory check compares the
-# directory against.
-_OWNERS = (
-    "agy_events",
-    "agy_requests",
-    "agy_summary",
-    "claude_requests",
-    "claude_rows",
-    "claude_settlement",
-    "claude_summary",
-    "codex_requests",
-    "codex_rows",
-    "codex_summary",
-    "cost_evidence",
-    "event_stream",
-    _METRICS_OWNER,
-    "model_names",
-    "price_catalogue",
-    "prices",
-    "protocol",
-    "request_agy",
-    "request_agy_branches",
-    "request_agy_steps",
-    "request_claude",
-    "request_claude_counters",
-    "request_claude_messages",
-    "request_claude_reports",
-    "request_claude_stream",
-    "request_codex",
-    "request_codex_counters",
-    "request_codex_fold",
-    "request_codex_history",
-    "request_codex_notes",
-    "request_codex_scope",
-    "request_codex_settlement",
-    "request_codex_turns",
-    "request_compactions",
-    "request_context",
-    "request_coverage",
-    "request_models",
-    "request_normalization",
-    "request_scan",
-    "shell_segments",
-    "skill_commands",
-    "skills",
-    "skills_claude",
-    "skills_codex",
-    "token_evidence",
-    "trajectory",
-    "trajectory_agy",
-    "trajectory_claude_blocks",
-    "trajectory_claude_stream",
-    "trajectory_claude_turns",
-    "trajectory_codex",
-    "trajectory_codex_items",
-    "trajectory_codex_payloads",
-    "trajectory_models",
-    "unpriced",
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # Bound at module scope, so collecting this file is what plants every owner in
 # `sys.modules` rather than whichever parser test happened to run first.
@@ -129,10 +73,6 @@ _CALLERS = (
     ("orchestrator.observability.analytics.trajectories.serialize", _RECORD_OWNER),
 )
 
-# Every flat spelling a parser could still be reached through beside the
-# package.
-_FLAT_MODULE_PATTERNS = ("_usage_*.py", "usage*.py")
-
 # The Codex owners each of these must never name, under `TYPE_CHECKING` or
 # otherwise: the branch history is what the pass and the report settlement
 # share, so the settlement reads it rather than the pass, and the history
@@ -159,28 +99,6 @@ def _named_modules(owner: str) -> frozenset[str]:
         elif isinstance(node, ast.Import):
             named.update(alias.name for alias in node.names)
     return frozenset(named)
-
-
-class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
-
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
-
-    def test_no_flat_module_is_left_behind(self) -> None:
-        # Every parser resolves off an owner here, so a flat module beside the
-        # package would be a second import site for names this one defines --
-        # and one a patch aimed at an owner would not intercept.
-        package_root = Path(import_module("orchestrator").__file__).parent
-        for pattern in _FLAT_MODULE_PATTERNS:
-            with self.subTest(pattern=pattern):
-                self.assertEqual(list(package_root.glob(pattern)), [])
 
 
 class PublicSurfaceTest(unittest.TestCase):

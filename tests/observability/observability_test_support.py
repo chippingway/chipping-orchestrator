@@ -5,11 +5,11 @@
 Two kinds of probe answer here. The planted set is a projection of the shared
 clean-interpreter recording in `tests/support/import_probes.py`, so every
 guard asking what naming a module costs shares one run per module with the
-check that the same module imports standalone. The script runner beside it is
-for the guards that ask their interpreter something else -- a blocked import
-root, an order two imports are staged in, an exit code carrying what was found
--- since each of those is a different environment that recording cannot answer
-for.
+tree-wide check that the same module imports standalone, while that run is
+still cached. The script runner
+beside it is for the guards that ask their interpreter something else -- an
+order two imports are staged in, an exit code carrying what was found -- since
+each of those is a different environment that recording cannot answer for.
 """
 from __future__ import annotations
 
@@ -23,23 +23,6 @@ from tests.support.import_probes import probe_import
 
 _ROOT = "orchestrator.observability"
 _ANALYTICS = f"{_ROOT}.analytics"
-
-# The declared inventory. A new subpackage is a deliberate edit here, a
-# mirrored directory under `tests/observability/`, and a paragraph in the
-# module map -- which is what the surface checks compare the tree against.
-_PACKAGES = (
-    _ROOT,
-    _ANALYTICS,
-    f"{_ANALYTICS}.observations",
-    f"{_ANALYTICS}.query",
-    f"{_ANALYTICS}.recording",
-    f"{_ANALYTICS}.sync",
-    f"{_ANALYTICS}.trajectories",
-    f"{_ROOT}.dashboard",
-    f"{_ROOT}.dashboard.charts",
-    f"{_ROOT}.trajectory_viewer",
-    f"{_ROOT}.usage",
-)
 
 # The packages whose initializer publishes a public surface instead of staying
 # a marker. A caller reaches the usage parsers, and the recorders a producer
@@ -112,7 +95,11 @@ def _observability_modules() -> tuple[str, ...]:
 
 
 def _observability_packages() -> tuple[str, ...]:
-    """Names of the tree's directories that carry an initializer."""
+    """Names of the tree's directories that carry an initializer.
+
+    Read off disk for the same reason as the modules: a subpackage is held to
+    the cost rule a marker owes the day it lands.
+    """
     return tuple(sorted(
         _dotted_name(initializer)
         for initializer in _PACKAGE_ROOT.rglob("__init__.py")
@@ -135,8 +122,8 @@ def _imported_orchestrator_modules(module: str) -> frozenset[str]:
     A target that does not import at all is raised on rather than answered
     with an empty set: the callers here bound what naming a module costs, and
     an empty set satisfies every bound. Whether each module in the tree does
-    import standalone is `tests/observability/test_imports.py`'s check, read
-    off this same recording.
+    import standalone is `tests/repository/test_clean_imports.py`'s check,
+    read off this same recording.
     """
     probe = probe_import(module)
     if probe.returncode != 0:

@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import unittest
 from importlib import import_module
-from pathlib import Path
 from types import MappingProxyType
 
-from orchestrator.observability.analytics import trajectories as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
     _under,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.analytics.trajectories"
 
@@ -30,19 +29,9 @@ _PERSISTENCE_OWNER = "persistence"
 
 _LAUNCH_OWNER = "codex_launch"
 
-# The declared inventory. A new owner is a deliberate edit here and a
-# paragraph in the module map, which is what the inventory check compares the
-# directory against.
-_OWNERS = (
-    _API_OWNER,
-    _LAUNCH_OWNER,
-    "codex_sessions",
-    "models",
-    _PERSISTENCE_OWNER,
-    "requests",
-    "sanitize",
-    "serialize",
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # What an import of any owner here costs before it names anything: the root
 # package and the chain down to this one.
@@ -102,27 +91,22 @@ def _reaches_beyond(owner: str) -> tuple[str, ...]:
 
 
 class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
+    """Every owner on disk declares its reach."""
 
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
+    def test_every_owner_on_disk_declares_its_reach(self) -> None:
+        # `_REACHABLE` declares each owner deliberately, so a new owner on disk
+        # is an edit there and a removed one leaves no entry behind.
+        self.assertEqual(tuple(sorted(_REACHABLE)), _OWNERS)
 
 
 class PublicSurfaceTest(unittest.TestCase):
     """Nothing is published above the owner that defines it."""
 
     def test_no_surface_is_declared_twice(self) -> None:
-        # The initializer is a marker, so a name is reached on its owner
-        # rather than re-exported here: the write path is entered by one
-        # caller per owner, and a package surface would only add a second
-        # spelling for each.
-        self.assertNotIn("__all__", _package.__dict__)
+        # A name is reached on its owner and declared nowhere else: the write
+        # path is entered by one caller per owner, and a surface would only add
+        # a second spelling for each. The tree-wide export check holds the
+        # marker initializer above them.
         for owner in _OWNERS:
             with self.subTest(owner=owner):
                 self.assertNotIn(

@@ -38,8 +38,8 @@ see, and is called out as such.
   walks the package and checks every owner that declares a logger.
 - **Nothing sits flat beside the package.** The retired spellings — `orchestrator.state_machine`,
   `orchestrator.workflow_drift`, `orchestrator.workflow_messages`, and the export and dependency manifests — resolve
-  to nothing (`tests/workflow/test_imports.py`), and the repo-wide naming rule in
-  `tests/repository/test_package_layout.py` keeps the `workflow_` family from returning one level down.
+  to nothing: `tests/repository/test_package_layout.py` holds the package root to an exact inventory, and its
+  repo-wide naming rule keeps the `workflow_` family from returning one level down.
 - **A borrowed helper keeps its owner (convention).** Stage-private helpers stay in the stage that owns them, and
   what more than one stage reaches for stays where it is defined with the borrower naming that owner — fixing's quiet
   window imports `_comment_created_at` from `in_review/watermarks.py`. No check enforces this one; what keeps it is

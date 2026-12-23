@@ -1,13 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import, layering, and surface checks for the stages package."""
+"""Layering and dispatch-target checks for the stages package."""
 
 from __future__ import annotations
 
 import pkgutil
 import unittest
-from importlib.util import find_spec
-from pathlib import Path
 
 from orchestrator.workflow import stages as _stages
 from orchestrator.workflow.engine import stage_targets as _stage_targets
@@ -17,34 +15,21 @@ _PACKAGE = "orchestrator.workflow.stages"
 
 _WORKFLOW_PACKAGE = "orchestrator.workflow"
 
-# The flat spelling a second import site for any of these stages would take.
-_FLAT_PACKAGE = "orchestrator.stages"
-
 
 def _stage_packages() -> list[str]:
     """Every stage subpackage that lives under this package."""
     return [found.name for found in pkgutil.iter_modules(_stages.__path__)]
 
 
-class CleanProcessImportTest(unittest.TestCase):
-    """The package imports standalone in a fresh interpreter.
+class LayeringTest(unittest.TestCase):
+    """The package costs the workflow initializer above it and nothing else.
 
     Importing it runs the workflow initializer above it first, and the stage
-    owners beneath it import the engine, which imports this package back. A
-    recording gives the package a clean `sys.modules` no other test has already
-    populated, exposing an import-order cycle a package-first suite run would
-    mask. The layering check below reads its planted set off that same
-    recording, so the package costs one interpreter rather than one per
-    question asked about it.
+    owners beneath it import the engine, which imports this package back. Both
+    planted sets are read off the shared clean-interpreter recording of that
+    one module, so asking costs no interpreter of its own while its run is
+    still cached.
     """
-
-    def test_package_imports_standalone(self) -> None:
-        probe = probe_import(_PACKAGE)
-        self.assertEqual(probe.returncode, 0, msg=probe.stderr)
-
-
-class LayeringTest(unittest.TestCase):
-    """The package costs the workflow initializer above it and nothing else."""
 
     def test_import_reaches_no_handler_or_subsystem(self) -> None:
         # This is where a stage arrives, so a binding in the initializer is the
@@ -58,42 +43,8 @@ class LayeringTest(unittest.TestCase):
         )
 
 
-class PackageSurfaceTest(unittest.TestCase):
-    """The initializer is a package marker that owns no names."""
-
-    def test_package_sits_under_the_workflow_package(self) -> None:
-        self.assertEqual(_stages.__name__, _PACKAGE)
-        self.assertTrue(hasattr(_stages, "__path__"))
-        initializer = Path(_stages.__file__)
-        self.assertEqual(initializer.name, "__init__.py")
-        self.assertEqual(initializer.parent.name, "stages")
-        self.assertEqual(initializer.parent.parent.name, "workflow")
-
-    def test_initializer_binds_only_submodules(self) -> None:
-        # Importing an owner plants it in the package namespace, so a submodule
-        # is the only thing allowed to appear here. A re-export beside it would
-        # make the initializer a second identity for that owner and charge every
-        # importer of one stage for the imports of all the others.
-        for name, bound in _stages.__dict__.items():
-            if name.startswith("__"):
-                continue
-            with self.subTest(name=name):
-                self.assertEqual(
-                    getattr(bound, "__name__", None), f"{_PACKAGE}.{name}",
-                )
-
-
 class OwnerTreeImportSiteTest(unittest.TestCase):
     """The owners under this package are where every stage answers."""
-
-    def test_no_flat_stage_package_resolves(self) -> None:
-        # A package at this spelling would be a second import site for stages
-        # whose owners live here, free to drift from them silently and
-        # invisible to a patch aimed at one. Resolving the spec rather than
-        # stat-ing a path is what makes this "nothing the interpreter would
-        # find", covering a directory with no initializer -- still importable
-        # as a namespace package -- as well as one carrying a module.
-        self.assertIsNone(find_spec(_FLAT_PACKAGE))
 
     def test_every_label_dispatches_to_an_owner_here(self) -> None:
         # A handler resolved off a module outside this tree would be a second

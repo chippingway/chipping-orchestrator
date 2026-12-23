@@ -1,44 +1,20 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import, layering, and package-surface checks for base sync."""
+"""Layering and retired-module checks for base sync."""
 
 from __future__ import annotations
 
 import unittest
 from importlib.util import find_spec
 
-from orchestrator.git import base_sync
 from tests.support.import_probes import CONFIGURATION_READS, probe_import
+from tests.support.package_owners import package_owners
 
-_MODELS_OWNER = "orchestrator.git.base_sync.models"
+_PACKAGE = "orchestrator.git.base_sync"
 
 _PRE_PR_OWNER = "orchestrator.git.base_sync.pre_pr"
 
-_REFRESH_SELECTION_OWNER = "orchestrator.git.base_sync.refresh_selection"
-
 _STATE_OWNER = "orchestrator.git.base_sync.state"
-
-_PERSISTENCE_OWNER = "orchestrator.git.base_sync.persistence"
-
-_OUTCOMES_OWNER = "orchestrator.git.base_sync.outcomes"
-
-_SNAPSHOT_OWNER = "orchestrator.git.base_sync.snapshot"
-
-_RECOVERY_OWNER = "orchestrator.git.base_sync.recovery"
-
-_STARTUP_OWNER = "orchestrator.git.base_sync.startup"
-
-_ELIGIBILITY_OWNER = "orchestrator.git.base_sync.eligibility"
-
-_GUARDS_OWNER = "orchestrator.git.base_sync.guards"
-
-_CONFLICTS_OWNER = "orchestrator.git.base_sync.conflicts"
-
-_FROZEN_OWNER = "orchestrator.git.base_sync.frozen"
-
-_ATTEMPTS_OWNER = "orchestrator.git.base_sync.attempts"
-
-_TRANSFERS_OWNER = "orchestrator.git.base_sync.transfers"
 
 # The typed handoffs an automatic PR base rewrite crosses the git boundary as,
 # and the two owners that read and publish them.
@@ -48,47 +24,18 @@ _REWRITE_OWNERS = (
     "orchestrator.git.base_sync.rewrite_transport",
 )
 
-_OWNERS = (
-    "orchestrator.git.base_sync.landed_recovery",
-    "orchestrator.git.base_sync.terminal_handoff",
-    "orchestrator.git.base_sync.recovery_push",
-    "orchestrator.git.base_sync.replay_checkout_parks",
-    "orchestrator.git.base_sync.replay_cleanup",
-    "orchestrator.git.base_sync.replay_evidence",
-    "orchestrator.git.base_sync.replay_publication_parks",
-    "orchestrator.git.base_sync.replay_refusals",
-    "orchestrator.git.base_sync.replay_transfer_parks",
-    "orchestrator.git.base_sync.transfer_permits",
-    "orchestrator.git.base_sync.transfer_values",
-    "orchestrator.git.base_sync.transfer_evidence",
-    "orchestrator.git.base_sync.transfer_attempts",
-    "orchestrator.git.base_sync.transfer_publication",
+# Every owner, read off the directory so a new one is held to the direction
+# below the day it lands.
+_OWNERS = tuple(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
 
-    "orchestrator.git.base_sync.attempt_records",
-    "orchestrator.git.base_sync.checkout_proof",
-    "orchestrator.git.base_sync.checkpoints",
-    "orchestrator.git.base_sync.recovery_holds",
-    "orchestrator.git.base_sync.recovery_notices",
-    _MODELS_OWNER, _PRE_PR_OWNER, _REFRESH_SELECTION_OWNER,
-    _STATE_OWNER, _PERSISTENCE_OWNER, _OUTCOMES_OWNER, _SNAPSHOT_OWNER,
-    _RECOVERY_OWNER, _STARTUP_OWNER, _ELIGIBILITY_OWNER,
-    _GUARDS_OWNER, _CONFLICTS_OWNER, _FROZEN_OWNER,
-    _ATTEMPTS_OWNER, _TRANSFERS_OWNER, *_REWRITE_OWNERS,
-)
-
-_MODULES = ("orchestrator.git.base_sync", *_OWNERS)
-
-# The module paths a second import site for these owners would take: the flat
-# spelling itself, and the inventory and resolver hooks one would be built from.
+# The module paths inside the package a second import site would take. The
+# flat spellings beside the package are the tree-wide layout check's to refuse.
 # The per-tick refresh, the base-rewrite coordinator, the order a crash
 # recovery is routed in, and the finish of a landing -- the gated settlement of
 # one, the bridge to the size gate it crossed, and the report debt it leaves --
 # are the workflow's, so their git spellings would be a shim pointing this
 # layer back up at it.
 _FLAT_MODULES = (
-    "orchestrator._base_sync_export_manifest",
-    "orchestrator._base_sync_exports",
-    "orchestrator.base_sync",
     "orchestrator.git.base_sync.landed_settlement",
     "orchestrator.git.base_sync.pr",
     "orchestrator.git.base_sync.publication",
@@ -144,62 +91,19 @@ _FORBIDDEN_PREFIXES = (
     "orchestrator.workflow",
 )
 
-# The initializer binds nothing, so each name stays reachable only through the
-# owner that defines it.
-_OWNER_ONLY_NAMES = (
-    "_AUTO_REBASE_PARK_REASONS",
-    "_AutoRebaseContext",
-    "_AutoRebaseRequest",
-    "_PENDING_PUSH_SHA",
-    "_PendingRewrite",
-    "_RewriteCandidate",
-    "_auto_rebase_retry_decision",
-    "_clears_the_attempt",
-    "_fetch_recovery_snapshot",
-    "_issue_skips_base_sync",
-    "_park_dirty_recovery",
-    "_pending_rewrite",
-    "_publishes_the_candidate",
-    "_recovery_context",
-    "_reset_clear_and_park",
-    "_rewritten_by_the_rebase",
-    "_route_pr_worktree_to_resolving_conflict",
-    "_start_auto_rebase",
-    "log",
-)
-
 
 def _imported_orchestrator_modules(module: str) -> list[str]:
     """Names of the orchestrator modules a fresh `import module` pulls in.
 
     A module that does not import at all is raised on rather than answered
     with an empty list, which every bound below would pass vacuously. Whether
-    each module does import standalone is `CleanProcessImportTest`'s check,
-    read off this same recording.
+    each module does import standalone is `tests/repository/test_clean_imports.py`'s
+    check, read off this same recording.
     """
     probe = probe_import(module)
     if probe.returncode != 0:
         raise AssertionError(f"{module} does not import: {probe.stderr}")
     return sorted(probe.orchestrator_modules)
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each base-sync module imports standalone in a fresh interpreter.
-
-    The owners bind their collaborators at import time, so importing any one
-    of them first must not need a name a half-run module has not defined yet.
-    A recording per module gives each a clean `sys.modules` no other test has
-    already populated, exposing an import-order cycle a suite run that always
-    reaches the owners in the same order would mask. The layering checks below
-    read their planted sets off that same recording, so the package is swept
-    for one interpreter per module rather than one per question.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                probe = probe_import(module)
-                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
 
 
 class LayeringTest(unittest.TestCase):
@@ -255,22 +159,12 @@ class LayeringTest(unittest.TestCase):
         )
 
 
-class PackageSurfaceTest(unittest.TestCase):
-    """The package initializer carries no bindings of its own."""
-
-    def test_initializer_exposes_no_owner_names(self) -> None:
-        for owner_only_name in _OWNER_ONLY_NAMES:
-            with self.subTest(name=owner_only_name), self.assertRaises(AttributeError):
-                getattr(base_sync, owner_only_name)
-
-
 class OwnerImportSiteTest(unittest.TestCase):
-    """No module of this domain's own sits beside the owners."""
+    """No git spelling of a workflow responsibility sits among the owners."""
 
     def test_no_flat_module_exists(self) -> None:
-        # Anything importable at these paths would be a second identity for the
-        # pinned-state keys live issues are already parked on and the park
-        # reasons the stage handlers short-circuit against -- free to drift
+        # Anything importable at these paths would be a second identity for a
+        # route, a gate, or a settlement the workflow owns -- free to drift
         # from the owner silently and invisible to a patch aimed at it.
         # Resolving the spec rather than stat-ing one path catches a copy
         # planted anywhere the interpreter would find it.

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, clean-process import, and surface checks for the service package."""
+"""Inventory and per-module import-chain checks for the service package."""
 from __future__ import annotations
 
 import unittest
@@ -298,8 +298,6 @@ _IMPORT_CHAINS = (
     ),
 )
 
-_RESOLVER_HOOKS = ("__dir__", "__getattr__")
-
 
 class ServiceInventoryTest(unittest.TestCase):
     """The declared owners and package data are the files on disk."""
@@ -314,7 +312,7 @@ class ServiceInventoryTest(unittest.TestCase):
         self.assertEqual(found, tuple(sorted((*_OWNER_FILES, *_PACKAGE_DATA))))
 
 
-class CleanProcessImportTest(unittest.TestCase):
+class ImportChainTest(unittest.TestCase):
     """Each module imports alone and loads no configuration.
 
     A fresh interpreter per module is the only place a stray import shows: a
@@ -348,21 +346,6 @@ class ConfigurationReadsTest(unittest.TestCase):
             if name == _PACKAGE or name.startswith(f"{_PACKAGE}.")
         )
         self.assertEqual(planted, CONFIGURATION_READS)
-
-
-class PackageSurfaceTest(unittest.TestCase):
-    """The initializer is a marker: callers name the owner they need."""
-
-    def test_initializer_publishes_nothing(self) -> None:
-        initializer = import_module(_PACKAGE)
-        for declared in ("__all__", *_RESOLVER_HOOKS):
-            with self.subTest(declared=declared):
-                self.assertNotIn(declared, initializer.__dict__)
-        for name, bound in initializer.__dict__.items():
-            if name.startswith("__"):
-                continue
-            with self.subTest(name=name):
-                self.assertEqual(getattr(bound, "__name__", ""), f"{_PACKAGE}.{name}")
 
 
 if __name__ == "__main__":

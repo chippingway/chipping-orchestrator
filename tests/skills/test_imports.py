@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, layering, and call-site checks for the skill owners."""
+"""Layering, owner-surface, and call-site checks for the skill owners."""
 from __future__ import annotations
 
 import unittest
@@ -9,8 +9,8 @@ from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
-from orchestrator import skills as _package
 from tests.support.import_probes import probe_import
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.skills"
 
@@ -18,15 +18,12 @@ _CATALOG_OWNER = "catalog"
 
 _DISCOVERY_OWNER = "discovery"
 
-# The declared inventory. A new owner is a deliberate edit here and a paragraph
-# in the module map, which is what the inventory check compares the directory
-# against.
-_OWNERS = (_CATALOG_OWNER, _DISCOVERY_OWNER)
-
-# Bound at module scope, so collecting this file is what plants both owners in
-# `sys.modules` rather than whichever scenario test happened to run first.
+# Every owner, read off the directory and bound at module scope, so collecting
+# this file is what plants each in `sys.modules` rather than whichever scenario
+# test happened to run first.
 _OWNER_MODULES = MappingProxyType({
-    owner: import_module(f"{_PACKAGE}.{owner}") for owner in _OWNERS
+    owner: import_module(f"{_PACKAGE}.{owner}")
+    for owner in package_owners(_PACKAGE)
 })
 
 _EMIT_CATALOG = "_emit_repo_skill_catalog"
@@ -65,11 +62,6 @@ _ROOT_PACKAGE_MODULES = frozenset((
     "orchestrator",
 ))
 
-_RESOLVER_HOOKS = ("__dir__", "__getattr__")
-
-# Every flat spelling a scan could still be reached through beside the package.
-_FLAT_MODULE_PATTERNS = ("_local_skills*.py", "skill_catalog*.py")
-
 _PROBE_PATH = Path("/tmp/orchestrator-skills-owner-probe")
 
 # A codex exit context with a worktree, which together with both skill sinks
@@ -77,28 +69,15 @@ _PROBE_PATH = Path("/tmp/orchestrator-skills-owner-probe")
 _CODEX_CONTEXT = SimpleNamespace(cwd=_PROBE_PATH)
 
 
-class CleanProcessImportTest(unittest.TestCase):
-    """The package and each owner import alone.
-
-    A recording per module gives each one a `sys.modules` no earlier import
-    has populated, which is the only place a cycle shows up at all: the
-    analytics package `catalog` writes through reaches back into this one for
-    a codex run's offered skills, and a suite that has already imported half
-    the tree resolves the other half off what the first half left behind. It
-    is the same recording the layering checks below read their planted sets
-    off, so asking both questions costs one interpreter per module.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        owners = (module.__name__ for module in _OWNER_MODULES.values())
-        for module_name in (_PACKAGE, *owners):
-            with self.subTest(module=module_name):
-                probe = probe_import(module_name)
-                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
-
-
 class LayeringTest(unittest.TestCase):
-    """The package points away from the workflow and costs nothing eagerly."""
+    """The package points away from the workflow and costs nothing eagerly.
+
+    Each planted set is read off a fresh interpreter's import of that one
+    module, which is the only place a cycle shows up at all: the analytics
+    package `catalog` writes through reaches back into this one for a codex
+    run's offered skills, and a suite that has already imported half the tree
+    resolves the other half off what the first half left behind.
+    """
 
     def test_package_import_costs_only_its_own_chain(self) -> None:
         # A marker initializer binds nothing, so the analytics writer reaching
@@ -128,49 +107,6 @@ class LayeringTest(unittest.TestCase):
             probe_import(owner).orchestrator_modules,
             _ROOT_PACKAGE_MODULES | {_PACKAGE, owner},
         )
-
-
-class PackageSurfaceTest(unittest.TestCase):
-    """The initializer is a marker over exactly the owners on disk."""
-
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
-
-    def test_initializer_binds_only_submodules(self) -> None:
-        for owner, module in _OWNER_MODULES.items():
-            with self.subTest(owner=owner):
-                self.assertIs(getattr(_package, owner), module)
-        for name, bound in _package.__dict__.items():
-            if name.startswith("__"):
-                continue
-            with self.subTest(name=name):
-                self.assertEqual(
-                    getattr(bound, "__name__", None), f"{_PACKAGE}.{name}",
-                )
-
-    def test_no_surface_or_resolver_declared(self) -> None:
-        # Callers name an owner, so there is nothing here to publish and no
-        # lazy inventory to rebuild -- a hook or an `__all__` would make this
-        # initializer a second site the same names answer at.
-        self.assertNotIn("__all__", _package.__dict__)
-        for hook in _RESOLVER_HOOKS:
-            with self.subTest(hook=hook):
-                self.assertNotIn(hook, _package.__dict__)
-
-    def test_no_flat_module_is_left_behind(self) -> None:
-        # Every scan resolves off an owner here, so a flat module beside the
-        # package would be a second import site for names this one defines --
-        # and one a patch aimed at an owner would not intercept.
-        package_root = Path(import_module("orchestrator").__file__).parent
-        for pattern in _FLAT_MODULE_PATTERNS:
-            with self.subTest(pattern=pattern):
-                self.assertEqual(list(package_root.glob(pattern)), [])
 
 
 class OwnerSurfaceTest(unittest.TestCase):

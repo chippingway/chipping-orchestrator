@@ -32,11 +32,12 @@ guard for the first, and the owner's own tests for each channel of the second, s
   the shared invocation identity, the usage parsers, and the trajectory writers, and nothing else.
 - **No second site.** Nothing under the tree carries an export manifest, a resolver hook, or a `.pyi` stub — a
   re-export is the owner's own object, bound once at import, so a lookup lands on the module that defines the name
-  rather than on something answering for it. The same check holds the declared package inventory against what is on
-  disk and requires a mirrored tests package for each.
+  rather than on something answering for it. `tests/repository/test_package_layout.py` holds the whole production
+  tree to that, and requires a mirrored tests package for each package.
 - **Streamlit and Plotly stay function-local.** Both live in the optional `dashboard` dependency group, so every
   module has to import cleanly with the two blocked outright *and* with no attempt on either recorded — a
   module-scope import that swallows its own `ImportError` is still a load in the install that has the package.
+  `tests/repository/test_clean_imports.py` imports every module in the production tree that way.
   Pandas joins them one level up: no launch path under `apps/` may cost one of the three at import.
 - **One knob binder, and one lazy reach past it.** `analytics/environment.py` parses the six sink and database knobs —
   the disable vocabulary with them, so what "off" spells is settled once — and `analytics/settings.py` is the sole

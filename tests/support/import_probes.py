@@ -18,13 +18,21 @@ interpreter, importing the named target and nothing else. A probe that blocks
 an import root, stages two imports in an order, or exits on what it found is a
 different question asked in a different environment, and stays on the separate
 run its own guard's script gives it.
+
+A sweep over a whole tree launches its interpreters side by side. Each is still
+a process of its own importing one target, so running several at once changes
+nothing any of them sees -- only how long the sweep waits for the last.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
+from types import MappingProxyType
 
 # The package under test, which is the prefix a layering or cost assertion
 # reads the planted set against.
@@ -40,6 +48,10 @@ CONFIGURATION_READS = frozenset((
     f"{_ORCHESTRATOR}.service.checkouts",
     f"{_ORCHESTRATOR}.service.paths",
 ))
+
+# How many interpreters a sweep keeps running at once: one per processor, since
+# each spends its time importing rather than waiting.
+_SIDE_BY_SIDE = os.cpu_count() or 1
 
 # `sys.modules` in full rather than narrowed to one prefix: an entrypoint guard
 # holds a launch path to its own chain *and* to the optional dependency group
@@ -88,3 +100,17 @@ def probe_import(module: str) -> ImportProbe:
         stderr=completed.stderr,
         modules=frozenset(completed.stdout.split()),
     )
+
+
+def side_by_side[Answer](
+    launch: Callable[[str], Answer], targets: Iterable[str],
+) -> Mapping[str, Answer]:
+    """Answer `launch` for every target, several targets at a time.
+
+    `launch` starts the interpreter for one target and waits for it, so the
+    threads here only wait: each target still gets a process of its own.
+    """
+    ordered = tuple(targets)
+    with ThreadPoolExecutor(max_workers=_SIDE_BY_SIDE) as pool:
+        answers = pool.map(launch, ordered)
+        return MappingProxyType(dict(zip(ordered, answers, strict=True)))

@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import unittest
 from importlib import import_module
-from pathlib import Path
 from types import MappingProxyType
 
-from orchestrator.observability import dashboard as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
     _run_import_probe,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.dashboard"
 
@@ -146,76 +145,9 @@ _USAGE_PANEL_OWNER = "usage_panel"
 
 _WINDOWS_OWNER = "windows"
 
-# The declared inventory. A new owner is a deliberate edit here and a paragraph
-# in the module map, which is what the inventory check compares the directory
-# against.
-_OWNERS = (
-    _ACTIVITY_PANEL_OWNER,
-    _BACKEND_CARD_OWNER,
-    _BREAKDOWN_TEXT_OWNER,
-    _BREAKDOWNS_OWNER,
-    _CARD_HTML_OWNER,
-    _CHART_SECTIONS_OWNER,
-    _COMPACTIONS_OWNER,
-    _COST_DETAILS_OWNER,
-    _COST_TEXT_OWNER,
-    _COVERAGE_CARD_OWNER,
-    _CSS_OWNER,
-    _DATE_CONTROLS_OWNER,
-    _DATE_FILTER_OWNER,
-    _DISPATCH_OWNER,
-    _DRILLDOWN_OWNER,
-    _FANOUT_OWNER,
-    _FILTER_BINDING_OWNER,
-    _FILTERS_OWNER,
-    _FORMATTING_OWNER,
-    _INSIGHTS_OWNER,
-    _ISSUE_COST_PANEL_OWNER,
-    _ISSUE_TABLE_OWNER,
-    _KPIS_OWNER,
-    _KPI_SERIES_OWNER,
-    _KPI_STRIP_OWNER,
-    _LAYOUT_OWNER,
-    _PAGE_CONTROLS_OWNER,
-    _PAGE_MODELS_OWNER,
-    _PAGE_PIPELINE_OWNER,
-    _PAGE_SECTIONS_OWNER,
-    _PAGE_STATES_OWNER,
-    _PALETTE_OWNER,
-    _READ_MODE_OWNER,
-    _READ_PLAN_OWNER,
-    _RECENT_RUNS_OWNER,
-    _RELIABILITY_PANEL_OWNER,
-    _RENDER_CONFIG_OWNER,
-    _ROLLUPS_OWNER,
-    _SCOPED_READS_OWNER,
-    _SKILL_ADOPTION_OWNER,
-    _SKILL_ADOPTION_COLUMNS_OWNER,
-    _SKILL_ADOPTION_HEADERS_OWNER,
-    _SKILL_ADOPTION_ROWS_OWNER,
-    _SKILL_ADOPTION_SORT_OWNER,
-    _SKILL_MATRIX_OWNER,
-    _SKILL_MATRIX_COLUMNS_OWNER,
-    _SKILL_MATRIX_HEADERS_OWNER,
-    _SKILL_MATRIX_ROWS_OWNER,
-    _SKILL_MATRIX_SORT_OWNER,
-    _SKILL_PANEL_OWNER,
-    _SKILL_TRIGGER_PANEL_OWNER,
-    _SKILL_TRIGGER_TABLE_OWNER,
-    _SKILLS_OWNER,
-    _SPARKLINE_HTML_OWNER,
-    _SPARKLINE_POINTS_OWNER,
-    _SPEND_TEXT_OWNER,
-    _STAGE_COST_PANEL_OWNER,
-    _STATIC_METADATA_OWNER,
-    _SUMMARY_HTML_OWNER,
-    _TABLES_OWNER,
-    _THEME_OWNER,
-    _TOKENS_OWNER,
-    _UNPRICED_TEXT_OWNER,
-    _USAGE_PANEL_OWNER,
-    _WINDOWS_OWNER,
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # What each owner answers for, declared rather than discovered so a second way
 # to resolve a color, lay a chart out, shorten a number, spell a window, lay
@@ -762,16 +694,12 @@ def _defined_here(owner: str) -> tuple[str, ...]:
 
 
 class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
+    """Every owner on disk declares its surface."""
 
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
+    def test_every_owner_on_disk_declares_a_surface(self) -> None:
+        # `_SURFACES` declares each owner deliberately, so a new owner on disk
+        # is an edit there and a removed one leaves no entry behind.
+        self.assertEqual(tuple(sorted(_SURFACES)), _OWNERS)
 
 
 class PublicSurfaceTest(unittest.TestCase):
@@ -783,9 +711,9 @@ class PublicSurfaceTest(unittest.TestCase):
                 self.assertEqual(_defined_here(owner), surface)
 
     def test_no_surface_is_declared_twice(self) -> None:
-        # The package initializer is a marker, so a name is reached on the
-        # owner that defines it rather than published a second time above it.
-        self.assertNotIn("__all__", _package.__dict__)
+        # A name is reached on the owner that defines it, so no owner declares
+        # a surface of its own; the tree-wide export check holds the marker
+        # initializer above them.
         for owner in _OWNERS:
             with self.subTest(owner=owner):
                 self.assertNotIn(

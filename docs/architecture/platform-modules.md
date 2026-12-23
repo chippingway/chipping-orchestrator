@@ -68,20 +68,21 @@ last is held by the loader itself rather than by a check.
   the reload and patch target. Package import checks and `tests/config/test_surface.py` hold those boundaries;
   `tests/repository/test_package_exports.py` checks every initializer's source and namespace.
 - **No second site.** No domain here sits behind a facade. Where a package replaced flat modules — `git/` and four of
-  its six subpackages, `runtime/`, `skills/` — its own `test_imports.py` asserts that nothing resolves at the retired
-  spelling, that no inventory or resolver hook names one as a target, and that no aggregate over the git domains sits
-  above them — `tests/git/publication/test_imports.py` carries that last one. `git/measurement/` and `git/snapshots/`
-  replaced nothing and hold the surface assertion anyway, and the same list carries `git/authentication.py`, the
-  module the two transports were split out of, so no facade settles back at that spelling. The rule also holds one
-  name at a time where a second binding would be invisible: each transport and the namespace listing reach the token
-  lookup, the askpass session, and the session record through `credentials`; the branch transport reaches the
-  `ls-remote` read a lease is taken from through `ref_transport`; the artifact discovery reaches the pattern
-  listing nothing is leased to through `ref_discovery`; and the streamed runner reaches the hardened argv prefix and
-  the environment assembler through `commands`, rather than importing any of them by name.
-  `tests/git/test_imports.py` asserts each is bound on the owner that defines it and nowhere in the module that
-  spends it — a copy beside the caller would read as the patch target a test aims at while the session, the read,
-  or the listing a call actually takes stayed the owner's, and a copy of the hardening beside the streamed runner
-  would be free to lose a protection the two runners it was taken from still have.
+  its six subpackages, `runtime/`, `skills/` — nothing resolves at a retired spelling beside the package, no export
+  inventory or resolver hook names one as a target, and no aggregate over the git domains sits above them:
+  `tests/repository/test_package_layout.py` holds the package root to an exact inventory and forbids those leaves
+  anywhere in the tree. A retired spelling inside a package is refused by that package's own `test_imports.py` —
+  `git/authentication.py`, the module the two transports were split out of, so no facade settles back at that spelling,
+  and the base-sync spellings of the refresh, rewrite, recovery, and landing owners the workflow holds. The rule also
+  holds one name at a time where a second binding would be invisible: each transport and the namespace listing reach the
+  token lookup, the askpass session, and the session record through `credentials`; the branch transport reaches the
+  `ls-remote` read a lease is taken from through `ref_transport`; the artifact discovery reaches the pattern listing
+  nothing is leased to through `ref_discovery`; and the streamed runner reaches the hardened argv prefix and the
+  environment assembler through `commands`, rather than importing any of them by name. `tests/git/test_imports.py`
+  asserts each is bound on the owner that defines it and nowhere in the module that spends it — a copy beside the caller
+  would read as the patch target a test aims at while the session, the read, or the listing a call actually takes stayed
+  the owner's, and a copy of the hardening beside the streamed runner would be free to lose a protection the two runners
+  it was taken from still have.
 - **One road to a process.** The `agents/` chain is reached at one point from above and one per hop below it: only
   `workflow/engine/usage.py` names and calls `runner.run_agent`; only `runner.py` names
   `codex.run_codex` / `claude.run_claude` / `agy.run_agy`; and only the three
