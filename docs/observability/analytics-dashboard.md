@@ -280,8 +280,8 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   visible, while the retained `end` bound stops a later load from leaking backward. The third reads the repos'
   `repo_skill_catalog` records under `WindowFilters.catalog_scope` (date and repo only — an issue or stage pushed onto
   a repository-level record would drop every row), and the two `agent_exit` scans resolve against it.
-  A session is keyed by `resume_session_id`, then `session_id`, then the row's primary key (a run whose CLI yielded no
-  id is its own session, never merged into one anonymous bucket). Both session scans read each row's `skill_levels` map
+  A session is keyed as the [logical-session fallback](event-streams.md#session-aware-skill-adoption) spells it. Both
+  session scans read each row's `skill_levels` map
   beside its names, so an offer and a load are matched by source level as well as by name and a session offered a
   repository's own `develop` is counted apart from one offered a global skill of that name. A name no level map covers
   is filled from the catalog scan (`skill_provenance.py`): the level the row's repository offers that name at, where it
@@ -420,292 +420,299 @@ path, while reads have a different error story and injection shape.
 ## Dashboard (`orchestrator/apps/analytics_dashboard.py`)
 
 Streamlit app over the read model, run as a source-checkout developer tool with the optional `dashboard` dependency
-group. pipx installs the polling runtime without dashboard dependencies. Streamlit (and its transitive
-pandas), `plotly`, and every dashboard owner the page composes — the chart owners that reach Plotly and the
-plotly-free theme among them — are imported inside the pass
-that reaches them — importing the launch path from a test or non-dashboard caller does not require the group to be
-installed. A regression-guard test in `tests/apps/test_analytics_dashboard_launch.py` asserts that loading
-`orchestrator.apps.analytics_dashboard` keeps `streamlit`, `pandas`, `plotly`, and
-`orchestrator.observability.dashboard.charts` out of `sys.modules`.
+group. pipx installs the polling runtime without dashboard dependencies. Streamlit (and its transitive pandas),
+`plotly`, and every dashboard owner the page composes — the chart owners that reach Plotly and the plotly-free theme
+among them — are imported inside the pass that reaches them — importing the launch path from a test or non-dashboard
+caller does not require the group to be installed. A regression-guard test in
+`tests/apps/test_analytics_dashboard_launch.py` asserts that loading `orchestrator.apps.analytics_dashboard` keeps
+`streamlit`, `pandas`, `plotly`, and `orchestrator.observability.dashboard.charts` out of `sys.modules`.
 
-**Module layout.** `orchestrator/apps/analytics_dashboard.py` is the canonical `streamlit run` target, the only one,
-and the whole
-page composition: the entrypoint, the three handles every pass draws with, the chrome, the unconfigured-database
-refusal, the pass that opens the page on the two reads no filter narrows, and the one that draws the window they
-allow. Everything beneath it is an owner under `observability/dashboard/`: no root-level module answers for any part
-of this page, so a name is reached where it is defined and there is no second site a mock could be left on.
-Where a patch has to land follows the call path, which
-runs entirely through `observability/dashboard/`: the page reaches the
-controls it opens on, the staged plan, the wave dispatch, and the render passes those drive on the owners that hold
-them, so a test intercepts them with
-`patch.object(page_controls | read_plan | dispatch | page_pipeline | chart_sections | page_sections, ...)`. The
-Plotly toolbar every figure is drawn under is `render_config`'s own mapping, and the shapes
-the pipeline
-threads are `page_models`'. A card builder follows the same rule, so a case intercepting the banner stack the
-first-wave pass draws patches
-`patch.object(card_html, "insights_html", ...)`, and one intercepting the topbar or the filter line patches
-`summary_html`. Each panel below sits the same way. Its
-render is intercepted on the section owner that orders it — `chart_sections` for the five figure cards,
-`page_sections` for the five beneath them — while what one draws with is the panel owner's own module-scope import, so
-a case that has to intercept the adoption table, the trigger-rate one, the matrix, or either sort
-parse patches `skill_panel` or `skill_trigger_panel`, and one that has to intercept the issues table, the efficiency
-card, or the ranking depth patches `issue_cost_panel`. The paired lifecycle bars, the
-repository-spend pair beneath them, and the activity grid under both sit there too, and a figure builder is on that
-list beside the card ones: the
-per-stage and per-review-round builders are `stage_cost_panel`'s own module-scope imports off `charts/cost_stage.py`
-and `charts/cost_review.py`, the per-repository ranking and per-day strip are `reliability_panel`'s off
-`charts/cost_repo.py` and `charts/throughput.py`, and the weekday-by-hour grid is `activity_panel`'s off
-`charts/heatmap.py`, rather than a
-handle the pipeline hands down, so a case intercepting any of the five patches the owner that names it. Those
-three read `PLOTLY_CONFIG` off `render_config` as a module attribute at call time, so a case pinning the toolbar for
-any of them patches that owner as well. The
-zone selectbox inside that last card is `activity_panel`'s too — the options it offers and the formatter each is
-written by are its module-scope import of `filters` — so a case naming either patches there. The recent-run listing
-sits
-the same way as the panels: the render is intercepted on `recent_runs`, and the offset shift each `ts` is converted
-through is that same owner's module-scope import of
-`filters`, so a case that has to intercept that shift patches there rather than the widget module. So does the
-per-issue trace beneath it: its render is intercepted on `drilldown`, while the scope its one uncached read is issued
-inside
-is that owner's import of `scoped_reads`, so a case that has to answer that read patches
-`patch.object(scoped_reads, "scoped_read", ...)`. The hero
-usage card sits that way too: the render is intercepted on `usage_panel`, and the card header it is titled by, the
-usage
-figure it draws, and
-the Plotly defaults it hands that figure are that owner's own module-scope imports.
+**Module layout.** `orchestrator/apps/analytics_dashboard.py` is the canonical `streamlit run` target, the only one, and
+the whole page composition: the entrypoint, the three handles every pass draws with, the chrome, the
+unconfigured-database refusal, the pass that opens the page on the two reads no filter narrows, and the one that draws
+the window they allow. Everything beneath it is an owner under `observability/dashboard/`: no root-level module answers
+for any part of this page and nothing above these owners re-exports them. The page names each where it is defined, so a
+name has one home and there is no second site a mock could be left on. Streamlit is never imported in these helpers —
+`st`, the theme, and the pandas handle beside them are passed in as parameters, and the figures are the chart owners'
+own rather than a handle threaded down.
+
 The repo-root `sys.path` shim that lets `streamlit run` resolve the absolute `orchestrator.*` imports comes from
 `orchestrator/apps/bootstrap.py` (`ensure_repo_root_on_path`), the one both pages take it from.
-`tests/apps/test_analytics_dashboard_launch.py` reproduces the analytics page's launch shape without
-installing Streamlit: the file executes with only its own directory on `sys.path` (Streamlit's shape, not the repo
-root's), a decoy `orchestrator` package sitting behind it on the path cannot answer for the real one, and a package
-import resolves its shim qualified — so a stray top-level `bootstrap` is never probed.
-The state a run carries
-lives under
-`orchestrator/observability/dashboard/`, split by what it decides: `windows.py` for the reported span and the presets
-that name one, `filters.py` for the offset, issue, stage, and cache key it is narrowed and displayed by,
-`date_controls.py` for the five slots the bar that window is picked in is laid out across together with the label and
-the inline presets drawn in the first two of them, `date_filter.py` for the bar itself — the window a preset
-opens the pickers on, the inclusive days they hand back, and the half-open window plus the filter-line slot the caller
-leaves with — `page_controls.py` for the band that bar sits in and the load the choices made there open — the sidebar
-a run is narrowed in, the offset its timestamps are displayed against, the filters those raw selections normalize
-into, the controls the band is read back as, and the staged plan beneath it — `read_mode.py` for the parallel-read
-knob, the flag its import binds, and the unconfigured-database
-message,
-`read_plan.py` for the two waves a load is staged into, the minute each cached entry is held for, and the current /
-previous key pair they are issued under,
-`fanout.py` for running one wave of named readers the way that flag said, `dispatch.py` for driving both waves around
-the render between them — one spinner over the pair, one banner and a stop when a read cannot reach the database, and
-one `dashboard.load:` line when the load comes back — `rollups.py` for the seven of those readers a
-headline or lifecycle section is drawn from — with the hundred-row cap the run list among them is read under, and the
-ranking depth the spend table borrows from the KPI owner — `breakdowns.py` for the seven a comparison panel or the
-Cost details section is drawn from, each naming the rollup or breakdown query owner that answers it, `skills.py`
-for the three a skill panel is
-drawn from, each naming the skill query owner, and `compactions.py` for the one the compaction total is drawn from,
-naming the breakdown query owner, together with the words that total is shown in. What one read of that wave then
-goes through lives beside them: `scoped_reads.py` for the thread's analytics connection it is issued inside,
-`filter_binding.py` for the filters its cache key is read back as, and `static_metadata.py` for the extent and filter
-vocabulary a page opens on, the TTL both are cached for, and the banner a failed one stops the run with. Above every
-panel that wave feeds, `insights.py` holds the observation a window is worth interrupting for — runs exiting non-zero —
-the ratio it is raised at, and the banner line a crossing is rendered as; a window whose runs left its spend unpriced or
-partly priced raises no banner there, since that warning belongs to the Cost details section below; directly
-beneath those, `kpis.py` holds the four numbers the headline tiles report — the move against the window before it,
-the run-health tiles, the order and depth a spend table is cut to, and the cohorts of all review rounds and of the
-second passes among them, which the rework share is taken of.
-Beside it, `kpi_series.py` holds the per-day spend, token, and resolved lines drawn under three of those tiles —
-a day's stated amount with every basis added and its runs' known token totals, the readings the tiles report for the
-whole window — together with the throughput pair reported beside them, and
-`kpi_strip.py` the strip itself — what one is built from, the window and the one before it it pairs, and the four
-display entries a page opens with: each money tile with the short status its own amount earns, the token tile
-labelled a subtotal where some run's total is unknown, and every move annotated with what it has to be read with.
-Those words are `spend_text.py`'s, which words every amount on the analytics page, a run's or a cohort's, as its
-figure and a short status of its own and never its sources: no status for an amount covering all its runs' usage, a
-complete `$0.00` included; `Subtotal` where some run is unpriced or partly priced; `Completeness unknown` where some
-run states no cost evidence; and, where no amount is stated, `Unpriced`, `No usage`, `Cost unknown`, or `No runs` for
-a cohort holding none — never a zero. A move between two windows keeps `Subtotal`, `Completeness unknown`, or
-`Sources differ`. `cost_text.py` is how one cost reads with its basis — on the trajectory viewer, on the terminal usage
-receipt the workflow posts on an issue, and in the Cost details section's source names: an AGY-only total read as a
-Gemini API token estimate and never an Antigravity charge, a blended one listing each basis's amount, and an incomplete
-or unknown one qualified as such. `cost_details.py` is the one place the page explains its money: the collapsed
-**Cost details** section drawn under the filter line from the first wave's summary, so it follows every filter. It
-states the selection's amount and status, each source's own part of it exact to the cent with the dates an estimate's
-rates were verified on, and the runs counted as fully priced, unpriced or partly priced, no usage, and no cost
-evidence; draws the cost-source coverage bar; explains in plain language what a CLI-reported amount, an API token
-estimate, a mix of sources, and an amount of unknown basis are — none of them a verified charge — what every status
-above means, and that a token-share split is an allocation rather than a measured cache charge; and carries the
-unpriced-run warning in its label once a tenth of the selection's runs or more are unpriced or partly priced. Why
-those runs have no complete amount is `unpriced_text.py`'s to word: the label each reason the estimators record reads
-as, a listed run's reasons grouped by model or `Reason unavailable` for a run recorded without them, and the section's
-list of the selection's unpriced runs counted under each model and reason, every reason explained beneath it.
-`breakdown_text.py` says what fits on a grouped breakdown's bar: the
-figure drawn past it (the stated amount, or `Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero), the
-line under its label (the run count, then the group's own status, or one such line per role where a label heads a
-development and a review bar), and the note a panel closes on (what its bars add up to, on one line).
-`sparkline_points.py` and
-`sparkline_html.py` are how one of those lines reaches
-the tile above it — three of the strip's four tiles carry one. The first places each day in a box too narrow for an
-axis, scaled to the window's own range, floored at an epsilon where a window has none, and left unprojected where the
-window reported nothing at all; the second writes that projection as one polyline and the same trace closed along the
-bottom edge of the box into the tint under it, holds the tile's room with an empty box where there was nothing to
-project, and binds the `values` / `color` / `w` / `h` surface a caller asks for one through.
-`summary_html.py` is the band that strip sits in — the banner naming what the database holds and the window's spend
-with its status, the line under the filter bar restating what a run narrowed it to, the pill one tile's move against the
-window before it is annotated with, the note it carries inside it, and the four tiles assembled around them. A rise
-reads red and a drop green, because these numbers are costs;
-`invert` swaps the hue for the readings where up is the good direction without moving the arrow off the value's sign,
-and a window with nothing to compare against or one that did not move renders no pill at all. What reaches the markup
-as caller text is escaped — the banner's span label, spend figure, and spend status, and each tile's label, value,
-note, sub-line, and pill note — while the counts beside them and the filter line's own dates carry nothing to escape;
-the pill's `value` keyword and the banner's five keyword-only readings are bound as explicit signatures so both still
-answer the call every caller spells.
-`card_html.py` is what the banners and the run-health tiles reach the browser as, together with the header every panel
-beneath them is titled by and the muted notes a card closes on beneath its figure: the hidden mark `css.py` selects a
-card's container by, the banner stack whose severity picks a class and a glyph, and the reliability strip whose numbers
-the calling page's own formatter renders.
-`tables.py` is the markup beside it —
-the compact table the four hand-rolled panels are listed in: the stylesheet each scopes to its own class, the header
-and body they are assembled from, and the bar width, short repository name, and missing count a cell reports.
-`issue_table.py` is the first of those four: the six columns a window's costliest issues are ranked into, the rules
-their in-row bars and status pills are painted by, and the readings one issue is reduced to and rendered as — its cost
-the issue's cohort worded as every amount on the page is (`spend_text`): the figure, with the status the issue's own
-runs earn beneath it and never the window's; its bar a share of the widest row in that table,
-sized by the amount the read ranked it on and drawn open where that amount falls short of complete spend; an issue
-stating no amount worded `Unpriced`, `Cost unknown`, or `No usage`, and one with no run `No runs`, never a zero; its
-review round toned from the third one on; and its run health a `clean` pill wherever nothing failed.
-`skill_trigger_table.py` is the second: the six columns a `(role, backend)` cohort's skill use is reported in, its
-rate bar a share of the busiest cohort in that table, and `unknown` the label a category the sink left empty is read
-under. The last two are the panels an operator can reorder,
-so each arrives across five owners. The third is the per-session adoption table, the page's primary skill metric:
-`skill_adoption_columns.py` for the ten columns it is read across, the key each is ordered by, and the `adopt_sort` /
-`adopt_dir` pair a heading writes — with the two invocation diagnostics among those columns counted apart from the
-session pair so neither can be read into the rate between them; `skill_adoption_sort.py` for the parse that reads the
-pair back and the repository-then-rate order a table nobody sorted opens in; `skill_adoption_headers.py` for the
-header row each column is an in-tab sort link in; `skill_adoption_rows.py` for what one cell says under its five
-naming columns — the source level among them, so two rows the other four read alike stay legible as the two
-definitions they are — keeping the undefined rate of a skill nobody was offered apart from the real
-zero of one nobody loaded; and `skill_adoption.py` for the panel those cells are sorted into, the
-`TRACK_SKILL_TRIGGERS`-naming notice a window with no session evidence renders instead, and the message a caller
-drawing one slice of a window's cells names in that notice's place. The fourth is the trigger
-matrix, split the same way: `skill_matrix_columns.py` for the eight columns it is read across, the key
-each is ordered by, and the `mtx_sort` / `mtx_dir` pair a heading writes; `skill_matrix_sort.py` for the parse that
-reads that pair back — a stale column or a lone direction degrading to the default rather than raising — and the
-repository-then-rate order a matrix nobody sorted opens in; `skill_matrix_headers.py` for the header row each column
-is an in-tab sort link in, with the arrow only the active one carries; `skill_matrix_rows.py` for what one cell says
-under those same five naming columns, its zero and derived rate toned down together while the cohort's run total
-stays plain; and `skill_matrix.py` for the panel those cells are sorted into and the `TRACK_SKILL_TRIGGERS`-naming
-notice a window with no catalog-backed cell renders instead.
-`skill_panel.py` and `skill_trigger_panel.py` are the two cards three of those four panels are reported on. The first
-is the one the page draws: the aggregate rates and the trigger matrix open it in one collapsed expander, adoption
-follows in a collapsed section per source level — project, user, harness, and a fourth section for the cells no record
-classified rather than a split that drops them — one notice answers a window with no `agent_exit` row for the whole
-card rather than for each table in it, and the caption under those sections qualifies a window nobody adopted anything
-in — naming whichever of availability, loads, or incidental references it did carry — instead of recommending a
-`TRACK_SKILL_TRIGGERS` the presence of a row already proves is on. Whether that evidence was there is what the fold
-above is handed, so a window where no run triggered reads as a genuine no-trigger or as a prompt to switch tracking
-on accordingly. The second is the card the section led with before adoption did; nothing in the render pipeline
-draws it now, and its prompt is unconditional, since trigger rates alone carry no per-session evidence to tell those
-two windows apart.
-`recent_runs.py` is the listing under those four panels rather than a fifth among them — the runs behind the readings
-above it, projected into the columns one is scanned by and the offset the sidebar picked — each run's cost read off
-its stored evidence as its figure and the status that evidence earns, never repriced and never its source, beside it
-an unpriced run's reasons grouped by model, or `Reason unavailable` for one recorded without them, and its
-non-overlapping token total beside the raw input and output counters — drawn as `st.dataframe`
-because a raw listing carries no bar, pill, or sortable heading Streamlit's own table cannot already handle. It opens
-collapsed so a window's worth of rows does not push the per-issue drill-down off the screen the page ends on, and a
-window with no `agent_exit` row renders the notice rather than an empty frame.
-`drilldown.py` is that drill-down — one issue's events in the order they happened, which is where an operator lands
-once a run in the listing raised a question the row cannot answer, each run's cost worded as the listing words it and
-every other event's left empty. It is the one page read issued outside the cached
-wrappers, because it is scoped by an issue on top of the window and filters those keys are hashed from, and it still
-goes through the scope owner so it runs on the socket the waves above it opened. A repository has to be picked before
-a number narrows anything, since GitHub issue numbers repeat across repositories, and the section names the control
-that answers it; an empty window names the repository, issue, and filters it found nothing under; and a failed read
-banners itself and returns rather than stopping a page whose panels already rendered.
-`page_states.py` is what is drawn where none of those panels can be, and it holds two dead ends of different kinds. A
-database nobody has ingested into has no extent to pick a window from, so there is no filter bar to offer: the banner
-is drawn with every count it carries zeroed, the notice names the sync command that fills the table, and the script
-stops where it stands. A window that merely matched nothing still has a page around it, so that one keeps the chrome
-already rendered above it, says which way to broaden, and hands the page on to the trace at the foot of it — an
-operator narrowing to one issue is exactly who lands on an empty window, and that trace is scoped by the issue on top
-of the window rather than by the cache key the skipped reads share. Emitting the load line is the other half of that
-hand-off: `dispatch.py` times a load off the line `run_read_waves` ends on, and a window that short-circuits the
-second wave never reaches it, so this owner reports the load off the plan's own clock and the first wave alone rather
-than the full inventory nobody paid for. The third render is the footer beneath a page that did draw, restating the
-window span and the run count everything above it was measured over — closed on the day before the window's end,
-since the reads beneath the page are issued under `ts < end` and restating `end` itself would name a day none of
-those numbers covered.
-`usage_panel.py` is the card above every one of those panels — the first one under the KPI strip, so it answers the
-question the page is opened with: whether a day's cost tracks the work behind it. The figure carrying both readings is
-the usage chart family's; this owner decides the card around it — the header naming it, the toggle deciding what it
-stacks, and the rows the chart is handed for the mode an operator picked. The toggle is a two-value radio because
-neither stack is the drilldown of the other: by token type is what a day's tokens went on, by backend is who spent
-them. Streamlit reruns the whole script on every interaction, so the picked mode is kept in the page's own session
-state under a key apart from the radio's own and the radio is seeded from it by index, since the widget takes an
-option's position rather than its value. The per-backend rows are totalled per day here — the same `(day, backend)`
-cell can arrive more than once, and only when the backend stack is the one being drawn, because the token-type bands
-already ride on the time-series points — into a `BackendDailyTokens`: each day's known totals per backend, with that
-read's own count of the day's runs whose total is unknown beside them. The per-backend read is issued in the second
-wave and the series in the first, so a sync landing between them can leave the two disagreeing about a day; the
-marker over the per-backend stack is therefore counted off the rows that stack was drawn from.
-Two more panels are drawn as markup rather than as a figure: `backend_card.py` for what a run on one backend
-is worth — its spend worded as the overview words a window, its own status beneath it, then the cost of a
-million tokens, the cost of a run, and the share of the input side of the declared token totals that went through the
-cache (Codex's cached input counted once, inside its input). Each ratio divides through one guard, so one with nothing
-to divide — a zero denominator, no stated amount, or, for the cost per token, a token subtotal whose missing tokens
-the amount still covers — reads as a dash rather than raising; a money ratio of a subtotal or of an amount of unknown
-completeness carries that status, a cache share of known totals says so, and the runs whose token total is unknown
-close the card. `coverage_card.py`
-for how much of a window's spend the parser could price, sized by token share whenever the window carries any and
-every run in it has a known token total, and by run share otherwise — a source of runs no evidence totals would
-otherwise shrink toward nothing — drawn as one bar and the legend beneath it inside the Cost details section.
-`stage_cost_panel.py`, `issue_cost_panel.py`, and `reliability_panel.py` are the three sections that spend is compared
-across, each a pair of
-7:5 columns rather than a single panel. The first pairs the two lifecycle axes — spend by workflow stage beside spend
-by review cycle, each figure built by naming `charts/cost_stage.py` and `charts/cost_review.py` directly rather than
-by reaching a builder off a handle, and each closed by a note naming what its bars add up to — and pins both to one
-height: whichever of the two figures needs more, as each chart owner
-measures it (`stage_panel_height`, `review_panel_height`) — a full row per bucket, a review row tall enough for two
-bars, beneath the band its legend lines take. A horizontal bar family sizes itself by its own row count, so two panels
-left to size themselves would put bars of two different thicknesses either side of one gutter, and a height counted
-off the rows alone would hand the legend band out of the rows' share until their two-line labels overlapped. The
-second pairs the work with the agent that did it:
-the window's costliest issues ranked on the left and one efficiency card per backend on the right. Its two columns
-answer an empty window differently, since a window can carry runs the parser could
-not price while a window with no `agent_exit` row had nothing to run at all. The third pairs the money with whether
-the runs behind it held up: the window's spend by repository on the left, closed by a note naming what its bars add
-up to, and the six run-health tiles over the per-day strip of the issues those runs resolved on the right, each
-figure built by naming `charts/cost_repo.py` and `charts/throughput.py` directly. That strip is handed the window's
-bounds so a day nothing resolved on stands as a zero bar, and the closing bound is the day before the window's end —
-the reads beneath the page are issued under `ts < end`, so drawing through `end` itself would add a trailing day none
-of them covered.
-`activity_panel.py` closes that run with the one card that keeps the clock instead of reducing the window to a
-reading: the weekday-by-hour grid off `charts/heatmap.py`, headed by the zone its hours are read in and carrying the
-selectbox that picks that zone. The control sits in the card because it changes what the figure means rather than
-which rows reach it, and the offset is formatted once so the header and the x-axis cannot name different zones over
-one set of cells. Nothing there shifts a timestamp: the cells arrive bucketed by the read, which is issued under the
-offset the page reads back off the same session key the selectbox writes.
-`page_models.py` holds the seven frozen shapes a render carries between all of that: the caller's Streamlit, pandas,
-and theme handles, the selections every read is narrowed by, the controls and page they open on, what one load
-answers with, and the rows, totals, and counts the paired repository-spend and run-health section is drawn from.
-Streamlit reruns the whole script on every interaction, so a render is one pass and freezing those
-shapes is what keeps a section from narrowing the window the sections beside it were handed. Two readings are derived
-rather than stored: the issue scope answers nothing until a repository is picked, since GitHub issue numbers repeat
-across repositories, and the window span is measured in whole days and floored at one, since it is the divisor of
-every per-day rate.
-`render_config.py` holds the Plotly configuration each figure below is handed — the hover toolbar switched off once
-for the whole page rather than per call site, published as a read-only proxy every call site copies before handing it
-to Plotly.
-What those reads are drawn as sits one level down, under `charts/`, where `primitives.py` holds what every figure
-family is built out of, `cost_layout.py` the frame the horizontal cost families share, `cost_horizontal.py` the
-generic spend ranking, `cost_repo.py` the per-repository one drawn through it, `cost_stage.py` the per-stage cache
-split, `cost_review.py` the per-review-round one beside it, `heatmap.py` the weekday-by-hour grid,
-`throughput.py` the per-day resolved-issue strip, and
-`usage_bands.py` / `usage_series.py` / `usage_axis.py` / `usage_traces.py` / `usage_overlays.py` / `usage.py` the
-bands, day span, stack heights, aligned axes, stack, overlays, and assembled hero figure the usage family draws its
-reads as (see **Chart builders** below).
-Nothing above these owners re-exports them: the page names each where it is defined, so a name has one home and a
-mock has one place to land. Streamlit is never imported in these
-helpers — `st`, the theme, and the pandas handle beside them are passed in as parameters, and the figures are the
-chart owners' own rather than a handle threaded down.
+`tests/apps/test_analytics_dashboard_launch.py` reproduces the analytics page's launch shape without installing
+Streamlit: the file executes with only its own directory on `sys.path` (Streamlit's shape, not the repo root's), a decoy
+`orchestrator` package sitting behind it on the path cannot answer for the real one, and a package import resolves its
+shim qualified — so a stray top-level `bootstrap` is never probed.
+
+Where a patch has to land follows the call path, which runs entirely through `observability/dashboard/`. The page
+reaches its passes, renders, and card builders on the owners that hold them, so a test intercepts one there; what a
+panel draws with is the panel owner's own module-scope import rather than a handle the pipeline hands down, so a case
+intercepting that patches the owner that names it. What a case intercepts, and where its patch lands:
+
+- The controls the page opens on, the staged plan, the wave dispatch, and the render passes those drive:
+  `patch.object(page_controls | read_plan | dispatch | page_pipeline | chart_sections | page_sections, ...)`. The app
+  prepares its page on `page_controls`, opens its load on `page_pipeline`, and draws its wave on `page_sections`.
+- The date bar: `date_filter`, since the page pipeline calls the bar on its owner.
+- The Plotly toolbar every figure is drawn under is `render_config`'s own mapping, `PLOTLY_CONFIG`, and a patch pinning
+  it lands where the panel reads it. The three figure-builder panels below look it up off `render_config` at call
+  time, so they are patched on `render_config`. The hero usage card binds the name at import, so a case pinning its
+  toolbar patches `usage_panel.PLOTLY_CONFIG`, and replacing `render_config.PLOTLY_CONFIG` leaves that chart unchanged.
+  The shapes the pipeline threads are `page_models`'.
+- The banner stack the first-wave pass draws: `patch.object(card_html, "insights_html", ...)`. The topbar or the filter
+  line: `summary_html`.
+- A panel's render: the section owner that orders it — `chart_sections` for the five figure cards, `page_sections` for
+  the five beneath them.
+- The adoption table, the trigger-rate one, the matrix, or either sort parse: `skill_panel` or `skill_trigger_panel`.
+- The issues table, the efficiency card, or the ranking depth: `issue_cost_panel`.
+- One of the five figure builders behind the paired lifecycle bars, the repository-spend pair beneath them, and the
+  activity grid under both: `stage_cost_panel` for the per-stage and per-review-round builders, its own module-scope
+  imports off `charts/cost_stage.py` and `charts/cost_review.py`; `reliability_panel` for the per-repository ranking and
+  the per-day strip, off `charts/cost_repo.py` and `charts/throughput.py`; and `activity_panel` for the weekday-by-hour
+  grid, off `charts/heatmap.py`. Those three read `PLOTLY_CONFIG` off `render_config` as a module attribute at call
+  time, so a case pinning the toolbar for any of them patches `render_config`.
+- The zone selectbox inside the activity card: `activity_panel` too, since the options it offers and the formatter each
+  is written by are its module-scope import of `filters`.
+- The recent-run listing's render: `recent_runs`. The offset shift each `ts` is converted through is that owner's
+  module-scope import of `filters`, so a case intercepting the shift patches there rather than the widget module.
+- The per-issue trace's render: `drilldown`. The scope its one uncached read is issued inside is that owner's import of
+  `scoped_reads`, so a case that has to answer that read patches `patch.object(scoped_reads, "scoped_read", ...)`.
+- The hero usage card's render: `usage_panel`, as for the card header it is titled by, the usage figure it draws, and
+  the Plotly defaults it hands that figure (`usage_panel.PLOTLY_CONFIG`, as above), which are that owner's own
+  module-scope imports.
+
+The state a run carries lives under `orchestrator/observability/dashboard/`, split by what it decides:
+
+- `windows.py` — the reported span and the presets that name one.
+- `filters.py` — the offset, issue, stage, and cache key a run is narrowed and displayed by.
+- `date_controls.py` — the five slots the bar that window is picked in is laid out across, together with the label and
+  the inline presets drawn in the first two of them.
+- `date_filter.py` — the bar itself: the window a preset opens the pickers on, the inclusive days they hand back, and
+  the half-open window plus the filter-line slot the caller leaves with.
+- `page_controls.py` — the band that bar sits in and the load the choices made there open: the sidebar a run is narrowed
+  in and the selections it answers with, the offset its timestamps are displayed against, the filters those raw
+  selections normalize into, the controls the band is read back as, and the staged plan beneath it.
+- `read_mode.py` — the parallel-read knob, the flag its import binds, and the unconfigured-database message.
+- `read_plan.py` — the two waves a load is staged into, the minute each cached entry is held for, and the current /
+  previous key pair they are issued under.
+- `fanout.py` — running one wave of named readers the way that flag said.
+- `dispatch.py` — driving both waves around the render between them: one spinner over the pair, one banner and a stop
+  when a read cannot reach the database, and one `dashboard.load:` line when the load comes back.
+- `rollups.py` — the seven of those readers a headline or lifecycle section is drawn from, with the hundred-row cap the
+  run list among them is read under and the ranking depth the spend table borrows from the KPI owner.
+- `breakdowns.py` — the seven a comparison panel or the Cost details section is drawn from, each naming the rollup or
+  breakdown query owner that answers it.
+- `skills.py` — the three a skill panel is drawn from, each naming the skill query owner.
+- `compactions.py` — the one the compaction total is drawn from, naming the breakdown query owner, together with the
+  words that total is shown in.
+
+What one read of a wave then goes through lives beside them:
+
+- `scoped_reads.py` — the thread's analytics connection it is issued inside.
+- `filter_binding.py` — the filters its cache key is read back as.
+- `static_metadata.py` — the extent and filter vocabulary a page opens on, the TTL both are cached for, and the banner a
+  failed one stops the run with.
+
+Above the panels those waves feed sit the banners, the headline tiles, and the words every amount is shown in:
+
+- `insights.py` — the observation a window is worth interrupting for — runs exiting non-zero — the ratio it is raised
+  at, and the banner line a crossing is rendered as. A window whose runs left its spend unpriced or partly priced raises
+  no banner there, since that warning belongs to the Cost details section.
+- `kpis.py` — directly beneath those banners, the four numbers the headline tiles report — the move against the window
+  before it, the run-health tiles, the order and depth a spend table is cut to, and the cohorts of all review rounds and
+  of the second passes among them, which the rework share is taken of.
+- `kpi_series.py` — the per-day spend, token, and resolved lines drawn under three of those tiles — a day's stated
+  amount with every basis added and its runs' known token totals, the readings the tiles report for the whole window —
+  together with the throughput pair reported beside them.
+- `kpi_strip.py` — the strip itself: what one is built from, the window and the one before it it pairs, and the four
+  display entries a page opens with — each money tile with the short status its own amount earns, the token tile
+  labelled a subtotal where some run's total is unknown, and every move annotated with what it has to be read with.
+- `spend_text.py` — the words those statuses and annotations are written in. It words every amount on the analytics
+  page, a run's or a cohort's, as its figure and a short status of its own and never its sources: no status for an
+  amount covering all its runs' usage, a complete `$0.00` included; `Subtotal` where some run is unpriced or partly
+  priced; `Completeness unknown` where some run states no cost evidence; and, where no amount is stated, `Unpriced`,
+  `No usage`, `Cost unknown`, or `No runs` for a cohort holding none — never a zero. A move between two windows keeps
+  `Subtotal`, `Completeness unknown`, or `Sources differ`.
+- `cost_text.py` — how one cost reads with its basis — on the trajectory viewer, on the terminal usage receipt the
+  workflow posts on an issue, and in the Cost details section's source names: an AGY-only total read as a Gemini API
+  token estimate and never an Antigravity charge, a blended one listing each basis's amount, and an incomplete or
+  unknown one qualified as such.
+- `cost_details.py` — the collapsed **Cost details** section; what it states, draws, and explains is the first entry of
+  the body layout below.
+- `unpriced_text.py` — why an unpriced or partly priced run has no complete amount: the label each reason the estimators
+  record reads as, a listed run's reasons grouped by model or `Reason unavailable` for a run recorded without them, and
+  the Cost details section's list of the selection's unpriced runs counted under each model and reason, every reason
+  explained beneath it.
+- `breakdown_text.py` — what fits on a grouped breakdown's bar: the figure drawn past it (the stated amount, or
+  `Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero), the line under its label (the run count, then the
+  group's own status, or one such line per role where a label heads a development and a review bar), and the note a
+  panel closes on (what its bars add up to, on one line).
+- `sparkline_points.py` and `sparkline_html.py` — how one of the `kpi_series.py` lines reaches the tile above it; three
+  of the strip's four tiles carry one. The first places each day in a box too narrow for an axis, scaled to the window's
+  own range, floored at an epsilon where a window has none, and left unprojected where the window reported nothing at
+  all; the second writes that projection as one polyline and the same trace closed along the bottom edge of the box into
+  the tint under it, holds the tile's room with an empty box where there was nothing to project, and binds the
+  historical `values` / `color` / `w` / `h` surface a caller asks for one through.
+- `summary_html.py` — the band that strip sits in: the topbar banner naming what the database holds and the window's
+  spend with its status, the filter-meta line under the filter bar restating what a run narrowed it to, the delta pill
+  one tile's move against the window before it is annotated with, the note it carries inside it, and the four tiles
+  assembled around them. A rise reads red and a drop green, because these numbers are costs; `invert` swaps the hue for
+  the readings where up is the good direction without moving the arrow off the value's sign, and a window with nothing
+  to compare against or one that did not move renders no pill at all. What reaches the markup as caller text is
+  escaped — the banner's span label, spend figure, and spend status, and each tile's label, value, note, sub-line, and
+  pill note — while the counts beside them and the filter line's own dates carry nothing to escape; the pill's `value`
+  keyword and the banner's five keyword-only readings are bound as explicit signatures so both still answer the call
+  every caller spells. It reaches the sparkline owner directly for the line a tile carries and `spend_text.py` for the
+  status the topbar's spend is qualified by.
+- `card_html.py` — what the banners and the run-health tiles reach the browser as, together with the header every panel
+  beneath them is titled by and the muted notes a card closes on beneath its figure: the hidden mark `css.py` selects a
+  card's container by, the banner stack whose severity picks a class and a glyph, and the reliability strip whose
+  numbers the calling page's own formatter renders.
+
+Four panels are hand-rolled tables, and two cards report three of them:
+
+- `tables.py` — the compact table those four panels are listed in: the stylesheet each panel scopes to itself under its
+  own class, the header and body they are assembled from, and the bar width, short repository name, and missing count a
+  cell reports.
+- `issue_table.py` — the first of the four, the most-expensive-issues panel: the six columns a window's costliest issues
+  are ranked into, the rules their in-row bars and status pills are painted by, and the readings one issue is reduced to
+  and rendered as — its cost the issue's cohort worded as every amount on the page is (`spend_text`): the figure, with
+  the status the issue's own runs earn beneath it and never the window's; its bar a share of the widest row in that
+  table, sized by the amount the read ranked it on and drawn open where that amount falls short of complete spend; an
+  issue stating no amount worded `Unpriced`, `Cost unknown`, or `No usage`, and one with no run `No runs`, never a zero;
+  its review round toned from the third one on; and its run health a `clean` pill wherever nothing failed.
+- `skill_trigger_table.py` — the second, the skill-trigger-rates panel: the six columns a `(role, backend)` cohort's
+  skill use is reported in, its rate bar a share of the busiest cohort in that table, and `unknown` the label a category
+  the sink left empty is read under, which the adoption table's and the trigger matrix's row projections both read off
+  that owner directly.
+- The third is the per-session adoption table, the page's primary skill metric. It and the fourth are the panels an
+  operator can reorder, so each arrives across five owners: `skill_adoption_columns.py` for the ten columns it is read
+  across, the key each is ordered by, and the `adopt_sort` / `adopt_dir` pair a heading writes — with the two invocation
+  diagnostics among those columns counted apart from the session pair so neither can be read into the rate between them;
+  `skill_adoption_sort.py` for the parse that reads the pair back and the two orders behind a click, one column's and
+  the repository-then-rate order a table nobody sorted opens in; `skill_adoption_headers.py` for the header row each
+  column is an in-tab sort link in; `skill_adoption_rows.py` for what one cell says under its five naming columns, the
+  source level among them, keeping the undefined rate of a skill nobody was offered apart from the real zero of one
+  nobody loaded; and `skill_adoption.py` for the panel those cells are sorted into, the `TRACK_SKILL_TRIGGERS`-naming
+  notice a window with no session evidence renders instead, and the message a caller drawing one slice of a window's
+  cells names in that notice's place.
+- The fourth is the invocation-level per-skill trigger matrix, split the same way: `skill_matrix_columns.py` for the
+  eight columns it is read across, the key each is ordered by, and the `mtx_sort` / `mtx_dir` pair a heading writes;
+  `skill_matrix_sort.py` for the parse that reads that pair back — a stale column or a lone direction degrading to the
+  default rather than raising — and the repository-then-rate order a matrix nobody sorted opens in;
+  `skill_matrix_headers.py` for the header row each column is an in-tab sort link in, with the arrow only the active one
+  carries; `skill_matrix_rows.py` for what one cell says under those same five naming columns, its zero and derived rate
+  toned down together while the cohort's run total stays plain; and `skill_matrix.py` for the panel those cells are
+  sorted into and the `TRACK_SKILL_TRIGGERS`-naming notice a window with no catalog-backed cell renders instead.
+- `skill_panel.py` and `skill_trigger_panel.py` — the two cards three of those four panels are reported on. The first is
+  the one the page draws, laid out as the "Skill adoption" entry of the body layout below describes: one notice answers
+  a window with no `agent_exit` row for the whole card rather than for each table in it, and the caption under the level
+  sections qualifies a window nobody adopted anything in — naming whichever of availability, loads, or incidental
+  references it did carry — instead of recommending a `TRACK_SKILL_TRIGGERS` the presence of a row already proves is on.
+  Whether that evidence was there is what the fold above those sections is handed, so a window where no run triggered
+  reads as a genuine no-trigger or as a prompt to switch tracking on accordingly. The second is the trigger-rate card
+  the section led with before adoption did, with its own fold-out matrix; nothing in the render pipeline draws it, and
+  its prompt is unconditional, since trigger rates alone carry no per-session evidence to tell those two windows apart.
+
+The cards, sections, and listings around those tables:
+
+- `usage_panel.py` — the card above every other panel, the first one under the KPI strip, so it answers the question the
+  page is opened with: whether a day's cost tracks the work behind it. The figure carrying both readings is the usage
+  chart family's; this owner decides the card around it — the header naming it, the toggle deciding what it stacks, and
+  the rows the chart is handed for the mode an operator picked. The toggle is a two-value radio because neither stack is
+  the drilldown of the other: by token type is what a day's tokens went on, by backend is who spent them. Streamlit
+  reruns the whole script on every interaction, so the picked mode is kept in the page's own session state under a key
+  apart from the radio's own and the radio is seeded from it by index, since the widget takes an option's position
+  rather than its value. The per-backend rows are totalled per day here — the same `(day, backend)` cell can arrive more
+  than once, and only when the backend stack is the one being drawn, because the token-type bands already ride on the
+  time-series points — into a `BackendDailyTokens`: each day's known totals per backend, with that read's own count of
+  the day's runs whose total is unknown beside them. The per-backend read is issued in the second wave and the series in
+  the first, so a sync landing between them can leave the two disagreeing about a day; the marker over the per-backend
+  stack is therefore counted off the rows that stack was drawn from.
+- `stage_cost_panel.py` — the first of the three sections that spend is compared across, each a pair of 7:5 columns
+  rather than a single panel. It pairs the two lifecycle axes — spend by workflow stage beside spend by review cycle,
+  each closed by a note naming what its bars add up to — and pins both to one height: whichever of the two figures needs
+  more, as each chart owner measures it (`stage_panel_height`, `review_panel_height`) — a full row per bucket, a review
+  row tall enough for two bars, beneath the band its legend lines take. A horizontal bar family sizes itself by its own
+  row count, so two panels left to size themselves would put bars of two different thicknesses either side of one
+  gutter, and a height counted off the rows alone would hand the legend band out of the rows' share until their two-line
+  labels overlapped.
+- `issue_cost_panel.py` — the second of those sections. It pairs the work with the agent that did it: the window's
+  costliest issues ranked on the left and one efficiency card per backend on the right. Its two columns answer an empty
+  window differently, since a window can carry runs the parser could not price while a window with no `agent_exit` row
+  had nothing to run at all.
+- `reliability_panel.py` — the third. It pairs the money with whether the runs behind it held up: the window's spend by
+  repository on the left, closed by a note naming what its bars add up to, and the six run-health tiles over the per-day
+  strip of the issues those runs resolved on the right. That strip is handed the window's bounds so a day nothing
+  resolved on stands as a zero bar, and the closing bound is the day before the window's end — the reads beneath the
+  page are issued under `ts < end`, so drawing through `end` itself would add a trailing day none of them covered.
+- `activity_panel.py` — the card closing that run of sections, the one that keeps the clock instead of reducing the
+  window to a reading: the weekday-by-hour grid, headed by the zone its hours are read in and carrying the selectbox
+  that picks that zone. The control sits in the card because it changes what the figure means rather than which rows
+  reach it, and the offset is formatted once so the header and the x-axis cannot name different zones over one set of
+  cells. Nothing there shifts a timestamp: the cells arrive bucketed by the read, which is issued under the offset the
+  page reads back off the same session key the selectbox writes.
+- `backend_card.py` — one of two more panels drawn as markup rather than as a figure: what a run on one backend is
+  worth — its spend worded as the overview words a window, its own status beneath it, then the cost of a million tokens,
+  the cost of a run, and the share of the input side of the declared token totals that went through the cache (Codex's
+  cached input counted once, inside its input). Each ratio divides through one guard, so one with nothing to divide — a
+  zero denominator, no stated amount, or, for the cost per token, a token subtotal whose missing tokens the amount still
+  covers — reads as a dash rather than raising; a money ratio of a subtotal or of an amount of unknown completeness
+  carries that status, a cache share of known totals says so, and the runs whose token total is unknown close the card.
+- `coverage_card.py` — the other panel drawn as markup: how much of a window's spend the parser could price, sized by
+  token share whenever the window carries any and every run in it has a known token total, and by run share otherwise —
+  a source of runs no evidence totals would otherwise shrink toward nothing — drawn as one bar and the legend beneath it
+  inside the Cost details section.
+- `recent_runs.py` — the listing under the four table panels rather than a fifth among them: the runs behind the
+  readings above it, projected into the columns one is scanned by and the offset the sidebar picked — each run's cost
+  read off its stored evidence as its figure and the status that evidence earns, never repriced and never its source,
+  beside it an unpriced run's reasons grouped by model, or `Reason unavailable` for one recorded without them, and its
+  non-overlapping token total beside the raw input and output counters — drawn as `st.dataframe` because a raw listing
+  carries no bar, pill, or sortable heading Streamlit's own table cannot already handle. It opens collapsed so a
+  window's worth of rows does not push the per-issue drill-down off the screen the page ends on, and a window with no
+  `agent_exit` row renders the notice rather than an empty frame.
+- `drilldown.py` — that per-issue drill-down: one issue's events in the order they happened, in the columns one event is
+  traced in, which is where an operator lands once a run in the listing raised a question the row cannot answer, each
+  run's cost worded as the listing words it and every other event's left empty. It is the one page read issued outside
+  the cached wrappers, because it is scoped by an issue on top of the window and filters those keys are hashed from, and
+  it still goes through the scope owner so it runs on the socket the waves above it opened. A repository has to be
+  picked before a number narrows anything, since GitHub issue numbers repeat across repositories, and the section names
+  the control that answers it; an empty window names the repository, issue, and filters it found nothing under; and a
+  failed read banners itself and returns rather than stopping a page whose panels already rendered.
+- `page_states.py` — what is drawn where none of those panels can be, and it holds two dead ends of different kinds. A
+  database nobody has ingested into has no extent to pick a window from, so there is no filter bar to offer: the banner
+  is drawn with every count it carries zeroed, the notice names the sync command that fills the table, and the script
+  stops where it stands. A window that merely matched nothing still has a page around it, so that one keeps the chrome
+  already rendered above it, says which way to broaden, and hands the page on to the trace at the foot of it — an
+  operator narrowing to one issue is exactly who lands on an empty window, and that trace is scoped by the issue on top
+  of the window rather than by the cache key the skipped reads share. Emitting the load line is the other half of that
+  hand-off: `dispatch.py` times a load off the line `run_read_waves` ends on, and a window that short-circuits the
+  second wave never reaches it, so this owner reports the load off the plan's own clock and the first wave alone rather
+  than the full inventory nobody paid for. The third render is the footer beneath a page that did draw, restating the
+  window span and the run count everything above it was measured over — closed on the day before the window's end, since
+  the reads beneath the page are issued under `ts < end` and restating `end` itself would name a day none of those
+  numbers covered.
+
+What draws every one of those, and in what order, is three owners; two more hold what a render is threaded through and
+the configuration its figures are handed:
+
+- `page_pipeline.py` — what the page puts on screen between its two read waves: the banner and filter line written back
+  into the slots the controls left, the collapsed Cost details section under them, the banner a window is worth
+  interrupting the page for, the four-tile strip beneath them, and the staged load all of them are drawn inside, whose
+  first pass reports nothing back on a window that matched no row and is therefore what ends a load before the second
+  wave is paid for.
+- `chart_sections.py` — the five cards a figure is drawn on, in the order the page stacks them.
+- `page_sections.py` — the five panels beneath those cards, together with the single call the whole second wave is drawn
+  by.
+- `page_models.py` — the seven frozen shapes a render carries between all of that: the caller's Streamlit, pandas, and
+  theme handles, the selections every read is narrowed by, the controls and page they open on, what one load answers
+  with, and the rows, totals, and counts the paired repository-spend and run-health section is drawn from. Streamlit
+  reruns the whole script on every interaction, so a render is one pass and freezing those shapes is what keeps a
+  section from narrowing the window the sections beside it were handed. Two readings are derived off the filters rather
+  than stored: the issue scope answers nothing until a repository is picked, and the window span is measured in whole
+  days and floored at one, since it is the divisor of every per-day rate.
+- `render_config.py` — the Plotly configuration each figure is handed: the hover toolbar switched off once for the whole
+  page rather than per call site, published as a read-only proxy every call site copies before handing it to Plotly.
+
+What those reads are drawn as sits one level down, under `charts/` (see **Chart builders** below).
 
 Setup and launch commands are in the [developer guide](../development.md#analytics-sync-and-dashboard).
 
@@ -748,18 +755,18 @@ section below.
 
 **Body layout, top to bottom:**
 
-1. **Cost details**, collapsed (`st.expander`, `expanded=False`) under the filter line and drawn before the
-   empty-window notice, off the first wave's `summary`, `cost_coverage_rows`, and `unpriced_reason_rows`, so it
-   follows every filter. It states the selection's amount and status, each source's part of it (CLI-reported, each
+1. **Cost details**, collapsed (`st.expander`, `expanded=False`) under the filter line and drawn before the empty-window
+   notice, off the first wave's `summary`, `cost_coverage_rows`, and `unpriced_reason_rows`, so it follows every filter.
+   It states the selection's amount and status, each source's own part of it exact to the cent (CLI-reported, each
    provider's API token estimate with its rate-verification dates, or an amount of unknown basis), the runs counted as
    fully priced, unpriced or partly priced, no usage, and no cost evidence, the selection's unpriced runs counted under
-   each model and reason over the whole selection rather than the listed runs (`gpt-6-astra · Indeterminate request
-   tier · 8 runs`, a run giving two reasons counted under both, the runs recorded without a reason under `Reason
-   unavailable`), and the cost-source coverage bar (sized by token share, or by run share once a run's token total is
-   unknown); then explains in plain language what each source, a mix of sources, every status, and every reason means
-   — no amount is a verified charge — and that a token-share split is an allocation, not a measured cache charge.
-   Where a tenth of the selection's runs or more are unpriced or partly priced, its label says how many
-   (`Cost details · 18 of 39 runs unpriced or partly priced`); no separate banner repeats that warning.
+   each model and reason over the whole selection rather than the listed runs
+   (`gpt-6-astra · Indeterminate request tier · 8 runs`, a run giving two reasons counted under both, the runs recorded
+   without a reason under `Reason unavailable`), and the cost-source coverage bar (sized by token share, or by run share
+   once a run's token total is unknown); then explains in plain language what each source, a mix of sources, every
+   status, and every reason means — no amount is a verified charge — and that a token-share split is an allocation, not
+   a measured cache charge. Where a tenth of the selection's runs or more are unpriced or partly priced, its label says
+   how many (`Cost details · 18 of 39 runs unpriced or partly priced`); no separate banner repeats that warning.
 2. Computed insight banner (failure rate ≥ 10 %).
 3. Four-tile KPI strip — total spend, total tokens (the runs' known non-overlapping totals), cost / resolved issue,
    rework share — each with an inline-SVG sparkline and previous-window delta where applicable. The money tiles carry
@@ -819,29 +826,26 @@ section below.
    never offered, or offers at two levels — so such a cell is reported rather than dropped by the split. A cell whose
    blank level the catalog does settle lands in that level's section instead, which is what keeps a claude cohort's
    sessions inside the "Project-level skills" table rather than in this one. A named level the window has no cell of
-   renders a short line saying
-   only that (`No user-level skill was recorded in this window.`), never the switch-naming notice, since a sibling
-   section's rows already prove tracking is on.
-   The table each section draws (`_skill_adoption_html` over `get_skill_adoption`) renders one row per `(repo,
-   agent_role, backend, skill, level)` read-model cell with columns Repo / Role / Backend / Skill / Level / Sessions /
-   Sessions using skill / Adoption rate / Invocation loads / Incidental references. `Level` is the source level the
-   skill was defined at (`project` / `user` / `harness`, or `unknown` where neither the record nor the repository's
-   catalog classified it) and is what decides the section a row lands in, so two rows carrying the same four names
-   ahead of it are legible as the two definitions they are — a repository's own `develop` beside a same-named global
-   one. A claude session, whose stream names no source directory, does not add a third such row: its unclassified
-   offers and loads are filled from the catalog and merge into the cell for the definition they came from. The table
-   counts skill use by **logical agent session**, not by raw run: `Sessions` is how many sessions in the cohort had
-   the skill available, `Sessions using skill` the subset that loaded it, and `Adoption rate` their share
-   (`adopted / sessions`, once per session). The two trailing columns are the window-scoped invocation diagnostics:
-   `Invocation loads` counts the window runs that loaded the skill and `Incidental references` the window runs that
-   made a path-only reference to its `SKILL.md`. The load and incidental buckets are independent, so a run that both
-   loaded and inspected it increments both, and an incidental mention is a separate column that can never raise the
-   adoption rate (a cell with no available session renders a muted `—` rate rather than a misleading `0%`). The read
-   model caps the list at 100 rows (Sessions DESC then Sessions-using DESC then Invocations DESC) across the window's
-   cells as a whole, before the level split; by default rows display sorted by Repo ascending, then Adoption rate
-   descending. Each column header is a clickable sort control writing `adopt_sort` / `adopt_dir` query params (parsed
-   by `parse_skill_adoption_sort`), with a ▲ / ▼ indicator; an unknown / absent param falls back to that default
-   order, and every section reads that one pair, so a click reorders all of them at once.
+   renders a short line saying only that (`No user-level skill was recorded in this window.`), never the switch-naming
+   notice, since a sibling section's rows already prove tracking is on.
+   The table each section draws (`_skill_adoption_html` over `get_skill_adoption`) renders one row per
+   `(repo, agent_role, backend, skill, level)` read-model cell with columns Repo / Role / Backend / Skill / Level /
+   Sessions / Sessions using skill / Adoption rate / Invocation loads / Incidental references. `Level` is the source
+   level the skill was defined at (`project` / `user` / `harness`, or `unknown` where neither the record nor the
+   repository's catalog classified it) and is what decides the section a row lands in, so two rows carrying the same
+   four names ahead of it are legible as the two definitions they are — a repository's own `develop` beside a same-named
+   global one. A claude session does not add a third such row: the read's catalog fill merges its unclassified offers
+   and loads into the cell for the definition they came from. `Sessions`, `Sessions using skill`, `Adoption rate`,
+   `Invocation loads`, and `Incidental references` are the read's `sessions`, `adopted`, `adoption_rate`
+   (`adopted / sessions`), `load_rows`, and `incidental`; what each counts — the first three by logical agent session,
+   the last two by window run — is defined in the `get_skill_adoption` entry of the read model above. The last two are
+   the window-scoped invocation diagnostics, in columns of their own, so an incidental mention can never raise the
+   adoption rate, and a cell with no available session renders a muted `—` rate rather than a misleading `0%`. The read
+   model caps the list at 100 rows, ranked as that entry gives, across the window's cells as a whole, before the level
+   split; by default rows display sorted by Repo ascending, then Adoption rate descending. Each column header is a
+   clickable sort control writing `adopt_sort` / `adopt_dir` query params (parsed by `parse_skill_adoption_sort`), with
+   a ▲ / ▼ indicator; an unknown / absent param falls back to that default order, and every section reads that one pair,
+   so a click reorders all of them at once.
    The three tables degrade differently with the switch off: per-session adoption only carries signal once
    `TRACK_SKILL_TRIGGERS` has recorded per-run skill fields, but the trigger-rate table still counts every
    `agent_exit` run and the matrix still shows catalog-backed zero rows (the `runs` denominator and
@@ -890,182 +894,80 @@ dashboard.load streamlit.log`. That line's logger is named `orchestrator._dashbo
 literal rather than after the module holding the emit, so a handler or level selection aimed at it keeps working
 across a move. An `AnalyticsReadError` raised by any worker propagates verbatim from the first failing future.
 
-**Chart builders.** `observability/dashboard/charts/` holds pure Plotly figure builders: `usage_over_time`
-(stacked-area + cost-line overlay with `mode="type"` / `mode="backend"` switch), `cost_horizontal_bars` (shared
-primitive), `cost_by_repo` (thin adapter over `cost_horizontal_bars`), `cost_by_stage` (per-stage horizontal bars with
-each bar stacked into its non-cache token share, cache token share, and the amount whose token share is unknown under
-`barmode="stack"`; the cache segment uses a translucent shade of the stage's base color so the pair stays visibly tied
-to the stage, the unsplit one the muted tint, and only the outer segment carries the stage's figure),
-`cost_by_review_round` (grouped development/review bars per round, each role's bar stacked the same way via
-`offsetgroup` + `barmode="relative"`; the cache segment uses a translucent shade of the role's base color so the pair
-stays visibly tied to the role), `hour_weekday_heatmap` (faint-to-saturated accent gradient over
-per-cell token totals, Sunday-first, with a `tz_label` parameter that annotates the x-axis — the caller passes the
-matching offset to `get_hourly_heatmap` so cells already reflect that zone), and `done_per_day_bars` (resolved-per-day
-bars with explicit `window_start` / `window_end` for zero-day backfill). Each builder is defined by the owner named
-for its family -- `usage_over_time` / `backend_per_day` by `charts/usage.py`, the three cost adapters (`cost_by_repo` /
-`cost_by_stage` / `cost_by_review_round`) by `charts/cost_repo.py`, `charts/cost_stage.py`, and
-`charts/cost_review.py` with `cost_horizontal_bars` under them in `charts/cost_horizontal.py`,
-`hour_weekday_heatmap` by `charts/heatmap.py`, and `done_per_day_bars` by `charts/throughput.py` --
-and a panel names that owner directly. The shared low-level chart
-primitives
-(`empty_figure`, the mono-textfont / two-line-tick and panel-height helpers, and the stacked legend with the band it
-takes) live under
-`orchestrator/observability/dashboard/charts/primitives.py`. Every chart family names that owner directly, so the
-dependency
-runs one way and a direct import of any chart module is cycle-free. The frame the three horizontal cost families are
-drawn in (the panel margin, the `USD` axis, the
-height -- a legend listed one entry per line in the figure's top-left corner, in a band reserved as the top margin and
-counted into the height, so its line count, never the panel's width, decides how much it takes -- the `CostBarTrace`
-request one series of bars is built from -- the words drawn past its bars and the group's
-whole cost its hover adds -- and the three token-share segments `token_share_traces` describes a `TokenShareBars`
-split as, named as shares so none reads as a measured cache charge) lives beside it in
-`orchestrator/observability/dashboard/charts/cost_layout.py`, and `cost_horizontal_bars` itself -- with the ordering
-(a row stating no amount below every one that states some, a zero included), tinting, wording, and flip behind its
-bars, the `RankedCost` row a caller may word its own figure and hover on, and the pinned `Signature` that keeps `items`
-its first parameter -- in `charts/cost_horizontal.py`. `cost_by_repo` sits on top of that ranking in
-`charts/cost_repo.py`, deciding only how a repository reads: the short name its bar is labelled by with the `owner/`
-prefix dropped, the agent-run count and the repository's own status on the sub-line, the figure and hover worded off
-its cohort, the page accent on every bar, and the shared placeholder in its own words for a window matching no
-repository. `cost_by_stage` sits beside the ranking in `charts/cost_stage.py` -- the ranking by stated amount, the
-`runs` sub-line with the stage's own status beside it, and the lightening that shades a cache share from the stage's
-own hue, which
-is also where the per-review-round split gets the shading for its own. `cost_by_review_round` is that split, in
-`charts/cost_review.py` -- the round order and labels the rows are laid out and read by, the line per role beneath
-each label with that role's run count and own status, each role's segments, figures, and hover read off its cohort and
-bands, the six series the two roles and their three segments are described as, and the row height a panel carrying
-two bars per row under a three-line label is sized with. The heatmap and
-throughput families sit under the same package:
-`orchestrator/observability/dashboard/charts/heatmap.py` builds the grid -- and draws its own empty-state annotation
-over it rather than routing through the shared placeholder, because an empty heatmap is still legible -- and
-`orchestrator/observability/dashboard/charts/throughput.py` the per-day strip, naming the shared placeholder for the
-case that reaches it -- a caller who passed no rows and not both window bounds, since only both of them turn the
-window into a calendar to draw zero bars across. A test that has to intercept a builder patches the owner named for
-its family, and every builder reports that owner as its defining module.
-No owner under `charts/` names Plotly at module scope: the ones that assemble a figure import it inside that call,
-and an adapter like `charts/cost_repo.py`, which only shapes rows and hands them to another builder, never imports it
-at all -- `from __future__ import annotations` leaves its `go.Figure` return annotation unevaluated. Either way every
-owner there stays importable without the optional `dashboard` dependency group. The usage family's own shaping sits
-beside those primitives:
-`orchestrator/observability/dashboard/charts/usage_bands.py` holds the bands a day is counted into — the uncached
-input, output, and cache inside each point's known non-overlapping total, the stated cost, and the runs whose token
-total is unknown — the mode its stack is switched with, the `DailyTokenValues` table they are accumulated in, the
-`BackendDailyTokens` mapping the per-backend stack is drawn from together with that read's own unknown-total runs per
-day, the roll-up of a `TimeSeriesPoint` series into one bucket per day and the series' own unknown-total runs per day,
-the fold of a day's cost cohorts, and where a day's cost line point sits (its stated amount, zero where there was
-nothing to price, a gap where its usage went unpriced), while
-`orchestrator/observability/dashboard/charts/usage_series.py` holds the day span
-that roll-up produced, the `UsageChartData` / `UsageAxisRanges` shapes it travels in with each day's cost cohort and
-the unknown-total runs of the read the drawn stack came from, the completion that gives a day
-only the per-backend read saw a bucket of its own, and the height each mode measures a stack by. Above that pair,
-`orchestrator/observability/dashboard/charts/usage_axis.py` holds the step count and pinned height the hero panel is
-drawn at, the rounding that raises each maximum to a number the axis divides into equal steps, and the layout the
-token and cost scales are assembled in -- both from zero and both cut into the same steps, so one horizontal rule
-means something on either scale, with only the token axis drawing the rules -- and
-`orchestrator/observability/dashboard/charts/usage_traces.py` holds the stack drawn against them: the shaping that
-answers a window holding nothing with no chart at all, the band a stack is added one of at a time, and the two modes it
-is stacked in, while `orchestrator/observability/dashboard/charts/usage_overlays.py` holds what is drawn over the
-stack rather than in it: the open marker on top of each day whose stack leaves out a run of unknown token total, and
-the cost line on the secondary axis, whose hover words each day through `spend_text` and whose marker is drawn open
-for a day short of complete spend — and for a day the series never reached, which has no cost reading and is a gap
-rather than the zero an empty cohort plots at — together with the cross on the cost axis' baseline that keeps every
-gap's reading hoverable, since Plotly drops a gap from the hover. Over all five,
-`orchestrator/observability/dashboard/charts/usage.py` is the assembly `usage_over_time` returns -- the window shaped,
-the stack added in the mode the page asked for, the subtotal marker, the unstated-cost marker, and the cost line
-overlaid, and the layout merged
-last so the token axis
-is scaled to the stack that was actually drawn, or the shared placeholder at the same pinned height when the shaping
-came back with nothing to draw -- with the `backend_per_day` stub published beside it. The hero card names that one
-owner and the five beneath it are reached through it. No module on that path names
-Plotly at module scope, so the whole usage family imports in the default install -- and so
-does every other chart family.
-The compact table the most-expensive-issues and skill-trigger-rates panels — and the two sortable skill panels named
-below — are drawn as lives at `observability/dashboard/tables.py`: the stylesheet each panel scopes to
-itself under its own class, the header and body they are assembled from, and the bar width, short repository name,
-and missing count a cell reports. The most-expensive-issues panel drawn in that table is
-`observability/dashboard/issue_table.py` — its six columns, the rules its in-row bars and status pills are painted
-by, and the readings one issue is reduced to and rendered as, its cost worded through
-`observability/dashboard/spend_text.py` with the issue's own status. The skill-trigger-rates panel beside it is
-`observability/dashboard/skill_trigger_table.py` — its own six columns, the busiest cohort its rate bars are sized
-against, and the `unknown` a category the sink left empty reads as, which the adoption table's and the trigger
-matrix's row projections both read off that owner directly. The sparkline drawn inside a KPI
-tile is `observability/dashboard/sparkline_points.py` for where each day of a window sits — its own range, the epsilon
-a flat one is floored at, and the window left unprojected — and
-`observability/dashboard/sparkline_html.py` for the polyline, the tint that trace is closed into along the bottom of
-the box, the empty box a window with nothing to draw still holds, and the historical
-`values` / `color` / `w` / `h` surface a caller asks for one through. The chrome around that strip — the topbar, the
-filter-meta line, the delta pill one tile is annotated
-with, and the strip itself — is `observability/dashboard/summary_html.py`, which reaches the sparkline owner directly
-for the line a tile carries and `observability/dashboard/spend_text.py` for the status the topbar's spend is qualified
-by. The collapsed section under that filter line, the one place the page's money is explained, is
-`observability/dashboard/cost_details.py` — the selection's amount, sources, and run coverage read off the first
-wave, its unpriced runs counted per model and reason, the plain-language glossary of sources, statuses, and unpriced
-reasons, the coverage bar, and the unpriced-run warning its label carries — with the words a reason is shown in, on
-that section and on a listed run alike, held by `observability/dashboard/unpriced_text.py`. The bar the filter line
-sits under is `observability/dashboard/date_controls.py` for
-the five slots it is laid
-out across, the label naming it, and the presets it offers inline, and
-`observability/dashboard/date_filter.py` for the window a preset opens its pickers on, the inclusive days they hand
-back, and the bar assembling all of it; the page pipeline calls the bar on its
-owner, so a test intercepting it patches `date_filter`. The band that bar sits in and the load the choices made there
-open is `observability/dashboard/page_controls.py` — the sidebar a run is narrowed in and the selections it answers
-with, the offset that run's timestamps are displayed against, the filters those selections normalize into, the
-controls the band is read back as, and the staged plan beneath it; the app prepares its page on that owner, so a test
-intercepting it patches `page_controls`.
-Beside them, the insight banner, per-card header, and reliability-tile strip are built by
-`observability/dashboard/card_html.py`, and the backend-efficiency cards and cost-source coverage bar by
-`observability/dashboard/backend_card.py` and
-`observability/dashboard/coverage_card.py`; the primary per-session skill-adoption table is
-`observability/dashboard/skill_adoption_columns.py`, `skill_adoption_sort.py`, `skill_adoption_headers.py`,
-`skill_adoption_rows.py`, and `skill_adoption.py` — its ten columns and the `adopt_sort` / `adopt_dir` pair its
-headings write, the parse and the two orders behind a click, the header row those clicks come from, what one cell
-says, and the sorted panel with the notice a window carrying no session evidence renders instead. The
-invocation-level per-skill trigger matrix is
-`observability/dashboard/skill_matrix_columns.py`, `skill_matrix_sort.py`, `skill_matrix_headers.py`,
-`skill_matrix_rows.py`, and `skill_matrix.py` — its eight columns and the `mtx_sort` / `mtx_dir` pair its headings
-write, the parse and the two orders behind a click, the header row those clicks come from, what one cell says, and
-the sorted panel with the notice a window carrying no catalog-backed cell renders instead. The two cards those
-tables are reported on are
-`observability/dashboard/skill_panel.py` — the adoption card, the invocation views it opens on, the per-level sections
-adoption is folded into beneath them, and the caption qualifying a window nobody adopted anything in — and
-`observability/dashboard/skill_trigger_panel.py` — the
-trigger-rate card the section led with before adoption did, and its own fold-out matrix. The listing under all four
-panels is
-`observability/dashboard/recent_runs.py` — the columns one run
-is scanned by, the offset its timestamp is read on, the collapsed expander it is drawn inside, and the notice a window
-with no `agent_exit` row renders instead — and the trace under it is `observability/dashboard/drilldown.py` — the one
-page read issued outside the cached wrappers, the columns one event is traced in, and the notices a number typed
-before a repository, an empty window, and a failed read are answered with. The three sections that
-listing's window is
-compared across are `observability/dashboard/stage_cost_panel.py` — the paired lifecycle bars, the 7:5 columns they
-are laid out in, and the one height both figures are pinned to, the larger of the two the chart owners measure —
-`observability/dashboard/issue_cost_panel.py` — the window's costliest issues ranked beside one efficiency card
-per backend, and the notice those cards answer a window with no run with —
-and `observability/dashboard/reliability_panel.py` — the window's spend by repository beside the six run-health tiles
-and the per-day strip of the issues its runs resolved, bounded by the last day the window covers rather than by its
-half-open end. The card closing that run is `observability/dashboard/activity_panel.py` — the weekday-by-hour grid a
-window's tokens are laid out on, the zone its hours are headed and annotated in, and the selectbox picking that zone,
-keyed under the name the page reads the offset back off. The card above all of them is
-`observability/dashboard/usage_panel.py` — the header it is titled by, the two-value toggle deciding what a day's
-tokens are stacked by, the session key that mode survives a rerun in, and the per-day per-backend totals the second
-stack is drawn from. What is drawn where none of those panels can be is
-`observability/dashboard/page_states.py` — the startup state an un-ingested database is answered with and stopped on,
-the notice a window matching no row renders together with the load line its skipped second wave would have carried
-and the hand-off to the trace beneath, and the footer a page that did draw closes on.
-What draws every one of those, and in what order, is three owners. `observability/dashboard/page_pipeline.py` holds
-what the page puts on screen between its two read waves — the banner and filter line written back into the slots the
-controls left, the collapsed Cost details section under them (`observability/dashboard/cost_details.py`, drawn
-before an empty window's notice), the banner a window is worth interrupting the page for, the four-tile strip beneath
-them, and the staged load all of them are drawn inside, whose first pass reports nothing back on a window that matched
-no row and is therefore what ends a load before the second wave is paid for.
-`observability/dashboard/chart_sections.py` holds the five cards a figure is drawn on in the order the page stacks
-them, and `observability/dashboard/page_sections.py` the five panels beneath those cards together with the single call
-the whole second wave is drawn by. The app opens its load and draws its wave on those owners, so a test intercepting
-either patches
-`page_pipeline` or `page_sections`.
-What a whole render of that page is threaded
-through is `observability/dashboard/page_models.py` — the seven frozen shapes, with the issue scope and window span
-read off the filters among them — and the Plotly configuration every
-figure it draws is handed is `observability/dashboard/render_config.py`.
+**Chart builders.** `observability/dashboard/charts/` holds pure Plotly figure builders. Each builder is defined by the
+owner named for its family and a panel names that owner directly; a test that has to intercept a builder patches the
+owner named for its family, and every builder reports that owner as its defining module. No owner under `charts/` names
+Plotly at module scope: the ones that assemble a figure import it inside that call, and an adapter like
+`charts/cost_repo.py`, which only shapes rows and hands them to another builder, never imports it at all --
+`from __future__ import annotations` leaves its `go.Figure` return annotation unevaluated. Either way every owner there,
+the whole usage family included, stays importable in the default install, without the optional `dashboard` dependency
+group.
+
+- `charts/primitives.py` — the shared low-level chart primitives: `empty_figure`, the mono-textfont / two-line-tick and
+  panel-height helpers, and the stacked legend with the band it takes. Every chart family names that owner directly, so
+  the dependency runs one way and a direct import of any chart module is cycle-free.
+- `charts/cost_layout.py` — beside it, the frame the three horizontal cost families are drawn in: the panel margin; the
+  `USD` axis; the height, with a legend listed one entry per line in the figure's top-left corner, in a band reserved as
+  the top margin and counted into the height, so its line count, never the panel's width, decides how much it takes; the
+  `CostBarTrace` request one series of bars is built from, with the words drawn past its bars and the group's whole cost
+  its hover adds; and the three token-share segments `token_share_traces` describes a `TokenShareBars` split as, named
+  as shares so none reads as a measured cache charge.
+- `charts/cost_horizontal.py` — `cost_horizontal_bars`, the shared primitive under the three cost adapters: the ordering
+  (a row stating no amount below every one that states some, a zero included), tinting, wording, and flip behind its
+  bars, the `RankedCost` row a caller may word its own figure and hover on, and the pinned `Signature` that keeps
+  `items` its first parameter.
+- `charts/cost_repo.py` — `cost_by_repo`, a thin adapter over `cost_horizontal_bars`. It sits on top of that ranking,
+  deciding only how a repository reads: the short name its bar is labelled by with the `owner/` prefix dropped, the
+  agent-run count and the repository's own status on the sub-line, the figure and hover worded off its cohort, the page
+  accent on every bar, and the shared placeholder in its own words for a window matching no repository.
+- `charts/cost_stage.py` — `cost_by_stage`, beside the ranking: per-stage horizontal bars with each bar stacked into its
+  non-cache token share, cache token share, and the amount whose token share is unknown under `barmode="stack"`; the
+  cache segment uses a translucent shade of the stage's base color so the pair stays visibly tied to the stage, the
+  unsplit one the muted tint, and only the outer segment carries the stage's figure. The owner holds the ranking by
+  stated amount, the `runs` sub-line with the stage's own status beside it, and the lightening that shades a cache share
+  from the stage's own hue, which is also where the per-review-round split gets the shading for its own.
+- `charts/cost_review.py` — `cost_by_review_round`, that split: grouped development/review bars per round, each role's
+  bar stacked the same way via `offsetgroup` + `barmode="relative"`; the cache segment uses a translucent shade of the
+  role's base color so the pair stays visibly tied to the role. The owner holds the round order and labels the rows are
+  laid out and read by, the line per role beneath each label with that role's run count and own status, each role's
+  segments, figures, and hover read off its cohort and bands, the six series the two roles and their three segments are
+  described as, and the row height a panel carrying two bars per row under a three-line label is sized with.
+- `charts/heatmap.py` — `hour_weekday_heatmap`, the grid: a faint-to-saturated accent gradient over per-cell token
+  totals, Sunday-first, with a `tz_label` parameter that annotates the x-axis — the caller passes the matching offset to
+  `get_hourly_heatmap` so cells already reflect that zone. It draws its own empty-state annotation over the grid rather
+  than routing through the shared placeholder, because an empty heatmap is still legible.
+- `charts/throughput.py` — `done_per_day_bars`, the per-day strip: resolved-per-day bars with explicit `window_start` /
+  `window_end` for zero-day backfill. It names the shared placeholder for the case that reaches it -- a caller who
+  passed no rows and not both window bounds, since only both of them turn the window into a calendar to draw zero bars
+  across.
+- `charts/usage_bands.py` — the first of the usage family's own shaping, which sits beside those primitives: the bands a
+  day is counted into — the uncached input, output, and cache inside each point's known non-overlapping total, the
+  stated cost, and the runs whose token total is unknown — the mode its stack is switched with, the `DailyTokenValues`
+  table they are accumulated in, the `BackendDailyTokens` mapping the per-backend stack is drawn from together with that
+  read's own unknown-total runs per day, the roll-up of a `TimeSeriesPoint` series into one bucket per day and the
+  series' own unknown-total runs per day, the fold of a day's cost cohorts, and where a day's cost line point sits (its
+  stated amount, zero where there was nothing to price, a gap where its usage went unpriced).
+- `charts/usage_series.py` — the day span that roll-up produced, the `UsageChartData` / `UsageAxisRanges` shapes it
+  travels in with each day's cost cohort and the unknown-total runs of the read the drawn stack came from, the
+  completion that gives a day only the per-backend read saw a bucket of its own, and the height each mode measures a
+  stack by.
+- `charts/usage_axis.py` — above that pair, the step count and pinned height the hero panel is drawn at, the rounding
+  that raises each maximum to a number the axis divides into equal steps, and the layout the token and cost scales are
+  assembled in -- both from zero and both cut into the same steps, so one horizontal rule means something on either
+  scale, with only the token axis drawing the rules.
+- `charts/usage_traces.py` — the stack drawn against those axes: the shaping that answers a window holding nothing with
+  no chart at all, the band a stack is added one of at a time, and the two modes it is stacked in.
+- `charts/usage_overlays.py` — what is drawn over the stack rather than in it: the open marker on top of each day whose
+  stack leaves out a run of unknown token total, and the cost line on the secondary axis, whose hover words each day
+  through `spend_text` and whose marker is drawn open for a day short of complete spend — and for a day the series never
+  reached, which has no cost reading and is a gap rather than the zero an empty cohort plots at — together with the
+  cross on the cost axis' baseline that keeps every gap's reading hoverable, since Plotly drops a gap from the hover.
+- `charts/usage.py` — over all five, the assembly `usage_over_time` returns, a stacked-area + cost-line overlay with a
+  `mode="type"` / `mode="backend"` switch: the window shaped, the stack added in the mode the page asked for, the
+  subtotal marker, the unstated-cost marker, and the cost line overlaid, and the layout merged last so the token axis is
+  scaled to the stack that was actually drawn, or the shared placeholder at the same pinned height when the shaping came
+  back with nothing to draw -- with the `backend_per_day` stub published beside it. The hero card names that one owner
+  and the five beneath it are reached through it.
 
 **Theme.** The plotly-free theme lives under `orchestrator/observability/dashboard/`, split by what a value is.
 `palette.py` holds the chrome colors (cool gray `#f4f5f8` page, white cards, indigo accent, muted ink tints), the

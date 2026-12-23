@@ -273,18 +273,16 @@ read-only, and the database's password file.
 A build that cannot read the work the running pollers own -- a package version or source commit that no longer reads
 a format some issue, record, or artifact still carries -- is deployed without migration, under the policy
 [C-03](contracts.md#c-03-persisted-and-externally-consumed-formats) sets: nothing converts the earlier state, no final
-0.x release has to run first, and the work the selected build cannot read does not resume. Breaking changes reach
-`main` as they merge rather than first at a release tag, so a source checkout that follows it can receive one before
-any release does. Take an inventory of the pollers, their supervision and updates, the selected version or commit, the
-repositories and `WORKTREES_DIR`, and the issues, pull requests, branches, worktrees, and recovery records they own.
+0.x release has to run first, and the work the selected build cannot read does not resume. Take an inventory of the
+pollers, their supervision and updates, the selected version or commit, the repositories and `WORKTREES_DIR`, and the
+issues, pull requests, branches, worktrees, and recovery records they own.
 Stop and hold every poller with its agents, supervisor, and updates; exclude or retire what the selected build cannot
 read, among them every issue whose pinned comment carries no integer `schema_version` of `1` -- every one a build
 predating that field wrote, which the selected build refuses and leaves as it stands -- and old issues with no pinned
 comment that would look like fresh pickup, since an obsolete bare label on one is not authoritative state and nothing
 migrates it; keep pinned comments, branches, worktrees, host records, and the audit log for manual disposition; then
-install, check, and start the selected build deliberately. Converting earlier-format JSONL or Postgres analytics data,
-continuing an agent session recorded in an earlier format, and returning an older binary to newer workflow state are
-not supported procedures. The package and source-checkout steps are in
+install, check, and start the selected build deliberately. The package and source-checkout steps, and the three
+procedures this release does not support, are in
 [`configuration/operations.md#deploying-without-migration`](configuration/operations.md#deploying-without-migration).
 
 ## Required
@@ -602,12 +600,10 @@ examples.
   route `in_review` to `workflow:fixing` (or set its pending-fix bookmark), or
   shift the hash to re-trigger drift. Login comparison is case-insensitive, and on these prompt / resume /
   PR-feedback surfaces a Bot/App login is gated like any other author — excluded unless its login is on the list.
-  A separate `user.type == "Bot"` structural check, independent of the allowlist, covers the `user_content_hash`
-  drift hash and the community-contribution PR sweep. One prompt keeps something the allowlist would drop: the
-  `discussion` stage rebuilds the whole conversation for a round with no session to resume, and retains the
-  orchestrator's *own* posted comments there — by the ids it recorded when it posted them — so a deployment that lists
-  its humans and not the token's account still hands that agent both halves of the thread. No third-party comment is
-  ever retained. See
+  One prompt keeps something the allowlist would drop: the `discussion` stage rebuilds the whole conversation for a
+  round with no session to resume, and retains the orchestrator's *own* posted comments there — by the ids it recorded
+  when it posted them — so a deployment that lists its humans and not the token's account still hands that agent both
+  halves of the thread. No third-party comment is ever retained. See
   [`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#user-content-drift-detection) for the
   full drift-hash filter list and
   [`security.md`](security.md#comment-trust-boundary-allowed_issue_authors) for the trust-boundary rationale
@@ -681,13 +677,9 @@ examples.
 
   A set window takes precedence over `TERMINAL_ARTIFACT_CLEANUP_INTERVAL_SECONDS` for automatic scheduling and
   requires `TERMINAL_ARTIFACT_CLEANUP_TIMEZONE`; `--cleanup-terminal-artifacts` still runs whenever asked. The polling
-  loop attempts a pass at its first boundary between polling passes inside the window, reads the window again once
-  the pass has drained its workers and taken the host lock, and spends it as that pass starts, however the pass then
-  ends. A deferral before that point is retried no sooner than 15 elapsed minutes later; a window missed is not caught
-  up by day. Each window is named by the local date it opened on, so neither midnight nor a repeated daylight-saving
-  hour owes a second pass, and the state is in memory only, so a restart inside the window may repeat that night's
-  pass. The full semantics are in
-  [`configuration/operations.md#when-it-runs`](configuration/operations.md#when-it-runs). Unset or
+  loop attempts a pass at its first boundary between polling passes inside the window. What spends a window, when a
+  deferred pass is retried, and what a missed window, midnight, a daylight-saving change, or a restart does to the
+  schedule are in [`configuration/operations.md#when-it-runs`](configuration/operations.md#when-it-runs). Unset or
   blank — including a key left behind with its value removed — disables the window and falls back to the interval with
   its own default and validation, and the timezone is then not read at all. A malformed window or identical endpoints
   abort at startup with an error naming this setting.
@@ -722,41 +714,23 @@ examples.
   and one tick spends two where a developer resume lands on a transcript the backend has lost and the fresh retry
   behind it recovers the session. It is the backstop *under* the per-stage budgets rather than one more of them: each
   of those bounds how often a single road may be retried, and an issue that walks enough of those roads in turn spends
-  more than any one of them ever sees. Unlike the daily retry budget
-  this one never reopens — a lifetime total is spent once, and no clock returns it. `0` = unlimited. A negative or
-  non-integer value aborts at import, like the parallelism caps: a ceiling under zero is one no run could ever come
-  in under. What the setting carries is the ceiling itself — validated at import and published on
-  `orchestrator.config` — and the accounting it is judged against is the per-issue ledger on
-  [`workflow/engine/run_ledger.py`](../orchestrator/workflow/engine/run_ledger.py): the allowance in force (this
-  setting, unless the issue records one of its own), the monotonic `agent_runs_used` count, never read below the
-  `issue_agent_runs` meter, and the `reserved` / `started` phases of the launch currently holding a charge, matched
-  to it by the request fingerprint recorded beside them. That
-  count goes on running while this setting is `0`, so turning the ceiling on reads a real lifetime total rather than
-  zero. The charge is taken *before* the spawn — by
-  [`workflow/engine/run_circuit.py`](../orchestrator/workflow/engine/run_circuit.py), immediately around the one
-  low-level `run_agent` call every role goes through — so a run that crashed, timed out, was killed mid-flight, or came
-  back to an issue you had just `paused` is still spent, its outcome discarded but its compute already gone. That is
-  also why this count can sit above the `issue_agent_runs` figure the terminal receipt reports,
-  since that one records only the runs whose usage parsed and whose accounting landed. A launch whose charge could not
-  be written invokes no process at all. Where an issue that has spent it all STOPS is the park on
-  [`workflow/engine/run_limit.py`](../orchestrator/workflow/engine/run_limit.py): `awaiting_human` with a stable
-  `agent_run_limit` reason, a notice recorded before it is posted and said once per park, and a hold in the
-  dispatcher that keeps such an issue off every stage handler — behind only an authorized restart and a cancelled
-  cycle's own cleanup, and stepping aside for work that has ENDED so a terminal arc still finishes: a closed issue,
-  and a recorded pull request that has merged or been closed, which the issue's own flag cannot show (a settled
-  `discussion` plan on `workflow:implementing` excepted, since merging a design licenses the build rather than
-  ending it). Unlike the daily budget nothing here reopens on a clock: what lifts that park is one trusted
+  more than any one of them ever sees. `0` = unlimited. A negative or non-integer value aborts at import, like the
+  parallelism caps: a ceiling under zero is one no run could ever come in under. The setting carries the ceiling
+  alone, validated at import and published on `orchestrator.config`; the per-issue ledger it is judged against, and
+  the charge taken before every spawn, are in
+  [the agent-run circuit](state-machine/labels-and-state.md#the-agent-run-circuit). Three things follow for an
+  operator. The count goes on running while this setting is `0`, so turning the ceiling on reads a real lifetime total
+  rather than zero. A run that crashed, timed out, was killed mid-flight, or came back to an issue you had just
+  `paused` is still spent, which is also why the count can sit above the `issue_agent_runs` figure the terminal
+  receipt reports, since that one records only the runs whose usage parsed and whose accounting landed. And unlike the
+  daily budget nothing here reopens on a clock: an issue that has spent it all parks `awaiting_human` with the
+  `agent_run_limit` reason and is kept off every stage handler by the dispatcher's
+  [hold](state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler), which
+  steps aside only for work that has ended, and what lifts that park is one trusted
   [`/orchestrator add-agent-runs N`](../README.md#holding-and-unsticking-an-issue) on the thread, bounded per
-  command by `MAX_RUNS_PER_COMMAND` (50) in
-  [`workflow/engine/run_grant_request.py`](../orchestrator/workflow/engine/run_grant_request.py) and answered by
-  [`workflow/engine/run_grant.py`](../orchestrator/workflow/engine/run_grant.py), which records
-  `agent_run_allowance` = `used + N` on the issue and so takes it off this setting for good. That park is handed the
-  ledger reading rather than taking one, so it quotes the numbers a refusal was made on — and no stage handler turns
-  an agent run away against any of it, so nothing hands it one. What each of those four durable steps looks like from
-  outside is the `agent_run_budget` record
-  [`workflow/engine/run_budget.py`](../orchestrator/workflow/engine/run_budget.py) writes to both observability sinks
-  — one per charge taken, spawn paid for, lifetime ended, and ceiling widened, each carrying this setting beside the
-  allowance actually in force, so a refusal can be read against the number it was made on
+  command by `MAX_RUNS_PER_COMMAND` (50), which records `agent_run_allowance` = `used + N` on the issue and so takes
+  it off this setting for good. Each charge taken, spawn paid for, lifetime ended, and ceiling widened is an
+  `agent_run_budget` record on both observability sinks, carrying this setting beside the allowance in force
   ([`observability/event-streams.md`](observability/event-streams.md#agent-run-budget-records-both-sinks)).
 - `MAX_ADDED_LINES` — default `4000`. size ceiling a pull request may publish under, counted in the
   textual lines it **adds**: the frozen remote base commit against the exact committed
@@ -782,19 +756,17 @@ examples.
   stage's own push that opens the pull request, and the ten that push onto one the remote already carries -- the
   dev-fix publication and the no-feedback bounce behind it, both validating recoveries, the three conflict
   publications, the base sync's auto-rebase and its crash recovery, the final docs pass, and the squash on approval.
-  There the count is what the pull request would COME TO rather than what one push adds, so a branch cannot be grown
-  past the ceiling a commit at a time. It is also what a proposed CHILD is sized against once a candidate reaches
-  adjudication: the late decomposer is told the ceiling its own candidate was measured at, every child of a `split`
-  declares the lines it will add across all of its paths, and one declared at or above that ceiling is refused, since a
-  split whose children are each still oversized is not a split. That declaration is kept rather than spent on the
-  refusal: it is recorded with the verdict, so a tick that crashed before the children existed does not pay for a
-  second adjudication to recover it, and it is stated on the child issue the slice becomes — over every path that
-  child commits, tests, documentation and generated files included — so whoever picks the child up reads the size it
-  was proposed at. A recorded manifest with a slice that declares no budget is no answer, so no child is created from
-  it: its candidate is adjudicated again, or parks once its split has begun, and a child an earlier build already
-  created from one stays as it was opened. So lowering the value
-  narrows what an adjudication may propose as well as what may publish — what finally decides a child is the
-  cumulative measurement of its own diff, on the value in force when that child is measured. See
+  It is also what a proposed CHILD is sized against once a candidate reaches adjudication: the late decomposer is told
+  the ceiling its own candidate was measured at, every child of a `split` declares the lines it will add across all of
+  its paths, and one declared at or above that ceiling is refused, since a split whose children are each still
+  oversized is not a split. That declaration is kept rather than spent on the refusal: it is recorded with the
+  verdict, so a tick that crashed before the children existed does not pay for a second adjudication to recover it,
+  and it is stated on the child issue the slice becomes — over every path that child commits, tests, documentation
+  and generated files included — so whoever picks the child up reads the size it was proposed at. A recorded manifest
+  with a slice that declares no budget is no answer, so no child is created from it: its candidate is adjudicated
+  again, or parks once its split has begun, and a child an earlier build already created from one stays as it was
+  opened. So lowering the value narrows what an adjudication may propose as well as what may publish — what finally
+  decides a child is the cumulative measurement of its own diff, on the value in force when that child is measured. See
   [`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#_handle_implementing-label-workflowimplementing)
   and [`workflow/roles.md`](workflow/roles.md#what-a-late-adjudication-is-asked-and-what-it-may-answer)
 - `ORCHESTRATOR_BASE_BRANCH` — default `main`. base branch of the orchestrator's own repo, used by the self-update
@@ -898,9 +870,8 @@ Two built-in mitigations reduce the floor without touching `POLL_INTERVAL`:
   stays every tick.
 - **`DEPENDENCY_POLL_EVERY_N_TICKS`** (default `5`) works on the variable dependency-walk cost above rather than on
   the floor: it dispatches open `workflow:blocked` / `workflow:umbrella` issues once every N ticks, on the same polls
-  the closed sweep counts, so the child reads their walks spend are divided by that factor. The price is up to `N`
-  ticks before a child is activated, a parent completes, or an umbrella's drift is detected; `1` walks them every
-  tick.
+  the closed sweep counts, so the child reads their walks spend are divided by that factor;
+  [its entry](#cadence-and-budgets) gives the latency that costs.
 
 If you still approach the cap, the remaining levers are operator-side: raise `POLL_INTERVAL`, split repos across more
 than one PAT (one token file per slug under `~/.config/<owner>/<repo>/token`), or reduce the number of tracked repos.
@@ -1064,13 +1035,11 @@ Each polling tick advances issues concurrently along two axes:
 - **Across repos.** When `REPOS` lists more than one entry, `runtime.ticks.run_tick` fans the per-repo
   `workflow.engine.tick.tick(gh, spec)` calls out across a `ThreadPoolExecutor` (one worker per repo).
   A single configured repository — one `REPOS` entry, or the developer fallback — stays in-thread.
-- **Within a repo.** Per-issue handlers are dispatched to a long-lived `IssueScheduler`. Fan-out issues
-  (`workflow:ready` / `workflow:implementing` / `workflow:documenting` / `workflow:validating` / `in_review` /
-  `workflow:fixing` / `workflow:resolving_conflict` / `question` / `discussion`) are submitted one callable per
-  issue. Family-aware issues (`workflow:decomposing` / `workflow:blocked` / `workflow:umbrella` / unlabeled pickup)
-  are folded into ONE bucket submit per repo that drains them sequentially. An open `workflow:blocked` /
-  `workflow:umbrella` issue joins only on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` makes due; on the ticks between,
-  classification drops it before this split.
+- **Within a repo.** Per-issue handlers are dispatched to a long-lived `IssueScheduler`. Fan-out issues are submitted
+  one callable per issue, and family-aware issues are folded into ONE bucket submit per repo that drains them
+  sequentially; the labels of each kind are listed under **Family vs fan-out labels** below. An open
+  `workflow:blocked` / `workflow:umbrella` issue joins only on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` makes due; on
+  the ticks between, classification drops it before this split.
 
 The two caps below are the levers:
 
@@ -1238,13 +1207,9 @@ credentials but not of issue or repository content; the sink's disable values an
 
 ### Analytics dashboard quickstart
 
-Analytics sync runs directly from the installed pipx environment; commands and scheduling are in the
-[operator workflow](observability/analytics-database.md#operator-workflow). A deployment polling from the agent
-container schedules it as a container of its own instead
-([scheduled sync in a container](observability/analytics-database.md#scheduled-sync-in-a-container)). The Streamlit
-pages need a source checkout and optional dashboard dependencies; setup and launch commands are in the
-[developer guide](development.md#analytics-sync-and-dashboard). The pipeline and its settings are described in
-[`configuration/observability.md#analytics-dashboard-quickstart`](configuration/observability.md#analytics-dashboard-quickstart).
+The analytics pipeline, its settings, and where the sync and the Streamlit pages run are described in
+[`configuration/observability.md#analytics-dashboard-quickstart`](configuration/observability.md#analytics-dashboard-quickstart),
+with links to each part's setup and launch commands.
 
 ## Continuous integration
 
@@ -1261,10 +1226,8 @@ opens weekly `workflow:dependencies` update PRs. The coverage report has no mini
 dependency scanning: on a weekly `schedule` and on `workflow_dispatch` it audits every version pinned in
 [`../poetry.lock`](../poetry.lock) — not what a PR changes — and fails when a published advisory names one.
 [`../.github/workflows/scorecard.yml`](../.github/workflows/scorecard.yml) grades the repo's supply-chain posture with
-OpenSSF Scorecard weekly, on every push to `main`, and on demand, publishing the results the README badge and the
-public viewer read and uploading the SARIF to code scanning.
-[`../.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) analyzes the Python source on pushes to `main`,
-pull requests targeting `main`, and a weekly schedule, then uploads the results to code scanning.
+OpenSSF Scorecard and [`../.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) analyzes the Python source,
+each uploading its results to code scanning.
 Three ClusterFuzzLite workflows fuzz the [parser targets](development.md#fuzzing-the-parsers): every pull request for
 600 seconds from the committed seeds, the default branch daily for an hour from the corpus earlier runs left, and a
 daily prune of that corpus, with no secret, and with the job's token reaching only the batch and prune source

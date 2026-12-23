@@ -5,8 +5,7 @@ The local Postgres service (`analytics-db/`) the
 an operator deploys, the endpoint the replay dials, the sync CLI that drives it, and the feedback and cron shape
 around it. The JSONL→Postgres replay and the CLI over it are both owned by
 `orchestrator/observability/analytics/sync/` and are NOT wired into the polling tick — orchestrator correctness must
-not depend on database availability. The JSONL file on disk stays the authoritative analytics surface; the database
-is for aggregation and reporting.
+not depend on database availability.
 
 The read model over these tables and the Streamlit dashboard above it are on
 [`analytics-dashboard.md`](analytics-dashboard.md). Where the sync path sits in the package tree, and what the
@@ -35,8 +34,8 @@ are overridable through the Compose settings (`POSTGRES_DB` / `POSTGRES_USER` / 
 deployment mounts.
 
 The data directory is `POSTGRES_DATA_DIR`, a required absolute path outside the checkout and every project mount,
-such as `/home/<user>/.local/state/chipping-orchestrator/postgres`. Write it literally: Compose interpolates `$HOME` in
-its settings file, but a `~` reaches the guard below, which refuses it as relative. Both binds
+such as `/home/<user>/.local/state/chipping-orchestrator/postgres`. Write it literally
+([external storage layout](../configuration/external-storage.md#layout)). Both binds
 set `create_host_path: false`, so a missing source fails startup instead of silently creating an empty directory, and
 a guard ahead of the image's entrypoint stops the container with status 78, having written or chowned nothing, when
 `POSTGRES_DATA_DIR` is relative, the directory holds no database cluster, or its cluster lacks the control file or
@@ -339,10 +338,8 @@ comes from:
 
 Run analytics sync from the installed poller's pipx environment on whatever cadence you prefer. It reads
 `~/.config/chipping-orchestrator/.env` and the process environment; set `ANALYTICS_DB_URL` to the provisioned database's
-libpq URL. Given both its JSONL path and its database URL, as the `--log-path` and `--db-url` arguments or as
-`ANALYTICS_LOG_PATH` and `ANALYTICS_DB_URL` exported in the process environment or set in that `.env`, the sync needs no
-`REPOS`: where the orchestrator's configuration refuses, it replays those two anyway, with that `.env`'s settings, such
-as `PGPASSFILE`, still applied.
+libpq URL. Given both its JSONL path and its database URL, the sync needs no `REPOS`
+([settings](../configuration/observability.md#settings)).
 `ANALYTICS_LOG_PATH` defaults to the installed poller's `LOG_DIR/analytics.jsonl`. Use the same service user and any
 process/service overrides as the poller. Launch from outside an orchestrator source checkout so Python imports the
 installed package:

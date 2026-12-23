@@ -236,7 +236,8 @@ across these files and update every inventory entry, prose pointer, and docstrin
   lives here and nowhere else, with one exception:
   `docs/architecture/observability-modules.md` maps `observability/` and `apps/` at the package boundary, so a
   move, rename, or deletion inside those two trees updates the affected owner and package docstrings rather than a
-  map entry
+  map entry. Describe each module's responsibility in a line or two. Keep implementation details and rationale
+  in the module's docstring.
 - `docs/state-machine.md` and the focused pages under `docs/state-machine/`
 - `docs/workflow.md` and the focused pages under `docs/workflow/`
 - the module docstrings at the top of the owners the symbol moved between, was renamed in, or was deleted from, and of

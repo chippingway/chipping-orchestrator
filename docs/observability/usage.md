@@ -218,11 +218,10 @@ v0.14.0 and earlier releases applied long-context rates to the entire run, inclu
 exceeded 272,000 tokens. They also left the input unpriced when cache reads exceeded it.
 [Pull request #2455](https://github.com/chippingway/chipping-orchestrator/pull/2455) corrected both calculations
 in [v0.15.0](../release-timeline.md#v0150).
-A source checkout between the v0.14.0 and v0.15.0 tags can contain it while still reporting `0.14.0`, so its history
-decides which pricing it records, and records carry no orchestrator version. Records already written
-keep their values — an `estimated` `cost_usd` on `agent_exit` lines and trajectory `run_usage`, the analytics rows
-synced from them, and the pinned issue totals they fed — as does the `unknown-price` an earlier build recorded for a
-GPT-5.6 or GPT-6 row it held dormant. Nothing reprices them. A CLI-reported `cost_usd` is unchanged.
+A source checkout between the v0.14.0 and v0.15.0 tags follows its history, as for the Claude lifetime correction above.
+Records already written keep their values — an `estimated` `cost_usd` on `agent_exit` lines and trajectory `run_usage`,
+the analytics rows synced from them, and the pinned issue totals they fed — as does the `unknown-price` an earlier build
+recorded for a GPT-5.6 or GPT-6 row it held dormant. Nothing reprices them. A CLI-reported `cost_usd` is unchanged.
 
 For `agy`, token totals come from the completed `step_update` events in this invocation, deduplicated by step index.
 The terminal result's usage and turn counts include earlier conversation turns on a resume, so they are not added
@@ -277,10 +276,9 @@ no dated row, so every Gemini estimate needs one; the Claude and OpenAI rows car
 `unknown-price`, and its cache reads with a cache overlap nothing establishes, so its token total is unknown wherever
 it read from cache. The estimate and declared cache overlap ship in [v0.15.0](../release-timeline.md#v0150);
 [pull request #2456](https://github.com/chippingway/chipping-orchestrator/pull/2456) identifies the source boundary.
-A source checkout between the v0.14.0 and v0.15.0 tags can contain them while still reporting `0.14.0`, so its history
-decides which it records, and records carry no orchestrator version. Records already written keep their values: the
-`agent_exit` lines and trajectory `run_usage`, the analytics rows synced from them, and the pinned issue totals they
-fed. Nothing reprices them or reads their overlap again.
+A source checkout between the v0.14.0 and v0.15.0 tags follows its history, as for the Claude lifetime correction above.
+Records already written keep their values: the `agent_exit` lines and trajectory `run_usage`, the analytics rows synced
+from them, and the pinned issue totals they fed. Nothing reprices them or reads their overlap again.
 
 Antigravity trajectories join each response step's text deltas, retain tool parameters and outcomes, read offered
 tools from `init`, and take the final answer only from a successful terminal result. Interrupted response text is
@@ -750,11 +748,8 @@ completed, keeps its `tool_call` with no `tool_result` under it unless a frame a
 per `item.id` the stream carried, in first-seen order across every identified frame — the ones that contribute no
 step at all included — and deduplicated across the started / updated / completed frames the same way a tool pair is.
 Each names the `item_id`, the `item_type` the classification settled on, and a
-`disposition`: `stored` (the item's own steps are in `steps`), `unsupported` (nothing normalized its type, so the
-placeholder step above is what names it), `excluded` (the `reasoning` the classifier keeps out whole — the accounting
-records the id and the type and nothing else, never the hidden text or any other field of the item), or `empty` (its
-frames carried no payload to store — an `agent_message` with no text, a call whose fields never arrived, or an item
-too malformed to name a type at all, whose `item_type` is then the empty string). A normalized frame outranks an
+`disposition`: `stored`, `unsupported`, `excluded`, or `empty`, each as the
+[sink record](trajectories.md#trajectory-sink-trajectory_log_path) defines it. A normalized frame outranks an
 unsupported wrapper sharing its id whichever of the two arrives first — and renames it in place, since an id holds the
 position its first frame took either way — so the wrapper that adds no step renames nothing either and leaves no
 payload of its own behind. The accounting is also what carries an `agent_message` item's

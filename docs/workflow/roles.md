@@ -143,9 +143,9 @@ per-stage behavior is in
   cleared the key (a `single` decision, an edit's reset or reroute, a restart; see
   [the pinned-state reference](../state-machine/labels-and-state.md#pinned-state)). A child is handed none of its
   parent's: the record read is the issue's own, and no split copies its rationale into a child.
-- **Reviewer freshness.** `_handle_validating` spawns a fresh reviewer subprocess every round with no resume, so
-  `REVIEW_AGENT` changes take effect on the next validating tick. The current value is recorded in `review_agent` for
-  traceability only. Each reviewer is handed the developer report its pull request carries — re-read from where it
+- **Reviewer freshness.** `_handle_validating` spawns a fresh reviewer subprocess every round with no resume, under the
+  `REVIEW_AGENT` spec `review_agent` records ([in-flight session lock](command-specs.md#in-flight-session-lock)). Each
+  reviewer is handed the developer report its pull request carries — re-read from where it
   settled and quoted whole beside the issue and the inspection commands, never fetched by the reviewer or left to the
   bounded thread excerpt — and what it reviewed is recorded beside the spec as `review_subject`, both committed before
   the reviewer spawns over the comment the subject was bound to, so a record moved there, or a commit nobody
@@ -183,9 +183,9 @@ per-stage behavior is in
   operator to say the quota reset with a trusted `/orchestrator continue`, and holds every other tick with nothing
   run or consumed. A `reviewer_cyber_policy` park — the one a Codex reviewer takes when the provider's cybersecurity
   filter stopped its last turn, its notice quoting the provider's message — waits for the same command and holds
-  the same way, since another poll would hand a fresh reviewer the very subject that was flagged. It takes only a
-  command written after its notice, or after the last command whose reviewer started, and hands the words beside it
-  to the reviewer it buys, where the usage-limit park takes any trusted continue and sends words to the developer (see
+  the same way. It takes only a command written after its notice, or after the last command whose reviewer started, and
+  hands the words beside it to the reviewer it buys, where the usage-limit park takes any trusted continue and sends
+  words to the developer (see
   [state-machine/delivery-stages.md](../state-machine/delivery-stages.md#_handle_validating-label-workflowvalidating)).
 - **Decomposer reuse.** `_handle_decomposing` spawns the decomposer once and resumes it on every awaiting-human
   reply, on its pinned `decomposer_agent` command and `decomposer_session_id`. A parked tick reads its thread once and
@@ -239,25 +239,22 @@ per-stage behavior is in
   a conversation which would have to be told the question before it could be told the answer. Every other late run is
   fresh — a first adjudication has none to continue, and a candidate the developer revised is a different question, so
   a session opened against the commit it replaced would hand the agent a transcript about work nobody is adjudicating.
-  Both halves are proved rather than assumed: the caller says it is carrying an answer, and the record says its
-  session really ran against this cycle, generation, and commit. The id is pinned at the two exits that persist, a
-  timeout and a completed reply. A spent spawn budget parks this road too, on the same terms as the two above and
-  under the same `retry_cap` reason — a reply resumes nothing there, and only a trusted `/orchestrator continue` buys
-  another adjudication. It is the one of the three that retires no session as it buys one: the pre-spawn record
-  already drops `late_session_id` for every run that is not continuing a question a human has answered, so what the
-  command pays for is a fresh conversation before the agent starts rather than a retirement taken beside the grant.
+  How the record proves which of the two a run is, and where the id is pinned, is under
+  [the late run](../state-machine/labels-and-state.md#the-late-run). A spent spawn budget parks this road too, on the
+  same terms as the two above and under the same `retry_cap` reason — a reply resumes nothing there, and only a trusted
+  `/orchestrator continue` buys another adjudication. It is the one of the three that retires no session as it buys one
+  ([the retry budget](../state-machine/labels-and-state.md#the-retry-budget)).
   The run happens in the issue's OWN worktree rather than a scratch checkout of the base branch, because the diff
   it is asked about is between two commits nothing has pushed — and so only once the record names the issue's
   current-layout branch and a tree at its path is proven the issue's own, both asked at the admission gate ahead of
   its retry-cap park, host probe, pull-request hold, and spawn
   ([branch refusal](../state-machine/labels-and-state.md#branch-refusal)). What reaches the coordinator is the first
   thing a `decomposing` tick asks (`_late_adjudication_owns_the_tick` on `stages/decomposition/run.py`): an issue
-  whose record carries a live generation belongs to it entire, and no step of the initial decomposition runs for it.
-  It is asked on every tick of that label rather than only the ones that look late, because the reconciliations it
-  opens with are owed by exactly the records the gates below it route past. What PUTS an issue there is the size gate
-  below, and the two refusals beside it keep anything else from deciding a live generation: one stops
-  `DECOMPOSE=off` from routing an unadjudicated candidate to implementation, and one stops the dispatcher handing a
-  hand-relabelled issue to whichever stage the new label named.
+  whose record carries a live generation belongs to it entire, and no step of the initial decomposition runs for it
+  ([late adjudication route](../state-machine/delivery-stages.md#_handle_decomposing-label-workflowdecomposing)). What
+  PUTS an issue there is the size gate below, and the two refusals beside it keep anything else from deciding a live
+  generation: one stops `DECOMPOSE=off` from routing an unadjudicated candidate to implementation, and one stops the
+  dispatcher handing a hand-relabelled issue to whichever stage the new label named.
 - **Late developer revision.** Guidance a human writes about an oversized candidate is not a decomposition question,
   so it does not go to the late adjudicator: the work itself has to change, and the session that wrote it is resumed
   against the guidance in the worktree the candidate already lives in
@@ -317,12 +314,9 @@ untouched.
 The same boundary accounts each process's usage as it returns, before any role's handler sees the result: the
 `issue_*` usage counters gain the run once, with a receipt naming the process, whether its disposition is kept or
 thrown away — a paused, killed, timed-out, or incomplete run, a reviewer whose subject moved, a refused report, the
-poisoned session a fresh retry replaced, and the Antigravity run a recovery continued are all counted. That count is
-all a held return writes beside the quota retirement it may owe, and it licenses no replay: a reviewer verdict, a
-conversation answer, a decomposition, a docs completion, or a conflict outcome is still decided only by the round that
-reads it. Where the accounting itself does not land or will not confirm, the handler holds as it does on a live
-pause and the role makes no further run behind it that tick
-([`../state-machine/labels-and-state.md#pinned-state`](../state-machine/labels-and-state.md#pinned-state)).
+poisoned session a fresh retry replaced, and the Antigravity run a recovery continued are all counted. The [usage
+receipt](../state-machine/labels-and-state.md#pinned-state) covers accounting alone. It never authorizes replay of a
+held outcome. If the checkpoint cannot be confirmed, the handler stops and the role makes no further run that tick.
 
 ## The size gate a committed candidate passes
 
@@ -356,39 +350,29 @@ committed nothing, whatever else is on the branch: published on the ahead-of-bas
 clarifying question would be dropped and the very commit the human was still deciding about sent to review.
 
 Both are comparisons, so **both ends have to have been read**, and a run either end cannot be established for
-publishes nothing. `_head_sha` reports its own failure as `""` — the one value that cannot be a commit — so an
-unread end differs from every commit there is, and the difference belongs to the probe rather than to the run. On a
-branch that arrived already ahead of base (one a read-only relabel certified, one a size-gate park left a candidate
-on, one guidance resumed a developer over) that difference publishes work the run never made, or hands the gate a
-candidate nobody wrote. The refusal parks a finished run's commits behind a reading nobody got, which is a bounded
-cost — the commit is still in the worktree and the park says so — where the other way round pushes somebody else's
-work under this issue's name.
+publishes nothing. An unread end differs from every commit there is, a difference that belongs to the probe rather than
+to the run, and on a branch that arrived already ahead of base it publishes work the run never made, or hands the gate a
+candidate nobody wrote ([`_handle_implementing`][implementing]). The refusal parks a finished run's commits behind a
+reading nobody got, which is a bounded cost — the commit is still in the worktree and the park says so — where the other
+way round pushes somebody else's work under this issue's name.
 
 **What the gate hands back is the commit**, not merely its permission, and the push is named against it. The gate
 reads the checkout and the publication writes it, and `HEAD` between those two moments is not necessarily the commit
 that passed — another tick, an operator, or a descendant the timeout cleanup raced can move it — so a push that named
 nothing would publish work no measurement ever saw while the record named the commit that did.
 
-The **checkout** has to be on that commit too, and this is the one refusal here a human answers without writing
-anything. The push would be safe on its own, but every stage past the handoff works from the worktree — the reviewer
-reads a head ahead of the pushed branch as unpushed work, the squash rewrites what is on it, the docs pass commits on
-top — so a checkout that has moved is parked as `late_candidate_moved` rather than handed to review. It is asked
-*twice*, before the push and again once the pull request is open, because those three requests are where the window
-is: the worktree is writable while they run, and a descendant the timeout cleanup raced is the commonest thing to
-move it. The second refusal does not take the publication back — the commit is on the remote and its pull request
-carries it, which the record says — it stops the *handoff*, so review never reads the descendant.
+The **checkout** must still point to the measured commit before the push and after the PR opens. A descendant left
+by a process racing timeout cleanup can move it during publication. If that happens, `late_candidate_moved` stops
+the [handoff][size-gate] while preserving the published commit and PR. A human can resolve this park without writing
+a reply.
 
 It has to be the issue's **own** checkout at each of those boundaries, too, not only where the publication began: a tree
 switched onto the flat branch at the same commit, clean, passes both readings. So the checkout is proven the issue's own
-again behind the head's read, before it is recorded as the intent, again last before the push — the lease that push
-carries read just ahead of that proof and handed over, rather than read inside the push — behind the pull request's
-lookup, immediately before one is opened (behind its title's read), ahead of the handoff's own checkout guards, before
-the handoff's write, and between that write and the label. Refused, nothing past that point is published, opened, or
-handed on and nothing is parked: the intent stands for the retry over the restored checkout, and a handoff refused
-behind a landed push is owed beside its receipt
-([branch refusal](../state-machine/labels-and-state.md#branch-refusal)). The one park past the push is a tree switched
-while the handoff's moved- or dirty-checkout guard reads, onto a commit or edits of its own: that guard parks it as this
-issue's moved or dirty checkout before ownership is asked again, and the handoff is held all the same.
+again at every step from the head's read to the label, the lease its push carries read ahead of the last proof rather
+than inside the push. Refused, nothing past that point is published, opened, or handed on and nothing is parked: the
+intent stands for the retry over the restored checkout, and a handoff refused behind a landed push is owed beside its
+receipt. The one park past the push is a tree switched while the handoff's own moved- or dirty-checkout guard reads
+([branch refusal](../state-machine/labels-and-state.md#branch-refusal)).
 
 Both boundaries ask about the **tree** as well as the head, and for the same reason one step over. Loose work can
 appear beside a commit without moving it, so every proof about the commit passes while the checkout stops being what
@@ -414,10 +398,9 @@ it: the generation is retired ahead of the effects it licenses, on purpose. So t
 nothing. Every tick
 asks the checkout one local question against that record and says nothing until the answer changes, and a worktree put
 back on the approved commit publishes on the next poll — no reply, no guidance, and no second developer run over work
-that is already committed and already measured. It also freezes the branch out of the pre-tick base refresh, because
-that is what makes the remedy reachable: a rebase between the operator's `git checkout` and the tick that would have
-noticed moves the head off the approved commit again. A worktree deliberately left on the descendant is measured as the
-fresh candidate it is instead.
+that is already committed and already measured. It also freezes the branch out of the pre-tick base refresh until then
+([approved commit][late-state]), and a worktree deliberately left on the descendant is measured as the fresh candidate
+it is instead.
 
 **What a record already names is what a later tick reconciles**, and the current head is never a substitute for it.
 Where `late_candidate_sha` is set, that commit is proved *first*: a host that cannot peel it is one the work was not
@@ -488,25 +471,14 @@ adjudication takes the record off again, since a candidate being decomposed is o
 A tick answering a reading a previous one recorded — the bare-continue retry, the stranded pair — reaches the gate
 with the switch off exactly as it does with the switch on. Publishing the current head there would publish the very
 commit whose reading is what somebody asked for. New work is still bypassed; a question the gate already asked is
-still answered.
+still answered. The claim is narrower than *no developer ran*: a base rebase, a conflict resolution, a divergence
+publish, and a recovery push are fresh work, which the switch off publishes unmeasured
+([`_handle_implementing`][implementing]).
 
-The claim is narrower than *no developer ran*, and the two are separate facts for that reason. A base rebase, a
-conflict resolution, a divergence publish, and a recovery push each reach the gate with no agent behind them and with
-nothing on the record asking for their commit to be read — fresh work, which the switch off publishes unmeasured.
-Answering the switch with the wider fact would measure them, which is the same failure one direction over: an install
-that turned the gate off having its branches routed into an adjudication it never opted into.
-
-**Every refusal keeps the identity it managed to establish**, and one that established none refuses the retry
-outright. A revision that *resolved* and would not peel — an object a prune took, work made on a host this one is
-not — comes back carrying the id it resolved to, and that id is recorded with the park: from there the retry asks for
-that exact object, the pre-tick base refresh holds the branch still around it, and the reconciliation ahead of the
-next spawn proves it before anything runs. A revision that would not resolve at all names nothing, and there the park
-itself is the record. Its bare continue is refused rather than answered, because there is no pair to re-read: what a
-retry would take is a *first* reading, of whatever the checkout points at by then, and nothing ties that head to this
-issue — a rebase, a reset, or a rebuilt worktree each leave one. The way on is the developer, which is what guidance
-buys. The park holds the branch out of the base refresh for as long as it stands, for the same reason: rebased under
-it, the frozen commit is gone and the checkout the refusal was protecting is standing on the base, so neither the
-exact-pair retry nor the refusal has anything left to be answered from.
+**A measurement retry needs an exact candidate.** Even if Git cannot peel an object after a prune or on a different
+host, a resolved id lets [implementation][implementing] retry that object. If resolution itself failed, a bare
+continue cannot identify the original work. Human guidance resumes the developer instead. The base refresh leaves
+the branch alone in both cases.
 
 A reconciliation stays bound to the recorded pair *for the whole tick*, not only at the door. Both roads prove the
 head against the record before they start and the gate reads it again a moment later, and the checkout is writable
@@ -574,34 +546,23 @@ at `workflow:validating` as every rebase this orchestrator publishes does, since
 there. It proves its pull request before either — and a pull request already standing on the
 accepted candidate is that proof answering "this settlement's own push landed and the tick died before the label", not
 "somebody moved it", but only where a durable record vouches for the push: the approval written in the write ahead of
-it, or the receipt the push itself leaves read with the head that receipt replaced. On a fresh pass neither is written
-and nothing of this workflow's has reached the remote, so that same head is something ELSE having pushed — an agent
-that published its own commit is the plain case — and it refuses with every other moved head. The receipt needs its
-head because it is never cleared: an accepted candidate published in an earlier round is one it goes on naming, and a
-pull request rewound onto that commit would otherwise agree with every local fact there is. It needs the pull request
-it went onto for the same reason one step further out: a branch pushed from that head onto a publication since closed
-and *replaced* by another on the same ref dates a receipt to this settlement while the push it records went somewhere
-else, so the number it names has to be the one the verdict was frozen on. Vouched for, the retry
-finishes what it never reached instead of refusing the publication this settlement made. A pre-publication one
-searches for the pull request its commit is on and drops a recorded pointer that turns out settled, because losing it
-costs nothing — the publication opens the pull request the work needs. This one already knows which pull request the
-reading was about, so it checks instead: still open, and still standing where the reading found it. A check that fails
-parks. Dropping the number there would push onto a branch whose pull request a human settled and open a second one for
-a change adjudicated against the first, and publishing over a head that moved would publish on a reading the branch
-has already overtaken.
+it, or the receipt the push itself leaves read with the head that receipt replaced. On a fresh pass neither is written,
+and that same head refuses with every other moved head. The receipt needs its head because it is never cleared ([what a
+rewound pull request would otherwise pass for][size-gate]). It needs the pull request it went onto for the same reason
+one step further out: a branch pushed from that head onto a publication since closed and *replaced* by another on the
+same ref dates a receipt to this settlement while the push it records went somewhere else, so the number it names has to
+be the one the verdict was frozen on. Vouched for, the retry finishes what it never reached instead of refusing the
+publication this settlement made. Where a pre-publication one searches for the pull request its commit is on, this one
+already knows which pull request the reading was about, so it checks instead: still open, and still standing where the
+reading found it. A check that fails parks rather than dropping what it could not confirm ([an authorized settlement
+proves its publication][size-gate]).
 
 - **Answered small after a revision** — the one record that wears `workflow:decomposing` with nothing left to
   decompose. A developer revision guidance bought comes back re-frozen and re-measured, and a candidate now at or
   below the ceiling has had its question answered: the label goes back to `workflow:implementing` and the ordinary
-  publication reconciles the exact commit already on the branch. Handing it to the initial decomposer instead would
-  re-plan an implementation that is already written. It owes the pull requests the same two reconciliations an
-  accepted verdict does, and for the same reasons: the "do not merge" notice comes off the held PR before anything
-  else moves — a refusal parks under `decomposing` with the record untouched — and `pr_number` is moved onto the
-  pull request the measured commit is on, or dropped where the recorded one is settled, since a merged plan PR
-  carried across ends the issue as `done` on a design. The record is kept across that handoff and retired by the gate
-  on the other side, which is what makes it recoverable — it is the only thing saying the question was asked and
-  answered, so dropping it before a label write that then failed would leave an issue nothing could tell from one
-  that never entered the gate.
+  publication reconciles the exact commit already on the branch. The held PR's "do not merge" notice comes off and
+  `pr_number` is reconciled first, and the record is kept across that handoff for the gate on the other side to retire
+  ([late adjudication route][decomposing]).
 - **No reading at all** — never "small". What a failed `git` invocation writes to stdout is what a candidate
   that changes nothing writes, so a typed `late_failure` carrying `measurement_failed` goes to both sinks — for
   every refusal, including one taken before a generation existed, which is reported under a minted identity —
@@ -613,22 +574,11 @@ has already overtaken.
   themselves, so the first three consecutive misses on a pair count one on `late_measurement_miss_count`, emit that
   same typed failure, log at WARNING and stop with nothing parked and nothing said — the next tick re-reads the pair
   by itself, spawning nothing — and only the fourth asks a human. Every park here asks once per thing there is to
-  say, whatever its cause: a reading retaken with nobody asked and stopping where that park's own notice already said
-  it stops — which is what `late_measurement_failure` records, written by the roads that tell somebody and by no
-  other — is held silently, while one that stops at a *different* member is announced once and takes its place. What
-  retakes it is the road the gate was entered on: past publication the reconciliation ahead of every handler re-reads
-  the parked pair once a poll, which is what that silence is for, while before it the park owns the tick until the
-  bare continue below arrives — and that reading, being a human's answer, is announced again if it misses. A base
-  this host does reach ends the run of misses in the write that records the pair,
-  and the member beside the count stays, since reaching the base is not the last step a reading can stop at. Both go
-  together, with the park, on the verdict a reading that finally lands settles. Every notice names the member
-  and explains it in a line written for the operator — which of a remote, a token, a checkout, or a planted
-  attribute file they are looking at, and, for the remote read, the fetch and the two diff steps, the
-  `orchestrator.git_plumbing` channel their invocation is logged under — with whatever the failing step wrote for
-  itself, scrubbed, carried up beside it. A trusted bare `/orchestrator continue` re-measures exactly that pair and
-  re-publishes through the same seam; it spawns no agent, since the developer that produced the commit finished long
-  ago — and because no agent ran, a checkout that has left the recorded commit is refused rather than measured or
-  published, under either switch setting.
+  say, and every notice names the member the reading stopped at in a line written for the operator; what a retaken
+  reading says, and where the count and the member are cleared, is in [`_handle_implementing`][implementing]. A trusted
+  bare `/orchestrator continue` re-measures exactly that pair and re-publishes through the same seam; it spawns no
+  agent, since the developer that produced the commit finished long ago — and because no agent ran, a checkout that has
+  left the recorded commit is refused rather than measured or published, under either switch setting.
   Guidance is the opposite reply and buys the opposite thing: the developer is resumed, and what it leaves is
   judged against the floor the park left on the branch rather than against the base, so a clarifying question is
   answered by parking on it rather than by publishing the very work whose size nobody could read. A worktree
@@ -664,67 +614,18 @@ fourth is the one an unauthorized exemption still earns: a commit the pull reque
 standing on, where the push would move nothing and what would be held back is the bookkeeping behind a publication
 that has happened.
 
-That window is real and nothing closes it, but the receipt does not prove the tick is still *in* it. The note says
-what this stage last **pushed** and nothing about where it went or whether it is still there, and it is never
-cleared, so a branch published rounds ago carries one for the rest of the issue's life. So the same proof stands
-behind it on every road, and which reading takes it differs by seam. A call taken past a publication hands over the
-pull request it froze and the head that pull request is standing on, and the receipt is held to BOTH: the head says
-the work is there, and the number says it is there because of the push this record is about. A receipt naming some
-other publication — an earlier one of this issue's, a replacement somebody opened after closing the original, a
-record a hand edit pointed elsewhere — vouches for nothing, and the candidate goes back through the ordinary
-reading, which is the safe road: measured, then pushed leased against the head that call froze. The implementing
-seam froze neither — its push is what *opens* a pull request
-— so there the remote is read for the number the record names, and it answers only for an open pull request whose
-head is in *this repository*, standing on this exact commit, *and* open on the branch that seam would push. Every
-half is required, the LEASE included: a lease names the head a push replaced and only a call that froze a publication
-writes one, so a receipt carrying one at this seam was left by some other call and its commit matching the candidate
-is a coincidence — waved through, the fresh receipt behind the push clears the field that said which attempt the
-record was about. Without the receipt, any head a remote happened to agree with would do; without the remote reading,
-a note over a pull request the branch has moved off would do; without the repository, a fork — which carries this
-repository's ref names over its commits — would agree on everything else while naming a publication this issue never
-made; and without the branch, which the seam resolves from the record for itself, a `pr_number` left over from a
-cycle on another ref would license a push where nothing has published and a second pull request opened over the same
-work.
+A receipt survives the publication it describes. Before skipping a measurement, the [size gate][size-gate] checks
+that the same PR still carries the commit. On an existing PR, a mismatch with the frozen number or head sends the
+candidate back through measurement.
 
-A proof that fails **parks** rather than handing the commit back to the ordinary reading, because that reading is
-not a neutral answer: a count under the ceiling publishes, which force-pushes a branch nothing could confirm and
-opens the second pull request by another road. The park writes nothing else — the receipt, the recorded number and
-whatever push is still owed stand exactly as they were, for the terminal that drains finished work or for the retry
-behind a repair. Nothing is outside it — an exemption or an approval naming the same commit least of all. Each
-answers whether the candidate needs a fresh *reading* and says nothing about where the work went, which is the
-question that failed; and the road that admits a delivered candidate records the commit as a debt *before* it
-pushes, so a tick dying there leaves an approval with no lease beside it. Waved past on one, the retry publishes
-with nothing to lease against and reuses whatever pull request a branch lookup finds.
+Initial publication has no frozen PR. A crash can leave a receipt before the relabel records `pr_number`, so
+recovery uses the PR number saved by the push. It parks if it cannot prove that publication, even for an approved or
+exempt commit. Otherwise a small change could be force-pushed onto an unconfirmed branch or handed to review on a
+replacement PR. A damaged [receipt group][late-state] also blocks direct settlement.
 
-Which pull request is the **receipt's own**, written with it by the push that landed rather than by the relabel behind
-it, and it is never searched for. `pr_number` is the relabel's write, so it is missing for exactly the window this
-proof exists for — a push that landed and a process that died before it — and the only other way to name one is a
-lookup by branch, which answers with whatever is open on that ref: a replacement somebody opened after closing the
-original satisfies every other term, and the relabel, the debt and the receipt would all be spent against a
-publication this stage never made. So a group that cannot produce a readable one is *damage* rather than a question
-the proof can answer, and what that costs is a park a human repairs. It is refused one step earlier, with every other
-shape a group this build cannot read whole takes, and told apart from a group that claims nothing at all: every late
-field reads fail-closed, and published over, the push would write a fresh group across the damage. The
-three are one record — written in one call, cleared in one call — so the check is over all three, and it stands at the
-gate's own door rather than beside the candidate question: every road out of a gate call ends in the write that puts a
-fresh group down, and the one an install with `DECOMPOSE=off` takes answers before that question is reached. The
-accepted settlement, which reaches the transport by another door entirely, is refused by its own reconciliation on the
-same terms. It asks presence as well as value: a member whose *key* has gone while its siblings are there is a hand
-edit rather than the `null` an initial publication writes for the head it froze none of, a member carrying a value
-nothing can read is damage, and so is a group that names no publication at all — a commit with no readable number
-beside it, or a lease or number with no readable commit. That last pair is the one a commit-only check walks past,
-since a receipt naming some other object id is never compared against the candidate and the next push completes the
-partial group rather than leaving it for a human.
-
-And because a reading is a moment rather than a guarantee, the answer carries the pull request *number* rather than
-a bare permission. The push behind it is leased against that exact commit, so a branch somebody moved in the window
-rejects it instead of being force-overwritten, and the bookkeeping is bound to that pull request by number, so one
-somebody closed in the window holds the tick instead of earning a second pull request over work the first already
-carries — and that last reading re-takes the whole identity rather than the open state, off one fetch and against
-the object it hands on, because what it writes is a receipt naming this commit and a relabel handing a reviewer this
-pull request. One somebody merely MOVED in that window is open and is not the publication the proof was about. A
-call taken past a publication is held to the same repository and branch one step earlier: the entry freeze refuses a
-pull request whose head is in somebody else's copy, and one open anywhere but on the branch its push will name.
+The proof supplies the PR number for the checks before and after the leased push. The final fetch must still
+identify the same open PR, repository, branch and commit. For an existing PR, the entry freeze already rejects a
+fork or a different branch.
 
 The publication that window is about is re-read immediately before the push, on every road that makes one. The
 *ordinary* implementing push proves no publication — it reuses whatever open pull request is on the branch, which is
@@ -765,23 +666,19 @@ about what is already in it or already through it. Bypassing an approved commit 
 publication is handed a candidate the gate never looked at while the record beside it names a different commit as the
 one still owed a push.
 
-The sixth is the only one no record names in advance, and the only one that has to *earn* its way past the reading: a
-workflow rewrite of the exact commit an authorized settlement accepted. Three of them replace that commit with an
-object carrying the identical contribution: a squash on approval, on the last push before the merge button; the clean
-base rebase the per-tick refresh force-pushes once the stage that had to act on the exempt commit has handed the issue
-on; and the replay `workflow:resolving_conflict` runs when a branch has stopped merging cleanly, which is the one
-rebase that refresh never drives because it does not own that label. The one-commit rule that makes the exemption safe
-is exactly what stops it answering for any of the three — so the same change would be measured past the same ceiling
-with a pull request already open over it. Only the owner that RAN a rewrite may describe one: a resolution an agent
-wrote over conflicted files, a developer's fix, a reviewer-fix round, the documentation pass, and whatever an earlier
-tick left for the conflict stage's ahead-only recovery to find are all commits made by somebody other than the caller
-pushing them, and no reading off the branch tells those from a replay. So the conflict rebase writes down what it is
-about to replace -- that head, its fork point, and the pull request it is being made against, recorded before the
-replay, and the commit it produced, stamped on before the size gate is entered -- and the recovery is answered from
-that record or measured, never from a probe. `late_transfer.py` is what it is earned on: a whole semantic record whose
-exempt commit is the one the rewrite came from, evidence naming a bounded rewrite kind from a stage that really makes
-that kind — the two are one claim, and a `conflict_rebase` offered from `validating` types in both halves while naming
-a rewrite that stage does not make — and both pre- and post-rewrite pairs, no authorization this build cannot read
+The sixth is the only one no record names in advance. A workflow rewrite changes the id of the authorized commit, so
+the owner must prove that the contribution survived. Only a squash on approval, a clean base refresh or the conflict
+stage's own replay can [transfer the exemption][exemption-rotation]. The refresh never drives that last replay
+because it does not own `workflow:resolving_conflict`. Only the owner that ran the rewrite can supply the proof. A
+branch inspection cannot distinguish a replay from an agent's conflict resolution, a developer fix, a
+reviewer-requested change, a docs commit or unpublished work left by an earlier tick. So the conflict rebase writes
+down what it is
+about to replace, and the commit it produced, before the size gate is entered ([the replay's own record][size-gate]),
+and the recovery is answered from that record or measured, never from a probe. `late_transfer.py` is what it is earned
+on: a whole semantic record whose exempt commit is the one the rewrite came from, evidence naming a bounded rewrite kind
+from a stage that really makes that kind — the two are one claim, and a `conflict_rebase` offered from `validating`
+types in both halves while naming a rewrite that stage does not make — and both pre- and post-rewrite pairs, no
+authorization this build cannot read
 already standing for that exemption, the publication this call itself froze and the one the issue still records, a
 provably clean checkout standing on the rewritten commit, a leased head that peels to a commit this host holds — the
 one end nothing else here reads as an object, since the lease may name a different commit from the accepted one — an
@@ -809,10 +706,9 @@ ordinary cumulative gate measures it like any other candidate.
 A crash between that grant and the push it licenses leaves the one approval that was never a reading this gate
 took, and it is read as exactly that: an approval standing beside an outstanding permission defers back to the
 permit, which is re-asked in full over the record the grant left — the recovery has no plan behind it, so both
-pairs, the publication, and the lease come off the permission itself. Asked of the permission rather than of the
-commit it names, because the two go down in one write for one commit and a hand-edited target would otherwise make
-the permit invisible and leave the approval looking ordinary. It is also what tells a lost receipt from a moved
-remote: a remote already standing on the rewritten commit, while the permission is still outstanding, is this
+pairs, the publication, and the lease come off the permission itself. The [permission phase][late-state] remains
+visible even if someone edits the target. It also distinguishes a lost receipt from a moved remote. A remote already
+standing on the rewritten commit, while the permission is still outstanding, is this
 permit's own push having landed rather than somebody else's move, and remeasuring there would re-adjudicate a
 squash the pull request already carries. The recovery republishes as the leased no-op it is, and the receipt behind
 it settles the transfer the first tick could not — recorded as `already_published` rather than `pushed`, since which
@@ -849,38 +745,18 @@ from it — best effort, since a sink that refuses the record loses it and a pro
 tick report it again.
 
 The base refresh's rebase of an accepted commit is recoverable at every one of those writes, and its recovery of an
-unchanged contribution never falls back on a reading. A replay git produced before anything recorded it is vouched for
-by what it contributes over the terms the attempt pinned before git ran; a push that never went out is reissued on the
-permit alone, entered into the gate whatever `DECOMPOSE` says -- save a replay the attempt's record names, with no
-grant made before the crash, whose re-derived evidence the permit refuses: its contribution changed, and it is
-measured as the publication would have measured it; a push that landed with its receipt lost is settled through the
-leased no-op; and a pull request that merged or closed over the attempt ends the attempt, its debt, and its permission
-in one write, settling the permission where the pull request ended on the rewrite it names — on the record's own
-binding, since that push is behind it and there is no permit left to re-ask. Every road over an unchanged
-contribution finishes without an agent, a measurement, or a second adjudication, or parks where the record cannot
-account for what it finds
-([`../state-machine/labels-and-state.md#base-refresh`](../state-machine/labels-and-state.md#base-refresh)).
+unchanged contribution never falls back on a reading: every road over one finishes without an agent, a measurement, or a
+second adjudication, or parks where the record cannot account for what it finds
+([what a crash leaves][exemption-rotation], [base refresh](../state-machine/labels-and-state.md#base-refresh)).
 
-None of this widens the exemption. A rotation moves it from one exact commit onto one other, and only where the owner
-that ran the rewrite proved two canonical fingerprints equal; equivalence is never inferred from a matching addition
-count, a commit subject, a timestamp, tree or rename similarity, or a `git patch-id`, each of which can agree over a
-different change
-([`../architecture.md`](../architecture.md#fingerprinting-a-prospective-contribution-gitmeasurementfingerprintpy)).
-A descendant of the exempt commit, a developer's or reviewer's fix, the documentation pass, an agent's conflict
-resolution, a child a split creates, and a replay that changed one covered byte are each measured as the fresh
-candidate they are, and an oversized one is adjudicated afresh. How the exact commit, the semantic identity, and the
-rotation relate, which phases a rotation passes through, what each crash leaves behind, and what a legacy or damaged
-record reads back as are mapped in
-[`../state-machine/labels-and-state.md#exemption-identity-and-rotation`](../state-machine/labels-and-state.md#exemption-identity-and-rotation).
+A rotation covers just the replacement commit. The owner must prove equality of the two [canonical
+fingerprints](../architecture.md#fingerprinting-a-prospective-contribution-gitmeasurementfingerprintpy). [Exemption
+identity and rotation][exemption-rotation] lists the comparisons that cannot establish equivalence, the fields each
+phase requires and the recovery rules for damaged or interrupted writes.
 
-The approval holds the switch back for the commit it *names* and no other, which is why the switch is asked twice —
-once at the door, cheaply, and once past the proof. An approval is a claim about one object id, and nothing can say
-whether the head is that id until the head is proved; past that proof and not it, the approval describes work this
-branch has moved past and the candidate in hand is new work, which is exactly what the switch keeps out. Asked only
-at the door, a stale approval would drag a resumed developer's fresh commit into a gate the operator switched off and
-route an oversized one to adjudication. The stale record goes with it: a publication naming a different commit drops
-the approval, because a debt recorded for a commit nothing is going to push freezes the branch out of the base
-refresh for the rest of the issue's life and parks every later tick asking for it back.
+[Implementation][implementing] checks `DECOMPOSE` again once it knows the checkout's head. An approval can keep the
+gate active for the approved commit alone. A resumed developer's new commit follows the current setting, and
+publishing it retires the stale approval so the base refresh can resume.
 
 ## What a late adjudication is asked, and what it may answer
 
@@ -979,9 +855,8 @@ A completed run is recorded whole so a crashed tick does not pay for a second on
 is free to decide differently. What "whole" means is per verdict: a `single` carries the explanation of what stopped a
 split, a `question` carries its category and the sentence it asked, and a `split` carries the ordered child manifest
 that *is* its decision — rewritten from the fields a child issue is created out of, the declared budget among them,
-since the issue created from a slice states the size that slice was proposed at. So a result this binary writes
-persists every budget its reply declared, and a tick that crashed between the verdict and the transaction still opens
-children that say what they were sized at. A record is read back under the contract its reply was held to, and is an
+since the issue created from a slice states the size that slice was proposed at. A record is read back under the
+contract its reply was held to, and is an
 answer only while it is whole by it: a `single` with no explanation, or only whitespace there, a `question` with no
 sentence or category, and a `split` whose manifest leaves a `depends_on` list missing or `null` or a slice with no
 budget are each no answer, and nothing they name is created, released, parked on, or announced. Before a split
@@ -992,22 +867,11 @@ the transaction stands at one of its own boundaries, a result still there under 
 answer, a verdict in no spelling this build reads included, parks `late_children_failed` instead
 ([below](#what-a-cleared-split-actually-does)). A fresh reply that omits a required field never becomes a record at
 all, because the reply contract refuses one.
-Whether it fits is measured on the whole comment the write would produce — the preserved held-PR body and every other
-stage's keys included — because a result small on its own can still be the one that pushes the comment past what
-GitHub accepts, and learning that from the failed write means the agent has already been paid for. The budget is
-**one, and every verdict is held to it**. What a verdict goes on to owe the thread is not taken out of what it may
-record: a `single` earns the park a human's decision is owed on, and the refusal a smaller budget would produce is one
-the next attempt supersedes — so charging it for the sentence it owes would buy another decomposer run against a
-candidate already adjudicated and leave that `single` short of its own park. The obligation that makes the sentence
-retryable is written into the headroom this budget leaves under GitHub's own limit, afterwards, and a fixed figure
-covers it because that sentence names the recorded explanation rather than copying it. An outcome past the budget is
-refused entire rather
-than shortened, and the issue parks for a human; an incomplete one read back later is not an answer at all and the
-adjudicator runs again. The record goes out before the question it announces does, so the narrow crash window between
-them costs a repeated comment rather than a repeated agent run, and the next tick posts the recorded question instead
-of earning it again. Which keys carry that, why a recorded answer names its cycle as well as its generation and
-commit, and why the pre-spawn write leaves the retry counter alone are in
-[`../state-machine/labels-and-state.md#the-late-run`][late-run].
+The [late run][late-run] applies the same pinned-comment budget to every verdict, with separate room for the notice.
+An oversized result parks for a human. An incomplete result read back later leaves the question unanswered and the
+adjudicator runs again. Recording a question before announcing it lets the next tick post it without paying for
+another run. The same record binds an answer to a cycle, generation and commit and leaves the retry counter
+untouched on the pre-spawn write.
 
 The read-only promise the prompt makes is proved rather than trusted. The late adjudicator runs in the developer's own
 worktree — the frozen candidate is not on any remote yet — and the CLI it runs under can write there whatever the
@@ -1079,10 +943,8 @@ change they can merge with nothing on it saying an adjudication is running, so t
 **displaced** and no late decomposer is started under it. An answer already recorded may still be settled — settling
 releases a hold that is already gone, and only a NEW run would leave a human free to merge under one. A write
 that *refuses* is the same rule read the other way: with no preserved copy there is no hold to take, so nothing is
-edited and the issue parks. How long a description may be preserved is decided the same way, before it is replaced: the
-whole prospective comment is rendered with the run's record already in it — the spec this issue is locked to, an
-operator's command line bounded by nothing here, included — because the write that starts the run has no safe failure of
-its own. A body too long to hold beside that is refused while nothing has been touched. A hold that cannot be reconciled
+edited and the issue parks. A description too long to preserve beside the record the run itself still has to write is
+refused while nothing has been touched ([the late run][late-run]). A hold that cannot be reconciled
 parks WITHOUT spawning — once, since the retry that changes nothing repeats no notice — and the park it leaves is
 retired the moment a later attempt reconciles it — a stale `awaiting_human` would otherwise silence a question, whether
 the retry recorded it or a crashed run had already recorded one whose announcement never landed. A pull request a human
@@ -1183,35 +1045,11 @@ what the issue is waiting on. So the sentence is written down beside the flag (`
 the post that discharges it: a park whose sentence is still owed never counts as a repeat, is re-said at the top of
 the next eligible tick — ahead of every gate a parked issue routes past — and, on the guard's own park, rides out on
 whichever answer the owed read gets. A notice too long for the pinned comment is refused whole and loudly, since a
-record that broke the write would take the park it explains down with it. Which is why a sentence explaining a
-**recorded** outcome names that record rather than copying it: the explanation a `single` gave is already in this
-comment, so a notice repeating it would put the same agent prose there twice and an explanation an outcome could be
-recorded with would be one its own obligation could not be written beside. The obligation holds a marker where the
-explanation goes — sized by this orchestrator's wording rather than by anything an agent wrote — and what reaches
-the thread has it put back in a fenced block at the end of the sentence, identically on the first post and on every
-redelivery, which is what lets the already-posted reconciliation recognize its own comment. Fenced because a thread
-is markdown: an explanation opening an HTML comment would swallow the rest of the sentence, and a human would read as
-far as the quote and be told neither what the agent said nor what to do about it. Only a LINE that is a run of the
-fence character and nothing else can close a block, and a line of backticks cannot close a tilde fence — so the fence
-is built out of whichever character the quote's own lines leave cheap, and an explanation that is itself a long run of
-fences reaches the thread whole at three characters an end. The quote carrying a long line of EACH is blocked off in
-**pieces**: a fence is two characters per character of width and a further block is a fixed handful, so the long lines
-land in blocks of their own and every HTML-comment opener between them stays inside a block, where it is shown rather
-than obeyed. How wide to let a fence grow before paying for a block instead is answered by trying every width from the
-shortest up to the widest line, doubling, and taking the smallest rendering.
-
-What ends a line is markdown's answer rather than this orchestrator's: a newline, a carriage return, or the pair. The
-quote is split on all three and rejoined by the terminators it arrived with, so an explanation written on a machine
-that ends its lines with a carriage return reaches the thread exactly as its author wrote it — and its fence lines are
-recognized as fence lines, rather than blocked off at three characters they could close.
-
-Past what any pieces can hold the quote goes in unblocked, with its openers escaped a backslash apiece — unblocked is
-exactly where an opener is obeyed again, and GitHub renders nothing from it onwards. Past what that holds it is cut
-and said to be cut, which nothing this orchestrator records can reach and which exists because the alternative has no
-recovery: a comment GitHub refuses is rebuilt identically on every poll, so the park would stand with its sentence
-owed and the human told nothing at all. No verdict is refused for how its explanation renders, and no `single` is
-charged for the sentence it owes — that refusal is superseded, so it would buy another decomposer run against a
-candidate already adjudicated and leave the `single` short of its own park.
+failed write would also lose the park. For a recorded outcome the notice stores a placeholder. Delivery inserts the
+explanation at the end, using the same rendering on every attempt so the thread check can recognize a post that
+already landed. The [`late_park_notice` rules](../state-machine/labels-and-state.md#pinned-state) cover Markdown
+fences, line endings and the fallback for an oversized quote. Rendering never disqualifies a verdict. The [late
+run][late-run] reserves space separately for the notice asking a human whether to publish a `single`.
 
 ## What a verdict the read cleared earns
 
@@ -1454,10 +1292,8 @@ the ceiling they were judged against, the human operator who authorized it, and 
 only; anything committed on top of it is measured again), with the decomposer's rationale quoted beneath under its
 own name, posted immediately before the write that drops the generation,
 so a crash between them costs at most a repeated comment. That quote is `late_result_rationale` as the record kept it
-rather than a reply, fenced the way a park notice quotes an explanation (`late_notice.py`), so a fence line or an
-HTML-comment opener in it is shown rather than obeyed and a cut one still ends in its marker. The authorization's own
-tick and a fresh process finishing the settlement after a crash — whether or not the candidate had been published —
-quote the same text, and neither pays for an agent run. Where the record holds no rationale a reader can use, the
+rather than a reply, fenced the way a park notice quotes an explanation
+([what an authorized settlement says][size-gate]). Where the record holds no rationale a reader can use, the
 comment says `Decomposer rationale was not recorded.` instead, and that sentence exists only in the comment: the
 pinned state keeps the absence it has, and the settlement proceeds exactly as it would with one. The quote changes
 nothing around it — the park a `single` takes, the command that lifts it, this order, and the label handed on are
@@ -1536,52 +1372,31 @@ holds the one reading GitHub cannot give back: a close and a reopen that both ha
 steps leaves the issue reporting `open`, and only the poll ever saw otherwise. So a latched close ends the cycle
 wherever the run stands.
 
-Every step nothing takes back is asked past it, and each barrier covers a window of *remote work* the poll runs
-beside. **Every child** including the first, because the write that forces the parent to be an umbrella stands ahead
-of the first create — once more inside the create itself, since the orphan lookup before it walks the whole
-repository on a resumed pass — once behind it, and once between the read of the child's own pinned comment and the
-write that adds to it: the create is a request too, and so is that read, and what a close landing inside either
-leaves is a real GitHub issue, recorded either way and written to never.
-**Each publication step.** **Every relabel** the activation walk makes, since a close latched after the first child
-was released must not release the second — asked on *both* sides of the publication licence beside it, since that
-licence is a lookup and a close observed inside it would reach nothing else before the relabel landed — and the
-transaction asks again behind the walk, because the walk holds children but does not own this issue's record.
-**The spawn**, asked last of all, because a worktree probe, a retry-budget write and a hold to reconcile stand
-between a tick's own gates and the one step that puts an agent on somebody's repository. **Both sides of a
-developer revision**, which is the same step under another name, with the poisoned-session retry inside the shared
-resume guarded alongside it. **Each step of an authorized settlement's publication**,
-which is where the barriers protect the record rather than an effect: the last write drops the generation entirely,
-and both the sweep and a receipt adopted from the thread read that generation to decide there is anything to end —
-so past that write the answer is a *reinstatement* rather than a refusal, from the generation still in the call's
-own memory. **Every obligation a reclamation settles**, between every two of the receipts a reclaimed ref owes its
-children — each is a comment on somebody *else's* issue — between the fresh consumer proof and the ref delete it
-authorizes — a ref that is gone while the record still reads live is a reclamation nothing afterwards can attribute
-to the cancellation that earned it — and again between that delete and the receipts it
-authorizes, since those receipts are the one cleanup effect that writes to somebody *else's* issue and a cancelled
-cycle owes its children nothing — and once more inside each of those receipts, since proving a child untold is a
-request of its own and the comment it authorizes stands behind it. And **the umbrella's own walk**, past its child
-scan, behind the settlement its terminal waits on, and immediately before the write that records the resolution,
-since everything after those acts — it reclaims a remote, hands the issue `done`, or releases a child, and `done`
-takes the issue off every label the closed-owner sweep queries and closes it. What makes that label safe is the
-write ahead of it: one pinned write that stamps the resolution and **retires the cycle** together, so a close
-arriving past it finds nothing left to cancel. One landing *inside* it is answered behind it, from the generation
+A close can arrive during any GitHub request. The [closed-owner sweep][closed-owner-sweep] lists the checks around
+each irreversible step, from agent launches and revisions through publication and snapshot cleanup. For a split, the
+check before the first child follows the write forcing the parent to be an umbrella. A resumed create needs another
+check after searching the repository for an orphan. If the owner closes during creation or while reading the child's
+pinned comment, the parent records the child but leaves the child untouched.
+
+Activation checks each release on both sides of the lookup that authorizes it. The transaction checks again after
+the walk, which holds the children but does not own the parent's record. The umbrella checks after scanning its
+children, after settling its obligations and just before recording resolution. A close at any of those points can
+stop a release, a remote deletion or the move to `done`. That label closes the issue and takes it off the cleanup
+sweep, so the preceding pinned write records resolution and **retires the cycle** together. A later close finds
+nothing left to cancel. A close during that write is handled using the generation
 still in the call's own memory — a reinstatement rather than a refusal, exactly as an authorized settlement's own
 retirement and the size gate's drop of a small candidate both take one: the cycle goes back cancelled, no terminal is
 written, and the owner keeps `workflow:umbrella`, where the ending is reached. Every one of those retirements reads
 that answer off the *window* rather than asking the latch, and the window decides it as it closes, under the lock that
 closes it — a barrier taken any earlier leaves an interval in which a poll can still latch a close and receipt it
-against the cycle the window is advertising, and the worker would pass on having seen neither. That barrier belongs to
-the process that made the write, so the write records which cycle it dropped: a process that dies before reaching it
-leaves that correlation and the receipt on the thread, and the closed-owner sweep adopts the two together rather than
-finishing a terminal over a close somebody already observed.
+against the cycle the window is advertising, and the worker would pass on having seen neither. What a process that dies
+short of that barrier leaves for the closed-owner sweep to adopt, and why the barriers past a claim-bearing read take
+the latch alone, are beside [where those barriers are][closed-owner-sweep].
 
 The same is true one layer up, of a close **no poll ever saw**: an issue open when the enumeration listed it and
 closed by the time its pass refetches it carries a reading that exists only on the object the refetch returned. Both
 paths that refetch take it there — the sequential loop and the worker — and hold it across the pass, so a mark that
 could not be written leaves the reading for the next tick instead of losing it to a reopen.
-
-The barriers past a claim-bearing read take the latch ALONE: a claim names `owner_check`, and writing it over the
-boundary a tick actually reached is the rewind the record refuses.
 
 A cancelled cycle is refused under every label it can be wearing, and `rejected` is written wherever the transition
 graph declares the edge — plus `ready` and `blocked`, which the cycle's own decomposer writes as its ordinary
@@ -1643,9 +1458,8 @@ previous one knew about. Past that register there is one more recovery, for the 
 returning and the write recording it — a window in which nothing outside GitHub knows the number. Every child is
 created carrying a hidden marker naming this **issue**, this cycle, this generation, and its slice index, and a walk
 about to create looks for that marker before opening anything. The issue is in the marker because a cycle identity
-is minted per issue and repeats across them — two parents adjudicating their first candidate are both cycle 1 — and
-the lookup is not scoped to one parent's children, so without it one parent would adopt, reseed, and activate
-another's.
+is minted per issue and repeats across them while the lookup is not scoped to one parent's children
+([late generation state][late-state]), so without it one parent would adopt, reseed, and activate another's.
 
 That lookup is a walk over the repository's issues in **every state and under no label**, which is the expensive
 reading and the only correct one: in the window it exists for nobody has attributed the child, so a human is free to
@@ -1688,12 +1502,9 @@ owed in full, and a size stated in the orchestrator's own words is not part of i
 recorded in `late_declared_scope` is the adjudication's words alone. Every slice a child is created from declared
 one: a fresh reply is refused without it, and a recorded manifest missing one is no manifest at all.
 
-What a child is *not* born with is anything that let its parent publish. The exemption an authorized settlement
-recorded and the `late_override_*` terms an operator authorized that publication on are each bound to one commit on
-one issue, and a child is neither — so a child's pinned comment carries nothing the size gate reads as already
-decided, and the first candidate it commits is measured from the frozen base across every path, over however many
-commits the slice took. Inherited, a bypass would publish exactly what the split was made to prevent: bulk nobody
-adjudicated, under a permission granted for a different change.
+What a child is *not* born with is anything that let its parent publish: neither the exemption an authorized settlement
+recorded nor the `late_override_*` terms an operator authorized that publication on descends, so the first candidate it
+commits is measured from the frozen base across every path ([inherited lineage][late-state]).
 
 The seed is re-applied on a resume by reading the child's state and adding to it, never by writing a fresh record: by
 the time a retry reaches a child that was already created, that child may be implementing. The write that first
@@ -1931,53 +1742,17 @@ pointed at the ref is on that ledger too ([below](#what-an-ordinary-re-decomposi
 ref waits for it exactly as it waits for an original, and a replacement reopened after it resolved keeps the ref the
 same way. What the ledger does not change is *when* the question is asked: only on a tick that finds every tracked
 child resolved, or one a child's disposition parks. So the ref goes on the first such tick after the last recorded
-consumer — an original, or a replacement pointed at the ref — has ended, not sooner; an original that ends while
-the replacements are still running frees nothing until they resolve or one parks the parent, and the terminal waits
-behind the same settlement, so nothing closes over the ref in between. Anything that cannot be
-proved keeps the ref: a consumer that is open or was reopened, one whose read failed, or a consumer ledger this
-binary could not type. All of that
-is about the consumers the ledger *names*, so the prior question is whether it names all of them, and the record's
-own phase answers it. A child is created and then recorded in two writes — it must be, since a child on GitHub the
-parent does not record is a child nothing would come back to — so while `splitting` stands the list may be short by
-one that already exists, and its length decides nothing: a set of ended consumers says as little about the child it
-has not reached as an empty one does. Nothing on the ref is reclaimed in that window. Either side of it the list is
-whole — before the split nothing has been created, and past it the loop ran to the end — which is also what makes an
-*empty* list a fact rather than a gap, since the ref is retained ahead of the first child. The same window opens again
-when a genuine edit's ordinary re-decomposition points replacements at the ref: each joins the list in the write that
-records it, behind its create, so while that split's register is short of the count it wrote — the parent still
-carrying its `split_attempt` — the list may be short by a replacement already on GitHub, whatever phase the late
-generation stands at; so it is while the register names a replacement the list has lost. Either way nothing on the
-ref is reclaimed, by the umbrella's terminal, a `blocked` parent's hand-back,
-or the closed-owner sweep alike.
+consumer — an original, or a replacement pointed at the ref — has ended, not sooner, and the terminal waits behind the
+same settlement ([`_handle_umbrella`][umbrella]).
 
-The boundary an interrupted transaction stood at is therefore **kept**, because a phase is otherwise written only
-forwards. Every completed run claims the owner read, and a transaction re-entered after a crash comes back through
-one — so that claim never writes over `snapshotting`, `splitting`, or `superseding`, and a re-entered split carries
-its claim under the boundary it interrupted. That matters most in the window with *nothing* recorded, which no
-ledger can speak to: a child is created before the write that records it, so a loop that died between the two
-leaves an empty list beside a real issue on GitHub, and the phase is all that says so.
+An open or unreadable consumer keeps the ref. So does any doubt about the list itself. Both the original split and a
+replacement split can create a child on GitHub before the parent records it. The umbrella, a `blocked` parent
+handing back to implementation and the closed-owner sweep all need a complete register. [Late generation
+state][late-state] explains how the recorded count survives a phase rewind, and [the umbrella handler][umbrella]
+checks that count against the children before relying on the phase.
 
-Beside that, a pre-split phase is believed only as far as the record bears it out: those phases say "nothing has
-been cut from this ref" only on a record that shows no split ever started — a consumer or a split child on the
-ledgers, or the `expected_children_count` the transaction writes in the same durable step as `splitting`, ahead of
-its first create. That count is what upgrades a pinned comment an *earlier* binary already rewound: the guard stops
-new rewinds and nothing migrates records already in flight, so what has to answer for one of those is the evidence
-no phase write ever touched. That same count is then asked of *every* boundary, ahead of the phase, because a record
-the count proves finished is whole wherever it happens to be standing — and more than one boundary needs it.
-`splitting` is two answers rather than one: the phase goes down before the first create *and again beside every child
-recorded*, the last one included, so a crash between that final write and the announcement leaves a complete ledger
-wearing a mid-loop boundary. `snapshotting` is the same question one retry later: a transaction resumed after a park
-rewrites it over whatever boundary it had reached, so a finished split comes back wearing the one it started from.
-Reading either as mid-flight retains the ref for good, since nothing revisits a cancelled owner to move the phase on.
-So the count is compared against the positional register the loop appends to, and a register that reached it is a
-loop that finished. A stale count from an ordinary decomposition of the same issue reads as unfinished, and is
-meant to — being wrong that way keeps a ref and holds a terminal, where being wrong the other way deletes the only
-copy of a child's work. Past the loop no corroboration is needed: `superseding` is reached only once every child is
-created *and* recorded.
-Deletion is idempotent because an absent ref is a success, so the crash between the push that removed it
-and the write that would have recorded it costs one request on the retry — and it is named against the commit the
-split preserved rather than against whatever a fresh read observes, so a ref somebody re-pointed is a mismatch left
-for a human instead of the one blind write in the whole namespace, aimed at destruction.
+Deletion targets the commit the split preserved. A ref that points elsewhere needs human attention. A missing ref
+counts as success, so a crash after deletion but before recording it costs one remote lookup on retry.
 
 The ref that gets deleted is re-derived, never taken on the ledger's word: it has to equal the name the namespace
 mints for this issue, this cycle, and this generation. The transport's own checks are the namespace and the commit,
@@ -1986,11 +1761,9 @@ the same SHA, which means a hand-edited entry pointing at a sibling's ref would 
 copy of exactly what that sibling was told to reuse. A target that is not this generation's own is recorded `failed`
 and holds the terminal open, the same answer a foreign branch gets.
 
-An opaque ledger is refused per ledger rather than as one flag. The two are preserved and written apart, and they
-stop different things: an entry this binary cannot type on `late_resources` means no reclamation can be recorded at
-all, while one on `late_consumers` means only that no snapshot's proof can be taken — the superseded branch, which
-owes no consumer anything, is still deleted and still retried. Folding them together would leave a branch on the
-remote because somebody hand-edited a list of issue numbers.
+An opaque ledger is refused per ledger rather than as one flag, and what each of the two stops is under
+[late generation state][late-state]: folding them together would leave a branch on the remote because somebody
+hand-edited a list of issue numbers.
 
 A branch is owed in **every** state but `reconciled`, not only in the two this binary writes. The ledger takes any
 state the vocabulary defines from any writer, so an entry left `retained` — a reading that means something for a ref
@@ -2004,109 +1777,27 @@ parent is `done` by then, and no pass revisits a `done` issue. So `retained` hol
 does, the label staying put *is* the retry, and the reason it is held is logged on every dependency poll that holds,
 since a hold attempts nothing and therefore writes and emits nothing.
 
-"Ended" is the consumer's own issue state rather than its label. All three dispositions that end a child — reaching
-`done`, being `rejected`, and a human closing it — close the issue, and none of them survives a reopen, while a
-label does: a child reopened while still wearing `done` is live again, and a reading taken off the label would
-delete the only copy of the work it came back for.
+[The umbrella handler][umbrella] checks the consumers again under their writer claims after recording `reclaiming`.
+A retry can finish an earlier deletion only if the remote confirms the ref is gone. Before marking the entry
+`reconciled`, the owner posts a reclamation receipt on each consumer's thread. That separate comment survives writes
+by the child's own handler. If a notice is still owed, the owner retries it. Reusing the work requires a new split
+cycle.
 
-The delete itself is a small transaction, because the proof above is a reading of live issues and a reading is not
-something a retry can reproduce. The entry is written `reclaiming` **before** the delete, and every recorded consumer is
-read once more *past that write and immediately ahead of the delete* — the scan the pass qualified the ref on was taken
-before the branch half ran and before anything was recorded, and each of those steps is a request a human can reopen a
-consumer during. A consumer that came back inside that window keeps the ref, and what is left is the delete request
-itself. That last reading is no family scan: it is taken under every recorded consumer's writer claim — `alongside` a
-handler of this poller's own, as the receipt is — held through the delete and the receipts behind it, and each
-consumer's pinned record is read behind those claims and held to admission. A consumer another poller holds, or one
-whose record admission refuses, keeps the ref the same way — a consumer closed on `done` and an original the manifest no
-longer tracks alike, since a record this build cannot read belongs to a consumer it cannot say the ref no longer matters
-to — so the entry stays `reclaiming` and the ref stays on the remote for whoever disposes of that record. A consumer
-with no pinned record at all is fresh, and admitted.
+The child's [reuse guard][reuse-guard] runs before the handler, even if a human reopened the issue with a terminal
+label or sent it straight to another stage. It checks the owner's receipt against the child's ancestry before
+consulting any copy of the snapshot. If it cannot read the thread, dispatch waits.
 
-A later visit acts on that recorded decision for one thing only: finishing a delete the remote already took. Past
-the consumer proof it asks about the ref in one read and qualifies only if the remote no longer has it. A ref still
-on the remote is one a reopened child may still be cutting from, and no record of a past decision outranks the
-reading in front of it. A delete the transport could not answer at all is caught and reported as the refusal it is,
-so no attempt is spent without a typed `snapshot_delete_failed` behind it.
-
-What follows a delete the remote accepted is the **receipt**, and it runs before the entry is recorded
-`reconciled`. Every recorded consumer is told once that the snapshot has been reclaimed and that reuse now needs an
-explicit new split cycle. The ref is never recreated. The receipt carries a hidden marker naming this owner, cycle,
-and generation, and a consumer already holding one of ours is not told twice.
-
-It is a COMMENT and nothing else, and that is the whole design. A pinned comment is written *whole* by whoever
-writes it, so a handler of the child's own that read it before this pass and wrote it after would put the reclaimed
-pointer back and take any park off, with nothing left to notice. A label is no proxy for "no writer" either: a
-terminal finalize sets `done` / `rejected` **before** its last write, and closed `workflow:ready` /
-`workflow:blocked` are swept by nothing, so a consumer a human left on one never becomes terminal at all. A comment
-is appended rather than rewritten, cannot be lost to a concurrent writer, and reaches a consumer in every state a
-consumer can be in. It is posted under the consumer's claim, over the consumer's pinned record read behind that claim
-and admitted. A child the pass could not reach, one whose record admission refuses — told nothing, even by the visit
-that finds the ref already gone — or one whose thread it could not read or post to, leaves the entry `reclaiming`
-rather than reconciling it, because reconciling is what stops anything coming back — and this owner is the only thing
-that would.
-
-What ACTS on it is the child's own guard, and it is the child's on purpose. It runs on the child's own **dispatch**,
-ahead of every handler and ahead of the terminal no-op — which is the point, because a consumer that ended wears
-`done` or `rejected`, reopening one leaves the label exactly where it was, and both are labels nothing below would
-touch. Running there also means a relabel straight to another stage cannot route around it.
-
-What it asks first is the **receipt**, and that answer is authoritative. The marker names the owner, cycle, and
-generation its own ancestry records, and it is read only off a comment of ours — so neither a later reclamation's
-receipt nor a third party pasting one can speak for this one. It outranks every reading of the ref because it
-records what *happened*: a mirror this host never dropped, or a ref pushed again at the same commit, would both make
-the world look untouched while the guarantee the child was given — that its candidate provably came from one
-adjudication — is gone. It costs one walk of the child's own thread per dispatch, paid only by issues a split created.
-A thread that could not be *read* is not a thread with no receipt on it: everything asked after this can look
-untouched while the answer that outranks it sits unseen, so an unreadable thread holds the dispatch rather than
-falling through to readings a receipt would have overruled.
-
-Where no receipt landed — a crash, a thread it could not post to — the ref itself decides. This host's own mirror
-first, so a child of a live split never reaches the wire; only a mirror that is already gone costs one `ls-remote`
-for the exact ref and commit its ancestry records. What makes the mirror worth reading is the order a reclamation
-runs in: it drops this host's copy *before* it touches the remote ref, and a copy that cannot be proved gone refuses
-the reclamation rather than being logged past — so a mirror still standing says nothing has been reclaimed, instead
-of saying so only when the best-effort half happened to succeed. Standing *at the recorded commit*, that is: the copy
-lives in the object store every agent's worktree shares, so it is resolved and compared against the exact candidate
-the ancestry names, and one pointed anywhere else is read as no copy at all.
-
-That is a claim about the orchestrator that would do the reclaiming, so the pointer carries it rather than the
-reader assuming it: the split stamps `late_ancestry_mirror_first` onto every ancestry it seeds, and a pointer
-without one — written when the remote ref went first and the mirror came down best-effort behind it — skips the
-shortcut and pays the ask. A mirror standing beside a ref that is already gone is exactly the world that ordering
-was inverted to rule out, and exactly the world such a pointer may be living in.
-
-The ask itself gives three answers and each is a different verdict. `absent` is the reclamation nobody told this
-child about, and it parks. `mismatch` is the ref carrying somebody else's commit, which is not the candidate the
-child was promised — the reclamation refuses one of those for a human, and so does this, under its own park reason
-and its own sentence. `unreadable` is neither: an outage is evidence of nothing, so the dispatch is held for the
-next dispatch with nothing written at all — parking every late-born child through a rate-limit window would be a
-self-inflicted stop, and starting one against a ref nobody could vouch for is the failure the guard exists for.
-
-One shape has no recorded ancestry to read at all, and it still has to stop. The transaction records a child on the
-parent's ledger **before** it seeds that child's ancestry, because a child on GitHub the parent does not record is a
-child nothing would ever come back to — so the window between the two is durable, and an ancestry write that failed
-leaves an issue whose BODY tells it to reuse a snapshot and whose pinned comment says nothing. The reclamation
-counts it as a consumer all the same and leaves its receipt on it all the same. So the body's own marker is what
-says whose child it is — free, since the dispatcher already holds the issue, and absent on every issue no split
-created.
-
-That marker is also the one lineage claim here that comes out of a field the world can write, while everything it
-competes with is authenticated — a pinned comment only the orchestrator writes, a receipt checked against its
-author — so it is **corroborated rather than believed**. The owner's own generation is read fresh and has to name
-the same cycle and generation and carry this issue's number among the consumers it cut from that ref. A claim it
-does not vouch for is a claim about nothing and the guard steps aside: parking an issue on the strength of a
-sentence somebody typed into its body is a denial of service, and an owner cannot have reclaimed a ref while its own
-ledger may still be short one child. A record nobody could read, one whose consumer list this binary cannot type,
-and one naming no candidate all leave the claim standing instead — it may be true and this tick cannot tell — so the
-dispatch is held.
-
-What a vouched claim yields is the whole pointer the failed seed never wrote: the ref the identity mints, and the
-commit the owner recorded preserving. The ask is then the same one the recorded shape makes — is *this* candidate
-still obtainable — and it has to happen, because the receipt is posted *after* the ref is deleted, so a thread with
-no receipt on it is what that window looks like, and so is a thread nobody could read this tick. The park then
-writes back the lineage the body claims — and only that, since the pointer came out of the owner's record rather
-than out of anything this issue holds: the repair the failed seed owed, and what stops the question being asked
-again.
+Where no receipt landed — a crash, a thread it could not post to — the ref itself decides: this host's own mirror first,
+where the pointer carries the `late_ancestry_mirror_first` stamp a split writes onto every ancestry it seeds, and
+otherwise one read-only `ls-remote` for the exact ref and commit the ancestry records. `absent` is the reclamation
+nobody told this child about, and it parks; `mismatch` is the ref carrying somebody else's commit, and it parks under
+its own reason and its own sentence; `unreadable` is an outage, and the dispatch is held for the next one with nothing
+written at all. A child whose seed failed has no recorded ancestry to read and still has to stop: the marker in its body
+says whose child it is, and that marker is **corroborated rather than believed** — the owner's own generation is read
+fresh and has to vouch for it before the same question is asked of the pointer that record yields, a claim it does not
+vouch for steps the guard aside, and a record this tick cannot check holds the dispatch. Why a standing mirror is worth
+reading, what each of those answers is evidence of, and what the park writes back are under
+[the reuse guard][reuse-guard].
 
 A refusal drops the dangling pointer, parks the issue, and returns
 before the label's handler is reached, so nothing runs against instructions naming a ref that is gone. Both writes
@@ -2338,34 +2029,13 @@ a settled pull request adds no record per cadence.
 exactly the rules and in exactly the order the umbrella's terminal settles them in, and a cancellation buys no
 shortcut through any of them — a consumer that is live again keeps the ref whether or not its owner is closed.
 
-What a cancellation does change is which ledger the rule is read against. The count the split writes before its
-first create is what tells a partial ledger from a whole one, and a cancelled loop can never reach it: the children
-it did not make are ones nothing is going to make, so the ref would be held on a proof no pass could ever complete
-and the terminal with it. So the loop that stops writes down that its register is **final** — which it may, because
-every barrier that ends it is asked after the write that records the child in hand, and no further one will be
-opened. The ref then goes by the ordinary rule, once every child the split actually cut has ended.
+On cancellation the loop can seal the register of children it actually created. A resumed walk must first check for
+an unrecorded child at the next index. The [seal][late-state] lets cleanup proceed once the recorded children have
+ended, even if the manifest called for more.
 
-The one cancellation that seals nothing is a **resumed** walk stopped before it reached the first unrecorded index.
-A create is a request and the write recording it is another, so a pass that died between them left a child on GitHub
-with nothing naming it; the adoption lookup is what answers that, and until this walk has asked it the register
-cannot be called complete. There the ref stays held on the count, exactly as before.
-
-**One branch is this ending's own to take on**, and only one. The transaction settles the held pull request and
-records
-the branch that PR carried in two writes — the second is the retirement, and retiring ahead of a supersession that
-might not land would let the children loose beside a change still carrying their work. A close in that window leaves
-a cycle whose candidate is preserved, whose held PR is closed, and whose branch nothing on the record names, so
-settling around it would retire the owner over a branch the remote keeps for good. A cancellation whose kept
-cycle therefore resolves that branch and records it as owed — off the announcement's own *receipt* rather than off
-the phase, because a park at the supersession is resumed from the top of the transaction, which rewrites the
-earlier boundaries while stepping over the announcement it already made; a second failed attempt stands at
-`splitting` with the receipt still set. Not before that receipt, since the snapshot is created *and proved* ahead
-of the first child and the branch stops being the only copy there. Only where the record names no branch already,
-in any state. And only once the held PR above is actually *settled* — that boundary is written *before* the
-supersession is attempted, so it says the attempt was reached and nothing about whether it landed, and inferring
-the branch while the pull request is still open would delete, out from under a change a human can still see, the
-branch that change is built on. Nothing is lost by waiting: the pull request is re-asked every visit, and the one
-that closes it takes the branch on.
+The [closed-owner sweep][closed-owner-sweep] also recovers a branch if the held PR was settled before its branch
+could be recorded (step 3b). The announcement receipt survives retries that overwrite the phase, including a second
+failed supersession that leaves the transaction at `splitting`.
 
 **Every child that already exists is left entirely alone.** A cancellation mid-loop finds real GitHub issues carrying
 real slices of somebody's work, and what happens to them next is a human's decision rather than this ending's: they
@@ -2380,48 +2050,23 @@ child nothing: the entry's obligation was the receipt, and there is no receipt. 
 write to the owner's own pinned comment, and it is what lets a settled cycle read as settled — left pending, they
 would say the ending is unfinished forever, on an obligation no pass is ever going to discharge.
 
-Nothing about the ref goes unsaid by that silence. The transport drops this host's copy of the ref *before* it
-touches the remote and refuses the whole reclamation if that copy cannot be proved gone, so a child reopened
-afterwards finds no mirror, asks the remote once, and is stopped and told by its own guard on its own dispatch —
-which is where a receipt would only ever have been read.
+A reopened child still gets an explanation from its own [reuse guard][reuse-guard] when the snapshot is gone.
 
-**A reopen resumes nothing, and skips no part of the ending.** The mark is irreversible within the cycle, so a
-human who reopens the issue does not get that cycle back, and both labels an adjudication can be wearing name a
-handler that would act on the issue rather than settle it. Reopening fast enough does not undo it either: reaching
-the closed-owner route at all is what says a close was *observed*, so an issue that pass finds open again — a human
-who reopened it between the poll and the worker's refetch — is marked cancelled all the same, and stopped there,
-unless its record has moved on to a cycle restarted after the close, which that close does not end and the pass
-leaves alone. Nothing external is done to an issue somebody has just reopened and no terminal is written; the mark is
-what hands it to the guard below from the next tick. The dispatcher's own pinned-state guard catches that
-window: it runs exactly the reconciliation above, reaches no handler, and writes the same terminal below. It *runs*
-the cleanup rather than merely refusing because the closed-owner sweep visits closed issues only, so a refusal with
-nothing behind it would freeze the issue until somebody closed it again. What it does not do is close the issue: a
-human just reopened it, and the label is the whole of what this pass has standing to write.
-
-Which labels that ending may be written from is the whole of what the label decides here — *whether* it is refused
-is not, since a cancelled cycle is refused under every label including none at all. The two an adjudication runs
-under are the two the terminal is declared out of. From the unlabeled state the record answers instead, because
-three different issues wear that same nothing: an operator who took `rejected` off, a human who stripped a workflow
-label mid-cleanup, and an ending whose terminal write GitHub refused. A cycle whose terminal is proved applied is
-not handed it back, which would undo the one authorization a restart has; one carrying no such proof is owed the
-write and gets it once its obligations settle.
+**Reopening the owner leaves the cancellation in force.** If the issue reopens between the poll and the worker's
+fetch, the worker marks the observed cycle cancelled and stops before any external effect or terminal write. It
+leaves a newer cycle alone. On the next tick the [dispatch guard][reuse-guard] runs cleanup with the issue open. It
+checks for a restart first so removing `rejected` after cleanup can authorize a new cycle.
 
 **The terminal comes last, and only once nothing is owed** — branch, ref, and *every* unreconciled `plan_pr` entry on
 the ledger, a recorded number with no preserved description beside it included. That last one is the entry no pass can
-settle: the description the hold displaced is the only copy there was, so nothing may put it back or close over it,
-and the terminal is held until a human repairs the record rather than closing a pull request this cycle cannot show it
-ever marked. What the ending *does* discharge is the child receipts, which are recorded `pending` when each child is
-created and which nothing has ever moved: `rejected` authorizes a restart, and a restart projects its fresh cycle only
-over a ledger with nothing unreconciled on it, so leaving them would retire an owner whose restart then refuses for
-good. Saying so changes nothing on the children themselves. That last reading is wider than what the pass acts on,
-deliberately: acting takes the hold's own record, since releasing one means knowing which pull request this cycle
-marked, while being owed takes the ledger, because an entry left under a number a later write cleared is still an
-obligation and a retired owner is one nothing revisits. It is what a restart counts too, so retiring over one would
-refuse the fresh cycle that terminal is meant to authorize. An owner that has settled all of them is handed
-`rejected`, which is both the honest end of the cycle and what takes the issue out of the closed-owner sweep for good
-— every label the sweep queries is one the owner keeps until this write lands, and this write is the only thing that
-takes one off. So a cancellation that finishes
-costs a bounded number of passes, and one that cannot — a remote that refuses a delete, a consumer that is live again,
+settle, so the terminal is held until a human repairs the record rather than closing a pull request this cycle cannot
+show it ever marked. What the ending *does* discharge is the child receipts, since leaving them would retire an owner
+whose restart then refuses for good; saying so changes nothing on the children themselves. Why being owed is read off
+the ledger where acting takes the hold's own record is in [the closed-owner sweep][closed-owner-sweep]. An owner that
+has settled all of them is handed `rejected`, which is both the honest end of the cycle and what takes the issue out of
+the closed-owner sweep for good — every label the sweep queries is one the owner keeps until this write lands, and this
+write is the only thing that takes one off. So a cancellation that finishes costs a bounded number of passes, and one
+that cannot — a remote that refuses a delete, a consumer that is live again,
 a ledger a human has to settle — keeps the label, keeps being visited, and says on every visit what it is still
 holding. An issue that never entered the late gate has no cycle to end and is not touched at all, which is every
 umbrella the initial decomposer made.
@@ -2461,18 +2106,9 @@ orchestrator left marked and open — while a child receipt and an untypeable co
 domain, and a restart that reached its retirement over one of those would be refused there with its marker already
 down.
 
-The restart itself is a transaction over that same pinned comment, and each step is idempotent so a crash resumes at
-the one still owed. The marker naming the cycle it intends, the cycle it succeeds, and the label it means to apply
-goes down **first** — a tick that died between the write and the effects has to finish *that* cycle rather than mint
-a second one and announce it twice. Then one notice on the thread, suppressed by a marker scoped to the cycle being
-minted, and the target label, skipped where the issue already wears it and this orchestrator is what applied it —
-a name somebody else applied is taken off and put back, since the restart's own application is what separates the
-fresh cycle from its predecessor's terminal in the label history the ending reads. Only once both have reconciled is
-the marker retired. Which label it is comes from the current `DECOMPOSE` setting when the marker is written and from
-the record thereafter, so a restart begun under one setting and resumed under the other finishes what its own notice
-announced.
-A refusal from either effect keeps the marker standing and is said out loud on both sinks; `backlog` / `paused` defer
-the whole of it, since the authorization sits on the issue's own surface and no tick can lose it.
+The [restart marker][late-state] fixes the new cycle and target label before the notice goes out. A retry finishes
+the same restart even if `DECOMPOSE` has changed. A failed notice or relabel leaves the marker in place and reports
+the failure to both sinks. The issue itself preserves the authorization across a hold.
 
 What the fresh cycle inherits is what is true about the **issue** rather than about the attempt that ended: the
 pinned comment's own identity, the bounded list of comment ids this orchestrator posted, the cumulative usage the
@@ -2508,11 +2144,9 @@ ledger is refused with them, since an entry this binary could not type may be ex
 Either way the issue is handed back naming what stands — their comment stands, whatever the split created stands,
 and the recorded verdict stands — and which of those to keep is a decision about things that already exist.
 
-A generation that **does** advance carries none of the previous one's split receipts. `late_split_children` and
-`late_links_announced` are cleared with the counter, because both are one-shot and positional: a register carried
-forward would have the new manifest adopt an old child by index, and a link receipt carried forward would swallow the
-announcement the new split owes. What is *not* cleared is either external ledger — a ref the remote holds is owed
-whatever this generation decides next.
+A generation that **does** advance carries none of the previous one's split receipts: `late_split_children` and
+`late_links_announced` are cleared with the counter, and neither external ledger is, each for the reason [late
+generation state][late-state] gives.
 
 ## What the humans can still change while a candidate is frozen
 
@@ -2535,9 +2169,8 @@ that stage, and still reaches whichever agent it routes to. Guidance a park's no
 same way, until an agent has been handed that guidance (below). What only *observes* a reading leaves
 `user_content_hash` where it was: the baseline a generation takes on its first tick records the local fingerprints
 alone, and a drift park nobody has answered moves no baseline but the shared watermark, past the notice it posts.
-Nothing writes it without a consumption; an issue with none has the reading an adjudication carries on over kept as
-observed instead (below). Nor
-does a developer run that did not happen move it: the consumption rides the write that reconciles what the run left, so
+An issue without a baseline keeps the observed reading separately (below). A developer revision updates the baseline
+when it reconciles the run, so
 a pause, a shutdown sweep, a launch the run circuit refused, or a close latched before the resume or while the run was
 out leaves `user_content_hash`, the local watermark, and the replies still owed where the prior tick left them — the
 park a refused launch takes may still move the shared one past its own notice. So does a run whose CLI stopped before it
@@ -2691,25 +2324,21 @@ one withdrawn -- goes through the delivery's own recording in that same write: r
 otherwise parked for a human (`report_undeliverable`) with the report owed (`developer_report_owed`), so a successful
 report is never silently dropped. The late coordinator does not wait on that park: the next tick adjudicates or hands
 back the re-measured candidate as ever, and the debt stands until a report pays it, the review stages keeping the
-reviewer off until then. A reconciliation that parks over a clean commit it only could not measure hands the report
-on in the park's own write the same way, since the bare continue that answers that park re-measures the very commit
-with no developer run and so no report of its own. Any other park writes the park and the guidance it consumed first
-and withdraws the capture right behind them, so a process lost between the two leaves the capture for the recovery to
-finish again rather than buying a second developer run. A return a `paused` or `backlog` held keeps the capture and
-nothing else: the
-dispatcher asks its recovery ahead of the late coordinator, before another revision, an adjudicator, or a bare
-continue's re-read could run, and finishes it once the control comes off
-(`workflow/stages/decomposition/captured_revision.py`) — the owner's latch, the obligations, and the reading the run was
-handed asked again, that reading cut where it counted so nothing written since is consumed, and the reconciliation run
-on a result rebuilt from the capture, every write it makes while the capture is pending a strict edit -- its park and
-the guidance that park consumes landed through a guarded commit decided on everything the handoff froze, so a
-generation advanced meanwhile refuses it, as much as the handoff -- held to the close latch and
-the admission read again behind the edit's own walk to the comment, so a control, close, edit, or move landing while it
-reads, or while that walk does, writes nothing at all, and a close latched there, or read by any fetch of the issue the
-recovery made -- the dispatcher's admission of the capture included -- cancels the cycle in that dispatch, so reopening
-the issue revives nothing of the capture; a close the
-recovery cannot record as ended there -- the comment would not read again, or refused the write -- is latched for that
-cycle in the process's close latch, so every later barrier ends it whatever a reopening shows.
+reviewer off until then. A bare continue on `late_revision_unmeasured` only repeats the measurement. The park must
+therefore hand off the report itself. [Capture
+recovery](../state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch) covers withdrawal
+after other parks. If `paused` or `backlog` held the return, dispatch tries to finish the capture once the hold
+lifts, before another revision, adjudication or retry.
+
+Recovery (`workflow/stages/decomposition/captured_revision.py`) checks the owner's close latch and obligations, then
+reads the requirements up to the original cutoff so later guidance stays unread. It rebuilds the result from the
+capture and uses strict edits while the capture is pending. It records the park and
+the guidance it consumed in a guarded commit based on the frozen handoff. Advancing the generation prevents both
+that commit and the handoff. Recovery checks the close latch and admission again after locating the pinned comment.
+A new control, close, edit or move during either read blocks the write. A close seen by any issue fetch during
+recovery, including initial admission, or recorded by the latch cancels the cycle on that dispatch. Reopening the
+issue cannot revive the capture. If the comment cannot be read or the cancellation write fails, the process keeps
+the close latched for this cycle so later checks still end it.
 The handoff is frozen over the split's children and ledgers at the launch, so one recorded since retires the
 capture, and a head read again as anything but the commit the capture froze reconciles nothing. Behind a settled
 capture, every whole-state write the recovery's owner read makes lands as a guarded commit decided on what the
@@ -2731,7 +2360,7 @@ bare continue re-runs that reconciliation alone rather than paying for a second 
 **Guidance means the same thing with nothing parked.** An adjudication in flight, or one that already recorded a
 verdict, is still work a human can ask to be different — so the developer is resumed there too, and the re-measured
 candidate that comes back advances the generation, which is what stops a verdict taken over the old work from
-applying to the new. Folding the comment into the baseline instead would consume an instruction without acting on it.
+applying to the new.
 The one reply that lands here with nothing to do is a bare `/orchestrator continue`: no park is waiting on it and no
 candidate needs certifying. A bare `/orchestrator add-agent-runs N` is no guidance either — what it widens is the run
 allowance, which the run-limit hold answers — so it resumes no developer, and the adjudication carries on past it.
@@ -2822,3 +2451,9 @@ reviewer runs the verification itself (see
 [retry-budget]: ../state-machine/labels-and-state.md#the-retry-budget
 [agent-run-circuit]: ../state-machine/labels-and-state.md#the-agent-run-circuit
 [size-gate]: ../state-machine/delivery-stages.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr
+[implementing]: ../state-machine/delivery-stages.md#_handle_implementing-label-workflowimplementing
+[decomposing]: ../state-machine/delivery-stages.md#_handle_decomposing-label-workflowdecomposing
+[exemption-rotation]: ../state-machine/labels-and-state.md#exemption-identity-and-rotation
+[closed-owner-sweep]: ../state-machine/delivery-stages.md#closed-owner-cleanup-sweep-no-label-of-its-own
+[umbrella]: ../state-machine/delivery-stages.md#_handle_umbrella-label-workflowumbrella
+[reuse-guard]: ../state-machine/delivery-stages.md#the-reuse-guard-every-dispatch-ahead-of-every-handler

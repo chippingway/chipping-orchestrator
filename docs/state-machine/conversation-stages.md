@@ -14,9 +14,7 @@ What each prompt grants and forbids, and how a session is continued across round
 ## `_handle_question` (label `question`)
 - **Trigger**: each tick while the label is `question`. Also runs on closed-`question` issues — that's the terminal
   signal the handler consumes.
-- **Input**: issue + comments + pinned state (`question_agent` / `question_session_id`, awaiting-human keys). The label
-  is operator-applied — no other handler routes into `question` automatically, and `question` is deliberately NOT in
-  `_FAMILY_AWARE_LABELS` so fan-out concurrency is preserved.
+- **Input**: issue + comments + pinned state (`question_agent` / `question_session_id`, awaiting-human keys).
 - **Internal flow**:
   1. **Terminal close.** If the issue is closed, stamp `question_closed_at`, set label `done`, write pinned state, tear
      down the per-issue worktree + local branch via `_cleanup_question_worktree` (kept where the record, read again at
@@ -471,6 +469,10 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   issue's number does not put that number on the title, since the body beside it is already what says which issue
   the plan is for — and `pr_opened` is emitted with `stage="discussion"` only on the branch that really opened
   one. The label is untouched throughout: no `validating`, no `documenting`, no `in_review`.
+  When the stage records an open plan PR, new or recovered, it parks the issue under `discussion_plan_published`
+  (`stages/discussion/publication_parks.py`). The notice names the file and PR, confirms that the branch changes
+  only that file, and asks humans to review the plan there and relabel the issue to `workflow:implementing` when
+  they want it built. No further discussion round opens while the plan PR stands.
 - **Output**: the agent's response quoted in an issue comment pinging `HITL_MENTIONS`, or the matching park comment;
   `awaiting_human=True` with the durable `park_reason` re-set after `_park_awaiting_human` clears it. Or, on the
   terminal arcs above, the usage receipt plus the flip to `done` / `rejected` — and on the holds, nothing at all. That

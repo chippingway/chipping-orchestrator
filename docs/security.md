@@ -53,8 +53,7 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   `permissions: contents: read` at the top level and references no secrets
   ([`configuration.md#continuous-integration`](configuration.md#continuous-integration)). See
   [Fork-PR secret policy](#fork-pr-secret-policy).
-- **No CI publishing / deploys unless run on a protected ref** — in repo + operator-owned. Documentation deploys
-  run only on `main` through `github-pages`; restrict that environment's deployment branches to `main`. See
+- **No CI publishing / deploys unless run on a protected ref** — in repo + operator-owned. See
   [No CI publishing / deploys outside protected refs](#no-ci-publishing--deploys-outside-protected-refs).
 - **Backup / restore drills** — operator-owned. See [Backup and restore drills](#backup-and-restore-drills).
 - **Agent container containment and outbound policy** — in repo + operator-owned. The Compose service in
@@ -104,13 +103,12 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   environment or in the settings the orchestrator hands its agents, with settings that do not load, or with a CLI
   signed out. The
   [agent home volume](configuration/operations.md#signing-the-agent-clis-in-in-a-container) holds every sign-in, and
-  Antigravity's keyring beside the password that unlocks it, so its backups are secrets. Their
-  build context is the allowlist [`../Dockerfile.dockerignore`](../Dockerfile.dockerignore) declares: the packaging
-  files, the hashed requirements, the agent image's entry point, start checks, and CLI policy files, the Python
-  modules in the package's tracked directories, and the two `.env` templates, so no `.env`, credential, worktree,
-  cache, or `analytics-db/data/` file reaches the daemon. An untracked module in a tracked directory does,
-  and would be packaged, so build them from a clean checkout. Dependabot moves none of these pins, and the Debian
-  packages the images add come unpinned from the archive when their layer builds.
+  Antigravity's keyring beside the password that unlocks it, so its backups are secrets. Their build context is the
+  allowlist [`../Dockerfile.dockerignore`](../Dockerfile.dockerignore) declares
+  ([what it lets through](configuration/operations.md#build-an-image)), so no `.env`, credential, worktree, cache, or
+  `analytics-db/data/` file reaches the daemon. An untracked module in a tracked directory does, and would be
+  packaged, so build them from a clean checkout. Dependabot moves none of these pins, and the Debian packages the
+  images add come unpinned from the archive when their layer builds.
   The `ci`, documentation, and vulnerability-scan workflows accept unhashed PyPI installs for their tooling: `pipx`
   pins Poetry and the export plugin's top-level versions, while their transitive dependencies resolve fresh, unlike
   the fuzzing image's hashed tooling above. The sdist smoke install also resolves `poetry-core` through
@@ -118,13 +116,11 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   Scorecard's Pinned-Dependencies check may report them. CI accepts this tradeoff for tooling and package verification.
   Dependabot covers `pip` and `github-actions` in [its configuration](../.github/dependabot.yml), stamping every
   update PR with `workflow:dependencies` plus `workflow:github_actions` or `workflow:python:pip`. A maintainer selects
-  the dependency queue with one label filter. For routine version updates, `github-actions` uses its supported
-  ecosystem-wide window to hold every release for 30 days; `pip` holds a major or unclassified release for 30 days and
-  a minor or patch for 14 days. Dependabot's cooldowns do not delay security updates; manual Poetry resolutions need
-  the release-age override under [Dependabot security updates](#dependabot-security-updates). Dependabot allows only
-  direct dependencies in the `pip` entry's `allow:` rules. An advisory against a transitive dependency needs its own
-  rule added before a PR can open for it
-  ([`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration)).
+  the dependency queue with one label filter. Its cooldown windows for routine version updates and the `pip` entry's
+  direct-dependency `allow:` rules are in
+  [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration).
+  Dependabot's cooldowns do not delay security updates; manual Poetry resolutions need the release-age override under
+  [Dependabot security updates](#dependabot-security-updates).
 - **Actions pinned to immutable commit SHAs** — in repo. Every `uses:` in
   [`../.github/workflows/`](../.github/workflows/) names a full 40-character commit SHA with the release it belongs to
   in a trailing comment, so a retagged release cannot change what a run executes; Dependabot's `github-actions` updates
@@ -218,12 +214,10 @@ existing lock does not need it. See
 [`../.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) is the CodeQL advanced setup. It is the one scan
 here that reads the repository's own code rather than its dependencies.
 
-- The workflow runs CodeQL's default queries for Python on pushes to `main`, pull requests targeting `main`, and a
-  weekly schedule. Python uses `build-mode: none`, so the scan neither installs dependencies nor executes project
-  code.
-- The workflow declares `contents: read` at the top level. Its analysis job restates that grant and adds only
-  `security-events: write` for the result upload; it reads no secrets. The checkout and CodeQL actions are SHA-pinned
-  and covered by the same Dependabot and repository-test policy as every other workflow action.
+- What the workflow runs, on which events, and with which token grants is in
+  [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration): the
+  scan neither installs dependencies nor executes project code, and its job reads no secrets. The checkout and CodeQL
+  actions are SHA-pinned and covered by the same Dependabot and repository-test policy as every other workflow action.
 - Findings land on the Security tab, and once the baseline is clean a merge can be made to wait on them — through a
   **ruleset**, not through the required-check list. At `Settings → Rules → Rulesets`, target `main` with the
   **Require code scanning results** rule, select **CodeQL** as the tool, and set the two alert thresholds ([GitHub
@@ -606,13 +600,9 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   ([`configuration.md#local-verification-gate`](configuration.md#local-verification-gate)). Set
   `VERIFY_COMMANDS=python3 -m pytest -q;ruff check .` (or your project equivalent) so an AI-produced regression is
   caught locally before the PR is advertised to humans for merge.
-- **CI on every PR.** [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) re-runs Ruff, WPS, and tests with a
-  report-only coverage summary on Python 3.12, 3.13, and 3.14, then installs the built wheel and sdist, launching the
-  console script and reading the packaged `.env` templates from each;
-  [`../.github/workflows/dependency-review.yml`](../.github/workflows/dependency-review.yml) blocks
-  vulnerable / non-compliant deps; [`../.github/workflows/docs.yml`](../.github/workflows/docs.yml) builds the
-  documentation site strictly and checks its links. Mark every one of those checks **required** in branch protection
-  (see [Required checks](#required-checks)).
+- **CI on every PR.** The `ci`, `dependency-review`, and documentation `build` checks run on every PR, and
+  [Required checks](#required-checks) lists what each one covers. Mark every one of those checks **required** in
+  branch protection.
 - **Human merge by default.** The orchestrator is permanently manual-merge-only — it pings HITL handles when a PR is
   mergeable but never calls `gh.merge_pr`. A human clicks Merge on every PR that lands.
 - **Sandboxing reminder.** Agents are spawned with sandbox-bypass flags; the host (or container / VM) is the real trust

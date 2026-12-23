@@ -117,20 +117,18 @@ path of `~/.local/state/chipping-orchestrator/logs`. It creates the configuratio
 `~/.config` where that is missing, whatever the umask, and writes the file whole, with mode 0600. Only `--clone` and
 `--authors` are required; each other option replaces a default:
 
-- `--repo OWNER/NAME` — the repository the clone's GitHub remote names. That remote is `origin` when it points at
-  GitHub, otherwise the only remote that does, and the `REPOS` entry then records the remote by name.
+- `--repo OWNER/NAME` — the repository the clone's GitHub remote names.
 - `--base-branch BRANCH` — that remote's default branch as the clone recorded it, otherwise the branch checked out.
   Nothing is fetched. A branch given has to be a name git allows for one.
 - `--notify LOGINS` — the `--authors` logins, for `HITL_HANDLE`.
 - `--dev-agent`, `--review-agent`, and `--decompose-agent` — `claude`, `codex`, and `claude`. Each has to be
   `claude`, `codex`, or `agy`, with an executable of that name on the `PATH` `configure` runs with.
 
-`--authors` has no default because it decides whose issues and comments the orchestrator trusts. `configure` checks
-every answer before it reads the clone for the rest of the entry, and all of it before it writes anything
-([setup checks](../configuration.md#setup-checks-and-clone-defaults)). It exits 1 with one message on stderr, having
-written nothing, when an answer is refused or the `REPOS` entry cannot carry it, the message naming the option; when
-`.env` already exists, since it never overwrites one; and when it runs from a source checkout of the orchestrator,
-which reads its own `.env` ([development](../development.md)).
+`configure` checks every answer before it reads the clone for the rest of the entry, and all of it before it writes
+anything ([setup checks and clone defaults](../configuration.md#setup-checks-and-clone-defaults)). It exits 1 with one
+message on stderr, having written nothing, when an answer is refused or the `REPOS` entry cannot carry it, the message
+naming the option; when `.env` already exists, since it never overwrites one; and when it runs from a source checkout
+of the orchestrator, which reads its own `.env` ([development](../development.md)).
 It writes no token into `.env` and loads no configuration, so it runs on a host that has none yet.
 
 `.env` does not expand `$HOME` or `~`, which is why `LOG_DIR` is written as an absolute path. To change it, edit that
@@ -197,11 +195,8 @@ poller:
 
 `pipx runpip chipping-orchestrator check` is pip's dependency check. `chipping-orchestrator check` checks the setup
 in the environment the systemd user service runs with ([checking a setup](../configuration.md#checking-a-setup)):
-`HOME`, `USER`, and the absolute entries of `PATH`, taken from the shell it runs in, and nothing else from it. Its
-settings come from `~/.config/chipping-orchestrator/.env` and its tokens from the token files, as the service's do, so
-an exported `GITHUB_TOKEN`, `REPOS`, `ALLOWED_ISSUE_AUTHORS`, agent binary override, or `ORCHESTRATOR_SKIP_DOTENV`
-cannot make it pass where the service would fail. Run it as the service user, from a shell whose `PATH` holds the
-directories the service is given.
+`HOME`, `USER`, and the absolute entries of `PATH`, taken from the shell it runs in, and nothing else from it. Run it
+as the service user, from a shell whose `PATH` holds the directories the service is given.
 
 It resolves the settings and target checkouts as a start does, refuses an empty author allowlist, finds a token for
 every `REPOS` entry, and finds every agent binary the three roles run on that `PATH`, honoring `CLAUDE_BIN`,
@@ -1485,9 +1480,8 @@ finished ones not yet reclaimed, and add the caches when `CACHE_DIR` points ther
 The service joins one bridge of the deployment's own, with the interface name `AGENT_BRIDGE`, `orch-agent0` by
 default, the IPv4 subnet `AGENT_SUBNET`, and, only when `AGENT_IPV6` is `true`, the IPv6 subnet `AGENT_SUBNET_V6`.
 Pick subnets no other network on the host or the LAN uses. The bridge carries no traffic between containers on it,
-and the service publishes no port. Neither keeps the container off the host or the LAN: from a bridge, a container
-reaches every port a host service listens on beyond the host's loopback, through any of the host's addresses, a port
-the host publishes on all of them included, and every machine the host routes to. A port bound or published on the
+and the service publishes no port. Neither keeps the container off the host or the LAN
+([what it reaches from a bridge](../security.md#agent-container-boundary)). A port bound or published on the
 host's loopback alone, as [`analytics-db/compose.yml`](../../analytics-db/compose.yml) publishes the analytics
 database's, does not answer from a bridge, with or without a policy: Docker's port publishing makes such a binding
 host-only. Only a firewall on the host closes the rest, and only the operator installs one.
@@ -2511,9 +2505,8 @@ For manual security fixes younger than 14 days, follow the
 
 Three workflows run the [parser fuzz targets](../development.md#fuzzing-the-parsers) under ClusterFuzzLite. Each
 builds `.clusterfuzzlite/Dockerfile` from the revision it checks, packages both targets with their seeds, options, and
-dictionaries, and fuzzes them with the 64 KiB, 2048 MiB, and 10-second limits their `.options` files set. The action
-starts a prune's corpus merge with no flags at all, so the build writes those limits into each packaged target's
-wrapper, where they hold every run, the merge included:
+dictionaries, and fuzzes them with the 64 KiB, 2048 MiB, and 10-second limits their `.options` files set, which
+[hold every run](../development.md#seeds-limits-and-dictionaries), a prune's corpus merge included:
 
 - [`../../.github/workflows/clusterfuzzlite-pr.yml`](../../.github/workflows/clusterfuzzlite-pr.yml) runs on every
   pull request, a fork's included, in `code-change` mode for 600 seconds from the committed seeds alone. Its build
@@ -2659,12 +2652,11 @@ executes commands without syncing. The wrapper's install policy, timeouts, and s
 
 Poetry uses an inherited `VIRTUAL_ENV` or non-base `CONDA_PREFIX` even with `virtualenvs.in-project = true`.
 Prefix every manual Poetry command with `env -u VIRTUAL_ENV -u CONDA_PREFIX` so it selects this checkout's `.venv/`.
-Agent and verify subprocesses remove `VIRTUAL_ENV` and its `bin` directory from `PATH` for all managed repositories;
-Conda markers and their `PATH` entries stay together so Conda-based targets keep a consistent activation. Commands for
-a Poetry target launched from Conda must explicitly deactivate it or use the manual override above. Without that
-override, `poetry sync` can remove unrelated packages from the operator's active Conda environment; the subprocess
-filter does not protect it. The launcher clears both markers for its dependency install, while its Python process
-inherits the caller's Conda activation.
+Agent and verify subprocesses drop `VIRTUAL_ENV` but keep a Conda activation
+([secret stripping](../configuration.md#secret-stripping)), so commands for a Poetry target launched from Conda must
+explicitly deactivate it or use the manual override above. Without that override, `poetry sync` can remove unrelated
+packages from the operator's active Conda environment; the subprocess filter does not protect it. The launcher clears
+both markers for its dependency install, while its Python process inherits the caller's Conda activation.
 
 The manifest accepts Poetry `>=2.4,<3`; CI and developer setup pin `2.5.1`. Poetry 2.4 is the minimum for the
 [release-age setting][poetry-release-age] in [`../../poetry.toml`](../../poetry.toml), which holds new releases for
@@ -2678,8 +2670,7 @@ stay free of `[package.source]` entries.
 Keep runtime dependencies' lower bounds and major-version caps in the manifest, and keep each locked version
 within its declared range. Repository checks accept lock-only updates within those ranges. Raise runtime lower
 bounds with manual updates; for a lock-only security update, raise the affected lower bound to exclude vulnerable
-releases. Use the [manual security-fix procedure](../security.md#dependabot-security-updates) for security fixes
-younger than 14 days.
+releases.
 
 [dependabot-labels]:
   https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#labels
@@ -2879,9 +2870,8 @@ verification commands, and development service units. Published-package users in
 
 ### Launcher dependency refresh
 
-Dependency refresh by the source wrapper is developer tooling. Its fingerprints, timeout behavior, and optional
-groups are in the [developer guide](../development.md#launcher-dependency-refresh). Stop all processes using a pipx
-environment before upgrading or reinstalling the package.
+Dependency refresh by the source wrapper is [developer tooling](../development.md#launcher-dependency-refresh). Stop
+all processes using a pipx environment before upgrading or reinstalling the package.
 
 ## Running more than one poller
 
@@ -4199,13 +4189,13 @@ control label comes off; the authorization is not lost meanwhile.
   finishing) the child is what lets both go. That includes a child the umbrella no longer tracks: after an edit
   re-decomposed the umbrella, the children its drift notice named as ORPHANED are still the ref's recorded consumers,
   so an orphan left open (or one the orchestrator cannot read) holds the ref and the umbrella after every replacement
-  is done. A replacement that re-decomposition pointed at the ref is a recorded consumer as well, so it holds the ref
-  exactly as an original does until it is closed — reopened after it resolved included. Close the orphans that no
-  longer apply; the ref goes on the next dependency poll that finds the replacements resolved and every recorded
-  consumer, original or replacement, closed. Where the re-decomposition kept work for the parent, the same hold
-  shows as a parent staying on `workflow:blocked` after every child is `done`, logging what it holds its return to
-  implementation on; closing the consumers is what lets it go. On its way out it retires the split's late cycle, so
-  its next implementation run starts a cycle of its own rather than looking for the split's superseded candidate.
+  is done. Close the orphans that no longer apply; the ref goes on the next dependency poll that finds the
+  replacements resolved and every recorded consumer, original or
+  [replacement](../state-machine/delivery-stages.md#_handle_umbrella-label-workflowumbrella), closed. Where the
+  re-decomposition kept work for the parent, the same hold shows as a parent staying on `workflow:blocked` after
+  every child is `done`, logging what it holds its return to implementation on; closing the consumers is what lets it
+  go. On its way out it retires the split's late cycle, so its next implementation run starts a cycle of its own
+  rather than looking for the split's superseded candidate.
 - An umbrella that will not close with **nothing owed at all** — every obligation `reconciled`, no failure on
   either sink. The issue was split on the far side of publication, and the pull request that split superseded is
   open again (or was merged, or has been pushed to since). Everything the umbrella still had to do was licensed by
@@ -4478,8 +4468,8 @@ Every gate fails closed, and they are asked cheapest first. Nothing is deleted u
    That period is a constant, not a knob: what a shorter one buys is the chance to delete a tree somebody is standing
    in.
 
-Ambiguous evidence is not permission. Every probe answers "confirmed", "refuted", or "could not read", and the third
-is never collapsed into either: a reading that failed keeps the artifact exactly as a reading that said no does.
+Ambiguous evidence is not permission: a reading that failed keeps the artifact
+([how each probe answers](../security.md#scheduled-artifact-reclamation)).
 
 ### What it deletes, and in what order
 
@@ -4506,8 +4496,7 @@ the next pass to start over on.
 
 **There is no retry, and that is deliberate.** The first refusal ends the pass *for that candidate*; the ones behind it
 are still evaluated. Nothing is written down — no queue, no ledger, no backoff state — because the discovery that found
-the candidate once finds whatever is left of it again. That is what makes a repeated pass cheap: it reads the host as
-it is now and reports whatever is already gone as done. A candidate refused by a branch-protection ruleset therefore
+the candidate once finds whatever is left of it again. A candidate refused by a branch-protection ruleset therefore
 reports `failed` once per pass until the rule or the branch changes, and costs one pass each time.
 
 ### Reading a cleanup result
@@ -4726,5 +4715,5 @@ When each setting's change takes effect:
   reaches the repository
 - `ORCHESTRATOR_BASE_BRANCH` — developer source wrappers capture this before the restart loop, so editing it requires
   restarting the wrapper itself ([developer guide](../development.md#development-restart-wrapper)). The Python
-  process picks it up on the same next start. An installed package never uses it: the
-  [self-restart guard](../architecture.md#process-model) runs only in a source checkout.
+  process picks it up on the same next start. An installed package
+  [never uses it](../configuration.md#cadence-and-budgets).
