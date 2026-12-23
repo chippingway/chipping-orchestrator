@@ -152,8 +152,7 @@ sample also names the trajectory turn it is numbered under by the key it is sett
 only under another key links none. A sample holds allowlisted counters and
 correlation metadata -- identities, positions, model and provenance, settlement, counters and their evidence -- and no
 prompt, response or tool text, or reasoning, and every string in the field passes the same secret redactor as the free
-text before it is charged. Nothing reads the field back into a decision: `run_usage`, the cost evidence, the per-issue
-accounting and pinned totals, the claude `turns`, and the timeline are what they would be without it.
+text before it is charged. Nothing reads the field back into a decision.
 
 **Join keys.** The envelope and correlation context double as join keys back to the numeric sinks. `invocation` is
 the exact one: the identity the tracked spawn minted for the process and stamped on its result, written whole in the
@@ -451,9 +450,8 @@ use literal values and absolute paths because they do not expand `$HOME` or othe
 
 Rotate the cron log, and stop maintenance jobs as well as the poller before replacing their shared pipx environment.
 
-Only run the prune command while the orchestrator is stopped or guaranteed not to append trajectories. The
-shared `/tmp/chipping-orchestrator-trajectory.lock` serializes operator cron jobs with each other, but not with the live
-orchestrator process: the lock the append and the prune share (minted on
+The shared `/tmp/chipping-orchestrator-trajectory.lock` serializes operator cron jobs with each other, but not with the
+live orchestrator process: the lock the append and the prune share (minted on
 `observability/analytics/sink.py`) is a process-local `threading.Lock`, not an interprocess file lock. An
 external prune process can race with the live polling process and lose a record appended to
 the old inode between the prune read and `os.replace`. Schedule pruning after at least one mirror run if the remote
@@ -563,10 +561,8 @@ a strip (tool results, user turns) are turn inputs billed on the next turn; it a
 unknown, and why, and that Codex's cached tokens are counted once inside its input. An observed counter the line
 carries no count for is drawn as `unknown`, never as a zero. A turn no step names — a
 subagent's closing message, known only from its hand-back — has no boundary to draw a strip at, so its output count
-shows in the run-level row alone. The sink writes the `run_usage` summary on every record but one marked
-`stream_refused`, whose run published no total, so any other whose summary is missing or not an object is a hand-edited
-or damaged line; either renders without the run-level row rather than failing,
-and any per-turn strips its `turns` carry are still drawn.
+shows in the run-level row alone. A record the read model parses with `run_usage=None` renders without the run-level
+row rather than failing, and any per-turn strips its `turns` carry are still drawn.
 The fixtures `is_fixture` flags are tagged in the overview table and the run-level picker (the `[fixture]` prefix rides
 the run option; and the detail card carries
 a notice) so the operator can tell the inherited test-suite records from real runs even with the toggle off. When the

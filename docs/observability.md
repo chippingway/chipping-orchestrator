@@ -78,15 +78,14 @@ the Postgres column the sync loads it into. The stream includes `stage_enter`, `
 a [`task_snapshot` or `observation_diagnostic`](observability/event-streams.md#task-snapshot-records), and a live
 automated reviewer's verdict a [`review_batch` with a `review_finding` per numbered
 item](observability/event-streams.md#review-batch-records) of its feedback, and a developer handed those items a
-[`finding_assessment` per item it scores](observability/event-streams.md#finding-assessment-records). A run's
-`agent_exit` record, its optional trajectory, and an observation of its reply name the process by one
-[invocation identity](observability/event-streams.md#agent_exit-records), never by a session id or a review round.
+[`finding_assessment` per item it scores](observability/event-streams.md#finding-assessment-records).
 The daily terminal-artifact maintenance pass writes one analytics-only
 [`terminal_artifact_cleanup` record](observability/event-streams.md#terminal_artifact_cleanup-records) per candidate.
 The analytics and audit logs both carry human-wait transitions (`park_awaiting_human`), the per-issue lifetime ledger's
 [`agent_run_budget`](observability/event-streams.md#agent-run-budget-records-both-sinks) transitions, and the late
 size gate's eight [late-split families](observability/event-streams.md#late-split-records-both-sinks). That page
-carries each one's fields, the opt-in `TRACK_SKILL_TRIGGERS` skill evidence on `agent_exit`, the
+carries each one's fields, the [invocation identity](observability/event-streams.md#agent_exit-records) a run's
+records name its process by, the opt-in `TRACK_SKILL_TRIGGERS` skill evidence on `agent_exit`, the
 [session-aware adoption model](observability/event-streams.md#session-aware-skill-adoption) built over it, and the
 once-per-tick retention prune that bounds the file.
 
@@ -97,23 +96,16 @@ Summarized here; the reference is
 
 Opt-in, **default-off** sibling sink holding one `agent_trajectory` record per tracked run: the ordered timeline of
 tool calls / results interleaved with the assistant / user text turns, the offered tools and skills, a denormalized
-`run_usage` summary, a codex run's per-item accounting, the run's per-request usage samples -- each with how its
-context input moved from the request before it on its own branch -- with the coverage of their collection and the
-lead thread's context summary, and the final output. It is deliberately kept out of the analytics sink, its Postgres
-sync, and the analytics dashboard, because the free-text bodies do not belong in the numeric rollup.
-`record_agent_exit` produces it
-from the same stdout the usage parser reads -- an Antigravity or Claude run's request samples included -- behind its
-own fail-open guard, so a trajectory failure can never cost the baseline `agent_exit` record. A Codex run's request
-samples are read instead from the invocation's own lines of its native session log under `CODEX_HOME`, which the
-tracked spawn places by observing the launch -- for a resume, counting the lines the log already held -- whatever the
-sinks, since the run's estimate prices each request they size. That request usage is collected once per exit, before
-the usage parse and either record, and the baseline `agent_exit` record takes only the compaction count and its
-coverage from it, and only while this sink is on, so with this sink off that record states no count.
-Every free-text field is redacted and head/tail truncated and the whole
-record is budget-bounded — but **redaction is not anonymization**: issue content, quoted source, diffs, and the
-agent's own text turns survive in cleartext (a run's hidden reasoning payloads never enter the record), so scope the
-file like the repositories it describes. That page carries the record shape, the join keys back to the numeric sinks,
-the caps, the privacy contract, and the file-backed trajectory viewer that reads it.
+`run_usage` summary, a codex run's per-item accounting, the run's per-request usage samples, and the final output. It
+is deliberately kept out of the analytics sink, its Postgres sync, and the analytics dashboard, because the free-text
+bodies do not belong in the numeric rollup. `record_agent_exit` produces it from the same stdout the usage parser
+reads, behind its own fail-open guard, so a trajectory failure can never cost the baseline `agent_exit` record; that
+record takes only the compaction count and its coverage from the run's request usage, and only while this sink is on.
+Every free-text field is redacted and head/tail truncated and the whole record is budget-bounded — but **redaction is
+not anonymization**: issue content, quoted source, diffs, and the agent's own text turns survive in cleartext (a run's
+hidden reasoning payloads never enter the record), so scope the file like the repositories it describes. That page
+carries the record shape, the join keys back to the numeric sinks, the caps, the privacy contract, how each backend's
+request usage is collected, and the file-backed trajectory viewer that reads it.
 
 ### Trajectory operator workflow
 
@@ -139,26 +131,20 @@ relative path or a directory with no cluster rather than starting an empty datab
 ([external storage](configuration/external-storage.md) moves an existing one there); the schema is an `analytics_events`
 table with an `extras JSONB` catch-all that ingests a new record field with no DDL, a `content_hash` unique index that
 makes a repeated replay idempotent, the `analytics_daily_rollup` materialized view the window-bounded dashboard widgets
-read, and the `analytics_agent_runs` view over `agent_exit` rows. Each run's cost is stored by basis beside its
-completeness and its non-overlapping token total, read through the usage parser's own readers, so the views and rollup
-sum each basis apart and keep unpriced, unattributed, and unknown-total runs visible. The JSONL→Postgres replay and the
-CLI an operator drives it through are owned by `orchestrator/observability/analytics/sync/` and are NOT wired into the
-polling tick, so orchestrator correctness never depends on database availability. That page carries the compose
-commands, the full column and index inventory, the batching / dedup / malformed-line contract, and the
-credential-stripped operator feedback.
+read, and the `analytics_agent_runs` view over `agent_exit` rows. The JSONL→Postgres replay and the CLI an operator
+drives it through are owned by `orchestrator/observability/analytics/sync/` and are NOT wired into the polling tick,
+so orchestrator correctness never depends on database availability. That page carries the compose commands, the full
+column and index inventory, the usage evidence columns each run's cost is stored under by basis, the batching / dedup
+/ malformed-line contract, and the credential-stripped operator feedback.
 
 Upgrading an existing database to [v0.15.0](release-timeline.md#v0150) requires the
 [usage-evidence schema update](observability/analytics-database.md#upgrading-an-existing-database) before the next
-sync or dashboard read: stop those processes, use the release's schema, reapply it, drop the derived daily rollup,
-and reapply to rebuild it. Stored events remain intact; historical usage is not repriced or backfilled.
-[v0.16.0](release-timeline.md#v0160) needs no schema update: its task snapshot, review finding, and usefulness score
-records and the `invocation` and `unpriced_reasons` fields of `agent_exit` ride in `extras`. Those records hold
-bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from.
-
-[v0.17.0](release-timeline.md#v0170) keeps the schema and stores `compaction_count` and `compaction_coverage`
-in `extras` too. The Compose file now requires `POSTGRES_DATA_DIR`. For a database under `analytics-db/data/`,
-follow the [storage migration procedure](configuration/external-storage.md#migrating-an-existing-deployment)
-before recreating the service on an external directory.
+sync or dashboard read. [v0.16.0](release-timeline.md#v0160) and [v0.17.0](release-timeline.md#v0170) keep the schema,
+their added records and fields riding in `extras`. The task snapshot, review finding, and usefulness score records
+hold bounded text agents wrote, so the database keeps it in cleartext beside the log it is synced from. The v0.17.0
+Compose file requires `POSTGRES_DATA_DIR`: for a database under `analytics-db/data/`, follow the
+[storage migration procedure](configuration/external-storage.md#migrating-an-existing-deployment) before recreating
+the service on an external directory.
 
 ### Operator workflow
 
@@ -208,27 +194,14 @@ The page is composed entirely from owners under `observability/dashboard/`, stag
 waves around the chrome it draws between them, and never raises at the operator — every missing-data or
 misconfiguration case surfaces as a labeled banner. The dashboard process is independent of the polling tick: it opens
 no GitHub session, writes no Postgres row, and can be deployed off-host by repointing `ANALYTICS_DB_URL`. Every amount
-on it — topbar, tiles, chart labels and hovers, panel notes, backend cards, issue rows, listed and traced runs — reads
-as its figure and a short status its own runs earn: `Subtotal`, `Completeness unknown`, or, where no amount is stated,
-`Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero; a complete amount, a genuine `$0.00` included,
-carries none, and no value repeats its sources or the selection's status. One collapsed **Cost details** section under
-the filter bar, drawn off the same filtered first-wave read, states the selection's amount, each source's part of it
-with an estimate's rate dates, and its runs by coverage beside the cost-source coverage bar; explains once what a
-CLI-reported amount, an API token estimate (an AGY-only one a Gemini API token estimate), and a mix of them are, none a
-verified charge, and what every status means; counts the selection's unpriced runs by model and the reason each
-recorded, `Reason unavailable` for a run recorded without one; and carries the unpriced-run warning in its label. The
-recent-runs listing names an unpriced run's own reasons beside its cost, and a collapsed **Context compactions**
-section above it totals the compactions the whole filtered selection's runs observed, `at least` where a run was
-measured in part, beside how many runs were measured, could not be, or state no count. Moves against the
-window before keep a subtotal, an unknown completeness, or a change of sources, and each token is counted once. The
-costliest-issues table is drawn in the order SQL ranked it, ahead of its cap, on every amount the issue's runs state —
-a subtotal at its known part, an issue stating none last and worded `Unpriced` rather than free — and the recent-runs
-listing and per-issue drill-down read each run's stored cost, never repriced from its tokens. The cache and non-cache
-segments of a stage or review-round bar split its stated amount by the runs' declared token share — an allocation,
-never a measured cache charge — leaving the amount of a run whose token total is unknown unsplit, and a backend's cost
-per token, cost per run, and cache share carry their amount's status, or are shown as unavailable, wherever the cost or
-token total behind them falls short. That page carries the module layout, the caching and fan-out contracts, the body
-layout top to bottom, the chart builders and theme owners, and the empty / error banner inventory.
+on it reads as its figure and a short status its own runs earn: `Subtotal`, `Completeness unknown`, or, where no
+amount is stated, `Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero; a complete amount, a genuine
+`$0.00` included, carries none. One collapsed **Cost details** section under the filter bar explains once what a
+CLI-reported amount, an API token estimate, and a mix of them are, none a verified charge, and what every status
+means. The recent-runs listing and per-issue drill-down read each run's stored cost, never repriced from its tokens.
+That page carries the module layout, the caching and fan-out contracts, the body layout top to bottom — the
+costliest-issues ranking, the cache-share split of a stage or review-round bar, the backend efficiency ratios, and the
+**Context compactions** total among it — the chart builders and theme owners, and the empty / error banner inventory.
 
 ## Usage parser (`orchestrator/observability/usage/`)
 
@@ -239,38 +212,26 @@ distinct model(s), turn count, the five token totals, `cost_usd`, and a `cost_so
 / `unknown-price` / `no-usage`. A `total_cost_usd` the CLI reported itself always wins; otherwise the parser estimates
 from an active row of the dated first-party API price catalogue, matched only by exact model ID, documented alias, or
 published snapshot, and a model with no active row — unknown, or catalogued but still dormant — yields `unknown-price`
-with `cost_usd=None` rather than a guess. A Claude estimate prices each API message on its own, each cache write at
-the lifetime its usage block reports and Haiku 5.5's tier on that message's own prompt, and a write of no reported
-lifetime, a block whose lifetime split contradicts its aggregate, or a tiered row of no established prompt is unpriced
-too. A Codex estimate prices each request on its own, at the tier its input reaches, where the native session log
-sizes every request and they add up to the run's last usage block, and otherwise that block once, as the sum of every
-request it covers, a tiered model's run past 272,000 input tokens then unpriced since no block sizes a single request.
-A GPT-5.6 or later run is unpriced either way, since the CLI prints its cache writes with no lifetime and a zero write
-count that establishes none, but it can state a floor, an incomplete subtotal, where it reports its cache reads and
-its tier is established. An Antigravity
-estimate prices the run's completed steps once, on the Gemini API model its documented CLI slug names, cache reads
-beside the input and thinking inside the output, over a span of the run one dated row covers in every time zone; a
-Gemini 3.7 Flash, 3.1 Pro, or `gemini-pro-orchestrator` run, another provider's model, mixed or unnamed models, a run
-that spawned a subagent, and a run whose span reaches past its model's last row are unpriced. Beside those fields the
-run records its cost
-evidence — monetary contributions by basis (`cli-reported`, or a provider's token-only API list-price estimate) and
-their completeness — and its token evidence, which counters were observed and whether the cache counters sit inside
-the input, with shared readers that fold costs per basis and total tokens without counting one twice. An unpriced run
-also records why, as `unpriced_reasons`: every reason its estimate gave, each beside the model it concerns — a
-missing model price, an indeterminate request tier, a missing cache-write count or lifetime, and the rest of a closed
-vocabulary — while a CLI-reported amount, a zero included, leaves none. Malformed JSONL
-lines are skipped, so one bad line never invalidates a stream. Two siblings ride the same
-stream under the same contract: the opt-in skill-trigger extractor behind `TRACK_SKILL_TRIGGERS`, and the trajectory
-classifier that reconstructs a run's timeline. That page carries the module layout, the per-backend parsers and their
-dispatcher, the cost-precedence rule, the per-issue verdict line a terminal posts, and the evidence model both
-siblings return. The per-issue counters that verdict reads are not these sinks: each invoked exit is counted on the
-pinned comment once, by the accounting checkpoint the tracked spawn asks as the run returns, a held or killed run's
-included, and an exit no checkpoint landed is never reconstructed from the analytics or audit records, which stay
-observational. The same page defines the provider-neutral per-request usage records, their normalization, coverage,
-context changes, and bounded scan, and the Antigravity, Claude, and Codex collectors the trajectory sink records them
-through -- the Codex one reading the invocation's own lines of its native session log, which the exit looks up and
-reads whatever the sinks, wherever the run's session id and launch observation place it, its sized requests pricing
-the run.
+with `cost_usd=None` rather than a guess. Beside those fields the run records its cost evidence — monetary
+contributions by basis (`cli-reported`, or a provider's token-only API list-price estimate) and their completeness —
+and its token evidence, which counters were observed and whether the cache counters sit inside the input, with shared
+readers that fold costs per basis and total tokens without counting one twice. An unpriced run also records why, as
+`unpriced_reasons`, while a CLI-reported amount, a zero included, leaves none. Malformed JSONL lines are skipped, so
+one bad line never invalidates a stream. Two siblings ride the same stream under the same contract: the opt-in
+skill-trigger extractor behind `TRACK_SKILL_TRIGGERS`, and the trajectory classifier that reconstructs a run's
+timeline.
+
+That page carries the module layout, the per-backend parsers and their dispatcher, the cost-precedence rule, how each
+backend's estimate is priced — a Claude run per API message; a Codex run per request only where its native session log
+sizes every request and they add up to the run's last usage block, and otherwise on that block once, which leaves a
+tiered model's run past 272,000 input tokens unpriced; an Antigravity run over its completed steps — and the cases each
+leaves unpriced, the per-issue verdict line a terminal posts, and the evidence model both siblings return. The per-issue
+counters that verdict reads are not these sinks: each invoked exit is counted on the pinned comment once, by the
+accounting checkpoint the tracked spawn asks as the run returns, and an exit no checkpoint landed is never reconstructed
+from the analytics or audit records, which stay observational. The same page defines the provider-neutral per-request
+usage records, their normalization, coverage, context changes, and bounded scan, and the Antigravity, Claude, and Codex
+collectors the trajectory sink records them through -- the Codex one reading the invocation's own lines of its native
+session log, which the exit reads whatever the sinks, its sized requests pricing the run.
 
 ## Summary of "what runs when"
 

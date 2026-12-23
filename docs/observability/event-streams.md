@@ -474,16 +474,15 @@ outside the critical section.
 **Retention cadence.** `runtime.ticks.run_tick` calls `retention.prune_with_retention_logging()` exactly once per
 polling iteration after `workflow.engine.tick.tick` returns for every configured repo, regardless of how many repos are
 configured — the sink is process-wide, not per-repo. It names the owner inside the call, so the tick's own import never
-pays for the prune graph. Right before the prune, `run_tick` calls `scheduler.reap()` exactly once per polling pass so
-worker failure-completion records drain before the next iteration. `_dispatch_via_scheduler` deliberately does NOT
-reap. The wrapper catches exceptions and logs the `"removed N record(s)"` message so the call site in the tick stays a
-one-liner, and it dispatches `prune_old_records` on its own module so
-`patch.object(retention, "prune_old_records", ...)` still intercepts. Per-tick cost is bounded: the helper reads the
-file at most once and only rewrites it when at least one record is older than the retention window.
+pays for the prune graph. The prune follows the pass's one `scheduler.reap()`
+([parallel processing](../configuration.md#parallel-processing)). The wrapper catches exceptions and logs the
+`"removed N record(s)"` message so the call site in the tick stays a one-liner, and it dispatches
+`prune_old_records` on its own module so `patch.object(retention, "prune_old_records", ...)` still intercepts.
+Per-tick cost is bounded: the helper reads the file at most once and only rewrites it when at least one record is
+older than the retention window.
 
 **Pinned GitHub state is unaffected.** The prune touches only the local file — no issue comment, label, or other
-GitHub state is rewritten. The analytics sink is local-filesystem observability and is safe to truncate or delete at any
-time.
+GitHub state is rewritten.
 
 ### `agent_exit` records
 
@@ -613,20 +612,15 @@ semantics that sit on top of these fields.
 
 ### Session-aware skill adoption
 
-The dashboard's **primary** skill metric is per-session *adoption* — for each
-`(repo, agent_role, backend, skill, level)` cell, what share of the logical agent sessions that had the skill
-available actually loaded it. It is computed by
+Per-session *adoption* — for each `(repo, agent_role, backend, skill, level)` cell, what share of the logical agent
+sessions that had the skill available actually loaded it — is computed by
 `observability/analytics/query/skill_reads.py`'s `get_skill_adoption` and rendered by
-`observability/dashboard/skill_panel.py`'s "Skill adoption" card, in a collapsed section per source level; the
-older per-run trigger views
-(`get_skill_trigger_rates` / `get_skill_trigger_matrix`) open that card above them as a clearly named
-invocation-level diagnostic.
+`observability/dashboard/skill_panel.py`'s "Skill adoption" card.
 The per-session adoption metric reads the opt-in `agent_exit` skill fields above, so it only carries signal once
-`TRACK_SKILL_TRIGGERS` has recorded a session's available and loaded skills. The invocation-level views degrade more
-gently with the switch off: the trigger-rate table still counts every `agent_exit` run (a `0` trigger rate), and the
-matrix still renders each repo's catalog-backed skills as explicit zero rows, because the `runs` denominator and the
-`repo_skill_catalog` records do not depend on the switch. Records written while it was on stay queryable after it is
-turned off.
+`TRACK_SKILL_TRIGGERS` has recorded a session's available and loaded skills. The invocation-level views
+(`get_skill_trigger_rates` / `get_skill_trigger_matrix`) degrade more gently with the switch off
+([dashboard](analytics-dashboard.md#dashboard-orchestratorappsanalytics_dashboardpy)). Records written while it was on
+stay queryable after it is turned off.
 
 **Three evidence forms.** A skill observation is classified into one of three forms, each emitted on the `agent_exit`
 record. The read model infers none of its own: availability is only what a record's `skills_available` reported.
@@ -694,9 +688,7 @@ outranks the repository-wide inference, so a globally installed `develop` a run 
 Adoption applies the fill to **every** category of evidence a cell is built from — the active-window loads, the
 incidental references beside them, and the historical availability and loads the lookback scan gathers. Filling one
 and not another is what would leave a session offered a `develop` at one level and credited with loading it at
-another, which reads as an offer nobody took up next to a load nobody was offered. The catalog scan behind the
-lookup takes the same repository-level scope on both reads (`WindowFilters.catalog_scope`: date and repo only, since
-an issue or a stage pushed onto a repo-level record would drop every row).
+another, which reads as an offer nobody took up next to a load nobody was offered.
 
 This is a read-side resolution only — no record changes shape, and the `repo_skill_catalog` producer keeps
 classifying what it enumerates as `project`. Windows already recorded therefore correct themselves the next time the
@@ -882,10 +874,9 @@ written raw inside the JSON leaves the line as malformed as it was written.
 
 - `observation_version` — `1`.
 - `source` — the invocation the reply came back from, every field of its `AgentInvocation` identity whole: `repo`,
-  `issue`, `comment` (the pinned comment its charge was written on), `cycle` (`0` where the record named none, `null`
-  where it was damaged), `ordinal` (the lifetime charge it was started under), and `nonce`. That is what joins the
-  record to its run's own records, since a session id is shared by every resume and a round counter resets: it is
-  the same object the run's [`agent_exit`](#agent_exit-records) record and optional trajectory carry as `invocation`.
+  `issue`, `comment`, `cycle`, `ordinal`, and `nonce`, each as the run's [`agent_exit`](#agent_exit-records) record
+  spells it. That is what joins the record to its run's own records, since a session id is shared by every resume and
+  a round counter resets: it is the same object that record and the optional trajectory carry as `invocation`.
 - `route` — the completion route when the caller supplied one, otherwise the run's stage.
 - `report_outcome` — the verdict the caller's report reader reaches on the reply: `ready`, `verified`, `malformed`,
   or `no_marker`. A diagnostic retains this verdict if decoding the attachment fails.

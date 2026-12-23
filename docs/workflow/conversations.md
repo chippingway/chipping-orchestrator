@@ -174,11 +174,9 @@ bounded text, so it reaches the developer however far back the split summary sit
 thread (see [a split parent's own pass](roles.md#session-lifecycles)).
 
 One prompt reads a second surface below the first. The `in_review` drift resume quotes the pull request's unread
-conversation under its own heading beneath the bounded thread, and `drift_delivery._pr_drift_resume_prompt` freezes
-the two into ONE record through `_delivered_pr_conversation`. That half is uncapped for the same reason the reply
-batch is — every comment handed over is quoted. An outsider's comment reaches neither the prompt nor the delivered
-half; it is kept as a refused entry, so the watermark carry behind the run may cross a comment no reader is ever
-owed.
+conversation under its own heading beneath the bounded thread, and `drift_delivery._pr_drift_resume_prompt` freezes the
+two into ONE record through `_delivered_pr_conversation`, the second half uncapped and an outsider's comment kept as a
+refused entry ([user-content drift detection](../state-machine/delivery-stages.md#user-content-drift-detection)).
 
 What that record may be SETTLED from is narrower than what it names, and the reason is that the two surfaces are
 read a moment apart. `pr_last_comment_id` spans both, so advancing it claims every id below it on either is
@@ -424,6 +422,29 @@ opening column before it accepts a marker; a marker the reply's Markdown reading
 A `REPORT: VERIFIED` location and revision are parsed for shape only; completing on one is owed a fresh read of
 that location whose text still hashes to the revision.
 
+The Markdown reading that locates attachments in a reply is held to these rules. For attachments, a matching bare run
+closes a fence zero to three spaces past its container's margin. In a list item the margin is the item's content column.
+A nonblank line dedented out of the item ends its fence before that line. An item holding nothing past its marker has
+its content column one past the marker and ends at a blank line set left of it. A block quote whose line holds a
+heading, thematic break, or nothing leaves no paragraph, nor does quoted indented code, nor any line from a quoted
+fence's opening through its closing run set behind as many quote markers -- a line behind fewer ends the fence -- nor
+any line from a quoted raw HTML block's opening, such as a comment, through its end condition set behind as many, nor a
+Setext underline in the same container as the paragraph above it, nor a GFM table's delimiter row or rows, so a numbered
+line below any of them opens a list item, as does an unquoted one below a quoted paragraph, which it ends with the
+quote. A link reference definition is paragraph text, and so is an underline below definitions alone, however many lines
+they span. An underline outside the quote continues a quoted paragraph lazily. Runs inside raw HTML blocks are literal.
+An unfenced snapshot following the block is withheld in either collection setting. A report marker occupies its whole
+line, on the last one up to the spaces, tabs, and line breaks that end the reply. A v1 payload runs on to its LF or
+CRLF, keeping any lone carriage return inside it, and is withheld through that break, no line inside it read for a fence
+or a marker, nor its header for locating the attachments after it. A withheld finding-assessments header is not read for
+a possible fence or the markers after it either, nor is the empty line whose line feed its removal pairs with a lone
+carriage return before it, so one before the final marker leaves the outcome the reply without it has. After a withheld
+snapshot header, alone or with finding-assessments headers right behind it, that empty line is left out only where the
+attachments after it are located. Past a withheld snapshot header, that reading for attachments reads the lines it holds
+only once a later attachment header asks where it stands, so such a line is read twice only where one follows it, even
+in a fenced example, and a report no such header follows is read once. An attachment after the final marker still
+invalidates the outcome. A READY block containing only v1 attachments is empty.
+
 The **initial implementation delivery** is the road that acts on an outcome: `workflow/engine/report_delivery.py`
 reads one out of the run the disposition is publishing and records it before the size gate and the push, and
 `report_binding.py` binds it to the pull request the code reaches and publishes it there
@@ -533,10 +554,9 @@ round as the whole of it, and a park left with nothing to replay refuses the bar
 
 That round can also end on a report outcome, since its prompt teaches the contract like every other developer prompt
 and asks by name for an item wanting report content only to be answered in the report with no commit for it. Such a
-round settles nothing on the tick: the publication it owes is not this tick's to promise, and feedback recorded as
-answered for a report no reviewer has is the one reading that fork exists to refuse. What carries the batch instead
-is the report's own record, beside the round and the `pending_fix_*` bookmarks, and the write that completes the
-publication applies all of them.
+round settles nothing on the tick ([pinned state](../state-machine/labels-and-state.md#pinned-state)). What carries
+the batch instead is the report's own record, beside the round and the `pending_fix_*` bookmarks, and the write that
+completes the publication applies all of them.
 
 Those pairs are frozen before the launch, not after the run. A round answering a pull request's human feedback
 launches its developer on the `pr_feedback` road (`workflow/stages/fixing/feedback_road.py`), which freezes the
@@ -592,9 +612,7 @@ did not happen, [the developer-report transaction][report-transaction] finishes 
 transaction ahead of every handler. Whichever of the two makes it, the settlement is one write: the report the pull
 request now carries, the receipt saying THIS transaction finished, the readers the run consumed, the round and
 bookmarks its route closes, and the debt the record left. The receipt also records the workflow label the issue was
-carrying as that write landed — read off an issue fetched again rather than off the copy the run began under, since
-the reconciliation can settle a transaction on a label its own route's stage is not watching, and a route whose
-bookkeeping includes a hand-back that stage has to make has no other way to tell whether the stage was ever there.
+carrying as that write landed, read off an issue fetched again rather than off the copy the run began under.
 Both publish through the developer-report comment owners
 (`github/developer_reports.py`, `github/pull_request_reports.py`, and `workflow/engine/comments.py`'s
 `_publish_developer_report`). The reconciliation never reads an agent's message: what it acts on is the record a stage

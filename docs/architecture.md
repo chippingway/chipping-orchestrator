@@ -281,18 +281,13 @@ every relabel, alone or beside the canonical label. The names are part of the pu
 issues already carry them. The `workflow:` prefix marks the states the orchestrator writes itself, so a repository's own
 vocabulary cannot collide with them; the five a human also applies or reads — `in_review`, `question`, `discussion`, and
 the `done` / `rejected` terminals — keep the bare spelling, as do the `backlog` and `paused` control labels an operator
-types. Membership in `WorkflowLabel` / `ControlLabel` is what closes both sets rather than the prefix, so a
-`workflow:`-prefixed name outside them — Dependabot's service labels on its own update PRs — is not a state, routes
-nowhere, and survives a label write untouched.
+types. Membership in `WorkflowLabel` / `ControlLabel` is what closes both sets rather than the prefix.
 
-The namespace is a GitHub label spelling and stops at that boundary, which is the distinction the stage map in
-[`architecture/workflow-modules.md`](architecture/workflow-modules.md) reads by: a bare tag there names the *stage* —
-the handler, the subpackage under `orchestrator/workflow/stages/` holding it, and the identifier analytics rows,
-audit event payloads, and agent-session attribution have always carried — while the wire label an issue carries is
-spelled `workflow:<tag>`. `workflow/state.py` defines `stage_name`, which strips the prefix for those sinks;
-`workflow/label_reading.py` defines `label_for_name`, which resolves an exact canonical label to its member and
-nothing else. A stage tag handed to an emitter is checked at that emitter's own boundary, as the late-split telemetry
-checks it against the known tags and canonical labels, not by teaching the label parser a second spelling.
+The namespace is a GitHub label spelling and stops at that boundary: a bare tag names the *stage* — the handler, the
+subpackage under `orchestrator/workflow/stages/` holding it, and the identifier analytics rows, audit event payloads,
+and agent-session attribution have always carried — while the wire label an issue carries is spelled `workflow:<tag>`.
+`workflow/state.py` defines `stage_name`, which strips the prefix for those sinks; `workflow/label_reading.py` defines
+`label_for_name`, which resolves an exact canonical label to its member and nothing else.
 
 The whole set, what each state means, and the control-label semantics are in
 [`state-machine/labels-and-state.md#workflow-labels`](state-machine/labels-and-state.md#workflow-labels). How each
@@ -429,8 +424,7 @@ interpreter of its own finds nothing wrong, and exit.
   issue, its pull requests, the remote reads every deletion is pinned to) happens in between, so a signal that lands
   there ends the pass instead of being answered by a teardown. All of that, from the issue's first reading to the last
   deletion, runs under the issue's writer claim, and a candidate whose pinned record admission refuses keeps every
-  artifact, however the issue ended. A candidate is only ever an issue's current-layout checkout and branch; flat
-  artifacts an earlier layout left are never one. Past that reading one candidate is taken as a unit —
+  artifact, however the issue ended. Past that reading one candidate is taken as a unit —
   its checkout, then its branch on the remote and in the clone, every step pinned to the commit that was
   proved and idempotent — because a candidate half taken is the one state this vocabulary cannot report. The due
   gate lives in this process's memory, so nothing is persisted and a restart costs at most one extra pass — the pass
@@ -497,79 +491,34 @@ at `parallel_limit=1`, and the bounded thread pool on `workflow/engine/parallel.
 refresh runs first because every step after it reads what that fetch left behind, and the sweep and the catalog
 emission both precede the scheduler / in-tick split so each fires exactly once per tick on either path. The refresh
 decides which worktree is synced, under whose claim, and by which route; a PR-having worktree's route is ordered by
-the base-rewrite coordinator beside it (`workflow/engine/base_rewrite.py`), whose ordinary publication of a clean
-rebase is the workflow's own (`workflow/engine/rewrite_publication.py`), and so is the order an interrupted attempt's
-recovery is asked in, the retry of a replay that crash kept off the pull request, and the finish of a push it finds
-already landed (`workflow/engine/rewrite_recovery.py`, `rewrite_retry.py`, `rewrite_landed.py`). The git `base_sync`
-owners under them supply the selection, the rebase, the candidate, its exact-candidate push or the observation of a
-landing, and the recovery's readings, refusals, and parks; every finish of what landed is the workflow's. The
-coordinator asks that selection again behind a recovery that took an anchor down and let the tick go on, so the
-rebase behind it waits for every record the anchor set aside -- a developer report not yet settled on the head it is
-about among them -- as an unanchored rebase does.
+the base-rewrite coordinator beside it (`workflow/engine/base_rewrite.py`). The git `base_sync` owners under it supply
+the selection, the rebase, the candidate and its push, and the recovery's readings, refusals, and parks; every finish
+of what landed is the workflow's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
+
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
-`DEPENDENCY_POLL_EVERY_N_TICKS` skips — a classification filter taken before any partition, so a skipped dependency
-walk is neither submitted nor handed a worker client — and then folds every remaining family-aware issue
+`DEPENDENCY_POLL_EVERY_N_TICKS` skips, and then folds every remaining family-aware issue
 (`workflow:decomposing` / `workflow:blocked` / `workflow:umbrella` / unlabeled — the labels that write cross-issue
 parent ↔ child state) into ONE bucket submit per repo that drains sequentially on a single worker, so a stale child
 cannot starve the parent umbrella issue, and submits everything else one callable per issue. Whichever way an issue
-is executed, its pass runs under the issue's [writer claim](#process-model), and an issue another poller on the host
-holds is skipped that tick, keeping only a close the poll read for it. A family handler writes its children under
-each child's own claim. The pinned comment the dispatch guards decide on is read and admitted under that claim, ahead
-of every guard and handler (`late_relabel._dispatch_state`, asked by `workflow/engine/dispatch_guards.py`): a record
-admission refuses stops the pass with nothing written and a local warning, whatever the poll read before the claim.
-Every stage handler starts on its own reading through `workflow/engine/record_admission.py`, which abandons the
-handler where a human's edit left that reading refused. A parent's seed or repair of a child admits the child's record
-under the child's claim before adding to it, a merged child's finalize and a consumer's snapshot notice admit it before
-acting, and a release walk, like a snapshot's delete, admits each child's record that way before it acts on any
-(`stages/decomposition/child_claims.py`): a refused child is written nothing, and the seed, finalize, notice, release,
-or delete it held stays uncompleted, a delete keeping the ref on the remote.
+is executed, its pass runs under the issue's [writer claim](#process-model). The pinned comment the dispatch guards
+decide on is read and admitted under that claim, ahead of every guard and handler (`late_relabel._dispatch_state`,
+asked by `workflow/engine/dispatch_guards.py`): a record admission refuses stops the pass with nothing written and a
+local warning. A family handler writes its children under each child's own claim and admits each child's record
+there before it acts (`stages/decomposition/child_claims.py`); a refused child is written nothing.
 
 Per-issue durable state lives in a single **pinned comment** on the issue (`<!--orchestrator-state {...json...}-->`).
 It is state only where the orchestrator's own account wrote it and its whole body is the marker, and a record only where
 its JSON object carries an integer `schema_version` of `1` (`github/pinned_admission.py`): a comment refused admission
-is kept as it stands, never written over or replaced beside, and licenses nothing, ordinary dispatch of its issue and
-the base refresh of its worktree included; a whole-state write over one raises, so its caller stops
-([pinned state][pinned-state]).
-Verification evidence is not in that record: each artifact is a comment of its own on the pull request, and the record
-names the one a settlement landed as. A comment is an artifact only where the orchestrator's own account posted it and
-it re-renders exactly in the compact format, its commands decoded from its hidden payload
-(`github/verification_artifacts.py`); one with no payload, its commands shown in view as an earlier build published
-them, is left as it stands and is no evidence at all
+is kept as it stands, never written over or replaced beside, and licenses nothing. The label and the pinned JSON are
+the dispatch input, beside the host-local quota retirement record and the resolution of it a poller holds in memory
+([design constraints](#design-constraints)); verification evidence is not in that record, each artifact being a
+comment of its own on the pull request
 ([what a trusted record cannot license](security.md#what-a-trusted-pinned-record-still-cannot-license)).
-The label and the pinned JSON are the dispatch input, beside the one host-local record every developer launch reads
-first, the quota retirement record an Antigravity launch arms, and the resolution of it a poller holds in memory while
-the record will not take it ([design constraints](#design-constraints)).
-
-Most writers rewrite the whole record from the state they read. The guarded commit on `workflow/engine/pinned_commit.py`
-is the contract for writers that share it, and the verification-evidence publication and settlement, the evidence
-reconciliation's retirements -- abandonment, a replay or damage dropped, a refused carry abandoned -- the invalidation
-of an unanswered carry on arrival in `validating`, and the developer report's recording, binding, refusal parks,
-publication preflight and settlement, the reconciliation's drops and the retirement of its damage park, the fixing
-recovery's release (`workflow/engine/report_commits.py`), and a reviewer round's launch, its no-verdict parks, the
-returned verdict persisted with its evidence transaction, the verdict's drops, and the parks a verdict takes
-(`workflow/stages/validating/review_writes.py`), a change request's handoff -- prepared before its feedback is
-posted -- the drop, retirement, and park of a handed one, and the recovery's anchor write-back, drops, and settlement
-of a round a reply bought (`review_handoffs.py`, `review_launch_park.py`, `review_resume.py` beside it), and every
-write of an approval's tail -- its verdict's retirement, the squash's own records, the handoff with the evidence it
-carries or invalidates, a failed squash's park, and the handoff's end behind the label (`squash_writes.py` beside
-them) -- are the roads that commit through it so far, and so is the finish of every base rewrite that landed,
-whichever road reached it (`workflow/engine/rewrite_finish_writes.py`), every auto-rebase park and a recovery's
-clear, abandonment, and record of a gate's hold (`git/base_sync/checkpoints.py`), and a final-docs pass's completion,
-prepared before its notice and relabelled only behind a confirmed write (`workflow/stages/documenting/handoff.py`) --
-the record of its final head's verification included (`final_completion.py` beside it), and the evidence
-invalidation or hold that withholds a no-change one (`retention.py` beside it), the in_review ready ping's arming
-ahead of its post and its settlement behind it (`workflow/stages/in_review/ready_ping.py`), the in_review
-unmergeable park behind its notice (`merge_gate.py` beside it), and the `workflow:ready`
-decision's reroute and handoff, each read back before its relabel (`workflow/stages/decomposition/ready.py`,
-`ready_handoff.py` beside it), with the `workflow:decomposing` tick's retirement of that reroute's marker
-(`drift.py` beside them). It
-derives a candidate over a fresh reading of the comment its caller captured, refuses with nothing written where that
-comment or a record the decision rests on moved, where admission refuses that comment or the candidate, or where
-another writer moved a field the caller is changing, measures
-the whole rendered candidate against the comment limit before any dependent effect, and lands through the strict
-in-place edit on `github/pinned_comments.py`, reporting an edit nobody confirmed as neither answer. It narrows the
-window between a reading and the write over it; it does not serialize two pollers, since GitHub's comment edit takes no
-condition. The contract is on [`state-machine/labels-and-state.md`][pinned-state].
+Most writers rewrite the whole record from the state they read. The guarded commit on
+`workflow/engine/pinned_commit.py` is the contract for writers that share it: it narrows the window between a reading
+and the write over it, and it does not serialize two pollers, since GitHub's comment edit takes no condition.
+Admission, that contract, and the roads that commit through it are on
+[`state-machine/labels-and-state.md`][pinned-state].
 
 For the full per-tick sequence — eligible-issue enumeration, the cap exemption a no-agent bucket earns, what the base
 refresh rebases and pushes, the read-only skip the `question` and `discussion` labels take, the per-tick
@@ -594,100 +543,49 @@ label does **not** choose the handler: a CLOSED issue on `workflow:decomposing`,
 `workflow:ready`, or `workflow:blocked` goes to the cleanup sweep (`stages/decomposition/late_sweep.py`) instead of
 the stage its label names, because that stage would spawn the decomposer, activate children, or hand the issue to a
 developer on an issue a human ended — so the close is read first, off the issue as every dispatch path reads it
-again under its writer claim, and never off the poll alone. The two recovery labels are routed there only while
-closed, so an open `workflow:ready` issue goes to its own handler as ever. It is also the one route the `backlog` /
-`paused` hard skip steps aside for: discarding a closed owner there discards the close itself, so the route is taken
-and the control label defers only the external work behind it. The other is one
-read of the issue's own pinned comment, which answers nine questions that stop a dispatch outright: a live late
-adjudication the label was moved out from under, a child of a split whose snapshot has since been reclaimed, an
-owner whose cancelled cycle has not reached its ending — which settles the cycle and writes its `rejected`
-terminal from wherever the owner has been left, so a reopen can neither resume the cycle nor slip past the ending
-it owes — the restart an operator authorizes by taking that `rejected` back off, asked one step ahead of that one,
-which projects a fresh cycle onto the same pinned comment and puts the issue back on the label `DECOMPOSE` chooses,
-an issue standing on `agent_run_limit` because it has spent every agent run its lifetime ceiling allows — held
-behind that pair and ahead of everything else, since each stage below reads `awaiting_human` as the park it was
-written against and none of those buys back a run, lifted only by the bounded operator command the same hold reads
-off the thread, and stepping aside for work that has ENDED — a closed issue, and a recorded pull request that has
-merged or been closed, which the issue's own flag cannot show — so a terminal arc can still finish
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler))
-— an auto-rebase anchor no recovery has ended, since the base refresh answers one ahead of every handler only on a
-tick that reaches it: the handler is held while the anchor stands, under a stage's own park and on the live
-adjudication's road too, and asked again once the late reconciliation has run -- save that an anchor beside a live
-adjudication is first offered to it, and a pair describing one replay is handed over
-(`workflow/engine/rewrite_takeover.py`) so the adjudication runs, held only behind a park that handoff leaves and
-nothing on its road answers until a human replies to it (`workflow/engine/rewrite_takeover_parks.py`); a label the
-refresh does not drive is answered on its ineligible road by the dispatcher itself, and a missing checkout on one it
-drives is restored for the refresh to walk
-([`state-machine/labels-and-state.md`][pinned-state])
-— a squash `validating` recorded, held on every label the late reconciliation publishes from, ahead of that
-reconciliation paying the debt its size gate recorded, and parked once, while the approval it was begun under does
-not stand behind publishing it -- save work that has ended, left to its terminal, and a landing the issue's own
-receipt proves, finished as a leased no-op (`workflow/stages/validating/squash_approval.py`)
-— a developer report the issue recorded and never finished publishing, which is answered last of the
-reconciliations and ahead of the reuse guard below: the record is durable and the publication that follows it is
-not, so a tick that died in between leaves a pull request without the report the next reviewer is meant to read,
-and no stage would go back for it. It proves the world the record froze, publishes or re-reads the report, and
-settles the whole obligation in one guarded commit; short of that it holds a read nobody could take or a write that
-did not land over the comment it read — another road wrote it while the report was out, or GitHub never confirmed the
-edit — stands down on anything a route behind it would fix, retires a transaction whose pull request is over, and
-parks once on a record it may not act on
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-developer-report-transaction-every-dispatch))
-— a report debt a rewritten pull-request head left, which holds the roads past an approval (`workflow:documenting`,
-`in_review`) while any claim stands, readable or not, and leaves `workflow:validating` to pay it
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-rewritten-head-report-debt-every-dispatch))
-— a captured developer completion still pending, decided behind that debt and ahead of the reuse guard, from its
-read-back alone: handed, admitted and immutable, to the owner of the road it was taken on -- the implementing stage's
-for the first implementation and its resumes, which finishes it through the stage's own disposition with no developer
-run, the fixing stage's for a reviewer's change request's fix, which finishes it through that round's own finish and
-retires the request with the report's handoff, and for a pull request's feedback round, which settles only the batch
-and round its launch froze, the stage a requirements-drift resume reported under for that resume, which finishes it
-through its own drift disposition from the one frozen reading the run was handed, the validating stage's for a
-rewritten head's report refresh, which records and settles it through the refresh's own disposition, and the
-decomposition stage's for a late adjudication's developer revision, which re-reads the guidance it was handed off the
-thread cut where its reading counted and reconciles the checkout through the revision's own reconciliation, handing
-the report to the delivery in the commit that re-measures the candidate --
-only while that road's pull request, debt,
-or adjudication stands and an unaccounted run's receipt has read back, retired as invalidated where a reading proves
-it stale, on that very reading, held with nothing written where a reading fails, the issue moves behind the readings
-before their effect, or the claim is damaged -- save a late revision whose readings read its issue closed at any
-fetch, which ends that cycle instead, or latches the close for it, so a reopening revives nothing -- and waited
-through on a dependency hold, the `ready` decision, and an
-unlabeled issue, an auto-rebase anchor beside it included; the base refresh keeps its checkout where the run left it
-until then, beside an auto-rebase anchor too, where the capture is decided ahead of the anchor's hold and, on its own
-road, retired before that recovery may reset or push -- or held, where the anchor reads as no commit
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch))
-— an ordinary split's child whose pinned seed is not the one the receipt in its body owes it, held under every label
-but a terminal, pickup included, directly behind the agent-run-limit hold and ahead of a live adjudication's step
-aside, so no stage or adjudication runs a child on a lineage nothing proved
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-seed-hold-every-dispatch-ahead-of-the-reuse-guard))
-— and, last, an unlabeled issue that already carries a pinned comment, which is one this orchestrator has met
-before: the pickup handler behind it *greets* an issue and mints its pinned comment, so a second greeting writes a
-second comment that every later read shadows
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#the-reuse-guard-every-dispatch-ahead-of-every-handler)).
+again under its writer claim, and never off the poll alone. It is also the one route the `backlog` / `paused` hard
+skip steps aside for: the route is taken and the control label defers only the external work behind it
+([closed-owner cleanup sweep][closed-owner-sweep]).
+
+The other is one read of the issue's own pinned comment, which answers the questions that stop a dispatch outright:
+
+- a live late adjudication the label was moved out from under;
+- a child of a split whose snapshot has since been reclaimed ([the reuse guard][reuse-guard]);
+- an owner whose cancelled cycle has not reached its ending, and, asked one step ahead of it, the restart an
+  operator authorizes by taking that `rejected` back off (both described under [the reuse guard][reuse-guard]);
+- an issue standing on `agent_run_limit` because it has spent every agent run its lifetime ceiling allows
+  ([the agent-run-limit hold][run-limit-hold]);
+- an auto-rebase anchor no recovery has ended, since the base refresh answers one ahead of every handler only on a
+  tick that reaches it ([pinned state][pinned-state]);
+- a squash `validating` recorded while the approval it was begun under does not stand behind publishing it
+  (`workflow/stages/validating/squash_approval.py`);
+- a developer report the issue recorded and never finished publishing
+  ([the developer-report transaction][report-transaction]);
+- a report debt a rewritten pull-request head left, which holds the roads past an approval (`workflow:documenting`,
+  `in_review`) and leaves `workflow:validating` to pay it ([the rewritten-head report debt][report-debt]);
+- a captured developer completion still pending ([the captured-completion recovery][captured-completion]);
+- an ordinary split's child whose pinned seed is not the one the receipt in its body owes it
+  ([the seed hold][seed-hold]);
+- and, last, an unlabeled issue that already carries a pinned comment, which is one this orchestrator has met
+  before: the pickup handler behind it *greets* an issue and mints its pinned comment, so a second greeting writes a
+  second comment that every later read shadows ([`_handle_pickup`][pickup]).
 
 Most stage handlers run the user-content drift hook (`_compute_user_content_hash` → `_detect_user_content_change`) so
 an out-of-band human edit re-routes the issue back to `workflow:decomposing` (when no dev session exists yet), resumes
 the locked dev session with the updated body (implementing, validating, in_review, resolving_conflict), or unwinds
-back to `workflow:validating` without resuming dev (documenting). Both halves of that hook sit on the
-`workflow/engine/drift.py` owner the stage leaves import directly, so a patch aimed at the hook targets that owner.
-`_handle_fixing`, `_handle_question`, and `_handle_discussion` skip the drift hook, and so does `_handle_blocked`: an
-issue on `workflow:blocked` is a dependency hold, which the hook itself answers with nothing hashed, recorded, or
-routed, so an edit made while it waits is compared once its release enters `workflow:ready`
-([`state-machine/delivery-stages.md`](state-machine/delivery-stages.md#user-content-drift-detection)). The hook has
-one fingerprint: a recorded baseline it does not reproduce is drift for the stage's route to answer, whichever producer
-wrote it, and is never recognized or rewritten as an earlier spelling.
+back to `workflow:validating` without resuming dev (documenting). `_handle_fixing`, `_handle_question`, and
+`_handle_discussion` skip the drift hook, and so does `_handle_blocked`: an edit made while an issue waits on
+`workflow:blocked` is compared once its release enters `workflow:ready`. The hook has one fingerprint: a recorded
+baseline it does not reproduce is drift for the stage's route to answer, whichever producer wrote it, and is never
+recognized or rewritten as an earlier spelling.
 
 `in_review` never merges. Beside its parks, the one thing it tells a human is that the pull request is ready: a ping
-posted only over the issue's current verification evidence proved whole again at the ping
-(`workflow/stages/in_review/merge_gate.py`, through `workflow/engine/verification_proof.py`), passing and covering the
-configured commands, whichever route -- the final-docs stamp or a GitHub approval -- qualified the head, or, over a
-final docs pass's recorded completion, only over that completion proved whole
-(`workflow/stages/in_review/completion.py`). The proof is taken ahead of the ping's guarded checkpoints and once more
-behind them, with the pinned comment and then the pull request read afresh behind it, the pull request's state and
-head the last request before the post, and a refused or unread proof posts nothing and writes nothing of its own
+posted only over the issue's current verification evidence proved whole again at the ping, or, over a final docs
+pass's recorded completion, only over that completion proved whole. A refused or unread proof posts nothing and
+writes nothing of its own
 ([the readiness proof](state-machine/delivery-stages.md#the-readiness-proof-at-the-ping)).
 
-Which owner holds each decision inside a stage, which helpers it borrows from a sibling stage or from `git/`, and the
+Which owner holds each decision inside a stage, how a helper one stage borrows from another keeps its owner, and the
 checks that keep a stage answering on one module are in
 [`architecture/workflow-modules.md`](architecture/workflow-modules.md). For per-stage internal flow — pickup, drift
 handling, decomposing, ready, blocked, umbrella, implementing, documenting, validating, in_review, fixing, and
@@ -800,9 +698,8 @@ lock, and the resume mechanic are documented in
   `agy --dangerously-skip-permissions --output-format stream-json --input-format text --print-timeout <seconds>s`
   followed by `--conversation <sid>` on resumes and `--print <prompt>`. The timeout matches the process budget.
   `agy.py` reads `event: result` through `observability/usage/agy_events.py`; only a `SUCCESS` response becomes the
-  final message, and only when the structured lifecycle reducer reports no unfinished tool steps. When unfinished steps
-  remain, the terminal response is suppressed, the outcome is forced non-zero, and `AgentResult.unfinished_steps`
-  carries the step identities for recovery. Missing or failed terminal results produce a nonzero outcome, with
+  final message, and only when the structured lifecycle reducer reports no unfinished tool steps. Missing or failed
+  terminal results produce a nonzero outcome, with
   diagnostics in `stderr`; `INTERRUPTED` and `CANCELED` also mark the run interrupted, though one whose failure record
   names the exhausted quota is not read as a shutdown-sweep kill (`agents/models.py`'s
   `is_shutdown_sweep_interrupted`), so it reaches disposition rather than being dropped. Partial text remains available
@@ -1194,7 +1091,7 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   that landed lets the tick's rebase go on. A write refused, one whose answer was lost, and an attempt or evidence
   record found moved without the recovery stop it there -- before any reset, push, or relabel behind it -- logged,
   with nothing put back, adopted, or repaired, and the next tick's reading takes up whatever the comment then
-  records. It runs under its caller's issue writer claim.
+  records.
   The ordinary publication, the recovery's retry, and the recovery of a push already landed all hand their landings
   there, so the three share one post-push policy and one evidence decision -- the recovery's two on the recovery road
   (`rewrite_finish.finishes_the_recovery`), with the reply that brought the attempt back. A retry owns its push only
@@ -1211,24 +1108,19 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
 ## Observability
 
 Three independent JSONL sinks plus an optional Postgres aggregation target watch a run without steering it: an opt-in
-audit event log, a project-local analytics sink, an opt-in (default-off) trajectory sink that `record_agent_exit`
-fills with redacted, head/tail-truncated per-run reasoning trajectories, and the operator-deployed database the
-analytics sink is replayed into. Two Streamlit pages read them: the analytics dashboard over that database, and the
-file-backed trajectory viewer, which reads its JSONL directly (usage and cost included) and needs no database at all.
+audit event log, a project-local analytics sink, an opt-in (default-off) trajectory sink of redacted,
+head/tail-truncated per-run reasoning trajectories, and the operator-deployed database the analytics sink is replayed
+into. Two Streamlit pages read them: the analytics dashboard over that database, and the file-backed trajectory
+viewer, which reads its JSONL directly and needs no database at all.
 None of them feed back into dispatch — workflow correctness keys off the pinned state JSON and the workflow label —
-save one read of the audit log: a base-rewrite finish asks it, and the rotated copies beside it, whether its
-`base_rebased` is already filed before filing one, and holds while they will not read
-([`observability/event-streams.md`](observability/event-streams.md#audit-event-log-event_log_path)); with no log
-configured, the attempt's record of that event answers in its place unless this process still owes it
-(`workflow/engine/owed_events.py`). So every surface is observation-only and safe to truncate, rotate, or delete,
-short of that one event's once-only filing.
+save one read of the audit log: a base-rewrite finish asks it whether its `base_rebased` is already filed before
+filing one ([`observability/event-streams.md`](observability/event-streams.md#audit-event-log-event_log_path)). So
+every surface is observation-only and safe to truncate, rotate, or delete, short of that one event's once-only filing.
 
-They are not all owned in one place. The audit sink belongs to `github/events.py`, since `GitHubClient.emit_event` is
-the single chokepoint it is appended from, and so does its one read-back (`events.filed`, over the reader of the log
-and its rotated copies, `github/event_log.py`); the Postgres service is the operator's own `analytics-db/` deployment.
-Everything else — the analytics sink and what is downstream of it, the trajectory writers, the usage parser, and both
-read models — lives under `orchestrator/observability/`, whose own four owner areas are mapped together with the two
-`apps/` pages composed over them in
+They are not all owned in one place. The audit sink and its one read-back belong to `github/events.py`, since
+`GitHubClient.emit_event` is the single chokepoint the sink is appended from; the Postgres service is the operator's
+own `analytics-db/` deployment. Everything else lives under `orchestrator/observability/`, whose own four owner
+areas are mapped together with the two `apps/` pages composed over them in
 [`architecture/observability-modules.md`](architecture/observability-modules.md).
 
 [`observability.md`](observability.md) is the map over the surfaces themselves, and each has a reference page behind
@@ -1375,3 +1267,11 @@ The compact label-lifecycle diagram for every forward, fix-loop, terminal, and H
 [`state-machine/lifecycle.md`](state-machine/lifecycle.md).
 
 [pinned-state]: state-machine/labels-and-state.md#pinned-state
+[closed-owner-sweep]: state-machine/delivery-stages.md#closed-owner-cleanup-sweep-no-label-of-its-own
+[reuse-guard]: state-machine/delivery-stages.md#the-reuse-guard-every-dispatch-ahead-of-every-handler
+[run-limit-hold]: state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler
+[report-transaction]: state-machine/delivery-stages.md#the-developer-report-transaction-every-dispatch
+[report-debt]: state-machine/delivery-stages.md#the-rewritten-head-report-debt-every-dispatch
+[captured-completion]: state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch
+[seed-hold]: state-machine/delivery-stages.md#the-seed-hold-every-dispatch-ahead-of-the-reuse-guard
+[pickup]: state-machine/delivery-stages.md#_handle_pickup-no-label--workflowdecomposing-or-workflowimplementing

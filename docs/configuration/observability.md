@@ -80,42 +80,19 @@ Every path below, and the analytics database's data directory, belongs outside e
   the trajectory cron examples in
   [`trajectories.md`](../observability/trajectories.md#trajectory-operator-workflow).
 - `TRACK_SKILL_TRIGGERS` — default _(unset, off)_. opt-in switch for skill-trigger tracking. `1` / `true` / `on` /
-  `yes` (case-insensitive) makes `record_agent_exit` parse the agent's triggered skills and fold `skills_triggered` /
-  `skills_triggered_count` / `skills_available`, the per-load evidence tier `skills_evidence` (`confirmed` for a claude
-  `Skill` call, `inferred` for a codex direct `SKILL.md` read), and the incidental pair `skills_incidental` /
-  `skills_incidental_count` (path-only codex references — `git diff` / `git status` / `rg`, a redirect target, any
-  non-reader command — recorded independently of loads and kept out of the trigger fields/events) into each
-  `agent_exit` record. It also makes `_run_agent_tracked` emit one `skill_triggered` audit event per distinct triggered
-  skill to `EVENT_LOG_PATH` (when that sink is set); incidental references never emit one. Default off so a default
-  install's records and audit log stay shape-compatible with today's, and needs no Postgres DDL — the `extras JSONB`
-  column absorbs the new fields. Both backends' triggered-skill shapes are now pinned against captured streams (claude
-  `Skill` tool-use blocks; codex `skills/<name>/SKILL.md` reads, a heuristic file-open signal — see
-  [`usage.md`](../observability/usage.md)). The offered-skills set (`skills_available`) is read from claude's
-  `system`/`init` frame `skills` array (confirmed against a real stream
-  capture); codex's stream carries no such frame, so it is backfilled out-of-band from the filesystem via
-  `skills.discovery.discover_local_skill_sources(cwd)` (a scan of the run's worktree `.agents/skills` /
-  `.claude/skills` roots plus the global `$CODEX_HOME/skills`), whose per-name `project` / `user` / `harness` source
-  level is recorded beside the names as `skill_levels` — dropped for a claude run, whose stream names no source
-  directory to classify. Both per-skill read models file a cell under that level as well as the name, and both first
-  fill a name no recorded map covers from the repository's own `repo_skill_catalog`, so a claude run's load — and,
-  for adoption, the incidental reference and the earlier offer beside it — of a name the repository offers at
-  exactly one level lands in that level's cell instead of an `unknown` one beside it. Only an uncatalogued or
-  two-level name keeps `unknown`, and a level the record itself carried is never overwritten. Both skill tables render
-  that level as a sortable `Level` column of their own.
-  Once on, the dashboard's "Skill adoption" panel opens on a collapsed invocation-level diagnostic carrying the
-  per-role/backend trigger rate (`skill_reads.get_skill_trigger_rates`) and the per-skill trigger matrix
-  (`skill_reads.get_skill_trigger_matrix`) pairing each repo's offered-skill catalog with the skills its runs
-  triggered, and reports per-session adoption (`skill_reads.get_skill_adoption`, under
-  `observability/analytics/query/`) beneath it — how many logical sessions had each skill available and how many
-  loaded it, with incidental references kept as a separate column that never raises the rate — split into a collapsed
-  section per source level (project, user, harness, plus one for the cells no record classified), all over the
-  accumulated fields. The `skills_evidence` tier carries only the emitted `confirmed` /
-  `inferred` load values; the *incidental* bucket, and the unknown availability of a session that reported no
-  `skills_available` (it joins no adoption denominator, however many skills it loaded), are described alongside the
-  per-session adoption semantics in
-  [`event-streams.md#session-aware-skill-adoption`](../observability/event-streams.md#session-aware-skill-adoption).
-  See also [`event-streams.md#agent_exit-records`](../observability/event-streams.md#agent_exit-records) and the
-  [audit event log](../observability/event-streams.md#audit-event-log-event_log_path).
+  `yes` (case-insensitive) makes `record_agent_exit` parse the agent's triggered skills and fold the skill fields into
+  each `agent_exit` record: the loads (`skills_triggered` / `skills_triggered_count`) with their evidence tier
+  (`skills_evidence`), the offered set (`skills_available`) with its source levels (`skill_levels`), and the incidental
+  references (`skills_incidental` / `skills_incidental_count`), recorded independently of loads. It also makes
+  `_run_agent_tracked` emit one `skill_triggered` audit event per distinct triggered skill to `EVENT_LOG_PATH` (when
+  that sink is set); incidental references never emit one. With the switch off a record and the audit log carry none
+  of these, and turning it on needs no Postgres DDL — the `extras JSONB` column absorbs the fields. What each field
+  holds is in [`agent_exit` records](../observability/event-streams.md#agent_exit-records) and how each backend's
+  stream yields it in the [usage parser](../observability/usage.md#usage-parser); the per-session adoption the
+  dashboard's "Skill adoption" panel reports over them, its source-level cells, and the invocation-level diagnostic
+  above it are in
+  [session-aware skill adoption](../observability/event-streams.md#session-aware-skill-adoption); the audit event is in
+  the [audit event log](../observability/event-streams.md#audit-event-log-event_log_path).
 - `DASHBOARD_PARALLEL_READS` — default _(unset, off)_. opt-in switch for the Streamlit dashboard's parallel read
   fan-out. `1` / `true` / `on` / `yes` (case-insensitive) flips the dashboard's widget reads from sequential to a
   `ThreadPoolExecutor` (eight workers). Parsed once per Streamlit process, when the page's read-mode owner is first

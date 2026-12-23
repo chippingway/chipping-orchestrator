@@ -15,15 +15,11 @@ behavior belong to [`state-machine.md`](state-machine.md).
 ## The pages in this area
 
 - [`workflow/roles.md`](workflow/roles.md) — the three roles and the stages that spawn each one, where a handler and
-  its spawn live, the session-reuse rules per role, the lifetime agent-run ledger every role spends from and the
-  counters that reset without returning a run, the size gate every clean committed candidate passes before it is
-  published and what its number earns — the exact commit an authorized settlement exempts included, and the proven
-  workflow rewrites that exemption may rotate onto — what the late adjudication of an oversized committed candidate is
-  asked and may answer, and the same manifest contract its recorded answer is read back under, the owner read a
-  finished run passes before anything acts on it and what each verdict earns
-  past it, the order a cleared `split` runs its snapshot, children, supersession, and cleanup in, what a human's edit
-  or answer changes while that candidate is frozen, and the local verify gate that is a stage step rather than a
-  role.
+  its spawn live, and the session-reuse rules per role; the lifetime agent-run ledger every role spends from and the
+  counters that reset without returning a run; the size gate every clean committed candidate passes before it is
+  published, with the exemption an authorized settlement earns; the late adjudication of an oversized committed
+  candidate, from what it is asked and may answer to the order a cleared `split` runs in and what a human's edit
+  changes while the candidate is frozen; and the local verify gate that is a stage step rather than a role.
 - [`workflow/conversations.md`](workflow/conversations.md) — the two operator-applied conversation labels: what the
   `question` and `discussion` prompts grant and forbid, what a round may leave behind, the plan PR a confirmed design
   earns, the tracked-repository awareness block the working-agent prompts carry, the report contract every
@@ -115,91 +111,37 @@ authors no subject. Where each prompt carries it, and why the bare developer res
 Every prompt a developer can finish work on — the initial implementation, an automated-review fix, a requirements-drift
 resume, PR feedback, a human-reply resume, a late revision against a human's guidance, a rewritten head's report
 refresh, the bare-continue retry, and the AGY command recovery — teaches one report contract: the developer writes the
-complete, current report, the orchestrator publishes it as routine work that needs no permission, and the prompt asks
-the developer to keep the report at or below 4,000 characters by describing the final branch state rather than repeating
-the issue, prior review rounds, every file, or every test. The report covers the final change, its rationale, and
-unresolved risks, and leaves out verification sections, command inventories, and run-result summaries; that narrows what
-the report says, not the checks the developer still runs, and a check still failing is named as a risk. The writing
-budget and scope are prompt guidance. Publication preserves the public report body verbatim after the workflow sets
-aside a task snapshot attachment. A snapshot example in a fence or indented by four spaces or a tab remains public.
-A report that needs no repository change needs no commit, and finished work ends on exactly one outcome — either the
-report between `REPORT: READY` and `REPORT: END` lines or a `REPORT: VERIFIED <location> <revision>` line naming a
-report already on the pull request. The report may not contain this orchestrator's receipt prefix anywhere — not even in
-a code span, a fence, or a quotation, since receipts are found by raw text — so a receipt is described in prose. A
-report the orchestrator refuses to record publishes nothing and parks with a notice naming which refusal it was — a
-quoted receipt, the report's own length, the pinned comment's room, or another invalid record — and the reply's resume
-brings the corrected report with no new commit ([the report contract][report-contract]). A record or binding the pinned
-comment refuses instead — a comment that will not read, was replaced, or moved under what the write was decided on, or
-an edit never confirmed — stops the tick with nothing published, parked, or written and no notice, and the next tick
-decides afresh over the comment as it then stands. A fresh respawn's preamble
-restates the ownership, the report's scope, and that restriction and defers the outcome to the task below it.
-`workflow/engine/report_outcomes.py` reads an outcome only out of a run that completed, and the
-initial implementation delivery is the road that acts on one: `workflow/engine/report_delivery.py` records what the
-run wrote before the size gate and the push, and `workflow/engine/report_binding.py` binds it to the repository, pull
-request, branch and commit the code reaches and publishes it there before the issue may move to
-`workflow:validating`. Every road of the fix loop on an open pull request acts on one as well -- a
-requirements-drift resume, a reviewer-requested round on either side of the park it may end on, and the
-human-feedback round `in_review` routes to `workflow:fixing`: the report is recorded before the size gate, stamped
-with the requirements revision the run's handoff carried (the pinned baseline where it carries none; a fresh retry
-handed an edited issue keeps that stamp, and only its task snapshot's `requirements_revision` names the newer
-revision the attempt received), bound once the code is out (or at once, for a report alone, which spends the round a
-pushed fix spends because the next reviewer reads it), and the reviewer waits until the pull request carries it. So
-does the report refresh `workflow:validating` runs for a head this orchestrator's own push
-rewrote -- a rebase, a conflict resolution, or commits an earlier tick left unpushed, and an auto-rebase replay a
-late adjudication took over, once its authorized settlement publishes it (a claimed
-`developer_report_rewrite_debt`): before any reviewer, the claim is cleared at once where a published report of that
-exact head, still intact and written against the current requirements, has already settled, and otherwise the
-developer is asked with no human reply for a fresh `REPORT: READY` report of that head, recorded and settled the same
-way, which clears it once it has -- a verification of the report the rewrite left behind pays nothing. A report of the
-approved commit this orchestrator's approval squash collapsed into the head a later rebase replaced is refreshed the
-same way, but only once the squash's own recorded lineage proves it and the report re-reads intact; it keeps naming
-the commit it was written about. The docs commit a final-docs pass publishes owes no report on its own: the pass is
-the last automated delivery stage and completes straight into `in_review`, its final head verified and recorded apart
-from the approval, which keeps its report and the commit that report was written about. Should the issue come back to
-`workflow:validating` for a review over that commit all the same -- requirements moved past the approval -- the docs
-commit is read as the rewrite it is, and the report is refreshed for it the same way. A later
-rebase of that docs commit is a rewrite like any other, and the approved report is refreshed for it once the pass's
-recorded completion proves the lineage from the approved commit to the docs commit it replaced. Each reviewer
-is then handed the report re-read where it settled, and what it approves is
-recorded as `review_approved_subject` — pull request, head, requirements, and report — so a report that changes on
-an unchanged head goes back to a fresh reviewer rather than riding an earlier approval. Beside it goes the
-`review_approved_evidence` claim on the evidence the approval was proved over, and an approval missing either record
-covers nothing: no squash move, docs pass, or ready ping is taken over it, and the issue goes back to a fresh reviewer
-([`state-machine/labels-and-state.md`](state-machine/labels-and-state.md#pinned-state)).
-The additive `developer_report_*` pinned records (`workflow/engine/report_record*`,
-`report_delivery_state.py` and `report_settlement_state.py`) carry that report and the publication transaction it is
-bound into across a process that dies mid-way; `workflow/engine/report_transaction.py` reconciles an outstanding
-transaction ahead of every stage handler — proving the world it was recorded against, publishing or re-reading the
-report, and settling the record in a single guarded commit (`workflow/engine/report_settling.py`) once the issue's
-requirements read unchanged after that request, on this road and the binding's alike. A finished return can also be
-kept whole as one `developer_completion` capture and handed into that same delivery by one commit, bound to the
-commit it reported on (`workflow/engine/completion_checkpoint.py`, `completion_handoff.py`); the shared developer
-coordinator captures the first implementation's and an implementing resume's return as it comes back
-(`workflow/stages/implementing/completion_roads.py`), and the fix a reviewer's change request hands its developer --
-the run its handoff launches and the resume that finishes its parked round
-(`workflow/stages/validating/fix_road.py`, `workflow/stages/fixing/resume_road.py`) -- and the fixing round
-answering a pull request's human feedback (`workflow/stages/fixing/feedback_road.py`), and every
-requirements-drift resume and the reply `workflow:validating` or `workflow:resolving_conflict` answers as its
-continuation (`workflow/stages/implementing/drift_road.py`) -- a reply or continue to an implementing drift park being
-an implementing resume -- and the fresh report a rewritten head's refresh asks for, frozen over the debt, receipt,
-settled report, and any approved or docs lineage it was entered under
-(`workflow/stages/validating/refresh_road.py`) -- and the developer revision a human's guidance buys under a late
-adjudication, frozen over the cycle, generation, and candidate it answers and the reading its guidance came off
-(`workflow/stages/decomposition/late_revision_road.py`), so a live hold or a lost write cannot discard the report. A
-pending capture is decided
-ahead of every stage handler, handed to its road's owner only while every reading still admits it -- the implementing
-stage finishes those two roads' with no developer run (`workflow/stages/implementing/captured_completion.py`), the
-fixing stage a change request's round, retiring the request in the commit that hands its report on, and a feedback
-round, settling only the batch its launch froze (`workflow/stages/fixing/captured_fixes.py`), and the stage a drift
-resume reported under that resume, through its own drift disposition and on its own round
-(`workflow/stages/<stage>/captured_drift.py`), and the validating stage a refresh, through the refresh's own
-disposition with no round spent and the claim left for the settled report to pay, its lineage proved again first
-(`workflow/stages/validating/captured_refresh.py`), and the decomposition stage a late revision, through the
-revision's own reconciliation, its report handed on in the commit that re-measures the candidate and no verdict,
-child, or publication made of it (`workflow/stages/decomposition/captured_revision.py`) -- and its checkout is kept
-out of the base refresh until then
-(`workflow/engine/completion_recovery.py`). The pull-request body leaves the run's closing message out wherever a
-report is owed or settled, and a reused pull request's description is never rewritten. Full contract:
+complete, current report, and the orchestrator publishes it as routine work that needs no permission. The report covers
+the final change, its rationale, and unresolved risks, and leaves out verification sections, command inventories, and
+run-result summaries; the prompt asks the developer to keep it at or below 4,000 characters. That budget and scope are
+prompt guidance, and publication preserves the public report body verbatim. A report that needs no repository change
+needs no commit, and finished work ends on exactly one outcome — either the report between `REPORT: READY` and
+`REPORT: END` lines or a `REPORT: VERIFIED <location> <revision>` line naming a report already on the pull request.
+The report may not contain this orchestrator's receipt prefix anywhere, and a report the orchestrator refuses to record
+publishes nothing and parks with a notice naming which refusal it was; the reply's resume brings the corrected report
+with no new commit ([the report contract][report-contract]).
+
+An outcome is read only out of a run that completed. The initial implementation delivery records it before the size
+gate and the push (`workflow/engine/report_delivery.py`), binds it to the pull request and commit the code reaches, and
+publishes it there before the issue may move to `workflow:validating`. Every road of the fix loop on an open pull
+request acts on one as well — a requirements-drift resume, a reviewer-requested round, and the human-feedback round
+`in_review` routes to `workflow:fixing` — and the reviewer waits until the pull request carries the report. So does the
+report refresh `workflow:validating` runs, before any reviewer, for a head this orchestrator's own push rewrote (a
+claimed `developer_report_rewrite_debt`), with one exception to the two outcomes: that prompt asks for a fresh
+`REPORT: READY` block alone and refuses `REPORT: VERIFIED`, since the report already on the pull request is about the
+head the rewrite replaced, so a developer answering with one is parked. The docs commit a final-docs pass publishes
+owes no report on its own.
+
+Each reviewer is handed the report re-read where it settled, and what it approves is recorded as
+`review_approved_subject`, so a report that changes on an unchanged head goes back to a fresh reviewer rather than
+riding an earlier approval; an approval missing that record or the `review_approved_evidence` claim beside it covers
+nothing ([`state-machine/labels-and-state.md`](state-machine/labels-and-state.md#pinned-state)). The additive
+`developer_report_*` pinned records carry the report and the publication transaction it is bound into across a process
+that dies mid-way: [the developer-report transaction][report-transaction] (`workflow/engine/report_transaction.py`)
+reconciles an outstanding transaction ahead of every stage handler, and a finished return kept whole as one
+`developer_completion` capture is decided ahead of every stage handler too
+([captured-completion recovery][captured-completion]), so a live hold or a lost write cannot discard the report. Full
+contract:
 [`workflow/conversations.md#the-developer-report-contract-in-developer-prompts`](workflow/conversations.md#the-developer-report-contract-in-developer-prompts);
 the whole lifecycle in one place — ownership, identity and location, ready versus verified, the evidence, recovery,
 review-subject freshness, and the round each road spends:
@@ -209,34 +151,21 @@ review-subject freshness, and the round each road spends:
 
 Every reviewer is handed, beside the complete current developer report, the workflow verification evidence current for
 exactly its subject — quoted whole under the revision a reuse names, and never evidence about another head, report, or
-requirements revision — with the configured `VERIFY_COMMANDS` or the plain statement that none are configured. The
-evidence's commands are decoded from the artifact comment's hidden payload alone: a comment showing commands with no
-payload, as an earlier build published them, is no artifact, so it is quoted to no reviewer and offers no revision to
-reuse. It closes on a declaration above its verdict: the commands it ran on the reviewed head, or the exact evidence
-revision it reused. The orchestrator publishes that evidence itself, so a reviewer with valid evidence for the current
-tree does not ask for a SHA, count, or command to be copied into the pull request; failed checks, missing verification,
-inaccurate claims, and evidence about another subject stay actionable. The verdict is persisted before its evidence is
-published or the verdict acted on, so a retry reruns no reviewer, and an approval without settled, passing evidence
-covering every configured command parks under `reviewer_unverified` rather than reaching the approval arc. Every failure
-a change request rests on gets an entry of its own under the finding it supports, opening on its name — the exact test
-ID, a descriptive scenario name for a probe, or the check that failed where no test ID names it, never an invented
-one — then the error, expected and observed behavior where the error does not explain it, a reproduction that is a
-self-contained snippet for a probe, since a stdin command such as `.venv/bin/python -` reproduces nothing alone, and
-any diagnostic the reviewer could not obtain. The entries stay in the findings, outside the declaration, which still
-names each command exactly as it ran. The feedback a request is posted, recovered, and replayed as leads each failed
-check with what failed — the test ID pytest's summary reports, the collection that failed, or the entry whose error the
-check's output shows, never matched by command — or says nothing names it, its command and exit status following as
-supporting details, and says where an entry leaves out its name, error, or reproduction. The ready ping that tells a
-human the pull request is ready rests on that evidence as well: on either ordinary route to it, a docs stamp or a GitHub
-approval, the current evidence is proved whole again at the ping and has to pass with every configured command
-covered, a record that nothing ran never counting. A final docs pass's recorded completion is the one exception: it
-qualifies exactly the head the pass completed on, and the ping over it waits on that completion proved whole instead
--- the approval and its report, the evidence the approval's claim names, and the final head's own verification: the
-approval's evidence retained on an unchanged head, a passing run of exactly the docs commit, or, under an empty
-`VERIFY_COMMANDS`, nothing at all, which is no evidence that anything passed and holds only while the configuration
-stays empty. Either way the proof is taken once more behind the ping's checkpoints, with the pinned comment and then
-the pull request read afresh behind it, right before the post, and a ping armed and never posted takes the same proof.
-Full contract:
+requirements revision — with the configured `VERIFY_COMMANDS` or the plain statement that none are configured. It
+closes on a declaration above its verdict: the commands it ran on the reviewed head, or the exact evidence revision it
+reused. The orchestrator publishes that evidence itself, so a reviewer with valid evidence for the current tree does
+not ask for a SHA, count, or command to be copied into the pull request; failed checks, missing verification,
+inaccurate claims, and evidence about another subject stay actionable. Every failure a change request rests on gets an
+entry of its own under the finding it supports, opening on its name and giving the error and a reproduction, and the
+feedback the request is posted as leads each failed check with what failed, or says nothing names it.
+
+The verdict is persisted before its evidence is published or the verdict acted on, so a retry reruns no reviewer, and
+an approval without settled, passing evidence covering every configured command parks under `reviewer_unverified`
+rather than reaching the approval arc. The ready ping that tells a human the pull request is ready rests on that
+evidence as well: on either ordinary route to it, a docs stamp or a GitHub approval, the current evidence is proved
+whole again at the ping and has to pass with every configured command covered, a record that nothing ran never
+counting. A final docs pass's recorded completion is the one exception: it qualifies exactly the head the pass
+completed on, and the ping over it waits on that completion proved whole instead. Full contract:
 [`workflow/conversations.md#the-reviewer-verification-contract`][reviewer-verification].
 
 ## Foreground execution and asynchronous command guidance
@@ -265,17 +194,14 @@ DECOMPOSE_AGENT=claude
 
 The parsed spec is persisted to pinned state as the durable identity of a **session**, and the pin is the full spec —
 backend AND args — so a mid-flight resume cannot lose the model / reasoning-effort the session was started with. The
-lock is per pin, not per issue: `dev_agent` is written before the first dev-side run — the first implementing spawn,
-or a resume or docs pass that finds none pinned — and read by every later dev-side resume for the life of the issue,
-while `decomposer_agent`, `question_agent`, and `discussion_agent` are each seeded
-from `DECOMPOSE_AGENT` on their own first spawn. So a flip reaches any spawn that has no pin to read yet — including
-the first question or discussion round on an issue whose decomposing session is already locked — and never a session
-that has already pinned one. A dev conversation retired as failed (`dev_session_retirement`) keeps that pin too: the
-fresh conversation replacing it runs the same `dev_agent` command, and the retired id is never resumed again
-([session lifecycles](workflow/roles.md#session-lifecycles)).
-The reviewer is spawned fresh every round, so `REVIEW_AGENT` takes effect on the next
-validating tick. Per-role keys, the resume path, and the plain backend specs that pin no arguments:
-[`workflow/command-specs.md#in-flight-session-lock`][session-lock].
+lock is per pin, not per issue: `dev_agent` is written before the first dev-side run and read by every later dev-side
+resume for the life of the issue, while `decomposer_agent`, `question_agent`, and `discussion_agent` are each seeded
+from `DECOMPOSE_AGENT` on their own first spawn. So a flip reaches any spawn that has no pin to read yet and never a
+session that has already pinned one. A dev conversation retired as failed (`dev_session_retirement`) keeps that pin
+too: the fresh conversation replacing it runs the same `dev_agent` command
+([session lifecycles](workflow/roles.md#session-lifecycles)). The reviewer is spawned fresh every round, so
+`REVIEW_AGENT` takes effect on the next validating tick. Per-role keys, the resume path, and the plain backend specs
+that pin no arguments: [`workflow/command-specs.md#in-flight-session-lock`][session-lock].
 
 [commit-subject]: workflow/conversations.md#the-commit-subject-contract-in-commit-producing-prompts
 [tracked-repos]: workflow/conversations.md#tracked-repository-awareness-in-working-agent-prompts
@@ -287,3 +213,5 @@ validating tick. Per-role keys, the resume path, and the plain backend specs tha
 [foreground-guidance]: workflow/conversations.md#foreground-execution-and-asynchronous-command-guidance
 [reviewer-verification]: workflow/conversations.md#the-reviewer-verification-contract
 [report-contract]: workflow/conversations.md#the-developer-report-contract-in-developer-prompts
+[report-transaction]: state-machine/delivery-stages.md#the-developer-report-transaction-every-dispatch
+[captured-completion]: state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch
