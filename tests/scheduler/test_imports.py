@@ -1,23 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import checks and owner identity for the scheduler package."""
+"""Public surface and owner identity for the scheduler package."""
 
 from __future__ import annotations
 
-import subprocess
-import sys
 import unittest
 
 from orchestrator import scheduler as _scheduler
 from orchestrator.scheduler import models as _models, service as _service
-
-_MODULES = (
-    "orchestrator.scheduler",
-    "orchestrator.scheduler.models",
-    "orchestrator.scheduler.service",
-    "orchestrator.scheduler.writer_claims",
-    "orchestrator.scheduler.claim_notes",
-)
 
 # Owner-only names the facade must not resolve: the normalized submission and
 # the function that builds it belong to `models`, the composition layers and the
@@ -30,29 +20,6 @@ _OWNER_ONLY_NAMES = (
     "_SchedulerExecutionMixin",
     "_EXEMPT_POOL_WORKERS",
 )
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each scheduler module imports standalone in a fresh interpreter.
-
-    The initializer reads `IssueScheduler` off `service`, which imports the
-    sibling `models` owner back through the package, so importing either owner
-    directly must run the initializer without a partially-initialized-module
-    error. A subprocess per module gives each a clean `sys.modules` no other test
-    has already populated, exposing an import-order cycle a package-first suite
-    run would mask.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                completed = subprocess.run(
-                    [sys.executable, "-c", f"import {module}"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(completed.returncode, 0, msg=completed.stderr)
 
 
 class PublicSurfaceTest(unittest.TestCase):

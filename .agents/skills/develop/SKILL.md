@@ -168,10 +168,14 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
   parks, drift, live pause — with the fixtures they share in a `*_test_support.py` beside them. Follow the split
   that is there instead of growing one omnibus module, and put a stage's shared fixtures in
   its own support module rather than in a sibling stage's.
-- Each tests package carries its package-level guards (clean-process import, import-cycle / layering direction,
-  and public surface) in its own `test_imports.py`. A test-economy pass never trims them: one fresh process per
-  owner and per environment is the floor, since importing several owners in one interpreter hides a cycle behind
-  an already populated `sys.modules`.
+- `tests/repository/test_clean_imports.py` imports every module under `orchestrator/` in a fresh interpreter, once
+  plain and once with the optional page dependencies refused, and reads its subjects off disk, so adding, moving,
+  or renaming a module owes it no edit. A test-economy pass never trims it: one fresh process per module and per
+  environment is the floor, since importing several modules in one interpreter hides a cycle behind an already
+  populated `sys.modules`. Each tests package keeps the guards particular to it — layering direction, import cost,
+  public surface — in its own `test_imports.py`. A guard that holds every owner in a package to a rule takes them
+  from `tests/support/package_owners.py` rather than a hand-kept tuple, and a check a tree-wide test under
+  `tests/repository/` already makes is not copied into a package.
 - Helpers that belong to no single stage get their own focused module under `tests/workflow/`, and
   `tests/workflow/fixtures.py` re-exports the ones a test spanning several of those leaves needs.
   Nothing lands at the `tests/` root: a helper shared across domains goes under `tests/support/`, and

@@ -1,11 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import checks for the agents package and its leaves."""
+"""Runtime annotation and public-surface checks for the agents package."""
 
 from __future__ import annotations
 
-import subprocess
-import sys
 import typing
 import unittest
 
@@ -18,24 +16,6 @@ from orchestrator.agents import (
     runner as _agent_runner,
 )
 from orchestrator.agents.backends import agy as _agent_agy, claude as _agent_claude, codex as _agent_codex
-
-_MODULES = (
-    "orchestrator.agents",
-    "orchestrator.agents.models",
-    "orchestrator.agents.environment",
-    "orchestrator.agents.session_ids",
-    "orchestrator.agents.sessions",
-    "orchestrator.agents.codex_events",
-    "orchestrator.agents.agy_failures",
-    "orchestrator.agents.provider_failures",
-    "orchestrator.agents.process_groups",
-    "orchestrator.agents.processes",
-    "orchestrator.agents.runner",
-    "orchestrator.agents.backends",
-    "orchestrator.agents.backends.codex",
-    "orchestrator.agents.backends.claude",
-    "orchestrator.agents.backends.agy",
-)
 
 # Agent-package functions annotated against the `models` owner -- the runner,
 # provider-failure, and AGY failure owners plus the backends. Their hints
@@ -59,29 +39,6 @@ _OWNER_ANNOTATED_FUNCS = (
     _agent_provider_failures.codex_cyber_policy_failure,
     _agent_agy_failures.terminal_failure,
 )
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each agent module imports standalone in a fresh interpreter.
-
-    The package `__init__` facade and the `agents.backends` command modules
-    depend on each other; importing any of them before the package must not
-    fail with a partially-initialized-module error, so the owner submodules are
-    the only agent-package import each backend takes at module load. A
-    subprocess per module gives each one a clean `sys.modules` no other test
-    has already populated.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                completed = subprocess.run(
-                    [sys.executable, "-c", f"import {module}"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(completed.returncode, 0, msg=completed.stderr)
 
 
 class RuntimeAnnotationTest(unittest.TestCase):

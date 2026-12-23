@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import unittest
 from importlib import import_module
-from pathlib import Path
 from types import MappingProxyType
 from typing import get_type_hints
 
-from orchestrator.observability.analytics import query as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.analytics.query"
 
@@ -140,60 +139,9 @@ _MODEL_OWNERS = (
     _USEFULNESS_MODELS_OWNER,
 )
 
-# The declared inventory. A new owner is a deliberate edit here and a paragraph
-# in the module map, which is what the inventory check compares the directory
-# against.
-_OWNERS = _MODEL_OWNERS + (
-    _AGENT_EXITS_OWNER,
-    _BACKEND_EFFICIENCY_OWNER,
-    _BACKEND_TOKENS_OWNER,
-    _BREAKDOWN_READS_OWNER,
-    _CACHE_SHARES_OWNER,
-    _COMPACTION_TOTALS_OWNER,
-    _CONDITIONS_OWNER,
-    _CONNECTION_CACHE_OWNER,
-    _CONNECTIONS_OWNER,
-    _COST_COHORTS_OWNER,
-    _COST_COVERAGE_OWNER,
-    _EVENT_BREAKDOWNS_OWNER,
-    _EXECUTION_OWNER,
-    _FILTER_OPTIONS_OWNER,
-    _FILTERS_OWNER,
-    _HOURLY_HEATMAPS_OWNER,
-    _ISSUE_EVENTS_OWNER,
-    _ISSUE_SUMMARIES_OWNER,
-    _KPI_TOTALS_OWNER,
-    _OBSERVATION_ROWS_OWNER,
-    _OBSERVATION_SCANS_OWNER,
-    _PREDICATES_OWNER,
-    _QUERY_ROWS_OWNER,
-    _RAW_READS_OWNER,
-    _RAW_VALUES_OWNER,
-    _REPO_BREAKDOWNS_OWNER,
-    _REQUEST_MODELS_OWNER,
-    _REQUESTS_OWNER,
-    _REVIEW_OCCURRENCES_OWNER,
-    _REVIEW_RESPONSES_OWNER,
-    _REVIEW_ROUNDS_OWNER,
-    _ROLLUP_READS_OWNER,
-    _ROW_CELLS_OWNER,
-    _SKILL_ADOPTION_OWNER,
-    _SKILL_MATRICES_OWNER,
-    _SKILL_PROVENANCE_OWNER,
-    _SKILL_READS_OWNER,
-    _SKILL_SESSIONS_OWNER,
-    _SKILL_TRIGGER_RATES_OWNER,
-    _SKILL_VALUES_OWNER,
-    _STAGE_BREAKDOWNS_OWNER,
-    _SUMMARY_QUERIES_OWNER,
-    _SUMMARY_RESULTS_OWNER,
-    _THROUGHPUT_DAYS_OWNER,
-    _TIME_SERIES_OWNER,
-    _TOKEN_TOTALS_OWNER,
-    _UNPRICED_REASONS_OWNER,
-    _USEFULNESS_LINKS_OWNER,
-    _USEFULNESS_READS_OWNER,
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # What each owner answers for, declared rather than discovered so a new public
 # name is a deliberate edit: a second way to open a socket, run a SELECT, or
@@ -613,16 +561,12 @@ def _defined_here(owner: str) -> tuple[str, ...]:
 
 
 class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
+    """Every owner on disk declares its surface."""
 
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
+    def test_every_owner_on_disk_declares_a_surface(self) -> None:
+        # `_SURFACES` declares each owner deliberately, so a new owner on disk
+        # is an edit there and a removed one leaves no entry behind.
+        self.assertEqual(tuple(sorted(_SURFACES)), _OWNERS)
 
 
 class PublicSurfaceTest(unittest.TestCase):
@@ -634,9 +578,9 @@ class PublicSurfaceTest(unittest.TestCase):
                 self.assertEqual(_defined_here(owner), surface)
 
     def test_no_surface_is_declared_twice(self) -> None:
-        # The package initializer is a marker, so a name is reached on the
-        # owner that defines it rather than published a second time above it.
-        self.assertNotIn("__all__", _package.__dict__)
+        # A name is reached on the owner that defines it, so no owner declares
+        # a surface of its own; the tree-wide export check holds the marker
+        # initializer above them.
         for owner in _OWNERS:
             with self.subTest(owner=owner):
                 self.assertNotIn(

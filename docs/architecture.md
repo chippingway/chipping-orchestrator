@@ -266,6 +266,11 @@ their explicit `__all__` surfaces, including the root's version, reloadable `con
 checks distinguish these deliberate publishers from marker packages; the policy is described under
 [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration).
 
+Every module also imports alone. `tests/repository/test_clean_imports.py` imports each one in a fresh interpreter of
+its own, once plain and once with Plotly and Streamlit refused, and reads its subjects off disk like the checks above:
+a cycle between two owners shows up only where no earlier import populated `sys.modules`, so a module is never probed
+on top of another. The package guards read the planted sets their layering and cost rules ask about through the same
+cached plain probe, so they reuse the sweep's run of a module while it is still cached.
 
 The test tree mirrors this one, and two more checks hold it there: every package above has a mirrored tests package,
 and every directory the suite collects from carries an initializer of its own, with nothing at the tests root but the

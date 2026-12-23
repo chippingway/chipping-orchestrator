@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import checks and owner identity for the github package."""
+"""Layering, retired-module, and owner-identity checks for the github package."""
 
 from __future__ import annotations
 
@@ -23,39 +23,6 @@ from orchestrator.github import (
 from tests.support.import_probes import probe_import
 
 _TRUST_OWNER = "orchestrator.github.comments"
-
-# The package and every owner module. The initializer imports the `client`
-# owner, which pulls the whole mixin chain, and chain leaves import the package
-# back for their sibling owners, so importing any owner first must run the
-# initializer without re-entering a half-built one.
-_MODULES = (
-    "orchestrator.github",
-    "orchestrator.github.aliases",
-    "orchestrator.github.checks",
-    "orchestrator.github.client",
-    _TRUST_OWNER,
-    "orchestrator.github.developer_reports",
-    "orchestrator.github.event_log",
-    "orchestrator.github.events",
-    "orchestrator.github.issue_polling",
-    "orchestrator.github.issues",
-    "orchestrator.github.labels",
-    "orchestrator.github.pinned_admission",
-    "orchestrator.github.pinned_comments",
-    "orchestrator.github.pinned_refusal",
-    "orchestrator.github.pinned_state",
-    "orchestrator.github.pinned_wire_format",
-    "orchestrator.github.pull_requests",
-    "orchestrator.github.pull_request_reads",
-    "orchestrator.github.pull_request_reports",
-    "orchestrator.github.pull_request_retirement",
-    "orchestrator.github.pull_request_verification",
-    "orchestrator.github.reviews",
-    "orchestrator.github.verification_artifacts",
-    "orchestrator.github.verification_compact_artifacts",
-    "orchestrator.github.verification_evidence",
-    "orchestrator.github.verification_payloads",
-)
 
 # The owner that read verification artifacts showing their evidence in view.
 # Anything importable there would be a second reader of artifacts, taking
@@ -131,26 +98,6 @@ def _defining_module(owner: ModuleType, name: str) -> str:
     if inspect.isclass(defined) or inspect.isroutine(defined):
         return defined.__module__
     return owner.__name__
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each affected module imports standalone in a fresh interpreter.
-
-    The owners are submodules of the same package, and both the `issues` owner
-    and the mixin chain the initializer imports reach back into the package for
-    their sibling owners, so importing the package or any of its submodules
-    directly must run the initializer without a partially-initialized-module
-    error. A recording per module gives each a clean `sys.modules` no other test
-    has already populated, exposing an import-order cycle a package-first suite
-    run would mask. The layering check below reads its planted set off that same
-    recording, so the trust owner answers both questions for one interpreter.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                probe = probe_import(module)
-                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
 
 
 class RetiredGitHubModuleTest(unittest.TestCase):

@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """One interpreter per probed target, reused by every guard that asks for it.
 
-The suite's package guards sweep whole trees -- two hundred owners under
-`orchestrator/observability` alone -- and each asks after most of its modules
-more than once: whether the module imports in an interpreter nothing else has
-populated, and what that import planted. Taking the recording once per target
-and reading it back afterwards is what holds a sweep to one interpreter per
-module instead of one per question, and none of the guards observes it: drop
-the memo and every one of them still passes, at twice the launches. This is
-where it is observed instead, together with the recorded fields the guards
-divide between them -- the return code and traceback one asserts on, the
-planted set the others are read off.
+The tree-wide sweep asks whether each module under `orchestrator/` imports in
+an interpreter nothing else has populated, and the package guards ask what
+some of those imports planted, a few of them more than once. A question asked
+about a target while its recording is still cached is read back rather than
+launching another interpreter, and none of the guards observes that: drop the
+memo and every one of them still passes, at one launch per repeated question.
+This is where it is observed instead, together with the recorded fields the
+guards divide between them -- the return code and traceback one asserts on,
+the planted set the others are read off -- and with the side-by-side launch
+the tree-wide sweep fills the memo through.
 """
 from __future__ import annotations
 
@@ -148,6 +148,23 @@ class ProbeRecordingTest(_ProbeCase):
                 returncode=1, stderr=_TRACEBACK, modules=frozenset(),
             ),
         )
+
+
+class SideBySideTest(_ProbeCase):
+    """A sweep answers every target once, under its own name, through the memo."""
+
+    def test_each_target_is_answered_once_recorded(self) -> None:
+        # The answers are keyed in the order the targets were named, and each
+        # is the memo's own recording: a guard asking after the same target
+        # afterwards reads it back rather than launching a second interpreter.
+        launcher = _Launcher(stdout=_STDOUT)
+        targets = (_TARGET, _OTHER_TARGET)
+        with _launching(launcher):
+            probes = _probes.side_by_side(_probes.probe_import, targets)
+            recorded = _probes.probe_import(_TARGET)
+        self.assertEqual(tuple(probes), targets)
+        self.assertEqual(len(launcher.scripts), len(targets))
+        self.assertIs(probes[_TARGET], recorded)
 
 
 if __name__ == "__main__":

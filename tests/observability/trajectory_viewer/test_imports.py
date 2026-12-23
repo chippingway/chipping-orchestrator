@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import unittest
 from importlib import import_module
-from pathlib import Path
 from types import MappingProxyType
 
-from orchestrator.observability import trajectory_viewer as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.trajectory_viewer"
 
@@ -63,35 +62,9 @@ _USAGE_HTML_OWNER = "usage_html"
 
 _USAGE_OWNER = "usage_views"
 
-# The declared inventory. A new owner is a deliberate edit here and a paragraph
-# in the module map, which is what the inventory check compares the directory
-# against.
-_OWNERS = (
-    _COERCION_OWNER,
-    _CONSTANTS_OWNER,
-    _CONTROLS_OWNER,
-    _CSS_OWNER,
-    _FILTER_MODELS_OWNER,
-    _FILTER_VALUES_OWNER,
-    _FILTERING_OWNER,
-    _LOG_PATHS_OWNER,
-    _MODELS_OWNER,
-    _PAGE_MODELS_OWNER,
-    _PAGE_RENDER_OWNER,
-    _PAGE_SETUP_OWNER,
-    _PARSING_OWNER,
-    _PICKER_OWNER,
-    _READING_OWNER,
-    _RUN_HTML_OWNER,
-    _RUN_RENDER_OWNER,
-    _RUNS_OWNER,
-    _SUMMARIES_OWNER,
-    _SUMMARY_HTML_OWNER,
-    _TIMELINE_HTML_OWNER,
-    _TIMELINE_OWNER,
-    _USAGE_HTML_OWNER,
-    _USAGE_OWNER,
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # What each owner answers for, declared rather than discovered so a new public
 # name is a deliberate edit: a second way to narrow a field, assemble a
@@ -596,16 +569,14 @@ def _planted_siblings(owner: str) -> tuple[str, ...]:
 
 
 class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
+    """Every owner on disk declares its surface and planted chain."""
 
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
+    def test_every_owner_declares_surface_and_chain(self) -> None:
+        # `_SURFACES` and `_PLANTED` declare each owner deliberately, so a new
+        # owner on disk is an edit there and a removed one leaves no entry
+        # behind.
+        self.assertEqual(tuple(sorted(_SURFACES)), _OWNERS)
+        self.assertEqual(tuple(sorted(_PLANTED)), _OWNERS)
 
 
 class PublicSurfaceTest(unittest.TestCase):
@@ -617,9 +588,9 @@ class PublicSurfaceTest(unittest.TestCase):
                 self.assertEqual(_defined_here(owner), surface)
 
     def test_no_surface_is_declared_twice(self) -> None:
-        # The package initializer is a marker, so a name is reached on the
-        # owner that defines it rather than published a second time above it.
-        self.assertNotIn("__all__", _package.__dict__)
+        # A name is reached on the owner that defines it, so no owner declares
+        # a surface of its own; the tree-wide export check holds the marker
+        # initializer above them.
         for owner in _OWNERS:
             with self.subTest(owner=owner):
                 self.assertNotIn(

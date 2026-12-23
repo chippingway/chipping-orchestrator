@@ -1,18 +1,17 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import, layering, and surface checks for the stage package."""
+"""Layering and dispatch-target checks for the stage package."""
 
 from __future__ import annotations
 
 import importlib
 import unittest
-from pathlib import Path
 from types import MappingProxyType
 
 from orchestrator.workflow.engine import stage_targets as _stage_targets
-from orchestrator.workflow.stages import conflicts as _package
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.import_probes import probe_import
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.workflow.stages.conflicts"
 
@@ -20,57 +19,17 @@ _PARENT = "orchestrator.workflow.stages"
 
 _HANDLER_OWNER = "handler"
 
-_OWNERS = (
-    "parks",
-    "recovery_guards",
-    "replay_records",
-    "divergence",
-    "evidence",
-    "guards",
-    _HANDLER_OWNER,
-    "models",
-    "outcomes",
-    "publication",
-    "rebase",
-    "report_debt",
-    "resume",
-    "resume_reports",
-    "resume_records",
-    "handoff",
-    "routing",
-    "state",
-    "transitions",
-)
-
-# Bound at module scope, so collecting this file is what plants every owner in
-# `sys.modules` -- the same protection each sibling owner package gets from its
-# own import test, and what keeps an owner from being first imported by a test
-# that has already reloaded the modules it binds.
+# Every owner, read off the directory and bound at module scope, so collecting
+# this file is what plants each in `sys.modules` -- the same protection each
+# sibling owner package gets from its own import test, and what keeps an owner
+# from being first imported by a test that has already reloaded the modules it
+# binds.
 _OWNER_MODULES = MappingProxyType({
-    owner: importlib.import_module(f"{_PACKAGE}.{owner}") for owner in _OWNERS
+    owner: importlib.import_module(f"{_PACKAGE}.{owner}")
+    for owner in package_owners(_PACKAGE)
 })
 
 _HANDLE_RESOLVING_CONFLICT = "_handle_resolving_conflict"
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """The package and each owner beneath it import alone.
-
-    The owners import each other, the engine, base-sync's park reasons, and the
-    implementing and validating owners they borrow the dev resume, the question
-    / dirty-tree parks, and the body-edit disposition from, and the engine's
-    dispatcher reaches back into this package. A recording per module gives
-    each a clean `sys.modules` no other test has already populated, exposing an
-    import-order cycle a package-first suite run would mask. It is the
-    recording the layering check below reads its planted set off, so asking
-    both questions costs one interpreter per module.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in (_PACKAGE, *(f"{_PACKAGE}.{owner}" for owner in _OWNERS)):
-            with self.subTest(module=module):
-                probe = probe_import(module)
-                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
 
 
 class LayeringTest(unittest.TestCase):
@@ -84,29 +43,6 @@ class LayeringTest(unittest.TestCase):
             probe_import(_PACKAGE).orchestrator_modules,
             probe_import(_PARENT).orchestrator_modules | {_PACKAGE},
         )
-
-
-class PackageSurfaceTest(unittest.TestCase):
-    """The initializer is a package marker that owns no names."""
-
-    def test_package_sits_under_the_stage_package(self) -> None:
-        self.assertEqual(_package.__name__, _PACKAGE)
-        initializer = Path(_package.__file__)
-        self.assertEqual(initializer.name, "__init__.py")
-        self.assertEqual(initializer.parent.name, "conflicts")
-        self.assertIs(importlib.import_module(_PARENT).conflicts, _package)
-
-    def test_initializer_binds_only_submodules(self) -> None:
-        for owner, module in _OWNER_MODULES.items():
-            with self.subTest(owner=owner):
-                self.assertIs(getattr(_package, owner), module)
-        for name, bound in _package.__dict__.items():
-            if name.startswith("__"):
-                continue
-            with self.subTest(name=name):
-                self.assertEqual(
-                    getattr(bound, "__name__", None), f"{_PACKAGE}.{name}",
-                )
 
 
 class DispatchTargetTest(unittest.TestCase):

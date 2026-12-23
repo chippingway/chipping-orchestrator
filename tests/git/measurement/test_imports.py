@@ -1,29 +1,21 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Clean-process import, layering, and package-surface checks for measurement."""
+"""Layering checks for measurement."""
 
 from __future__ import annotations
 
 import unittest
-from importlib.util import find_spec
 
-from orchestrator.git import measurement
 from tests.support.import_probes import CONFIGURATION_READS, probe_import
+from tests.support.package_owners import package_owners
 
+_PACKAGE = "orchestrator.git.measurement"
+
+# The package and every owner under it, read off the directory so a new owner
+# is held to the domain below the day it lands.
 _MODULES = (
-    "orchestrator.git.measurement",
-    "orchestrator.git.measurement.additions",
-    "orchestrator.git.measurement.commits",
-    "orchestrator.git.measurement.fingerprint",
-    "orchestrator.git.measurement.models",
-)
-
-# The module paths a second import site for these owners would take: the flat
-# spelling itself, and the inventory and resolver hooks one would be built from.
-_FLAT_MODULES = (
-    "orchestrator._measurement_export_manifest",
-    "orchestrator._measurement_exports",
-    "orchestrator.measurement",
+    _PACKAGE,
+    *(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE)),
 )
 
 # This domain reads what a checkout carries, so it may reach the git command
@@ -37,53 +29,19 @@ _ALLOWED_ROOTS = ("orchestrator.config", "orchestrator.git")
 # install facts, named exactly.
 _ALLOWED_MODULES = ("orchestrator", *sorted(CONFIGURATION_READS))
 
-# The initializer binds nothing, so each name stays reachable only through the
-# owner that defines it -- which is where a test intercepting one has to patch.
-_OWNER_ONLY_NAMES = (
-    "AdditionMeasurement",
-    "ContributionFingerprint",
-    "FingerprintFailure",
-    "FrozenCommit",
-    "MeasurementFailure",
-    "_count_added_lines",
-    "_fingerprint_contribution",
-    "_freeze_base_commit",
-    "_measure_candidate",
-    "_prove_candidate_commit",
-)
-
 
 def _imported_orchestrator_modules(module: str) -> list[str]:
     """Names of the orchestrator modules a fresh `import module` pulls in.
 
     A module that does not import at all is raised on rather than answered
     with an empty list, which every bound below would pass vacuously. Whether
-    each module does import standalone is `CleanProcessImportTest`'s check,
-    read off this same recording.
+    each module does import standalone is `tests/repository/test_clean_imports.py`'s
+    check, read off this same recording.
     """
     probe = probe_import(module)
     if probe.returncode != 0:
         raise AssertionError(f"{module} does not import: {probe.stderr}")
     return sorted(probe.orchestrator_modules)
-
-
-class CleanProcessImportTest(unittest.TestCase):
-    """Each measurement module imports standalone in a fresh interpreter.
-
-    The owners bind their collaborators at import time, so importing any one of
-    them first must not need a name a half-run module has not defined yet. A
-    recording per module gives each a clean `sys.modules` no other test has
-    already populated, exposing an import-order cycle a package-first suite run
-    would mask. The layering checks below read their planted sets off that same
-    recording, so the package is swept for one interpreter per module rather
-    than one per question.
-    """
-
-    def test_each_module_imports_standalone(self) -> None:
-        for module in _MODULES:
-            with self.subTest(module=module):
-                probe = probe_import(module)
-                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
 
 
 class LayeringTest(unittest.TestCase):
@@ -117,30 +75,6 @@ class LayeringTest(unittest.TestCase):
             imported == root or imported.startswith(f"{root}.")
             for root in _ALLOWED_ROOTS
         )
-
-
-class PackageSurfaceTest(unittest.TestCase):
-    """The package initializer carries no bindings of its own."""
-
-    def test_initializer_exposes_no_owner_names(self) -> None:
-        for owner_only_name in _OWNER_ONLY_NAMES:
-            with self.subTest(name=owner_only_name), self.assertRaises(AttributeError):
-                getattr(measurement, owner_only_name)
-
-
-class OwnerImportSiteTest(unittest.TestCase):
-    """No module of this domain's own sits beside the owners."""
-
-    def test_no_flat_module_exists(self) -> None:
-        # Anything importable at these paths would be a second identity for the
-        # failure vocabulary a park reason is written from and the count a
-        # verdict is taken on -- free to drift from the owner silently and
-        # invisible to a patch aimed at it. Resolving the spec rather than
-        # stat-ing one path catches a copy planted anywhere the interpreter
-        # would find it.
-        for module in _FLAT_MODULES:
-            with self.subTest(module=module):
-                self.assertIsNone(find_spec(module))
 
 
 if __name__ == "__main__":

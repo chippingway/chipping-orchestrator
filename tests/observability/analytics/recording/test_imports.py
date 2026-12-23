@@ -1,11 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, surface, and layering checks for the recording owners."""
+"""Surface and layering checks for the recording owners."""
 from __future__ import annotations
 
 import unittest
 from importlib import import_module
-from pathlib import Path
 from types import MappingProxyType
 
 from orchestrator.observability.analytics import recording as _package
@@ -13,6 +12,7 @@ from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
     _under,
 )
+from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.analytics.recording"
 
@@ -22,17 +22,9 @@ _EVENTS_OWNER = "events"
 
 _AGENT_EXIT_OWNER = "agent_exit"
 
-# The declared inventory. A new owner is a deliberate edit here and a
-# paragraph in the module map, which is what the inventory check compares the
-# directory against.
-_OWNERS = (
-    _AGENT_EXIT_OWNER,
-    "catalog",
-    _EVENTS_OWNER,
-    "models",
-    "skills",
-    "usage",
-)
+# Every owner, read off the directory so a new one is held to the checks
+# below the day it lands.
+_OWNERS = package_owners(_PACKAGE)
 
 # Bound at module scope, so collecting this file is what plants every owner in
 # `sys.modules` rather than whichever recorder test happened to run first.
@@ -93,19 +85,6 @@ _REACHABLE = (
 
 def _qualified(owner: str) -> str:
     return f"{_PACKAGE}.{owner}"
-
-
-class OwnerInventoryTest(unittest.TestCase):
-    """The declared owners are the ones on disk."""
-
-    def test_declared_owners_are_the_ones_on_disk(self) -> None:
-        directory = Path(_package.__file__).parent
-        found = tuple(sorted(
-            module_path.stem
-            for module_path in directory.glob("*.py")
-            if module_path.stem != "__init__"
-        ))
-        self.assertEqual(found, tuple(sorted(_OWNERS)))
 
 
 class PublicSurfaceTest(unittest.TestCase):
