@@ -230,7 +230,6 @@ class PruneWithRetentionLoggingTest(unittest.TestCase):
                     "create_child_issue",
                     "open_pr",
                     "pr_comment",
-                    "merge_pr",
                     "delete_remote_branch",
                     "emit_event",
                 ),

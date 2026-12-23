@@ -183,7 +183,6 @@ class HandleInReviewTest(
         self.assertIn((ROUTING_ISSUE, "done"), terminal_github.label_history)
         self.assertIn("merged_at", terminal_github.pinned_data(ROUTING_ISSUE))
         self.assertTrue(terminal_issue.closed)
-        self.assertEqual(terminal_github.merge_calls, [])
         # Branch cleanup must fire for an external merge: the PR is gone, so
         # the per-issue worktree and the local + remote branches are dead
         # weight that should not survive past the `done` flip.
@@ -207,7 +206,6 @@ class HandleInReviewTest(
         self.assertIn((ROUTING_ISSUE, "rejected"), terminal_github.label_history)
         self.assertIn("closed_without_merge_at", terminal_github.pinned_data(ROUTING_ISSUE))
         self.assertTrue(terminal_issue.closed)
-        self.assertEqual(terminal_github.merge_calls, [])
         # The PR is gone, so the orchestrator-owned branch and worktree
         # are dead weight regardless of whether the PR merged or was
         # declined. Cleanup must fire on the rejected terminal too.
@@ -232,7 +230,7 @@ class HandleInReviewTest(
 
         mocks[RUN_AGENT].assert_not_called()
         self.assertEqual(github.label_history, [(ROUTING_ISSUE, WorkflowLabel.VALIDATING)])
-        self.assertEqual((github.merge_calls, self._ready_ping_comments(github)), ([], []))
+        self.assertEqual(self._ready_ping_comments(github), [])
         self.assertIsNone(github.pinned_data(ROUTING_ISSUE).get(READY_PING_SHA))
 
 
@@ -245,8 +243,8 @@ class InReviewReadyPingRoutingTest(
     def test_mergeable_final_docs_ping_human(self) -> None:
         # PR mergeable: post a one-shot HITL ping so the human knows the
         # PR is ready, but stay open (no merge, no label flip, no
-        # awaiting_human). The orchestrator is manual-merge-only -- it
-        # never calls `gh.merge_pr` from in_review. The ping must mention
+        # awaiting_human). The orchestrator is manual-merge-only -- its
+        # client has no merge call. The ping must mention
         # every HITL handle so notifications fire even when the reviewer
         # agent approved via comments rather than a formal GitHub review.
         # It is armed in a write of its own before it is posted, and
@@ -274,7 +272,6 @@ class InReviewReadyPingRoutingTest(
             [("edit", True, None), ("post", True), ("edit", False, REVIEWED_SHA)],
         )
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(gh.label_history, [])
         self.assertFalse(issue.closed)
         self._assert_ready_ping(gh, issue)
@@ -293,7 +290,6 @@ class InReviewReadyPingRoutingTest(
             run_agent=_agent(),
         )
 
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(gh.label_history, [])
         self.assertEqual(gh.posted_comments, [])
         state = gh.pinned_data(ROUTING_ISSUE)
@@ -325,7 +321,6 @@ class InReviewReadyPingRoutingTest(
             run_agent=_agent(),
         )
 
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(gh.posted_comments, [])
         state = gh.pinned_data(ROUTING_ISSUE)
         self.assertIsNone(state.get(READY_PING_SHA))
@@ -468,7 +463,6 @@ class InReviewFeedbackRoutingTest(
         )
 
         feedback_patches[RUN_AGENT].assert_not_called()
-        self.assertEqual(feedback_github.merge_calls, [])
         # Must NOT route to resolving_conflict.
         self.assertNotIn((ROUTING_ISSUE, "workflow:resolving_conflict"), feedback_github.label_history)
         state = feedback_github.pinned_data(ROUTING_ISSUE)
@@ -492,7 +486,6 @@ class InReviewFeedbackRoutingTest(
             run_agent=_agent(),
         )
 
-        self.assertEqual(feedback_github.merge_calls, [])
         self.assertEqual(feedback_github.label_history, [])
         self.assertEqual(feedback_github.posted_comments, [])
         self.assertFalse(feedback_github.pinned_data(ROUTING_ISSUE).get(AWAITING_HUMAN))
@@ -546,10 +539,9 @@ class InReviewFeedbackRoutingTest(
                 run_agent=_agent(),
             )
 
-        # No dev spawn, no merge attempt (the in_review handler is not the
-        # one that drives the fix any more); label flipped to `fixing`.
+        # No dev spawn (the in_review handler is not the one that drives
+        # the fix any more); label flipped to `fixing`.
         feedback_patches[RUN_AGENT].assert_not_called()
-        self.assertEqual(feedback_github.merge_calls, [])
         self.assertIn((ROUTING_ISSUE, LABEL_FIXING), feedback_github.label_history)
         state = feedback_github.pinned_data(ROUTING_ISSUE)
         self.assertIn("pending_fix_at", state)

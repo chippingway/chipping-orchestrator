@@ -41,7 +41,6 @@ _OWNER_ONLY_NAMES = (
     "is_trusted_author",
     "_iter_new_non_pr_issues",
     "_review_state_for_head",
-    "_normalize_check_runs",
 )
 
 # The trust owner is what the git base-sync gates and the workflow stage leaves

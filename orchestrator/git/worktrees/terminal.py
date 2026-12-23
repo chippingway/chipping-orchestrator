@@ -167,7 +167,7 @@ def _cleanup_terminal_branch(
 
     Called after the PR for `issue_number` reached a terminal state -- either
     merged externally by a human (the orchestrator is permanently manual-
-    merge-only and never calls `gh.merge_pr`) or closed without merge.
+    merge-only and its client has no merge call) or closed without merge.
     Best-effort: each step swallows its own error so a leftover
     worktree or branch never raises out of the terminal handler -- by the
     time we reach here the issue has already flipped to `done` or

@@ -149,7 +149,6 @@ class HandoffWithoutDeliveryRecordTest(unittest.TestCase, _PatchedWorkflowMixin)
                 run_agent=_agent(),
             )
 
-        self.assertEqual(gh.merge_calls, [])
         mocks[RUN_AGENT].assert_not_called()
         self.assertIn((UNDELIVERED_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(

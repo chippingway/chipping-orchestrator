@@ -175,7 +175,6 @@ class SameAccountHumanFeedbackTest(unittest.TestCase, _DebouncedInReviewMixin):
 
         # No merge (humans drive the merge), and the human's standing
         # objection routes the issue to `fixing`.
-        self.assertEqual(gh.merge_calls, [])
         self.assertNotIn((SAME_ACCOUNT_ISSUE, "done"), gh.label_history)
         # The human comment is treated as fresh feedback and routes the
         # issue to `fixing` -- the dev session is not spawned here; the
@@ -215,7 +214,6 @@ class SameAccountHumanFeedbackTest(unittest.TestCase, _DebouncedInReviewMixin):
         mocks = self._run_debounced(gh, issue)
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((HANDOFF_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(HANDOFF_ISSUE).get(PENDING_ISSUE_MAX_ID),
@@ -330,7 +328,6 @@ class OrchestratorMarkerFeedbackFilterTest(
 
         mocks[RUN_AGENT].assert_not_called()
         self.assertNotIn((MARKER_FILTER_ISSUE, LABEL_FIXING), gh.label_history)
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(gh.pinned_data(MARKER_FILTER_ISSUE).get(READY_PING_SHA), MARKED_HEAD_SHA)
         self._assert_ready_ping(gh)
 
@@ -359,7 +356,6 @@ class OrchestratorMarkerFeedbackFilterTest(
 
         mocks[RUN_AGENT].assert_not_called()
         self.assertNotIn((ZERO_MARK_ISSUE, LABEL_FIXING), gh.label_history)
-        self.assertEqual(gh.merge_calls, [])
         self.assertEqual(
             gh.pinned_data(ZERO_MARK_ISSUE).get(READY_PING_SHA),
             ZERO_MARK_HEAD_SHA,
@@ -542,7 +538,6 @@ class CrossNamespaceFilterTest(unittest.TestCase, _DebouncedInReviewMixin):
         # the recorded IssueComment id 4242; the handler routes to
         # `fixing` instead.
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((INLINE_COLLISION_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(INLINE_COLLISION_ISSUE).get("pending_fix_review_max_id"),
@@ -588,7 +583,6 @@ class CrossNamespaceFilterTest(unittest.TestCase, _DebouncedInReviewMixin):
         mocks = self._run_debounced(gh, issue)
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((SUMMARY_COLLISION_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(SUMMARY_COLLISION_ISSUE).get("pending_fix_review_summary_max_id"),

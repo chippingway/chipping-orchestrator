@@ -205,7 +205,7 @@ def _head_is_approved(ctx: _models._InReviewContext, head_sha: str) -> bool:
 def _handle_mergeable_gate(ctx: _models._InReviewContext) -> None:
     """Manual-merge-only mergeability gate. An unmergeable PR parks awaiting
     human regardless of approval state -- the orchestrator never routes from
-    here to `resolving_conflict` and never calls `gh.merge_pr`. A mergeable PR
+    here to `resolving_conflict`, and the client has no merge call. A mergeable PR
     earns a one-shot HITL ping per head SHA when a final docs pass's
     completion names that head, the agent-approved final-docs handoff covers
     it, OR GitHub carries a real APPROVED review on it, no standing

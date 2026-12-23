@@ -70,10 +70,3 @@ def _pr_has_changes_requested(
         or pull_request.head.sha
     )
     return requested_sha == head_sha
-
-
-def _pr_combined_check_state(
-    owner_or_pr,
-    pr: FakePR | None = None,
-) -> str:
-    return _resolve_pr(owner_or_pr, pr).check_state

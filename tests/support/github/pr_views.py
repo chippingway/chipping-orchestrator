@@ -20,10 +20,6 @@ class _PullHistoryView:
         return self._pull_history._edited_pr_bodies
 
     @property
-    def merge_calls(self) -> list[tuple[int, str, str]]:
-        return self._pull_history._merge_calls
-
-    @property
     def deleted_remote_branches(self) -> list[str]:
         return self._pull_history._deleted_remote_branches
 
@@ -40,10 +36,6 @@ class _PullStateView:
     @property
     def pulls(self) -> dict[int, FakePR]:
         return self._pull_state._pulls
-
-    @property
-    def merge_returns_ok(self) -> bool:
-        return self._pull_state._merge_returns_ok
 
     @property
     def delete_remote_branch_returns_ok(self) -> bool:

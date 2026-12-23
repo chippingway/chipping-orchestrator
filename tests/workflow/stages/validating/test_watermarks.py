@@ -187,9 +187,8 @@ class ValidatingHandoffPreservesHumanFeedbackTest(
             )
 
         mocks[RUN_AGENT].assert_not_called()
-        # No merge happened; issue routed to `fixing` so the human's
+        # The issue routed to `fixing` so the human's
         # feedback is owned by the fix loop.
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((HUMAN_FEEDBACK_ISSUE, LABEL_FIXING), gh.label_history)
         self.assertEqual(
             gh.pinned_data(HUMAN_FEEDBACK_ISSUE).get("pending_fix_issue_max_id"),
@@ -275,7 +274,6 @@ class _PrePickupHandoffFixtureMixin(_PatchedWorkflowMixin):
 
     def _assert_ready_path(self, github, mocks) -> None:
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertNotIn(
             (PRE_PICKUP_ISSUE, "done"),
             github.label_history,

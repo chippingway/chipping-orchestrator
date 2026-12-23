@@ -288,7 +288,6 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
 
     def _assert_ready_path(self, github, mocks) -> None:
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertNotIn(
             (CONSUMED_REPLY_ISSUE, "done"),
             github.label_history,
@@ -442,7 +441,6 @@ class HandoffConsumedThroughIssueThreadOnlyTest(unittest.TestCase, _PatchedWorkf
 
     def _assert_unread_route(self, github, mocks) -> None:
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(github.merge_calls, [])
         self.assertIn(
             (ISSUE_THREAD_ISSUE, LABEL_FIXING),
             github.label_history,

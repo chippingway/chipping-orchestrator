@@ -299,7 +299,6 @@ class ManualEntryInitializationTest(unittest.TestCase, _EntryFixtureMixin):
 
         # No merge (humans drive the merge); HITL ping fires for the
         # mergeable PR.
-        self.assertEqual(gh.merge_calls, [])
         self.assertNotIn((ENTRY_ISSUE, "done"), gh.label_history)
         ping_comments = [body for _, body in gh.posted_comments if "ready for review/merge" in body]
         self.assertEqual(len(ping_comments), 1)
@@ -353,7 +352,6 @@ class FailedSnapshotInitializationTest(unittest.TestCase, _EntryFixtureMixin):
         mocks = self._debounced_tick(gh, issue)
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(gh.merge_calls, [])
         self.assertIn((EMPTY_PR_ISSUE, FIXING), gh.label_history)
         self.assertEqual(gh.pinned_data(EMPTY_PR_ISSUE).get(pending), [first_id])
 
