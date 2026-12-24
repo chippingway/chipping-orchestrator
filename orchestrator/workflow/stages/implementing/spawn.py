@@ -95,7 +95,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 def _recovered_dev_result(state: _pinned_state.PinnedState) -> AgentResult:
     return AgentResult(
-        session_id=_session_read._read_dev_session(state)[3],
+        session_id=_session_read._read_dev_session(state).session_id,
         last_message="(orchestrator restart: pushing previously committed work)",
         exit_code=0,
         timed_out=False,
@@ -115,7 +115,7 @@ def _spawn_implementer(
     if not _charge_fresh_spawn(gh, issue, state):
         gh.write_pinned_state(issue, state)
         return None
-    session = _models._DevSession(*_session_read._read_dev_session(state))
+    session = _session_read._read_dev_session(state)
     _session._pin_dev_command(state, session.spec)
     delivered = _prompt_context._delivered_thread(gh, issue, state)
     agent_result, paused = _developer_run._coordinate_developer_run(gh, _developer_run._DevRunRequest(

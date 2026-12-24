@@ -3,10 +3,11 @@
 """What the pinned state says about the dev session, and what a run's text says
 about its health.
 
-`_read_dev_session` is the read every spawn and resume starts from: it returns
-the full configured agent command string as the durable role identity, so a
-`DEV_AGENT` flip between ticks cannot retarget an in-flight issue at a backend
-that never ran on it. `_pinned_session_id` reads the pinned conversation off
+`_read_dev_session` is the read every spawn and resume starts from: the
+developer's pins handed to `engine/locked_session.py`, which returns the full
+configured agent command string as the durable role identity, so a `DEV_AGENT`
+flip between ticks cannot retarget an in-flight issue at a backend that never
+ran on it. `_pinned_session_id` reads the pinned conversation off
 the comment whatever command that read resolves, for the retirement guard that
 must name every pin it clears. The three classifiers beside them read the other
 direction -- the CLI's own words -- and each answers exactly one recovery
@@ -22,9 +23,9 @@ back to a human in the comment the park posts.
 """
 from __future__ import annotations
 
-from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.stages.implementing import state as _state
 
 
@@ -34,22 +35,16 @@ def _as_blockquote(text: str) -> str:
     return f"> {prefixed}"
 
 
-def _stored_dev_session(state: PinnedState, stored) -> tuple:
-    stored_spec = str(stored)
-    backend, args = config._parse_agent_spec(_state._DEV_AGENT, stored_spec)
-    session_id = state.get(_state._DEV_SESSION_ID)
-    return (
-        stored_spec,
-        backend,
-        args,
-        None if session_id is None else str(session_id),
-    )
+# The developer's own pair: a conversation id under any other key is neither
+# resumed nor given a backend.
+_DEV_PINS = _locked_session.SessionPins(
+    agent_key=_state._DEV_AGENT,
+    session_key=_state._DEV_SESSION_ID,
+)
 
 
-def _read_dev_session(
-    state: PinnedState,
-) -> tuple[str, str, tuple[str, ...], str | None]:
-    """Return (spec, backend, extra_args, dev_session_id) for an issue.
+def _read_dev_session(state: PinnedState) -> _locked_session.LockedSession:
+    """Return the dev session an issue is locked to.
 
     `spec` is the full configured agent command string the next run
     will use -- callers persist it verbatim BEFORE invoking `run_agent`
@@ -61,26 +56,18 @@ def _read_dev_session(
 
     The pinned `dev_agent` field stores that spec -- e.g. `"codex"`,
     `"claude"`, or `"codex -m gpt-5.5 -c 'model_reasoning_effort=\"xhigh\"'"`
-    -- as the durable role identity. Re-parsing it here means in-flight
-    resumes use the same backend AND args the fresh spawn used, even
-    after a `DEV_AGENT` env flip between ticks. A plain `"codex"` or
-    `"claude"` is a current spec like any other: it re-parses to
-    `(backend, ())`, and persisting it again is a no-op rewrite.
+    -- as the durable role identity, re-parsed on every read so in-flight
+    resumes use the same backend AND args the fresh spawn used, even after
+    a `DEV_AGENT` env flip between ticks. Any pinned session id but None is
+    kept.
 
-    Only `dev_agent` and `dev_session_id` are read. When no `dev_agent`
-    is pinned -- the issue has never been spawned, or a late restart
-    dropped the pin with its cycle -- this returns the current config's
-    `(DEV_AGENT_SPEC, DEV_AGENT, DEV_AGENT_ARGS, None)` for the imminent
-    fresh spawn to use AND persist, whatever else the comment carries.
+    When no `dev_agent` is pinned -- the issue has never been spawned, or a
+    late restart dropped the pin with its cycle -- this returns the current
+    `DEV_AGENT` command with no session id for the imminent fresh spawn to
+    use AND persist, whatever else the comment carries.
     """
-    stored = state.get(_state._DEV_AGENT)
-    if stored:
-        return _stored_dev_session(state, stored)
-    return (
-        config.DEV_AGENT_SPEC,
-        config.DEV_AGENT,
-        config.DEV_AGENT_ARGS,
-        None,
+    return _locked_session.read_locked_session(
+        state, _DEV_PINS, _locked_session.configured_developer(),
     )
 
 

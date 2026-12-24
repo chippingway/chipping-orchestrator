@@ -276,6 +276,19 @@ per-stage behavior is in
   freezes and how a held one is finished is under
   [what the humans can still change](#what-the-humans-can-still-change-while-a-candidate-is-frozen).
 
+Which session each role's next run is locked to -- the command pinned under `dev_agent`, `decomposer_agent`,
+`question_agent`, `discussion_agent`, or `late_agent`, and the session id beside it -- is read by one owner,
+`workflow/engine/locked_session.py`. Each role hands it its own keys and its own configured agent (`DEV_AGENT` for
+the developer, `DECOMPOSE_AGENT` for the other four) and gets one `LockedSession` back: the pinned command, parsed
+again under the role's agent key so a pin that does not parse is refused naming that key, with the session id
+beside it; or, on an issue that pinned no command, the configured agent with no session. Where the roles read their
+pins differently, the role sets the difference itself and the reader applies it unchanged. A discussion reads an
+empty session id as no session, where the developer, decomposer, and question roles keep any value that is not
+null. A late adjudication reads a command that is not a string as no pin, and answers no session id here: it reads
+`late_session_id` with the rest of its run. The decomposer's manifest correction is armed over a reading of its
+own, which refuses a pin that does not parse rather than stopping the process
+([command specs](command-specs.md#in-flight-session-lock)).
+
 What a resume re-parses, and why the pin is the full spec rather than the backend alone, is in
 [`command-specs.md#in-flight-session-lock`](command-specs.md#in-flight-session-lock). The two conversation stages'
 prompts and round contracts are in [`conversations.md`](conversations.md).

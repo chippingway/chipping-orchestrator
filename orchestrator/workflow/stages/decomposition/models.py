@@ -5,9 +5,8 @@
 Each of these exists because the value it carries has to survive a boundary
 the call stack alone would lose it across: the worktree policy a run decides
 before it can raise, the frozen replies a resume was handed -- which only that
-run's outcome may settle -- the manifest correction a run answers, the agent
-identity a resume is locked to, the children a split has already created when
-the next one fails -- with the lineage it
+run's outcome may settle -- the manifest correction a run answers, the
+children a split has already created when the next one fails -- with the lineage it
 seeds each of them with, the baseline each create answered, the attempt their
 receipts name, the rationale the parent records beside them, and the ones a
 seed under the child's claim had to leave for the split's recovery to seed and
@@ -115,14 +114,6 @@ class _DecomposerCleanup:
         if exc_type is not None and issubclass(exc_type, _pinned_refusal.RecordRefused):
             self.run_plan.keep_worktree = True
         return False
-
-
-@dataclass(frozen=True)
-class _DecomposerSession:
-    spec: str
-    backend: str
-    extra_args: tuple[str, ...]
-    session_id: str | None
 
 
 @dataclass

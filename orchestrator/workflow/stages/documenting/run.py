@@ -258,9 +258,8 @@ def _recovered_documenting_run(
         "skipping agent spawn and pushing",
         ctx.issue.number, ahead,
     )
-    _, _, _, dev_sid = _dev_session_read._read_dev_session(ctx.state)
     documentation_result = AgentResult(
-        session_id=dev_sid,
+        session_id=_dev_session_read._read_dev_session(ctx.state).session_id,
         last_message=(
             "(orchestrator restart: pushing previously committed docs)"
         ),
@@ -297,8 +296,7 @@ def _fresh_documenting_run(
     """
     before_sha = _verification_probes._head_sha(wt)
     ctx.state.set(_state._CHECKED_DOCS_SHA, before_sha or "")
-    dev_spec, _, _, _ = _dev_session_read._read_dev_session(ctx.state)
-    _dev_session._pin_dev_command(ctx.state, dev_spec)
+    _dev_session._pin_dev_command(ctx.state, _dev_session_read._read_dev_session(ctx.state).spec)
     if not _failed_pass._armed(ctx, before_sha or ""):
         return None
     wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_documentation_request(

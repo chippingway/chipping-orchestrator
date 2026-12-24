@@ -5,12 +5,13 @@
 A question thread can run for many ticks, and each helper here exists because
 something between two rounds is allowed to change underneath it. The configured
 `DECOMPOSE_AGENT` can be flipped, so the spec that actually ran is pinned and
-read back rather than re-resolved. The issue thread can gain an untrusted reply,
-so the consume filter drops those before they can steer the agent OR advance the
-watermark. And the CLI can hand back no session id, which is why both prompt
-builders sit together: the resume degrades to the full first-round prompt in
-that case, because a followup handed to a fresh agent would arrive with no issue
-body to answer against.
+read back rather than re-resolved, under this stage's own keys, by the reader
+every role's lock shares (`engine/locked_session.py`). The issue thread can
+gain an untrusted reply, so the consume filter drops those before they can
+steer the agent OR advance the watermark. And the CLI can hand back no session
+id, which is why both prompt builders sit together: the resume degrades to the
+full first-round prompt in that case, because a followup handed to a fresh
+agent would arrive with no issue body to answer against.
 """
 from __future__ import annotations
 
@@ -23,49 +24,32 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     conversation_prompts as _conversation_prompts,
+    locked_session as _locked_session,
     prompt_context as _prompt_context,
 )
-from orchestrator.workflow.stages.question import models as _models, state as _state
+from orchestrator.workflow.stages.question import state as _state
+
+# The question stage's own pair: a separate lock from any decomposing session
+# on the same issue, though it borrows the decomposer's configured agent.
+_QUESTION_PINS = _locked_session.SessionPins(
+    agent_key=_state._QUESTION_AGENT_KEY,
+    session_key=_state._QUESTION_SESSION_KEY,
+)
 
 
-def _read_question_session(
-    state: PinnedState,
-) -> _models._QuestionSession:
+def _read_question_session(state: PinnedState) -> _locked_session.LockedSession:
     """Return the locked question-agent identity for an issue.
 
-    Mirrors `_read_dev_session` / `_read_decomposer_session`: `spec` is
-    the full configured command string the next run will use. Callers
-    persist it verbatim BEFORE invoking `run_agent` so a fresh spawn
-    that yields no `session_id` (CLI hiccup, empty `-o` file) still
-    records the role identity and a later `DECOMPOSE_AGENT` env flip
-    cannot retarget the next awaiting-human resume at a different
-    backend.
-
-    Plain backend values (`"codex"` / `"claude"`) are current specs that
-    round-trip cleanly to `(backend, ())`. When the issue has never spawned a
-    question agent, the returned fields carry the current decomposer spec,
-    backend, args, and an empty session id.
+    `spec` is the full configured command string the next run will use.
+    Callers persist it verbatim BEFORE invoking `run_agent` so a fresh spawn
+    that yields no `session_id` (CLI hiccup, empty `-o` file) still records
+    the role identity and a later `DECOMPOSE_AGENT` env flip cannot retarget
+    the next awaiting-human resume at a different backend. An issue that has
+    never spawned a question agent reads the current decomposer command with
+    no session id; any pinned session id but None is kept.
     """
-    stored = state.get(_state._QUESTION_AGENT_KEY)
-    if stored:
-        spec = str(stored)
-        backend, args = config._parse_agent_spec(
-            _state._QUESTION_AGENT_KEY, spec,
-        )
-        session_id = state.get(_state._QUESTION_SESSION_KEY)
-        return _models._QuestionSession(
-            agent_spec=spec,
-            backend=backend,
-            extra_args=args,
-            session_id=(
-                None if session_id is None else str(session_id)
-            ),
-        )
-    return _models._QuestionSession(
-        agent_spec=config.DECOMPOSE_AGENT_SPEC,
-        backend=config.DECOMPOSE_AGENT,
-        extra_args=config.DECOMPOSE_AGENT_ARGS,
-        session_id=None,
+    return _locked_session.read_locked_session(
+        state, _QUESTION_PINS, _locked_session.configured_decomposer(),
     )
 
 

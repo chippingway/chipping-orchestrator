@@ -885,6 +885,7 @@ no correction and no replacement conversation, and a recorded attempt carrying s
 
 **Checks:** [session pins](../tests/workflow/stages/implementing/test_full_spec_dev.py),
 [session reads](../tests/workflow/stages/implementing/test_full_spec_reader.py),
+[every role's lock](../tests/workflow/engine/test_locked_session.py),
 [retirements](../tests/workflow/stages/implementing/test_rotation.py),
 [decomposer resumes](../tests/workflow/stages/decomposition/test_full_spec.py),
 [correction resumes](../tests/workflow/stages/decomposition/test_correction_eligibility.py),
