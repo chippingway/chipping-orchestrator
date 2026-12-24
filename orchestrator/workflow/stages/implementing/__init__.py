@@ -156,8 +156,10 @@ hands `drift_disposition` the record `drift_models` freezes, on the road
 `captured_drift` finishes), a body edit
 before any session existed plus the quiet timeout recovery
 (`drift_preflight`), an operator's `/orchestrator continue` (`continue_command`),
-the park a spent spawn budget leaves and the one command that lifts it
-(`retry_cap`), and a `question` / `discussion` -> `implementing` relabel
+the replies, grant retirement, and write this stage answers a spent spawn
+budget's park with, asked in the order the shared hold
+`engine/retry_hold.py` owns (`retry_cap`), and a `question` / `discussion` ->
+`implementing` relabel
 (`read_only_relabel`)
 -- over the records they hand each other (`models`) and the pinned-state keys
 and CLI markers they share (`state`).

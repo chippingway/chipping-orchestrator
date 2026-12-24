@@ -447,6 +447,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     retry_notices.py        bot-authored notice reconciliation, delivery, watermark advancement, and audit phases
     retry_budget.py         the shared charge-or-park form, persist-before-post ordering, stage-entry notice replay, and
                             the one bounded continuation
+    retry_hold.py           the hold a standing retry-cap park takes: the owed notice asked before the thread is read,
+                            then the trusted command, the grant, and the refusal recorded, on each stage's answers;
+                            the guard a stage wraps its own thread read in, holding the park when that read fails
     run_budget_models.py    the four durable budget-event phases, refusal vocabulary, and the logical launch identity
                             used to correlate a charge
     run_budget_fields.py    the complete ledger payload, explicit unlimited remainder, reservation id combining a
@@ -631,8 +634,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     decomposition/          `workflow:decomposing`, `workflow:ready`, `workflow:blocked`, and `workflow:umbrella`
       run.py                one `decomposing` tick: the drift / recovery / kill-switch order before the agent, the
                             pause, dirty-worktree, and interruption checks after it, and the worktree's teardown
-      retry_cap.py          the standing spent-budget park an initial decomposition meets: the hold, the refusal it
-                            records, and the trusted `/orchestrator continue` that renews the budget for one spawn
+      retry_cap.py          the standing spent-budget park an initial decomposition meets: the stage-entry replay and
+                            the replies, session retirement, and write its `retry_hold` hold answers with
       handoff.py            the two ways this label hands an issue to implementation -- the kill switch and a candidate
                             the size gate settled
       session.py            the locked decomposer session: the spec read, the fresh spawn that pins it, the human-reply
@@ -726,8 +729,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             around its durable attempt record
       late_completion.py    defer a run a live pause stopped or whose accounting stayed unresolved, refuse unstarted,
                             timed-out, interrupted, or mutated-candidate answers, and record the session and verdict
-      late_retry_cap.py     the standing spent-budget park on the adjudication's own road: its spawn gate, its hold, and
-                            the trusted `/orchestrator continue` that renews the budget for exactly one adjudication
+      late_retry_cap.py     the standing spent-budget park on the adjudication's own road: its spawn gate, and the
+                            replies, spend, generation write, and own notice its `retry_hold` hold answers with
       late_run_reading.py   read the pinned role, locked spec, session, source pair, and validated verdict payload;
                             recover adjudications and resume only a session bound to this candidate generation
       late_result_payloads.py
@@ -1244,7 +1247,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       continue_command.py   `/orchestrator continue` on a parked issue for retryable session failures (`agent_silent`,
                             `agent_timeout`, `agent_execution_failed`), classified over the tick's one frozen batch
       retry_cap.py          the standing spent-budget park on this stage's road, held against the three that would read
-                            it as an ordinary one, and the `/orchestrator continue` that renews the budget for one spawn
+                            it as an ordinary one: the replies, watermark and session retirement, and write its
+                            `retry_hold` hold answers with
       read_only_relabel.py  the `question` / `discussion` relabel screen: which park it answers for, and the acceptance
                             write that retires the conversation's records
       relabel_hazard.py     what a relabeled issue's branch and checkout are carrying, with every reading that convicts

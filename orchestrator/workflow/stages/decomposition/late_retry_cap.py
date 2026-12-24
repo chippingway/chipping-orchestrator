@@ -56,19 +56,22 @@ that exists, which the content read has to park on and nothing has answered.
 The other still withholds guidance a park's notice held back, which only a
 developer is handed -- and with this park answered, the content read below
 hands it to one.
+
+The hold itself -- the owed notice asked about before the thread is read,
+the command looked for, the grant, the refusal recorded -- is the engine's
+(`retry_hold`). What is here is this road's answers to it: the replies that
+count and the reading beside them, what a grant spends and answers, the
+generation write that lands it, and the second field a notice can be owed on.
 """
 from __future__ import annotations
 
 import logging
+from functools import partial
 
 from orchestrator.github.comments import filter_trusted
 from orchestrator.workflow.engine import (
-    messages as _messages,
-    retry_budget as _retry_budget,
+    retry_hold as _retry_hold,
     retry_ledger as _retry_ledger,
-    retry_notices as _retry_notices,
-    retry_park_state as _retry_park_state,
-    retry_values as _retry_values,
 )
 from orchestrator.workflow.stages.decomposition import (
     late_content as _late_content,
@@ -91,51 +94,31 @@ _LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 def _park_owns_the_tick(context: _LateContext) -> bool:
     """Whether a standing retry-cap park stops this adjudication where it is.
 
-    True is the whole tick: the caller returns having neither proved the
-    frozen pair, reconciled the hold on the pull request, read what the
-    humans have said since the candidate was frozen, nor reused a recorded
-    answer. False means either that this issue is not parked on its budget at
-    all, or that a human has just bought it another attempt -- and on that
-    second answer the grant is already durable, so the spawn below spends
-    something the next tick would find again if this one dies before reaching
-    it.
+    The shared hold's question (`retry_hold.park_owns_the_tick`), asked with
+    this road's answers. True is the whole tick: the caller returns having
+    neither proved the frozen pair, reconciled the hold on the pull request,
+    read what the humans have said since the candidate was frozen, nor reused
+    a recorded answer. False means either that this issue is not parked on
+    its budget at all, or that a human has just bought it another attempt,
+    already durable.
 
     What runs AHEAD of this question is what is owed whether or not a park
     stands: the reconciliation of a notice already on the thread, the owner
     read the generation still records, and the redelivery of a sentence a
     refused comment stranded. The last of those is what says what THIS park is
     for, which is why the park is not asked before it.
-
-    A park that still owes the thread its sentence is held before anything on
-    that thread is read as an answer. Saying the sentence moves the response
-    boundary past everything written under the old one, so while the
-    obligation stands a command is one written before the question was asked.
-    The redelivery leaves it standing for exactly one reason, a thread nobody
-    could read, and a second read taken here is as likely to succeed as the
-    first was to fail: read clean, it would buy an attempt with words nobody
-    wrote in reply and consume the notice they were owed on the way out.
-
-    The refusal is recorded either way, because a park nobody can see going on
-    refusing is one an operator reads as an adjudication that stopped for no
-    reason.
     """
-    if not _retry_park_state._park_stands(context.state):
-        return False
-    if _park_is_explained(context):
-        if _continuation_is_bought(context):
-            _late_park_state._persist(context)
-            return False
-        log.info(
-            "issue=#%d stands on a spent spawn budget; holding its late "
-            "adjudication until a trusted /orchestrator continue buys "
-            "another attempt",
-            context.issue.number,
-        )
-    _retry_notices._emit_phase(
+    return _retry_hold.park_owns_the_tick(
         context.gh, context.issue, context.state,
-        _retry_values.RetryCapPhase.STANDING,
+        _retry_hold.RetryHold(
+            role="late adjudication",
+            replies=partial(_trusted_replies, context),
+            retire=partial(_retire_with_the_park, context),
+            persist=partial(_late_park_state._persist, context),
+            holding="its late adjudication",
+            owes=partial(_owes_its_own_notice, context),
+        ),
     )
-    return True
 
 
 def _charge_fresh_spawn(context: _LateContext) -> bool:
@@ -170,45 +153,29 @@ def _charge_fresh_spawn(context: _LateContext) -> bool:
     return False
 
 
-def _park_is_explained(context: _LateContext) -> bool:
-    """Whether the thread has been told what this park is for.
+def _owes_its_own_notice(context: _LateContext) -> bool:
+    """Whether this mode's own park owner still owes the thread its sentence.
 
-    Asked before the thread is read for an answer, because an unsaid sentence
-    means the question has not been put yet -- and what the delivery does when
-    it finally lands is move the response boundary past every comment written
-    under the old one. Read for a command first, the same words would buy an
-    attempt and then be consumed by the notice explaining why the issue had
-    stopped.
-
-    BOTH fields answer it, because a `retry_cap` park under this label can
-    have been taken by either owner. This mode's own park records the sentence
-    on `late_park_notice`; one the shared parking form took before an issue
-    entered the size gate -- or before this owner existed -- records it on
-    `retry_cap_notice`, and that one is said by the stage-entry replay rather
-    than by the redelivery above. The replay stands down for exactly one
-    reason, a thread it could not read, and this owner is the very next step:
-    reading only its own field there would find the park explained, take a
-    second read that may well succeed where the first failed, and buy an
-    adjudication with words written before the question was ever asked. So an
-    obligation on either field holds the tick, and whichever owner owes it
-    says it on a later one.
+    Asked beside the shared `retry_cap_notice`, because a `retry_cap` park
+    under this label can have been taken by either owner. This mode's own
+    park records the sentence on `late_park_notice`; one the shared parking
+    form took before an issue entered the size gate -- or before this owner
+    existed -- records it on `retry_cap_notice`, and that one is said by the
+    stage-entry replay rather than by the redelivery above. The replay stands
+    down for exactly one reason, a thread it could not read, and this owner is
+    the very next step: reading only its own field there would find the park
+    explained, take a second read that may well succeed where the first
+    failed, and buy an adjudication with words written before the question was
+    ever asked. So an obligation on either field holds the tick, and whichever
+    owner owes it says it on a later one.
     """
-    owed = _late_notice._owed_notice(context) or _retry_park_state._owed_notice(
-        context.state,
-    )
-    if owed is None:
-        return True
-    log.info(
-        "issue=#%d has still to be told what its retry-cap park is for; "
-        "holding it rather than reading a command written before the "
-        "question as an answer to it",
-        context.issue.number,
-    )
-    return False
+    return _late_notice._owed_notice(context) is not None
 
 
-def _continuation_is_bought(context: _LateContext) -> bool:
-    """Renew the budget if the thread carries the command that renews it.
+def _retire_with_the_park(
+    context: _LateContext, answered: list, reading: _LateContentSignal,
+) -> None:
+    """Spend the batch a grant was bought with, and answer the park.
 
     The command is looked for across the whole unread batch rather than in one
     comment of it, and the comment carrying it may carry words too: a decision
@@ -242,22 +209,11 @@ def _continuation_is_bought(context: _LateContext) -> bool:
     has answered, and it is written before the spawn -- so the attempt this
     buys already opens the fresh conversation the budget refused.
 
-    Mutates in memory only. The caller writes, so the grant and the watermark
-    that says which words bought it land in one write rather than two.
+    Mutates in memory only; the grant and the watermark that says which words
+    bought it land in the one write `_late_park_state._persist` takes.
     """
-    answered, reading = _trusted_replies(context)
-    if not _messages._parse_orchestrator_continue(answered):
-        return False
-    log.info(
-        "issue=#%d was continued by a trusted operator command; granting one "
-        "more late adjudication attempt", context.issue.number,
-    )
     _spend(context, answered, reading)
     _late_parks._answer_park(context)
-    _retry_budget._grant_continuation(
-        context.gh, context.issue, context.state,
-    )
-    return True
 
 
 def _spend(
@@ -316,22 +272,15 @@ def _trusted_replies(
     the body, and the thread are read once and both answers are cut from that
     one read, so the requirements a grant records are the ones the command
     was found among: a comment landing after it reaches neither the batch the
-    grant spends nor the baseline it writes.
-
-    A read that could not be taken answers nothing said, which holds the park
-    for the tick. The two failures are not symmetric: a park held one poll too
-    long is answered by the next read, while a grant handed out on a thread
-    nobody could read would spend an attempt no human asked for.
+    grant spends nor the baseline it writes. The whole reading is the read
+    `read_or_hold` guards, signal included.
     """
-    try:
-        return _read_replies(context)
-    except Exception:
-        log.exception(
-            "issue=#%d could not be read for the command that lifts a "
-            "retry-cap park; holding the park this tick",
-            context.issue.number,
-        )
+    reading = _retry_hold.read_or_hold(
+        context.issue, partial(_read_replies, context),
+    )
+    if reading is None:
         return [], None
+    return reading
 
 
 def _read_replies(

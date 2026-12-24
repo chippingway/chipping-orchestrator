@@ -101,10 +101,11 @@ for, `late_replay_debt` records the report debt that push leaves where the
 candidate is an auto-rebase replay the generation took over, and
 `late_handback` hands the label on and retires the cycle --
 `late_retry_cap` owns the same spent-budget park on this mode's road -- the
-gate its one spawn is charged to, and the hold that keeps a park nothing
-supersedes ahead of the evidence probe, the pull-request hold, and the content
-read -- `late_notice` owns the sentence any late park still owes the thread,
-`late_park_state` the reasons, standing claim, the baselines a consumed reading
+gate its one spawn is charged to, and its answers to the shared hold
+(`engine/retry_hold.py`) that keeps a park nothing supersedes ahead of the
+evidence probe, the pull-request hold, and the content read -- `late_notice`
+owns the sentence any late park still owes the thread, `late_park_state` the
+reasons, standing claim, the baselines a consumed reading
 moves -- the issue-wide `user_content_hash` among them -- and durable write,
 `late_park_delivery` the release and reconciliation of that sentence, and
 `late_parks` the decisions that take, stage, retire, or answer the park.
@@ -123,7 +124,10 @@ interprets one finished reply, `late_outcome` records every completion, and
 `late_models` carries what they hand each other. The budget both
 `retry_cap` owners are decided by is neither of theirs: it is the shared
 `engine/retry_budget.py`, so a park taken on either road is the same durable
-reason, answered by the same command, and audited on the same stream.
+reason, answered by the same command, and audited on the same stream. Nor is
+the hold that stops a tick on that park: both ask `engine/retry_hold.py`,
+each answering with the replies it counts, what its grant retires, and the
+write that lands it.
 `late_split_preparation` proves the snapshot and creates durable children through
 `late_snapshot` and `late_children`. `late_transaction` orders their announcement,
 the supersession, and the guarded handoff to `late_retirement`, which retires
