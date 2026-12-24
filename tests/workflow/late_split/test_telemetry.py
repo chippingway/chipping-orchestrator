@@ -96,8 +96,8 @@ class DualEmissionTest(unittest.TestCase):
         appended: list = []
         _emit(gh, appended)
         self.assertEqual(
-            _records.correlation_key(gh.recorded_events[-1]),
-            _records.correlation_key(appended[-1]),
+            _support.correlation_key(gh.recorded_events[-1]),
+            _support.correlation_key(appended[-1]),
         )
 
     def test_neither_record_exceeds_the_contract(self) -> None:

@@ -48,7 +48,7 @@ def _keyed(event, generation_fields=None, **envelope) -> tuple:
     payload = _records.build_late_payload(
         event, _support.measured_generation(**(generation_fields or {})),
     )
-    return _records.correlation_key({
+    return _support.correlation_key({
         "repo": _support.REPO,
         "issue": _support.CURRENT_ISSUE,
         "event": str(event.family),
@@ -81,12 +81,12 @@ class CorrelationKeyTest(unittest.TestCase):
         first = _record(_MEASUREMENT, ts="2026-08-21T10:00:00+00:00")
         again = _record(_MEASUREMENT, ts="2026-08-21T10:30:00+00:00")
         self.assertEqual(
-            _records.correlation_key(first), _records.correlation_key(again),
+            _support.correlation_key(first), _support.correlation_key(again),
         )
 
     def test_different_families_keep_own_keys(self) -> None:
         keys = {
-            _records.correlation_key(_record(event))
+            _support.correlation_key(_record(event))
             for event in _event_support.family_cases()
         }
         self.assertEqual(len(keys), len(_event_support.family_cases()))
@@ -99,8 +99,8 @@ class CorrelationKeyTest(unittest.TestCase):
             for count in (_support.CHILD_COUNT, _support.OTHER_CHILD_COUNT)
         )
         self.assertNotEqual(
-            _records.correlation_key(_record(splits[0])),
-            _records.correlation_key(_record(splits[1])),
+            _support.correlation_key(_record(splits[0])),
+            _support.correlation_key(_record(splits[1])),
         )
 
     def test_two_categories_are_two_questions(self) -> None:
@@ -111,8 +111,8 @@ class CorrelationKeyTest(unittest.TestCase):
             for category in (_CATEGORY.SCOPE_AMBIGUOUS, _CATEGORY.UNSAFE_SPLIT)
         )
         self.assertNotEqual(
-            _records.correlation_key(_record(asked[0])),
-            _records.correlation_key(_record(asked[1])),
+            _support.correlation_key(_record(asked[0])),
+            _support.correlation_key(_record(asked[1])),
         )
 
     def test_one_verdict_retried_is_one_step(self) -> None:
@@ -120,8 +120,8 @@ class CorrelationKeyTest(unittest.TestCase):
             verdict=LateVerdict.SPLIT, child_count=_support.CHILD_COUNT,
         )
         self.assertEqual(
-            _records.correlation_key(_record(_VERDICT)),
-            _records.correlation_key(_record(retried)),
+            _support.correlation_key(_record(_VERDICT)),
+            _support.correlation_key(_record(retried)),
         )
 
 class ResourceCorrelationTest(unittest.TestCase):
@@ -136,15 +136,15 @@ class ResourceCorrelationTest(unittest.TestCase):
             for resource in (_support.FIRST_CHILD, _support.SECOND_CHILD)
         )
         self.assertNotEqual(
-            _records.correlation_key(_record(cleanups[0])),
-            _records.correlation_key(_record(cleanups[1])),
+            _support.correlation_key(_record(cleanups[0])),
+            _support.correlation_key(_record(cleanups[1])),
         )
 
     def test_one_resource_retried_is_one_step(self) -> None:
         retried = _event_support.cleanup_event(_support.FIRST_CHILD)
         self.assertEqual(
-            _records.correlation_key(_record(_CLEANUP)),
-            _records.correlation_key(_record(retried)),
+            _support.correlation_key(_record(_CLEANUP)),
+            _support.correlation_key(_record(retried)),
         )
 
     def test_two_outcomes_of_one_resource_differ(self) -> None:
@@ -152,8 +152,8 @@ class ResourceCorrelationTest(unittest.TestCase):
         # about one ref: collapsing them would hide the reclamation half.
         deleted = _event_support.cleanup_event(_support.RECLAIMED_SNAPSHOT)
         self.assertNotEqual(
-            _records.correlation_key(_record(_event_support.family_cases()[3])),
-            _records.correlation_key(_record(deleted)),
+            _support.correlation_key(_record(_event_support.family_cases()[3])),
+            _support.correlation_key(_record(deleted)),
         )
 
 

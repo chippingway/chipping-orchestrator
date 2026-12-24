@@ -209,17 +209,6 @@ def stage_delivered_report(
     return refused
 
 
-def record_delivered_report(
-    state: _pinned_state.PinnedState, delivered: _records.DeliveredReport,
-) -> bool:
-    """Stage one completed run's report onto the pinned state, or refuse to.
-
-    `stage_delivered_report` with its reason dropped, for every caller that
-    acts on whether the record was staged and on nothing about why.
-    """
-    return stage_delivered_report(state, delivered) is None
-
-
 def clear_delivered_report(state: _pinned_state.PinnedState) -> None:
     """Drop the delivered report, bound or abandoned.
 

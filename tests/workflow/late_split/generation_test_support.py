@@ -11,7 +11,8 @@ per family, built where the family schema is spelled. The transfer sits beside
 them in `transfer_event` rather than among them, because its record is only
 ever written past a publication and a generation entered before one could not
 carry it; `every_family` is the two together, so a walk over the vocabulary
-cannot fall behind a family the schema gained.
+cannot fall behind a family the schema gained. `correlation_key` is what a
+duplicate-tolerant consumer groups the records of either sink on.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import events as _events, state as _late_state
+from orchestrator.workflow.late_split import events as _events, records as _records, state as _late_state
 from orchestrator.workflow.late_split.identity import RESOURCE_FINGERPRINT_LENGTH
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.late_split.obligations import (
@@ -119,6 +120,15 @@ SECOND_CHILD = LateResource(
     target="22",
     resource_state=LateResourceState.RECONCILED,
 )
+
+
+def correlation_key(record: dict) -> tuple:
+    """The fields a consumer deduplicates one sink record on.
+
+    Read off `CORRELATION_FIELDS` rather than spelled here, so a field the
+    contract gains is part of every key these cases compare.
+    """
+    return tuple(record.get(name) for name in _records.CORRELATION_FIELDS)
 
 
 def read_state(state: PinnedState) -> LateGeneration:

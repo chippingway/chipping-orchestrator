@@ -154,8 +154,7 @@ class DeliveredReportRecordTest(unittest.TestCase):
     def test_a_refusal_keeps_the_standing_delivery(self) -> None:
         # Whatever refuses a second report -- its text, its record, or the
         # room its transaction would need -- writes nothing, so the delivery an
-        # earlier run left is still the one the comment carries, and the
-        # boolean writer is refused wherever the structured one is.
+        # earlier run left is still the one the comment carries.
         for described, report, _ in (
             *delivery_support.UNPUBLISHABLE_REPORTS,
             ("no room for its transaction", delivery_support.REDELIVERED.report, None),
@@ -168,9 +167,6 @@ class DeliveredReportRecordTest(unittest.TestCase):
                 found = dict(crowded.state_data)
 
                 self.assertIsNotNone(_delivery_state.stage_delivered_report(
-                    crowded, replace(delivery_support.REDELIVERED, report=report),
-                ))
-                self.assertFalse(_delivery_state.record_delivered_report(
                     crowded, replace(delivery_support.REDELIVERED, report=report),
                 ))
 
@@ -252,8 +248,8 @@ class DeliveredReportCapacityTest(unittest.TestCase):
         )
 
         overflow = _overflow_of(self, tombstoned, delivery_support.DELIVERED)
-        self.assertTrue(
-            _delivery_state.record_delivered_report(replaced, delivery_support.DELIVERED),
+        self.assertIsNone(
+            _delivery_state.stage_delivered_report(replaced, delivery_support.DELIVERED),
         )
 
         self.assertEqual(
@@ -347,7 +343,7 @@ class DeliveredReportCapacityTest(unittest.TestCase):
             "",
         )
         overflow = _overflow_of(self, crowded, delivery_support.HANDED_BACK)
-        self.assertTrue(_delivery_state.record_delivered_report(
+        self.assertIsNone(_delivery_state.stage_delivered_report(
             ordinary, delivery_support.DELIVERED,
         ))
 
@@ -377,8 +373,8 @@ class DeliveredReportCapacityTest(unittest.TestCase):
         )
 
         overflow = _overflow_of(self, crowded, delivery_support.DELIVERED)
-        self.assertTrue(
-            _delivery_state.record_delivered_report(roomy, delivery_support.DELIVERED),
+        self.assertIsNone(
+            _delivery_state.stage_delivered_report(roomy, delivery_support.DELIVERED),
         )
 
         self.assertIs(overflow.write, _room.MeasuredWrite.BINDING)
@@ -975,7 +971,7 @@ class DeliveredRevisionTest(unittest.TestCase):
         # replaces already carries -- which is what a retry finds its own
         # comment by.
         state = PinnedState(state_data={delivery_support.BASELINE: support.REQUIREMENTS})
-        _delivery_state.record_delivered_report(state, delivery_support.DELIVERED)
+        support.record_delivered_report(state, delivery_support.DELIVERED)
         commit_support.records(state, _agent(
             last_message=delivery_support.ready("the report the park asked for"),
         ))
@@ -1028,7 +1024,7 @@ class DeliveredRevisionTest(unittest.TestCase):
 class DeliveredReportBindingTest(unittest.TestCase):
     def test_binding_exchanges_the_records(self) -> None:
         state = PinnedState()
-        _delivery_state.record_delivered_report(state, delivery_support.DELIVERED)
+        support.record_delivered_report(state, delivery_support.DELIVERED)
 
         self.assertEqual(
             _delivery_state.binds_delivered_report(
@@ -1079,7 +1075,7 @@ class DeliveredReportBindingTest(unittest.TestCase):
         for described, delivered_report, subject in refused:
             with self.subTest(binding=described):
                 state = PinnedState()
-                _delivery_state.record_delivered_report(state, delivered_report)
+                support.record_delivered_report(state, delivered_report)
 
                 self.assertEqual(
                     _delivery_state.binds_delivered_report(
@@ -1124,7 +1120,7 @@ class DeliveredReportBindingTest(unittest.TestCase):
         # answers content the run never saw and prove it against that content
         # on the tick it settles.
         state = PinnedState()
-        _delivery_state.record_delivered_report(state, delivery_support.DELIVERED)
+        support.record_delivered_report(state, delivery_support.DELIVERED)
 
         self.assertEqual(
             _delivery_state.binds_delivered_report(

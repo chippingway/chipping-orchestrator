@@ -64,7 +64,7 @@ produce the first out of the second, and `transfer_proof` says what proved the
 push behind it landed -- the two readings a recovery has to tell apart, and
 the whole of what makes an exemption safe to move.
 
-`correlation_key` is the other half of the contract. Records are emitted
+`CORRELATION_FIELDS` is the other half of the contract. Records are emitted
 before the step they describe is durable, so a crash can produce the same
 record twice; a consumer deduplicates on these fields rather than on delivery,
 because nothing about workflow disposition may depend on a sink. The key is
@@ -178,11 +178,6 @@ def build_late_payload(
         for name, recorded in fields.items()
         if recorded is not None and name in LATE_PAYLOAD_FIELDS
     }
-
-
-def correlation_key(record: dict[str, Any]) -> tuple:
-    """Return the fields a consumer deduplicates one record on."""
-    return tuple(record.get(name) for name in CORRELATION_FIELDS)
 
 
 def _correlation_of(generation: LateGeneration) -> dict[str, Any]:

@@ -19,7 +19,6 @@ from types import MappingProxyType
 
 from orchestrator.git.base_sync import transfer_values as _transfer_values, transfers
 from orchestrator.workflow.late_split import (
-    exemption as _exemption,
     exemption_reading as _exemption_reading,
     rewrite_fields as _rewrite_fields,
     rewrites as _rewrites,
@@ -28,6 +27,7 @@ from tests.git.base_sync import (
     base_sync_helpers as fixtures,
     transfers_test_support as seed,
 )
+from tests.workflow.late_split import exemption_test_support as _exemption_support
 
 # A group something took a member out of, or left a value in that nothing here
 # would have written. `None` is the member taken out.
@@ -214,7 +214,7 @@ class PriorRotationTest(seed.TransferCase):
     def _rotated_before(self, onto: str) -> None:
         """Settle an earlier attempt's transfer onto this commit."""
         self._fresh()
-        _exemption.clear_exemption(self.state)
+        _exemption_support.clear_exemption(self.state)
         seed.adjudicated(self.state, accepted=seed.FOREIGN_SHA)
         seed.settled(self.state, replace(
             seed.GRANTED,

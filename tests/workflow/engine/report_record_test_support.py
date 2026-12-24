@@ -9,6 +9,8 @@ a case that breaks a member is visibly about that member rather than about the
 fixture around it. The reports quoting a reserved receipt, and the ones
 describing it in prose instead, are spelled here for the same reason: both
 records carry a report, and each is refused for the same text.
+`record_delivered_report` stages the delivered record a case needs standing
+before the one it is about.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from orchestrator.github import comments as _trust
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
+    report_delivery_state as _delivery_state,
     report_record_reading as _reading,
     report_record_state as _record_state,
     report_record_values as _record_values,
@@ -182,3 +185,12 @@ def refusal_of(state: PinnedState) -> _record_values.RecordRefusal | None:
     """Why the pending record on this state reads back as nothing, or None."""
     read = _reading.pending_or_refusal(state.get(_records.PENDING_REPORT))
     return read if isinstance(read, _record_values.RecordRefusal) else None
+
+
+def record_delivered_report(state: PinnedState, delivered: _records.DeliveredReport) -> bool:
+    """Stage one delivered report onto `state`, and say whether it was staged.
+
+    A case asking why a record is refused asks `stage_delivered_report`
+    itself; this is for one that only needs the delivery standing.
+    """
+    return _delivery_state.stage_delivered_report(state, delivered) is None

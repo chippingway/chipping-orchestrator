@@ -125,14 +125,6 @@ class PromptDeliverySnapshot:
             entry for entry in self.entries if entry.surface == surface
         )
 
-    def per_surface_projections(self) -> dict[str, tuple[DeliveredInput, ...]]:
-        """Project evaluated inputs grouped by their originating surface."""
-        surfaces = {entry.surface for entry in self.entries}
-        return {
-            surface: self.surface_provenance(surface)
-            for surface in surfaces
-        }
-
     def delivered_inputs(
         self, surface: str | None = None,
     ) -> tuple[DeliveredInput, ...]:

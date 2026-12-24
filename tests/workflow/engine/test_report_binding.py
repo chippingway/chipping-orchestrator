@@ -29,6 +29,7 @@ from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.engine import (
     report_commit_test_support as commit_support,
     report_delivery_test_support as delivery_support,
+    report_record_test_support as record_support,
     report_settled_fixture as settled_fixture,
     report_transaction_test_support as support,
 )
@@ -143,7 +144,7 @@ class _Publication(support.ReportTransactionCase):
             requirements_revision=self.requirements(),
             **overrides,
         )
-        _delivery_state.record_delivered_report(self.state, delivered)
+        record_support.record_delivered_report(self.state, delivered)
         return delivered
 
     def verifies_the_description(self) -> None:

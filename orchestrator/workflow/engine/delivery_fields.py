@@ -22,25 +22,11 @@ SURFACE_PR_CONVERSATION = "pr_conversation"
 SURFACE_INLINE_REVIEW = "inline_review"
 SURFACE_REVIEW_SUMMARY = "review_summary"
 
-SURFACES = frozenset((
-    SURFACE_ISSUE_THREAD,
-    SURFACE_PR_CONVERSATION,
-    SURFACE_INLINE_REVIEW,
-    SURFACE_REVIEW_SUMMARY,
-))
-
 # Status of each input evaluated for delivery.
 STATUS_DELIVERED = "delivered"
 STATUS_PARTIALLY_OMITTED = "partially_omitted"
 STATUS_OMITTED = "omitted"
 STATUS_FILTERED = "filtered"
-
-STATUSES = frozenset((
-    STATUS_DELIVERED,
-    STATUS_PARTIALLY_OMITTED,
-    STATUS_OMITTED,
-    STATUS_FILTERED,
-))
 
 # Specific filtering reasons retained in the snapshot.
 REASON_UNTRUSTED_AUTHOR = "untrusted_author"

@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit coverage for exact delivered developer inputs and settlement.
 
-Covers per-surface projections, bounded and partially omitted excerpts,
-later comments, namespace collisions, unseen PR comment watermark bounding,
-trust filtering, forged orchestrator markers, shared-PAT authorship, the
-pinned record named by id, the same classification asked as a reply list, and
-idempotent settlement.
+Covers bounded and partially omitted excerpts, later comments, namespace
+collisions, unseen PR comment watermark bounding, trust filtering, forged
+orchestrator markers, shared-PAT authorship, the pinned record named by id,
+the same classification asked as a reply list, and idempotent settlement.
 """
 from __future__ import annotations
 
@@ -51,7 +50,6 @@ _ID_TEN = 10
 _ID_FIFTEEN = 15
 _ID_TWENTY = 20
 _ID_TWENTY_FIVE = 25
-_ID_THIRTY = 30
 _ID_FORTY = 40
 _ID_FIFTY = 50
 _ID_SIXTY = 60
@@ -66,38 +64,7 @@ _BOUNDED_MAX_CHARS = 40
 
 
 class PromptDeliverySnapshotTest(unittest.TestCase):
-    """Tests input capture, surface projections, excerpts, and filtering."""
-
-    def test_per_surface_projections(self) -> None:
-        snap = prompt_delivery.create_prompt_delivery_snapshot(
-            issue_comments=[
-                FakeComment(id=_ID_TEN, body="issue", user=_TRUSTED_AUTHOR),
-            ],
-            pr_conversation_comments=[
-                FakeComment(id=_ID_TWENTY, body="pr", user=_TRUSTED_AUTHOR),
-            ],
-            inline_review_comments=[
-                FakeComment(id=_ID_THIRTY, body="inline", user=_TRUSTED_AUTHOR),
-            ],
-            review_summaries=[
-                FakePRReview(
-                    id=_ID_FORTY, body="summary", user=_TRUSTED_AUTHOR,
-                ),
-            ],
-        )
-        projections = snap.per_surface_projections()
-        self.assertEqual(
-            len(projections[_delivery_fields.SURFACE_ISSUE_THREAD]), 1,
-        )
-        self.assertEqual(
-            len(projections[_delivery_fields.SURFACE_PR_CONVERSATION]), 1,
-        )
-        self.assertEqual(
-            len(projections[_delivery_fields.SURFACE_INLINE_REVIEW]), 1,
-        )
-        self.assertEqual(
-            len(projections[_delivery_fields.SURFACE_REVIEW_SUMMARY]), 1,
-        )
+    """Tests input capture, surface provenance, excerpts, and filtering."""
 
     def test_bounded_and_partially_omitted_excerpts(self) -> None:
         comments_list = [
