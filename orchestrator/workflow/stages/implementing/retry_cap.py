@@ -37,29 +37,27 @@ put it. Everything else that could run an agent stands down for it: the
 body-edit resume passes no gate, and the session that spent the budget is
 retired here, since the spawn pins an id of its own only when the run hands
 one back.
+
+The hold itself -- the owed notice asked about before the thread is read,
+the command looked for, the grant, the refusal recorded -- is the engine's
+(`retry_hold`). What is here is this stage's answers to it: the replies that
+count, the watermark and session a grant retires, and the write that lands
+them.
 """
 from __future__ import annotations
 
-import logging
+from functools import partial
 
 from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import (
-    messages as _messages,
-    retry_budget as _retry_budget,
-    retry_notices as _retry_notices,
-    retry_park_state as _retry_park_state,
-    retry_values as _retry_values,
-)
+from orchestrator.workflow.engine import retry_hold as _retry_hold
 from orchestrator.workflow.stages.implementing import (
     session as _session,
     state as _state,
 )
-
-log = logging.getLogger("orchestrator.workflow")
 
 
 def _park_owns_the_tick(
@@ -67,71 +65,30 @@ def _park_owns_the_tick(
 ) -> bool:
     """Whether a standing retry-cap park stops this tick where it is.
 
-    True is the whole tick: the caller returns, having neither classified a
-    command, read a body edit, nor resumed a session. False means either that
-    this issue is not parked on its budget at all, or that a human has just
-    bought it another attempt -- and on that second answer the grant is
-    already durable, so the fresh spawn below spends something the next tick
-    would find again if this one dies before reaching it.
+    The shared hold's question (`retry_hold.park_owns_the_tick`), asked with
+    this stage's answers. True is the whole tick: the caller returns, having
+    neither classified a command, read a body edit, nor resumed a session.
+    False means either that this issue is not parked on its budget at all, or
+    that a human has just bought it another attempt, already durable.
 
     What runs AHEAD of this question is not about the park: a merged pull
     request and a closed issue end the issue whether or not one stands, and a
     hard-skipped issue reaches no handler at all. So the tick can be over
     before this is asked, and a poll that leaves no record of the park behind
     is not a park that lifted.
-
-    A park that still owes the thread its sentence is held before any of that
-    is asked. The stage-entry replay is what says that sentence, and saying it
-    moves the response boundary past everything written under the old one --
-    so while the obligation stands, a command on the thread is a command
-    written before the question was asked. The replay leaves the obligation
-    standing for exactly one reason, an unreadable thread, and a second read
-    taken here is as likely to succeed as the first was to fail: read clean,
-    it would buy an attempt with words nobody wrote in reply and clear the
-    notice they were owed on the way out.
     """
-    if not _retry_park_state._park_stands(state):
-        return False
-    if _park_is_explained(issue, state):
-        if _continuation_is_bought(gh, issue, state):
-            gh.write_pinned_state(issue, state)
-            return False
-        log.info(
-            "issue=#%d stands on a spent spawn budget; holding it until a "
-            "trusted /orchestrator continue buys another attempt",
-            issue.number,
-        )
-    _retry_notices._emit_phase(
-        gh, issue, state, _retry_values.RetryCapPhase.STANDING,
-    )
-    return True
+    return _retry_hold.park_owns_the_tick(gh, issue, state, _retry_hold.RetryHold(
+        role="implementer",
+        replies=partial(_trusted_replies, gh, issue, state),
+        retire=partial(_retire_with_the_park, state),
+        persist=partial(gh.write_pinned_state, issue, state),
+    ))
 
 
-def _park_is_explained(issue: Issue, state: PinnedState) -> bool:
-    """Whether the thread has been told what this park is for.
-
-    Asked before the thread is read for an answer, because an unsaid sentence
-    means the question has not been put yet -- and what the delivery does when
-    it finally lands is move the response boundary past every comment written
-    under the old one. Read for a command first, the same words would buy an
-    attempt and then be consumed by the notice explaining why the issue had
-    stopped.
-    """
-    if _retry_park_state._owed_notice(state) is None:
-        return True
-    log.info(
-        "issue=#%d has still to be told what its retry-cap park is for; "
-        "holding it rather than reading a command written before the "
-        "question as an answer to it",
-        issue.number,
-    )
-    return False
-
-
-def _continuation_is_bought(
-    gh: GitHubClient, issue: Issue, state: PinnedState,
-) -> bool:
-    """Renew the budget if the thread carries the command that renews it.
+def _retire_with_the_park(
+    state: PinnedState, answered: list, reading: object,
+) -> None:
+    """Consume the batch a grant was bought with, and retire the session.
 
     The command is looked for across the whole unread batch rather than in
     one comment of it, and the comment that carries it may carry words too.
@@ -146,7 +103,7 @@ def _continuation_is_bought(
     are this park's answer, and the words among them reach the fresh spawn
     through the implement prompt's own comment context rather than through a
     watermark. What is left unconsumed is an outsider's, which the next tick
-    filters out again.
+    filters out again. Nothing else was cut from the read.
 
     The dev session goes with the park. What the attempt buys is the fresh
     spawn the budget refused, and that spawn pins an id of its own only when
@@ -158,45 +115,23 @@ def _continuation_is_bought(
     what is true of it; the spawn road asks the same question again for a
     grant that reaches it from anywhere else (`spawn._charge_fresh_spawn`).
 
-    Mutates in memory only. The caller writes, so the grant, the retirement,
-    and the watermark that says which words bought them land in one write
-    rather than three.
+    Mutates in memory only; the grant, the retirement, and the watermark that
+    says which words bought them land in the one write the hold persists.
     """
-    answered = _trusted_replies(gh, issue, state)
-    if not _messages._parse_orchestrator_continue(answered):
-        return False
-    log.info(
-        "issue=#%d was continued by a trusted operator command; granting one "
-        "more implementer attempt", issue.number,
-    )
     state.set(
         _state._LAST_ACTION_COMMENT_ID,
         max(reply.id for reply in answered),
     )
     _session._drop_poisoned_dev_session(state)
-    _retry_budget._grant_continuation(gh, issue, state)
-    return True
 
 
 def _trusted_replies(
     gh: GitHubClient, issue: Issue, state: PinnedState,
-) -> list:
-    """What trusted humans have said since this park consumed the thread.
-
-    A read that could not be taken answers nothing said, which holds the park
-    for the tick. The two failures are not symmetric: a park held one poll too
-    long is answered by the next read, while a grant handed out on a thread
-    nobody could read would spend an attempt no human asked for.
-    """
-    try:
-        thread = gh.comments_after(
-            issue, state.get(_state._LAST_ACTION_COMMENT_ID),
-        )
-    except Exception:
-        log.exception(
-            "issue=#%d could not be read for the command that lifts a "
-            "retry-cap park; holding the park this tick",
-            issue.number,
-        )
-        return []
-    return filter_trusted(thread)
+) -> tuple[list, None]:
+    """What trusted humans have said since this park consumed the thread."""
+    thread = _retry_hold.read_or_hold(issue, partial(
+        gh.comments_after, issue, state.get(_state._LAST_ACTION_COMMENT_ID),
+    ))
+    if thread is None:
+        return [], None
+    return filter_trusted(thread), None

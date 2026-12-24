@@ -45,10 +45,15 @@ which spends it at the same gate that refused the last one. The grant
 is durable before the spawn and the spend is not: a tick that dies -- or a run
 a pause or a shutdown declines -- between the two leaves the attempt where the
 human put it, unspent.
+
+The hold itself -- the owed notice asked about before the thread is read,
+the command looked for, the grant, the refusal recorded -- is the engine's
+(`retry_hold`). What is here is this stage's answers to it: the replies that
+count, the session a grant retires, and the write that lands both.
 """
 from __future__ import annotations
 
-import logging
+from functools import partial
 
 from github.Issue import Issue
 
@@ -57,12 +62,9 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
-    messages as _messages,
     park_watermarks as _park_watermarks,
     retry_budget as _retry_budget,
-    retry_notices as _retry_notices,
-    retry_park_state as _retry_park_state,
-    retry_values as _retry_values,
+    retry_hold as _retry_hold,
 )
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
@@ -70,8 +72,6 @@ from orchestrator.workflow.stages.decomposition import (
     session as _session,
     state as _state,
 )
-
-log = logging.getLogger("orchestrator.workflow")
 
 
 def _replay_owed_notice(gh: GitHubClient, issue: Issue, state: PinnedState) -> None:
@@ -94,78 +94,39 @@ def _park_owns_the_tick(
 ) -> bool:
     """Whether a standing retry-cap park stops this tick where it is.
 
-    True is the whole tick: the caller returns, having neither read a body,
-    reconciled a manifest, routed a kill switch, nor resumed a session. False
-    means either that this issue is not parked on its budget at all, or that
-    a human has just bought it another attempt -- and on that second answer
-    the grant is already durable, so the fresh spawn below spends something
-    the next tick would find again if this one dies before reaching it.
-
-    A park that still owes the thread its sentence is held before any of that
-    is asked. The stage-entry replay is what says that sentence, and saying it
-    moves the response boundary past everything written under the old one --
-    so while the obligation stands, a command on the thread is a command
-    written before the question was asked. The replay leaves the obligation
-    standing for exactly one reason, an unreadable thread, and a second read
-    taken here is as likely to succeed as the first was to fail: read clean,
-    it would buy an attempt with words nobody wrote in reply and clear the
-    notice they were owed on the way out. So the sentence goes first, and the
-    tick after it is the one that can be answered.
+    The shared hold's question (`retry_hold.park_owns_the_tick`), asked with
+    this stage's answers. True is the whole tick: the caller returns, having
+    neither read a body, reconciled a manifest, routed a kill switch, nor
+    resumed a session. False means either that this issue is not parked on
+    its budget at all, or that a human has just bought it another attempt,
+    already durable.
     """
-    if not _retry_park_state._park_stands(state):
-        return False
-    if _park_is_explained(issue, state):
-        if _continuation_is_bought(gh, issue, state):
-            gh.write_pinned_state(issue, state)
-            return False
-        log.info(
-            "issue=#%d stands on a spent spawn budget; holding it until a "
-            "trusted /orchestrator continue buys another attempt",
-            issue.number,
-        )
-    _retry_notices._emit_phase(
-        gh, issue, state, _retry_values.RetryCapPhase.STANDING,
-    )
-    return True
+    return _retry_hold.park_owns_the_tick(gh, issue, state, _retry_hold.RetryHold(
+        role="decomposer",
+        replies=partial(_trusted_replies, gh, issue, state),
+        retire=partial(_retire_with_the_park, state),
+        persist=partial(gh.write_pinned_state, issue, state),
+    ))
 
 
-def _park_is_explained(issue: Issue, state: PinnedState) -> bool:
-    """Whether the thread has been told what this park is for.
+def _retire_with_the_park(
+    state: PinnedState, answered: list, reading: object,
+) -> None:
+    """Retire what a grant takes down beside the park.
 
-    Asked before the thread is read for an answer, because an unsaid sentence
-    means the question has not been put yet -- and what the delivery does when
-    it finally lands is move the response boundary past every comment written
-    under the old one. Read for a command first, the same words would buy an
-    attempt and then be consumed by the notice explaining why the issue had
-    stopped.
-    """
-    if _retry_park_state._owed_notice(state) is None:
-        return True
-    log.info(
-        "issue=#%d has still to be told what its retry-cap park is for; "
-        "holding it rather than reading a command written before the "
-        "question as an answer to it",
-        issue.number,
-    )
-    return False
-
-
-def _continuation_is_bought(
-    gh: GitHubClient, issue: Issue, state: PinnedState,
-) -> bool:
-    """Renew the budget if the thread carries the command that renews it.
-
-    The grant moves no reply boundary. The comments it was read out of -- the
-    command, whatever its comment carries beside it, and every reply a bounded
-    park held below its notice -- are what the attempt is spent on, so they
-    stay past the boundary for the fresh spawn it buys: each tick spending the
-    attempt reads its thread once (`replies.reads_the_thread`), hands them to
-    the decomposer whole, and settles them only where its run read them.
-    Consumed here, a reply the park held would reach that spawn only through
-    the excerpt a decompose prompt cuts its thread to, and a run a pause or a
-    refused launch declined would leave it consumed unread. Left there, the
-    command buys nothing twice: with the park lifted nothing reads the thread
-    for it, and the next park's question is asked above it.
+    The grant moves no reply boundary, so neither the replies it was bought
+    with nor the reading beside them are consumed here. The comments it was
+    read out of -- the command, whatever its comment carries beside it, and
+    every reply a bounded park held below its notice -- are what the attempt
+    is spent on, so they stay past the boundary for the fresh spawn it buys:
+    each tick spending the attempt reads its thread once
+    (`replies.reads_the_thread`), hands them to the decomposer whole, and
+    settles them only where its run read them. Consumed here, a reply the
+    park held would reach that spawn only through the excerpt a decompose
+    prompt cuts its thread to, and a run a pause or a refused launch declined
+    would leave it consumed unread. Left there, the command buys nothing
+    twice: with the park lifted nothing reads the thread for it, and the next
+    park's question is asked above it.
 
     The decomposer session goes with the park. What the attempt buys is the
     fresh spawn the budget refused, and that spawn pins an id of its own only
@@ -175,30 +136,16 @@ def _continuation_is_bought(
     The spec stays: a fresh spawn still has to land on the CLI this issue is
     locked to.
 
-    Mutates in memory only. The caller writes, so the grant and the
-    retirement land in one write rather than two.
+    Mutates in memory only; the grant and the retirement land in the one
+    write the hold persists.
     """
-    answered = _trusted_replies(gh, issue, state)
-    if not _messages._parse_orchestrator_continue(answered):
-        return False
-    log.info(
-        "issue=#%d was continued by a trusted operator command; granting one "
-        "more decomposer attempt", issue.number,
-    )
     _session._retire_decomposer_session(state)
-    _retry_budget._grant_continuation(gh, issue, state)
-    return True
 
 
 def _trusted_replies(
     gh: GitHubClient, issue: Issue, state: PinnedState,
-) -> list:
+) -> tuple[list, None]:
     """What trusted humans have said since this park put its question.
-
-    A read that could not be taken answers nothing said, which holds the park
-    for the tick. The two failures are not symmetric: a park held one poll too
-    long is answered by the next read, while a grant handed out on a thread
-    nobody could read would spend an attempt no human asked for.
 
     Read past the reply boundary, and then past the newest comment of ours on
     it: the boundary of a park taken in place of the fresh decomposition a
@@ -207,22 +154,16 @@ def _trusted_replies(
     Those replies were written before the question was asked, so none of them
     -- a bare `/orchestrator continue` among them -- is an answer to it. A park
     whose notice the boundary already stands on reads exactly what it always
-    read.
+    read. Nothing else is cut from the read: the grant spends no part of it.
     """
-    try:
-        thread = gh.comments_after(
-            issue, state.get(_state._LAST_ACTION_COMMENT_ID),
-        )
-    except Exception:
-        log.exception(
-            "issue=#%d could not be read for the command that lifts a "
-            "retry-cap park; holding the park this tick",
-            issue.number,
-        )
-        return []
+    thread = _retry_hold.read_or_hold(issue, partial(
+        gh.comments_after, issue, state.get(_state._LAST_ACTION_COMMENT_ID),
+    ))
+    if thread is None:
+        return [], None
     ours = _comments._orchestrator_ids(state)
     asked = max(
         (seen.id for seen in thread if seen.id in ours),
         default=0,
     )
-    return filter_trusted([seen for seen in thread if seen.id > asked])
+    return filter_trusted([seen for seen in thread if seen.id > asked]), None

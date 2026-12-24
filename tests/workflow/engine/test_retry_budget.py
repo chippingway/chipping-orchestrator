@@ -2,19 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """The shared spawn budget: what it decides, and what an empty one parks on.
 
-Four things are pinned here, each one a promise a stage's gate is written on:
+Five things are pinned here, each one a promise a stage's gate is written on:
 a decision that posts nothing and writes nothing it was not allowed to, a park
 that is durable and stable, a sentence owed until the thread is shown to carry
-it, and one explicit way to buy another attempt.
+it, one explicit way to buy another attempt, and a hold that asks whether the
+park was explained before it reads an answer.
 """
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import (
     retry_budget as _retry_budget,
+    retry_hold as _retry_hold,
     retry_notices as _retry_notices,
     retry_values as _retry_values,
 )
@@ -25,6 +27,10 @@ from tests.workflow.fixtures import _iso_hours_ago
 # A count outside the range a continuation writes, and what it still buys: one
 # attempt at most, and nothing at all where the number itself is nonsense.
 _OUT_OF_RANGE_GRANTS = ((2, [True, False]), (-1, [False, False]))
+
+# Whether the stage's own park owner still owes a sentence -- which is whether
+# the hold stands -- and the one retry-cap phase the tick records.
+_STAGE_OBLIGATIONS = ((True, ["standing"]), (False, ["continued"]))
 
 
 class RetryDecisionTest(unittest.TestCase):
@@ -452,6 +458,61 @@ class ContinuationTest(unittest.TestCase):
                     [support.decide(edited).allowed for _ in range(2)], bought,
                 )
 
+
+class StageHoldTest(unittest.TestCase):
+    """The hold every stage asks a standing park with, on that stage's answers."""
+
+    def test_a_stage_owed_sentence_holds_first(self) -> None:
+        # A stage whose own park owner records the sentence on a field of its
+        # own is held on that obligation as well as on the shared one: the
+        # command on the thread predates a question nobody has put yet, and
+        # read first it would buy an attempt -- which the same thread does buy
+        # once nothing is owed.
+        for owes, phases in _STAGE_OBLIGATIONS:
+            with self.subTest(owes=owes):
+                gh, state, held = self._ask(owes=owes)
+
+                self.assertEqual(held, owes)
+                self.assertEqual(state.get(support.AWAITING_HUMAN), owes)
+                self.assertEqual(support.CONTINUED in state.state_data, not owes)
+                self.assertEqual(gh.write_state_calls, 0 if owes else 1)
+                self.assertEqual(support.phases(gh), phases)
+
+    def test_a_failure_past_the_read_is_raised(self) -> None:
+        # Only the read a stage guards with `read_or_hold` holds the park when
+        # it fails. Anything past it -- an author nobody could look up while
+        # the batch is filtered -- is the tick's to raise, not a refusal to
+        # record.
+        gh, issue = support.issue_and_client()
+        state = support.parked_state()
+        hold = _retry_hold.RetryHold(
+            role=support.STAGE,
+            replies=Mock(side_effect=RuntimeError(support.UNREADABLE)),
+            retire=lambda answered, reading: None,
+            persist=lambda: gh.write_pinned_state(issue, state),
+        )
+
+        with self.assertRaisesRegex(RuntimeError, support.UNREADABLE):
+            _retry_hold.park_owns_the_tick(gh, issue, state, hold)
+        self.assertTrue(state.get(support.AWAITING_HUMAN))
+        self.assertEqual(support.phases(gh), [])
+
+    def _ask(self, *, owes: bool) -> tuple:
+        """One hold over a thread carrying the command, for a stage that does or does not owe."""
+        gh, issue = support.issue_and_client(FakeComment(
+            id=support.WATERMARK + 1,
+            body=support.CONTINUE_COMMAND,
+            user=FakeUser(support.HUMAN),
+        ))
+        state = support.parked_state()
+        hold = _retry_hold.RetryHold(
+            role=support.STAGE,
+            replies=lambda: (gh.comments_after(issue, support.WATERMARK), None),
+            retire=lambda answered, reading: None,
+            persist=lambda: gh.write_pinned_state(issue, state),
+            owes=lambda: owes,
+        )
+        return gh, state, _retry_hold.park_owns_the_tick(gh, issue, state, hold)
 
 if __name__ == "__main__":
     unittest.main()

@@ -3245,7 +3245,7 @@ and handed off -- and this is what it guarantees and what stops it.
        spawn through the implement prompt's own comment context, and a refused tick consumes nothing — so a rule
        wanting the command alone would let one "on it, give me an hour" sit unread above the watermark refusing
        every command written after it. A park that still owes its notice is held ahead of all of that
-       (`_park_is_explained`): the delivery moves the response boundary past everything written under the old
+       (`retry_hold._park_is_explained`): the delivery moves the response boundary past everything written under the old
        sentence, so until it lands a command on the thread predates the question and buying an attempt with it would
        also clear the notice the human was owed. What the command buys is what `_grant_continuation`
        grants: one attempt (`retry_cap_continued`), a window reopened at that moment, and the park cleared with its

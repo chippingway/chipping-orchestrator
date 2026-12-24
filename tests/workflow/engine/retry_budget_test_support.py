@@ -56,6 +56,13 @@ BOT_LOGIN = "orchestrator"
 
 OUTSIDER = "stranger"
 
+HUMAN = "maintainer"
+
+CONTINUE_COMMAND = "/orchestrator continue"
+
+# What a failed lookup past a stage's guarded read raises with.
+UNREADABLE = "login read failed"
+
 CONTINUED = _retry_values.RETRY_CAP_CONTINUED
 
 _RETRY_CAP_STAGE = _retry_values.RETRY_CAP_STAGE

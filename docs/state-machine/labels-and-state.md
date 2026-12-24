@@ -4534,6 +4534,8 @@ the same issue's day of tokens — and it is decided on
 [`retry_budget.py`](../../orchestrator/workflow/engine/retry_budget.py) owns the shared parking form and continuation;
 [`retry_park_state.py`](../../orchestrator/workflow/engine/retry_park_state.py) holds the durable obligation and
 [`retry_notices.py`](../../orchestrator/workflow/engine/retry_notices.py) delivers and reconciles it.
+[`retry_hold.py`](../../orchestrator/workflow/engine/retry_hold.py) asks a standing park the one ladder the three
+stage owners hold it with, each owner answering which replies count, what a grant retires, and how it is written.
 The ledger answers a decision and posts nothing: what a refusal
 implies durably is staged into the caller's own pinned state and rides the write that caller was going to make
 anyway, so a tick that dies between the two leaves the budget as it found it. What a caller then DOES with a refusal
@@ -4617,9 +4619,10 @@ the budget never sees, which is the late adjudication and its live generation.
   failed, and buy an adjudication with words written before the human was ever asked.
 - **The renewal.** One explicit step on this owner, and the only thing that renews a budget while its park stands. It
   routes no comment itself: a caller establishes that the park stands and that the words it is answering are a trusted
-  `/orchestrator continue`, and then calls it. The three `retry_cap` owners are the callers that do
-  (`_park_owns_the_tick` under `decomposition/`, `decomposition/late_retry_cap.py`, and `implementing/`, each taking
-  the command with whatever else its comment carries). The late owner and `implementing/` consume the batch they read
+  `/orchestrator continue`, and then calls it. Its one caller is the shared hold (`retry_hold.park_owns_the_tick`),
+  which the three `retry_cap` owners ask (`_park_owns_the_tick` under `decomposition/`,
+  `decomposition/late_retry_cap.py`, and `implementing/`) with their own reply filters, each taking the command with
+  whatever else its comment carries. The late owner and `implementing/` consume the batch they read
   in the write that lifts the park; an initial decomposition's leaves it past `last_action_comment_id`, so every
   tick spending the attempt reads its thread once and hands that batch, and any reply a bounded park held under it,
   to the fresh spawn whole, consumed only where the spawn's run read it. Under a stage that has no such
