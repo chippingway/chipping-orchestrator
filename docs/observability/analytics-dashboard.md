@@ -461,7 +461,9 @@ intercepting that patches the owner that names it. What a case intercepts, and w
   line: `summary_html`.
 - A panel's render: the section owner that orders it — `chart_sections` for the five figure cards, `page_sections` for
   the five beneath them.
-- The adoption table, the trigger-rate one, the matrix, or either sort parse: `skill_panel` or `skill_trigger_panel`.
+- The trigger-rate table, or the adoption table's or the matrix's declaration: `skill_panel` or `skill_trigger_panel`.
+  The render or the sort parse of either sortable table: `sortable_table`, since both panels call `table_html` and
+  `parse_sort` through that module.
 - The issues table, the efficiency card, or the ranking depth: `issue_cost_panel`.
 - One of the five figure builders behind the paired lifecycle bars, the repository-spend pair beneath them, and the
   activity grid under both: `stage_cost_panel` for the per-stage and per-review-round builders, its own module-scope
@@ -583,25 +585,27 @@ Four panels are hand-rolled tables, and two cards report three of them:
   skill use is reported in, its rate bar a share of the busiest cohort in that table, and `unknown` the label a category
   the sink left empty is read under, which the adoption table's and the trigger matrix's row projections both read off
   that owner directly.
-- The third is the per-session adoption table, the page's primary skill metric. It and the fourth are the panels an
-  operator can reorder, so each arrives across five owners: `skill_adoption_columns.py` for the ten columns it is read
-  across, the key each is ordered by, and the `adopt_sort` / `adopt_dir` pair a heading writes — with the two invocation
-  diagnostics among those columns counted apart from the session pair so neither can be read into the rate between them;
-  `skill_adoption_sort.py` for the parse that reads the pair back and the two orders behind a click, one column's and
-  the repository-then-rate order a table nobody sorted opens in; `skill_adoption_headers.py` for the header row each
-  column is an in-tab sort link in; `skill_adoption_rows.py` for what one cell says under its five naming columns, the
-  source level among them, keeping the undefined rate of a skill nobody was offered apart from the real zero of one
-  nobody loaded; and `skill_adoption.py` for the panel those cells are sorted into, the `TRACK_SKILL_TRIGGERS`-naming
-  notice a window with no session evidence renders instead, and the message a caller drawing one slice of a window's
-  cells names in that notice's place.
-- The fourth is the invocation-level per-skill trigger matrix, split the same way: `skill_matrix_columns.py` for the
-  eight columns it is read across, the key each is ordered by, and the `mtx_sort` / `mtx_dir` pair a heading writes;
-  `skill_matrix_sort.py` for the parse that reads that pair back — a stale column or a lone direction degrading to the
-  default rather than raising — and the repository-then-rate order a matrix nobody sorted opens in;
-  `skill_matrix_headers.py` for the header row each column is an in-tab sort link in, with the arrow only the active one
-  carries; `skill_matrix_rows.py` for what one cell says under those same five naming columns, its zero and derived rate
-  toned down together while the cohort's run total stays plain; and `skill_matrix.py` for the panel those cells are
-  sorted into and the `TRACK_SKILL_TRIGGERS`-naming notice a window with no catalog-backed cell renders instead.
+- `sortable_table.py` — the table the third and fourth panels are both drawn as, since they are the two an operator can
+  reorder: one column record (key, heading, alignment, and the reading a click orders by) and one table declaration
+  (columns, class, query-parameter pair, the counts among the columns, default order, row renderer, and notice), with
+  `parse_sort` reading the declared pair back off the page URL — a stale column, a lone direction, or the other table's
+  pair degrading to the default rather than raising — `header_html` drawing each column as an in-tab sort link, with the
+  arrow only the active one carries and a first click ordering a count down and a name up, `sorted_rows` ordering the
+  rows by the clicked column or the declared default, leaving them as the read returned them for a key no column
+  offers, and `table_html` assembling the panel under the declared class, or the notice a window with no row renders
+  instead, which a caller drawing one slice of a window's rows replaces with its own message.
+- `skill_adoption.py` — the third, the per-session adoption table, the page's primary skill metric, declared as one
+  sortable table: the ten columns it is read across, with the two invocation diagnostics among them counted apart from
+  the session pair so neither can be read into the rate between them; the `orch-skilladopt` class; the `adopt_sort` /
+  `adopt_dir` pair a heading writes; the repository-then-rate order a table nobody sorted opens in; the
+  `TRACK_SKILL_TRIGGERS`-naming notice a window with no session evidence renders instead; and what one cell says under
+  its five naming columns, the source level among them, keeping the undefined rate of a skill nobody was offered apart
+  from the real zero of one nobody loaded.
+- `skill_matrix.py` — the fourth, the invocation-level per-skill trigger matrix, declared the same way: its eight
+  columns, the `orch-skillmatrix` class, the `mtx_sort` / `mtx_dir` pair, the repository-then-rate order a matrix nobody
+  sorted opens in, the `TRACK_SKILL_TRIGGERS`-naming notice a window with no catalog-backed cell renders instead, and
+  what one cell says under those same five naming columns, its zero and derived rate toned down together while the
+  cohort's run total stays plain.
 - `skill_panel.py` and `skill_trigger_panel.py` — the two cards three of those four panels are reported on. The first is
   the one the page draws, laid out as the "Skill adoption" entry of the body layout below describes: one notice answers
   a window with no `agent_exit` row for the whole card rather than for each table in it, and the caption under the level
@@ -810,14 +814,14 @@ section below.
    ("Invocation-level diagnostics · per-run skill triggers") carrying the older per-run views as a clearly named
    diagnostic: the per-`(agent_role, backend)` aggregate table (`_skill_triggers_html` over
    `get_skill_trigger_rates`, showing runs, skill runs, a trigger-rate bar, and total trigger count) and, below it,
-   the per-skill **trigger matrix** (`_skill_matrix_html` over `get_skill_trigger_matrix`) with columns Repo / Role /
-   Backend / Skill / Level / Runs / Runs with skill / Trigger rate — the same `Level` column the adoption table
-   beneath it carries, so a catalog-padded `project` row can sit beside an `unknown`-level row for a skill whose
-   level neither the run nor the repository's catalog settles. The matrix folds each repo's `repo_skill_catalog` into
-   the observed triggers so a skill the repo offers but no cohort fired surfaces as an explicit (muted) `0` "Runs with
-   skill" cell (and a matching muted `0%` trigger rate) rather than a missing row (the cohort `Runs` total is never
-   muted); its headers write `mtx_sort` / `mtx_dir` params (parsed by `parse_skill_matrix_sort`) and default to Repo
-   ascending, then Trigger rate descending.
+   the per-skill **trigger matrix** (`table_html` over the `skill_matrix.py` declaration, fed by
+   `get_skill_trigger_matrix`) with columns Repo / Role / Backend / Skill / Level / Runs / Runs with skill / Trigger
+   rate — the same `Level` column the adoption table beneath it carries, so a catalog-padded `project` row can sit
+   beside an `unknown`-level row for a skill whose level neither the run nor the repository's catalog settles. The
+   matrix folds each repo's `repo_skill_catalog` into the observed triggers so a skill the repo offers but no cohort
+   fired surfaces as an explicit (muted) `0` "Runs with skill" cell (and a matching muted `0%` trigger rate) rather than
+   a missing row (the cohort `Runs` total is never muted); its headers write `mtx_sort` / `mtx_dir` params (read back
+   by `parse_sort` over that declaration) and default to Repo ascending, then Trigger rate descending.
    Under that fold-out the adoption cells are drawn in one collapsed `st.expander` per source level, in the order one
    definition shadows another: "Project-level skills · defined in the repository", "User-level skills · installed for
    the operator", and "Harness-level skills · built into the CLI", each rendering the same sortable table over its own
@@ -828,24 +832,24 @@ section below.
    sessions inside the "Project-level skills" table rather than in this one. A named level the window has no cell of
    renders a short line saying only that (`No user-level skill was recorded in this window.`), never the switch-naming
    notice, since a sibling section's rows already prove tracking is on.
-   The table each section draws (`_skill_adoption_html` over `get_skill_adoption`) renders one row per
-   `(repo, agent_role, backend, skill, level)` read-model cell with columns Repo / Role / Backend / Skill / Level /
-   Sessions / Sessions using skill / Adoption rate / Invocation loads / Incidental references. `Level` is the source
-   level the skill was defined at (`project` / `user` / `harness`, or `unknown` where neither the record nor the
-   repository's catalog classified it) and is what decides the section a row lands in, so two rows carrying the same
-   four names ahead of it are legible as the two definitions they are — a repository's own `develop` beside a same-named
-   global one. A claude session does not add a third such row: the read's catalog fill merges its unclassified offers
-   and loads into the cell for the definition they came from. `Sessions`, `Sessions using skill`, `Adoption rate`,
-   `Invocation loads`, and `Incidental references` are the read's `sessions`, `adopted`, `adoption_rate`
-   (`adopted / sessions`), `load_rows`, and `incidental`; what each counts — the first three by logical agent session,
-   the last two by window run — is defined in the `get_skill_adoption` entry of the read model above. The last two are
-   the window-scoped invocation diagnostics, in columns of their own, so an incidental mention can never raise the
-   adoption rate, and a cell with no available session renders a muted `—` rate rather than a misleading `0%`. The read
-   model caps the list at 100 rows, ranked as that entry gives, across the window's cells as a whole, before the level
-   split; by default rows display sorted by Repo ascending, then Adoption rate descending. Each column header is a
-   clickable sort control writing `adopt_sort` / `adopt_dir` query params (parsed by `parse_skill_adoption_sort`), with
-   a ▲ / ▼ indicator; an unknown / absent param falls back to that default order, and every section reads that one pair,
-   so a click reorders all of them at once.
+   The table each section draws (`table_html` over the `skill_adoption.py` declaration, fed by `get_skill_adoption`)
+   renders one row per `(repo, agent_role, backend, skill, level)` read-model cell with columns Repo / Role / Backend /
+   Skill / Level / Sessions / Sessions using skill / Adoption rate / Invocation loads / Incidental references. `Level`
+   is the source level the skill was defined at (`project` / `user` / `harness`, or `unknown` where neither the record
+   nor the repository's catalog classified it) and is what decides the section a row lands in, so two rows carrying the
+   same four names ahead of it are legible as the two definitions they are — a repository's own `develop` beside a
+   same-named global one. A claude session does not add a third such row: the read's catalog fill merges its
+   unclassified offers and loads into the cell for the definition they came from. `Sessions`, `Sessions using skill`,
+   `Adoption rate`, `Invocation loads`, and `Incidental references` are the read's `sessions`, `adopted`,
+   `adoption_rate` (`adopted / sessions`), `load_rows`, and `incidental`; what each counts — the first three by logical
+   agent session, the last two by window run — is defined in the `get_skill_adoption` entry of the read model above. The
+   last two are the window-scoped invocation diagnostics, in columns of their own, so an incidental mention can never
+   raise the adoption rate, and a cell with no available session renders a muted `—` rate rather than a misleading `0%`.
+   The read model caps the list at 100 rows, ranked as that entry gives, across the window's cells as a whole, before
+   the level split; by default rows display sorted by Repo ascending, then Adoption rate descending. Each column header
+   is a clickable sort control writing `adopt_sort` / `adopt_dir` query params (read back by `parse_sort` over that
+   declaration), with a ▲ / ▼ indicator; an unknown / absent param falls back to that default order, and every section
+   reads that one pair, so a click reorders all of them at once.
    The three tables degrade differently with the switch off: per-session adoption only carries signal once
    `TRACK_SKILL_TRIGGERS` has recorded per-run skill fields, but the trigger-rate table still counts every
    `agent_exit` run and the matrix still shows catalog-backed zero rows (the `runs` denominator and

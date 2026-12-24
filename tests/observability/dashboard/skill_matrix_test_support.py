@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from orchestrator.observability.analytics.query.skill_models import (
     SkillTriggerMatrixRow,
 )
-from orchestrator.observability.dashboard import skill_matrix
+from orchestrator.observability.dashboard import sortable_table
+from orchestrator.observability.dashboard.skill_matrix import SKILL_MATRIX_TABLE
 
 DEVELOPER = "developer"
 
@@ -84,7 +85,8 @@ def rendered(
     descending: bool = False,
 ) -> str:
     """The matrix those cells are drawn into."""
-    return skill_matrix.skill_matrix_html(
+    return sortable_table.table_html(
+        SKILL_MATRIX_TABLE,
         cells(*cases),
         sort_key=sort_key,
         descending=descending,

@@ -95,23 +95,7 @@ _SCOPED_READS_OWNER = "scoped_reads"
 
 _SKILL_ADOPTION_OWNER = "skill_adoption"
 
-_SKILL_ADOPTION_COLUMNS_OWNER = "skill_adoption_columns"
-
-_SKILL_ADOPTION_HEADERS_OWNER = "skill_adoption_headers"
-
-_SKILL_ADOPTION_ROWS_OWNER = "skill_adoption_rows"
-
-_SKILL_ADOPTION_SORT_OWNER = "skill_adoption_sort"
-
 _SKILL_MATRIX_OWNER = "skill_matrix"
-
-_SKILL_MATRIX_COLUMNS_OWNER = "skill_matrix_columns"
-
-_SKILL_MATRIX_HEADERS_OWNER = "skill_matrix_headers"
-
-_SKILL_MATRIX_ROWS_OWNER = "skill_matrix_rows"
-
-_SKILL_MATRIX_SORT_OWNER = "skill_matrix_sort"
 
 _SKILL_PANEL_OWNER = "skill_panel"
 
@@ -120,6 +104,8 @@ _SKILL_TRIGGER_PANEL_OWNER = "skill_trigger_panel"
 _SKILL_TRIGGER_TABLE_OWNER = "skill_trigger_table"
 
 _SKILLS_OWNER = "skills"
+
+_SORTABLE_TABLE_OWNER = "sortable_table"
 
 _SPARKLINE_HTML_OWNER = "sparkline_html"
 
@@ -177,10 +163,11 @@ _OWNERS = package_owners(_PACKAGE)
 # head a card and draw that banner and those numbers as the markup a browser
 # reads, list a panel's rows in the compact table beside them, rank a window's
 # issues into the first of those panels, report a cohort's skill-trigger rate
-# in the second, read a page URL back as the order the third or the fourth is
-# drawn in, head one of their columns as the control that writes that URL, say
-# what one of their cells was offered, loaded, or triggered, assemble either
-# panel those cells are sorted into, draw the card the two invocation views
+# in the second, declare the third or the fourth together with what one of
+# their cells was offered, loaded, or triggered, read a page URL back as the
+# order either is drawn in, head one of their columns as the control that
+# writes that URL, assemble either panel those cells are sorted into, draw the
+# card the two invocation views
 # open and the adoption one folds under by source level together with the
 # caption that names what a quiet window did record, draw the trigger-rate card
 # a caller reaching past that one still gets, pair the lifecycle bars a window's spend is split across
@@ -237,10 +224,11 @@ _OWNERS = package_owners(_PACKAGE)
 # under, the row and base measurements the paired lifecycle bars are sized from
 # and the notice the backend cards beside that ranking answer a window with no
 # run with,
-# the ten columns the adoption table is read across and the eight the
-# trigger matrix is, each with the two query parameters its headings write and
-# the counts among them a first click sorts down, the rules either scopes to
-# its own class and the notice each renders in place of a table, the notice the
+# the declarations the adoption table and the trigger matrix are drawn from --
+# the ten columns and the eight, each table's class, the two query parameters
+# its headings write, the counts among them a first click sorts down, and the
+# notice each renders in place of a table -- the rules the shared sortable table
+# scopes to either class, the notice the
 # trigger-rate card answers a window with no run at all with, the KPI
 # owner's ranking cap and rework buckets, the floor the projection owner
 # clamps a flat window's span at, the default box the rendering owner beside it
@@ -455,47 +443,19 @@ _SURFACES = MappingProxyType({
         "read_top_cost_issues",
     ),
     _SCOPED_READS_OWNER: ("scoped_read",),
-    _SKILL_ADOPTION_OWNER: ("skill_adoption_html",),
-    _SKILL_ADOPTION_COLUMNS_OWNER: ("SkillAdoptionColumn",),
-    _SKILL_ADOPTION_HEADERS_OWNER: (
-        "SkillAdoptionHeaderState",
-        "skill_adoption_header_cell",
-        "skill_adoption_header_html",
-        "skill_adoption_header_state",
-    ),
-    _SKILL_ADOPTION_ROWS_OWNER: (
-        "SkillAdoptionRowView",
+    _SKILL_ADOPTION_OWNER: (
         "adoption_count_html",
         "adoption_rate_html",
         "muted_zero_html",
-        "skill_adoption_row_html",
-        "skill_adoption_row_view",
-    ),
-    _SKILL_ADOPTION_SORT_OWNER: (
-        "default_sort_skill_adoption_rows",
-        "parse_skill_adoption_sort",
         "skill_adoption_default_sort_key",
-        "sort_skill_adoption_rows",
+        "skill_adoption_row_html",
     ),
-    _SKILL_MATRIX_OWNER: ("skill_matrix_html",),
-    _SKILL_MATRIX_COLUMNS_OWNER: ("SkillMatrixColumn",),
-    _SKILL_MATRIX_HEADERS_OWNER: (
-        "SkillMatrixHeaderState",
-        "skill_matrix_header_cell",
-        "skill_matrix_header_html",
-        "skill_matrix_header_state",
-    ),
-    _SKILL_MATRIX_ROWS_OWNER: (
-        "SkillMatrixRowView",
+    _SKILL_MATRIX_OWNER: (
         "muted_zero_html",
-        "skill_matrix_row_html",
-        "skill_matrix_row_view",
-    ),
-    _SKILL_MATRIX_SORT_OWNER: (
-        "default_sort_skill_matrix_rows",
-        "parse_skill_matrix_sort",
         "skill_matrix_default_sort_key",
-        "sort_skill_matrix_rows",
+        "skill_matrix_row_html",
+        "skill_runs_html",
+        "trigger_rate_html",
     ),
     _SKILL_PANEL_OWNER: (
         "render_skill_adoption",
@@ -516,6 +476,14 @@ _SURFACES = MappingProxyType({
         "read_skill_adoption",
         "read_skill_trigger_matrix",
         "read_skill_trigger_rates",
+    ),
+    _SORTABLE_TABLE_OWNER: (
+        "SortableColumn",
+        "SortableTable",
+        "header_html",
+        "parse_sort",
+        "sorted_rows",
+        "table_html",
     ),
     _SPARKLINE_HTML_OWNER: (
         "SparklinePaths",
@@ -614,8 +582,8 @@ _RENDERED_SURFACES = (_CSS_OWNER, _LAYOUT_OWNER)
 # a banner is raised over and a spend is worded from -- and the window totals a tile
 # reports, the pair of windows the strip beneath it is reduced from, the issue
 # rows a table is ranked from, the cohort rows the trigger-rate panel beneath it
-# reports, the adoption cells and the matrix cells four of each panel's five
-# owners order, parse for, reduce, and assemble -- and the two panel owners
+# reports, the adoption cells and the matrix cells each table's declaration
+# reads and draws -- and the two panel owners
 # above all three of those tables are handed a window's worth of each -- the
 # per-backend and per-cost-source rows the two card owners weigh and size, and
 # the run rows the listing under all of them is projected from -- are the rows

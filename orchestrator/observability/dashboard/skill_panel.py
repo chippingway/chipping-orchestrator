@@ -50,16 +50,13 @@ from orchestrator.observability.analytics.query.skill_models import (
     SkillTriggerMatrixRow,
     SkillTriggerRateRow,
 )
+from orchestrator.observability.dashboard import sortable_table
 from orchestrator.observability.dashboard.card_html import card_header_html
 from orchestrator.observability.dashboard.skill_adoption import (
-    skill_adoption_html,
+    SKILL_ADOPTION_TABLE,
 )
-from orchestrator.observability.dashboard.skill_adoption_sort import (
-    parse_skill_adoption_sort,
-)
-from orchestrator.observability.dashboard.skill_matrix import skill_matrix_html
-from orchestrator.observability.dashboard.skill_matrix_sort import (
-    parse_skill_matrix_sort,
+from orchestrator.observability.dashboard.skill_matrix import (
+    SKILL_MATRIX_TABLE,
 )
 from orchestrator.observability.dashboard.skill_trigger_table import (
     skill_triggers_html,
@@ -130,13 +127,19 @@ def render_skill_adoption_levels(
 ) -> None:
     """Draw each source level's adoption cells in a collapsed section."""
     if not skill_adoption_rows:
-        st.markdown(skill_adoption_html(()), unsafe_allow_html=True)
+        st.markdown(
+            sortable_table.table_html(SKILL_ADOPTION_TABLE, ()),
+            unsafe_allow_html=True,
+        )
         return
-    sort_key, descending = parse_skill_adoption_sort(st.query_params)
+    sort_key, descending = sortable_table.parse_sort(
+        SKILL_ADOPTION_TABLE, st.query_params,
+    )
     for section in _level_sections(skill_adoption_rows):
         with st.expander(section.label, expanded=False):
             st.markdown(
-                skill_adoption_html(
+                sortable_table.table_html(
+                    SKILL_ADOPTION_TABLE,
                     section.rows,
                     sort_key=sort_key,
                     descending=descending,
@@ -229,11 +232,12 @@ def render_skill_invocation_diagnostics(
                     "`TRACK_SKILL_TRIGGERS` (default off) so "
                     "`record_agent_exit` records which skills each run pulls."
                 )
-        matrix_sort_key, matrix_sort_desc = parse_skill_matrix_sort(
-            st.query_params
+        matrix_sort_key, matrix_sort_desc = sortable_table.parse_sort(
+            SKILL_MATRIX_TABLE, st.query_params,
         )
         st.markdown(
-            skill_matrix_html(
+            sortable_table.table_html(
+                SKILL_MATRIX_TABLE,
                 skill_matrix_rows,
                 sort_key=matrix_sort_key,
                 descending=matrix_sort_desc,
