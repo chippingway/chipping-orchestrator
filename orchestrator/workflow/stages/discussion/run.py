@@ -286,7 +286,7 @@ def _open_discussion_round(
     worktree, head_before = _open_round_checkout(
         run, resumed=replies is not None,
     )
-    run.state.set(_state._DISCUSSION_AGENT_KEY, session.agent_spec)
+    run.state.set(_state._DISCUSSION_AGENT_KEY, session.spec)
     run.gh.write_pinned_state(run.issue, run.state)
     round_prompt = _session._build_round_prompt(run, session, replies)
     _session._consume_replies(run, round_prompt.consumed)
@@ -298,7 +298,7 @@ def _open_discussion_round(
         backend=session.backend,
         prompt=round_prompt.text,
         cwd=worktree,
-        agent_spec=session.agent_spec,
+        agent_spec=session.spec,
         resume_session_id=session.session_id if replies else None,
         extra_args=session.extra_args,
     )

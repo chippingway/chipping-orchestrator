@@ -8,9 +8,10 @@ whoever started the run to whoever disposes it, because that watermark is the
 only thing that tells a commit produced by THIS run from one already on the
 branch, and the record of what a fresh spawn's prompt quoted, for the road
 that has a requirements edit to settle against it. `_AgentWork` and `_PRWork` carry the worktree (and, once pushed, the
-branch) so the publication owner never re-derives either. `_DevSession` and
-`_DevResumePlan` freeze the locked spec, backend, args, and session id together
-with the fresh-spawn decision, so a resume cannot half-rotate a session.
+branch) so the publication owner never re-derives either. `_DevResumePlan`
+freezes the locked session (`engine/locked_session.LockedSession`: spec, backend,
+args, and session id) together with the fresh-spawn decision, so a resume cannot
+half-rotate a session.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
+from orchestrator.workflow.engine.locked_session import LockedSession
 
 # What one fresh spawn answers with: the run, the live-pause decision read
 # after it, and the record of the conversation its prompt quoted.
@@ -133,15 +135,7 @@ class _PRWork(_AgentWork):
 
 
 @dataclass(frozen=True)
-class _DevSession:
-    spec: str
-    backend: str
-    extra_args: tuple[str, ...]
-    session_id: str | None
-
-
-@dataclass(frozen=True)
 class _DevResumePlan:
-    session: _DevSession
+    session: LockedSession
     fresh_spawn: bool
     resume_count: int

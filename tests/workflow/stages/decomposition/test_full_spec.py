@@ -8,6 +8,7 @@ import unittest
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import content_hash as _content_hash
+from orchestrator.workflow.engine.locked_session import LockedSession
 from orchestrator.workflow.stages.decomposition import run as _decomposing, session as _decomposer_session
 from tests.workflow.stages import full_spec_test_support as support
 from tests.workflow.stages.decomposition import correction_tick_support as _corrected
@@ -127,15 +128,14 @@ class FullSpecDecomposerPersistenceTest(
     def test_plain_decomposer_spec_round_trips(self) -> None:
         # `decomposer_agent="codex"` (no args) is a current pinned spec;
         # it round-trips cleanly to `("codex", "codex", ())`.
-        spec, backend, args, sid = _decomposer_session._read_decomposer_session(
-            PinnedState(
-                state_data={DECOMPOSER_AGENT: BACKEND_CODEX, "decomposer_session_id": "sid-x"},
-            )
+        self.assertEqual(
+            _decomposer_session._read_decomposer_session(
+                PinnedState(
+                    state_data={DECOMPOSER_AGENT: BACKEND_CODEX, "decomposer_session_id": "sid-x"},
+                )
+            ),
+            LockedSession(BACKEND_CODEX, BACKEND_CODEX, (), "sid-x"),
         )
-        self.assertEqual(spec, BACKEND_CODEX)
-        self.assertEqual(backend, BACKEND_CODEX)
-        self.assertEqual(args, ())
-        self.assertEqual(sid, "sid-x")
 
 
 def _unanswered(world: _corrected.CorrectionTickCase) -> None:

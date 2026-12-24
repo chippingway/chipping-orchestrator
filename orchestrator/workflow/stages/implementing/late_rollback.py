@@ -298,7 +298,7 @@ def _publishes_under_the_park(
         saying, spec, issue, state,
         _models._RecoveredWork(
             AgentResult(
-                session_id=_session_read._read_dev_session(state)[-1],
+                session_id=_session_read._read_dev_session(state).session_id,
                 last_message=_AUTHORIZED_RECOVERY,
                 exit_code=0,
                 timed_out=False,

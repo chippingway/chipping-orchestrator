@@ -6,9 +6,10 @@ A resume has to land on the backend that opened the session -- there is no
 bridge between a codex session id and a claude one -- so the agent spec is
 pinned on the issue at the first spawn, before the spawn can fail, and read
 back from there on every later tick whatever the current `DECOMPOSE_AGENT`
-says. That lock is what makes an env flip safe to do while issues are in
-flight, and writing it early is what keeps a backend that returned no session
-id from leaving the issue unattributed.
+says, by the reader every role's lock shares (`engine/locked_session.py`).
+That lock is what makes an env flip safe to do while issues are in flight, and
+writing it early is what keeps a backend that returned no session id from
+leaving the issue unattributed.
 
 A human reply resumes the session with the replies one frozen read of the
 thread delivers (`replies.py`) -- the read the drift check measured the
@@ -48,6 +49,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
+    locked_session as _locked_session,
     park_watermarks as _park_watermarks,
     prompt_context as _prompt_context,
     retry_budget as _retry_budget,
@@ -55,7 +57,7 @@ from orchestrator.workflow.engine import (
     usage as _usage,
 )
 from orchestrator.workflow.stages.decomposition import replies as _replies, state as _state
-from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan, _DecomposerSession
+from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan
 
 # What this stage's spawns are charged and attributed under. The budget is
 # shared with implementing, so the name is what tells a park taken here from
@@ -63,36 +65,29 @@ from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan
 _DECOMPOSING_STAGE = "decomposing"
 
 
-def _read_decomposer_session(
-    state: PinnedState,
-) -> tuple[str, str, tuple[str, ...], str | None]:
-    """Return (spec, backend, extra_args, decomposer_session_id) for an issue.
+# The decomposer's own pair: the command its first spawn ran under and the
+# conversation every awaiting-human reply resumes.
+_DECOMPOSER_PINS = _locked_session.SessionPins(
+    agent_key=_state._DECOMPOSER_AGENT,
+    session_key=_state._DECOMPOSER_SESSION_ID,
+)
 
-    Mirrors `_read_dev_session`: `spec` is the full configured agent
-    command string the next run will use, returned so callers can
-    persist it verbatim BEFORE invoking `run_agent` -- a fresh
-    decomposer that produces a manifest without surfacing a session id
-    (a backend hiccup in the JSONL output, an empty `-o` file) would
-    otherwise leave `decomposer_agent` unset and a later
-    `DECOMPOSE_AGENT` env flip could retarget the awaiting-human
-    resume at a backend that never ran on this issue.
 
-    Plain backend values (`"codex"` / `"claude"`) are current specs: they
-    re-parse to `(backend, ())` and round-trip cleanly. When the issue has
-    never been spawned, returns the current config's
-    `(DECOMPOSE_AGENT_SPEC, DECOMPOSE_AGENT, DECOMPOSE_AGENT_ARGS, None)`.
+def _read_decomposer_session(state: PinnedState) -> _locked_session.LockedSession:
+    """Return the decomposer session an issue is locked to.
+
+    `spec` is the full configured agent command string the next run will
+    use, returned so callers can persist it verbatim BEFORE invoking
+    `run_agent` -- a fresh decomposer that produces a manifest without
+    surfacing a session id (a backend hiccup in the JSONL output, an empty
+    `-o` file) would otherwise leave `decomposer_agent` unset and a later
+    `DECOMPOSE_AGENT` env flip could retarget the awaiting-human resume at a
+    backend that never ran on this issue. An issue never spawned reads the
+    current `DECOMPOSE_AGENT` command with no session id; any pinned session
+    id but None is kept.
     """
-    stored = state.get("decomposer_agent")
-    if stored:
-        spec = str(stored)
-        backend, args = config._parse_agent_spec("decomposer_agent", spec)
-        sid = state.get("decomposer_session_id")
-        return spec, backend, args, None if sid is None else str(sid)
-    return (
-        config.DECOMPOSE_AGENT_SPEC,
-        config.DECOMPOSE_AGENT,
-        config.DECOMPOSE_AGENT_ARGS,
-        None,
+    return _locked_session.read_locked_session(
+        state, _DECOMPOSER_PINS, _locked_session.configured_decomposer(),
     )
 
 
@@ -124,7 +119,7 @@ def _spawn_fresh_decomposer(
         gh.write_pinned_state(issue, state)
         return _DecomposerRunPlan(agent_result=None)
     wt = _worktree_decomposition._ensure_decompose_worktree(spec, issue.number)
-    session = _DecomposerSession(*_read_decomposer_session(state))
+    session = _read_decomposer_session(state)
     handed = None if replies is None else replies.conversation(issue, state)
     # Persist the spec BEFORE the spawn so a backend hiccup
     # that yields no `session_id` -- yet still produces a
@@ -188,7 +183,7 @@ def _resume_decomposer_on_human_reply(
         wt = _worktree_decomposition._ensure_decompose_worktree(
             spec, issue.number,
         )
-    session = _DecomposerSession(*_read_decomposer_session(state))
+    session = _read_decomposer_session(state)
     decomposer_result = _usage._run_agent_tracked(
         gh, _run_charge_state.AgentRunBudget(issue=issue, state=state),
         agent_role="decomposer",

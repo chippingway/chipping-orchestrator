@@ -86,9 +86,8 @@ def _try_recover_late_measurement_park(
         return True
     state.set(_state._AWAITING_HUMAN, False)
     state.set(_state._PARK_REASON, None)
-    _, _, _, dev_sid = _session_read._read_dev_session(state)
     agent_result = AgentResult(
-        session_id=dev_sid,
+        session_id=_session_read._read_dev_session(state).session_id,
         last_message=(
             "(orchestrator recovery: re-measuring the committed candidate)"
         ),
@@ -147,9 +146,8 @@ def _try_recover_moved_candidate_park(
         return False
     state.set(_state._AWAITING_HUMAN, False)
     state.set(_state._PARK_REASON, None)
-    _, _, _, dev_sid = _session_read._read_dev_session(state)
     agent_result = AgentResult(
-        session_id=dev_sid,
+        session_id=_session_read._read_dev_session(state).session_id,
         last_message=(
             "(orchestrator recovery: the approved commit is back in the "
             "checkout)"

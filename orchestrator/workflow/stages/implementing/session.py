@@ -51,6 +51,7 @@ from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    locked_session as _locked_session,
     prompt_context as _prompt_context,
     prompts as _prompts,
 )
@@ -157,9 +158,7 @@ def _resolve_dev_session_for_resume(
             issue.number, session.session_id, retirement_reason,
         )
         _drop_poisoned_dev_session(state)
-        session = _models._DevSession(
-            session.spec, session.backend, session.extra_args, None,
-        )
+        session = replace(session, session_id=None)
     return _models._DevResumePlan(
         session=session,
         fresh_spawn=session.session_id is None,
@@ -167,7 +166,7 @@ def _resolve_dev_session_for_resume(
     )
 
 
-def _planned_dev_session(state: PinnedState) -> tuple[_models._DevSession, str | None]:
+def _planned_dev_session(state: PinnedState) -> tuple[_locked_session.LockedSession, str | None]:
     """The locked dev session a resume over `state` opens with, and why it retires first, if it does.
 
     Read only: `_resolve_dev_session_for_resume` stages the retirement, so a
@@ -181,7 +180,7 @@ def _planned_dev_session(state: PinnedState) -> tuple[_models._DevSession, str |
     retires a session with no conversation pinned, since there is nothing to
     rotate.
     """
-    session = _models._DevSession(*_session_read._read_dev_session(state))
+    session = _session_read._read_dev_session(state)
     recorded = _session_retirement._retired_session_reason(state, session.session_id)
     if recorded is not None or session.session_id is None:
         return session, recorded
@@ -284,7 +283,7 @@ def _persist_dev_session_after_run(
     if fresh_spawn:
         _session_retirement._pin_dev_session(state, agent_result.session_id)
         return
-    pinned = _session_read._read_dev_session(state)[3]
+    pinned = _session_read._read_dev_session(state).session_id
     if pinned is None or pinned != resumed_session_id:
         return
     if _session_retirement._retired_session_reason(state, pinned) is None:

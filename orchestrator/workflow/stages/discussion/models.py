@@ -14,19 +14,6 @@ stage is a park, so by the time one is published the issue is parked either way
 -- and reading it once at the top is what lets the handler take the road and
 the park report the road taken without the two being able to disagree.
 
-`_DiscussionSession` is the agent identity one round runs under, carried as the
-full configured spec rather than a bare backend so that what is pinned on the
-issue and what the command line actually was cannot disagree, and beside it the
-conversation that spec is mid-way through. The two travel together because a
-resume needs both and neither survives being re-derived: the spec says which
-backend the session id is even valid on, so reading one from pinned state and
-the other from the current config would hand a live conversation to a CLI that
-never opened it. It is a plain carrier because which identity applies is a
-property of the issue, not of the class: `run` reads the pinned one back when
-there is one, and only an issue that has never spawned falls through to the
-current config -- which is also the only issue whose session id is absent
-rather than merely unreturned.
-
 `_DiscussionRound` carries the finished run beside the HEAD the checkout was
 sitting on when the round opened, because "did this agent commit?" is not a
 question the worktree can answer on its own: the issue may have arrived here
@@ -94,16 +81,6 @@ class _DiscussionRun:
                 else _state._ROUTE_DISCUSSION_ROUND
             ),
         )
-
-
-@dataclass(frozen=True)
-class _DiscussionSession:
-    """The agent identity one discussion round runs and is recorded under."""
-
-    agent_spec: str
-    backend: str
-    extra_args: tuple[str, ...]
-    session_id: str | None
 
 
 @dataclass(frozen=True)

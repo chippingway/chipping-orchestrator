@@ -7,6 +7,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine.locked_session import LockedSession
 from orchestrator.workflow.stages.implementing import session_read as _session_read
 from tests.support import agy_stream
 from tests.workflow.stages import full_spec_test_support as support
@@ -42,7 +43,7 @@ class FullSpecSessionReaderTest(unittest.TestCase, _FullSpecFixtureMixin):
                     _session_read._read_dev_session(
                         PinnedState(state_data={DEV_AGENT_KEY: spec, DEV_SESSION_ID: "sid-y"}),
                     ),
-                    (spec, backend, args, "sid-y"),
+                    LockedSession(spec, backend, args, "sid-y"),
                 )
 
     def test_unseeded_dev_session_uses_config(self) -> None:
@@ -59,5 +60,5 @@ class FullSpecSessionReaderTest(unittest.TestCase, _FullSpecFixtureMixin):
             with self.subTest(seeded=seeded):
                 self.assertEqual(
                     _session_read._read_dev_session(PinnedState(state_data=seeded)),
-                    (CLAUDE_SPEC, BACKEND_CLAUDE, CLAUDE_ARGS, None),
+                    LockedSession(CLAUDE_SPEC, BACKEND_CLAUDE, CLAUDE_ARGS, None),
                 )

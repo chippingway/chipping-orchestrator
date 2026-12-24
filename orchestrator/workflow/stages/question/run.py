@@ -32,6 +32,7 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.workflow.engine import (
     guards as _guards,
+    locked_session as _locked_session,
     run_charge_state as _run_charge_state,
     usage as _usage,
 )
@@ -40,7 +41,7 @@ from orchestrator.workflow.stages.question import models as _models, session as 
 
 def _execute_question_prompt(
     run: _models._QuestionRun,
-    session: _models._QuestionSession,
+    session: _locked_session.LockedSession,
     prompt: str,
     worktree: Path,
     resume_session_id: str | None = None,
@@ -54,7 +55,7 @@ def _execute_question_prompt(
         backend=session.backend,
         prompt=prompt,
         cwd=worktree,
-        agent_spec=session.agent_spec,
+        agent_spec=session.spec,
         resume_session_id=resume_session_id,
         extra_args=session.extra_args,
     )
@@ -112,7 +113,7 @@ def _spawn_fresh_question(run: _models._QuestionRun) -> AgentResult:
     session = _session._read_question_session(run.state)
     # Persist the full spec before the spawn so a run that returns no session
     # id still locks future replies to the backend and args that actually ran.
-    run.state.set(_state._QUESTION_AGENT_KEY, session.agent_spec)
+    run.state.set(_state._QUESTION_AGENT_KEY, session.spec)
     prompt = _session._build_first_round_question_prompt(run.spec, run.issue)
     return _execute_question_prompt(run, session, prompt, worktree)
 

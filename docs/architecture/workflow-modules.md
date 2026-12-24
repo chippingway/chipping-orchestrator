@@ -528,6 +528,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             `/orchestrator continue` is the retry the park asked for, anything more is guidance
     parallel.py             the other in-tick mode: the bounded pool a `parallel_limit` above 1 runs the pass across,
                             its submission plan, the family bucket folded into one task, and the completion drain
+    locked_session.py       the agent session a role's conversation is locked to (`LockedSession`), read off the role's
+                            own pinned keys (`SessionPins`) with its configured agent as the fallback; the developer,
+                            decomposer, question, discussion, and late adjudication reads all go through it
     run_requests.py         agent invocation requests, stable logical-round fingerprints, launch identities, and
                             optional runner arguments
     run_reporting.py        agent-exit audit and analytics records, configured-model fallback, the launch a tracked
@@ -942,8 +945,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             frozen content fingerprints, trusted authorization replies, drift signals, and the outcome
                             of consuming one reading
       late_models.py        mutable tick context, owner readings, held pull requests, and staged park values
-      models.py             the run plan and its worktree policy, the locked session, the split plan, and the child scan
-                            with the readings a release walk and a merge finalize ask of it
+      models.py             the run plan and its worktree policy, the split plan, and the child scan with the readings a
+                            release walk and a merge finalize ask of it
       state.py              the pinned-state field names the owners share (`split_attempt`, `decomposer_correction`,
                             `ready_reroute` among them), the strict parent-link check, and the issue-reference renderer
     discussion/             `discussion`
@@ -985,8 +988,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the analysis a finished round posts
       park_messages.py      what those endings quote: the bounded path list, the reading of a committed artifact, the
                             shared refusal frame, and the stale-publication standing and remedy
-      models.py             the run and the road it opened on, the agent identity and session, the prompt and its
-                            replies, the round, the outcome, and the publication artifact
+      models.py             the run and the road it opened on, the prompt and its replies, the round, the outcome, and
+                            the publication artifact
       state.py              the park reasons and wire keys, the open-round and in-flight publication markers, the three
                             park predicates, and the stage, role, and route names a record is attributed by
     documenting/            `workflow:documenting`
@@ -1311,7 +1314,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             exit lands on, with the bounded correlation every park reports
       session.py            the locked question-agent identity, the trusted-reply consume, and both prompt builders
       outcomes.py           the read-only violations checked before any answer, and the park each outcome earns
-      models.py             the tick record and the road it opened on, the locked session, and the outcome
+      models.py             the tick record and the road it opened on, and the outcome
       state.py              the park reasons and pinned-state keys they share, plus the role a run is attributed to and
                             the two route names a park is recorded under
     validating/             `workflow:validating`

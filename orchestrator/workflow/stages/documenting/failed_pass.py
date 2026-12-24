@@ -123,7 +123,7 @@ def _forget(state: PinnedState) -> None:
 
 def _launches_antigravity(ctx: _models._DocumentingContext) -> bool:
     """Whether the pinned developer command, the one every docs pass runs under, is Antigravity's."""
-    return _session_read._read_dev_session(ctx.state)[1] == _protocol.AGY
+    return _session_read._read_dev_session(ctx.state).backend == _protocol.AGY
 
 
 def _landed(ctx: _models._DocumentingContext, head: str | None) -> bool:

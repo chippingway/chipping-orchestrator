@@ -5,16 +5,17 @@
 Stored children pass the rules a fresh split reply is held to -- the shared
 manifest validation, every child's stated `depends_on` list included, and a
 declared budget on every slice -- or read back as no manifest. Stored agent
-specs stay locked, a stored rationale reads back only where it is one a
-`single` or `split` could have recorded, and a session resumes only against
-the same candidate generation.
+specs stay locked, read through the reader every role's lock shares
+(`engine/locked_session.py`); a stored rationale reads back only where it is
+one a `single` or `split` could have recorded, and a session resumes only
+against the same candidate generation.
 """
 from __future__ import annotations
 
 from dataclasses import replace
 
-from orchestrator import config
 from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.late_split import (
     events as _events,
     formats as _formats,
@@ -50,13 +51,13 @@ _LATE_RESULT_RATIONALE = "late_result_rationale"
 def _read_late_run(state: _pinned_state.PinnedState) -> _LateRun:
     """Return the late run this issue is locked to, defaults where unset.
 
-    Every field is read through the late domain's own defensive readers: a
-    hand-edited or older value that cannot be typed reads back absent, so a
-    damaged `late_result_verdict` leaves the run looking unanswered -- which
-    costs one more adjudication -- rather than publishing on a verdict nobody
-    recorded.
+    Every field but the agent command is read through the late domain's own
+    defensive readers: a hand-edited or older value that cannot be typed reads
+    back absent, so a damaged `late_result_verdict` leaves the run looking
+    unanswered -- which costs one more adjudication -- rather than publishing
+    on a verdict nobody recorded. The command is read by `_locked_spec`.
     """
-    spec, backend, extra_args = _locked_spec(state)
+    locked = _locked_spec(state)
     verdict = _payloads.as_member(
         _late_models.LateVerdict, state.get(_LATE_RESULT_VERDICT),
     )
@@ -80,9 +81,9 @@ def _read_late_run(state: _pinned_state.PinnedState) -> _LateRun:
         ) or "",
         children=_recorded_children(state),
         rationale=_recorded_rationale(state, verdict),
-        spec=spec,
-        backend=backend,
-        extra_args=extra_args,
+        spec=locked.spec,
+        backend=locked.backend,
+        extra_args=locked.extra_args,
     )
 
 
@@ -138,23 +139,20 @@ def _recorded_children(state: _pinned_state.PinnedState) -> tuple[dict, ...]:
     return tuple(recorded)
 
 
-def _locked_spec(
-    state: _pinned_state.PinnedState,
-) -> tuple[str, str, tuple[str, ...]]:
-    """Return the agent spec a late run is locked to, or the configured one.
+# The late adjudication's own command pin, a fourth independent lock. Read
+# through the late domain's defensive rule: a pinned command that is not a
+# string reads as no pin, so the run falls through to the configured agent.
+# No session id is answered here -- `late_session_id` is read beside the rest
+# of the late run, held to the generation it ran against.
+_LATE_PINS = _locked_session.SessionPins(
+    agent_key=_LATE_AGENT, text_command_only=True,
+)
 
-    A plain backend value (`"codex"` / `"claude"`) is a current spec: it
-    re-parses to `(backend, ())` and round-trips cleanly, the way every other
-    role's pin does.
-    """
-    stored = _payloads.as_text(state.get(_LATE_AGENT))
-    if stored:
-        backend, extra_args = config._parse_agent_spec(_LATE_AGENT, stored)
-        return stored, backend, extra_args
-    return (
-        config.DECOMPOSE_AGENT_SPEC,
-        config.DECOMPOSE_AGENT,
-        config.DECOMPOSE_AGENT_ARGS,
+
+def _locked_spec(state: _pinned_state.PinnedState) -> _locked_session.LockedSession:
+    """Return the agent command a late run is locked to, or the configured one, with no session id."""
+    return _locked_session.read_locked_session(
+        state, _LATE_PINS, _locked_session.configured_decomposer(),
     )
 
 

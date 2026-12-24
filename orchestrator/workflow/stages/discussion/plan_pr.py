@@ -33,6 +33,7 @@ import logging
 
 from orchestrator.git.publication import titles as _titles
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.stages.discussion import (
     models as _models,
     publication_parks as _publication_parks,
@@ -143,7 +144,7 @@ def _attributable_plan(
     the adoption in particular: that path is reached ahead of the turn-taking
     gate, by a marker the reply has not spent.
     """
-    if _session._recorded_session_id(run.state) is not None:
+    if _locked_session.recorded_session_id(run.state, _session._DISCUSSION_PINS) is not None:
         return True
     if run.state.get(
         _state._PARK_REASON,

@@ -341,7 +341,7 @@ def _review_prompt(
     handover: _review_comment._ResolvedSubject,
 ) -> str:
     """The prompt one round's reviewer is handed, over the subject and evidence the round resolved."""
-    _, dev_backend, _, _ = _dev_session_read._read_dev_session(state)
+    dev_backend = _dev_session_read._read_dev_session(state).backend
     return _review_prompts._build_review_prompt(
         spec, delivered.issue_text, delivered.rendered_text, config.default_repo_specs(),
         _review_prompts.ReviewHandover(

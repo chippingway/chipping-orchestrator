@@ -45,8 +45,6 @@ Each attempt is launched on the prompt its road hands it (`asked`), which on
 an implementing road ends on the task snapshot request, and on one delivering
 a change request -- its Antigravity continuation's too -- on the score request.
 """
-from __future__ import annotations
-
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -67,10 +65,10 @@ from orchestrator.workflow.engine import (
     task_snapshots as _task_snapshots,
     usage as _usage,
 )
+from orchestrator.workflow.engine.locked_session import LockedSession
 from orchestrator.workflow.engine.prompt_inputs import DeveloperPrompt
 from orchestrator.workflow.stages.implementing import (
     completion_roads as _roads,
-    models as _models,
     quota_retirement as _quota_retirement,
     session as _session,
     session_retirement as _session_retirement,
@@ -107,9 +105,9 @@ class _DevLaunch:
         cls,
         state: _pinned_state.PinnedState,
         stage: str,
-        session: _models._DevSession,
+        session: LockedSession,
         session_id: str | None,
-    ) -> _DevLaunch:
+    ) -> "_DevLaunch":
         """The launch of `session`'s command resuming `session_id`, at the round and retry `state` stands at."""
         return cls(
             stage=stage,

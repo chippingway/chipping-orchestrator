@@ -81,7 +81,7 @@ def _recovery_result(state: PinnedState, message: str) -> AgentResult:
     travels so a pull request it opens still names the developer.
     """
     return AgentResult(
-        session_id=_session_read._read_dev_session(state)[-1],
+        session_id=_session_read._read_dev_session(state).session_id,
         last_message=message,
         exit_code=0,
         timed_out=False,

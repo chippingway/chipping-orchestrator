@@ -17,9 +17,7 @@ from orchestrator.github.pinned_state import (
     SUPPORTED_SCHEMA_VERSION,
 )
 from orchestrator.workflow.engine import retry_values as _retry_values
-from orchestrator.workflow.stages.decomposition.models import (
-    _DecomposerSession,
-)
+from orchestrator.workflow.engine.locked_session import LockedSession
 from orchestrator.workflow.stages.decomposition.session import (
     _read_decomposer_session,
 )
@@ -255,11 +253,11 @@ class _RetryCapParkCase(_DecomposingWorkflowMixin):
             if record["event"] == RETRY_CAP_EVENT
         )
 
-    def _locked_session(self) -> _DecomposerSession:
+    def _locked_session(self) -> LockedSession:
         """What the next resume would be handed off this issue's record."""
-        return _DecomposerSession(*_read_decomposer_session(
+        return _read_decomposer_session(
             self.github.read_pinned_state(self.issue),
-        ))
+        )
 
     def _assert_held(self, mocks) -> None:
         """Nothing ran, nothing was said, and nothing durable moved."""

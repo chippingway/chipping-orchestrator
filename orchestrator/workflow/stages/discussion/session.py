@@ -6,9 +6,10 @@ Every helper here exists because something between two rounds is allowed to
 change underneath the conversation. The configured `DECOMPOSE_AGENT` can be
 flipped, so the spec that actually ran is pinned and read back rather than
 re-resolved -- and the session id travels with it, because a conversation is
-only resumable on the CLI that opened it. The issue thread can gain an
-untrusted reply, so one filter drops those before they can steer the agent OR
-move the watermark. And the backend can hand back no session id at all, which
+only resumable on the CLI that opened it. The read is the one every role's lock
+shares (`engine/locked_session.py`), handed this stage's own keys. The issue
+thread can gain an untrusted reply, so one filter drops those before they can
+steer the agent OR move the watermark. And the backend can hand back no session id at all, which
 is why both prompt choices sit together: a round with nothing to resume gets
 the full conversation rebuilt instead, since a followup handed to a fresh agent
 would arrive with no issue body, no frontier, and no design to fold an answer
@@ -47,62 +48,43 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
+    locked_session as _locked_session,
     prompt_context as _prompt_context,
 )
 from orchestrator.workflow.stages.discussion import models as _models, state as _state
 
+# The discussion stage's own pair, a third lock beside the decomposer's and the
+# question stage's. An empty recorded id reads as no session rather than an
+# empty string, so the one question everything downstream turns on -- is there
+# a session to resume -- has a single answer. Otherwise a round could be given
+# the full prompt for having nothing cached while still being spawned as a
+# resume of it.
+_DISCUSSION_PINS = _locked_session.SessionPins(
+    agent_key=_state._DISCUSSION_AGENT_KEY,
+    session_key=_state._DISCUSSION_SESSION_KEY,
+    empty_session_is_none=True,
+)
 
-def _locked_discussion_session(
-    state: PinnedState,
-) -> _models._DiscussionSession:
+
+def _locked_discussion_session(state: PinnedState) -> _locked_session.LockedSession:
     """Return the agent identity this issue's discussion is locked to.
 
-    Mirrors `_read_question_session` / `_read_decomposer_session`: the spec
-    pinned at the first spawn wins over the current config on every round
-    after it, and the session id recorded beside it travels with it. A round
-    can be replayed -- a mid-run pause, an interruption, or a crash ends one
-    with no disposition and the next tick opens it again -- and a human reply
-    opens one deliberately; re-reading `DECOMPOSE_AGENT` at either would let
-    an env flip between two ticks move a conversation onto a backend and
+    The spec pinned at the first spawn wins over the current config on every
+    round after it, and the session id recorded beside it travels with it. A
+    round can be replayed -- a mid-run pause, an interruption, or a crash ends
+    one with no disposition and the next tick opens it again -- and a human
+    reply opens one deliberately; re-reading `DECOMPOSE_AGENT` at either would
+    let an env flip between two ticks move a conversation onto a backend and
     argument set that never ran on this issue, hand it a session id no CLI on
     that backend has ever heard of, and then overwrite the pin with them.
 
-    Plain backend values (`"codex"` / `"claude"`) are current specs: they
-    re-parse to `(backend, ())` and round-trip cleanly. Only an issue that has never
-    spawned a discussion agent falls through to the configured decomposer,
-    and it is also the only one with no session to resume rather than one a
-    round simply failed to hand back.
+    Only an issue that has never spawned a discussion agent falls through to
+    the configured decomposer, and it is also the only one with no session to
+    resume rather than one a round simply failed to hand back.
     """
-    stored = state.get(_state._DISCUSSION_AGENT_KEY)
-    if stored:
-        agent_spec = str(stored)
-        backend, extra_args = config._parse_agent_spec(
-            _state._DISCUSSION_AGENT_KEY, agent_spec,
-        )
-        return _models._DiscussionSession(
-            agent_spec=agent_spec,
-            backend=backend,
-            extra_args=extra_args,
-            session_id=_recorded_session_id(state),
-        )
-    return _models._DiscussionSession(
-        agent_spec=config.DECOMPOSE_AGENT_SPEC,
-        backend=config.DECOMPOSE_AGENT,
-        extra_args=config.DECOMPOSE_AGENT_ARGS,
-        session_id=None,
+    return _locked_session.read_locked_session(
+        state, _DISCUSSION_PINS, _locked_session.configured_decomposer(),
     )
-
-
-def _recorded_session_id(state: PinnedState) -> str | None:
-    """The conversation a later round resumes, or None when there is none.
-
-    An empty recorded id answers None rather than an empty string, so the one
-    question everything downstream turns on -- is there a session to resume --
-    has a single answer. Otherwise a round could be given the full prompt for
-    having nothing cached while still being spawned as a resume of it.
-    """
-    session_id = state.get(_state._DISCUSSION_SESSION_KEY)
-    return str(session_id) if session_id else None
 
 
 def _new_trusted_replies(
@@ -183,7 +165,7 @@ def _consume_replies(run: _models._DiscussionRun, replies: list) -> None:
 
 def _build_round_prompt(
     run: _models._DiscussionRun,
-    session: _models._DiscussionSession,
+    session: _locked_session.LockedSession,
     replies: list | None,
 ) -> _models._DiscussionPrompt:
     """Assemble what the round is asked, and what asking it has consumed.

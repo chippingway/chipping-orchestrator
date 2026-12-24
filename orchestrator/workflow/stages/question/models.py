@@ -17,10 +17,6 @@ the disposition, so a park published afterwards could no longer tell which road
 it came off. Taken at the top, the same value both picks the road and is what
 the park reports having taken.
 
-`_QuestionSession` is the locked agent identity, carried as the full configured
-spec rather than a bare backend so a `DECOMPOSE_AGENT` flip between ticks cannot
-retarget a conversation already in progress.
-
 `_QuestionOutcome` is what the assessment decided without the router re-deriving
 it: the park to publish, the cleanup policy it requires, and the answer or dirty
 paths that park's comment quotes.
@@ -67,15 +63,6 @@ class _QuestionRun:
                 else _state._ROUTE_QUESTION_ROUND
             ),
         )
-
-
-@dataclass(frozen=True)
-class _QuestionSession:
-    """Locked agent identity used by one question-agent invocation."""
-    agent_spec: str
-    backend: str
-    extra_args: tuple[str, ...]
-    session_id: str | None
 
 
 @dataclass(frozen=True)
