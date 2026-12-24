@@ -60,6 +60,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
+    park_watermarks as _park_watermarks,
     prompt_notes as _prompt_notes,
     usage as _usage,
 )
@@ -181,7 +182,7 @@ def _handle_parked_continue_command(
     if decision is None:
         return False
     if decision.action == "refuse":
-        _messages._refuse_parked_continue(
+        _park_watermarks._refuse_parked_continue(
             gh, issue, state, decision.comments,
         )
         gh.write_pinned_state(issue, state)

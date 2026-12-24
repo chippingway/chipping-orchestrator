@@ -13,6 +13,11 @@ the run it follows, so its notice lands above whatever a human wrote in them.
 It walks only through our own identified comments, and where it cannot walk --
 no floor, a post nothing identified, a thread it cannot re-read -- it leaves
 the mark where it was rather than reading the tip.
+
+The refusal a bare `/orchestrator continue` earns on a park waiting for real
+guidance ends on that same walk: it consumes the batch its caller classified,
+posts its note, and walks past the note without reaching what a human wrote
+around it.
 """
 
 from __future__ import annotations
@@ -21,6 +26,7 @@ import contextlib
 import unittest
 from unittest.mock import patch
 
+from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
 from orchestrator.workflow.engine import comments as _comments, guards as _guards, park_watermarks as _park_watermarks
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
@@ -52,6 +58,9 @@ _BAD_GATEWAY = "502 Bad Gateway"
 _LEDGER = "orchestrator_comment_ids"
 _UNREADABLE_ID = "not-an-id"
 _STAMP_READ_THIS_FAR = "_stamp_read_this_far"
+
+_CONTINUE_COMMAND = "/orchestrator continue"
+_COMMAND_ID = 1
 
 
 class ParkWatermarkTest(unittest.TestCase):
@@ -236,6 +245,66 @@ class BoundedParkWatermarkTest(unittest.TestCase):
         _guards._park_awaiting_human(
             self.github, self.issue, self.state, _NOTICE, bounded=True,
         )
+
+
+class RefuseParkedContinueTest(unittest.TestCase):
+    """What a refusal consumes, which is the command it answers and our note.
+
+    The command has to go, or the refusal re-fires and re-posts on every
+    following tick. Nothing ELSE may go with it: what the caller classified is
+    a batch it read before this call, and the minutes around a post are time a
+    human can write real guidance in -- marked answered here, that guidance is
+    consumed by a decision that never considered it and by an agent that never
+    saw it.
+    """
+
+    def setUp(self) -> None:
+        self.github = FakeGitHubClient()
+        self.issue = make_issue(_ISSUE_NUMBER)
+        self.github.add_issue(self.issue)
+        self.issue.comments.append(
+            FakeComment(id=_COMMAND_ID, body=_CONTINUE_COMMAND),
+        )
+        self.state = PinnedState(state_data={})
+
+    def test_refusal_advances_the_watermark(self) -> None:
+        _park_watermarks._refuse_parked_continue(
+            self.github, self.issue, self.state, list(self.issue.comments),
+        )
+
+        _issue_number, posted_body = self.github.posted_comments[-1]
+        self.assertIn("needs your actual", posted_body)
+        # Past BOTH the command and the refusal itself.
+        self.assertEqual(self._read_to(), self.github.latest_comment_id(self.issue))
+
+    def test_guidance_written_as_it_refuses_survives(self) -> None:
+        refused = list(self.issue.comments)
+        landed = []
+        racing = _RacesPastTheStep(
+            _comments._post_issue_comment, lambda: landed.append(self._reply()),
+        )
+
+        with patch.object(_comments, _POST_ISSUE_COMMENT, racing):
+            _park_watermarks._refuse_parked_continue(
+                self.github, self.issue, self.state, refused,
+            )
+
+        # The command and our own note are crossed; the guidance written over
+        # them is the next poll's to deliver.
+        self.assertEqual(len(landed), 1)
+        self.assertGreater(self._read_to(), _COMMAND_ID)
+        self.assertLess(self._read_to(), landed[0])
+
+    def _read_to(self) -> int | None:
+        """The reply boundary the refusal left on the record."""
+        return self.state.state_data.get(_WATERMARK)
+
+    def _reply(self) -> int:
+        identified = self.github.next_reply_id(self.issue)
+        self.issue.comments.append(
+            FakeComment(identified, _REPLY, user=FakeUser(_TRUSTED_AUTHOR)),
+        )
+        return identified
 
 
 if __name__ == "__main__":

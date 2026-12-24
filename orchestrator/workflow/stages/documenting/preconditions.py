@@ -32,6 +32,7 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     messages as _messages,
+    park_watermarks as _park_watermarks,
     terminals as _terminals,
 )
 from orchestrator.workflow.stages.documenting import (
@@ -144,7 +145,7 @@ def _refuse_parked_continue_command(
     if action != "refuse" or _final_completion._reruns_the_pass(state):
         return False
     boundary = state.get(_state._LAST_ACTION_COMMENT_ID)
-    _messages._refuse_parked_continue(gh, issue, state, new_comments)
+    _park_watermarks._refuse_parked_continue(gh, issue, state, new_comments)
     # A refusal delivers nothing either, so on the unwind road it moves that
     # road's own boundary and leaves the reply boundary where the park left
     # it. In the write below rather than one of its own: the shared refusal

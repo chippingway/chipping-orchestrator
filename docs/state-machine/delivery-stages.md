@@ -3294,8 +3294,10 @@ and handed off -- and this is what it guarantees and what stops it.
        falls through to the ordinary resume. A comment carrying the command *alongside* genuine guidance falls
        through to the
        normal drift/resume path so the guidance drives the dev (`_continue_command_action` returns `passthrough`). The
-       classifier + parser + refusal live in `workflow/engine/messages.py` and are shared with `_handle_fixing` and
-       `_handle_documenting`; a bare continue is also dropped from `_compute_user_content_hash` (see above).
+       classifier and parser live in `workflow/engine/messages.py` and the refusal in
+       `workflow/engine/park_watermarks.py`, beside the bounded walk it ends on; `_handle_fixing` shares the parser and
+       `_handle_documenting` the classifier and refusal. A bare continue is also dropped from
+       `_compute_user_content_hash` (see above).
   1. **Every park the size gate takes** (`implementing/late_recovery.py`'s `_recovers_a_late_park`, asked ahead of
      the reconciliation below it, ahead of the continue classifier, and ahead of every spawn). Three parks come
      through this one owner and none of them is a park a human can talk their way out of: one owed another READING,

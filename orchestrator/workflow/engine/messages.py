@@ -7,9 +7,11 @@ The read side is a drift acknowledgement and the two commands an operator
 writes. The acknowledgement takes the LAST `ACK:` match, the convention the
 `completion_verdicts` owner reads its own markers under, so one quoted from a
 template earlier in a long message loses to the concluding line.
-`/orchestrator continue` is the first of the two a human writes, so it also
-owns the refusal posted when that command arrives without the guidance the
-park is actually waiting on.
+`/orchestrator continue` is the first of the two a human writes, and only its
+reading and the classification of what it asks are here. The refusal a bare
+one earns on a park waiting for real guidance ends on the bounded watermark
+walk, so it is the `park_watermarks` owner's, and nothing here posts a comment
+or writes pinned state.
 
 `/orchestrator authorize-oversized <commit>` is the second, and only its
 SYNTAX is here. What it means -- which candidate it may publish, what has to be
@@ -31,17 +33,6 @@ message at all.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
-
-from github.Issue import Issue
-
-from orchestrator import config
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import (
-    comments as _comments,
-    park_watermarks as _park_watermarks,
-)
 
 _DRIFT_ACK_RE = re.compile(r"^\s*ACK:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 
@@ -50,9 +41,6 @@ _CONTINUE_PARK_REASONS = frozenset((
     "agent_silent",
     "agent_timeout",
 ))
-
-# The shared issue-thread cursor a refusal consumes its own command through.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 _ORCHESTRATOR_CONTINUE_RE = re.compile(
     r"^[ \t]*/orchestrator[ \t]+continue[ \t]*$",
@@ -67,13 +55,6 @@ _AUTHORIZE_OVERSIZED_RE = re.compile(
     r"^[ \t]*/orchestrator[ \t]+authorize-oversized"
     r"(?P<candidate>[ \t]+[^\r\n]*?)?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
-)
-
-_CONTINUE_NEEDS_GUIDANCE_MSG = (
-    f"{config.HITL_MENTIONS} `/orchestrator continue` needs your actual "
-    "guidance here: this park is waiting on a real answer (an agent question, "
-    "or a worktree it could not finish), not a generic continue. Reply with "
-    "the specific change to make, or relabel the issue, to proceed."
 )
 
 
@@ -172,44 +153,3 @@ def _continue_command_action(new_comments: list, park_reason) -> str:
     if park_reason in _CONTINUE_PARK_REASONS:
         return "retry"
     return "refuse"
-
-
-def _refuse_parked_continue(
-    gh: GitHubClient,
-    issue: Issue,
-    state: PinnedState,
-    refused: Iterable = (),
-) -> None:
-    """Consume a content-free `/orchestrator continue` and post a refusal on a
-    park that needs real human guidance, leaving the issue parked.
-
-    Shared by the dev-parking stages (`implementing`, `documenting`,
-    `validating`, `resolving_conflict`): a bare continue on a non-retryable
-    park carries no answer, so post a single note and advance the issue
-    watermark past BOTH the command and the refusal (so neither re-fires next
-    tick and the refusal is not re-posted every poll). `awaiting_human` stays
-    set. Mutates in-memory state only; the caller writes pinned state.
-
-    `refused` is the batch the caller CLASSIFIED, and the watermark is taken
-    from it rather than from the thread's tip: guidance can land between the
-    caller's read and this post, and the tip would mark it answered by a
-    refusal that never considered it. Past the refusal itself the
-    `park_watermarks` walk carries the mark through our own identified
-    comments and no further. A caller whose own settlement consumes the batch
-    passes nothing and the walk is the whole of what happens.
-    """
-    said_before = _comments._orchestrator_ids(state)
-    prior = state.get(_LAST_ACTION_COMMENT_ID)
-    read_to = max(
-        (
-            comment.id for comment in refused
-            if isinstance(getattr(comment, "id", None), int)
-        ),
-        default=0,
-    )
-    if isinstance(prior, int):
-        read_to = max(read_to, prior)
-    if read_to:
-        state.set(_LAST_ACTION_COMMENT_ID, read_to)
-    _comments._post_issue_comment(gh, issue, state, _CONTINUE_NEEDS_GUIDANCE_MSG)
-    _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
