@@ -103,7 +103,6 @@ decided on the marker alone (`stages/decomposition/drift.py`).
 from __future__ import annotations
 
 import copy
-import importlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -112,8 +111,7 @@ from typing import Any
 
 from github.Issue import Issue
 
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
@@ -121,8 +119,9 @@ from orchestrator.workflow.engine import (
     pinned_commit_models as _models,
     report_record_values as _record_values,
     report_records as _records,
-    stage_targets as _stage_targets,
 )
+from orchestrator.workflow.stages.implementing import state as _implementing_state
+from orchestrator.workflow.stages.validating import state as _validating_state
 
 # The report records every write here is decided on: a revision is minted past
 # all three, a superseded one's bookkeeping is carried from it, and a binding
@@ -170,15 +169,15 @@ class ReportWrite:
         """The same write, decided as well on the pinned fields a publication is resolved from.
 
         The pull request and branch the issue records, and the code-publication
-        receipt -- the implementing stage's own fields, resolved when asked.
+        receipt -- the implementing stage's own fields.
         A binding or a settlement made against the publication the tick read
         them as is never landed on a comment another road has since pointed at
         another one.
         """
-        owner = importlib.import_module(_stage_targets._IMPLEMENTING_STATE_OWNER)
         publication = {
-            owner._PR_NUMBER, owner._BRANCH,
-            owner._PUBLISHED_SHA, owner._PUBLISHED_PR, owner._PUBLISHED_LEASE,
+            _implementing_state._PR_NUMBER, _implementing_state._BRANCH,
+            _implementing_state._PUBLISHED_SHA, _implementing_state._PUBLISHED_PR,
+            _implementing_state._PUBLISHED_LEASE,
         }
         return replace(self, decided_on=self.decided_on | publication)
 
@@ -340,7 +339,7 @@ class ReportCommit:
         A notice's preparation derives the ledger whether or not the tick moved
         it, since the entry it reserves is laid over the fresh ledger.
         """
-        both = importlib.import_module(_stage_targets._VALIDATING_STATE_OWNER)._BOTH_MOVES
+        both = _validating_state._BOTH_MOVES
         kept: dict[str, _models.Transform] = {
             field: partial(_both_moves, field) for field in moved if field in both
         }
@@ -367,7 +366,7 @@ def _both_moves(field: str, fresh: Any, read: Any, staged: Any) -> Any:
     is (`_unkept`).
     """
     kept = PinnedState(state_data=_present(field, staged))
-    joined = importlib.import_module(_stage_targets._VALIDATING_STATE_OWNER)._keeps_both_moves(
+    joined = _validating_state._keeps_both_moves(
         kept, field, _present(field, fresh), _present(field, read),
     )
     if not joined:
@@ -429,5 +428,5 @@ def _whole(ledger: Any) -> list[int]:
     """The entries of one ledger reading that name a comment, in its order."""
     if not isinstance(ledger, list):
         return []
-    is_whole = importlib.import_module(_stage_targets._VALIDATING_STATE_OWNER)._is_whole
+    is_whole = _validating_state._is_whole
     return [entry for entry in ledger if is_whole(entry)]

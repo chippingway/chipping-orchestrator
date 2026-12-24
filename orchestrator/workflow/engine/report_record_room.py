@@ -41,6 +41,7 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
 
 # The widest commit either member of the code-publication receipt is recorded
 # at. The head a push replaces is the member a record cannot know at all; the
@@ -187,9 +188,7 @@ def with_later_writes(
     """
     reserved = _pinned_state.PinnedState(state_data=dict(state.state_data))
     if receipt:
-        importlib.import_module(
-            _stage_targets._LATE_PUBLICATION_STATE_OWNER,
-        )._record_publication(
+        _late_publication_state._record_publication(
             reserved, _WIDEST_COMMIT, _WIDEST_COMMIT, _WIDEST_IDENTITY,
         )
     if hand_back:

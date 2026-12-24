@@ -20,12 +20,12 @@ The settled report and its handoff read only as the pair one settlement writes
 (`settled_report_reads`), and current evidence and its handoff likewise, so a
 current record beside no handoff that describes it is damage too, never a
 report or evidence settled since. The receipt's members read only where the
-receipt group does (`stages/implementing/late_receipt_damage`, resolved when
-called), since its three members are one record. The same readers say whether
-the settled report a held change request was reviewed over, and the evidence
-it claims, can be read at all (`settled_report_reads`, `evidence_unread`), so
-damage there holds its capture rather than reading as a report or evidence
-another revision superseded.
+receipt group does (`stages/implementing/late_receipt_damage`), since its
+three members are one record. The same readers say whether the settled
+report a held change request was reviewed over, and the evidence it claims,
+can be read at all (`settled_report_reads`, `evidence_unread`), so damage
+there holds its capture rather than reading as a report or evidence another
+revision superseded.
 
 A requirements-drift resume freezes the records its own accounting and the
 reason it was allowed are read off, on whichever stage it ran
@@ -41,7 +41,6 @@ taken since.
 """
 from __future__ import annotations
 
-import importlib
 from functools import partial
 from types import MappingProxyType
 
@@ -51,7 +50,6 @@ from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     report_records as _report_records,
     report_settlement_state as _settlement,
-    stage_targets as _stage_targets,
     verification_record_state as _evidence_state,
     verification_records as _evidence_records,
     verification_settlement_state as _evidence_settlement,
@@ -65,6 +63,7 @@ from orchestrator.workflow.engine.report_consumed_values import consumable
 from orchestrator.workflow.engine.report_replay_guards import companions_disagree
 from orchestrator.workflow.engine.verification_current import handoff_describes
 from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.workflow.stages.implementing import late_receipt_damage as _late_receipt_damage
 
 _FEEDBACK_ANCHOR = "pending_fix_reviewer_comment_id"
 
@@ -224,7 +223,7 @@ READS = MappingProxyType({
     _PENDING_FIX_AT: lambda state: isinstance(state.get(_PENDING_FIX_AT), str | None),
     **dict.fromkeys(
         (_frozen.PUBLISHED_COMMIT, _frozen.PUBLISHED_LEASE, _frozen.PUBLISHED_PULL_REQUEST),
-        lambda state: not importlib.import_module(_stage_targets._LATE_RECEIPT_DAMAGE_OWNER)._damaged_receipt(state),
+        lambda state: not _late_receipt_damage._damaged_receipt(state),
     ),
     **dict.fromkeys((_CURRENT_REPORT, _REPORT_HANDOFF), settled_report_reads),
     _PENDING_EVIDENCE: lambda state: (

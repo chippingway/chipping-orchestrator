@@ -28,7 +28,6 @@ which the frozen digest holds to the one the launch read.
 from __future__ import annotations
 
 import hashlib
-import importlib
 import json
 import operator
 from collections.abc import Iterable
@@ -38,9 +37,12 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_record_values as _record_values,
-    stage_targets as _stage_targets,
 )
 from orchestrator.workflow.late_split import keys as _late_keys, payloads as _payloads, state as _late_state
+from orchestrator.workflow.stages.implementing import (
+    late_publication_state as _late_publication_state,
+    state as _implementing_state,
+)
 
 # A delivered stretch: its two ends.
 _ENDS = 2
@@ -48,13 +50,13 @@ _ENDS = 2
 # How many ends the delivered stretches may come to: none, one stretch, or two.
 _SHAPES = frozenset((0, _ENDS, 2 * _ENDS))
 
-# The code-publication receipt a road may freeze, as the implementing stage
-# spells it -- the commit last pushed onto a pull request, the head that push
-# replaced, and that pull request -- a road freezing all three, since the
+# The code-publication receipt a road may freeze, under the implementing
+# stage's own keys -- the commit last pushed onto a pull request, the head that
+# push replaced, and that pull request -- a road freezing all three, since the
 # push writes them as one record.
-PUBLISHED_COMMIT = "implementing_published_sha"
-PUBLISHED_LEASE = "implementing_published_lease"
-PUBLISHED_PULL_REQUEST = "implementing_published_pr"
+PUBLISHED_COMMIT = _implementing_state._PUBLISHED_SHA
+PUBLISHED_LEASE = _implementing_state._PUBLISHED_LEASE
+PUBLISHED_PULL_REQUEST = _implementing_state._PUBLISHED_PR
 
 # The pull request the issue records.
 _PR_NUMBER = "pr_number"
@@ -94,15 +96,14 @@ def published_over(state: PinnedState, frozen: tuple) -> tuple[str, ...]:
     """The commit the receipt names on the pull request `state` records, where `frozen` froze it; else empty.
 
     Read through the receipt's own owner (`stages/implementing/
-    late_publication_state`, resolved when called), so a receipt naming
-    another pull request, or nothing it can read, names no head at all.
+    late_publication_state`), so a receipt naming another pull request, or
+    nothing it can read, names no head at all.
     """
     if PUBLISHED_COMMIT not in dict(frozen):
         return ()
-    receipts = importlib.import_module(_stage_targets._LATE_PUBLICATION_STATE_OWNER)
-    commit = receipts._published_commit(state)
-    number = receipts._recorded_pull_request(state)
-    on_it = bool(number) and receipts._published_pull_request(state) == number
+    commit = _late_publication_state._published_commit(state)
+    number = _late_publication_state._recorded_pull_request(state)
+    on_it = bool(number) and _late_publication_state._published_pull_request(state) == number
     return (commit,) if commit and on_it else ()
 
 

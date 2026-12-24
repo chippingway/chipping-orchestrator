@@ -6,26 +6,27 @@ The engine names each defining module without binding the stage tree at
 import time. Cleanup has its own target, and the unlabeled entry goes to
 pickup through the same call-time resolution. The stage owners a report
 record's own measurement REPLAYS are named here for that reason as well, even
-though no label routes to any of them: the two code-publication receipt
-owners, which the report evidence reads and whose gate write that record
-reserves before it accepts one; the stale-approval hand-back an `in_review`
-relabel writes; the stamp a fixing hand-back leaves on the comment the
-settlement ahead of it left; and the records a reviewer round writes onto that
-same comment. Each is replayed through the owner that performs
-it rather than respelled here, so a member added there moves every reservation
-taken against it. The owner that re-reads the settled report a reviewer is
-handed is named here too, for the verification-evidence proof that holds its
-review subject to that same reading, the owners that hold an approval's
-evidence to what an approval needs of it, read the claim naming it, and hold
-its requirements over the issue read afresh, for the final-documentation
-proof, and the owner of which pinned fields keep both of two roads' moves,
-for the developer report's guarded commits. So is the owner that says whether
-a late record claims a reading it cannot produce, for the recovery that holds
-a captured late revision over one, and the owners that recovery hands the
-implementing roads', the fix rounds', each stage's requirements-drift
-resumes', the rewritten-head report refresh's, and the late developer
-revision's captures to, with the owner a close it reads of that revision's
-issue is handed to.
+though no label routes to any of them: the stale-approval hand-back an
+`in_review` relabel writes; the stamp a fixing hand-back leaves on the comment
+the settlement ahead of it left; and the records a reviewer round writes onto
+that same comment. Each is replayed through the owner that performs it rather
+than respelled here, so a member added there moves every reservation taken
+against it. The owner that re-reads the settled report a reviewer is handed is
+named here too, for the verification-evidence proof that holds its review
+subject to that same reading, and the owners that hold an approval's evidence
+to what an approval needs of it, read the claim naming it, and hold its
+requirements over the issue read afresh, for the final-documentation proof.
+So is the owner that says whether a late record claims a reading it cannot
+produce, for the recovery that holds a captured late revision over one, and
+the owners that recovery hands the implementing roads', the fix rounds', each
+stage's requirements-drift resumes', the rewritten-head report refresh's, and
+the late developer revision's captures to, with the owner a close it reads of
+that revision's issue is handed to.
+
+The implementing and validating stages' pinned keys, and the code-publication
+receipt's reader and soundness check, are not named here: those four owners
+import no engine module, so the engine owners that read them import them at
+module scope.
 """
 from __future__ import annotations
 
@@ -76,12 +77,11 @@ _DOCUMENTING_PACKAGE = "orchestrator.workflow.stages.documenting"
 _FIXING_PACKAGE = "orchestrator.workflow.stages.fixing"
 
 # The owner that stamps the transaction a fixing hand-back closed a round on.
-# Named here and resolved when called for the reason the receipt and the
-# stale-approval owners are: that stamp is written on the tick BEHIND a
-# settlement whose record raised the fixing mark, onto the comment that
-# settlement leaves, so the settling payload has to be measured carrying it --
-# and asking the stage directly would make the engine's own import pull the
-# handlers that import it back.
+# Named here and resolved when called for the reason the stale-approval owner
+# is: that stamp is written on the tick BEHIND a settlement whose record raised
+# the fixing mark, onto the comment that settlement leaves, so the settling
+# payload has to be measured carrying it -- and asking the stage directly
+# would make the engine's own import pull the handlers that import it back.
 _FIXING_ROUND_MARKS_OWNER = f"{_FIXING_PACKAGE}.round_marks"
 
 # The owner that finishes a captured fix round -- the developer a reviewer's
@@ -96,34 +96,12 @@ _LATE_RECONCILE_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_reconcile"
 
 # The owner that says whether a late record claims a reading the pinned
 # comment cannot produce, and, field by field, whether one a handoff froze
-# still reads. Named here and resolved when called for the reason the receipt
-# owners below are: a captured late revision is held, rather than retired,
-# over a record whose measurement nobody can read, and a capture over a
-# frozen late field that no longer reads; and asking the stage directly would
-# make the engine's own import pull the handlers that import it back.
+# still reads. Named here and resolved when called because a captured late
+# revision is held, rather than retired, over a record whose measurement
+# nobody can read, and a capture over a frozen late field that no longer
+# reads; and asking the stage directly would make the engine's own import pull
+# the handlers that import it back.
 _LATE_CLAIMS_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_claims"
-
-# The owner that reads and writes the code-publication receipt group. Named
-# here, and resolved when called, for the reason every other stage owner on this
-# list is: the report evidence asks it whether a commit reached a pull request
-# and the report records' room replays its write to size one, and binding the
-# stage tree into the engine to ask would make the engine's own import pull the
-# handlers that import it back.
-_LATE_PUBLICATION_STATE_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_publication_state"
-
-# The owner that says whether the receipt group is SOUND, as against what
-# it claims. Named here and resolved when called for the same reason as the
-# reader above it.
-_LATE_RECEIPT_DAMAGE_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_receipt_damage"
-
-# The owner of the implementing stage's pinned fields, the pull request and
-# branch a publication is resolved from and the code-publication receipt among
-# them. Named here and resolved when called because a report's binding is
-# decided on them -- a pull request or a receipt another road repointed since
-# the tick read them is a publication the binding may not be made against --
-# and asking the stage directly would make the engine's own import pull the
-# handlers that import it back.
-_IMPLEMENTING_STATE_OWNER = f"{_IMPLEMENTING_PACKAGE}.state"
 
 # The owner that tells the `discussion` stage's plan from a delivery, read
 # through rather than re-derived so what counts as a plan is decided once.
@@ -144,10 +122,10 @@ _IN_REVIEW_PACKAGE = "orchestrator.workflow.stages.in_review"
 _IN_REVIEW_DRIFT_CAPTURE_OWNER = f"{_IN_REVIEW_PACKAGE}.captured_drift"
 
 # The owner that stages the fields a stale-approval hand-back writes before it
-# moves the label. Named here and resolved when called for the same reason as
-# the receipt owners above: a report recorded on that road is measured against
-# the comment those fields leave, and asking the stage directly would make the
-# engine's own import pull the handlers that import it back.
+# moves the label. Named here and resolved when called because a report
+# recorded on that road is measured against the comment those fields leave,
+# and asking the stage directly would make the engine's own import pull the
+# handlers that import it back.
 _IN_REVIEW_HANDOFF_OWNER = f"{_IN_REVIEW_PACKAGE}.state"
 _QUESTION_PACKAGE = "orchestrator.workflow.stages.question"
 _VALIDATING_PACKAGE = "orchestrator.workflow.stages.validating"
@@ -212,15 +190,6 @@ _VALIDATING_REVIEW_RECORDS_OWNER = f"{_VALIDATING_PACKAGE}.review_records"
 # exact reading, and asking the stage directly would make the engine's own
 # import pull the handlers that import it back.
 _VALIDATING_REVIEW_REPORT_OWNER = f"{_VALIDATING_PACKAGE}.review_report"
-
-# The owner of which pinned fields keep both of two roads' moves rather than
-# one -- a comment-id watermark that keeps the further reading; the usage
-# totals are none, their one writer the accounting checkpoint -- and of how. Named here and
-# resolved when called for the same reason: a developer report's guarded
-# commit keeps a field the tick moved beside another road's move by that very
-# rule, and asking the stage directly would make the engine's own import pull
-# the handlers that import it back.
-_VALIDATING_STATE_OWNER = f"{_VALIDATING_PACKAGE}.state"
 
 # The one handler a label does not choose. It is reached by being closed on a
 # cleanup-swept label instead, and it is deliberately not in the table below:

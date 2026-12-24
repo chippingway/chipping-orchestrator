@@ -37,7 +37,6 @@ written before this transaction -- vouches for nothing here.
 """
 from __future__ import annotations
 
-import importlib
 import logging
 from typing import Any
 
@@ -47,7 +46,10 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     report_evidence_models as _evidence_models,
     report_records as _records,
-    stage_targets as _stage_targets,
+)
+from orchestrator.workflow.stages.implementing import (
+    late_publication_state as _late_publication_state,
+    late_receipt_damage as _late_receipt_damage,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -155,30 +157,20 @@ def receipt_verdict(
     the publication gate the stage behind this evidence reaches -- so a
     transaction recorded ahead of a push waits here for exactly one tick's
     worth of ordinary progress.
-
-    The receipt's owner is imported when this is called rather than above, for
-    the reason every stage owner the engine reaches is: the stage tree imports
-    the engine back, so binding it here would make importing the engine pull
-    the handlers it drives.
     """
     subject = pending.subject
-    damaged = importlib.import_module(
-        _stage_targets._LATE_RECEIPT_DAMAGE_OWNER,
-    )._damaged_receipt(state)
+    damaged = _late_receipt_damage._damaged_receipt(state)
     if damaged:
         return _evidence_models.ReportEvidence(
             _evidence_models.ReportEvidenceVerdict.HOLD,
             f"the code-publication receipt cannot be read ({damaged})",
         )
-    publication_state = importlib.import_module(
-        _stage_targets._LATE_PUBLICATION_STATE_OWNER,
-    )
-    if publication_state._published_commit(state) != subject.source_sha:
+    if _late_publication_state._published_commit(state) != subject.source_sha:
         return _evidence_models.ReportEvidence(
             _evidence_models.ReportEvidenceVerdict.DEFER,
             "no code-publication receipt names the commit the report is about",
         )
-    if publication_state._published_pull_request(state) != subject.pr_number:
+    if _late_publication_state._published_pull_request(state) != subject.pr_number:
         return _evidence_models.ReportEvidence(
             _evidence_models.ReportEvidenceVerdict.DEFER,
             "the code-publication receipt names another pull request",
