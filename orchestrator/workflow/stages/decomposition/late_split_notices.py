@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from orchestrator.github import comments as _github_comments
 from orchestrator.workflow.engine import comments as _comments, usage as _usage
 from orchestrator.workflow.late_split import (
     phases as _late_phases,
@@ -85,7 +84,7 @@ def _announced(
     """
     if context.generation.links_announced:
         return
-    if not _links_on_thread(context):
+    if _comments.said_under(context.gh, context.issue, _forward_marker(context.generation)) is None:
         _comments._post_issue_comment(
             context.gh,
             context.issue,
@@ -105,20 +104,6 @@ def _announced(
         links_announced=True,
     )
     _late_park_state._persist(context)
-
-
-def _links_on_thread(context: _LateContext) -> bool:
-    """Whether this generation's own forward links are already said.
-
-    Walked whole rather than from a watermark: the post moves every watermark
-    this mode keeps past itself, so a scan bounded by one would start above
-    the very comment it is looking for.
-    """
-    return _github_comments.carries_own_marker(
-        context.gh.comments_after(context.issue, None),
-        _forward_marker(context.generation),
-        bot_login=getattr(context.gh, "_bot_login", None),
-    )
 
 
 def _forward_marker(generation: LateGeneration) -> str:

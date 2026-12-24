@@ -13,7 +13,6 @@ import logging
 
 from github.Issue import Issue
 
-from orchestrator.github import comments as _github_comments
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
@@ -96,7 +95,7 @@ def _resolution_said(
         )
         return
     marker = _resolved_marker(issue, generation)
-    if _resolution_on_thread(gh, issue, marker):
+    if _comments.said_under(gh, issue, marker) is not None:
         return
     _comments._post_issue_comment(
         gh, issue, state, f"{_resolution_body(state)}\n\n{marker}",
@@ -118,22 +117,6 @@ def _resolved_marker(issue: Issue, generation: LateGeneration) -> str:
         issue=issue.number,
         cycle=generation.cycle_id,
         generation=generation.generation,
-    )
-
-
-def _resolution_on_thread(
-    gh: GitHubClient, issue: Issue, marker: str,
-) -> bool:
-    """Whether THIS cycle has already said its children all resolved.
-
-    Ours, because an HTML comment is invisible in the rendered thread and
-    anybody could otherwise post the marker that silences the one sentence
-    saying this issue is finished.
-    """
-    return _github_comments.carries_own_marker(
-        gh.comments_after(issue, None),
-        marker,
-        bot_login=getattr(gh, "_bot_login", None),
     )
 
 

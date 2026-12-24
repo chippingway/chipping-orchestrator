@@ -154,7 +154,7 @@ class ReadinessReadings:
 
     def _comment_entries(self) -> list:
         """Each report and artifact on the pull request, and each ready ping on the issue, beside its comment."""
-        bot = self.github._bot_login
+        bot = self.github.bot_login
         entries = [(said, (READY,)) for said in self.ready_pings()]
         for said in self.pull_request.issue_comments:
             report = _reports.developer_report_from_comment(said, bot_login=bot)

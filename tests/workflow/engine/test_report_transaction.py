@@ -18,7 +18,7 @@ from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.developer_reports import content_digest
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
-    comments as _engine_comments,
+    report_publishing as _report_publishing,
     report_record_state as _record_state,
     report_record_values as _record_values,
     report_records as _records,
@@ -122,7 +122,7 @@ class SettledTransactionTest(unittest.TestCase, support.ReportTransactionCase):
         )
 
         with patch.object(
-            _engine_comments, "_publish_developer_report", return_value=landed,
+            _report_publishing, "_publish_developer_report", return_value=landed,
         ):
             self.assertTrue(self.reconcile())
 

@@ -30,14 +30,12 @@ is a member of any other shape read as naming no child and no missing baseline.
 from __future__ import annotations
 
 import logging
-import re
-import secrets
 
 from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import comments as _comments, drift as _drift
+from orchestrator.workflow.engine import comments as _comments, delivery_receipts as _receipts, drift as _drift
 from orchestrator.workflow.stages.decomposition import ready_readings as _readings, state as _state
 
 log = logging.getLogger("orchestrator.workflow")
@@ -49,12 +47,6 @@ _ORPHANS = "orphans"
 _UNBASELINED = "unbaselined"
 
 _RECEIPT = "receipt"
-
-# How many random bytes a receipt is minted from, and how it is spelled: two
-# lowercase hex digits a byte.
-_RECEIPT_BYTES = 8
-
-_RECEIPT_SPELLING = re.compile("[0-9a-f]{16}")
 
 # The hidden marker the notice carries its receipt in, closed right after the
 # receipt so no receipt that is a prefix of another claims a comment.
@@ -73,7 +65,7 @@ _ORPHANED = (
 
 def minted(orphans: list, *, unbaselined: bool) -> dict:
     """The reroute record a reset lands with: the children it orphans, why it ran, and a fresh receipt."""
-    return {_ORPHANS: orphans, _UNBASELINED: unbaselined, _RECEIPT: secrets.token_hex(_RECEIPT_BYTES)}
+    return {_ORPHANS: orphans, _UNBASELINED: unbaselined, _RECEIPT: _receipts.mint()}
 
 
 def says(gh: GitHubClient, issue: Issue, state: PinnedState, owed: object, comments: list) -> bool:
@@ -106,7 +98,7 @@ def says(gh: GitHubClient, issue: Issue, state: PinnedState, owed: object, comme
 def _marker(recorded: dict) -> str:
     """The hidden marker carrying the receipt `recorded` names; empty where it names none of the minted shape."""
     receipt = recorded.get(_RECEIPT)
-    if isinstance(receipt, str) and _RECEIPT_SPELLING.fullmatch(receipt):
+    if _receipts.well_formed(receipt):
         return _RECEIPT_MARKER.format(receipt=receipt)
     return ""
 

@@ -224,7 +224,7 @@ class _ReportLifecycle(_fix_world._FixReportMixin):
         """Every developer report the pull request carries, oldest first."""
         read = (
             _developer_reports.developer_report_from_comment(
-                posted, bot_login=self.github._bot_login,
+                posted, bot_login=self.github.bot_login,
             )
             for posted in self.pull_request.issue_comments
         )

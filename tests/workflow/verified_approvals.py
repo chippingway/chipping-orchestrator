@@ -113,7 +113,7 @@ def settles(github, state, pending: _records.PendingEvidence, settled_under: Wor
     posted = FakeComment(
         id=github._next_comment_id(pull),
         body=_artifacts.render_verification_artifact(pending.artifact),
-        user=FakeUser(github._bot_login),
+        user=FakeUser(github.bot_login),
     )
     pull.issue_comments.append(posted)
     settled = _settlement.settled_state(state, pending, posted.id, settled_under)

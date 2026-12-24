@@ -84,7 +84,7 @@ def _publishes(github, issue, state, published: tuple[int, str]) -> None:
     landed = FakeComment(
         id=github._next_comment_id(pull),
         body=_reports.render_developer_report(report),
-        user=FakeUser(github._bot_login),
+        user=FakeUser(github.bot_login),
     )
     settled = _settled(state, report, pull.head_branch, landed.id)
     if settled is not None:

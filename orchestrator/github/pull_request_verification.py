@@ -94,7 +94,7 @@ class GitHubPullRequestVerification:
         try:
             lookup = _artifact_on_thread(
                 self._verification_thread(pr), artifact,
-                bot_login=getattr(self, "_bot_login", None),
+                bot_login=self.bot_login,
             )
         except Exception:
             log.warning(
@@ -152,7 +152,7 @@ class GitHubPullRequestVerification:
         UNCONFIRMED is a thread, or an author on it, nobody could read. Posts
         nothing.
         """
-        bot_login = getattr(self, "_bot_login", None)
+        bot_login = self.bot_login
         try:
             found, artifact = _artifact_at(
                 self._verification_thread(pr), comment_id, bot_login=bot_login,

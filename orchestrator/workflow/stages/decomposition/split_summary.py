@@ -74,7 +74,7 @@ def recovered(
     if not attempt or _github_comments.carries_own_marker(
         gh.comments_after(issue, None, state_comment_id=state.comment_id),
         _RECEIPT.format(issue=issue.number, attempt=attempt),
-        bot_login=getattr(gh, "_bot_login", None),
+        bot_login=gh.bot_login,
     ):
         return _final_label(state)
     return announced(gh, issue, state, [_titled(gh, number) for number in children], attempt)

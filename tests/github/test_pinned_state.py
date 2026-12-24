@@ -240,6 +240,7 @@ class ReadPinnedStateTrustsAuthorTest(unittest.TestCase):
         # orchestrator's record from anybody's, so it takes none: not an
         # outsider's, and not the one the bot did write.
         client = _github_client.GitHubClient.__new__(_github_client.GitHubClient)
+        client._bot_login = None
         forged = marker({_BRANCH_KEY: _ATTACKER_BRANCH})
         legit = marker({_BRANCH_KEY: REAL_BRANCH})
         issue = make_issue(5, comments=[

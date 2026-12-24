@@ -287,7 +287,7 @@ def _said(
     """
     marker, body = said
     if carries_own_marker(
-        thread, marker, bot_login=getattr(gh, "_bot_login", None),
+        thread, marker, bot_login=gh.bot_login,
     ):
         return
     _comments._post_issue_comment(gh, issue, state, body)
@@ -368,7 +368,7 @@ def _answered_through(
     id ledger are there to settle -- and far cheaper than a mark past comments
     nobody has read.
     """
-    ours = (_comments._orchestrator_ids(state), getattr(gh, "_bot_login", None))
+    ours = (_comments._orchestrator_ids(state), gh.bot_login)
     said = [read.id for read in thread if _ours(read, ours)]
     answered = request.consumed
     if said and any(

@@ -101,7 +101,7 @@ class RefusedRecordDispatchTest(WriterClaimDispatchCase):
         self.fresh_repository()
         stamp = _split_receipts.receipt(_PARENT, _ATTEMPT, 0, None)
         self.github.add_issue(make_issue(
-            _UNVERSIONED_CHILD, body=f"the slice\n\n{stamp}", author=self.github._bot_login,
+            _UNVERSIONED_CHILD, body=f"the slice\n\n{stamp}", author=self.github.bot_login,
         ))
         for issue_number, label in (
             (_VERSIONED, LABEL_IMPLEMENTING),

@@ -165,7 +165,7 @@ def finds(gh: GitHubClient, pr_number: int, held: _verdicts.ReturnedVerdict) -> 
     and proves nothing either way.
     """
     accepted = _comments._with_orch_marker(receipted(held.feedback, held))
-    own = getattr(gh, "_bot_login", None)
+    own = gh.bot_login
     thread = gh.pr_conversation_thread(gh.get_pr(pr_number))
     found = (
         _stands(said, held.round_n, accepted) for said in thread

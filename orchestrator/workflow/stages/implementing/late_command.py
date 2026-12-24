@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.comments import carries_own_marker, filter_trusted
+from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.late_split import (
     payloads as _payloads,
 )
@@ -292,9 +293,9 @@ def _reserved_for_the_park(reply, state: PinnedState) -> bool:
 def _already_said(gate: _late_gate_models._Gate, marker: str) -> bool:
     """Whether this thread already carries OUR sentence under this receipt.
 
-    Both halves of the receipt are asked -- the scoped marker and the author
-    -- since an HTML comment is plain text anybody may paste, and read from
-    anybody it would silence a sentence a human is owed.
+    Both halves of the receipt are asked (`comments.said_under`) -- the scoped
+    marker and the author -- since an HTML comment is plain text anybody may
+    paste, and read from anybody it would silence a sentence a human is owed.
 
     Which is the direction to fail in for THIS question and the wrong one for
     attribution, so the two are deliberately not the same read. Silencing a
@@ -310,10 +311,7 @@ def _already_said(gate: _late_gate_models._Gate, marker: str) -> bool:
     said: the park notice a human is waiting for is never posted, and a
     command this park may not act on is consumed with no answer at all.
     """
-    return carries_own_marker(
-        _authorship._thread_beside_the_record(
-            gate.issue, gate.state.comment_id,
-        ),
-        marker,
-        bot_login=getattr(gate.gh, "_bot_login", None),
-    )
+    return _comments.said_under(
+        gate.gh, gate.issue, marker,
+        thread=_authorship._thread_beside_the_record(gate.issue, gate.state.comment_id),
+    ) is not None

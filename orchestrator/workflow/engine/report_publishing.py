@@ -52,6 +52,7 @@ import logging
 from typing import Any
 
 from github.Issue import Issue
+from github.PullRequest import PullRequest
 
 from orchestrator.github import (
     comments as _trust,
@@ -175,7 +176,7 @@ def publishes_the_report(
     receipt, and a reading that is not ABSENT never reaches one.
     """
     try:
-        lookup = _comments._publish_developer_report(
+        lookup = _publish_developer_report(
             gh, pull_request, state, _reports.DeveloperReport(
                 pr_number=pending.subject.pr_number,
                 source_sha=pending.subject.source_sha,
@@ -216,6 +217,35 @@ def publishes_the_report(
         ),
         mode=_records.ReportMode.PUBLISH,
     ))
+
+
+def _publish_developer_report(
+    gh: GitHubClient, pr: PullRequest, state: PinnedState, report: _reports.DeveloperReport,
+) -> _pr_reports.ReportLookup:
+    """Publish one developer report onto `pr` and record its comment as ours.
+
+    Recorded whenever the reading shows the report on the thread, not only
+    after the post that made it. A post whose response was lost hands back no
+    id, so the retry that finds the comment an earlier attempt landed is the
+    ledger's one chance to learn it; readings after that add nothing, since
+    recording an id twice keeps one entry. Caller is still responsible for
+    `gh.write_pinned_state`.
+
+    The marker is not appended here: the report's own rendering carries it,
+    because that rendering is what a retry compares byte for byte.
+
+    The id is read off the LOOKUP rather than off the object it carries. That
+    read is a request on a worker holding an uncompleted object, and this runs
+    inside a dispatch guard where one that raised would leave by an exception
+    rather than by an answer -- out of the tick entirely. It happens here,
+    before the caller ever sees the reading, so a boundary the caller put
+    around its own read would be the second one and this the raise.
+    """
+    lookup = gh.publish_developer_report(pr, report)
+    posted_id = lookup.landed_id
+    if lookup.presence is _pr_reports.ReportPresence.PRESENT and posted_id is not None:
+        _comments._track_orchestrator_comment(state, posted_id)
+    return lookup
 
 
 def verifies_the_report(

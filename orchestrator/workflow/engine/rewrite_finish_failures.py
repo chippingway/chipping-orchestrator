@@ -80,7 +80,7 @@ def publishes(finish: LandedFinish, notice: str | None) -> FinishOutcome | None:
             finish.issue.number, finish.pr_number, finish.head,
         )
         return FinishOutcome.HELD
-    posted = _posted(thread, notice, getattr(gh, "_bot_login", None))
+    posted = _posted(thread, notice, gh.bot_login)
     if posted is None:
         try:
             _comments._post_pr_comment(gh, finish.pr_number, finish.state, notice)

@@ -197,7 +197,7 @@ def _owed(gh: GitHubClient, issue: Issue) -> LateAncestry | None:
     Only on an issue this orchestrator opened, since a body is a field anyone
     can paste a receipt into.
     """
-    if not authored_by_us(issue, bot_login=getattr(gh, "_bot_login", None)):
+    if not authored_by_us(issue, bot_login=gh.bot_login):
         return None
     return owed_by(getattr(issue, "body", None))
 

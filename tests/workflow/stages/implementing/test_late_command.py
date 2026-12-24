@@ -223,10 +223,10 @@ class OrchestratorAuthorshipTest(_consent_case._ParkedCase, unittest.TestCase):
         # they wrote under a quoted marker would read as the orchestrator
         # talking to itself -- and the reviewer whose consent this park exists
         # to collect is precisely the one that hazard silences.
-        self._reply(_consent_payloads.AUTHORIZE, author=self.github._bot_login)
+        self._reply(_consent_payloads.AUTHORIZE, author=self.github.bot_login)
         self._reply(
             f"actually, hold off\n\n{_comments._ORCH_COMMENT_MARKER}",
-            author=self.github._bot_login,
+            author=self.github.bot_login,
         )
 
         self.assertIsNone(self._read())
@@ -249,7 +249,7 @@ class OrchestratorAuthorshipTest(_consent_case._ParkedCase, unittest.TestCase):
         self.issue.comments.append(FakeComment(
             self.github.next_reply_id(self.issue),
             f"an older notice\n\n{_comments._ORCH_COMMENT_MARKER}",
-            user=FakeUser(self.github._bot_login),
+            user=FakeUser(self.github.bot_login),
         ))
 
         self.assertIsNone(self._read())

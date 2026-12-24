@@ -131,7 +131,7 @@ class GitHubPullRequestReports:
         try:
             lookup = _report_on_thread(
                 self._report_thread(pr), report,
-                bot_login=getattr(self, "_bot_login", None),
+                bot_login=self.bot_login,
             )
         except Exception:
             log.warning(

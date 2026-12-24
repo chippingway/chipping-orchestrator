@@ -212,7 +212,7 @@ class ReceiptEvidenceTest(support._ConsentCase, unittest.TestCase):
         self._reply(_consent_payloads.AUTHORIZE)
         self._reply(
             f"actually, hold off\n\n{_consent_payloads.PARK_RECEIPT}",
-            author=self.github._bot_login,
+            author=self.github.bot_login,
         )
 
         self.assertTrue(self._holds())

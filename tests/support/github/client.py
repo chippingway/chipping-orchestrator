@@ -76,7 +76,7 @@ class FakeGitHubClient(_IssueClient, _PullClient, _CommentIdAllocator):
         repo_slug: str = "chippingway/chipping-orchestrator",
         repo_id: int = _DEFAULT_REPO_ID,
         stale_label_cache: bool = False,
-        bot_login: str = DEFAULT_BOT_LOGIN,
+        bot_login: str | None = DEFAULT_BOT_LOGIN,
     ) -> None:
         self._repo_slug = repo_slug
         self._repo_id = repo_id
@@ -102,6 +102,17 @@ class FakeGitHubClient(_IssueClient, _PullClient, _CommentIdAllocator):
         # The events this client's process noted owing, as the real client keeps them (`workflow/engine/owed_events`);
         # a test restarting the process empties it.
         self.owed_events: set[tuple] = set()
+
+    @property
+    def bot_login(self) -> str | None:
+        """The account this client's authorship comparisons are made against, read-only as the real client's is.
+
+        The child issues, issue comments, pinned records, developer reports,
+        and verification artifacts the fake opens or posts are authored by it;
+        a pull-request conversation comment is posted under the default login
+        whatever this is. None stands in for a client that knows no login.
+        """
+        return self._bot_login
 
     @property
     def repo_slug(self) -> str:

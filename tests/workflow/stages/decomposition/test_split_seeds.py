@@ -82,7 +82,7 @@ class _ChildCase(unittest.TestCase):
     def setUp(self, receipt: str | None = None, author: str | None = None) -> None:
         stamp = receipt or _OWED_STAMP
         self.github = FakeGitHubClient()
-        opened_by = author or self.github._bot_login
+        opened_by = author or self.github.bot_login
         self.child = make_issue(CHILD, body=f"the slice\n\n{stamp}", author=opened_by)
         self.github.add_issue(self.child)
 

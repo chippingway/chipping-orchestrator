@@ -28,6 +28,7 @@ from orchestrator.github import (
 )
 from orchestrator.workflow.engine import (
     close_admission as _close_admission,
+    comments as _comments,
     observation_receipts as _observation_receipts,
     observations as _observations,
 )
@@ -192,7 +193,7 @@ def _observed_close_posted(
     if not _observations.close_ends(spec.slug, issue_number, cycle, repo_id=gh.repo_id):
         return cycle, False
     marker = _late_close_reading._observed_close_marker(issue_number, cycle)
-    if _late_close_reading._carries_observed_close(gh, issue, marker):
+    if _comments.said_under(gh, issue, marker) is not None:
         return cycle, True
     gh.comment(issue, _OBSERVED_CLOSE_NOTICE.format(
         cycle=cycle, marker=marker,
@@ -339,7 +340,7 @@ def _inherited_close(
         if not walked:
             return generation
         marker = _late_close_reading._observed_close_marker(issue.number, generation.cycle_id)
-        if not _late_close_reading._carries_observed_close(gh, issue, marker):
+        if _comments.said_under(gh, issue, marker) is None:
             return generation
         log.warning(
             "repo=%s issue=#%s carries a receipt for a close its own record "
@@ -445,9 +446,9 @@ def _retired_close_adopted(
         spec.slug, issue.number, retired, repo_id=gh.repo_id,
     )
     with walk as walked:
-        if not (scoped or walked and _late_close_reading._carries_observed_close(
+        if not (scoped or walked and _comments.said_under(
             gh, issue, _late_close_reading._observed_close_marker(issue.number, retired),
-        )):
+        ) is not None):
             return None
         log.warning(
             "repo=%s issue=#%s carries a close observed inside the write that "

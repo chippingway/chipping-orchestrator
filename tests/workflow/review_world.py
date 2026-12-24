@@ -96,7 +96,7 @@ def stops_answering(case) -> None:
 def artifacts(case) -> list:
     """Every verification artifact on `case`'s pull request, oldest first."""
     readings = (
-        _artifacts.verification_artifact_from_comment(posted, bot_login=case.github._bot_login)
+        _artifacts.verification_artifact_from_comment(posted, bot_login=case.github.bot_login)
         for posted in case.pull_request.issue_comments
     )
     return [found for found in readings if found is not None]

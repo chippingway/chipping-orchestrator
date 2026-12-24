@@ -15,7 +15,8 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.snapshots import mirrors as _snapshot_mirrors, refs as _snapshot_refs
-from orchestrator.github import client as _client, comments as _comments
+from orchestrator.github import client as _client
+from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.late_split import ancestry as _ancestry, lineage as _lineage, state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 
@@ -223,17 +224,14 @@ def _receipt_verdict(
         generation=ancestry.generation,
     )
     try:
-        receipted = _comments.carries_own_marker(
-            issue.get_comments(), marker,
-            bot_login=getattr(gh, "_bot_login", None),
-        )
+        receipted = _comments.said_under(gh, issue, marker, thread=issue.get_comments())
     except Exception:
         log.exception(
             "issue=#%s comments could not be read for a reclamation receipt",
             getattr(issue, "number", "?"),
         )
         return _Reuse.DEFERRED
-    return _Reuse.RECLAIMED if receipted else None
+    return None if receipted is None else _Reuse.RECLAIMED
 
 
 def _mirrored(

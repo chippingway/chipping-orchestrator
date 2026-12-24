@@ -108,7 +108,7 @@ class _SaidCase(_consent_case._ParkedCase):
         copied = self._comment(said).body
         return self._reply(
             _RETRACTION.format(quoted=copied) if quoting else copied,
-            author=self.github._bot_login,
+            author=self.github.bot_login,
         )
 
     def _edits(self, comment_id: int, into: str) -> None:
@@ -484,7 +484,7 @@ class SentenceBoundReceiptTest(_SaidCase, unittest.TestCase):
             with self.subTest(quoted=described):
                 retracted = self._reply(
                     _RETRACTION.format(quoted=written),
-                    author=self.github._bot_login,
+                    author=self.github.bot_login,
                 )
 
                 self._run_tick()

@@ -15,7 +15,7 @@ import logging
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.github import comments as _comments
+from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.late_split import (
     ancestry as _ancestry,
 )
@@ -192,10 +192,7 @@ def _told(
     no receipt has left none undelivered -- the same answer the loop above
     gives for every consumer it stops short of.
     """
-    if _comments.carries_own_marker(
-        child.get_comments(), marker,
-        bot_login=getattr(walk.gh, "_bot_login", None),
-    ):
+    if _comments.said_under(walk.gh, child, marker, thread=child.get_comments()) is not None:
         return generation, True
     generation = _late_cleanup_state._observed_close(walk, generation)
     if generation.cancelled:

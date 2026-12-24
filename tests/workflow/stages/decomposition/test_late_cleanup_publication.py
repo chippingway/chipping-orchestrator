@@ -323,7 +323,7 @@ class ReopenedInsideTheNoticeTest(_ResolvedUmbrellaCase, unittest.TestCase):
         self.issue.comments.append(FakeComment(
             id=PLANTED_COMMENT_ID,
             body=f"an earlier cycle resolved\n\n{earlier}",
-            user=FakeUser(self.github._bot_login),
+            user=FakeUser(self.github.bot_login),
         ))
 
         self._terminal_tick()

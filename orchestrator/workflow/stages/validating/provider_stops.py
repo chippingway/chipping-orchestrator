@@ -263,7 +263,7 @@ def _delivers_the_notice(context: _models._AwaitingValidation, owed: str) -> Non
     """
     state = context.state
     floor = _guards._safe_int(state.get(_state._CYBER_POLICY_FLOOR)) or 0
-    bot_login = getattr(context.gh, "_bot_login", None)
+    bot_login = context.gh.bot_login
     said = {
         posted.id for posted in context.batch.read
         if posted.id > floor and owed in (posted.body or "")

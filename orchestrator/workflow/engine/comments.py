@@ -5,18 +5,27 @@
 The hidden marker survives eviction from the bounded id ledger. Both identify
 our comments without treating a shared token account as exclusively automated.
 A developer report carries the marker in its own rendering and enters the
-ledger on whichever reading finds it on the thread; a verification artifact
-does the same through `verification_comments`, which records into this one.
-Callers persist the modified ledger; prompt_context owns trusted thread reads."""
+ledger on whichever reading finds it on the thread (`report_publishing`); a
+verification artifact does the same through `verification_comments`, which
+records into this one. Callers persist the modified ledger; prompt_context owns
+trusted thread reads.
+
+Whether a notice is already said (`said_under`) is asked here too, the
+question a notice posted once puts to its thread before posting: a comment of
+ours carrying the notice's marker, found through the delivery-receipt owner
+(`delivery_receipts`) on the client's own login."""
 from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
 
 from github.Issue import Issue
 from github.PullRequest import PullRequest
 
-from orchestrator.github import comments as _trust, pull_request_reports as _pr_reports
+from orchestrator.github import comments as _trust
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.developer_reports import DeveloperReport
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import delivery_receipts as _receipts
 
 _ORCH_COMMENT_ID_CAP = 500
 
@@ -183,30 +192,32 @@ def _post_pr_comment(
     return pr_comment
 
 
-def _publish_developer_report(
-    gh: GitHubClient, pr: PullRequest, state: PinnedState, report: DeveloperReport,
-) -> _pr_reports.ReportLookup:
-    """Publish one developer report onto `pr` and record its comment as ours.
+def said_under(
+    gh: GitHubClient,
+    issue: Issue | PullRequest,
+    marker: str,
+    *,
+    thread: Iterable[Any] | None = None,
+) -> Any | None:
+    """The comment of ours on `issue`'s thread already carrying `marker`; None where none does.
 
-    Recorded whenever the reading shows the report on the thread, not only
-    after the post that made it. A post whose response was lost hands back no
-    id, so the retry that finds the comment an earlier attempt landed is the
-    ledger's one chance to learn it; readings after that add nothing, since
-    recording an id twice keeps one entry. Caller is still responsible for
-    `gh.write_pinned_state`.
+    "Have we already said this", asked by a notice that must reach its thread
+    once before it is posted. Ours is both halves of the receipt
+    (`delivery_receipts.carrying`): the marker, which its caller scopes to the
+    one episode the notice belongs to, and this client's login, since an HTML
+    comment is plain text anybody may paste, and read from anybody it would
+    silence a sentence a human is owed. The comment rather than the fact of
+    it, because a caller adopting a notice already posted owes the ledger its
+    id.
 
-    The marker is not appended here: the report's own rendering carries it,
-    because that rendering is what a retry compares byte for byte.
-
-    The id is read off the LOOKUP rather than off the object it carries. That
-    read is a request on a worker holding an uncompleted object, and this runs
-    inside a dispatch guard where one that raised would leave by an exception
-    rather than by an answer -- out of the tick entirely. It happens here,
-    before the caller ever sees the reading, so a boundary the caller put
-    around its own read would be the second one and this the raise.
+    The thread is the issue's conversation walked whole (`comments_after`
+    from no watermark), since no watermark is sure to stand below a notice: a
+    post can move its stage's watermarks past itself, and a poll posts without
+    moving any, so a walk bounded by one could start above the very comment it
+    looks for. `thread` is a reading the caller holds in place of that one --
+    the raw thread, every comment beside the pinned record told by id, or a
+    pull request's conversation, which is how a pull request is asked -- and
+    is read no further than the first match.
     """
-    lookup = gh.publish_developer_report(pr, report)
-    posted_id = lookup.landed_id
-    if lookup.presence is _pr_reports.ReportPresence.PRESENT and posted_id is not None:
-        _track_orchestrator_comment(state, posted_id)
-    return lookup
+    read = gh.comments_after(issue, None) if thread is None else thread
+    return next(_receipts.carrying(gh, read, marker), None)

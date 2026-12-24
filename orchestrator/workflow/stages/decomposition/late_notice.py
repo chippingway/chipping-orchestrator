@@ -405,7 +405,7 @@ def _delivered_id(context: _LateContext, owed: _StagedPark) -> int | None:
             context.issue.number,
         )
         return None
-    bot_login = getattr(context.gh, "_bot_login", None)
+    bot_login = context.gh.bot_login
     said = [
         issue_comment.id
         for issue_comment in thread

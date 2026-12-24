@@ -263,8 +263,9 @@ orchestrator/
     repositories.py     `REPOS` entry parsing and validation, the choice between `REPOS` and the developer fallback only
                         a source checkout is offered, and the refusal of every selected target that is not a checkout
   github/               publishes `GitHubClient` and `PinnedState` from their defining owners
-    client.py           authenticated PyGithub setup, worker-thread clones, paired stage-entry records, and canonical
-                        repository identity, with `repo_id` the numeric id no rename changes
+    client.py           authenticated PyGithub setup, the read-only `bot_login` authorship is compared against,
+                        worker-thread clones, paired stage-entry records, and canonical repository identity, with
+                        `repo_id` the numeric id no rename changes
     aliases.py          the descriptor a stateless helper is bound onto the client with, so class, instance, and module
                         access all answer alike
     comments.py         the `ALLOWED_ISSUE_AUTHORS` trust policy, whether a comment on a thread was written by us, the
