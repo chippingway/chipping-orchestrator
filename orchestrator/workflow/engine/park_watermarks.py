@@ -14,10 +14,16 @@ for a human after an agent run owes it, and the funnel those parks go through
 is `guards.py` beside it: `bounded=True` stamps this walk instead of the id of
 the notice the park just posted. The implementing question and checkout parks,
 which post and emit for themselves, stamp it directly, and so do the run-limit
-notice, the refusal a parked `/orchestrator continue` earns, and the validating
-stage's parks of a returned verdict (`stages/validating/review_parks.py`),
-which post their own notice ahead of the reads that decide whether a park
-lands behind it and report the wait only once their write is down.
+notice and the validating stage's parks of a returned verdict
+(`stages/validating/review_parks.py`), which post their own notice ahead of
+the reads that decide whether a park lands behind it and report the wait only
+once their write is down.
+
+The refusal a bare `/orchestrator continue` earns on a park waiting for real
+guidance is posted here (`_refuse_parked_continue`), because this walk is what
+it ends on. The command reader that classifies it (`messages.py`) is read by
+the delivery record this walk moves (`thread_delivery.py`), so a refusal kept
+beside that reader would import this owner back through the record.
 
 A disposition whose parks all follow one run can ask for the walk once, for
 every park taken inside it (`bounded_parks`), rather than threading the flag
@@ -36,12 +42,13 @@ may reach back for it: the park is built on the watermark, not beside it.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
 from github.Issue import Issue
 
+from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
@@ -55,6 +62,13 @@ log = logging.getLogger("orchestrator.workflow")
 # Whether a park taken in this execution context follows a run that asked for
 # the bounded walk on every park its disposition takes.
 _BOUNDED: ContextVar[bool] = ContextVar("bounded_parks", default=False)
+
+_CONTINUE_NEEDS_GUIDANCE_MSG = (
+    f"{config.HITL_MENTIONS} `/orchestrator continue` needs your actual "
+    "guidance here: this park is waiting on a real answer (an agent question, "
+    "or a worktree it could not finish), not a generic continue. Reply with "
+    "the specific change to make, or relabel the issue, to proceed."
+)
 
 
 @contextmanager
@@ -150,6 +164,47 @@ def _stamp_read_this_far(
     read_to = _read_this_far(gh, issue, state, said_before)
     if read_to is not None:
         _thread_delivery.reads_through(state, read_to)
+
+
+def _refuse_parked_continue(
+    gh: GitHubClient,
+    issue: Issue,
+    state: PinnedState,
+    refused: Iterable = (),
+) -> None:
+    """Consume a content-free `/orchestrator continue` and post a refusal on a
+    park that needs real human guidance, leaving the issue parked.
+
+    Shared by the dev-parking stages (`implementing`, `documenting`,
+    `validating`, `resolving_conflict`): a bare continue on a non-retryable
+    park carries no answer, so post a single note and advance the issue
+    watermark past BOTH the command and the refusal (so neither re-fires next
+    tick and the refusal is not re-posted every poll). `awaiting_human` stays
+    set. Mutates in-memory state only; the caller writes pinned state.
+
+    `refused` is the batch the caller CLASSIFIED, and the watermark is taken
+    from it rather than from the thread's tip: guidance can land between the
+    caller's read and this post, and the tip would mark it answered by a
+    refusal that never considered it. Past the refusal itself the bounded walk
+    (`_stamp_read_this_far`) carries the mark through our own identified
+    comments and no further. A caller whose own settlement consumes the batch
+    passes nothing and the walk is the whole of what happens.
+    """
+    said_before = _comments._orchestrator_ids(state)
+    prior = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
+    read_to = max(
+        (
+            comment.id for comment in refused
+            if isinstance(getattr(comment, "id", None), int)
+        ),
+        default=0,
+    )
+    if isinstance(prior, int):
+        read_to = max(read_to, prior)
+    if read_to:
+        state.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, read_to)
+    _comments._post_issue_comment(gh, issue, state, _CONTINUE_NEEDS_GUIDANCE_MSG)
+    _stamp_read_this_far(gh, issue, state, said_before)
 
 
 def _comment_id(seen) -> int:

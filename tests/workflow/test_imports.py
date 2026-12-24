@@ -4,15 +4,18 @@
 
 from __future__ import annotations
 
+import ast
 import importlib
 import pkgutil
 import unittest
+from pathlib import Path
 from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator import workflow as _workflow
 from orchestrator.workflow import state as _state, transition_guard as _transition_guard
 from tests.support.import_probes import probe_import
+from tests.support.package_owners import package_owners
 
 _TICK = "tick"
 
@@ -68,6 +71,18 @@ _PYTEST_READER = tuple(
     f"orchestrator.workflow.engine.review_findings_pytest{layer}"
     for layer in ("", "_runs", "_regions", "_shapes")
 )
+
+# The engine package, every module of which is read for the owners it imports.
+_ENGINE = "orchestrator.workflow.engine"
+
+# The owner of the operator-command readers.
+_COMMAND_READERS = f"{_ENGINE}.messages"
+
+# What those readers load nothing of: the GitHub layer and the PyGithub objects
+# beneath it, which are what a GitHub double stands in for. Each root carries
+# its separator, so it matches itself and what sits under it and nothing that
+# merely shares its spelling.
+_GITHUB_LAYER = ("github.", "orchestrator.github.")
 
 # The vocabularies and transition guard retain one defining owner each.
 _STATE_NAMES = ("ControlLabel", "WorkflowLabel")
@@ -184,6 +199,66 @@ class DeliveryOwnerDirectionTest(unittest.TestCase):
             [name for name in _RECORDS_HELD_FROM if name in probe.modules], [],
         )
 
+
+
+class EngineImportGraphTest(unittest.TestCase):
+    """The engine's owners import one way, and its command readers load alone.
+
+    A ring among the owners is a dependency whichever scope closes it: bound at
+    module scope it decides whether an owner imports at all, and deferred into
+    the call that needs it, it leaves the same owners unable to move apart. So
+    the imports are read off the source at every scope, not off what a clean
+    interpreter loads. The layering check forbids a relative import anywhere in
+    the tree, so an absolute target is the only spelling there is to read.
+    """
+
+    def test_no_owner_reaches_itself_back(self) -> None:
+        graph = self._engine_imports()
+        self.assertTrue(any(graph.values()), msg="read no import between engine owners")
+        for owner in sorted(graph):
+            with self.subTest(owner=owner):
+                self.assertNotIn(owner, self._reached_from(owner, graph))
+
+    def test_command_readers_load_no_github_layer(self) -> None:
+        probe = probe_import(_COMMAND_READERS)
+        self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+        reached = sorted(
+            name for name in probe.modules if f"{name}.".startswith(_GITHUB_LAYER)
+        )
+        self.assertEqual(reached, [])
+
+    def _engine_imports(self) -> dict[str, frozenset[str]]:
+        directory = Path(importlib.import_module(_ENGINE).__file__).parent
+        leaves = package_owners(_ENGINE)
+        owners = frozenset(f"{_ENGINE}.{leaf}" for leaf in leaves)
+        return {
+            f"{_ENGINE}.{leaf}": self._imported_among(directory / f"{leaf}.py", owners)
+            for leaf in leaves
+        }
+
+    def _imported_among(self, source: Path, owners: frozenset[str]) -> frozenset[str]:
+        # `from engine import x` names its owner by the name it takes out of
+        # the package and `from engine.x import name` by the module, so both
+        # are kept.
+        named: set[str] = set()
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                module = node.module
+                named.add(module)
+                named.update(f"{module}.{alias.name}" for alias in node.names)
+            elif isinstance(node, ast.Import):
+                named.update(alias.name for alias in node.names)
+        return frozenset(named & owners)
+
+    def _reached_from(self, owner: str, graph: dict[str, frozenset[str]]) -> set[str]:
+        reached: set[str] = set()
+        pending = list(graph[owner])
+        while pending:
+            current = pending.pop()
+            if current not in reached:
+                reached.add(current)
+                pending.extend(graph[current])
+        return reached
 
 
 class PytestReaderDirectionTest(unittest.TestCase):

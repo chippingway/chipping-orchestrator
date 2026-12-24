@@ -58,12 +58,13 @@ from orchestrator.workflow.engine import (
     drift_delivery as _drift_delivery,
     guards as _guards,
     messages as _messages,
+    park_watermarks as _park_watermarks,
     prompt_context as _prompt_context,
-    prompt_notes as _prompt_notes,
     usage as _usage,
 )
 from orchestrator.workflow.engine.delivery_fields import PINNED_LAST_ACTION_COMMENT_ID
 from orchestrator.workflow.engine.delivery_records import IssuePromptDelivery
+from orchestrator.workflow.engine.prompt_notes import _CONTINUE_RETRY_PROMPT, _FOREGROUND_ONLY_NOTE
 from orchestrator.workflow.stages.conflicts import (
     guards as _conflict_guards,
     models as _models,
@@ -72,12 +73,12 @@ from orchestrator.workflow.stages.conflicts import (
     resume_reports as _resume_reports,
 )
 from orchestrator.workflow.stages.implementing import (
+    completion_roads as _completion_roads,
     drift_road as _drift_road,
     resume as _dev_resume,
     resume_batch as _resume_batch,
     resume_request as _dev_resume_request,
 )
-from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
 
 
@@ -202,7 +203,7 @@ def _run_drift_resume(
     """
     retried = None if reply is None else reply.retried
     answered = _drift_delivery._drift_resume_prompt(ctx.gh, ctx.issue, ctx.state, answering=retried)
-    prompt = f"{_prompt_notes._CONTINUE_RETRY_PROMPT}\n\n{answered.text}" if retried else answered.text
+    prompt = f"{_CONTINUE_RETRY_PROMPT}\n\n{answered.text}" if retried else answered.text
     consumed = ((PINNED_LAST_ACTION_COMMENT_ID, reply.through),) if retried else ()
     settled = _drift_road.DriftReading.settled_by(answered.delivery, ctx.state)
     return _run_conflict_resume(
@@ -212,7 +213,7 @@ def _run_drift_resume(
             WorkflowLabel.RESOLVING_CONFLICT,
             ctx.state,
             replace(settled, watermarks=(*consumed, *settled.watermarks)),
-            RoadCheckout(
+            _completion_roads.RoadCheckout(
                 _worktree_paths._worktree_path(ctx.spec, ctx.issue.number),
                 _naming._resolve_branch_name(ctx.state, ctx.spec, ctx.issue.number),
                 lease,
@@ -360,7 +361,7 @@ def _awaiting_human_followup(
         else _messages._continue_command_action(new_comments, ctx.state.get("park_reason"))
     )
     if continue_action == "refuse":
-        _messages._refuse_parked_continue(
+        _park_watermarks._refuse_parked_continue(
             ctx.gh, ctx.issue, ctx.state, new_comments,
         )
         ctx.gh.write_pinned_state(ctx.issue, ctx.state)
@@ -369,7 +370,7 @@ def _awaiting_human_followup(
     if continue_action == "retry":
         retried = frozenset(comment.id for comment in new_comments)
         return _models._ParkedReply(
-            f"{_prompt_notes._CONTINUE_RETRY_PROMPT}\n\n{_prompt_notes._FOREGROUND_ONLY_NOTE}",
+            f"{_CONTINUE_RETRY_PROMPT}\n\n{_FOREGROUND_ONLY_NOTE}",
             through,
             retried,
             thread.conversation(excluding=retried),
@@ -387,7 +388,7 @@ def _quoted_reply(new_comments: list) -> str:
         for comment in new_comments
         if comment.body
     )
-    return f"{joined}\n\n{_prompt_notes._FOREGROUND_ONLY_NOTE}"
+    return f"{joined}\n\n{_FOREGROUND_ONLY_NOTE}"
 
 
 def _run_conflict_resume(
@@ -396,7 +397,7 @@ def _run_conflict_resume(
     *,
     reply: _models._ParkedReply | None = None,
     delivered: IssuePromptDelivery | None = None,
-    completion: CompletionRoad | None = None,
+    completion: _completion_roads.CompletionRoad | None = None,
 ) -> _models._ConflictResumeRun:
     """Resume the locked dev session over `followup` and stamp the agent
     action time. Shared by the drift, awaiting-human, and fresh-conflict

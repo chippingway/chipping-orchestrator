@@ -54,6 +54,7 @@ from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
+    park_watermarks as _park_watermarks,
     report_delivery as _report_delivery,
     report_records as _records,
     usage as _usage,
@@ -76,7 +77,7 @@ def _resume_validating_awaiting_dev(context: _models._AwaitingValidation) -> str
         if context.comments else "passthrough"
     )
     if continue_action == "refuse":
-        _messages._refuse_parked_continue(
+        _park_watermarks._refuse_parked_continue(
             context.gh, context.issue, context.state, context.comments,
         )
         context.gh.write_pinned_state(context.issue, context.state)

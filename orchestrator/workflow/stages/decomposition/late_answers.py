@@ -9,7 +9,7 @@ a bare continue cannot answer a decomposer question.
 """
 from __future__ import annotations
 
-from orchestrator.workflow.engine import comments as _comments, messages as _messages
+from orchestrator.workflow.engine import comments as _comments, park_watermarks as _park_watermarks
 from orchestrator.workflow.stages.decomposition import (
     late_authorize as _late_authorize,
     late_owed_replies as _late_owed_replies,
@@ -187,7 +187,7 @@ def _answered_question(
         # covers the command. The refusal itself needs no crossing either --
         # this mode reads the thread through the id ledger, so our own note is
         # dropped where it is read rather than skipped by a mark.
-        _messages._refuse_parked_continue(
+        _park_watermarks._refuse_parked_continue(
             context.gh, context.issue, context.state,
         )
         return _consumed(

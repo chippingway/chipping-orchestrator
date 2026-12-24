@@ -30,6 +30,10 @@ see, and is called out as such.
   bound at import, and `tests/workflow/stages/test_imports.py` that every labelled target lands on a stage
   package here. The late size gate's own refusal is resolved the same way and for the same reason — it lives
   on a stage owner, so the dispatcher imports it when it routes.
+- **The engine's owners import one way.** No module under `engine/` reaches itself back through the engine owners its
+  import statements name, whether the statement sits at module scope or inside a function: a helper whose call closes
+  a ring moves to the owner the call ends on. `tests/workflow/test_imports.py` reads every import statement in the
+  package's modules and fails on a cycle; an owner loaded by name through `importlib` is outside what it reads.
 - **Operator log channels, spelled literally.** The engine, `late_split/`, and stage owners report on
   `orchestrator.workflow`, `workflow/transition_guard.py` on `orchestrator.state_machine`, and
   `engine/base_refresh.py` on `orchestrator.base_sync`, the channel of every git base-sync owner a refresh route runs
@@ -174,7 +178,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     owed_events.py          the events this process files behind a durable word that they may be out -- a landed
                             rewrite's `base_rebased` record -- owed until filed
     park_watermarks.py      the bounded answer to how far a park ending an agent run may record the thread read --
-                            through the comments our id ledger names -- and the `bounded_parks` scope that asks it
+                            through the comments our id ledger names -- the `bounded_parks` scope that asks it, and
+                            the refusal a bare `/orchestrator continue` earns on a park waiting for real guidance
     messages.py             an agent's `ACK:` acknowledgement, the blockquote form for agent output, and the human
                             commands `/orchestrator continue` and, syntax alone, `/orchestrator authorize-oversized`
     pinned_commit_models.py
