@@ -31,6 +31,9 @@ OTHER_STAGE = "decomposing"
 
 RETRY_CAP_EVENT = "retry_cap"
 
+# The logger channel the park's log lines are written on.
+CHANNEL = "orchestrator.workflow"
+
 WATERMARK = 900
 
 ELAPSED_HOURS = 25

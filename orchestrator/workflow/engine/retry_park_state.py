@@ -3,22 +3,19 @@
 """The durable daily-retry park and the sentence its thread is still owed.
 
 Reading and settling an obligation changes no launch count. The park keeps
-its own stage so a later tick can reconcile the notice without running a stage."""
+its own stage so a later tick can reconcile the notice without running a stage.
+
+`RETRY_CAP_PARK` declares this park to the shared notice protocol
+(`park_notices.py`), which reads the bare sentence through `_owed_notice` and
+reports each phase under the park's own stage."""
 from __future__ import annotations
 
+from github.Issue import Issue
+
+from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import retry_values as _retry_values
-
-
-def _park_stands(state: PinnedState) -> bool:
-    """Whether this issue is stopped, right now, on an exhausted budget.
-
-    Both halves are asked. The flag alone is every stage's park, and the
-    reason alone outlives the park a resume already cleared.
-    """
-    if not state.get(_retry_values._AWAITING_HUMAN):
-        return False
-    return state.get(_retry_values._PARK_REASON) == _retry_values.PARK_RETRY_CAP
+from orchestrator.workflow.engine.park_notice_values import ParkSpec
 
 
 def _park_stage(state: PinnedState) -> str | None:
@@ -43,14 +40,15 @@ def _owed_notice(state: PinnedState) -> str | None:
     return owed if isinstance(owed, str) and owed else None
 
 
-def _settle_notice(state: PinnedState) -> None:
-    """Drop the obligation, however it ended.
+def _audit_stage(gh: GitHubClient, issue: Issue, state: PinnedState) -> str | None:
+    """The stage a retry-cap audit record names: the park's own, not the label's.
 
-    One name for both endings, because the field records an obligation rather
-    than an event: a sentence posted to the thread and a park a continuation
-    retired before anybody read it leave exactly nothing owed.
+    The budget is shared, and the label an issue wears while parked is not
+    always the stage whose spawn ran out. A park carrying no readable stage
+    reports none at all, which the record builder drops -- a phase with no
+    stage is still countable, and a guessed one is worse than a missing one.
     """
-    state.state_data.pop(_retry_values.RETRY_CAP_NOTICE, None)
+    return _park_stage(state)
 
 
 def _cap_message(decision: _retry_values.RetryDecision) -> str:
@@ -65,3 +63,23 @@ def _cap_message(decision: _retry_values.RetryDecision) -> str:
         f"manual intervention needed. "
         f"Window opened at {decision.window_start}."
     )
+
+
+# Unbounded: its delivery moves the watermark to the notice where the post
+# comes back with an id, and the repair of a lost write behind it ratchets the
+# watermark to the notice found on the thread. Either one run inside a
+# bounded-park scope (`park_watermarks.bounded_parks`) walks instead, through
+# our own identified comments and no further. A repair asks the scope it runs
+# in, not the one the lost delivery ran under, so an initial decomposition's
+# stage-entry replay walks even after a delivery that ratcheted, and stops
+# below the notice wherever a reply nobody read sits between.
+RETRY_CAP_PARK = ParkSpec(
+    reason=_retry_values.PARK_RETRY_CAP,
+    notice_key=_retry_values.RETRY_CAP_NOTICE,
+    event=_retry_values._RETRY_CAP_EVENT,
+    label="retry-cap",
+    bounded=False,
+    message=_owed_notice,
+    stage=_audit_stage,
+    phases=_retry_values.RetryCapPhase,
+)

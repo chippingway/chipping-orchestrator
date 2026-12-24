@@ -187,7 +187,8 @@ file is the durable record.
   by. Nothing here is read out of the answer or the analysis: a question park's reason is picked from whether the
   final message was empty, and a discussion round's analysis is quoted on the thread, but neither text reaches
   either sink.
-- `retry_cap` — the per-issue spawn budget's park, emitted by `workflow/engine/retry_budget.py`; extras: `stage`
+- `retry_cap` — the per-issue spawn budget's park, emitted through the park's notice spec,
+  `workflow/engine/retry_park_state.RETRY_CAP_PARK`; extras: `stage`
   (read off the park rather than off the label, since the budget is shared and a parked issue's label is not always
   the stage that ran out — dropped when the park carries none), `phase` — `delivered` (the notice said for the first
   time), `reconciled` (the thread was found already carrying it, so it was recorded as said rather than repeated),
@@ -206,9 +207,9 @@ file is the durable record.
   beside is every other stage's refusal on the same per-issue day of tokens, not the `late_verdict` and
   `late_failure` records a generation reports. Its `delivered` and `reconciled` are emitted where that mode's own
   notice reaches the thread, so a park whose comment GitHub refused records neither until the redelivery lands.
-- `agent_run_limit` — the spent lifetime agent-run ledger's park, emitted through `workflow/engine/run_limit.py`
-  (the two command phases by `workflow/engine/run_grant.py`, which shares this stream because what they answer is
-  this park); extras:
+- `agent_run_limit` — the spent lifetime agent-run ledger's park, emitted through the park's notice spec,
+  `workflow/engine/run_limit_state.RUN_LIMIT_PARK` (the two command phases by `workflow/engine/run_grant.py`, which
+  shares this stream because what they answer is this park); extras:
   `stage` (the workflow label the issue is wearing, which is the whole of what this park can say about where the
   issue stopped — the ledger is spent by every role at every stage, so no one stage ran out of it), `phase` —
   `delivered` (the notice said for the first time), `reconciled` (the thread was found already carrying it, so it

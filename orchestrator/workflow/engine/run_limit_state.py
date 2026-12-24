@@ -6,26 +6,26 @@ An owed notice is valid only for the count and allowance it names. A changed
 ledger replaces that obligation; settlement clears the notice, never the
 lifetime charge or the separate park waiting for an operator grant. Taking
 the park records the park it goes up in front of, and `_restore_displaced` is
-how the grant puts that one back."""
+how the grant puts that one back.
+
+`RUN_LIMIT_PARK` declares this park to the shared notice protocol
+(`park_notices.py`), which reads its sentence off the record through
+`_owed_message`, delivers and repairs it bounded, and reports it under the
+label the issue wears."""
 from __future__ import annotations
 
+from github.Issue import Issue
+
+from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    park_notices as _park_notices,
     run_ledger_values as _run_ledger_values,
     run_limit_values as _run_limit_values,
 )
+from orchestrator.workflow.engine.park_notice_values import ParkSpec
 from orchestrator.workflow.engine.run_ledger_models import AgentRunLedger
-
-
-def _park_stands(state: PinnedState) -> bool:
-    """Whether this issue is stopped, right now, on a spent lifetime ledger.
-
-    Both halves are asked. The flag alone is every stage's park, and the
-    reason alone outlives a park something has already taken down.
-    """
-    if not state.get(_run_limit_values._AWAITING_HUMAN):
-        return False
-    return state.get(_run_limit_values._PARK_REASON) == _run_limit_values.PARK_AGENT_RUN_LIMIT
+from orchestrator.workflow.state import stage_name
 
 
 def _stage_park(state: PinnedState, ledger: AgentRunLedger) -> bool:
@@ -55,7 +55,7 @@ def _stage_park(state: PinnedState, ledger: AgentRunLedger) -> bool:
     allowance or a spend this issue has moved off, and a human shown those
     numbers is being asked about a state that is over.
     """
-    if not _park_stands(state):
+    if not _park_notices.stands(state, RUN_LIMIT_PARK):
         state.set(
             _run_limit_values.AGENT_RUN_LIMIT_DISPLACED,
             _run_limit_values.DisplacedPark.standing(state).as_record(),
@@ -121,14 +121,20 @@ def _owe_notice(state: PinnedState, ledger: AgentRunLedger) -> None:
     })
 
 
-def _settle_notice(state: PinnedState) -> None:
-    """Drop the obligation, however it ended.
+def _owed_message(state: PinnedState) -> str | None:
+    """The sentence this park has still to say, read off its whole record, or None."""
+    owed = _owed_notice(state)
+    return None if owed is None else owed.message
 
-    One name for both endings, because the field records an obligation rather
-    than an event: a sentence posted to the thread and one a park retired
-    before anybody read it leave exactly nothing owed.
+
+def _label_stage(gh: GitHubClient, issue: Issue, state: PinnedState) -> str | None:
+    """The stage an agent-run-limit audit record names: the label the issue is wearing.
+
+    That is the whole of what this park can say about where the issue
+    stopped: the ledger is spent by every role at every stage, so there is no
+    one stage that ran out of it.
     """
-    state.state_data.pop(_run_limit_values.AGENT_RUN_LIMIT_NOTICE, None)
+    return stage_name(gh.workflow_label(issue))
 
 
 def _limit_message(ledger: AgentRunLedger) -> str:
@@ -144,3 +150,17 @@ def _limit_message(ledger: AgentRunLedger) -> str:
         f"({ledger.used}/{ledger.allowance} runs); manual intervention "
         f"needed. A lifetime total is spent once, so no window reopens it."
     )
+
+
+# Bounded, because the launch this park's notice explains is very often a
+# resume whose frozen replies sit below the notice, and no agent read those.
+RUN_LIMIT_PARK = ParkSpec(
+    reason=_run_limit_values.PARK_AGENT_RUN_LIMIT,
+    notice_key=_run_limit_values.AGENT_RUN_LIMIT_NOTICE,
+    event=_run_limit_values._RUN_LIMIT_EVENT,
+    label="agent-run-limit",
+    bounded=True,
+    message=_owed_message,
+    stage=_label_stage,
+    phases=_run_limit_values.RunLimitPhase,
+)

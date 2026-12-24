@@ -49,17 +49,6 @@ _AWAITING_HUMAN = "awaiting_human"
 
 _PARK_REASON = "park_reason"
 
-# The consumed-comment watermark a park's own mention ratchets, and only on a
-# post that landed. That is what makes it the window an undelivered notice is
-# looked for in: a sentence whose write failed sits ABOVE the mark its post
-# should have moved, while one from a tick that completed sits at or below it.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
-
-# What a thread read answers when the request itself failed. A sentinel rather
-# than None, because None is the answer for a thread that was read and does
-# not carry the notice -- and only that one may be posted over.
-_UNREADABLE_THREAD = object()
-
 
 class RunLimitPhase(StrEnum):
     """Which step of an agent-run-limit park one audit record describes.
@@ -78,23 +67,6 @@ class RunLimitPhase(StrEnum):
     STANDING = "standing"
     GRANTED = "granted"
     REFUSED = "refused"
-
-
-class NoticeReading(StrEnum):
-    """What a thread was found to say about a notice a park still owes.
-
-    Three answers rather than two, because the two ways of not finding it are
-    not the same thing. A thread that does not carry the sentence is owed it.
-    A thread nobody could read says nothing at all -- and the sentence may
-    already be on it, posted by a tick whose pinned write then failed, which
-    is the exact state this reconciliation exists for. Read as a miss, a
-    request that failed would post the duplicate the protocol is here to
-    stop, so it is its own answer and the delivery stands down for the tick.
-    """
-
-    SAID = "said"
-    UNSAID = "unsaid"
-    UNREADABLE = "unreadable"
 
 
 @dataclass(frozen=True)

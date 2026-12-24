@@ -1,10 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Persist a daily retry-cap park, reconcile its notice, and grant continuation.
+"""Persist a daily retry-cap park, say its notice, and grant continuation.
 
 The ledger decides whether a launch slot is available. A refusal records its
 park before notice delivery, and a later held tick replays only the sentence
-still owed. Continuation grants one bounded attempt and clears that park alone."""
+still owed (`_replay_owed_notice`); both say it through the shared protocol
+(`park_notices.py`) over `retry_park_state.RETRY_CAP_PARK`. Continuation grants
+one bounded attempt and clears that park alone."""
 from __future__ import annotations
 
 import logging
@@ -16,12 +18,13 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    park_notices as _park_notices,
     retry_ledger as _retry_ledger,
-    retry_notices as _retry_notices,
     retry_park_state as _retry_park_state,
     retry_values as _retry_values,
     usage as _usage,
 )
+from orchestrator.workflow.engine.park_notice_values import NoticeReading
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -66,7 +69,7 @@ def _stage_retry_cap_park(state: PinnedState, decision: _retry_values.RetryDecis
     edited out of it -- takes this refusal's, since a park nobody can name is
     worse than one named late.
     """
-    if not _retry_park_state._park_stands(state):
+    if not _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         state.set(_retry_values._AWAITING_HUMAN, True)
         state.set(_retry_values._PARK_REASON, _retry_values.PARK_RETRY_CAP)
         state.set(_retry_values.RETRY_CAP_STAGE, decision.stage)
@@ -124,54 +127,32 @@ def _charge_or_park(
     decision = _retry_ledger._consume_retry_slot(state, stage=stage)
     if decision.allowed:
         return True
+    park = _retry_park_state.RETRY_CAP_PARK
     if not _stage_retry_cap_park(state, decision):
-        _retry_notices._emit_phase(gh, issue, state, _retry_values.RetryCapPhase.STANDING)
+        park.emit(gh, issue, state, _retry_values.RetryCapPhase.STANDING)
         return False
     if guard is None:
         gh.write_pinned_state(issue, state)
     elif not guard.writes(gh, issue, state):
         return False
-    unsaid = _retry_notices._reconcile_notice(gh, issue, state) is _retry_values.NoticeReading.UNSAID
+    unsaid = _park_notices.reconcile(gh, issue, state, park) is NoticeReading.UNSAID
     if unsaid and (guard is None or guard.posts()):
-        _retry_notices._deliver_notice(gh, issue, state)
+        _park_notices.deliver(gh, issue, state, park)
     return False
 
 
 def _replay_owed_notice(
     gh: GitHubClient, issue: Issue, state: PinnedState,
 ) -> bool:
-    """Say what a standing retry-cap park is for, if nothing ever did.
+    """Say what a standing retry-cap park is for, if nothing ever did (`park_notices.replay`).
 
-    The retry the durable half of a park earns, and the reason the obligation
-    is written down at all. A park is exactly the state that stops a tick
-    reaching anything: the stages this budget gates route an awaiting-human
-    issue to a resume or to nothing, and neither of those roads passes the
-    gate that took the park -- so a sentence a refused post or an unreadable
-    thread left owed would stay owed for as long as the issue is parked, which
-    is unbounded. The human would be waiting on a comment nobody was ever
-    going to write.
-
-    So it is asked at the top of the tick, ahead of every gate a park routes
-    past, and it is idempotent by what it clears: the obligation is dropped by
-    the post that discharges it, so a notice reaches the thread once per park
-    rather than once per tick. A thread that could not be read is left for the
-    next tick rather than posted over.
-
-    The write is taken here rather than left to the caller, because the caller
-    is a tick that may be about to return without writing anything at all --
-    which is exactly how the sentence was stranded. It rides the same mention
-    and watermark every park in this repository does, so what it consumes is
-    what a park taken now would have consumed.
+    The entry the stages this budget gates call at the top of their tick,
+    ahead of every gate a park routes past: those stages route an
+    awaiting-human issue to a resume or to nothing, and neither road passes
+    the gate that took the park, so a sentence left owed there would be owed
+    for as long as the issue is parked.
     """
-    if not _retry_park_state._park_stands(state) or _retry_park_state._owed_notice(state) is None:
-        return False
-    reading = _retry_notices._reconcile_notice(gh, issue, state)
-    if reading is _retry_values.NoticeReading.UNREADABLE:
-        return False
-    if reading is _retry_values.NoticeReading.UNSAID:
-        _retry_notices._deliver_notice(gh, issue, state)
-    gh.write_pinned_state(issue, state)
-    return True
+    return _park_notices.replay(gh, issue, state, _retry_park_state.RETRY_CAP_PARK)
 
 
 def _grant_continuation(
@@ -197,11 +178,11 @@ def _grant_continuation(
     the comment asking is a trusted `/orchestrator continue` -- is the
     caller's to establish. What is here is what granting one does.
     """
-    _retry_notices._emit_phase(gh, issue, state, _retry_values.RetryCapPhase.CONTINUED)
+    _retry_park_state.RETRY_CAP_PARK.emit(gh, issue, state, _retry_values.RetryCapPhase.CONTINUED)
     state.set(_retry_values.RETRY_CAP_CONTINUED, _retry_values._GRANTED_ATTEMPTS)
     state.set(_retry_values._RETRY_WINDOW_START, _usage._now_iso())
     state.set(_retry_values._RETRY_COUNT, 0)
     state.set(_retry_values._AWAITING_HUMAN, False)
     state.set(_retry_values._PARK_REASON, None)
     state.state_data.pop(_retry_values.RETRY_CAP_STAGE, None)
-    _retry_park_state._settle_notice(state)
+    _retry_park_state.RETRY_CAP_PARK.settle(state)

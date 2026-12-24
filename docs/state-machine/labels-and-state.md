@@ -4368,6 +4368,8 @@ The keys that matter for the state machine fall into a few groups:
   spend the issue has moved off. `agent_run_limit_displaced` is the park this one went up in front of —
   `{"awaiting_human": bool, "park_reason": str | null}`, read off the durable state the circuit refused on and recorded
   only when the park is TAKEN (a park re-taken over itself would record itself). It is what the grant below puts back.
+  The notice is said, recognized, and replayed by the protocol this park shares with the retry cap
+  ([`park_notices.py`](../../orchestrator/workflow/engine/park_notices.py), over `run_limit_state.RUN_LIMIT_PARK`).
   Before it is said again the thread is read for it, and only a comment **this orchestrator wrote** above the
   `last_action_comment_id` watermark counts as the receipt (`github.comments.authored_by_us`, the same author check
   every park-notice reconciliation gates on); a thread that could not be READ is its own answer and the tick says
@@ -4533,7 +4535,8 @@ the same issue's day of tokens — and it is decided on
 [`retry_ledger.py`](../../orchestrator/workflow/engine/retry_ledger.py), which every stage's gate reads.
 [`retry_budget.py`](../../orchestrator/workflow/engine/retry_budget.py) owns the shared parking form and continuation;
 [`retry_park_state.py`](../../orchestrator/workflow/engine/retry_park_state.py) holds the durable obligation and
-[`retry_notices.py`](../../orchestrator/workflow/engine/retry_notices.py) delivers and reconciles it.
+declares it (`RETRY_CAP_PARK`) to [`park_notices.py`](../../orchestrator/workflow/engine/park_notices.py), the
+protocol the agent-run-limit park shares, which delivers, reconciles, and replays it.
 [`retry_hold.py`](../../orchestrator/workflow/engine/retry_hold.py) asks a standing park the one ladder the three
 stage owners hold it with, each owner answering which replies count, what a grant retires, and how it is written.
 The ledger answers a decision and posts nothing: what a refusal
@@ -4585,7 +4588,7 @@ the budget never sees, which is the late adjudication and its live generation.
   The one park whose delivery does not move the boundary that far is the one an initial decomposition takes in place
   of the fresh spawn a parked edit bought: bounded, since no run read the replies that edit's read held, it stops
   below them, and an initial decomposition's stage entry replays it inside the same bounded scope, so the repair of a
-  lost write behind its notice walks rather than ratchets (`retry_notices._reconcile_notice`). Its answer is read
+  lost write behind its notice walks rather than ratchets (`park_notices.reconcile`). Its answer is read
   past the newest comment of ours on the thread rather than past the boundary, so those replies — a bare
   `/orchestrator continue` among them — still predate the question and buy nothing. The continuation that does
   answer it leaves them past the boundary beside its own words, and the fresh spawn it buys is handed them whole.

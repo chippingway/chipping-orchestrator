@@ -440,13 +440,19 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     decomposition_prompts.py
                             the decomposition prompt and reply contract (`_MANIFEST_CONTRACT`), a rejected manifest's
                             correction prompt, and the notes or `split_rationale` carried into implementation
+    park_notice_values.py   the spec a park owing its thread a notice declares (`ParkSpec`: reason, notice key, event,
+                            label, boundedness, message and stage readers, phases), `NoticeReading`, and the
+                            unreadable-thread sentinel
+    park_notices.py         the notice protocol the run-limit and retry-cap parks share over their spec: whether the
+                            park stands, bot-authored reconciliation and its watermark repair, delivery, and the held
+                            replay
     retry_values.py         daily-retry decisions, notice phases, pinned keys, and the bounded continuation and
                             rolling-window constants
     retry_ledger.py         daily slot consumption, window expiry, and the remaining granted attempt; a standing
                             retry-cap park refuses even when time or configuration would otherwise reopen the budget
     retry_park_state.py     the durable retry-cap park, its recorded stage, and the exact notice still owed to the
-                            thread; settling the sentence grants no launch
-    retry_notices.py        bot-authored notice reconciliation, delivery, watermark advancement, and audit phases
+                            thread, declared to the shared protocol as the unbounded `RETRY_CAP_PARK`; settling the
+                            sentence grants no launch
     retry_budget.py         the shared charge-or-park form, persist-before-post ordering, stage-entry notice replay, and
                             the one bounded continuation
     retry_hold.py           the hold a standing retry-cap park takes: the owed notice asked before the thread is read,
@@ -473,10 +479,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             allowance and count across state projection
     run_limit_values.py     the lifetime-limit notice record, the audit phases, the pinned park fields, and
                             `DisplacedPark`, the park a run-limit park goes up in front of
-    run_limit_state.py      the standing lifetime-limit park and its owed sentence, and the park it stands in front of,
-                            recorded and put back (`_restore_displaced`)
-    run_limit.py            persist a supplied exhaustion reading before its budget event and notice, reconcile
-                            bot-authored delivery, and replay the sentence still owed
+    run_limit_state.py      the standing lifetime-limit park and its owed sentence, declared to the shared protocol as
+                            the bounded `RUN_LIMIT_PARK`, and the park it stands in front of, recorded and put back
+                            (`_restore_displaced`)
+    run_limit.py            persist a supplied exhaustion reading before its budget event and the notice the shared
+                            protocol reconciles and delivers
     terminal_reading.py     one guarded linked-PR reading for both endings, retaining failed reads and deferring a
                             merged publication to its merge path when recovering a human-closed issue
     terminal_context.py     the issue, publication, pinned state, and stage one ending is attributed to, with its

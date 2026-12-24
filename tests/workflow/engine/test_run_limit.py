@@ -16,10 +16,11 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import (
-    run_limit as _run_limit,
+    park_notices as _park_notices,
     run_limit_state as _run_limit_state,
     run_limit_values as _run_limit_values,
 )
+from orchestrator.workflow.engine.park_notice_values import NoticeReading
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.engine import (
     run_budget_test_support as budget,
@@ -29,6 +30,8 @@ from tests.workflow.engine import (
 )
 
 _MESSAGE = "message"
+
+_PARK = _run_limit_state.RUN_LIMIT_PARK
 
 # A reading no sentence written for the full allowance is about: the ceiling a
 # human moved, and the runs an issue spent under it.
@@ -95,11 +98,11 @@ class StandingParkTest(unittest.TestCase):
         ):
             with self.subTest(fields=fields):
                 self.assertFalse(
-                    _run_limit_state._park_stands(_limit_seeds.state_with(**fields)),
+                    _park_notices.stands(_limit_seeds.state_with(**fields), _PARK),
                 )
 
     def test_the_pair_is_the_park(self) -> None:
-        self.assertTrue(_run_limit_state._park_stands(_limit_seeds.parked_state()))
+        self.assertTrue(_park_notices.stands(_limit_seeds.parked_state(), _PARK))
 
     def test_a_grant_restores_the_standing_park(self) -> None:
         # Recorded as the run-limit park goes up and restored as the grant
@@ -337,7 +340,7 @@ class NoticeDeliveryTest(unittest.TestCase):
         })
 
     def test_delivery_says_it_once_and_records_it(self) -> None:
-        said = _run_limit._deliver_notice(self.gh, self.issue, self.state)
+        said = _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertTrue(said)
         self.assertNotIn(support.NOTICE, self.state.state_data)
@@ -363,7 +366,7 @@ class NoticeDeliveryTest(unittest.TestCase):
             user=FakeUser(support.TRUSTED_AUTHOR),
         ))
 
-        _run_limit._deliver_notice(self.gh, self.issue, self.state)
+        _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertEqual(
             self.state.get(support.LAST_ACTION_COMMENT_ID), support.WATERMARK,
@@ -371,10 +374,10 @@ class NoticeDeliveryTest(unittest.TestCase):
         self.assertNotIn(support.NOTICE, self.state.state_data)
 
     def test_a_settled_obligation_says_nothing(self) -> None:
-        _run_limit._deliver_notice(self.gh, self.issue, self.state)
+        _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertFalse(
-            _run_limit._deliver_notice(self.gh, self.issue, self.state),
+            _park_notices.deliver(self.gh, self.issue, self.state, _PARK),
         )
         self.assertEqual(len(self.gh.posted_comments), 1)
 
@@ -385,7 +388,7 @@ class NoticeDeliveryTest(unittest.TestCase):
             patch.object(self.gh, "comment", side_effect=RuntimeError("nope")),
             self.assertRaises(RuntimeError),
         ):
-            _run_limit._deliver_notice(self.gh, self.issue, self.state)
+            _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertIn(support.NOTICE, self.state.state_data)
         self.assertEqual(support.phases(self.gh), [])
@@ -395,15 +398,21 @@ class NoticeReconciliationTest(unittest.TestCase):
     """A sentence the thread already carries is not said a second time."""
 
     def test_a_posted_notice_is_recorded_not_repeated(self) -> None:
-        gh, state, reading = self._reconcile(
-            FakeComment(
-                id=support.WATERMARK + 5,
-                body=f"@ops {support.notice_text()}",
-                user=FakeUser(support.BOT_LOGIN),
-            ),
-        )
+        with self.assertLogs(support.CHANNEL, "INFO") as logged:
+            gh, state, reading = self._reconcile(
+                FakeComment(
+                    id=support.WATERMARK + 5,
+                    body=f"@ops {support.notice_text()}",
+                    user=FakeUser(support.BOT_LOGIN),
+                ),
+            )
+            said = "\n".join(logged.output)
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.SAID)
+        self.assertIs(reading, NoticeReading.SAID)
+        self.assertIn(
+            "already carries its agent-run-limit notice; recording it as said",
+            said,
+        )
         self.assertEqual(gh.posted_comments, [])
         self.assertNotIn(support.NOTICE, state.state_data)
         # Repaired to the comment that carried it -- the id the write that
@@ -430,7 +439,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             ),
         )
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.SAID)
+        self.assertIs(reading, NoticeReading.SAID)
         self.assertNotIn(support.NOTICE, state.state_data)
         self.assertEqual(
             state.get(support.LAST_ACTION_COMMENT_ID), support.WATERMARK,
@@ -450,7 +459,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             ),
         )
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.UNSAID)
+        self.assertIs(reading, NoticeReading.UNSAID)
         self.assertIn(support.NOTICE, state.state_data)
         self.assertEqual(support.phases(gh), [])
 
@@ -466,7 +475,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             ),
         )
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.UNSAID)
+        self.assertIs(reading, NoticeReading.UNSAID)
         self.assertIn(support.NOTICE, state.state_data)
         self.assertEqual(
             state.get(support.LAST_ACTION_COMMENT_ID), support.WATERMARK,
@@ -480,20 +489,27 @@ class NoticeReconciliationTest(unittest.TestCase):
         gh, issue = support.issue_and_client()
         state = _limit_seeds.parked_state(owing=True)
 
-        with patch.object(gh, "comments_after", side_effect=RuntimeError("502")):
-            reading = _run_limit._reconcile_notice(gh, issue, state)
+        with (
+            patch.object(gh, "comments_after", side_effect=RuntimeError("502")),
+            self.assertLogs(support.CHANNEL, "ERROR") as logged,
+        ):
+            reading = _park_notices.reconcile(gh, issue, state, _PARK)
+            self.assertIn(
+                "could not be read for an agent-run-limit notice already posted",
+                "\n".join(logged.output),
+            )
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.UNREADABLE)
+        self.assertIs(reading, NoticeReading.UNREADABLE)
         self.assertIn(support.NOTICE, state.state_data)
 
     def test_an_obligation_nobody_holds_is_said(self) -> None:
         gh, issue = support.issue_and_client()
 
-        reading = _run_limit._reconcile_notice(
-            gh, issue, _limit_seeds.parked_state(),
+        reading = _park_notices.reconcile(
+            gh, issue, _limit_seeds.parked_state(), _PARK,
         )
 
-        self.assertIs(reading, _run_limit_values.NoticeReading.SAID)
+        self.assertIs(reading, NoticeReading.SAID)
         self.assertEqual(support.phases(gh), [])
 
     def _reconcile(self, *comments):
@@ -501,7 +517,7 @@ class NoticeReconciliationTest(unittest.TestCase):
         state = _limit_seeds.parked_state(owing=True, **{
             support.LAST_ACTION_COMMENT_ID: support.WATERMARK,
         })
-        reading = _run_limit._reconcile_notice(gh, issue, state)
+        reading = _park_notices.reconcile(gh, issue, state, _PARK)
         return gh, state, reading
 
 
@@ -522,7 +538,7 @@ class NoticeReplayTest(unittest.TestCase):
         state = _limit_seeds.parked_state(owing=True)
 
         self.assertTrue(
-            _run_limit._replay_owed_notice(self.gh, self.issue, state),
+            _park_notices.replay(self.gh, self.issue, state, _PARK),
         )
 
         posted = self.gh.posted_comments[-1][1]
@@ -537,7 +553,7 @@ class NoticeReplayTest(unittest.TestCase):
         for state in (_limit_seeds.parked_state(), _limit_seeds.state_with()):
             with self.subTest(state=state.state_data):
                 self.assertFalse(
-                    _run_limit._replay_owed_notice(self.gh, self.issue, state),
+                    _park_notices.replay(self.gh, self.issue, state, _PARK),
                 )
 
         self.assertEqual(self.gh.posted_comments, [])
@@ -549,8 +565,8 @@ class NoticeReplayTest(unittest.TestCase):
         with patch.object(
             self.gh, "comments_after", side_effect=RuntimeError("502"),
         ):
-            replayed = _run_limit._replay_owed_notice(
-                self.gh, self.issue, state,
+            replayed = _park_notices.replay(
+                self.gh, self.issue, state, _PARK,
             )
 
         self.assertFalse(replayed)

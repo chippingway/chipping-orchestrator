@@ -24,8 +24,8 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     messages as _messages,
+    park_notices as _park_notices,
     retry_budget as _retry_budget,
-    retry_notices as _retry_notices,
     retry_park_state as _retry_park_state,
     retry_values as _retry_values,
 )
@@ -94,7 +94,7 @@ def park_owns_the_tick(
     The refusal is recorded either way, because a park nobody can see going on
     refusing is one an operator reads as a workflow that stopped for no reason.
     """
-    if not _retry_park_state._park_stands(state):
+    if not _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         return False
     if _park_is_explained(issue, state, hold):
         if _continuation_is_bought(gh, issue, state, hold):
@@ -105,7 +105,7 @@ def park_owns_the_tick(
             "trusted /orchestrator continue buys another attempt",
             issue.number, hold.holding,
         )
-    _retry_notices._emit_phase(
+    _retry_park_state.RETRY_CAP_PARK.emit(
         gh, issue, state, _retry_values.RetryCapPhase.STANDING,
     )
     return True
