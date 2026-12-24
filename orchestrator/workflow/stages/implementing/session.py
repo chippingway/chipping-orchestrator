@@ -210,8 +210,9 @@ def _build_dev_spawn_prompt(
     (issue body + recent comments) pointed at the committed branch where the
     retired session's work survives. When the followup already embeds the
     tracked-repos block (documentation prompts), no sibling specs are passed so
-    the block builder returns "" -- otherwise the composed prompt would list
-    the tracked repos twice.
+    the issue-context preamble (`prompt_context._issue_context`) renders the
+    body and conversation without the repository listing -- otherwise the
+    composed prompt would list the tracked repos twice.
 
     The conversation is the caller's frozen one wherever it holds one, because
     the prompt and the record of what the prompt delivered have to come off

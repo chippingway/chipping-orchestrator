@@ -78,7 +78,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     prompt_inputs.py        immutable issue text, comment values and authors, and a developer attempt's prompt,
                             requirements revision, and the change request it delivers, if any (`findings`)
     prompt_context.py       `IssueRequirements` (the issue and comments frozen for rendering and hashing), conversation
-                            excerpts, bounded tracked-repository context, and the read for recorded prompt deliveries
+                            excerpts, the issue-context preamble (body, thread, bounded tracked-repository context)
+                            the implement, respawn, documentation, review, question, discussion, decompose, and late
+                            adjudication prompts open on, and the read for recorded prompt deliveries
     delivery_fields.py      the names a prompt's delivery is spelled in: the four input surfaces, input statuses,
                             refusal reasons, and the pinned watermark fields a settlement writes
     delivery_records.py     the record of which inputs entered a developer prompt, each under its own surface and status

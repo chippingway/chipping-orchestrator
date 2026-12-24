@@ -146,8 +146,6 @@ _REVISION_PROMPT = (
     "{foreground}"
 )
 
-_NO_BODY = "(no body)"
-
 
 def _revise_from_guidance(
     context: _LateContext, signal: _LateContentSignal,
@@ -383,7 +381,7 @@ def _revision_prompt(issue: IssueText, guidance: tuple) -> str:
     return _REVISION_PROMPT.format(
         title=(issue.title or "").strip() or f"#{issue.number}",
         body=_messages._as_blockquote(
-            (issue.body or "").strip() or _NO_BODY,
+            (issue.body or "").strip() or _prompt_notes._NO_BODY,
         ),
         guidance=quoted or f"(see issue #{issue.number})",
         commit_style=_prompt_notes._COMMIT_STYLE_NOTE,

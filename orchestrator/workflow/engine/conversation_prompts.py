@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Question, design-discussion, pull-request follow-up, and human-reply resume prompts.
 
-Conversation context comes from the common trusted-thread reader. Discussion
+The question and discussion prompts open on the shared issue-context preamble
+(`prompt_context._issue_context`), which carries the trusted thread. Discussion
 rounds carry the publication and commit instructions their confirmed plan needs;
 question and follow-up rounds preserve the response markers their readers expect,
 and the developer resumes restate the report contract beside them."""
@@ -40,16 +41,11 @@ def _build_question_prompt(
     framing defers write permission to the surrounding prompt, which
     grants none here).
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
         f"You are answering a standing question on GitHub issue "
         f"#{issue.number}: {issue.title!r}.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         "Read the issue and the conversation above, inspect the codebase "
         "with read-only commands (`git ls-files`, `git log`, `cat`, "
         "`grep`, etc.), and write a focused answer to the open question. "
@@ -126,16 +122,11 @@ def _build_discussion_prompt(
     than spelled here because the owner that refuses to publish anything else
     is the owner that names it.
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
         f"You are opening an architecture discussion on GitHub issue "
         f"#{issue.number}: {issue.title!r}.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         "Nobody has asked you to implement anything. This is a design "
         "conversation with the humans on the thread, and the only thing it "
         "produces is your written analysis.\n\n"

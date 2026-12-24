@@ -38,10 +38,7 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import (
-    prompt_context as _prompt_context,
-    prompt_notes as _prompt_notes,
-)
+from orchestrator.workflow.engine import prompt_context as _prompt_context
 from orchestrator.workflow.engine.prompt_context import _SECTION_SEP
 from orchestrator.workflow.stages.decomposition import state as _decomposition_state
 from orchestrator.workflow.stages.decomposition.validation import _MAX_CHILDREN
@@ -129,15 +126,10 @@ def _build_decompose_prompt(
     comments_text: str,
     specs: list[_config_models.RepoSpec],
 ) -> str:
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
         f"You are the decomposer for GitHub issue #{issue.number}: {issue.title!r}.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         "Decide whether this issue's COMPLETE deliverable can be implemented "
         "in ONE coding-agent context. If yes, return decision='single'. If "
         "no, propose a list of smaller child issues, each manageable in one "

@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared prompt placeholders, foreground-run instructions, commit and report contracts, and review-item labels.
 
+The two placeholders, for an empty issue body and an empty thread, are spelled
+here once: the issue-context preamble (`prompt_context._issue_context`) reads
+them, and so do the prompts that quote the body or the thread outside it.
 Foreground instructions spell out the one-shot execution model and the AGY
 asynchronous-command contract (waiting within the current response via tools
 like `manage_task` while `RUNNING`). The developer report contract is spelled

@@ -155,9 +155,9 @@ def _build_user_content_change_prompt(
     it's supposed to react to.
     """
     title = (issue.title or "").strip() or f"#{issue.number}"
-    body = (issue.body or "").strip() or "(no body)"
+    body = (issue.body or "").strip() or _prompt_notes._NO_BODY
     quoted = _messages._as_blockquote(body)
-    convo = comments_text or "(no prior comments)"
+    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
     return (
         "The human edited the issue while you were working on it. Re-read the "
         "updated title, body, and conversation below, decide whether your "
