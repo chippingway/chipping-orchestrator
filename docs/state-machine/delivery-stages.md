@@ -330,7 +330,7 @@ Result routing in `_post_user_content_change_result`:
   `workflow:implementing` the drift path publishes through the shared committed-work seam, so the size gate measures
   the resumed commit before `_on_commits` opens/pushes the PR;
 - on `workflow:validating`, `in_review` and `workflow:resolving_conflict`, where the caller names what its resume was
-  `handed`, a commit this run made is held to the developer report contract (`validating/drift_reports.py`): the
+  `handed`, a commit this run made is held to the developer report contract (`validating/fix_disposition.py`): the
   report is recorded as `developer_report_delivery` BEFORE the size gate reads the candidate, under that stage's route
   and the requirements revision that caller handed it — on all three the fingerprint of the read its own prompt was
   built from, which is also the baseline that read's settlement writes — never the baseline as it stands when

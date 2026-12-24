@@ -856,9 +856,9 @@ counts any other version as unsupported.
 
 **Limits:** Declared public exports are the supported entry points, changed only as [C-03] allows; importing workflow
 labels must still leave the workflow engine unloaded. Where an owner defines the typed request or context an entry is
-driven by -- an agent run's options, a scheduler submission, a dev resume, a coordinated developer run, a base-sync
-route -- callers build that record and the entry takes it as its one signature, so a test patching the owner and a
-caller reaching it meet the same parameters.
+driven by -- an agent run's options, a scheduler submission, a dev resume, a coordinated developer run, a finished
+developer fix, a base-sync route -- callers build that record and the entry takes it as its one signature, so a test
+patching the owner and a caller reaching it meet the same parameters.
 
 **Specs:** [ownership](architecture.md#top-level-layout),
 [development conventions](../.agents/skills/develop/SKILL.md#workflow-owners-and-stage-modules).

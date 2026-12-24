@@ -9,8 +9,9 @@ import unittest
 
 from orchestrator.workflow.engine import content_hash as _content_hash, prompt_context as _prompt_context
 from orchestrator.workflow.stages.validating import (
-    dev_fix as _dev_fix,
     drift_outcomes as _drift_outcomes,
+    fix_disposition as _fix_disposition,
+    models as _models,
     state as _state,
 )
 from tests.workflow import published_reports as _published_reports
@@ -497,14 +498,12 @@ class ValidatingDevFixInterruptedHelperTest(
             last_message="partial output before the shutdown SIGTERM",
         )
 
-        pushed = _dev_fix._handle_dev_fix_result(
+        pushed = _fix_disposition._handle_dev_fix_result(
             helper_github,
             _TEST_SPEC,
             helper_issue,
             helper_state,
-            Path("/tmp/wt"),
-            agent_result,
-            PRE_FIX_SHA,
+            _models._DevFixRun(Path("/tmp/wt"), agent_result, PRE_FIX_SHA),
         )
 
         self.assertFalse(pushed)
@@ -532,9 +531,7 @@ class ValidatingDevFixInterruptedHelperTest(
             _TEST_SPEC,
             helper_issue,
             helper_state,
-            Path("/tmp/wt"),
-            agent_result,
-            PRE_FIX_SHA,
+            _models._DevFixRun(Path("/tmp/wt"), agent_result, PRE_FIX_SHA),
         )
 
         # Reported parked, but WITHOUT swallowing the partial message as an

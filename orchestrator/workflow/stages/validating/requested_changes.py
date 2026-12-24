@@ -369,41 +369,40 @@ def _finish_requested_fix(
         context.spec,
         context.issue,
         context.state,
-        attempt.run.worktree,
-        attempt.run.agent_result,
-        attempt.run.before_sha,
-        # The issue is on `fixing` by the spawn -- flipped there remotely by
-        # the caller, or already there where the fixing stage's recovery
-        # launched a developer a handed request still owed -- and the size gate
-        # reading the label off an object a flip did not go through would
-        # freeze `validating` -- the state the issue has LEFT -- and a settled
-        # adjudication would continue there instead of finishing the fix loop.
-        # Named for the same reason the resume above is.
-        stage=WorkflowLabel.FIXING,
-        # The round this route counts, handed to the gate for the exit where
-        # this caller never reaches the lines below: a hold relabels to the
-        # adjudication, and an authorized settlement publishes the accepted
-        # commit itself, so nothing behind here counts it.
-        spends=owed,
-        # The road this run came down, which is what holds it to the report
-        # contract, and the same frozen pair above -- which on the road with no
-        # code in it is the ONLY thing that carries the round, since the write
-        # that settles the report is the first write a handover nothing
-        # published has earned. The mark rides beside it for the relabel below
-        # that may not land. The revision is left to the pinned baseline: no
-        # drift check snapshotted one for this route, and the reviewer round
-        # runs behind the one the tick's own drift check left. The report is
-        # recorded decided on what the request's retirement is decided on and
-        # on everything the request stands on -- the settled report pair and
-        # every verification evidence record it was reviewed over -- as the
-        # tick read them, so a recovery that read that subject again before
-        # finishing the round (`captured_fix`) records nothing over a subject
-        # another road moved, or damaged, while it read.
-        handed=_records.HandedRun(
-            WorkflowLabel.FIXING,
-            spends=owed.fields + _SETTLES_THE_ROUND,
-            retires=_RETIRES,
-            decided_on=_review_writes.ANSWERED.decided_on | _review_writes.VERDICT_STANDS_ON,
+        attempt.run.entering(
+            # The issue is on `fixing` by the spawn -- flipped there remotely by
+            # the caller, or already there where the fixing stage's recovery
+            # launched a developer a handed request still owed -- and the size gate
+            # reading the label off an object a flip did not go through would
+            # freeze `validating` -- the state the issue has LEFT -- and a settled
+            # adjudication would continue there instead of finishing the fix loop.
+            # Named for the same reason the resume above is.
+            stage=WorkflowLabel.FIXING,
+            # The round this route counts, handed to the gate for the exit where
+            # this caller never reaches the lines below: a hold relabels to the
+            # adjudication, and an authorized settlement publishes the accepted
+            # commit itself, so nothing behind here counts it.
+            spends=owed,
+            # The road this run came down, which is what holds it to the report
+            # contract, and the same frozen pair above -- which on the road with no
+            # code in it is the ONLY thing that carries the round, since the write
+            # that settles the report is the first write a handover nothing
+            # published has earned. The mark rides beside it for the relabel below
+            # that may not land. The revision is left to the pinned baseline: no
+            # drift check snapshotted one for this route, and the reviewer round
+            # runs behind the one the tick's own drift check left. The report is
+            # recorded decided on what the request's retirement is decided on and
+            # on everything the request stands on -- the settled report pair and
+            # every verification evidence record it was reviewed over -- as the
+            # tick read them, so a recovery that read that subject again before
+            # finishing the round (`captured_fix`) records nothing over a subject
+            # another road moved, or damaged, while it read.
+            handed=_records.HandedRun(
+                WorkflowLabel.FIXING,
+                spends=owed.fields + _SETTLES_THE_ROUND,
+                retires=_RETIRES,
+                decided_on=_review_writes.ANSWERED.decided_on | _review_writes.VERDICT_STANDS_ON,
+            ),
         ),
     )
     if outcome not in _state._REPORTING_OUTCOMES:

@@ -103,6 +103,7 @@ from orchestrator.workflow.stages.implementing import (
 from orchestrator.workflow.stages.validating import (
     drift_outcomes as _drift_outcomes,
     drift_reports as _drift_reports,
+    models as _validating_models,
     report_hold as _report_hold,
     report_settlement as _report_settlement,
     state as _validating_state,
@@ -212,14 +213,16 @@ def _disposes(
     _resume_records._stages_the_candidate(ctx.state, lease, after_sha, pr_number)
     alone = _resume_records._saved_by_a_report_alone(ctx.state, lease, after_sha, pr_number)
     outcome = _drift_outcomes._post_user_content_change_result(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, run.worktree,
-        run.dev_result, before_sha,
-        after_sha=after_sha,
-        published_head=lease,
-        spends=_transitions._settles_the_held_round(_DRIFT_RESOLVED, after_sha),
-        handed=_records.HandedRun(
-            WorkflowLabel.RESOLVING_CONFLICT, revision,
-            retires=alone,
+        ctx.gh, ctx.spec, ctx.issue, ctx.state,
+        _validating_models._DevFixRun(
+            run.worktree, run.dev_result, before_sha,
+            after_sha=after_sha,
+            published_head=lease,
+            spends=_transitions._settles_the_held_round(_DRIFT_RESOLVED, after_sha),
+            handed=_records.HandedRun(
+                WorkflowLabel.RESOLVING_CONFLICT, revision,
+                retires=alone,
+            ),
         ),
     )
     if outcome == _validating_state._OUTCOME_PUSHED:
