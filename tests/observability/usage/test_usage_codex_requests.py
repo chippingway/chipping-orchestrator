@@ -21,6 +21,7 @@ from orchestrator.observability.usage import (
     protocol as _protocol,
     unpriced as _unpriced,
 )
+from orchestrator.settings import agent_backends as _agent_backends
 from tests.observability.usage import (
     usage_codex_events as _codex,
     usage_codex_pricing_cases as _pricing,
@@ -462,7 +463,7 @@ class CodexUsageRowTest(unittest.TestCase):
     def _row_metrics(self, row: codex_requests.CodexUsageRow) -> _metrics.UsageMetrics:
         """A run whose one record is `row`, its cost selected with no CLI-reported amount beside the estimate."""
         pricing = row.price()
-        metrics = _metrics.UsageMetrics(backend=_protocol.CODEX)
+        metrics = _metrics.UsageMetrics(backend=_agent_backends.CODEX)
         cost = _event_stream.select_cost(None, pricing.estimate, has_usage=True, floor=pricing.floor)
         metrics.apply_cost(cost, pricing.unpriced)
         return metrics

@@ -11,7 +11,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from orchestrator.observability.usage import cost_evidence, price_catalogue, protocol, trajectory as usage_trajectory
+from orchestrator.observability.usage import cost_evidence, price_catalogue, trajectory as usage_trajectory
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import trajectories_test_support as support
 from tests.observability.usage import usage_agy_stream_capture as agy_capture
@@ -54,6 +55,9 @@ class ExitUsageSpanTest(support.RecordAgentExitTrajectorySupport):
             analytics_path = Path(sink_dir) / support.ANALYTICS_FILENAME
             trajectory_path = Path(sink_dir) / support.TRAJECTORY_FILENAME if trajectory else None
             self._emit(
-                stdout=_AGY_STDOUT, backend=protocol.AGY, analytics_path=analytics_path, traj_path=trajectory_path,
+                stdout=_AGY_STDOUT,
+                backend=agent_backends.AGY,
+                analytics_path=analytics_path,
+                traj_path=trajectory_path,
             )
             return cost_evidence.recorded_cost(read_records(analytics_path)[0])

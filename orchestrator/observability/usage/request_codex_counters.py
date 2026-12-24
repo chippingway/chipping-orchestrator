@@ -38,6 +38,7 @@ from orchestrator.observability.usage import (
     request_scan,
 )
 from orchestrator.observability.usage.request_normalization import Reading
+from orchestrator.settings import agent_backends
 
 CACHE_WRITES = "cache_write_input_tokens"
 REASONING_FLAG = "last_usage_includes_reasoning"
@@ -100,7 +101,7 @@ class Counters:
         neutral = {COUNTERS[counter]: reading for counter, reading in self.readings.items()}
         if neutral.get(normalization.CACHE_WRITE) == _NOTHING:
             neutral[normalization.CACHE_WRITE] = Reading()
-        return normalization.normalize(protocol.CODEX, neutral)
+        return normalization.normalize(agent_backends.CODEX, neutral)
 
     def repeats(self, previous: Counters | None, moving: Collection[str]) -> bool:
         """Whether this running sum is the one `previous` already reported -- nothing at all, where none was -- beside a

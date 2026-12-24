@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 from orchestrator.observability.analytics import sink as analytics_sink
 from orchestrator.observability.usage import (
-    protocol,
     request_compactions as compactions,
     trajectory as usage_trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import trajectories_test_support as support
 from tests.observability.usage import (
@@ -83,7 +83,7 @@ class CompactionFieldSinkTest(support.RecordAgentExitTrajectorySupport):
         self.assertEqual(len(written[0][_REQUEST_USAGE][_MARKERS]), 1)
 
     def test_no_marking_source_is_unavailable(self) -> None:
-        _, baseline = self._written_records(stdout=_AGY_STDOUT, backend=protocol.AGY)
+        _, baseline = self._written_records(stdout=_AGY_STDOUT, backend=agent_backends.AGY)
         self.assertEqual(support.compactions_stated(baseline[0]), _UNAVAILABLE)
 
 

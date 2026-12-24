@@ -6,11 +6,11 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.observability.usage import (
-    protocol,
     request_coverage as coverage,
     request_models as models,
     request_normalization as normalization,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import usage_claude_request_streams as stream, usage_request_cases as cases
 
 _CONTEXT = normalization.CONTEXT_INPUT_TOKENS
@@ -76,7 +76,7 @@ _LIFETIME_CASES = (
 
 
 def _single(*lines: str) -> cases.Collected:
-    return cases.collected(_INIT, *lines, _TERMINAL, backend=protocol.CLAUDE)
+    return cases.collected(_INIT, *lines, _TERMINAL, backend=agent_backends.CLAUDE)
 
 
 def _closing_reading(closes: tuple[str, ...]) -> tuple[object, ...]:

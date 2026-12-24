@@ -10,8 +10,8 @@ from unittest import TestCase, main, mock
 
 from orchestrator.agents.models import AgentResult, TerminalFailure, ToolLifecycle
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.observability.usage import protocol as _protocol
 from orchestrator.observability.usage.metrics import UsageMetrics
+from orchestrator.settings import agent_backends as _agent_backends
 from orchestrator.workflow.engine import (
     guards as _guards,
     prompt_inputs as _inputs,
@@ -97,7 +97,7 @@ def _incomplete_result(
         "invoked": True,
         "unfinished_steps": unfinished_steps,
         "usage": UsageMetrics(
-            backend=_protocol.AGY,
+            backend=_agent_backends.AGY,
             input_tokens=_INCOMPLETE_IN_TOKENS,
             output_tokens=_INCOMPLETE_OUT_TOKENS,
         ),
@@ -121,7 +121,7 @@ def _completed_result(
         "invoked": True,
         "unfinished_steps": (),
         "usage": UsageMetrics(
-            backend=_protocol.AGY,
+            backend=_agent_backends.AGY,
             input_tokens=_COMPLETED_IN_TOKENS,
             output_tokens=_COMPLETED_OUT_TOKENS,
         ),
@@ -139,7 +139,7 @@ _QUOTA_STOPS = (_NAMED_QUOTA, _UNNAMED_QUOTA)
 # another: the configured command, at round 0 with no retry counted.
 _LAUNCH = _developer_run._DevLaunch(
     stage=_STAGE,
-    backend=_protocol.AGY,
+    backend=_agent_backends.AGY,
     agent_spec=_AGENT_SPEC,
     resume_session_id=None,
     review_round=0,
@@ -186,7 +186,7 @@ class _AGYRecoveryBase(TestCase):
         self.assertIs(budget, self.budget)
         self.assertEqual(
             (request.agent_role, request.backend, request.cwd, request.stage, request.agent_spec, request.extra_args),
-            ("developer", _protocol.AGY, self.worktree, _STAGE, _AGENT_SPEC, _EXTRA_ARGS),
+            ("developer", _agent_backends.AGY, self.worktree, _STAGE, _AGENT_SPEC, _EXTRA_ARGS),
         )
         return request
 
@@ -269,7 +269,7 @@ class AGYRecoveryUntouchedTest(_AGYRecoveryBase):
             self._assert_backend_result(untouched, completed)
             self.assertFalse(paused)
             tracked_mock.assert_called_once()
-            self.assertEqual(tracked_mock.call_args.args[2].backend, _protocol.AGY)
+            self.assertEqual(tracked_mock.call_args.args[2].backend, _agent_backends.AGY)
 
     def test_missing_conversation_stops_recovery(self) -> None:
         incomplete = _incomplete_result(session_id=None)
@@ -413,7 +413,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
             stderr="unfinished tool steps",
             unfinished_steps=(_UNFINISHED_STEP,),
             usage=UsageMetrics(
-                backend=_protocol.AGY,
+                backend=_agent_backends.AGY,
                 input_tokens=_CIRCUIT_IN_ONE,
                 output_tokens=_CIRCUIT_OUT_ONE,
             ),
@@ -427,7 +427,7 @@ class AGYRecoveryGuardsAndCircuitTest(_AGYRecoveryBase):
             stderr="",
             unfinished_steps=(),
             usage=UsageMetrics(
-                backend=_protocol.AGY,
+                backend=_agent_backends.AGY,
                 input_tokens=_CIRCUIT_IN_TWO,
                 output_tokens=_CIRCUIT_OUT_TWO,
             ),
@@ -477,7 +477,7 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
                 self._assert_retired(stopped.session_id or _LAUNCHED_SESSION)
         self.assertEqual(
             [
-                _developer_run._should_recover_incomplete_agy(_protocol.AGY, ran, False, PinnedState())
+                _developer_run._should_recover_incomplete_agy(_agent_backends.AGY, ran, False, PinnedState())
                 for ran in (_incomplete_result(terminal_failure=_QUOTA_FAILURE), _incomplete_result())
             ],
             [False, True],

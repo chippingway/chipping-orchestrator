@@ -70,8 +70,8 @@ _CONTEXT = AgentExitContext(
     issue=1,
     stage="implementing",
     agent_role="developer",
-    backend=protocol.AGY,
-    agent_spec=protocol.AGY,
+    backend=stream.BACKEND,
+    agent_spec=stream.BACKEND,
     resume_session_id=None,
     agent_result=AgentResult(None, "", 0, False, _STDOUT, ""),
     duration_s=float(0),
@@ -99,7 +99,7 @@ def private_stdout() -> str:
 def every_array_trajectory() -> trajectory_models.AgentTrajectory:
     """Two entries in each array a record budget draws from, beside one request usage marker."""
     return trajectory_models.AgentTrajectory(
-        backend=protocol.AGY,
+        backend=stream.BACKEND,
         steps=_STEPS,
         source_items=_SOURCE_ITEMS,
         turns=_TURNS,
@@ -113,7 +113,7 @@ def built(
     cut: int,
 ) -> dict[str, Any]:
     """The record `trajectory` is written as within a budget holding exactly the first `cut` charged `entries`."""
-    usage = metrics.UsageMetrics(backend=protocol.AGY)
+    usage = metrics.UsageMetrics(backend=stream.BACKEND)
     budget = sum(size for _, size in entries[:cut])
     with patch.object(models, "TRAJECTORY_RECORD_BUDGET", budget):
         return serialize.build_trajectory_record(_CONTEXT, trajectory, usage, str)
@@ -132,7 +132,7 @@ def charged_entries(trajectory: trajectory_models.AgentTrajectory) -> list[tuple
     limits = models.current_limits()
     request_usage = trajectory.request_usage
     headline = serialize.trajectory_headline(
-        _CONTEXT, trajectory, metrics.UsageMetrics(backend=protocol.AGY), str, limits,
+        _CONTEXT, trajectory, metrics.UsageMetrics(backend=stream.BACKEND), str, limits,
     )
     steps = [serialize.trajectory_step(step, str, limits) for step in trajectory.steps]
     return [

@@ -12,12 +12,12 @@ from unittest.mock import patch
 
 from orchestrator.observability.usage import (
     event_stream,
-    protocol,
     request_coverage as coverage,
     request_models as models,
     request_normalization as normalization,
     request_scan as scan,
 )
+from orchestrator.settings import agent_backends
 
 _COMPLETE_EVENT = '{"event":"result","result":{}}'
 _TWO_EVENTS = f"{_COMPLETE_EVENT}\n{_COMPLETE_EVENT}"
@@ -116,7 +116,7 @@ def _observation(
         position=0,
         branch_order=0,
         attribution=_attribution(model),
-        usage=normalization.normalize(protocol.AGY, readings),
+        usage=normalization.normalize(agent_backends.AGY, readings),
         raw=MappingProxyType({}),
         status=status,
         settlement="completed-frame",

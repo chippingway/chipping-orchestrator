@@ -50,6 +50,7 @@ orchestrator/py
 !orchestrator/runtime
 !orchestrator/scheduler
 !orchestrator/service
+!orchestrator/settings
 !orchestrator/skills
 !orchestrator/workflow
 

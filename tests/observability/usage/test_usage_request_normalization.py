@@ -7,7 +7,8 @@ from collections.abc import Iterable
 from decimal import Decimal
 from types import MappingProxyType
 
-from orchestrator.observability.usage import protocol, request_normalization as normalization
+from orchestrator.observability.usage import request_normalization as normalization
+from orchestrator.settings import agent_backends
 from tests.observability.usage import usage_request_cases as cases
 
 _Reading = normalization.Reading
@@ -96,19 +97,19 @@ def _evidence(provider: str, readings: MappingProxyType, names: Iterable[str]) -
 _TOTALS_BESIDE_A_MISSING_PART = (
     (
         "below the output alone",
-        protocol.AGY,
+        agent_backends.AGY,
         _readings(output=2, source_total=1),
         MappingProxyType({_SOURCE_TOTAL: _CONFLICTING, _CONTEXT: _MISSING}),
     ),
     (
         "within what the output allows",
-        protocol.AGY,
+        agent_backends.AGY,
         _readings(output=2, source_total=5),
         MappingProxyType({_SOURCE_TOTAL: _OBSERVED, _CONTEXT: _MISSING}),
     ),
     (
         "below the input alone",
-        protocol.CODEX,
+        agent_backends.CODEX,
         _readings(input=_CODEX_INPUT, source_total=_CODEX_INPUT - 1),
         MappingProxyType({_SOURCE_TOTAL: _CONFLICTING, _OUTPUT: _MISSING}),
     ),
@@ -119,7 +120,7 @@ class ProfileSemanticsTest(unittest.TestCase):
     """Each provider's input is read for what it holds, so the context input means one thing for all three."""
 
     def test_antigravity_input_adds_its_cache_reads(self) -> None:
-        usage = normalization.normalize(protocol.AGY, _agy())
+        usage = normalization.normalize(agent_backends.AGY, _agy())
         self.assertEqual(usage.to_dict(), {
             _CONTEXT: _AGY_CONTEXT,
             _OUTPUT: _AGY_OUTPUT,
@@ -141,7 +142,7 @@ class ProfileSemanticsTest(unittest.TestCase):
         })
 
     def test_codex_input_holds_its_cache_reads(self) -> None:
-        usage = normalization.normalize(protocol.CODEX, _readings(
+        usage = normalization.normalize(agent_backends.CODEX, _readings(
             input=_CODEX_INPUT,
             cache_read=_CODEX_CACHED,
             output=_CODEX_OUTPUT,
@@ -164,7 +165,7 @@ class ProfileSemanticsTest(unittest.TestCase):
         )
         for name, readings, lifetime_state in cases:
             with self.subTest(name):
-                usage = normalization.normalize(protocol.CLAUDE, readings)
+                usage = normalization.normalize(agent_backends.CLAUDE, readings)
                 self.assertEqual(usage.count(_CACHE_WRITE), _CLAUDE_WRITE)
                 self.assertEqual(usage.count(_CONTEXT), _CLAUDE_CONTEXT)
                 self.assertEqual(usage.count(_TOTAL), _CLAUDE_CONTEXT + _CLAUDE_OUTPUT)
@@ -174,7 +175,7 @@ class ProfileSemanticsTest(unittest.TestCase):
                     (usage.lifetimes_state, usage.fields[_REASONING].state), (lifetime_state, _MISSING),
                 )
         self.assertEqual(
-            normalization.normalize(protocol.CLAUDE, cases[0][1]).to_dict()[_LIFETIMES],
+            normalization.normalize(agent_backends.CLAUDE, cases[0][1]).to_dict()[_LIFETIMES],
             _split(),
         )
 
@@ -187,7 +188,7 @@ class ProfileSemanticsTest(unittest.TestCase):
 
     def test_contradicted_split_leaves_writes_unknown(self) -> None:
         readings = _claude(cache_write=_CLAUDE_WRITE, **{**_split(), normalization.CACHE_WRITE_ONE_HOUR: 1})
-        usage = normalization.normalize(protocol.CLAUDE, readings)
+        usage = normalization.normalize(agent_backends.CLAUDE, readings)
         evidence = usage.to_dict()[_EVIDENCE]
         for field in (_CACHE_WRITE, _LIFETIMES, _CONTEXT, _TOTAL):
             with self.subTest(field=field):
@@ -201,8 +202,8 @@ class EvidenceTest(unittest.TestCase):
 
     def test_missing_cache_reads_are_not_zero(self) -> None:
         # A step that left its cache reads out establishes no context input; one reporting zero does.
-        missing = normalization.normalize(protocol.AGY, _readings(input=_AGY_INPUT, output=_AGY_OUTPUT))
-        zero = normalization.normalize(protocol.AGY, _agy(cache_read=0))
+        missing = normalization.normalize(agent_backends.AGY, _readings(input=_AGY_INPUT, output=_AGY_OUTPUT))
+        zero = normalization.normalize(agent_backends.AGY, _agy(cache_read=0))
         established = set(missing.to_dict())
         self.assertFalse(established & {_CONTEXT, _TOTAL})
         self.assertEqual(missing.fields[_CONTEXT].state, _MISSING)
@@ -216,17 +217,17 @@ class EvidenceTest(unittest.TestCase):
         )
         for name, readings, field in cases:
             with self.subTest(name):
-                usage = normalization.normalize(protocol.AGY, readings)
+                usage = normalization.normalize(agent_backends.AGY, readings)
                 self.assertEqual(usage.fields[field].state, _CONFLICTING)
                 self.assertIsNone(usage.count(field))
                 self.assertEqual(usage.count(_CONTEXT), _AGY_CONTEXT)
 
     def test_parts_past_their_whole_conflict(self) -> None:
         past_input = _readings(input=_CODEX_CACHED, cache_read=_CODEX_INPUT, output=_CODEX_OUTPUT)
-        cached = normalization.normalize(protocol.CODEX, past_input)
+        cached = normalization.normalize(agent_backends.CODEX, past_input)
         self.assertEqual(cached.fields[_CACHE_READ].state, _CONFLICTING)
         lifetime = {normalization.CACHE_WRITE_FIVE_MIN: _CLAUDE_WRITE + 1}
-        written = normalization.normalize(protocol.CLAUDE, _claude(cache_write=_CLAUDE_WRITE, **lifetime))
+        written = normalization.normalize(agent_backends.CLAUDE, _claude(cache_write=_CLAUDE_WRITE, **lifetime))
         self.assertEqual(written.fields[_CACHE_WRITE].state, _CONFLICTING)
         self.assertEqual(written.lifetimes_state, _CONFLICTING)
 
@@ -235,8 +236,8 @@ class EvidenceTest(unittest.TestCase):
         within = _readings(input=_CODEX_INPUT, cache_read=_CODEX_CACHED, output=_CODEX_OUTPUT)
         fitting_write = {normalization.CACHE_WRITE: _Reading.of(_CODEX_INPUT - _CODEX_CACHED)}
         past_write = {normalization.CACHE_WRITE: _Reading.of(_CODEX_CACHED)}
-        fitting = normalization.normalize(protocol.CODEX, {**within, **fitting_write})
-        past = normalization.normalize(protocol.CODEX, {**within, **past_write})
+        fitting = normalization.normalize(agent_backends.CODEX, {**within, **fitting_write})
+        past = normalization.normalize(agent_backends.CODEX, {**within, **past_write})
         self.assertNotIn(_CONFLICTING, fitting.states())
         self.assertEqual(past.fields[_CACHE_READ].state, _CONFLICTING)
         self.assertEqual(past.fields[_CACHE_WRITE].state, _CONFLICTING)
@@ -248,7 +249,7 @@ class EvidenceTest(unittest.TestCase):
         for name, lifetimes in _HELD_LIFETIMES:
             with self.subTest(name):
                 readings = _readings(input=_CODEX_INPUT, cache_read=_CODEX_CACHED, **lifetimes)
-                usage = normalization.normalize(protocol.CODEX, readings)
+                usage = normalization.normalize(agent_backends.CODEX, readings)
                 self.assertEqual(usage.fields[_CACHE_WRITE].state, _CONFLICTING)
                 self.assertEqual(usage.fields[_CACHE_READ].state, _CONFLICTING)
                 self.assertEqual(usage.lifetimes_state, _CONFLICTING)
@@ -298,6 +299,6 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(_Reading.summed(parts), _Reading(state=_INVALID))
         contradicted = (*parts, _Reading(state=_CONFLICTING))
         self.assertEqual(_Reading.summed(contradicted).state, _CONFLICTING)
-        fields = normalization.normalize(protocol.AGY, _agy(input=-1)).fields
+        fields = normalization.normalize(agent_backends.AGY, _agy(input=-1)).fields
         states = {fields[field].state for field in (_CONTEXT, _TOTAL)}
         self.assertEqual(states, {_INVALID})

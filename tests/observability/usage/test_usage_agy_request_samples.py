@@ -13,6 +13,7 @@ from orchestrator.observability.usage import (
     request_models as models,
     request_normalization as normalization,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import usage_agy_stream_capture as capture, usage_request_cases as cases
 from tests.support import agy_stream as stream
 
@@ -62,7 +63,7 @@ def _usage_step(index: int, **fields) -> str:
 
 
 def _run_counts(lines: tuple[str, ...]) -> list[int]:
-    run = metrics.parse_agent_usage(protocol.AGY, "\n".join(lines), fallback_model=capture.MODEL)
+    run = metrics.parse_agent_usage(agent_backends.AGY, "\n".join(lines), fallback_model=capture.MODEL)
     return [run.input_tokens, run.output_tokens, run.cache_read_tokens]
 
 

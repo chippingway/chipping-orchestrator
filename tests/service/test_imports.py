@@ -8,7 +8,7 @@ from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
-from tests.support.import_probes import CONFIGURATION_READS, probe_import
+from tests.support.import_probes import BACKEND_NAMES, CONFIGURATION_READS, probe_import
 
 _ORCHESTRATOR = "orchestrator"
 
@@ -277,23 +277,32 @@ _OWNER_FILES = tuple(f"{owner}.py" for owner in _OWNERS)
 
 _PACKAGE_DATA = (".env.example", ".env.example.advanced")
 
-# What a fresh import of each module may plant under the package: its own
-# chain and nothing besides. `orchestrator.config` above all stays out, since
-# importing it resolves the settings and an installed package with no `REPOS`
-# exits there -- the state a first setup starts in -- and so does the GitHub
-# client, which reads its token through it. The configuration reads
-# `checkouts` and `paths` back, which is what these exact chains make safe.
+def _planted(owner: str, beside: tuple[str, ...]) -> frozenset[str]:
+    """What a fresh import of one owner may plant: its chain and nothing besides.
+
+    Outside the package that is the agent backend names' owner and its marker
+    alone, and only for a chain carrying the validator that checks an answer
+    against them.
+    """
+    loaded = (owner, *beside)
+    return frozenset((
+        _ORCHESTRATOR,
+        _PACKAGE,
+        *(f"{_PACKAGE}.{name}" for name in loaded),
+        *(BACKEND_NAMES if _VALIDATION in loaded else ()),
+    ))
+
+
+# What a fresh import of each module may plant. `orchestrator.config` above
+# all stays out, since importing it resolves the settings and an installed
+# package with no `REPOS` exits there -- the state a first setup starts in --
+# and so does the GitHub client, which reads its token through it. The
+# configuration reads `checkouts` and `paths` back, which is what these exact
+# chains make safe.
 _IMPORT_CHAINS = (
     (_PACKAGE, frozenset((_ORCHESTRATOR, _PACKAGE))),
     *(
-        (
-            f"{_PACKAGE}.{owner}",
-            frozenset((
-                _ORCHESTRATOR,
-                _PACKAGE,
-                *(f"{_PACKAGE}.{loaded}" for loaded in (owner, *beside)),
-            )),
-        )
+        (f"{_PACKAGE}.{owner}", _planted(owner, beside))
         for owner, beside in _OWNERS.items()
     ),
 )
@@ -330,20 +339,23 @@ class ImportChainTest(unittest.TestCase):
 
 
 class ConfigurationReadsTest(unittest.TestCase):
-    """Importing the configuration plants the install facts and no other owner.
+    """Importing the configuration plants the install facts, the backend names, and no other owner.
 
     The configuration reads `checkouts` and `paths` back from below, and the
-    guards that let a module pay for the settings admit exactly the set
-    declared beside the probes; this is where that set is held to what an
-    import of the configuration really loads.
+    agent backend names off their config-free owner, and the guards that let a
+    module pay for the settings admit exactly the set declared beside the
+    probes; this is where that set is held to what an import of the
+    configuration really loads outside its own package.
     """
 
-    def test_config_plants_only_the_install_facts(self) -> None:
-        probe = probe_import(f"{_ORCHESTRATOR}.config")
+    def test_config_plants_only_what_it_reads(self) -> None:
+        configuration = f"{_ORCHESTRATOR}.config"
+        probe = probe_import(configuration)
         self.assertEqual(probe.returncode, 0, msg=probe.stderr)
         planted = frozenset(
             name for name in probe.orchestrator_modules
-            if name == _PACKAGE or name.startswith(f"{_PACKAGE}.")
+            if name not in {_ORCHESTRATOR, configuration}
+            and not name.startswith(f"{configuration}.")
         )
         self.assertEqual(planted, CONFIGURATION_READS)
 

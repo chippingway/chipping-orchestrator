@@ -18,7 +18,7 @@ import unittest
 
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.observability.usage import protocol as _protocol
+from orchestrator.settings import agent_backends as _agent_backends
 from orchestrator.workflow.engine import report_commits as _report_commits, usage_checkpoint as _usage_checkpoint
 from tests.workflow.engine import run_circuit_test_support as support
 from tests.workflow.fixtures import AGENT_RUN_ACCOUNTING_KEYS, accounted
@@ -76,7 +76,7 @@ class ExitAccountingTest(unittest.TestCase):
         # and nothing of its disposition rides the accounting.
         for name, outcome in _HELD_EXITS:
             with self.subTest(name):
-                launch = support.run_launch(support.seeded(), outcome=outcome, backend=_protocol.AGY)
+                launch = support.run_launch(support.seeded(), outcome=outcome, backend=_agent_backends.AGY)
 
                 self.assertFalse(launch.answer.unaccounted)
                 self.assertEqual(accounted(launch.durable), (1, 1))

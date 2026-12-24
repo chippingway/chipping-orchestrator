@@ -21,9 +21,10 @@ them.
 - A login list names at least one GitHub login, split on commas with a leading
   ``@`` dropped and repeats kept once, the way the configuration reads
   ``ALLOWED_ISSUE_AUTHORS`` and ``HITL_HANDLE`` back.
-- An agent is one of the backends the configuration accepts, and an
-  executable of that name is on the ``PATH`` the caller supplies -- the
-  service's own, which is not necessarily the shell's.
+- An agent is one of the backend names ``orchestrator.settings.agent_backends``
+  owns, which the configuration accepts too, and an executable of that name is
+  on the ``PATH`` the caller supplies -- the service's own, which is not
+  necessarily the shell's.
 
 The two optional fields of a ``REPOS`` entry, its remote and its parallel
 limit, are validated beside the entry they belong to, in ``repos_entry``.
@@ -40,9 +41,9 @@ import shutil
 from pathlib import Path
 
 from orchestrator.service.checkouts import checkout_problem
+from orchestrator.settings import agent_backends
 
-AGENTS = ("claude", "codex", "agy")
-_AGENT_CHOICES = ", ".join(AGENTS)
+_AGENT_CHOICES = ", ".join(agent_backends.AGENT_BACKENDS)
 
 # GitHub's alphabets: an account is letters, digits, and hyphens, an app's bot
 # account carries a `[bot]` suffix, and a repository adds `.` and `_` -- but
@@ -168,7 +169,7 @@ def validate_logins(raw: str) -> tuple[str, ...]:
 def validate_agent(raw: str, search_path: str) -> str:
     """The agent ``raw`` names, once its executable is on ``search_path``."""
     agent = raw.strip()
-    if agent not in AGENTS:
+    if agent not in agent_backends.AGENT_BACKENDS:
         raise FieldError(
             f"agent {raw!r} is not one the orchestrator runs; expected one of "
             f"{_AGENT_CHOICES}",

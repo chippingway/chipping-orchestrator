@@ -14,6 +14,7 @@ from types import MappingProxyType
 from typing import Any
 
 from orchestrator.observability.usage import protocol, trajectory
+from orchestrator.settings import agent_backends
 from tests.support import agy_stream as stream
 
 COVERAGE = "coverage"
@@ -83,7 +84,7 @@ class Collected:
         return self.coverage[STATUS]
 
 
-def collected(*lines: str, fallback_model: str | None = None, backend: str = protocol.AGY) -> Collected:
+def collected(*lines: str, fallback_model: str | None = None, backend: str = agent_backends.AGY) -> Collected:
     """The request usage one stdout of `lines` serializes as, an Antigravity one unless `backend` names another."""
     usage = trajectory.parse_agent_request_usage(backend, "\n".join(lines), fallback_model)
     return Collected(usage.to_dict())

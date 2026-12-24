@@ -29,13 +29,14 @@ from orchestrator.observability.usage.skills import (
     parse_codex_skills,
 )
 from orchestrator.observability.usage.trajectory_models import AgentTrajectory
+from orchestrator.settings import agent_backends
 
 
 def parse_claude_trajectory(stdout: str) -> AgentTrajectory:
     """Classify a Claude stream-json run's trajectory."""
     events = event_stream.iter_events(stdout)
     return AgentTrajectory(
-        backend=protocol.CLAUDE,
+        backend=agent_backends.CLAUDE,
         tools=trajectory_claude_stream.offered_tools(events),
         skills=parse_claude_skills(stdout),
         steps=trajectory_claude_stream.trajectory_steps(events),
@@ -52,7 +53,7 @@ def parse_codex_trajectory(stdout: str) -> AgentTrajectory:
     # decides, so asking for them separately would re-derive it.
     timeline = trajectory_codex.reconstruct(events)
     return AgentTrajectory(
-        backend=protocol.CODEX,
+        backend=agent_backends.CODEX,
         skills=parse_codex_skills(stdout),
         steps=timeline.steps,
         source_items=timeline.source_items,
@@ -68,9 +69,7 @@ def parse_agent_trajectory(backend: str, stdout: str) -> AgentTrajectory:
         return parse_codex_trajectory(stdout)
     if backend == protocol.AGY:
         return trajectory_agy.reconstruct(event_stream.iter_events(stdout))
-    raise ValueError(
-        f"unknown agent backend {backend!r}; expected 'claude', 'codex', or 'agy'",
-    )
+    raise agent_backends.UnknownAgentBackendError(backend)
 
 
 def parse_agent_request_usage(
@@ -93,6 +92,4 @@ def parse_agent_request_usage(
         return request_claude.collect(stdout, fallback_model, resumed)
     if backend == protocol.CODEX:
         return collect_codex_requests(stdout, native_session, fallback_model)
-    raise ValueError(
-        f"unknown agent backend {backend!r}; expected 'claude', 'codex', or 'agy'",
-    )
+    raise agent_backends.UnknownAgentBackendError(backend)

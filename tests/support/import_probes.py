@@ -38,15 +38,26 @@ from types import MappingProxyType
 # reads the planted set against.
 _ORCHESTRATOR = "orchestrator"
 
+# What reading the agent backend names plants: their owner in the config-free
+# settings package and its marker. The configuration and the usage parsers both
+# read them, so a guard that lets a module pay for either lets it pay for
+# these, named exactly, and no other settings owner rides along unnoticed.
+BACKEND_NAMES = frozenset((
+    f"{_ORCHESTRATOR}.settings",
+    f"{_ORCHESTRATOR}.settings.agent_backends",
+))
+
 # What importing `orchestrator.config` plants outside its own package: the two
 # service owners it reads the install facts from -- whether a directory is a
-# git checkout, and the installed layout -- and their marker package. A guard
-# that lets a module pay for the configuration lets it pay for these with it,
-# named exactly, so no other service owner rides along unnoticed.
+# git checkout, and the installed layout -- and their marker package, and the
+# agent backend names its agent specs are checked against. A guard that lets a
+# module pay for the configuration lets it pay for these with it, named
+# exactly, so no other service or settings owner rides along unnoticed.
 CONFIGURATION_READS = frozenset((
     f"{_ORCHESTRATOR}.service",
     f"{_ORCHESTRATOR}.service.checkouts",
     f"{_ORCHESTRATOR}.service.paths",
+    *BACKEND_NAMES,
 ))
 
 # How many interpreters a sweep keeps running at once: one per processor, since

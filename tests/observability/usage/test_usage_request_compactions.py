@@ -15,7 +15,6 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.observability.usage import (
-    protocol,
     request_codex as codex,
     request_compactions as compactions,
     request_coverage as coverage,
@@ -23,6 +22,7 @@ from orchestrator.observability.usage import (
     request_scan,
     trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import (
     usage_agy_stream_capture as agy_capture,
     usage_claude_request_branches as branches,
@@ -99,12 +99,15 @@ _UNREAD_LINES = (
 # never marks a compaction.
 _NO_COUNT = (
     ("a failed collector", coverage.RequestUsage.failed()),
-    ("an empty stream", trajectory.parse_agent_request_usage(protocol.CLAUDE, "")),
+    ("an empty stream", trajectory.parse_agent_request_usage(agent_backends.CLAUDE, "")),
     (
         "a stream printing no event",
-        trajectory.parse_agent_request_usage(protocol.CLAUDE, 'Claude Code banner\n{"type": "rate_limit_event"}'),
+        trajectory.parse_agent_request_usage(agent_backends.CLAUDE, 'Claude Code banner\n{"type": "rate_limit_event"}'),
     ),
-    ("an Antigravity stream", trajectory.parse_agent_request_usage(protocol.AGY, "\n".join(agy_capture.FRESH_RUN))),
+    (
+        "an Antigravity stream",
+        trajectory.parse_agent_request_usage(agent_backends.AGY, "\n".join(agy_capture.FRESH_RUN)),
+    ),
 )
 # A collection whose markers name every kind, the compactions among them, over the whole invocation.
 _EVERY_KIND = coverage.RequestUsage(
@@ -125,7 +128,7 @@ _NO_FIELDS = MappingProxyType({compactions.COMPACTION_COVERAGE: compactions.UNAV
 
 def _claude(*lines: str) -> compactions.CompactionCount:
     stdout = "\n".join((stream.init(), *lines, branches.terminal()))
-    return compactions.CompactionCount.of(trajectory.parse_agent_request_usage(protocol.CLAUDE, stdout))
+    return compactions.CompactionCount.of(trajectory.parse_agent_request_usage(agent_backends.CLAUDE, stdout))
 
 
 def _codex(run: codex_capture.Invocation, lines: list[str]) -> compactions.CompactionCount:

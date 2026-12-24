@@ -14,6 +14,7 @@ from tests.observability.observability_test_support import (
 
 _DASHBOARD = "orchestrator.observability.dashboard"
 
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = f"{_DASHBOARD}.charts"
@@ -175,9 +176,11 @@ _SURFACES = MappingProxyType({
 # What an owner here may reach: the theme owners a figure is drawn with, which
 # is one package up, the read models whose rows it is drawn from, which are
 # under the analytics query owners, and the root package every import plants on
-# its way in. A color, a font stack, the layout every figure is merged with,
-# and the shape of a row are answers already decided there, so a builder names
-# those owners rather than restating a hue, a margin, or a field of its own.
+# its way in -- with the agent backend names the usage parsers behind those
+# rows dispatch by. A color, a font stack, the layout every figure is merged
+# with, and the shape of a row are answers already decided there, so a builder
+# names those owners rather than restating a hue, a margin, or a field of its
+# own.
 _PERMITTED_PREFIXES = ("orchestrator.observability", "orchestrator._package")
 
 # Plotly ships in the optional `dashboard` dependency group, so a figure is
@@ -251,7 +254,8 @@ class LayeringTest(unittest.TestCase):
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
                         imported.startswith(_PERMITTED_PREFIXES)
-                        or imported == "orchestrator",
+                        or imported == "orchestrator"
+                        or imported in BACKEND_NAMES,
                         f"{owner} reaches {imported}",
                     )
 

@@ -10,13 +10,13 @@ from unittest.mock import patch
 from orchestrator.observability.analytics import sink as analytics_sink
 from orchestrator.observability.analytics.trajectories import codex_sessions, models as trajectory_limits
 from orchestrator.observability.usage import (
-    protocol,
     request_compactions as compactions,
     request_coverage as coverage,
     request_scan,
     trajectory as usage_trajectory,
     unpriced,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.trajectories import (
     codex_session_support as sessions,
@@ -94,7 +94,7 @@ class _CodexRecordTest(support.RecordAgentExitTrajectorySupport):
         resumed = capture.SESSION_ID if invocation.resumed else None
         return {
             "stdout": invocation.stdout,
-            "backend": protocol.CODEX,
+            "backend": agent_backends.CODEX,
             "resume_session_id": resumed,
             "launch_observation": sessions.launch(self.home, invocation),
             **options,

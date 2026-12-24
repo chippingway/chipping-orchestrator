@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from orchestrator.agents import models as _agent_models, session_ids as _agent_session_ids
+from orchestrator.settings import agent_backends
 
 log = logging.getLogger("orchestrator.agents")
 
@@ -61,14 +62,12 @@ def run_agent(
     # owner module intercepts dispatch, and reaching a sibling subpackage
     # never re-enters the package mid-initialization.
     from orchestrator.agents.backends import agy, claude, codex
-    if backend == "codex":
+    if backend == agent_backends.CODEX:
         backend_runner = codex.run_codex
-    elif backend == "claude":
+    elif backend == agent_backends.CLAUDE:
         backend_runner = claude.run_claude
-    elif backend == "agy":
+    elif backend == agent_backends.AGY:
         backend_runner = agy.run_agy
     else:
-        raise ValueError(
-            f"unknown agent backend {backend!r}; expected 'codex', 'claude', or 'agy'",
-        )
+        raise agent_backends.UnknownAgentBackendError(backend)
     return backend_runner(prompt, cwd, options=options)

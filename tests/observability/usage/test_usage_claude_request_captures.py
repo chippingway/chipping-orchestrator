@@ -10,12 +10,12 @@ from typing import Any
 
 from orchestrator.observability.usage import (
     metrics,
-    protocol,
     request_coverage as coverage,
     request_models as models,
     request_normalization as normalization,
     trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import usage_claude_stream_capture as capture, usage_request_cases as cases
 
 _INPUT = "input_tokens"
@@ -66,7 +66,7 @@ Outputs = dict[int, int]
 
 
 def _captured(stdout: str) -> cases.Collected:
-    return cases.collected(stdout, backend=protocol.CLAUDE)
+    return cases.collected(stdout, backend=agent_backends.CLAUDE)
 
 
 def _sums(samples: list[dict[str, Any]]) -> tuple[int, ...]:
