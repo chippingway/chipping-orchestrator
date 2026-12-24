@@ -61,8 +61,8 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.validating import (
     awaiting as _awaiting,
-    dev_fix as _dev_fix,
     drift_outcomes as _outcomes,
+    fix_disposition as _fix_disposition,
     models as _models,
     report_settlement as _report_settlement,
     rounds as _rounds,
@@ -97,15 +97,12 @@ def _resume_validating_awaiting_dev(context: _models._AwaitingValidation) -> str
     # the line below re-applies the same pair rather than re-reading a counter
     # that write may already have moved.
     owed = _rounds._spends_next_round(context.state)
-    pushed = _dev_fix._handle_dev_fix_result(
+    pushed = _fix_disposition._handle_dev_fix_result(
         context.gh,
         context.spec,
         context.issue,
         context.state,
-        attempt.run.worktree,
-        attempt.run.agent_result,
-        attempt.run.before_sha,
-        spends=owed,
+        attempt.run.entering(spends=owed),
     )
     if not pushed:
         if not _guards._ignore_if_interrupted(
@@ -165,13 +162,12 @@ def _answers_the_drift_park(
         context.spec,
         context.issue,
         context.state,
-        attempt.run.worktree,
-        attempt.run.agent_result,
-        attempt.run.before_sha,
-        spends=owed,
-        handed=_records.HandedRun(
-            WorkflowLabel.VALIDATING,
-            context.batch.delivery.requirements_revision,
+        attempt.run.entering(
+            spends=owed,
+            handed=_records.HandedRun(
+                WorkflowLabel.VALIDATING,
+                context.batch.delivery.requirements_revision,
+            ),
         ),
     )
     if _guards._ignore_if_interrupted(context.issue, attempt.run.agent_result):

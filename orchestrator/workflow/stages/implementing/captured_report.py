@@ -7,14 +7,16 @@ An implementing run that finished on a report is captured as it returns
 the report is recorded -- between proving a clean tree and the size gate --
 the capture already holds the one copy of it. The developer a reviewer's
 change request hands its fix to is captured the same way, on either half of
-that round: the run its handoff launches, whose report `validating/fix_reports`
-records, and the fixing stage's resume of it on the far side of a park, whose
-report `fixing/reporting` records -- each naming its own road, and the direct
+that round: the run its handoff launches, whose report the fix disposition
+records on the road `validating/fix_reports` declares
+(`validating/fix_disposition`), and the fixing stage's resume of it on the far
+side of a park, whose report `fixing/reporting` records through that same
+recorder -- each naming its own road, and the direct
 run's transfer retiring the change request it answers. So is that stage's
 resume answering a pull request's human feedback, on its own road, whose
 report `fixing/reporting` records the same way, and so is every
 requirements-drift resume, whose report the drift outcome records
-(`validating/drift_reports`) and, on this stage, the publication
+(`validating/fix_disposition`) and, on this stage, the publication
 (`candidate_recovery`). Recorded again from
 the run, the issue would carry two reports the next tick could publish. So where the
 run's own capture stands pending, the recording is the capture's transfer

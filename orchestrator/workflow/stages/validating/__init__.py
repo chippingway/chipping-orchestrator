@@ -37,36 +37,49 @@ first comment the dev has not consumed rather than at the first one the
 orchestrator did not write. `requested_changes` owns the remaining two
 verdicts: the feedback posted on the PR and the dev fix run under the `fixing`
 label, plus the park a reviewer that emitted no VERDICT line earns.
-`fix_reports` owns what that run owes its pull request in words: the report
-recorded ahead of the size gate, the one a round delivers with no code in it,
-and the commit withheld where nothing describes it. `fix_report_evidence` beside
-it holds that last road to what it stakes -- the head proved, affirmatively, on
-the branch and on the publication receipt alike -- and owns the park where it
-cannot be, with the input the round's prompt delivered riding that park's own
-write. The resume behind a parked round is the `fixing` stage's own road
+`fix_reports` declares the road that holds that run to what it owes its pull
+request in words: the report recorded ahead of the size gate, the one a round
+delivers with no code in it, and the commit held where nothing describes it.
+`fix_report_evidence` beside it holds that last road to what it stakes -- the
+head proved, affirmatively, on the branch and on the publication receipt alike
+-- and owns the park where it cannot be, with the input the round's prompt
+delivered riding that park's own write. The resume behind a parked round is the `fixing` stage's own road
 (`stages/fixing/reporting.py`), which holds it to the same contract and, while
 the report is owed, holds the readers and the round with it. `fix_road` is
 what that run's launch freezes, so a report it finishes on is captured as it
 returns whatever a live hold makes of the tick, and `captured_fix` finishes a
 capture of it the dispatcher's recovery admitted, with no developer run.
 
-Between rounds the stage is a dev-fix driver, and `dev_fix` owns what one
-finished dev run leaves behind -- the no-commit reading, the push, and the
-`review_round` bump a landed fix earns so the reviewer re-reads the new head.
-Three entry points feed it: `awaiting` and `awaiting_resume` for a park a
-human replied to, `drift` and `drift_outcomes` for a body edit mid-review --
-whose resume, and the reply `awaiting_resume` reads as its continuation, a
-held return of which `captured_drift` finishes from its capture -- and
-`recovery` for the parks that can clear without a human at all. `stranded`
-holds the probe under that no-commit reading -- the one that keeps a
-committed-but-unpublished fix from ping-ponging between parks -- because the
+Between rounds the stage is a dev-fix driver. `fix_disposition` reads every
+finished dev run in one order, against the frozen road its entry declares, and
+three entries feed it. Its own plain road takes a park a human replied to
+(`awaiting` and `awaiting_resume`) and the `fixing` stage's resume of a round
+whose report is already recorded. `drift_outcomes`' takes a body edit
+mid-review (`drift`) -- whose resume, and the reply `awaiting_resume` reads as
+its continuation, a held return of which `captured_drift` finishes from its
+capture. `fix_reports`' takes the reviewer-requested round `requested_changes`
+runs. `dev_fix` owns what that run leaves behind: the no-commit reading and
+the push through the size gate. The `review_round` a landed fix spends, so the
+reviewer re-reads the new head, is counted by `rounds`, not here. On this
+stage's own routes -- `awaiting_resume`, `drift`, and `requested_changes` --
+the caller freezes the pair it owes and hands it to the gate, which writes it
+beside its receipt, and the caller applies the same pair again once the gate
+returns. The `fixing` stage's resume hands the gate nothing while a report is
+outstanding: that round rides the report to its settlement instead.
+`recovery` is not one of those entries: the parks that can clear without a
+human at all publish what they owe straight through the size gate
+(`late_push._publishes`), with no developer run to dispose of.
+`stranded` holds the probe under that no-commit reading -- the one that keeps
+a committed-but-unpublished fix from ping-ponging between parks -- because the
 `fixing` handler asks it off no dev run at all, on the ACK fast path it has to
 stand down on and on the no-feedback bounce that is the last tick left to
 publish such a commit.
 
-Every run this stage's fix loop makes owes the pull request its developer
-report. `drift_reports` records a body-edit resume's before the size gate under
-the requirements revision that resume was handed and `fix_reports` records a
+A body-edit resume, the reply that answers its park or a park over a report
+the issue owes, and a reviewer-requested round each owe the pull request their
+developer report; the plain road behind any other reply records none.
+`fix_disposition` records a body-edit resume's before the size gate,
+under the requirements revision that resume was handed, and a
 reviewer-requested round's, `report_settlement` binds either to the publication
 the code reached -- or, for a report needing no commit, to the publication the
 pull request already carries -- and settles it, and `report_hold` holds the

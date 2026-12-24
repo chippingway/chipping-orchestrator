@@ -68,7 +68,7 @@ PARKED_COMMENT_WATERMARK = support.PARKED_COMMENT_WATERMARK
 # threshold the park that opened this round would have pushed it past.
 SILENT_PARK_COUNT = "silent_park_count"
 feedback = support.feedback
-dev_fix = support.dev_fix
+fix_disposition = support.fix_disposition
 datetime = support.datetime
 patch = support.patch
 timedelta = support.timedelta
@@ -458,7 +458,7 @@ class FixingContentHashAndConcurrencyTest(
             created_at=long_ago,
         )
         fix_and_inject = _InjectCommentAfterCall(
-            dev_fix._handle_dev_fix_result,
+            fix_disposition._handle_dev_fix_result,
             scenario.issue,
             concurrent,
         )
@@ -466,7 +466,7 @@ class FixingContentHashAndConcurrencyTest(
         with (
             patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
             patch.object(
-                dev_fix,
+                fix_disposition,
                 "_handle_dev_fix_result",
                 fix_and_inject,
             ),
@@ -532,7 +532,7 @@ class FixingContentHashAndConcurrencyTest(
             created_at=long_ago,
         )
         fail_and_inject = _InjectCommentAfterCall(
-            dev_fix._handle_dev_fix_result,
+            fix_disposition._handle_dev_fix_result,
             scenario.issue,
             concurrent,
         )
@@ -540,7 +540,7 @@ class FixingContentHashAndConcurrencyTest(
         with (
             patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
             patch.object(
-                dev_fix,
+                fix_disposition,
                 "_handle_dev_fix_result",
                 fail_and_inject,
             ),

@@ -64,13 +64,16 @@ from orchestrator.workflow.stages.fixing import (
     state as _state,
 )
 from orchestrator.workflow.stages.implementing import (
-    captured_report as _captured_report,
     late_gate_models as _late_gate_models,
     parks as _dev_parks,
     session_read as _dev_session_read,
     state as _dev_state,
 )
-from orchestrator.workflow.stages.validating import state as _validating_state
+from orchestrator.workflow.stages.validating import (
+    fix_disposition as _fix_disposition,
+    models as _validating_models,
+    state as _validating_state,
+)
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -122,21 +125,14 @@ _MISREAD_PARK = (
     "the answer it gives then is the one that counts."
 )
 
-# What a round that committed and did not FINISH is held under. The engine's
-# own notice speaks for a developer that finished and declined to report, and
-# would tell this human their session wrote something it never did.
-_UNFINISHED_PARK = (
-    "{mentions} this issue's developer left committed work on the branch "
-    "answering the pull request feedback and did not finish -- a nonzero "
-    "exit, a provider refusal, or a launch nothing invoked -- so no "
-    "completion report of that work exists. Nothing was published: whatever "
-    "this run committed is still in the worktree, the branch is untouched, "
-    "and the pull request still stands on the commit it already carried. Work "
-    "a review round earns reaches the pull request with the report of it or "
-    "not at all, because a reviewer handed a commit nobody described has no "
-    "account of what was done and no session left to ask. Reply and the "
-    "orchestrator resumes the session; the report it writes then is the one "
-    "that gets published, and it publishes this commit with it."
+# The road a round that committed and did not FINISH is held under, recorded
+# through the recorder every fix road shares. The engine's own notice speaks
+# for a developer that finished and declined to report, and would tell this
+# human their session wrote something it never did.
+_ROAD = _fix_disposition.FixRoad(
+    _guards._ROUTE_DEV_FIX,
+    left="left committed work on the branch answering the pull request feedback",
+    earned_by="a review round",
 )
 
 # What a report nothing left on this issue can move is held under. The wait
@@ -369,8 +365,10 @@ def _recording_stops_the_tick(
     with no account of it anywhere and no session left to ask. It is parked as
     the missing report it also is, in this road's own words rather than the
     engine's, which would tell a human their session wrote something it never
-    did. The work is recorded as UNDESCRIBED beside the debt, because a record
-    an earlier run left describes the branch before these commits. A run an
+    did -- through the recorder every fix road shares
+    (`validating/fix_disposition`), under this stage's road (`_ROAD`). The
+    work is recorded as UNDESCRIBED beside the debt, because a record an
+    earlier run left describes the branch before these commits. A run an
     account quota stopped records the same debt but parks as the session limit
     the shared question park takes, whose bare continue retries the round
     where the missing-report park would refuse it.
@@ -428,32 +426,16 @@ def _recording_stops_the_tick(
     """
     if run.reported:
         ctx.state.set(_dev_state._SILENT_PARK_COUNT, 0)
-    if _captured_report.recording_stops_the_tick(
-        ctx.gh, ctx.issue, ctx.state, run.dev_result,
-        _report_records.HandedRun(
+    return _ROAD.records(ctx.gh, ctx.issue, ctx.state, _validating_models._DevFixRun(
+        run.worktree, run.dev_result, run.before_sha or "",
+        handed=_report_records.HandedRun(
             route=WorkflowLabel.FIXING,
             requirements_revision=run.requirements_revision,
             watermarks=consumed,
             spends=owed.fields + _SETTLES_THE_ROUND,
             decided_on=_PARK_FLAGS,
         ),
-    ):
-        return True
-    if run.reported:
-        return False
-    ctx.state.set(_report_delivery.UNREPORTED_WORK, True)
-    if _dev_session_read._is_session_limit(run.dev_result):
-        ctx.state.set(_report_delivery.OWED_REPORT, True)
-        _dev_parks._on_question(ctx.gh, ctx.issue, ctx.state, _guards._ParkedRun(
-            run.dev_result, _guards._ROUTE_DEV_FIX, before_sha=run.before_sha,
-        ))
-        ctx.gh.write_pinned_state(ctx.issue, ctx.state)
-        return True
-    _report_delivery.parks_an_undeliverable_report(
-        ctx.gh, ctx.issue, ctx.state,
-        _UNFINISHED_PARK.format(mentions=_config.HITL_MENTIONS),
-    )
-    return True
+    ))
 
 
 def _hands_the_round_back(ctx: _models._FixingContext) -> None:

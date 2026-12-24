@@ -174,12 +174,14 @@ def _finish_validating_drift(
         spec,
         issue,
         state,
-        run.worktree,
-        run.agent_result,
-        run.before_sha,
-        spends=owed,
-        handed=_records.HandedRun(
-            WorkflowLabel.VALIDATING, run.delivery.requirements_revision,
+        _models._DevFixRun(
+            run.worktree,
+            run.agent_result,
+            run.before_sha,
+            spends=owed,
+            handed=_records.HandedRun(
+                WorkflowLabel.VALIDATING, run.delivery.requirements_revision,
+            ),
         ),
     )
     if _guards._ignore_if_interrupted(issue, run.agent_result):

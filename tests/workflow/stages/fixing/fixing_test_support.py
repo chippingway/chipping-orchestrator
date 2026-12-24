@@ -16,7 +16,7 @@ from orchestrator.workflow.stages.fixing import (
     continue_command as _continue_command,
     feedback as _feedback,
 )
-from orchestrator.workflow.stages.validating import dev_fix as _dev_fix
+from orchestrator.workflow.stages.validating import fix_disposition as _fix_disposition
 from tests.support import fakes
 from tests.workflow import fixtures
 from tests.workflow.stages import implementing_fixing_test_cases
@@ -65,10 +65,10 @@ TIMEOUT_PUSHED_DETAIL = fixtures.TIMEOUT_PUSHED_DETAIL
 TIMEOUT_EMPTY_DETAIL = fixtures.TIMEOUT_EMPTY_DETAIL
 _RecoveryFollowupAssertions = fixtures._RecoveryFollowupAssertions
 
-# The publication tail every fix round's disposition ends in is a validating
+# The disposition a fix round with no report on it ends in is a validating
 # owner the fixing resume imports directly, so a test that has to wrap it
 # patches that owner.
-dev_fix = _dev_fix
+fix_disposition = _fix_disposition
 
 # The scan owner, and the name the handler resolves off it. A case about the
 # window between the scan and the resume wraps this: everything the round owes

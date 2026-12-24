@@ -98,7 +98,8 @@ from orchestrator.workflow.stages.implementing import (
     worktree as _dev_worktree,
 )
 from orchestrator.workflow.stages.validating import (
-    dev_fix as _dev_fix,
+    fix_disposition as _fix_disposition,
+    models as _validating_models,
     stranded as _stranded,
 )
 from orchestrator.workflow.state import WorkflowLabel
@@ -601,10 +602,12 @@ def _disposes(
     # The gate is handed NOTHING to close while a report stands: the record is
     # carrying this route's bookkeeping, and a receipt write that closed it
     # here would drop the batch an outstanding publication replays from.
-    pushed = _dev_fix._handle_dev_fix_result(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, run.worktree, run.dev_result,
-        run.before_sha, after_sha=run.after_sha,
-        spends=_late_gate_models._SPENDS_NOTHING if owes else owed,
+    pushed = _fix_disposition._handle_dev_fix_result(
+        ctx.gh, ctx.spec, ctx.issue, ctx.state,
+        _validating_models._DevFixRun(
+            run.worktree, run.dev_result, run.before_sha or "", after_sha=run.after_sha,
+            spends=_late_gate_models._SPENDS_NOTHING if owes else owed,
+        ),
     )
 
     if not pushed:

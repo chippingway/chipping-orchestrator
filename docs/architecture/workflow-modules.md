@@ -1033,7 +1033,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       resume.py             the dev run, the three refusals that will not count one as a delivery, the delivered batch's
                             settlement, the ACK fast path, and a published report's `workflow:validating` relabel
       reporting.py          the settlement-driven form of the report contract every reported round is disposed through:
-                            which reply this is, the record carrying the round's consumed readers, and the hand-back
+                            which reply this is, the record carrying the round's consumed readers through the shared
+                            fix recorder, and the hand-back
       report_publication.py
                             the one fresh reading of the pull request the report roads take: the publication's whole
                             identity, and the description that comes back with it
@@ -1343,7 +1344,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       feedback_posts.py     a change request's reviewer-feedback post: the words and hidden receipt it is posted with,
                             how a later tick finds it (`finds`), and what a prompt quoting the request delivers
       dev_fix.py            what a finished dev fix leaves behind: the publishable reading and its lease, the size gate
-                            every fix route publishes through, the push, the round bump, and the bounded timeout park
+                            every fix route publishes through, the push, and the bounded timeout park; a validating
+                            caller freezes its round and hands it to the gate, counted by `rounds.py`, while a fixing
+                            resume with a report outstanding hands nothing and carries its round on that report
+      fix_disposition.py    the one disposition every finished dev fix reaches, in one order, read against the frozen
+                            road each entry declares (`FixRoad`): the recorder ahead of the gate, the publisher, the
+                            unfinished-work park, and the entry for the road that records no report
       stranded.py           one reading of a branch against the publication it is on, answered in words rather than
                             yes-or-nothing: `stranded`, `in_sync`, and six refusals
       awaiting.py           the three park-reason claims on the context's one frozen reply batch, and the dev attempt
@@ -1356,12 +1362,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             publication lands on where a recovery decided it
       captured_drift.py     the recovery of a held drift capture on this stage, the body edit's and the drift-park
                             reply's alike
-      drift_outcomes.py     the claim that the edit is still unanswered, the `ACK:` reply that must not park, and the
-                            report reply that is neither, recorded for the unchanged head as `reported`
+      drift_outcomes.py     the road a drift resume comes down, whose `ACK:` reply must not park and whose report
+                            reply is recorded for the unchanged head as `reported`, and the claim the edit is unanswered
       drift_reports.py      the report contract for a drift resume on an open pull request: nothing this road publishes
-                            may be work no report describes
-      fix_reports.py        that same contract for the `CHANGES_REQUESTED` run this stage spawns itself, which is the
-                            half of the fix loop it owns
+                            may be work no report describes, proved ahead of the handoff and withheld until described
+      fix_reports.py        the road that holds the `CHANGES_REQUESTED` run this stage spawns itself to that same
+                            contract, which is the half of the fix loop it owns
       fix_road.py           what a reviewer's change request freezes before its developer is launched: the
                             `requested_changes` road, the requirements baseline, and the report's round settlement
       captured_fix.py       the recovery of the direct round's capture, disposed with no developer or reviewer run

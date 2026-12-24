@@ -1,14 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What one finished dev fix leaves behind, whichever route started it.
+"""What one finished dev fix leaves behind, whichever road started it: the publishable reading and the push.
 
-The reviewer feedback route, the awaiting-human resume, and the drift resume
-all end here, because the questions after a dev run are the same three
-regardless of what prompted it: did the run produce something publishable, is
-the tree clean enough to push, and does the reviewer owe the branch another
-look. Only the disposition order differs, and `_dispose_dev_fix_result` fixes
-it -- an interrupted run first, so a shutdown-killed agent parks nothing and
-the next tick simply retries it, then the timeout park, then the question.
+Every road a fix comes down publishes here -- the reviewer feedback route,
+the awaiting-human resume, and the drift resume alike -- because the
+questions a publication asks are the same whatever prompted the run: did the
+run produce something publishable, and is the tree clean enough to push. The
+order they are asked in, behind an interrupted run and the timeout park this
+owner files, is the one disposition every road shares (`fix_disposition`).
 
 `stranded.py` beside this owns the proof of where the branch stands against
 its remote, which every reading here takes: it is what lets a no-commit run
@@ -256,58 +255,3 @@ def _publish_dev_fix(
     )
     state.set(_state._PARK_REASON, _state._REASON_PUSH_FAILED)
     return False
-
-
-def _dispose_dev_fix_result(
-    gh: GitHubClient,
-    spec: _config_models.RepoSpec,
-    issue: Issue,
-    state: PinnedState,
-    run: _models._DevFixRun,
-) -> bool:
-    if _guards._ignore_if_interrupted(issue, run.agent_result):
-        return False
-    parked = _guards._ParkedRun(
-        run.agent_result,
-        _guards._ROUTE_DEV_FIX,
-        before_sha=run.before_sha,
-    )
-    # A run the account quota stopped parks as that session limit even once
-    # its clock ran out: the timeout park would drop the quota, its reset,
-    # and the diagnostics the operator waits it out on.
-    if run.agent_result.timed_out and not _session_read._is_session_limit(run.agent_result):
-        _park_dev_fix_timeout(gh, issue, state, run.before_sha)
-        return False
-    publishable = None if run.agent_result.timed_out else _publishable_dev_fix(spec, issue, state, run)
-    if publishable is None:
-        _dev_parks._on_question(gh, issue, state, parked)
-        return False
-    return _publish_dev_fix(gh, spec, issue, state, publishable)
-
-
-def _handle_dev_fix_result(
-    gh: GitHubClient,
-    spec: _config_models.RepoSpec,
-    issue: Issue,
-    *context_args,
-    **fields,
-) -> bool:
-    """Post-agent handling for a dev fix during validating.
-
-    Returns True if a fix was committed, pushed, and the caller should
-    advance the label (validating routes the issue back to `validating`
-    on True so the reviewer re-runs against the new head; any stale
-    approval state must be reset by the caller before relabeling). A
-    no-new-commit run also returns True when it published a stranded fix
-    a prior parked run had committed (see `stranded._stranded_evidence`).
-    Returns False if the run produced no fix (timeout, no-new-commit, dirty
-    tree, or push failure); caller should write state and return.
-    A shutdown-killed (interrupted) run also returns False WITHOUT parking,
-    posting, or publishing, so the next tick re-runs the dev cleanly.
-
-    `after_sha`, when provided, is the post-agent HEAD the caller already
-    read (e.g. the fixing handler's ACK fast path); passing it avoids a
-    redundant `_head_sha` call. When None it is read here.
-    """
-    state, run = _models._dev_fix_run(context_args, fields)
-    return _dispose_dev_fix_result(gh, spec, issue, state, run)

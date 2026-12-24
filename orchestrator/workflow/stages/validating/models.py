@@ -21,7 +21,10 @@ formatting left nothing of. `_DevFixRun` carries `before_sha` -- the
 pre-agent HEAD is the only thing that tells a commit this run produced from
 one already on the branch -- an optional `after_sha` for the caller that
 has already read it, and, for a requirements-drift resume, what that resume
-was handed, which its report is stamped with.
+was handed, which its report is stamped with. Every caller of the three fix
+entries (`fix_disposition`, `drift_outcomes`, `fix_reports`) builds one and
+hands it whole -- a caller already holding one names the stage, round, and
+road it enters on (`entering`).
 
 `_AwaitingValidation` is the awaiting-human context: it snapshots the park
 reason -- as a word, or none where the comment holds anything else -- and the
@@ -40,11 +43,6 @@ freezes what the CHANGES_REQUESTED route hands the developer -- nothing of
 the reviewer's run beyond it, so a later tick rebuilds it from the persisted
 verdict alone -- the second reports whether the resume that ran was cut short
 by a live pause.
-
-`_dev_fix_run` validates rather than carries. Both fix-disposition entry
-points still accept the historical positional call, so it binds one of those
-calls to a `_DevFixRun` and raises on an unknown keyword rather than
-swallowing a mistyped `after_sha=`.
 """
 from __future__ import annotations
 
@@ -251,6 +249,12 @@ class _DevFixRun:
             return self.published_head
         return self.published_head or self.before_sha
 
+    def entering(
+        self, *, stage: WorkflowLabel | None = None, spends: Any = None, handed: Any = None,
+    ) -> _DevFixRun:
+        """This run, as a caller holding it enters a fix disposition: on its stage, round, and road."""
+        return replace(self, stage=stage, spends=spends, handed=handed)
+
 
 @dataclass(frozen=True)
 class _RequestedChanges:
@@ -430,20 +434,3 @@ class _AwaitingValidation:
 class _AwaitingDevAttempt:
     run: _DevFixRun
     paused: bool
-
-
-def _dev_fix_run(context_args: tuple, fields: dict) -> tuple[_pinned_state.PinnedState, _DevFixRun]:
-    if len(context_args) != 4:
-        raise TypeError("expected state, worktree, result, and before_sha")
-    state, worktree, agent_result, before_sha = context_args
-    unknown = set(fields) - {
-        "after_sha", "stage", "spends", "published_head", "handed",
-    }
-    if unknown:
-        raise TypeError(f"unexpected fix-result option(s): {sorted(unknown)!r}")
-    return state, _DevFixRun(
-        worktree, agent_result, before_sha,
-        fields.get("after_sha"), fields.get("stage"),
-        fields.get("spends"), fields.get("published_head") or "",
-        fields.get("handed"),
-    )

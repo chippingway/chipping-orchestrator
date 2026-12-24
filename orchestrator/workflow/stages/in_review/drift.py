@@ -110,6 +110,7 @@ from orchestrator.workflow.stages.in_review import (
 )
 from orchestrator.workflow.stages.validating import (
     drift_outcomes as _drift_outcomes,
+    models as _validating_models,
     report_settlement as _report_settlement,
     review_coverage as _review_coverage,
     state as _validating_state,
@@ -248,9 +249,11 @@ def _dispose_drift_result(
         return
     outcome = _drift_outcomes._post_user_content_change_result(
         ctx.gh, ctx.spec, ctx.issue, ctx.state,
-        resume.worktree, resume.dev_result, resume.before_sha,
-        handed=_records.HandedRun(
-            WorkflowLabel.IN_REVIEW, resume.requirements_revision,
+        _validating_models._DevFixRun(
+            resume.worktree, resume.dev_result, resume.before_sha,
+            handed=_records.HandedRun(
+                WorkflowLabel.IN_REVIEW, resume.requirements_revision,
+            ),
         ),
     )
     _watermarks._bump_in_review_watermarks(ctx, delivered=consumed)
