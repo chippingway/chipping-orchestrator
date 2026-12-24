@@ -33,7 +33,6 @@ import unittest
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
-    report_delivery_state as _delivery_state,
     report_record_state as _record_state,
     report_records as _records,
 )
@@ -43,6 +42,7 @@ from orchestrator.workflow.stages.implementing import (
 )
 from orchestrator.workflow.stages.validating import rounds as _rounds, state as _state
 from orchestrator.workflow.state import WorkflowLabel
+from tests.workflow.engine import report_record_test_support as _record_support
 
 # A whole digest and a whole object id, taken at the widths this domain
 # records them at: every member of a record is read back at its exact width,
@@ -113,7 +113,7 @@ class OwedPublicationRoundTest(unittest.TestCase):
         # Counted here, the round the record froze is counted twice -- and
         # once a tick before the report it belongs to is anywhere.
         for case, write, record in (
-            ("delivered", _delivery_state.record_delivered_report, _delivered(_FROZEN)),
+            ("delivered", _record_support.record_delivered_report, _delivered(_FROZEN)),
             ("a transaction", _record_state.record_pending_report, _pending(_FROZEN)),
         ):
             with self.subTest(case=case):
@@ -132,7 +132,7 @@ class OwedPublicationRoundTest(unittest.TestCase):
         # both shapes would count nothing and the reviewer would be handed a
         # head no round was ever spent on.
         for case, write, record in (
-            ("delivered", _delivery_state.record_delivered_report, _delivered(())),
+            ("delivered", _record_support.record_delivered_report, _delivered(())),
             ("a transaction", _record_state.record_pending_report, _pending(())),
         ):
             with self.subTest(case=case):

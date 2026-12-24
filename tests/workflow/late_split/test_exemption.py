@@ -167,16 +167,6 @@ class RecordedExemptionTest(unittest.TestCase):
         self.assertEqual(carried.fingerprint, _exemption_support.CONTRIBUTION_DIGEST)
         self.assertEqual(carried.base_sha, BASE_SHA)
 
-    def test_clearing_takes_the_whole_record(self) -> None:
-        # The identity describes the commit the exemption names, so a comment
-        # that exempts none may not go on describing what one carried.
-        state = _exemption_support.identified_state()
-        state.state_data["pr_number"] = 12
-
-        _exemption.clear_exemption(state)
-
-        self.assertEqual(state.state_data, {"pr_number": 12})
-
 
 class ExemptionScopeTest(unittest.TestCase):
     """One commit is exempt; the next one is a fresh candidate."""

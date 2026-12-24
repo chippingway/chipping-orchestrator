@@ -18,11 +18,11 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    report_delivery_state as _delivery_state,
     report_redelivery as _redelivery,
 )
 from tests.workflow.engine import (
     report_delivery_test_support as delivery_support,
+    report_record_test_support as record_support,
 )
 from tests.workflow.fixtures import _FAKE_WT, _TEST_SPEC, _agent
 from tests.workflow.git_owners import seam_patch
@@ -41,7 +41,7 @@ class OwedReportRedeliveryTest(unittest.TestCase):
 
     def test_a_report_republishes_the_branch(self) -> None:
         state = PinnedState()
-        _delivery_state.record_delivered_report(state, delivery_support.DELIVERED)
+        record_support.record_delivered_report(state, delivery_support.DELIVERED)
 
         with seam_patch("_has_new_commits", lambda *_args, **_options: True):
             self.assertTrue(_redelivery.redelivers_an_owed_report(

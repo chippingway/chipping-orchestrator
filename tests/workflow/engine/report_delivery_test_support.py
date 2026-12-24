@@ -189,7 +189,7 @@ def delivered_object(
 ) -> dict:
     """The pinned object one delivered report is written as."""
     state = PinnedState()
-    _delivery_state.record_delivered_report(state, delivered)
+    support.record_delivered_report(state, delivered)
     return state.get(_records.DELIVERED_REPORT)
 
 

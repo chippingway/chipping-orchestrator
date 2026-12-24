@@ -16,7 +16,6 @@ from types import MappingProxyType, SimpleNamespace
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
-    report_delivery_state as _delivery_state,
     report_locations as _locations,
     report_record_state as _record_state,
     report_records as _records,
@@ -85,7 +84,7 @@ OTHER_PUBLICATIONS = (
 def _verified_at(location: ReportLocation) -> dict:
     """The pinned comment of an issue whose three records all name `location`."""
     state = PinnedState()
-    _delivery_state.record_delivered_report(
+    record_support.record_delivered_report(
         state, replace(delivery_support.ASSERTED, location=location),
     )
     _record_state.record_pending_report(

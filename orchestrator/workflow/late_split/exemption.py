@@ -89,9 +89,3 @@ def record_semantic_identity(
     state.set(_exemption_reading.LATE_EXEMPT_CANDIDATE_SHA, candidate_sha)
     state.set(_exemption_reading.LATE_EXEMPT_FINGERPRINT, fingerprint)
     state.set(_exemption_reading.LATE_EXEMPT_FINGERPRINT_FORMAT, FINGERPRINT_FORMAT)
-
-
-def clear_exemption(state: PinnedState) -> None:
-    """Drop the exemption and its identity, leaving every other field alone."""
-    for key in _exemption_reading._EXEMPTION_KEYS:
-        state.state_data.pop(key, None)

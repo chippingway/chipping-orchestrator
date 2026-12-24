@@ -38,6 +38,7 @@ from tests.workflow.engine import (
     completion_test_support as support,
     report_commit_test_support as commit_support,
     report_delivery_test_support as delivery_support,
+    report_record_test_support as record_support,
     report_transaction_test_support as transaction_support,
 )
 
@@ -107,7 +108,7 @@ class CapturedSourceBindingTest(unittest.TestCase, transaction_support.ReportTra
         `damaged` has a hand edit drop the capture's source, so nobody can read it.
         """
         delivered = dataclasses.replace(delivery_support.DELIVERED, requirements_revision=self.requirements())
-        _delivery_state.record_delivered_report(self.state, delivered)
+        record_support.record_delivered_report(self.state, delivered)
         invocation = AgentInvocation(
             repo=self.gh.repo_slug, issue=transaction_support.ISSUE_NUMBER, comment=1, cycle=0, ordinal=1,
             nonce=_NONCE,

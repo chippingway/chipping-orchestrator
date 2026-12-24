@@ -1,11 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Pinned-state fixtures for recorded and damaged semantic exemptions."""
+"""Pinned-state fixtures for recorded, cleared, and damaged semantic exemptions."""
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
+    exemption_reading as _exemption_reading,
 )
 from tests.workflow.late_split.generation_test_support import (
     BASE_SHA,
@@ -51,3 +52,14 @@ def damaged_state(damage: dict) -> PinnedState:
         else:
             state.state_data[key] = written
     return state
+
+
+def clear_exemption(state: PinnedState) -> None:
+    """Drop the exemption and its identity, leaving every other field alone.
+
+    The exemption owner has no write that takes the group away, so a case
+    that needs a comment whose verdict is gone -- or one whose exempt commit
+    carries no identity it already earned -- takes the whole group out here.
+    """
+    for key in _exemption_reading._EXEMPTION_KEYS:
+        state.state_data.pop(key, None)

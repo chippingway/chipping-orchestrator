@@ -15,12 +15,12 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    report_delivery_state as _delivery_state,
     report_records as _records,
 )
 from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
+from tests.workflow.engine import report_record_test_support as _record_support
 from tests.workflow.fixtures import (
     LABEL_IMPLEMENTING,
     MEASURED_CANDIDATE_SHA,
@@ -123,7 +123,7 @@ def replies(github, issue, body: str = "please deliver the report inline"):
 def owing_state() -> PinnedState:
     """A pinned comment carrying one delivered report nothing has bound yet."""
     state = PinnedState()
-    _delivery_state.record_delivered_report(state, _records.DeliveredReport(
+    _record_support.record_delivered_report(state, _records.DeliveredReport(
         receipt=f"issue-{REPORT_ISSUE}-report-1",
         report_revision=1,
         mode=_records.ReportMode.PUBLISH,

@@ -100,21 +100,6 @@ _AUTHORIZATION_KEYS = (
 )
 
 
-def rewritten_commit(state: PinnedState) -> str | None:
-    """The commit a group standing here says a rewrite produced, or None.
-
-    The raw end rather than the bound one, because what asks is a caller
-    deciding whether a group is ABOUT a commit at all -- before any question
-    of whether the move has happened. Read fail-closed like every other
-    recorded id, so a field that is missing or is not a whole object id
-    answers None, which a caller has to read as "cannot say" rather than as
-    "some other commit".
-    """
-    return _payloads.as_hex(
-        state.get(LATE_REWRITE_TO_SHA), _formats.COMMIT_LENGTHS,
-    )
-
-
 def _bound_end(state: PinnedState) -> str | None:
     """Which end of the rewrite this record says the exemption is on, or None.
 

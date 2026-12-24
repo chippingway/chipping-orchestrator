@@ -31,14 +31,12 @@ from orchestrator.git.measurement.models import (
     FrozenCommit,
     MeasurementFailure,
 )
-from orchestrator.workflow.late_split import (
-    exemption as _exemption,
-    rewrite_values as _rewrite_values,
-)
+from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from tests.git.base_sync import (
     base_sync_helpers as fixtures,
     transfers_test_support as seed,
 )
+from tests.workflow.late_split import exemption_test_support as _exemption_support
 
 FREEZE_BASE = "orchestrator.git.measurement.commits._freeze_base_commit"
 
@@ -139,7 +137,7 @@ class ReconstructedTest(seed.TransferCase):
         commit to read a contribution over. Neither is a refusal reported -- in
         both the rebase is measured exactly as it always was.
         """
-        _exemption.clear_exemption(self.state)
+        _exemption_support.clear_exemption(self.state)
         seed.adjudicated(self.state, identity=False)
 
         self.assertIsNone(self._rebuilt())
@@ -356,7 +354,7 @@ class RotatedOntoTest(seed.TransferCase):
 
     def test_a_rotation_elsewhere_proves_nothing(self) -> None:
         """The previous attempt's history is not this head's proof."""
-        _exemption.clear_exemption(self.state)
+        _exemption_support.clear_exemption(self.state)
         seed.adjudicated(self.state, accepted=seed.FOREIGN_SHA)
         seed.settled(self.state, replace(
             seed.GRANTED,
