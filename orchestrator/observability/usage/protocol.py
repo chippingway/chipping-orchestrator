@@ -1,8 +1,15 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Shared JSONL vocabulary and types for usage parsing."""
+"""Shared JSONL vocabulary and types for usage parsing.
+
+`CLAUDE`, `CODEX`, and `AGY` are the names `orchestrator.settings.agent_backends`
+owns, bound here for the dispatch comparisons that read them; the usage owners
+that record or normalize under a backend name it on that owner instead.
+"""
 
 from __future__ import annotations
+
+from orchestrator.settings import agent_backends
 
 TYPE = "type"
 MESSAGE = "message"
@@ -31,9 +38,9 @@ ITEM_KEY = "item"
 RESULT_KEY = "result"
 ASSISTANT = "assistant"
 UNKNOWN = "unknown"
-CLAUDE = "claude"
-CODEX = "codex"
-AGY = "agy"
+CLAUDE = agent_backends.CLAUDE
+CODEX = agent_backends.CODEX
+AGY = agent_backends.AGY
 TOKENS_PER_MILLION = 1_000_000
 
 TokenBucket = dict[str, int]

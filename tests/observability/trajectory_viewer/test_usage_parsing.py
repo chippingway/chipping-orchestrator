@@ -11,10 +11,10 @@ from orchestrator.observability.trajectory_viewer import parsing
 from orchestrator.observability.usage import (
     cost_evidence as usage_cost,
     metrics as usage_metrics,
-    protocol as usage_protocol,
     token_evidence as usage_tokens,
     trajectory as usage_trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.analytics_assertions import assert_row_fields
 from tests.observability.analytics.analytics_trajectory_cases import (
     claude_multistep_stdout,
@@ -383,10 +383,10 @@ class ProducedRecordParsingTest(unittest.TestCase):
         # no steps, only its request usage and the mark saying so: it reads
         # as a run with no usage row and no timeline, never as a priced zero.
         collected = usage_trajectory.parse_agent_request_usage(
-            usage_protocol.AGY, "\n".join(_agy_capture.FRESH_RUN),
+            agent_backends.AGY, "\n".join(_agy_capture.FRESH_RUN),
         )
         refused = _support.record(
-            backend=usage_protocol.AGY,
+            backend=agent_backends.AGY,
             request_usage=collected.to_dict(),
             stream_refused=True,
         )
@@ -401,7 +401,7 @@ class ProducedRecordParsingTest(unittest.TestCase):
         # past the read model, so no total, cost, turn, or step is taken from
         # it, and a record without it is no record missing anything.
         collected = usage_trajectory.parse_agent_request_usage(
-            usage_protocol.AGY, "\n".join(_agy_capture.GUIDE_RUN),
+            agent_backends.AGY, "\n".join(_agy_capture.GUIDE_RUN),
         )
         existing = _parsed(_usage_record())
         for request_usage in (collected.to_dict(), "damaged", [None]):

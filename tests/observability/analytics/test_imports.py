@@ -165,8 +165,8 @@ _OUTSIDE_REACH = MappingProxyType({_SETTINGS_OWNER: ("orchestrator.config",)})
 def _reachable(imported: str, allowed: tuple[str, ...]) -> bool:
     """Whether an owner allowed `allowed` outside the tree may plant `imported`.
 
-    The settings come with what they read: the service's install facts,
-    named exactly.
+    The settings come with what they read: the service's install facts and
+    the agent backend names, named exactly.
     """
     if _under(imported, allowed):
         return True

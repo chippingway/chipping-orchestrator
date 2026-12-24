@@ -13,6 +13,7 @@ from orchestrator.observability import usage as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.usage"
@@ -159,14 +160,17 @@ class LayeringTest(unittest.TestCase):
         # A parser is fed a payload rather than an issue, so the dependency
         # runs one way: an owner reaching the workflow that meters a run, the
         # agent that produced the payload, or a module beside the package
-        # would invert that and cycle back through its own caller.
+        # would invert that and cycle back through its own caller. The agent
+        # backend names a parser dispatches by are the one exception, named
+        # exactly: their owner sits below every domain and imports nothing.
         for owner in _OWNERS:
             planted = _imported_orchestrator_modules(_qualified(owner))
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
                         imported.startswith(("orchestrator.observability", "orchestrator._package"))
-                        or imported == "orchestrator",
+                        or imported == "orchestrator"
+                        or imported in BACKEND_NAMES,
                         f"{owner} reaches {imported}",
                     )
 

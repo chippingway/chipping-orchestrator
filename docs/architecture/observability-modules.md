@@ -29,7 +29,9 @@ guard for the first, and the owner's own tests for each channel of the second, s
   each is reached through its package rather than through an owner, and the check that excuses them is keyed on
   their `__all__`, so a third publisher is a deliberate edit rather than a silent one. What a publisher may charge
   for beyond its own owners is declared per package: recording buys the analytics configuration, the shared sink,
-  the shared invocation identity, the usage parsers, and the trajectory writers, and nothing else.
+  the shared invocation identity, the usage parsers, and the trajectory writers, and nothing else. Both also buy the
+  agent backend names the usage parsers dispatch by, on `settings/agent_backends.py` below every domain, which reads no
+  setting and imports nothing.
 - **No second site.** Nothing under the tree carries an export manifest, a resolver hook, or a `.pyi` stub — a
   re-export is the owner's own object, bound once at import, so a lookup lands on the module that defines the name
   rather than on something answering for it. `tests/repository/test_package_layout.py` holds the whole production

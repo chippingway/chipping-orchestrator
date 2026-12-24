@@ -10,6 +10,7 @@ from types import MappingProxyType
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.trajectory_viewer"
@@ -433,7 +434,7 @@ _ALWAYS_PLANTED = frozenset((
 # for it, since a usage summary carries its evidence typed by those owners, and
 # so does every owner reaching the dashboard's `cost_text`, which words that
 # evidence; the five below are the ones that name no usage record and stay free
-# of it.
+# of it. The agent backend names its parsers dispatch by come with it.
 _USAGE_TREE = "orchestrator.observability.usage"
 
 _USAGE_FREE = frozenset((
@@ -612,7 +613,7 @@ class LayeringTest(unittest.TestCase):
             outside = planted - _ALWAYS_PLANTED - {
                 _qualified(sibling) for sibling in _OWNERS
             }
-            usage = {name for name in outside if name.startswith(_USAGE_TREE)}
+            usage = {name for name in outside if name.startswith(_USAGE_TREE) or name in BACKEND_NAMES}
             with self.subTest(owner=owner):
                 self.assertEqual(
                     tuple(sorted(outside - usage)),

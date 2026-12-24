@@ -3,13 +3,14 @@
 """The direction every import across the production tree runs in.
 
 The tree is four layers deep and the dependency runs one way through them: the
-configuration every domain reads sits at the bottom, the domains that do the
-work sit above it, the workflow decides with them, and the launch forms compose
-the lot. The service package -- what an installed orchestrator carries for
-setting itself up -- sits with the launch forms, since what it holds serves an
-operator setting up an install. An import that points the other way is what
-turns a package into a cycle, and what puts a decision the workflow owns
-behind an import of the infrastructure under it.
+configuration every domain reads sits at the bottom, beside the settings
+formats every layer -- the service included -- reads without resolving a
+setting, the domains that do the work sit above it, the workflow decides with
+them, and the launch forms compose the lot. The service package -- what an
+installed orchestrator carries for setting itself up -- sits with the launch
+forms, since what it holds serves an operator setting up an install. An import
+that points the other way is what turns a package into a cycle, and what puts a
+decision the workflow owns behind an import of the infrastructure under it.
 
 The service's install facts are the one part of it a lower layer reads back,
 and only the configuration does: whether a directory is the top of a git
@@ -61,7 +62,7 @@ from tests.repository.layout_test_support import (
 
 # Bottom to top. A module may name its own layer and any layer below it.
 _LAYERS = (
-    ("config",),
+    ("config", "settings"),
     ("agents", "git", "github", "observability", "scheduler", "skills"),
     ("workflow",),
     ("__main__", "apps", "cli", "runtime", "service"),

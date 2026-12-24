@@ -112,7 +112,7 @@ the `done` / `rejected` terminals were never namespaced, so for those the two co
 The map is split by area, and each page below is where the owners of the packages it names are described:
 
 - [`architecture/platform-modules.md`](architecture/platform-modules.md) — the package root and both launch forms,
-  `runtime/`, `service/`, `config/`, `github/`, `agents/`, `scheduler/`, `git/`, and `skills/`.
+  `runtime/`, `service/`, `config/`, `settings/`, `github/`, `agents/`, `scheduler/`, `git/`, and `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
   owners, the `engine/` owners one tick is composed of, the `late_split/` domain the late size gate is
   defined by, and the nine stage subpackages the label dispatch routes into.
@@ -179,6 +179,10 @@ orchestrator/
                         service's git-checkout check, the worktree root's
                         default, credential resolution and secret redaction,
                         and the repository-config types
+  settings/             beside it at the bottom, the settings formats every
+                        layer reads without resolving a setting, the service
+                        included: the agent backend names and the error any
+                        other name is refused with
   github/               the composed `GitHubClient` and the pinned durable-
                         state model over one owner per GitHub surface: issue
                         operations and the one walk over them a tick is served
@@ -229,7 +233,7 @@ orchestrator/
 ```
 
 Five rules hold for the tree as a whole, each with a check under `tests/repository/` that finds its subjects on disk so
-a module added anywhere is covered the day it lands. The root is the four files above plus the eleven packages under
+a module added anywhere is covered the day it lands. The root is the four files above plus the twelve packages under
 them, held to that exact inventory: a module parked beside them would be importable next to the package that owns the
 responsibility, and both would answer. No module wears one of the retired domain families as a prefix. Every family is
 forbidden in the private spelling its compatibility leaves carried (`_dashboard_read_core.py`), and the families whose
@@ -242,9 +246,11 @@ the decomposer's output manifest excepted — and nothing carries a `.pyi` stub 
 `__dir__`: a re-export is the owner's own object bound at import, so a lookup lands on the module that defines the name
 rather than on something answering for it.
 
-Imports run one way through four layers — `config/` at the bottom, the domains that do the work above it, `workflow/`
-deciding with them, and `cli.py` / `__main__.py` / `runtime/` / `apps/` composing the lot, with `service/` beside them
-at the top. The direction is read twice, because deferring an import weakens where it lands but not whether it belongs.
+Imports run one way through four layers — `config/` at the bottom, with `settings/` beside it importing nothing else
+from the package, so `service/` can read the agent backend names where importing `config/` would exit; the domains that
+do the work above them, `workflow/` deciding with them, and `cli.py` / `__main__.py` / `runtime/` / `apps/` composing
+the lot, with `service/` beside them at the top. The direction is read twice, because deferring an import weakens
+where it lands but not whether it belongs.
 At module scope, where an import decides what a package costs to load and whether it can be loaded at all, only
 `github/` and `git/` may reach the workflow vocabulary: `state.py`, `label_reading.py`, `transitions.py`, and
 `transition_guard.py`, each named exactly. Only `config/` may reach the service's install facts, at any scope:

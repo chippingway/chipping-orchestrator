@@ -19,7 +19,7 @@ from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import BACKEND_NAMES, probe_import
 
 _ROOT = "orchestrator.observability"
 _ANALYTICS = f"{_ROOT}.analytics"
@@ -67,9 +67,12 @@ def _under(module: str, roots: tuple[str, ...]) -> bool:
 def _payable_import(package: str, imported: str) -> bool:
     """Whether a publishing package's import is one it pays for.
 
-    Its own owners are, and so are the siblings declared above -- everything
-    else is a chain an importer of the package did not ask for.
+    Its own owners are, and so are the siblings declared above and the agent
+    backend names the usage parsers dispatch by, whose owner imports nothing --
+    everything else is a chain an importer of the package did not ask for.
     """
+    if imported in BACKEND_NAMES:
+        return True
     return _under(imported, (package,) + _COMPOSED_PACKAGES.get(package, ()))
 
 

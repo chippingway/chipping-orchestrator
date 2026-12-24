@@ -44,6 +44,7 @@ _ROOT_PACKAGES = (
     "runtime",
     "scheduler",
     "service",
+    "settings",
     "skills",
     "workflow",
 )
@@ -192,7 +193,7 @@ def _rebuilds_a_surface(stem: str) -> bool:
 
 
 class PackageRootTest(unittest.TestCase):
-    """The root is the declared three leaves and the declared eleven packages.
+    """The root is the declared three leaves and the declared twelve packages.
 
     Holding it to an exact inventory is what forbids a flat spelling of an
     owner: a module parked here would be importable beside the package that

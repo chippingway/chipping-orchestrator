@@ -18,7 +18,7 @@ from unittest import TestCase, main, mock
 
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.usage import protocol as _protocol
+from orchestrator.settings import agent_backends as _agent_backends
 from orchestrator.workflow.engine import (
     completion_routes as _routes,
     content_hash as _content_hash,
@@ -75,7 +75,7 @@ def _launch(backend: str, spec: str, resumed: str | None = None) -> _developer_r
 # The fresh Claude launch a coordinated run here makes unless a case names
 # another, and the fresh Antigravity one a case continues.
 _LAUNCH = _launch("claude", _SPEC)
-_AGY_LAUNCH = _launch(_protocol.AGY, _AGY_SPEC)
+_AGY_LAUNCH = _launch(_agent_backends.AGY, _AGY_SPEC)
 
 
 class CapturedAttemptTest(TestCase):
@@ -124,7 +124,7 @@ class CapturedAttemptTest(TestCase):
         # conversation that exit returned, while its capture records the
         # conversation the coordinated run resumed.
         _returned, paused = self._coordinated(
-            _continued(), launch=_launch(_protocol.AGY, _AGY_SPEC, _RESUMED), completion=_held.road(_ISSUE),
+            _continued(), launch=_launch(_agent_backends.AGY, _AGY_SPEC, _RESUMED), completion=_held.road(_ISSUE),
         )
         spawned = [
             event["session_id"] for event in self.github.recorded_events if event["event"] == "agent_spawn"

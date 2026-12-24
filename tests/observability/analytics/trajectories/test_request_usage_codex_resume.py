@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from orchestrator.agents.models import AgentInvocation
-from orchestrator.observability.usage import protocol
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.trajectories import (
     codex_session_support as sessions,
     trajectories_test_support as support,
@@ -50,7 +50,7 @@ class CodexResumeContextTest(support.RecordAgentExitTrajectorySupport):
         sessions.write_log(self.home, capture.log_text(invocation.end))
         record, _ = self._written_records(
             stdout=invocation.stdout,
-            backend=protocol.CODEX,
+            backend=agent_backends.CODEX,
             session_id=capture.SESSION_ID,
             resume_session_id=capture.SESSION_ID if invocation.resumed else None,
             launch_observation=sessions.launch(self.home, invocation),

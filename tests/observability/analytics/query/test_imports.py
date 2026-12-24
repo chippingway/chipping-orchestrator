@@ -11,6 +11,7 @@ from typing import get_type_hints
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
 )
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.analytics.query"
@@ -501,7 +502,9 @@ _SURFACES = MappingProxyType({
 })
 
 # What an owner here may reach: its siblings and the configuration owner both
-# connection paths resolve an omitted `db_url=` through.
+# connection paths resolve an omitted `db_url=` through. The agent backend
+# names come with the usage parsers that dispatch by them, from an owner that
+# imports nothing.
 _REACHABLE_PREFIXES = (
     _PACKAGE,
     "orchestrator.observability.analytics.config",
@@ -533,6 +536,8 @@ _MODEL_SIBLINGS = MappingProxyType({
     _USEFULNESS_MODELS_OWNER: _USEFULNESS_SIBLINGS,
 })
 
+# The usage package a cost cohort's evidence is read from, which comes with the
+# agent backend names its parsers dispatch by.
 _USAGE_TREE = "orchestrator.observability.usage"
 
 # Everything an import inside this tree plants before the owner's own module:
@@ -598,7 +603,8 @@ class LayeringTest(unittest.TestCase):
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
                         imported.startswith(_REACHABLE_PREFIXES)
-                        or imported == "orchestrator",
+                        or imported == "orchestrator"
+                        or imported in BACKEND_NAMES,
                         f"{owner} reaches {imported}",
                     )
 
@@ -625,7 +631,7 @@ class ResultModelImportCostTest(unittest.TestCase):
     def test_a_model_owner_costs_its_chain_only(self) -> None:
         for owner in _MODEL_OWNERS:
             planted = _imported_orchestrator_modules(_qualified(owner))
-            usage = {name for name in planted if name.startswith(_USAGE_TREE)}
+            usage = {name for name in planted if name.startswith(_USAGE_TREE) or name in BACKEND_NAMES}
             siblings = _MODEL_SIBLINGS.get(owner, frozenset())
             with self.subTest(owner=owner):
                 self.assertEqual(

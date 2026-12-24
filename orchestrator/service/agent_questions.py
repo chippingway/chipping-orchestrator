@@ -22,7 +22,8 @@ from typing import TextIO
 
 from orchestrator.service.configure import DEFAULT_DECOMPOSE_AGENT, DEFAULT_DEV_AGENT, DEFAULT_REVIEW_AGENT
 from orchestrator.service.questions import ask_until, confirm, retried
-from orchestrator.service.validation import AGENTS, FieldError, validate_agent
+from orchestrator.service.validation import FieldError, validate_agent
+from orchestrator.settings.agent_backends import AGENT_BACKENDS
 
 # Each role: what it does, the answer it sets, and the agent it runs by default.
 _ROLES = (
@@ -30,7 +31,7 @@ _ROLES = (
     ("review", "review_agent", DEFAULT_REVIEW_AGENT),
     ("decompose", "decompose_agent", DEFAULT_DECOMPOSE_AGENT),
 )
-_CHOICES = "/".join(AGENTS)
+_CHOICES = "/".join(AGENT_BACKENDS)
 
 
 def ask_agents(stdin: TextIO, search_path: str) -> Mapping[str, str]:

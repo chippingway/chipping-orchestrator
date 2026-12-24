@@ -37,7 +37,6 @@ from typing import Any
 
 from orchestrator.observability.usage import (
     agy_events,
-    protocol,
     request_compactions,
     request_coverage as coverage,
     request_models,
@@ -55,6 +54,7 @@ from orchestrator.observability.usage.request_agy_steps import (
     usage_readings,
 )
 from orchestrator.observability.usage.request_normalization import Reading
+from orchestrator.settings import agent_backends
 
 LIMITATIONS = (
     "no-source-timestamps",
@@ -118,7 +118,7 @@ def related_conflicts(readings: dict[str, Reading]) -> dict[str, str]:
     not its input plus its output, or thinking beyond its output, contradicts the counters it is made of.
     """
     neutral = {COUNTERS[name]: reading for name, reading in readings.items()}
-    fields = normalization.normalize(protocol.AGY, neutral).fields
+    fields = normalization.normalize(agent_backends.AGY, neutral).fields
     return {
         name: normalization.CONFLICTING
         for field_name, name in _RELATED_COUNTERS.items()
@@ -159,7 +159,7 @@ class Observations:
             position=step.settled_position or 0,
             branch_order=self.orders[step.key[0]],
             attribution=self.branches.attribution(step, self.fallback_model),
-            usage=normalization.normalize(protocol.AGY, {
+            usage=normalization.normalize(agent_backends.AGY, {
                 COUNTERS[counter]: reading for counter, reading in settled.readings.items()
             }),
             raw=MappingProxyType(raw_counts(settled.readings)),

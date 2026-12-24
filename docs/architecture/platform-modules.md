@@ -1,8 +1,9 @@
 # Platform modules
 
 This page maps the packages the workflow layer runs on: the package root and its two launch forms, the polling
-`runtime/`, the `service/` package an installed orchestrator sets itself up and manages its service from, and the
-`config/`, `github/`, `agents/`, `scheduler/`, `git/`, and `skills/` domains. It is split out of
+`runtime/`, the `service/` package an installed orchestrator sets itself up and manages its service from, the `config/`
+and `settings/` packages at the bottom layer, and the `github/`, `agents/`, `scheduler/`, `git/`, and `skills/`
+domains. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The `workflow/` package is in
 [`workflow-modules.md`](workflow-modules.md).
@@ -17,7 +18,10 @@ Each rule below names what holds it, so a module that breaks one fails the suite
 last is held by the loader itself rather than by a check.
 
 - **Layer position.** `config/` is the bottom layer and names nothing above itself but the service's two install
-  facts; `github/`, `git/`, `agents/`, `scheduler/`, and `skills/` sit above it and below `workflow/`; `runtime/` and
+  facts. `settings/` sits beside it and names nothing else in the package at all, so every layer, `service/` included,
+  can read the agent backend names off it without resolving a setting — `tests/settings/test_imports.py` holds each of
+  its owners to the settings package alone. `github/`, `git/`, `agents/`, `scheduler/`, and `skills/` sit above them and
+  below `workflow/`; `runtime/` and
   the two launch forms compose the lot, and `service/` sits beside them at the top, where no domain reaches it but
   for those two facts.
   `tests/repository/test_layering.py` reads that direction twice, because deferring an import weakens where it
@@ -120,10 +124,12 @@ last is held by the loader itself rather than by a check.
 - **Setup without configuration.** Importing `service/` or any owner in it plants nothing beyond that owner's own
   chain, `orchestrator.config` above all: that package resolves the settings as it is imported, and an installed
   package with no `REPOS` exits there, which is the state a first setup starts in —
-  `tests/service/test_imports.py`, which also declares which service owners each one loads. That exact chain is what
-  lets `config/` read the two install facts from below, and the same module holds an import of `orchestrator.config`
-  to planting those two and their marker package and nothing else under `service/`: the set
-  `tests/support/import_probes.py` declares, which every lower guard that admits the settings admits with them. The
+  `tests/service/test_imports.py`, which also declares which service owners each one loads, and admits outside them
+  only the agent backend names' owner, `settings/agent_backends.py`, and its marker, for a chain carrying the validator
+  that checks an answer against those names. That exact chain is what lets `config/` read the two install facts from
+  below, and the same module holds an import of `orchestrator.config` to planting those two, their marker package, and
+  the backend names and nothing else outside `config/`: the set `tests/support/import_probes.py` declares, which every
+  lower guard that admits the settings admits with them. The
   two `.env` templates are package data named under `[tool.poetry].include`, and
   `tests/repository/test_distribution_contents.py` builds the wheel and the sdist to read both back out of each.
   `settings_report.py` imports the configuration inside its call, which runs only in the interpreter `checks.py`
@@ -262,6 +268,9 @@ orchestrator/
     models.py           the `RepoSpec` / `RepoEnvEntry` repository-config types
     repositories.py     `REPOS` entry parsing and validation, the choice between `REPOS` and the developer fallback only
                         a source checkout is offered, and the refusal of every selected target that is not a checkout
+  settings/             the settings formats every layer reads without resolving a setting, `service/` included
+    agent_backends.py   the agent backend names and `UnknownAgentBackendError`, the refusal the runner and the usage
+                        dispatchers give any other name
   github/               publishes `GitHubClient` and `PinnedState` from their defining owners
     client.py           authenticated PyGithub setup, the read-only `bot_login` authorship is compared against,
                         worker-thread clones, paired stage-entry records, and canonical repository identity, with

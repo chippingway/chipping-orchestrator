@@ -11,6 +11,7 @@ from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
     _under,
 )
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.analytics.trajectories"
@@ -80,12 +81,18 @@ def _qualified(owner: str) -> str:
 
 
 def _reaches_beyond(owner: str) -> tuple[str, ...]:
-    """Modules one owner plants that are neither siblings nor declared."""
+    """Modules one owner plants that are neither siblings nor declared.
+
+    An owner reaching the usage parsers pays for the agent backend names they
+    dispatch by, too.
+    """
     allowed = (_PACKAGE,) + _REACHABLE[owner]
+    paid = _ALWAYS_PLANTED
+    if _USAGE in allowed:
+        paid |= BACKEND_NAMES
     return tuple(sorted(
         imported
-        for imported in _imported_orchestrator_modules(_qualified(owner))
-        - _ALWAYS_PLANTED
+        for imported in _imported_orchestrator_modules(_qualified(owner)) - paid
         if not _under(imported, allowed)
     ))
 

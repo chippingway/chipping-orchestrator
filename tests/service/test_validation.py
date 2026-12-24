@@ -12,7 +12,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from orchestrator.service.validation import (
-    AGENTS,
     validate_agent,
     validate_branch,
     validate_clone,
@@ -28,6 +27,9 @@ _NOT_TOP = "has no .git of its own, so it is not the top of a git checkout"
 _LINKED = "linked"
 _UP = ".."
 _BRANCH_ADVICE = "name the branch pull requests target, such as main"
+# Spelled out rather than read off their owner: the agents a setup accepts are
+# the backend names pinned state and analytics rows carry, a current format.
+_ACCEPTED_AGENTS = ("claude", "codex", "agy")
 
 # Branch names git takes, and ones it refuses, rule by rule; git itself is
 # asked about each too, so the validator cannot drift from what it mirrors.
@@ -279,7 +281,7 @@ class AgentValidatorTest(unittest.TestCase):
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self._bin = scratch / "bin"
         self._bin.mkdir()
-        for agent in AGENTS:
+        for agent in _ACCEPTED_AGENTS:
             (self._bin / agent).write_text("#!/bin/sh\n")
             (self._bin / agent).chmod(stat.S_IRWXU)
         self._empty = scratch / "empty"
@@ -288,7 +290,7 @@ class AgentValidatorTest(unittest.TestCase):
     def test_each_backend_on_the_path_passes(self) -> None:
         directories = (str(self._empty), str(self._bin))
         search_path = os.pathsep.join(directories)
-        for agent in AGENTS:
+        for agent in _ACCEPTED_AGENTS:
             with self.subTest(agent=agent):
                 self.assertEqual(validate_agent(f" {agent} ", search_path), agent)
 

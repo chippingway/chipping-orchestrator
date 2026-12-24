@@ -18,6 +18,7 @@ from orchestrator.observability.usage import (
     token_evidence as usage_tokens,
 )
 from orchestrator.observability.usage.unpriced import UNPRICED_REASONS, UnpricedReason
+from orchestrator.settings import agent_backends
 
 if TYPE_CHECKING:
     from orchestrator.observability.usage.price_catalogue import UsageSpan
@@ -91,7 +92,7 @@ class UsageMetrics:
 def parse_claude_usage(stdout: str) -> UsageMetrics:
     """Extract usage and cost from a Claude stream-json run."""
     events = event_stream.iter_events(stdout)
-    metrics = UsageMetrics(backend=protocol.CLAUDE)
+    metrics = UsageMetrics(backend=agent_backends.CLAUDE)
     records = claude_settlement.claude_usage_records(events)
     aggregate = claude_summary.aggregate_by_model(records)
     aggregate.apply_tokens(metrics)
@@ -115,7 +116,7 @@ def parse_codex_usage(
     every request of the run's stdout record, leaves the record priced on its own.
     """
     events = event_stream.iter_events(stdout)
-    metrics = UsageMetrics(backend=protocol.CODEX)
+    metrics = UsageMetrics(backend=agent_backends.CODEX)
     codex_summary.CodexUsageSummary.build(events, fallback_model, requests).apply(metrics)
     return metrics
 
@@ -142,6 +143,4 @@ def parse_agent_usage(
         metrics = UsageMetrics(backend=backend)
         agy_summary.apply_usage(event_stream.iter_events(stdout), metrics, fallback_model, span)
         return metrics
-    raise ValueError(
-        f"unknown agent backend {backend!r}; expected 'claude', 'codex', or 'agy'",
-    )
+    raise agent_backends.UnknownAgentBackendError(backend)

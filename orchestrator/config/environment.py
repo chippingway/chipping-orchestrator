@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Environment resolution for the config package.
 
-This module owns env-value parsing (shell-like agent-backend specs,
+This module owns env-value parsing (shell-like agent-backend specs, whose
+first token is one of the names `orchestrator.settings.agent_backends` owns,
 positive-integer controls, non-negative budgets, the terminal-artifact cleanup
 window and its timezone, HITL handle lists, verify-command lists) and the
 `_SettingsResolver` that drives the whole
@@ -23,19 +24,16 @@ from pathlib import Path
 from typing import Any, NoReturn
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from orchestrator.config import credentials, layout, repositories
+from orchestrator.config import credentials, layout, models, repositories
 from orchestrator.config._dotenv import _TRUE_VALUES, load_dotenv
-from orchestrator.config.models import RepoSpec
 from orchestrator.service import paths as _service_paths
+from orchestrator.settings import agent_backends
 
 ConfigError = Callable[[str], NoReturn]
 ConfigWarning = Callable[[str], None]
 
 # Default value for boolean env knobs that ship enabled.
 _DEFAULT_ENABLED = "on"
-_AGY = "agy"
-_CLAUDE = "claude"
-_CODEX = "codex"
 _DEFAULT_REPO = "chippingway/chipping-orchestrator"
 _DEFAULT_HITL = "geserdugarov"
 
@@ -110,7 +108,7 @@ def parse_agent_spec(
             "(optionally followed by CLI args)",
         )
     backend = spec_tokens[0].lower()
-    if backend not in (_CODEX, _CLAUDE, _AGY):
+    if backend not in agent_backends.AGENT_BACKENDS:
         config_error(
             f"orchestrator: {setting_name}={agent_spec!r} first token "
             f"{spec_tokens[0]!r} is invalid; expected 'codex', 'claude', or 'agy'",
@@ -392,13 +390,13 @@ class _SettingsResolver:
         handles = parse_hitl_handles(
             env.get("HITL_HANDLE", _DEFAULT_HITL),
         ) or (_DEFAULT_HITL,)
-        resolved = self._one_agent("DEV_AGENT", _CLAUDE)
-        resolved.update(self._one_agent("REVIEW_AGENT", _CODEX))
-        resolved.update(self._one_agent("DECOMPOSE_AGENT", _CLAUDE))
+        resolved = self._one_agent("DEV_AGENT", agent_backends.CLAUDE)
+        resolved.update(self._one_agent("REVIEW_AGENT", agent_backends.CODEX))
+        resolved.update(self._one_agent("DECOMPOSE_AGENT", agent_backends.CLAUDE))
         resolved.update({
-            "CODEX_BIN": env.get("CODEX_BIN", _CODEX),
-            "CLAUDE_BIN": env.get("CLAUDE_BIN", _CLAUDE),
-            "AGY_BIN": env.get("AGY_BIN", _AGY),
+            "CODEX_BIN": env.get("CODEX_BIN", agent_backends.CODEX),
+            "CLAUDE_BIN": env.get("CLAUDE_BIN", agent_backends.CLAUDE),
+            "AGY_BIN": env.get("AGY_BIN", agent_backends.AGY),
             "AGENT_GIT_NAME": env.get("AGENT_GIT_NAME", "chipping-orchestrator"),
             "AGENT_GIT_EMAIL": env.get(
                 "AGENT_GIT_EMAIL", "chipping-orchestrator@users.noreply.github.com",
@@ -417,7 +415,7 @@ class _SettingsResolver:
     def _repos(self, resolved: dict[str, Any]) -> dict[str, Any]:
         env = self._environ
         positive_int = PositiveIntParser(self._config_error)
-        default_spec = RepoSpec(
+        default_spec = models.RepoSpec(
             slug=resolved["REPO"],
             target_root=Path(env.get("TARGET_REPO_ROOT", str(self._repo_root))),
             base_branch=env.get("BASE_BRANCH", "main"),

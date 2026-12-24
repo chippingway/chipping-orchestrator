@@ -48,6 +48,7 @@ from orchestrator.observability.usage.request_claude_counters import (
 )
 from orchestrator.observability.usage.request_normalization import Reading
 from orchestrator.observability.usage.request_scan import REFUSED, CollectionLimits, Metadata
+from orchestrator.settings import agent_backends
 
 RESULT_TOTAL = "result-total"
 MODEL_TOTAL = "model-usage"
@@ -105,7 +106,7 @@ def _conflicting_fields(
 ) -> frozenset[str]:
     """The normalized fields of a total its own counters contradict, read under Claude's profile."""
     neutral = {counters[name]: reading for name, reading in readings.items()}
-    states = normalization.normalize(protocol.CLAUDE, neutral).to_dict()[normalization.EVIDENCE]
+    states = normalization.normalize(agent_backends.CLAUDE, neutral).to_dict()[normalization.EVIDENCE]
     return frozenset(name for name, state in states.items() if state == _CONFLICTING)
 
 

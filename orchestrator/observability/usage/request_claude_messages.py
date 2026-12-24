@@ -36,6 +36,7 @@ from orchestrator.observability.usage.request_claude_counters import COUNTERS, S
 from orchestrator.observability.usage.request_claude_reports import SESSION_PATHS
 from orchestrator.observability.usage.request_normalization import Reading
 from orchestrator.observability.usage.request_scan import REFUSED, Metadata
+from orchestrator.settings import agent_backends
 
 # A closing report that settled the thinking it broke out but reported no output.
 SETTLED_IN_PART = "message-delta-partial"
@@ -158,7 +159,7 @@ def handback_names(
 
 def _normalized(readings: Readings) -> normalization.NormalizedUsage:
     neutral = {COUNTERS[name]: reading for name, reading in readings.items()}
-    return normalization.normalize(protocol.CLAUDE, neutral)
+    return normalization.normalize(agent_backends.CLAUDE, neutral)
 
 
 class SettledUsage(NamedTuple):

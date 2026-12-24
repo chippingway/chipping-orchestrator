@@ -6,11 +6,11 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.observability.usage import (
-    protocol,
     request_coverage as coverage,
     request_models as models,
     request_normalization as normalization,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import (
     usage_claude_request_branches as branches,
     usage_claude_request_streams as stream,
@@ -165,7 +165,7 @@ _AMBIGUOUS = (
 
 
 def _collected(*lines: str) -> cases.Collected:
-    return cases.collected(*lines, backend=protocol.CLAUDE)
+    return cases.collected(*lines, backend=agent_backends.CLAUDE)
 
 
 def _sample(collection: cases.Collected, request_id: str) -> dict:

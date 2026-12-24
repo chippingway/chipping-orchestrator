@@ -6,8 +6,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from orchestrator.observability.usage import agy_events, protocol
+from orchestrator.observability.usage import agy_events
 from orchestrator.observability.usage.trajectory_models import AgentTrajectory, TrajectoryStep
+from orchestrator.settings import agent_backends
 
 _TEXT = "text"
 
@@ -64,7 +65,7 @@ def reconstruct(events: list[dict[str, Any]]) -> AgentTrajectory:
         if isinstance(name, str)
     )
     return AgentTrajectory(
-        backend=protocol.AGY,
+        backend=agent_backends.AGY,
         tools=tuple(tools),
         steps=tuple(steps),
         final_output=agy_events.final_output(events),

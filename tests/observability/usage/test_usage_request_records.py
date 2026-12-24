@@ -12,11 +12,11 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.observability.usage import (
-    protocol,
     request_coverage as coverage,
     request_models as models,
     request_normalization as normalization,
 )
+from orchestrator.settings import agent_backends
 
 _CHILD = "child"
 _FALLBACK_MODEL = "configured-model"
@@ -146,7 +146,7 @@ def _observation(identity: models.RequestIdentity, **source: str | float) -> mod
         position=_LINE,
         branch_order=0,
         attribution=attribution,
-        usage=normalization.normalize(protocol.AGY, _READINGS),
+        usage=normalization.normalize(agent_backends.AGY, _READINGS),
         raw=_RAW,
         status=models.PROVISIONAL,
         settlement="unconfirmed-frame",

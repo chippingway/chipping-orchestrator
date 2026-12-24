@@ -32,6 +32,7 @@ from types import MappingProxyType
 from typing import Any
 
 from orchestrator.observability.usage import protocol
+from orchestrator.settings import agent_backends
 
 OBSERVED = "observed"
 UNSUPPORTED = "unsupported"
@@ -312,7 +313,7 @@ _EVERY_CACHE_COUNTER = frozenset((CACHE_READ, CACHE_WRITE, CACHE_WRITE_FIVE_MIN,
 
 PROFILES = MappingProxyType({
     # The input holds the cache reads (and any cache writes) it was served, so it is the context input alone.
-    protocol.CODEX: Profile(
+    agent_backends.CODEX: Profile(
         "input-includes-cache",
         (INPUT,),
         frozenset((INPUT, OUTPUT, REASONING, SOURCE_TOTAL, *_EVERY_CACHE_COUNTER)),
@@ -321,13 +322,13 @@ PROFILES = MappingProxyType({
     ),
     # Ordinary input, cache reads, and cache writes are three classes; each write is counted once, and the thinking
     # a message's final report breaks out sits inside its output.
-    protocol.CLAUDE: Profile(
+    agent_backends.CLAUDE: Profile(
         "input-excludes-cache",
         (INPUT, CACHE_READ, CACHE_WRITE),
         frozenset((INPUT, OUTPUT, REASONING, *_EVERY_CACHE_COUNTER)),
     ),
     # Ordinary input and cache reads are two classes, and no cache write is reported at all.
-    protocol.AGY: Profile(
+    agent_backends.AGY: Profile(
         "input-excludes-cache-reads",
         (INPUT, CACHE_READ),
         frozenset((INPUT, OUTPUT, CACHE_READ, REASONING, SOURCE_TOTAL)),

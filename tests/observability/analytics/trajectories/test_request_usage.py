@@ -110,7 +110,7 @@ class RequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
     def test_disabled_sink_runs_no_collector(self) -> None:
         with tempfile.TemporaryDirectory() as td, patch.object(usage_trajectory, _COLLECTOR) as collector:
             analytics_path = Path(td) / support.ANALYTICS_FILENAME
-            self._emit(stdout=_FRESH_STDOUT, backend=protocol.AGY, analytics_path=analytics_path)
+            self._emit(stdout=_FRESH_STDOUT, backend=stream.BACKEND, analytics_path=analytics_path)
             self.assertEqual(len(read_records(analytics_path)), 1)
             collector.assert_not_called()
 
@@ -124,7 +124,7 @@ class RequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
                 self.assertEqual(baseline[0][support.INPUT_TOKENS_KEY], _FRESH_INPUT)
 
     def _written(self, **options) -> tuple[dict, list[dict]]:
-        options.setdefault("backend", protocol.AGY)
+        options.setdefault("backend", stream.BACKEND)
         return self._written_records(**options)
 
 
@@ -137,7 +137,9 @@ class RefusedStreamTest(support.RecordAgentExitTrajectorySupport):
         with tempfile.TemporaryDirectory() as td, self.assertLogs(analytics_sink.log, level=_ERROR):
             traj_path = Path(td) / support.TRAJECTORY_FILENAME
             analytics_path = Path(td) / support.ANALYTICS_FILENAME
-            self._emit(stdout=_REFUSED_STDOUT, backend=protocol.AGY, traj_path=traj_path, analytics_path=analytics_path)
+            self._emit(
+                stdout=_REFUSED_STDOUT, backend=stream.BACKEND, traj_path=traj_path, analytics_path=analytics_path,
+            )
             self.assertEqual(read_records(analytics_path), [])
             record = read_records(traj_path)[0]
         self.assertTrue(record["stream_refused"])
@@ -151,7 +153,7 @@ class RefusedStreamTest(support.RecordAgentExitTrajectorySupport):
         with tempfile.TemporaryDirectory() as td, patch.object(usage_trajectory, _COLLECTOR) as collector:
             analytics_path = Path(td) / support.ANALYTICS_FILENAME
             with self.assertLogs(analytics_sink.log, level=_ERROR):
-                self._emit(stdout=_REFUSED_STDOUT, backend=protocol.AGY, analytics_path=analytics_path)
+                self._emit(stdout=_REFUSED_STDOUT, backend=stream.BACKEND, analytics_path=analytics_path)
             collector.assert_not_called()
 
 
@@ -161,7 +163,7 @@ class RequestUsageBoundTest(support.RecordAgentExitTrajectorySupport):
     def test_counts_past_any_token_count_are_invalid(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             traj_path = Path(td) / support.TRAJECTORY_FILENAME
-            self._emit(stdout=request_cases.HUGE_STDOUT, backend=protocol.AGY, traj_path=traj_path)
+            self._emit(stdout=request_cases.HUGE_STDOUT, backend=stream.BACKEND, traj_path=traj_path)
             request_usage = read_records(traj_path)[0][_REQUEST_USAGE]
         sample = request_usage[_SAMPLES][0]
         self.assertNotIn(protocol.INPUT_TOKENS, sample["raw"])

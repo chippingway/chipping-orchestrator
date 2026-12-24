@@ -16,6 +16,7 @@ from orchestrator.observability.usage import (
     trajectory,
 )
 from orchestrator.observability.usage.request_claude_messages import RequestFold
+from orchestrator.settings import agent_backends
 from tests.observability.usage import (
     usage_claude_request_branches as branches,
     usage_claude_request_streams as stream,
@@ -291,7 +292,7 @@ _MODELS = ("m1", "m2", "m3")
 
 
 def _collected(*lines: str, fallback_model: str | None = None) -> cases.Collected:
-    return cases.collected(*lines, fallback_model=fallback_model, backend=protocol.CLAUDE)
+    return cases.collected(*lines, fallback_model=fallback_model, backend=agent_backends.CLAUDE)
 
 
 def _bare(message_id: str | None, **wrapper: object) -> str:
@@ -369,7 +370,9 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual(tuple(collection.coverage[_LIMITATIONS]), _EVERY_LIMITATION)
         self.assertEqual(collection.reasons, _ID_LESS_GAPS)
         # Resumed, its request is in the session it resumed, while the session it left out is still a limitation.
-        usage = trajectory.parse_agent_request_usage(protocol.CLAUDE, _bare(None), _FALLBACK, None, stream.SESSION)
+        usage = trajectory.parse_agent_request_usage(
+            agent_backends.CLAUDE, _bare(None), _FALLBACK, None, stream.SESSION,
+        )
         resumed = cases.Collected(usage.to_dict())
         self.assertEqual(resumed.samples[0][_SESSION_ID], stream.SESSION)
         self.assertEqual(tuple(resumed.coverage[_LIMITATIONS]), _EVERY_LIMITATION)
@@ -436,7 +439,7 @@ class MetadataTest(unittest.TestCase):
         # A resumed session too long to keep is read as an `init` naming it would be: a gap, and a session no message
         # naming another is taken to share, so that one is compared with nothing and is no request of the lead thread.
         usage = trajectory.parse_agent_request_usage(
-            protocol.CLAUDE, _BESIDE_ANOTHER_SESSION, None, None, _LONG_RESUMED,
+            agent_backends.CLAUDE, _BESIDE_ANOTHER_SESSION, None, None, _LONG_RESUMED,
         )
         resumed = cases.Collected(usage.to_dict())
         self.assertEqual(cases.column(resumed.samples, _SESSION_ID), [None, _OTHER_SESSION])

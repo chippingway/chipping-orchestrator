@@ -17,6 +17,7 @@ from orchestrator.observability.usage import (
     request_scan,
     trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.usage import usage_request_cases as cases
 from tests.support import agy_stream as stream
 
@@ -434,10 +435,10 @@ class CoverageGapTest(unittest.TestCase):
     def test_dispatch_collects_where_it_can(self) -> None:
         # Every backend's run is collected, however little it holds; a Codex run handed no native session log --
         # its stdout holding no request -- attributes nothing, and says its launch placed it in no log.
-        codex = trajectory.parse_agent_request_usage(protocol.CODEX, _FIRST)
+        codex = trajectory.parse_agent_request_usage(agent_backends.CODEX, _FIRST)
         self.assertEqual(dict(codex.coverage.reasons), {coverage.NO_LAUNCH_OBSERVATION: 1})
         self.assertEqual(codex.observations, ())
-        for backend in (protocol.AGY, protocol.CLAUDE):
+        for backend in (agent_backends.AGY, agent_backends.CLAUDE):
             with self.subTest(backend):
                 self.assertIsNotNone(trajectory.parse_agent_request_usage(backend, _FIRST))
         with self.assertRaises(ValueError):

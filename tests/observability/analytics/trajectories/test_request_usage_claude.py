@@ -9,12 +9,12 @@ from unittest.mock import patch
 from orchestrator.observability.analytics import sink as analytics_sink
 from orchestrator.observability.analytics.trajectories import models as trajectory_limits
 from orchestrator.observability.usage import (
-    protocol,
     request_compactions as compactions,
     request_coverage as coverage,
     request_scan,
     trajectory as usage_trajectory,
 )
+from orchestrator.settings import agent_backends
 from tests.observability.analytics.trajectories import (
     request_usage_cases as cases,
     trajectories_test_support as support,
@@ -314,7 +314,9 @@ class ClaudeRequestUsageRecordTest(support.RecordAgentExitTrajectorySupport):
         # What the process printed is its own whether or not it finished or returned a session id.
         for name, ending in _UNFINISHED:
             with self.subTest(name):
-                record = self._written_records(stdout=_INTERRUPTED, backend=protocol.CLAUDE, session_id=None, **ending)
+                record = self._written_records(
+                    stdout=_INTERRUPTED, backend=agent_backends.CLAUDE, session_id=None, **ending,
+                )
                 self.assertNotIn(_SESSION_ID, record[0])
                 request_usage = record[0][_REQUEST_USAGE]
                 self.assertEqual(len(request_usage[_SAMPLES]), 1)

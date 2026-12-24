@@ -11,6 +11,7 @@ from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
     _run_import_probe,
 )
+from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.dashboard"
@@ -695,13 +696,16 @@ class LayeringTest(unittest.TestCase):
     """
 
     def test_no_owner_reaches_outside_the_package(self) -> None:
+        # The agent backend names come with the usage parsers that dispatch by
+        # them, from an owner that imports nothing.
         for owner in _OWNERS:
             planted = _imported_orchestrator_modules(_qualified(owner))
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
                         imported.startswith(_PERMITTED_PREFIXES)
-                        or imported == "orchestrator",
+                        or imported == "orchestrator"
+                        or imported in BACKEND_NAMES,
                         f"{owner} reaches {imported}",
                     )
 
