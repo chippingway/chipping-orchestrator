@@ -747,6 +747,7 @@ launching shell exports, never both.
 
 **Checks:** [`.env` loading](../tests/config/test_dotenv.py),
 [resolution](../tests/config/test_credentials.py), [transport](../tests/git/test_credentials.py),
+[transport refusals](../tests/git/test_transport_refusals.py),
 [container containment](../tests/repository/test_deployment_containment.py),
 [deployment credentials](../tests/repository/test_deployment_credentials.py),
 [container start checks](../tests/repository/test_polling_start_checks.py),
