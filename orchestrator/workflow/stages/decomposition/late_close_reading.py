@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Read owner closure, cycle identity, receipt evidence, and completed cleanup.
+"""Read owner closure and cycle identity, spell the observed-close receipt, and read completed cleanup.
 
 A cycle being retired can still own an observed close. Unreadable owners
 keep their observations until a later pass establishes where the ending stands,
@@ -17,7 +17,6 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github import (
     client as _client,
-    comments as _github_comments,
     issues as _issues,
     pinned_state as _pinned_state,
 )
@@ -227,22 +226,6 @@ def _ending_cycle(
 def _observed_close_marker(issue_number: int, cycle_id: int) -> str:
     """The receipt one cycle's observed close is stamped with."""
     return _OBSERVED_CLOSE_MARKER.format(issue=issue_number, cycle=cycle_id)
-
-
-def _carries_observed_close(
-    gh: _client.GitHubClient, issue: Issue, marker: str,
-) -> bool:
-    """Whether this cycle's own close receipt is already on the thread.
-
-    Walked whole rather than from a watermark: the receipt is posted by a
-    poll rather than by a stage, so no watermark this mode keeps was moved
-    past it and one bounded by any of them could start above it.
-    """
-    return _github_comments.carries_own_marker(
-        gh.comments_after(issue, None),
-        marker,
-        bot_login=getattr(gh, "_bot_login", None),
-    )
 
 
 def _owns_a_live_cycle(

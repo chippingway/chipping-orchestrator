@@ -199,7 +199,7 @@ def _wrote_it_ourselves(gh: GitHubClient, found: Any) -> bool | None:
     with no login of its own has only the trust rule to hold an author to.
     None is an author nobody could read, which is not a stranger's.
     """
-    bot_login = getattr(gh, "_bot_login", None)
+    bot_login = gh.bot_login
     if bot_login is None:
         return _publishing._trusts_the_author(found)
     try:

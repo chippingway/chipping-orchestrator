@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Authenticated repository client and canonical repository identity.
 
-The concrete client resolves credentials, opens the PyGithub connection,
-creates worker clients whose repository is fetched on its first metadata
-read -- each on a requester of its own, sharing only the ledger of events its
-process owes (`workflow/engine/owed_events`) -- and pairs stage-entry records
-across the audit and analytics sinks. Repository identity comes from the API
+The concrete client resolves credentials and the account they post as
+(`bot_login`, read-only, which the authorship comparisons read), opens the
+PyGithub connection, creates worker clients whose repository is fetched on its
+first metadata read -- each on a requester of its own, sharing only the ledger
+of events its process owes (`workflow/engine/owed_events`) -- and pairs
+stage-entry records across the audit and analytics sinks. Repository identity comes from the API
 object: the name with the configured slug as fallback and case-insensitive
 ownership checks, and the numeric id, which survives a rename, with none.
 """
@@ -100,6 +101,22 @@ class GitHubClient(
         self._pollable_calls = 0
 
     @property
+    def bot_login(self) -> str | None:
+        """The account this client's token posts as, resolved once when the client was built.
+
+        What the authorship comparisons are made against: the author half of a
+        receipt read off a thread (`github.comments.authored_by_us`), the
+        pinned-state admission, and the actor of a workflow label in an issue's
+        timeline. A worker client is handed it rather than asking GitHub again.
+
+        None only on a client that knows no login -- a test double's. Each
+        comparison reads None as no account to compare against, in its own
+        direction: a receipt is read by its text alone, while the pinned-state
+        read authenticates nothing (C-04).
+        """
+        return self._bot_login
+
+    @property
     def repo_slug(self) -> str:
         """The repository this client reads and writes, as GitHub spells it.
 
@@ -169,7 +186,7 @@ class GitHubClient(
         worker = GitHubClient(
             token=self._token,
             repo_slug=self._repo_slug,
-            bot_login=self._bot_login,
+            bot_login=self.bot_login,
             lazy_repository=True,
         )
         worker.owed_events = self.owed_events

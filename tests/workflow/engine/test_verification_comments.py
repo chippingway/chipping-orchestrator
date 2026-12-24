@@ -16,6 +16,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportPresence
 from orchestrator.workflow.engine import (
     comments as _comments,
+    report_publishing as _report_publishing,
     verification_comments as _verification,
 )
 from tests.support.fakes import (
@@ -77,7 +78,7 @@ class VerificationArtifactLedgerTest(unittest.TestCase):
         report = make_developer_report(_PR_NUMBER)
 
         artifact_reading = self.publish()
-        report_reading = _comments._publish_developer_report(
+        report_reading = _report_publishing._publish_developer_report(
             self.gh, self.pull_request, self.state, report,
         )
 

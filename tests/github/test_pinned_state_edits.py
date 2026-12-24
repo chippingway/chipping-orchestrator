@@ -296,8 +296,10 @@ class EditPinnedStateAdmissionTest(_EditCase):
         # comment, so the record it names is no record it can find.
         issue = _thread(bot_comment(_RECORDED_ID, _READ_BODY))
         staged = PinnedState(comment_id=_RECORDED_ID, state_data=dict(_WRITTEN))
+        client = GitHubClient.__new__(GitHubClient)
+        client._bot_login = None
 
-        answer = GitHubClient.__new__(GitHubClient).edit_pinned_state(issue, staged, over=dict(_READ))
+        answer = client.edit_pinned_state(issue, staged, over=dict(_READ))
 
         self.assertIs(answer, PinnedEdit.MISSING)
         self.assertEqual(issue.comments[-1].body, _READ_BODY)

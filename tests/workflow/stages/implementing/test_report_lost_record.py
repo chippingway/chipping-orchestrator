@@ -210,7 +210,7 @@ class LostReportRecordTest(unittest.TestCase, support._ReportDeliveryMixin):
                 receipt=f"issue-{support.REPORT_ISSUE}-report-1",
                 text=support.REPORT_TEXT,
             )),
-            user=FakeUser(github._bot_login),
+            user=FakeUser(github.bot_login),
         ))
         github.seed_state(
             support.REPORT_ISSUE,

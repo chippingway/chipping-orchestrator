@@ -28,7 +28,7 @@ an implementation started over requirements already read as changed.
 
 A receipt (`found`) is a sentence or a hidden marker this orchestrator posted,
 found on a thread reading: the whole text is matched, the author has to be
-this orchestrator (`github.comments.authored_by_us`), and the comment has to
+this orchestrator (`engine.delivery_receipts.carrying`), and the comment has to
 carry the evidence it was generated -- the hidden marker every post of ours
 carries, or an id our ledger records -- since the text is plain on a public
 thread, and the token account may be a human's too, whose quotation of it
@@ -41,11 +41,10 @@ import logging
 
 from github.Issue import Issue
 
-from orchestrator.github import comments as _github_comments
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.labels import hard_skip_control_label
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import comments as _comments, drift as _drift
+from orchestrator.workflow.engine import comments as _comments, delivery_receipts as _receipts, drift as _drift
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -119,12 +118,9 @@ def found(gh: GitHubClient, state: PinnedState, comments: list, receipt: str) ->
     Ours is authored by this orchestrator's account and carries the hidden
     marker every post of ours does, or an id `state`'s ledger records.
     """
-    own = getattr(gh, "_bot_login", None)
     ledger = _comments._orchestrator_ids(state)
     said = [
-        posted.id for posted in comments
-        if receipt in (posted.body or "")
-        and _github_comments.authored_by_us(posted, bot_login=own)
-        and (_comments._ORCH_COMMENT_MARKER in (posted.body or "") or posted.id in ledger)
+        posted.id for posted in _receipts.carrying(gh, comments, receipt)
+        if _comments._ORCH_COMMENT_MARKER in (posted.body or "") or posted.id in ledger
     ]
     return max(said) if said else None

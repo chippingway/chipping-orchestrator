@@ -260,6 +260,9 @@ class WorkerClientTest(unittest.TestCase):
         self.assertTrue(self.parent.repo.completed)
         self.assertEqual(self.parent.repo_slug, _CANONICAL_SLUG)
         self.assertEqual(len(self.wire.requests), 2)
+        self.assertEqual(self.parent.bot_login, _BOT)
+        with self.assertRaises(AttributeError, msg="the login authorship is compared against is read-only"):
+            self.parent.bot_login = "someone-else"
 
     def test_mint_sends_nothing_on_its_own_requester(self) -> None:
         self.wire.requests.clear()
@@ -268,7 +271,7 @@ class WorkerClientTest(unittest.TestCase):
 
         self.assertEqual(self.wire.requests, [])
         self.assertEqual(
-            (worker._token, worker._bot_login, worker._repo_slug),
+            (worker._token, worker.bot_login, worker._repo_slug),
             (_TOKEN, _BOT, _REPO_SLUG),
         )
         self.assertIsNot(worker._gh.requester, self.parent._gh.requester)

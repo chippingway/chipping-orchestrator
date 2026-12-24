@@ -318,7 +318,7 @@ class GitHubIssueMixin:
         callers that have already narrowed themselves to a state the local
         record cannot decide. Nothing asks it in the steady state.
         """
-        bot_login = getattr(self, "_bot_login", None)
+        bot_login = self.bot_login
         if bot_login is None:
             return None
         try:
@@ -438,7 +438,7 @@ class GitHubIssueMixin:
             if candidate.pull_request is not None:
                 continue
             if carries_own_marker(
-                [candidate], marker, bot_login=getattr(self, "_bot_login", None),
+                [candidate], marker, bot_login=self.bot_login,
             ):
                 return candidate
         return None
@@ -452,7 +452,7 @@ class GitHubIssueMixin:
         not read raises, exactly as the single lookup does, rather than
         answering with the matches read so far.
         """
-        own = getattr(self, "_bot_login", None)
+        own = self.bot_login
         return [
             candidate
             for candidate in self.repo.get_issues(

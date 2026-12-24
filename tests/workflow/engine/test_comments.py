@@ -7,7 +7,10 @@ bounded id list spanning both comment surfaces, plus the hidden marker that
 outlives eviction from it.
 
 The read side applies `ALLOWED_ISSUE_AUTHORS` to conversation excerpts.
-An untrusted author's comment is dropped whole, including any URLs it carries.
+An untrusted author's comment is dropped whole, including any URLs it carries,
+and answers whether a notice is already said: a comment of ours carrying its
+marker, never a copy of the marker under somebody else's login -- unless the
+client knows no login, which reads the marker alone.
 """
 from __future__ import annotations
 
@@ -19,8 +22,13 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportPresence
-from orchestrator.workflow.engine import comments, prompt_context as _prompt_context
+from orchestrator.workflow.engine import (
+    comments,
+    prompt_context as _prompt_context,
+    report_publishing as _report_publishing,
+)
 from tests.support.fakes import (
+    DEFAULT_BOT_LOGIN,
     FakeComment,
     FakeGitHubClient,
     FakePR,
@@ -34,7 +42,19 @@ _LEDGER_KEY = "orchestrator_comment_ids"
 _LEDGER_ISSUE_NUMBER = 1010
 _LEDGER_PR_NUMBER = 77
 _THREAD_ISSUE_NUMBER = 1011
+_SAID_ISSUE_NUMBER = 1012
 _ISSUE_BODY = "picking up"
+
+# A notice's marker, another episode's, and the account that pastes one under its own login.
+_SAID_MARKER = "<!--orchestrator-test-notice:episode=1-->"
+_UNSAID_MARKER = "<!--orchestrator-test-notice:episode=2-->"
+_OUTSIDER = "outsider"
+
+
+def _read_up_to(last):
+    """A thread that yields `last` and fails any read past it."""
+    yield last
+    raise AssertionError("the thread was read past the notice")
 
 # Every comment the ledger's bound holds, and ledgers one entry past it: one
 # carrying an older comment beside them, and one carrying an id twice.
@@ -69,13 +89,13 @@ class OrchestratorCommentLedgerTest(unittest.TestCase):
         report = make_developer_report(_LEDGER_PR_NUMBER)
         self.gh.report_failures.lost.add(_LEDGER_PR_NUMBER)
         with self.assertLogs("orchestrator.github", "WARNING"):
-            lost = comments._publish_developer_report(
+            lost = _report_publishing._publish_developer_report(
                 self.gh, pull_request, self.state, report,
             )
         self.gh.report_failures.lost.clear()
 
         found = [
-            comments._publish_developer_report(self.gh, pull_request, self.state, report)
+            _report_publishing._publish_developer_report(self.gh, pull_request, self.state, report)
             for _ in range(2)
         ]
 
@@ -187,6 +207,40 @@ class OrchestratorCommentBoundTest(unittest.TestCase):
                 comments._track_orchestrator_comment(self.state, *recorded)
 
                 self.assertEqual(self.state.get(_LEDGER_KEY), list(_NEWEST))
+
+
+class SaidUnderTest(unittest.TestCase):
+    """A notice is already said where a comment of ours on the thread carries its marker."""
+
+    def setUp(self) -> None:
+        ours = FakeUser(DEFAULT_BOT_LOGIN)
+        outsider = FakeUser(_OUTSIDER)
+        self.pasted = FakeComment(id=1, body=f"copied {_SAID_MARKER}", user=outsider)
+        self.said = FakeComment(id=2, body=f"the notice\n\n{_SAID_MARKER}", user=ours)
+        again = FakeComment(id=3, body=f"said again {_SAID_MARKER}", user=ours)
+        self.issue = make_issue(_SAID_ISSUE_NUMBER, comments=[self.pasted, self.said, again])
+
+    def test_our_first_comment_is_the_notice(self) -> None:
+        gh = FakeGitHubClient([self.issue])
+
+        self.assertIs(comments.said_under(gh, self.issue, _SAID_MARKER), self.said)
+        self.assertIsNone(comments.said_under(gh, self.issue, _UNSAID_MARKER))
+        self.assertIsNone(
+            comments.said_under(gh, self.issue, _SAID_MARKER, thread=[self.pasted]),
+            "a reading the caller holds is searched in place of the thread, and a copy anybody pasted is no notice",
+        )
+
+    def test_no_login_reads_the_marker_alone(self) -> None:
+        gh = FakeGitHubClient([self.issue], bot_login=None)
+
+        self.assertIs(comments.said_under(gh, self.issue, _SAID_MARKER), self.pasted)
+
+    def test_the_walk_stops_at_the_first_match(self) -> None:
+        thread = _read_up_to(self.said)
+
+        said = comments.said_under(FakeGitHubClient(), self.issue, _SAID_MARKER, thread=thread)
+
+        self.assertIs(said, self.said)
 
 
 class RecentCommentsTrustFilterTest(unittest.TestCase):

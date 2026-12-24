@@ -373,7 +373,7 @@ class AuthorizedCandidateTest(support._ConsentCase, unittest.TestCase):
         # withdrawn.
         for described, author in (
             ("their own account", _consent_payloads.TRUSTED_AUTHOR),
-            ("the shared bot login", self.github._bot_login),
+            ("the shared bot login", self.github.bot_login),
         ):
             with self.subTest(written_from=described):
                 self.setUp()

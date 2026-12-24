@@ -312,6 +312,7 @@ class UnwrittenStateTest(unittest.TestCase):
         # comment, so it could not tell a refused record from none: it neither
         # rewrites the record its state names nor posts one beside it.
         client = _github_client.GitHubClient.__new__(_github_client.GitHubClient)
+        client._bot_login = None
         for comment_id in (_RECORDED_ID, None):
             with self.subTest(comment_id=comment_id):
                 record = bot_comment(_RECORDED_ID, _RECORD_BODY)

@@ -174,7 +174,7 @@ def _found(finish: LandedFinish) -> tuple[bool, int | None]:
     announced = (
         posted.id for posted in thread
         if (posted.body or "").startswith(_ANNOUNCES) and named in posted.body
-        and _github_comments.authored_by_us(posted, bot_login=getattr(gh, "_bot_login", None))
+        and _github_comments.authored_by_us(posted, bot_login=gh.bot_login)
     )
     return True, next(announced, None)
 

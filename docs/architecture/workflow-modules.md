@@ -71,8 +71,11 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   engine/                   what every stage is driven by
     agent_diagnostics.py    what a park comment and a WARNING say about a run that left no usable message: its stderr,
                             exit code, and the provider's own words for a quota or usage-limit stop
-    comments.py             the orchestrator marker, bound from the GitHub trust owner, and the bounded id ledger shared
-                            by issue and pull-request comment posts
+    comments.py             the orchestrator marker, bound from the GitHub trust owner, the bounded id ledger shared
+                            by issue and pull-request comment posts, and whether a notice is already said under its
+                            marker (`said_under`)
+    delivery_receipts.py    the receipt a notice posted once carries: its minting, the well-formedness a recorded one
+                            is held to, and the comments of ours on a thread reading that carry it
     verification_comments.py
                             one verification artifact published onto a pull request and recorded in the ledger above
     prompt_inputs.py        immutable issue text, comment values and authors, and a developer attempt's prompt,
@@ -305,8 +308,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_replay_guards.py
                             whether a record and the settlement beside it are about one thing, and whether the two
                             settled records agree with each other
-    report_publishing.py    the two ways a proved transaction finishes -- a receipt-scoped post and a re-read of a
-                            trusted location that still hashes to the revision verified -- and the settlement of either
+    report_publishing.py    the two ways a proved transaction finishes -- a receipt-scoped post, its comment entered in
+                            the ledger, and a re-read of a trusted location that still hashes to the revision
+                            verified -- and the settlement of either
     report_settling.py      the one guarded commit a finished transaction settles in: the current report and the
                             handoff, the pending record's drop, and the bookkeeping, fixing MARK, debt, and park it owns
     report_settled_reading.py

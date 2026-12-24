@@ -15,7 +15,6 @@ from github.Issue import Issue
 
 from orchestrator.github import (
     client as _client,
-    comments as _github_comments,
     pinned_state as _pinned_state,
 )
 from orchestrator.workflow.engine import (
@@ -87,7 +86,7 @@ def _announced(
     would otherwise wake up unable to recognize the comment announcing it.
     """
     marker = _restart_marker(issue.number, generation.restart_cycle_id)
-    said = _notice_on_the_thread(gh, issue, marker)
+    said = _comments.said_under(gh, issue, marker)
     if said is None:
         _comments._post_issue_comment(gh, issue, state, _RESTART_NOTICE.format(
             predecessor=generation.restart_predecessor,
@@ -174,26 +173,3 @@ def _reapplied(gh: _client.GitHubClient, issue: Issue, target: str) -> None:
 def _restart_marker(issue_number: int, cycle_id: Any) -> str:
     """The receipt one restart's notice on the thread is stamped with."""
     return _RESTART_MARKER.format(issue=issue_number, cycle=cycle_id)
-
-
-def _notice_on_the_thread(
-    gh: _client.GitHubClient, issue: Issue, marker: str,
-) -> Any | None:
-    """This restart's own notice where the thread already carries it.
-
-    The comment rather than the fact of it, because an adopted notice owes the
-    ledger its id. Both halves of "ours" are still required of it -- the
-    cycle-scoped marker and the author -- so a marker anybody can paste
-    silences nothing and adopts nothing.
-
-    Walked whole rather than from a watermark: the projection behind this
-    drops every watermark the cancelled cycle kept, and a restart resumed
-    after one landed would be reading from a mark that is no longer there.
-    """
-    bot_login = getattr(gh, "_bot_login", None)
-    for posted in gh.comments_after(issue, None):
-        if _github_comments.carries_own_marker(
-            (posted,), marker, bot_login=bot_login,
-        ):
-            return posted
-    return None

@@ -95,5 +95,5 @@ class GitHubPullRequestRetirement:
         return carries_own_marker(
             pr.get_issue_comments(),
             marker,
-            bot_login=getattr(self, "_bot_login", None),
+            bot_login=self.bot_login,
         )

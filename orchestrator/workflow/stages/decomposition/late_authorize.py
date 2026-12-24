@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.github.comments import carries_own_marker
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.late_split import (
     formats as _formats,
@@ -256,7 +255,10 @@ def _refused(
         issue=context.issue.number,
         read=signal.fingerprint.comment_watermark_id,
     )
-    if not _already_answered(context, marker):
+    answered = _comments.said_under(
+        context.gh, context.issue, marker, thread=context.issue.get_comments(),
+    )
+    if answered is None:
         _comments._post_issue_comment(
             context.gh, context.issue, context.state, f"{said}\n\n{marker}",
         )
@@ -267,18 +269,4 @@ def _refused(
     return _late_content_models._LateContentSettlement(
         disposition=_LateDisposition.PARKED if still_waiting else None,
         persisted=True,
-    )
-
-
-def _already_answered(context: _LateContext, marker: str) -> bool:
-    """Whether this thread already carries OUR answer to this reading.
-
-    Both halves of the receipt are asked -- the scoped marker and the author
-    -- since an HTML comment is plain text anybody may paste, and read from
-    anybody it would silence a sentence a human is owed.
-    """
-    return carries_own_marker(
-        context.issue.get_comments(),
-        marker,
-        bot_login=getattr(context.gh, "_bot_login", None),
     )

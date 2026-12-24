@@ -109,7 +109,7 @@ def published_texts(case, text: str) -> list:
     `text` and is not exactly the report it claims to be reads as None.
     """
     return [
-        getattr(developer_report_from_comment(posted, bot_login=case.github._bot_login), "text", None)
+        getattr(developer_report_from_comment(posted, bot_login=case.github.bot_login), "text", None)
         for posted in case.fresh_reports(text)
     ]
 

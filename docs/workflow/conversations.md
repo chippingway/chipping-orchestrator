@@ -619,7 +619,7 @@ request now carries, the receipt saying THIS transaction finished, the readers t
 bookmarks its route closes, and the debt the record left. The receipt also records the workflow label the issue was
 carrying as that write landed, read off an issue fetched again rather than off the copy the run began under.
 Both publish through the developer-report comment owners
-(`github/developer_reports.py`, `github/pull_request_reports.py`, and `workflow/engine/comments.py`'s
+(`github/developer_reports.py`, `github/pull_request_reports.py`, and `workflow/engine/report_publishing.py`'s
 `_publish_developer_report`). The reconciliation never reads an agent's message: what it acts on is the record a stage
 wrote, and on an issue carrying none it costs one pinned read that has already happened. No reconciliation acts on a
 `developer_report_delivery`: binding one to a publication is a stage's step — the implementing publication's, and on

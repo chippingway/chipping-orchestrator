@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from orchestrator.github import developer_reports as _reports, pull_request_reports as _pr_reports
 from orchestrator.workflow.engine import (
-    comments as _comments,
     content_hash as _content_hash,
+    report_publishing as _report_publishing,
     report_records as _report_records,
     report_settlement_state as _report_settlement,
     review_subjects as _review_subjects,
@@ -51,7 +51,7 @@ def settles_report(
     case.state.set(BASELINE, report.requirements_revision)
     location = _pr_reports.ReportLocation(
         pr_number=case.pull_request.number,
-        comment_id=_comments._publish_developer_report(
+        comment_id=_report_publishing._publish_developer_report(
             case.gh, case.pull_request, case.state, report,
         ).landed_id,
     )

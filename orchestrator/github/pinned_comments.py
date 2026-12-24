@@ -29,7 +29,7 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
 
     def read_pinned_state(self, issue: Issue) -> PinnedState:
         """Return the first authenticated, state-only pinned comment."""
-        trusted_login = getattr(self, "_bot_login", None)
+        trusted_login = self.bot_login
         repo = getattr(issue, "repository", None)
         repo_slug = getattr(repo, "full_name", None) or getattr(self, "_repo_slug", None)
         for issue_comment in issue.get_comments():
@@ -76,7 +76,7 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
                 "writing nothing over the pinned comment", issue.number,
             )
             return state
-        if getattr(self, "_bot_login", None) is None:
+        if self.bot_login is None:
             log.warning(
                 "issue=#%s has no trusted account to authenticate its pinned comment by; "
                 "writing nothing", issue.number,
@@ -243,7 +243,7 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
         reader takes, and an edit landing there would be confirmed over a
         record nobody reads. The whole-state writer walks on past it.
         """
-        trusted_login = getattr(self, "_bot_login", None)
+        trusted_login = self.bot_login
         repo_name = getattr(getattr(issue, "repository", None), "full_name", None)
         repo_slug = repo_name or getattr(self, "_repo_slug", None)
         for issue_comment in issue.get_comments():

@@ -23,10 +23,10 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.comments import authored_by_us
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_receipts as _receipts,
     guards as _guards,
     park_notice_values as _park_notice_values,
     park_watermarks as _park_watermarks,
@@ -220,11 +220,11 @@ def _delivered_id(
     discharge an obligation nobody discharged: the park would stand with its
     notice marked said, the watermark would be dragged past whatever else was
     written under it, and the human the park was taken for would never be
-    told. So the author is checked through the same owner every other receipt
-    this repository reads off a thread goes through
-    (`github.comments.authored_by_us`), and a client with no authenticated
-    login of its own to compare against falls back to the text alone exactly
-    as those do.
+    told. So the comment is found through the delivery-receipt owner
+    (`delivery_receipts.carrying`), which checks the author through
+    `github.comments.authored_by_us`, and a client with no authenticated login
+    of its own to compare against falls back to the text alone exactly as
+    every other receipt read off a thread does.
 
     A read that could not be taken answers `_UNREADABLE_THREAD`, which is a
     different thing from finding nothing: the notice stays owed either way,
@@ -242,13 +242,7 @@ def _delivered_id(
             issue.number, _article(spec.label), spec.label,
         )
         return _park_notice_values._UNREADABLE_THREAD
-    bot_login = getattr(gh, "_bot_login", None)
-    said = [
-        issue_comment.id
-        for issue_comment in thread
-        if message in (issue_comment.body or "")
-        and authored_by_us(issue_comment, bot_login=bot_login)
-    ]
+    said = [issue_comment.id for issue_comment in _receipts.carrying(gh, thread, message)]
     return max(said) if said else None
 
 

@@ -37,7 +37,7 @@ class _ConsentComments:
         self.issue.comments.append(FakeComment(
             state.comment_id,
             pinned_state_body(state.state_data),
-            user=FakeUser(self.github._bot_login),
+            user=FakeUser(self.github.bot_login),
         ))
         return state.comment_id
 

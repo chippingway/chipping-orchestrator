@@ -51,9 +51,9 @@ from dataclasses import dataclass
 
 from github.Issue import Issue
 
-from orchestrator.github import comments as _github_comments
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads, state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 
@@ -249,24 +249,8 @@ def _publication_facts(
         head=getattr(head, "sha", None),
         head_branch=getattr(head, "ref", None),
         head_repo=getattr(getattr(head, "repo", None), "full_name", None),
-        superseded=bool(receipt) and _carries_receipt(
-            gh, pull_request, receipt,
-        ),
+        superseded=bool(receipt) and _comments.said_under(
+            gh, pull_request, receipt, thread=gh.pr_conversation_comments_after(pull_request, None),
+        ) is not None,
         pull_request=pull_request,
-    )
-
-
-def _carries_receipt(gh: GitHubClient, pull_request, receipt: str) -> bool:
-    """Whether a comment of OURS on this thread already carries `receipt`.
-
-    Ours, because an HTML comment is invisible in the rendered thread and
-    anybody could otherwise post the marker that tells this workflow it has
-    already acted. Walked whole rather than from a watermark: nothing this
-    mode keeps was moved past the notice, so a bounded scan could start above
-    the very comment it is looking for.
-    """
-    return _github_comments.carries_own_marker(
-        gh.pr_conversation_comments_after(pull_request, None),
-        receipt,
-        bot_login=getattr(gh, "_bot_login", None),
     )

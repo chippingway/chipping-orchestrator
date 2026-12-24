@@ -11,11 +11,11 @@ and the workflow would then answer this orchestrator's own evidence as though
 a human had asked for something.
 
 So a caller publishes through here rather than straight at the client, exactly
-as a developer report's publication goes through `comments`. This sits beside
-that owner rather than inside it because what it answers for is one domain's
-publication, while that owner answers for the marker, the id list, and the
-plain comment posts every stage makes -- and it records through that owner, so
-an id is still tracked in one place.
+as a developer report's publication goes through `report_publishing`. This sits
+beside the comment owner (`comments`) rather than inside it because what it
+answers for is one domain's publication, while that owner answers for the
+marker, the id list, and the plain comment posts every stage makes -- and it
+records through that owner, so an id is still tracked in one place.
 
 The ledger is a set every road adds to, so a guarded write of it lays this
 domain's entries over the ledger the comment carries when the write lands

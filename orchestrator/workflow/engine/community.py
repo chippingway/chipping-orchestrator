@@ -77,7 +77,7 @@ def _an_issue_artifact(gh: GitHubClient, pr, author: str) -> bool:
     nothing at all where the issue's pinned record is one admission refuses --
     so the sweep never writes to it, whether or not its author is listed.
     """
-    own_login = getattr(gh, "_bot_login", None)
+    own_login = gh.bot_login
     if own_login is not None and author == own_login:
         return True
     head = getattr(pr, "head", None)

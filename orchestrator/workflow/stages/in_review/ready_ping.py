@@ -77,16 +77,14 @@ scan from reading it as a human's.
 from __future__ import annotations
 
 import logging
-import re
-import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from orchestrator import config
-from orchestrator.github import comments as _github_comments
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    delivery_receipts as _receipts,
     final_docs_records as _final_docs,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -107,12 +105,6 @@ _PENDING = _review_subjects._READY_PING_PENDING
 _HEAD = "sha"
 
 _RECEIPT = "receipt"
-
-# How many random bytes a receipt is minted from, and how it is spelled: two
-# lowercase hex digits a byte.
-_RECEIPT_BYTES = 8
-
-_RECEIPT_SPELLING = re.compile("[0-9a-f]{16}")
 
 # The hidden marker a ping's comment carries its receipt in. Closed right after
 # the receipt, so one receipt that is a prefix of another claims no comment of it.
@@ -204,9 +196,7 @@ def _pending_receipt(state: PinnedState, head_sha: str) -> str | None:
     if not isinstance(pending, dict) or pending.get(_HEAD) != head_sha:
         return None
     receipt = pending.get(_RECEIPT)
-    if isinstance(receipt, str) and _RECEIPT_SPELLING.fullmatch(receipt):
-        return receipt
-    return None
+    return receipt if _receipts.well_formed(receipt) else None
 
 
 def _found(ctx: _models._InReviewContext, receipt: str) -> tuple[bool, int | None]:
@@ -223,15 +213,8 @@ def _found(ctx: _models._InReviewContext, receipt: str) -> tuple[bool, int | Non
     except Exception:
         log.exception("issue=#%d could not read its thread for a ready ping", issue.number)
         return False, None
-    own = getattr(gh, "_bot_login", None)
-    return True, next(
-        (
-            posted.id for posted in thread
-            if marker in (posted.body or "")
-            and _github_comments.authored_by_us(posted, bot_login=own)
-        ),
-        None,
-    )
+    landed = next(_receipts.carrying(gh, thread, marker), None)
+    return True, None if landed is None else landed.id
 
 
 def _stops(ctx: _models._InReviewContext, outcome: _commit_models.CommitOutcome, write: str) -> bool:
@@ -267,7 +250,7 @@ class _Ping:
 
     def arms(self) -> str | None:
         """Land a fresh receipt for the ping as a checkpoint; the receipt, or None where it did not land."""
-        receipt = secrets.token_hex(_RECEIPT_BYTES)
+        receipt = _receipts.mint()
         staged = self.commit.staging()
         staged.set(_PENDING, {_HEAD: self.head, _RECEIPT: receipt})
         if _stops(self.ctx, self.commit.lands(staged, _ARMING), "arming"):
