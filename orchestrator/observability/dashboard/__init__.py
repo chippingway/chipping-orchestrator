@@ -101,24 +101,21 @@ status and its bar drawn open where that cost is short of complete spend.
 ``skill_trigger_table`` is the second: the six columns a cohort's skill use is
 reported in, the busiest rate in the table its bar is drawn as a share of, and
 the label a cohort the sink named no role or backend for is read under.
-The last two are the ones an operator can reorder, so each arrives split by
-what a click moves. ``skill_adoption`` is the third: ``skill_adoption_columns``
-for the ten columns per-session adoption is read across and the two query
-parameters a heading writes, ``skill_adoption_sort`` for the parse those
-parameters are read back through and the orders they select,
-``skill_adoption_headers`` for the header row each heading is drawn as a sort
-control in, ``skill_adoption_rows`` for what one `(repo, role, backend, skill,
-level)` cell says -- including which of the two quiet cells reports an
-undefined rate and which a real zero -- and ``skill_adoption`` itself for the
-sorted panel, the notice a window with no session evidence renders instead,
-and the message a caller drawing one slice of a window's cells names in that
-notice's place.
-``skill_matrix`` is the fourth, split the same five ways:
-``skill_matrix_columns`` for the eight columns it is read across and its own
-pair of query parameters, ``skill_matrix_sort`` for the parse and orders,
-``skill_matrix_headers`` for the header row, ``skill_matrix_rows`` for what one
-cell triggered, and ``skill_matrix`` itself for the sorted panel and the notice
-a window with no catalog-backed cell renders instead.
+The last two are the ones an operator can reorder, so both are drawn by
+``sortable_table``, which holds everything a click moves once: the column and
+table declarations, the parse that reads a page URL back as a sort, the header
+row each heading is drawn as a sort control in, the order the rows reach the
+table in, and the panel those rows are assembled into, or the notice a window
+with no row renders instead -- in the place of which a caller drawing one slice
+of a window's rows names its own message. Each of the two keeps one module
+declaring it. ``skill_adoption`` is the third: the ten columns per-session
+adoption is read across, its class, the `adopt_sort` / `adopt_dir` pair a
+heading writes, the order it opens in, the notice naming the opt-in switch, and
+what one `(repo, role, backend, skill, level)` cell says -- including which of
+the two quiet cells reports an undefined rate and which a real zero.
+``skill_matrix`` is the fourth, declared the same way: the eight columns it is
+read across, its class, its own `mtx_sort` / `mtx_dir` pair, its order and
+notice, and what one cell triggered.
 ``skill_panel`` and ``skill_trigger_panel`` are the two cards three of those
 four are reported on. The first is the one the page draws: the aggregate rates
 and the matrix open it in one collapsed expander, adoption follows in a

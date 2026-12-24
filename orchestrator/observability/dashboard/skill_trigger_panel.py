@@ -23,10 +23,10 @@ from orchestrator.observability.analytics.query.skill_models import (
     SkillTriggerMatrixRow,
     SkillTriggerRateRow,
 )
+from orchestrator.observability.dashboard import sortable_table
 from orchestrator.observability.dashboard.card_html import card_header_html
-from orchestrator.observability.dashboard.skill_matrix import skill_matrix_html
-from orchestrator.observability.dashboard.skill_matrix_sort import (
-    parse_skill_matrix_sort,
+from orchestrator.observability.dashboard.skill_matrix import (
+    SKILL_MATRIX_TABLE,
 )
 from orchestrator.observability.dashboard.skill_trigger_table import (
     skill_triggers_html,
@@ -78,11 +78,12 @@ def render_skill_matrix_expander(
         "repo × role × backend cohort reaches for",
         expanded=False,
     ):
-        matrix_sort_key, matrix_sort_desc = parse_skill_matrix_sort(
-            st.query_params
+        matrix_sort_key, matrix_sort_desc = sortable_table.parse_sort(
+            SKILL_MATRIX_TABLE, st.query_params,
         )
         st.markdown(
-            skill_matrix_html(
+            sortable_table.table_html(
+                SKILL_MATRIX_TABLE,
                 skill_matrix_rows,
                 sort_key=matrix_sort_key,
                 descending=matrix_sort_desc,

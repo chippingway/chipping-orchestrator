@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from orchestrator.observability.analytics.query.skill_models import (
     SkillAdoptionRow,
 )
-from orchestrator.observability.dashboard import skill_adoption
+from orchestrator.observability.dashboard import sortable_table
+from orchestrator.observability.dashboard.skill_adoption import SKILL_ADOPTION_TABLE
 
 DEVELOPER = "developer"
 
@@ -95,7 +96,8 @@ def rendered(
     descending: bool = False,
 ) -> str:
     """The table those cells are drawn into."""
-    return skill_adoption.skill_adoption_html(
+    return sortable_table.table_html(
+        SKILL_ADOPTION_TABLE,
         cells(*cases),
         sort_key=sort_key,
         descending=descending,
