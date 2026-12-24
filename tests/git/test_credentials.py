@@ -16,7 +16,9 @@ from orchestrator.git import credentials
 from tests.git.token_transport_test_support import (
     FAKE_TOKEN,
     REPOSITORY_SLUG,
+    SUBPROCESS_RUN,
     TOKEN_RESOLVER,
+    WORKTREE,
     _spec,
 )
 from tests.support.repos_host import repos_only_host
@@ -151,6 +153,36 @@ class GitAuthSessionTest(unittest.TestCase):
             f"https://x-access-token@github.com/{REPOSITORY_SLUG}.git",
         )
         self.assertNotIn(FAKE_TOKEN, auth_url)
+
+
+class TokenAdmissionTest(unittest.TestCase):
+    """A checkout past both refusals is admitted to one session, for the block.
+
+    What each refusal logs, hands back, and leaves unrun is pinned per site in
+    `test_transport_refusals`; this is the admission letting a call through.
+    """
+
+    def test_a_clean_checkout_is_admitted(self) -> None:
+        # The identity is carried into the session because detaching global
+        # config strips the one replayed commits would otherwise be made under.
+        admission = credentials._TokenOperation(
+            cwd=WORKTREE, operation=FETCH_OPERATION, refused="fetch", include_identity=True,
+        )
+        clean_probe = MagicMock(returncode=1, stdout="", stderr="")
+        with (
+            patch(SUBPROCESS_RUN, return_value=clean_probe) as run,
+            patch.object(config, TOKEN_RESOLVER, return_value=FAKE_TOKEN),
+            self.assertNoLogs(credentials.log, level="ERROR"),
+            admission.admitted(_spec(REPOSITORY_SLUG)) as admitted,
+        ):
+            askpass = Path(admitted.env[ASKPASS_KEY])
+            self.assertTrue(askpass.exists())
+            self.assertEqual(
+                (admitted.token, admitted.env[COMMITTER_NAME_KEY], run.call_args.kwargs["cwd"]),
+                (FAKE_TOKEN, config.AGENT_GIT_NAME, str(WORKTREE)),
+            )
+
+        self.assertFalse(askpass.exists())
 
 
 if __name__ == "__main__":

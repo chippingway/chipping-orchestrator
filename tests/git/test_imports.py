@@ -52,8 +52,15 @@ _OWNER_DEFINED = (
 
 # What the credential owner defines and every token-bearing caller only
 # spends: the record such a call is built from, the session that yields one,
-# and the per-repository lookup behind it.
-_CREDENTIAL_NAMES = ("_GitAuthSession", "_git_auth_session", "_resolved_git_token")
+# the per-repository lookup behind it, and the admission every such call enters
+# with the refusal it yields in place of a session.
+_CREDENTIAL_NAMES = (
+    "_GitAuthSession",
+    "_git_auth_session",
+    "_resolved_git_token",
+    "_TokenOperation",
+    "_TransportRefusal",
+)
 
 
 class PackageSurfaceTest(unittest.TestCase):

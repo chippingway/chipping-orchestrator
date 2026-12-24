@@ -5,13 +5,22 @@
 The lookup, the askpass script, the detached environment, and the record built
 from them sit on one owner because they are one decision about a secret: which
 repository's token to read, how git is handed it, and how long the file that
-prints it lives. A caller resolves a token here and opens a session around it,
-and what it gets back is the shape a token-bearing call is spawned from -- a
-URL naming the `x-access-token` username and nothing else, an environment
-where the token sits as `$GIT_TOKEN` for the askpass script to print, and the
-token itself, which the caller reads back to redact its own stderr. Nothing
-here puts it in an argv, and that is the guarantee: `/proc/<pid>/cmdline` is
-world-readable and the environment of another user's process is not.
+prints it lives. What a caller gets back from a session is the shape a
+token-bearing call is spawned from -- a URL naming the `x-access-token`
+username and nothing else, an environment where the token sits as `$GIT_TOKEN`
+for the askpass script to print, and the token itself, which the caller reads
+back to redact its own stderr. Nothing here puts it in an argv, and that is the guarantee:
+`/proc/<pid>/cmdline` is world-readable and the environment of another user's
+process is not.
+
+A token-bearing call reaches that session through one admission, written once
+here rather than at each caller: `_TokenOperation.admitted` resolves the token,
+refuses -- and logs -- a checkout whose own config could redirect the call,
+and only then opens the session, in that order, yielding either the session or
+the `_TransportRefusal` that stopped it. What a refusal hands back to its own
+caller -- a failed fetch, a `None`, a `False` -- stays that caller's, so the
+admission decides only whether a token is sent; the record names the operation
+the way each refusal is logged, so one admission writes every caller's lines.
 
 The script lives for exactly the `with` block that opened the session --
 written into a private temporary directory, owner-only because /tmp is not,
@@ -24,11 +33,14 @@ belonging to the repo it names.
 
 Three callers and no others: the two transports -- `branch_transport` and
 `ref_transport` -- and the namespace listing in `ref_discovery`, each importing
-this module directly. Nothing republishes these names, so a test intercepting
-the session targets the owner that defines it.
+this module directly and entering the admission rather than the steps behind
+it. Nothing republishes these names, and the admission reads the lookup, the
+probe, and the session off their owners at call time, so a test intercepting
+any of them targets the module that defines it.
 """
 from __future__ import annotations
 
+import enum
 import logging
 import os
 import tempfile
@@ -63,6 +75,7 @@ class _GitAuthSession:
     token: str
     auth_url: str
     env: dict[str, str]
+
 
 
 def _scrubbed(reported: str, token: str) -> str:
@@ -130,3 +143,64 @@ def _git_auth_session(
                 askpass, token, include_identity=include_identity,
             ),
         )
+
+
+class _TransportRefusal(enum.Enum):
+    """Why an admission sent no token: none resolved, or a hijackable checkout.
+
+    Typed rather than spelled as a falsy session because the branch transport
+    hands back a different diagnostic for each -- a fetch's stderr and a branch
+    read's detail -- while every other caller refuses alike. Neither ever
+    spawned token-bearing git.
+    """
+
+    NO_TOKEN = "no token"
+    UNSAFE_CONFIG = "unsafe transport config"
+
+
+@dataclass(frozen=True)
+class _TokenOperation:
+    """One token-bearing git operation, named the way its refusals are logged.
+
+    `cwd` is the checkout whose own config is probed -- the one the call runs
+    in. `operation` finishes the missing-token line ("cannot <operation>"),
+    `refused` the hijacking line ("refusing to <refused>: <checkout> ..."), and
+    `checkout` says which kind of checkout carried the config, so the lines
+    one admission writes name what each caller was doing and where.
+    """
+
+    cwd: Path
+    operation: str
+    refused: str
+    checkout: str = "worktree"
+    include_identity: bool = False
+
+    @contextmanager
+    def admitted(
+        self, spec: _config_models.RepoSpec,
+    ) -> Iterator[_GitAuthSession | _TransportRefusal]:
+        """The session this operation may send its token in, or the refusal.
+
+        The token is resolved first, so a repository with none is refused
+        without its checkout ever being read; the checkout's config is probed
+        next, so no askpass script is written for a call that would be
+        refused; and the session opens last, for exactly the caller's `with`
+        block. A refusal yields no session at all, so nothing past it can
+        reach a token.
+        """
+        token = _resolved_git_token(spec, self.operation)
+        if not token:
+            yield _TransportRefusal.NO_TOKEN
+            return
+        unsafe = commands._unsafe_local_transport_config(self.cwd)
+        if unsafe:
+            log.error(
+                "refusing to %s: %s .git/config has "
+                "transport-hijacking config: %s", self.refused, self.checkout, unsafe,
+            )
+            yield _TransportRefusal.UNSAFE_CONFIG
+            return
+        with _git_auth_session(
+            spec, token, include_identity=self.include_identity,
+        ) as auth_session:
+            yield auth_session

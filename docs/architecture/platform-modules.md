@@ -75,14 +75,14 @@ last is held by the loader itself rather than by a check.
   `git/authentication.py`, the module the two transports were split out of, so no facade settles back at that spelling,
   and the base-sync spellings of the refresh, rewrite, recovery, and landing owners the workflow holds. The rule also
   holds one name at a time where a second binding would be invisible: each transport and the namespace listing reach the
-  token lookup, the askpass session, and the session record through `credentials`; the branch transport reaches the
-  `ls-remote` read a lease is taken from through `ref_transport`; the artifact discovery reaches the pattern listing
-  nothing is leased to through `ref_discovery`; and the streamed runner reaches the hardened argv prefix and the
-  environment assembler through `commands`, rather than importing any of them by name. `tests/git/test_imports.py`
-  asserts each is bound on the owner that defines it and nowhere in the module that spends it — a copy beside the caller
-  would read as the patch target a test aims at while the session, the read, or the listing a call actually takes stayed
-  the owner's, and a copy of the hardening beside the streamed runner would be free to lose a protection the two runners
-  it was taken from still have.
+  admission, the token lookup, the askpass session, and the session record through `credentials`; the branch transport
+  reaches the `ls-remote` read a lease is taken from through `ref_transport`; the artifact discovery reaches the
+  pattern listing nothing is leased to through `ref_discovery`; and the streamed runner reaches the hardened argv prefix
+  and the environment assembler through `commands`, rather than importing any of them by name.
+  `tests/git/test_imports.py` asserts each is bound on the owner that defines it and nowhere in the module that spends
+  it — a copy beside the caller would read as the patch target a test aims at while the session, the read, or the
+  listing a call actually takes stayed the owner's, and a copy of the hardening beside the streamed runner would be free
+  to lose a protection the two runners it was taken from still have.
 - **One road to a process.** The `agents/` chain is reached at one point from above and one per hop below it: only
   `workflow/engine/usage.py` names and calls `runner.run_agent`; only `runner.py` names
   `codex.run_codex` / `claude.run_claude` / `agy.run_agy`; and only the three
@@ -364,12 +364,15 @@ orchestrator/
                         poller's hold had let go before a poll's reading, and the late cycle a hold notes it is retiring
   git/
     branch_transport.py
-                        the authenticated fetches, the remote read that answers what a branch is at without trusting a
-                        local ref, and the lease-pinned branch push, each spending one credential session
+                        the authenticated fetch both fetch names build one request for, the remote read that answers
+                        what a branch is at without trusting a local ref, and the lease-pinned branch push, each
+                        entering the credential admission
     commands.py         plain / hardened git execution in a decoded and an undecoded form, the argv hardening and
                         no-prompt environment every hardened call is spawned under, and the unsafe local-transport probe
     credentials.py      the per-repo token lookup, the owner-only askpass script, the session record a token-bearing
-                        call is spawned from, and the redaction every token-bearing caller puts its output through
+                        call is spawned from, the one admission every such call enters -- token, refusal of a checkout
+                        whose config could redirect it, session, in that order -- and the redaction its output goes
+                        through
     locks.py            the per-target-root re-entrant lock registry and its accessor
     push_questions.py   the question a caller hands in for the length of a push -- whose checkout this still is -- held
                         per execution context and asked immediately before `git push`

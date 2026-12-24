@@ -22,16 +22,16 @@ one nothing on this host can rewrite. It is the lower half of every leased
 remote question the git layer asks -- the branch transport beside this module
 spends it on `refs/heads/<branch>`.
 
-Every call runs under the whole token-bearing envelope: a token resolved per
-repository through `credentials`, an askpass session that keeps it out of the
-world-readable `/proc/<pid>/cmdline`, global and system config detached, hooks,
-credential helpers, and fsmonitor disabled by `-c`, and a refusal when the
+Every call runs under the whole token-bearing envelope: the one admission
+`credentials` owns -- a token resolved per repository, a refusal when the
 worktree's local config carries a url rewrite or an `http.*` setting that could
-redirect the call to an attacker-controlled host. The session carries the token
-back here for the one thing the environment cannot do: scrubbing it out of the
-stderr a failed call is logged with -- and handed back on, since the caller that
-has to explain a reading it could not take is a long way from the process that
-took it.
+redirect the call to an attacker-controlled host, and an askpass session that
+keeps the token out of the world-readable `/proc/<pid>/cmdline` -- with global
+and system config detached and hooks, credential helpers, and fsmonitor
+disabled by `-c`. The session carries the token back here for the one thing
+the environment cannot do: scrubbing it out of the stderr a failed call is
+logged with -- and handed back on, since the caller that has to explain a
+reading it could not take is a long way from the process that took it.
 
 What policy the leases serve -- which namespace, and what an existing ref at
 another commit means -- belongs to the callers. `git/snapshots/` owns the
@@ -163,17 +163,14 @@ def _remote_ref_sha(
     and a caller that created or deleted on the strength of it would be acting
     on a reading nobody gave.
     """
-    token = credentials._resolved_git_token(spec, "read the remote ref")
-    if not token:
-        return None
-    unsafe = commands._unsafe_local_transport_config(worktree)
-    if unsafe:
-        log.error(
-            "refusing to read %s from the remote: worktree .git/config has "
-            "transport-hijacking config: %s", ref, unsafe,
-        )
-        return None
-    with credentials._git_auth_session(spec, token) as auth_session:
+    reading = credentials._TokenOperation(
+        cwd=worktree,
+        operation="read the remote ref",
+        refused=f"read {ref} from the remote",
+    )
+    with reading.admitted(spec) as auth_session:
+        if isinstance(auth_session, credentials._TransportRefusal):
+            return None
         return _remote_ref_read(auth_session, worktree, ref, ref).sha
 
 
@@ -242,18 +239,13 @@ def _authed_ref_update(
     into the shared clone, so a concurrent fetch of the same namespace from
     another worktree of this target root would race the update it is proving.
     """
-    token = credentials._resolved_git_token(spec, f"{update.operation} {update.ref}")
-    if not token:
-        return False
-    unsafe = commands._unsafe_local_transport_config(worktree)
-    if unsafe:
-        log.error(
-            "refusing to %s %s: worktree .git/config has "
-            "transport-hijacking config: %s",
-            update.operation, update.ref, unsafe,
-        )
-        return False
-    with credentials._git_auth_session(spec, token) as auth_session:
+    named = f"{update.operation} {update.ref}"
+    updating = credentials._TokenOperation(
+        cwd=worktree, operation=named, refused=named,
+    )
+    with updating.admitted(spec) as auth_session:
+        if isinstance(auth_session, credentials._TransportRefusal):
+            return False
         with locks._target_root_lock(spec.target_root):
             updated = subprocess.run(
                 [

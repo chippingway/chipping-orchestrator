@@ -23,14 +23,15 @@ the agent running in it, so a local ref that looks like the answer proves
 nothing, while the remote's own answer is the one nothing on this host can
 rewrite.
 
-The call runs under the whole token-bearing envelope: a token resolved per
-repository through `credentials`, an askpass session that keeps it out of the
-world-readable `/proc/<pid>/cmdline`, global and system config detached, hooks,
-credential helpers, and fsmonitor disabled by `-c`, and a refusal when the
+The call runs under the whole token-bearing envelope: the one admission
+`credentials` owns -- a token resolved per repository, a refusal when the
 worktree's local config carries a url rewrite or an `http.*` setting that could
-redirect the call to an attacker-controlled host. The session carries the token
-back here for the one thing the environment cannot do: scrubbing it out of the
-stderr a failed listing is logged with.
+redirect the call to an attacker-controlled host, and an askpass session that
+keeps the token out of the world-readable `/proc/<pid>/cmdline` -- with global
+and system config detached and hooks, credential helpers, and fsmonitor
+disabled by `-c`. The session carries the token back here for the one thing
+the environment cannot do: scrubbing it out of the stderr a failed listing is
+logged with.
 
 Which namespace is asked about, and what a name found there means, belongs to
 the caller. The artifact discovery under `git/worktrees/` owns the
@@ -117,15 +118,12 @@ def _remote_ref_names(
     for the first would conclude a repository has no artifacts left because
     nobody could ask it.
     """
-    token = credentials._resolved_git_token(spec, "list the remote refs")
-    if not token:
-        return None
-    unsafe = commands._unsafe_local_transport_config(worktree)
-    if unsafe:
-        log.error(
-            "refusing to list %s from the remote: worktree .git/config has "
-            "transport-hijacking config: %s", pattern, unsafe,
-        )
-        return None
-    with credentials._git_auth_session(spec, token) as auth_session:
+    listing = credentials._TokenOperation(
+        cwd=worktree,
+        operation="list the remote refs",
+        refused=f"list {pattern} from the remote",
+    )
+    with listing.admitted(spec) as auth_session:
+        if isinstance(auth_session, credentials._TransportRefusal):
+            return None
         return _remote_ref_listing(auth_session, worktree, pattern)
