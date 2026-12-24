@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Implementation, documentation, fixing, conflict-resolution, and report-refresh prompts.
 
-Trust-filtered thread and repository context comes from prompt_context. Shared
-placeholders and execution notes come from prompt_notes; every response marker
+The issue-context preamble -- the body, the trust-filtered thread, and the
+repository context -- comes from prompt_context. Execution notes come from
+prompt_notes; every response marker
 matches the parser that decides the corresponding workflow outcome. Conversation
 and decomposition builders live beside these delivery-stage builders, and the
 reviewer's in `review_prompts`, since it is the one that quotes a pull request's
 own content. The two builders that brief a developer from scratch -- the first
 implementation spawn and the fresh-session preamble -- quote a split parent's
 recorded rationale in a section of their own, which `decomposition_prompts`
-renders; a caller handing none leaves both prompts as they read without it."""
+renders and the preamble places between the body and the conversation; a
+caller handing none leaves both prompts as they read without it."""
 from __future__ import annotations
 
 from orchestrator.config import models as _config_models
@@ -40,16 +42,11 @@ def _build_implement_prompt(
     issue body and the conversation rather than left to the bounded thread
     excerpt; None quotes no such section.
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    rationale = _decomposition_prompts._split_rationale_block(split_rationale)
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs, rationale)
     return (
         f"You are the implementer for GitHub issue #{issue.number}: {issue.title!r}.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"{_decomposition_prompts._split_rationale_block(split_rationale)}"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         "Implement the change in the current working directory (a fresh git worktree on a "
         "new branch). When done, COMMIT your changes with a clear message. Do NOT push - "
         "the orchestrator pushes and opens the PR.\n\n"
@@ -85,10 +82,8 @@ def _build_fresh_respawn_preamble(
     was handed it is gone, and the thread excerpt is no more likely to hold
     the split summary now than it was then.
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    rationale = _decomposition_prompts._split_rationale_block(split_rationale)
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs, rationale)
     return (
         f"You are resuming work on GitHub issue #{issue.number}: {issue.title!r}. "
         "A previous agent session worked on this issue and its commits are "
@@ -97,10 +92,7 @@ def _build_fresh_respawn_preamble(
         "yourself: inspect what has already been done with `git log --oneline` "
         "and `git diff` against the base branch, and continue from there -- do "
         "NOT restart the implementation from scratch.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"{_decomposition_prompts._split_rationale_block(split_rationale)}"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         f"{_prompt_notes._RESPAWN_REPORT_NOTE}\n\n"
         "Your immediate task follows.\n"
         "----------------------------------------"
@@ -121,18 +113,13 @@ def _build_documentation_prompt(
     reviewer. No separate backend env var is introduced for this stage;
     the stage handler invokes the existing dev backend on the PR worktree.
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
         f"You are the documentation pass for GitHub issue #{issue.number}: "
         f"{issue.title!r}. A separate session has implemented this issue and "
         f"committed to the current branch. The base branch is `{base_ref}`.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         "Inspect the change with:\n"
         f"  git log --oneline {base_ref}..HEAD\n"
         f"  git diff {base_ref}...HEAD\n\n"

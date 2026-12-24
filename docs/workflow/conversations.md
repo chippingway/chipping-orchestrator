@@ -87,9 +87,11 @@ and judged against.
 When the orchestrator drives more than one repo (`REPOS`) and `EXPOSE_TRACKED_REPOS` is on (the default), the
 reasoning-prompt builders prepend a compact, read-only awareness block naming the *other* repos this process tracks.
 It lets an agent implementing an issue in one repo know that a sibling repo is also monitored and where its source is
-checked out locally. The block is built once by `_build_tracked_repos_context(current, specs)` in
-`workflow/engine/prompt_context.py` from `config.default_repo_specs()` — no GitHub round-trip, no pinned state, no new
-config surface.
+checked out locally. The block is built once, as the close of the issue-context preamble
+`_issue_context(spec, issue, comments_text, specs)` in `workflow/engine/prompt_context.py`, from
+`config.default_repo_specs()` — no GitHub round-trip, no pinned state, no new config surface. The same preamble
+carries the issue body and the conversation above it, with the shared `(no body)` and `(no prior comments)`
+placeholders from `prompt_notes.py` when either is empty.
 
 Shape of the block:
 
@@ -106,12 +108,15 @@ Shape of the block:
   confirmation unlocks — none of them widens what the surrounding prompt granted.
 
 Delivery builders live in `workflow/engine/prompts.py`, the reviewer's in `workflow/engine/review_prompts.py`,
-question/discussion, PR-follow-up, and human-reply resume builders in `workflow/engine/conversation_prompts.py`, and
-the decomposition builder in `workflow/engine/decomposition_prompts.py`. Their use of the awareness block is:
+question/discussion, PR-follow-up, and human-reply resume builders in `workflow/engine/conversation_prompts.py`,
+the decomposition builder in `workflow/engine/decomposition_prompts.py`, and the late adjudication's in
+`workflow/stages/decomposition/late_prompt.py`. Their use of the awareness block is:
 
-- **Embedded** in `_build_implement_prompt`, `_build_documentation_prompt`, `_build_review_prompt`,
-  `_build_decompose_prompt`, `_build_question_prompt`, `_build_discussion_prompt`, and
-  `_build_fresh_respawn_preamble`. The fresh-respawn preamble matters because a transcript-less respawn (proactive
+- **Embedded**, through the preamble, in `_build_implement_prompt`, `_build_documentation_prompt`,
+  `_build_review_prompt`, `_build_decompose_prompt`, `_build_late_decompose_prompt`, `_build_question_prompt`,
+  `_build_discussion_prompt`, and `_build_fresh_respawn_preamble`. The implement prompt and the fresh-respawn preamble
+  fill the preamble's one inserted slot, between the body and the conversation, with a split parent's recorded
+  rationale. The fresh-respawn preamble matters because a transcript-less respawn (proactive
   `DEV_SESSION_MAX_RESUMES` rotation, the consecutive-silent-park fallback, poisoned-session recovery, or an operator
   `/orchestrator continue` command that drops a session-failure park's poisoned dev session before replaying the
   preserved PR-feedback batch) never saw the original spawn's block, so the re-grounding text must re-feed it

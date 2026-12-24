@@ -1,8 +1,8 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""`_build_tracked_repos_context` renders the compact, read-only awareness
-block listing the *other* repos this orchestrator tracks. It is the core
-primitive behind tracked-repos awareness; this module pins its gating (kill
+"""The issue-context preamble (`_issue_context`) closes on the compact,
+read-only awareness block listing the *other* repos this orchestrator tracks.
+It is the one place that block is rendered; this module pins its gating (kill
 switch, single-repo no-op), current-repo exclusion, the per-repo line content
 (slug / target_root / base branch), the overflow cap, the stage-neutral
 framing, and -- load-bearing for the security story -- the absence of any
@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 from orchestrator.config import models as _config_models
 from orchestrator.workflow.engine import prompt_context as _prompt_context
+from orchestrator.workflow.engine.prompt_inputs import IssueText
 
 _LANCE_SLUG = "owner/lance"
 _LANCE_ROOT = "/srv/lance"
@@ -23,6 +24,11 @@ _RAY_SLUG = "owner/ray"
 _RAY_ROOT = "/srv/ray"
 _TOTAL_SIBLING_REPOS = 22
 _VISIBLE_SIBLING_REPOS = 20
+_ISSUE = IssueText(1, "title", "body")
+_THREAD = "@alice: thread"
+# What the preamble reads ahead of the awareness block, and all it reads
+# where it carries none.
+_BARE_PREAMBLE = f"Issue body:\nbody\n\nConversation so far:\n{_THREAD}\n\n"
 
 
 def _spec(
@@ -42,13 +48,15 @@ def _build_context(
     *,
     expose: bool = True,
 ) -> str:
+    """The awareness block the preamble closes on, or '' where it carries none."""
     # Patch the exact config module the builder reads so the result is
     # deterministic regardless of ambient config reloads.
     with patch.object(_prompt_context.config, "EXPOSE_TRACKED_REPOS", expose):
-        return _prompt_context._build_tracked_repos_context(current, specs)
+        preamble = _prompt_context._issue_context(current, _ISSUE, _THREAD, specs)
+    return preamble.removeprefix(_BARE_PREAMBLE).removesuffix("\n\n")
 
 
-class BuildTrackedReposContextGateTest(unittest.TestCase):
+class TrackedReposBlockGateTest(unittest.TestCase):
 
     def test_single_repo_is_no_op(self) -> None:
         # The default single-repo deployment must see zero added tokens.
@@ -65,7 +73,7 @@ class BuildTrackedReposContextGateTest(unittest.TestCase):
         self.assertEqual(_build_context(cur, [cur, other], expose=False), "")
 
 
-class BuildTrackedReposContextContentTest(unittest.TestCase):
+class TrackedReposBlockContentTest(unittest.TestCase):
     """The enabled context renders only bounded, read-only repo metadata."""
 
     def test_lists_repo_slug_root_and_base(self) -> None:

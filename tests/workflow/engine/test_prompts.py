@@ -21,7 +21,8 @@ from orchestrator.workflow.engine import (
     prompts,
     review_prompts as _review_prompts,
 )
-from orchestrator.workflow.stages.decomposition import late_revision as _late_revision
+from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.workflow.stages.decomposition import late_prompt as _late_prompt, late_revision as _late_revision
 from tests.support.fakes import FakeComment, FakeUser, make_issue
 from tests.workflow.fixtures import _TEST_SPEC
 
@@ -47,16 +48,19 @@ _AGY_WAIT_MARKERS = (
 def _discussion_prompt(spec, issue, comments_text, specs) -> str:
     """The discussion builder called on the shared four, plus its own fifth.
 
-    It is the one header builder with an argument of its own -- the path the
-    stage would publish -- so the header sweep below reaches it through this
-    rather than teaching every other builder a parameter none of them has.
+    It and the late adjudication builder are the header builders with an
+    argument of their own -- here the path the stage would publish -- so the
+    header sweep below reaches each through an adapter rather than teaching
+    every other builder a parameter none of them has.
     """
     return _conversation_prompts._build_discussion_prompt(
         spec, issue, comments_text, specs, _PLAN_PATH,
     )
 
 
-# Every builder that opens on the shared issue-body + conversation header.
+# Every builder that opens on the shared issue-body + conversation header. The
+# late adjudication's generation is read below the header alone, so an empty
+# one stands in for it.
 _HEADER_BUILDERS = (
     ("implement", prompts._build_implement_prompt),
     ("respawn_preamble", prompts._build_fresh_respawn_preamble),
@@ -65,6 +69,9 @@ _HEADER_BUILDERS = (
     ("question", _conversation_prompts._build_question_prompt),
     ("decompose", _decomposition_prompts._build_decompose_prompt),
     ("discussion", _discussion_prompt),
+    ("late_decompose", lambda spec, issue, comments_text, specs: _late_prompt._build_late_decompose_prompt(
+        spec, issue, comments_text, LateGeneration(), specs,
+    )),
 )
 
 # The conflict prompt is the one commit-producing prompt with no style note:

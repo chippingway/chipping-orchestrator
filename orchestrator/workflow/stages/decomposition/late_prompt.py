@@ -4,9 +4,11 @@
 
 Built beside its single caller rather than with the shared builders, the way
 the drift-resume prompt is: nothing else asks this question. It opens on the
-same header every conversation-carrying prompt does -- the issue body, the
-trust-filtered thread, the tracked-repository block -- so an untrusted author's
-comment is as absent here as it is from the implement and decompose prompts.
+issue-context preamble the implement, decompose, and other shared builders open
+on (`prompt_context._issue_context`) -- the issue body, the trust-filtered thread,
+the tracked-repository block, and the shared placeholders -- so an untrusted
+author's comment is as absent here as it is from the implement and decompose
+prompts.
 
 What it adds is everything the late question needs and the initial one never
 had: that committed work ALREADY exists and is not to be rewritten, the
@@ -124,10 +126,6 @@ from orchestrator.workflow.stages.decomposition.late_reply import _SPLIT_BLOCKER
 from orchestrator.workflow.stages.decomposition.late_result_models import MAX_RATIONALE
 from orchestrator.workflow.stages.decomposition.validation import _MAX_CHILDREN
 
-_NO_BODY = "(no body)"
-
-_NO_PRIOR_COMMENTS = "(no prior comments)"
-
 _WHOLE_ISSUE = "(the whole issue)"
 
 # The categories an adjudication may name, read off the closed vocabulary a
@@ -188,16 +186,10 @@ def _build_late_decompose_prompt(
     specs: list[_config_models.RepoSpec],
 ) -> str:
     """Compose the late adjudication prompt for one frozen candidate."""
-    body = issue.body or _NO_BODY
-    convo = comments_text or _NO_PRIOR_COMMENTS
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     header = (
         f"You are the late decomposer for GitHub issue #{issue.number}: "
-        f"{issue.title!r}.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{issue.title!r}.\n\n{context}"
     )
     return _SECTION_SEP.join((
         header + _candidate_block(generation),

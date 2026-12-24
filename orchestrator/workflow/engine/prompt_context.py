@@ -5,6 +5,11 @@
 Only trusted authors and explicitly retained orchestrator comment ids may enter
 a rebuilt conversation. Marker text alone cannot admit a comment. Repository
 context contains configured source paths and branches, with a bounded listing.
+The implement, fresh-respawn, documentation, review, question, discussion,
+decompose, and late adjudication prompts open on the issue-context preamble
+built here (`_issue_context`): the issue body, the rendered conversation, and
+that repository context, with `prompt_notes`' placeholders for an empty body or
+thread and one slot a builder fills between the body and the conversation.
 Process-local delivery snapshots record exact delivered inputs and conservative
 settlement watermarks; a snapshot over a read taken by the pinned comment's id
 names that comment the same way. A prompt built from one of those reads and
@@ -29,11 +34,16 @@ from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     prompt_delivery as _prompt_delivery,
     prompt_inputs,
+    prompt_notes as _prompt_notes,
 )
 
 # The blank line between quoted comments is the paragraph break the prompt
 # builders assemble their own sections with, so it keeps one definition.
 _SECTION_SEP = "\n\n"
+
+# One template for every prompt's issue context, so the section headings an
+# agent is taught to look under read the same in each.
+_ISSUE_CONTEXT = "Issue body:\n{body}\n\n{after_body}Conversation so far:\n{conversation}\n\n"
 
 _TRACKED_REPOS_CAP = 20
 
@@ -50,18 +60,29 @@ _NO_RETAINED_IDS: frozenset = frozenset()
 _NOTHING_LEFT_OUT: frozenset = frozenset()
 
 
-def _build_tracked_repos_context(
-    current: _config_models.RepoSpec, specs: list[_config_models.RepoSpec]
+def _issue_context(
+    spec: _config_models.RepoSpec,
+    issue: Issue | prompt_inputs.IssueText,
+    comments_text: str,
+    specs: list[_config_models.RepoSpec],
+    after_body: str = "",
 ) -> str:
-    """Render the 'other tracked repos' awareness block, or '' when there is
-    nothing useful to say.
+    """The issue-context preamble a conversation-carrying prompt opens on, below its own first line.
 
-    Returns '' when `EXPOSE_TRACKED_REPOS` is off or there is at most one
-    tracked repo -- so the default single-repo deployment sees zero added
-    tokens and zero behavior change. For a multi-repo deployment it lists each
-    *other* repo (the `current` one is excluded from the list) on one line with
-    its slug, durable `target_root` checkout, and base branch, capped at
-    `_TRACKED_REPOS_CAP` with an `… and N more` overflow line.
+    The issue body, the already-rendered conversation, and the 'other tracked
+    repos' awareness block, each ending on a paragraph break, with the shared
+    placeholders standing in for an empty body or thread. `after_body` is
+    inserted verbatim between the body and the conversation and carries its
+    own closing break -- the slot a split parent's recorded rationale is
+    quoted in (`decomposition_prompts._split_rationale_block`).
+
+    The awareness block is left out when `EXPOSE_TRACKED_REPOS` is off or there
+    is at most one tracked repo -- so the default single-repo deployment sees
+    zero added tokens and zero behavior change. For a multi-repo deployment it
+    lists each *other* repo (`spec`, the current one, is excluded from the
+    list) on one line with its slug, durable `target_root` checkout, and base
+    branch, capped at `_TRACKED_REPOS_CAP` with an `… and N more` overflow
+    line.
 
     The framing is deliberately stage-neutral: it says only that the sibling
     checkouts are read-only references and says nothing about whether the agent
@@ -70,11 +91,14 @@ def _build_tracked_repos_context(
     disclosed: only operator-configured slugs, base branches, and paths the
     agent could already read; never tokens or remote URLs.
     """
-    if not config.EXPOSE_TRACKED_REPOS or len(specs) <= 1:
-        return ""
-    others = [repo_spec for repo_spec in specs if repo_spec.slug != current.slug]
-    if not others:
-        return ""
+    preamble = _ISSUE_CONTEXT.format(
+        body=issue.body or _prompt_notes._NO_BODY,
+        after_body=after_body,
+        conversation=comments_text or _prompt_notes._NO_PRIOR_COMMENTS,
+    )
+    others = [repo_spec for repo_spec in specs if repo_spec.slug != spec.slug]
+    if not config.EXPOSE_TRACKED_REPOS or len(specs) <= 1 or not others:
+        return preamble
     lines = [
         f"- {repo_spec.slug} — source at {repo_spec.target_root} "
         f"(base `{repo_spec.base_branch}`)"
@@ -85,12 +109,12 @@ def _build_tracked_repos_context(
         lines.append(f"- … and {overflow} more")
     listing = "\n".join(lines)
     return (
-        "This orchestrator also tracks the repositories below. Their source is "
+        f"{preamble}This orchestrator also tracks the repositories below. Their source is "
         "checked out locally for cross-repo reference only -- treat every path "
         "listed here as read-only and do NOT modify, commit, or push in any of "
         "them. (Whether you may write in your own working directory is governed "
         "by the rest of this prompt, not by this list.) Your task is on "
-        f"`{current.slug}`.\n\n{listing}"
+        f"`{spec.slug}`.\n\n{listing}\n\n"
     )
 
 

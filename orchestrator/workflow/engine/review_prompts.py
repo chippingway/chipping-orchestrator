@@ -66,18 +66,13 @@ def _build_review_prompt(
     recorded. The verification block names the subject's head, which is the
     commit a declaration of commands the reviewer ran has to name.
     """
-    body = issue.body or _prompt_notes._NO_BODY
-    convo = comments_text or _prompt_notes._NO_PRIOR_COMMENTS
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
-    tracked = _prompt_context._build_tracked_repos_context(spec, specs)
-    tracked_block = f"{tracked}\n\n" if tracked else ""
+    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
         f"You are an automated code reviewer for GitHub issue #{issue.number}: {issue.title!r}. "
         f"A separate {handover.dev_backend} session has implemented this issue and committed to the current "
         f"branch. The base branch is `{base_ref}`.\n\n"
-        f"Issue body:\n{body}\n\n"
-        f"Conversation so far:\n{convo}\n\n"
-        f"{tracked_block}"
+        f"{context}"
         f"{_review_report_block(handover.subject, spec.slug, issue.number)}\n\n"
         "Inspect the change with:\n"
         f"  git log --oneline {base_ref}..HEAD\n"
