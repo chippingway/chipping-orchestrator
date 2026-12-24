@@ -3,16 +3,23 @@
 """Token-bearing branch fetches and the branch push, run under a credential session.
 
 The two fetches and the push share this module because they are one transport
-read at branch level: each resolves a token through `credentials`, opens a
-session around it, and spawns git with the environment that session built and
-an argv naming nothing but the `x-access-token` URL. What the token stays out
-of is that argv -- git reads it from `$GIT_TOKEN` through the askpass script
-instead, so it never reaches the world-readable `/proc/<pid>/cmdline`. The
-session carries it here because this module needs it for the one thing the
+read at branch level: each enters the one admission `credentials` owns -- the
+token, the refusal of a checkout whose config could redirect the call, and the
+session, in that order -- and spawns git with the environment that session
+built and an argv naming nothing but the `x-access-token` URL. What the token
+stays out of is that argv -- git reads it from `$GIT_TOKEN` through the askpass
+script instead, so it never reaches the world-readable `/proc/<pid>/cmdline`.
+The session carries it here because this module needs it for the one thing the
 environment cannot do: scrubbing it back out of the stderr a failed call is
 logged with, and out of the stderr a fetch hands its caller -- what a caller
 carries into a record and reports somewhere else has to be as safe to print as
 what this module logs.
+
+The two fetches are one fetch, `_FetchRequest.fetched`, apart from the
+checkout it runs in, whether it carries the agent identity, what it fetches,
+and how a refusal reads. Both names stay, each building its request, because
+callers and tests intercept each on its own; what each hands back on a refusal
+is a failed `git fetch` whose stderr says which refusal it was.
 
 What a branch is at on the remote is asked through `ref_transport` beside this
 one, which owns every remote read and write named by a whole refname. The lease
@@ -29,6 +36,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
@@ -62,6 +70,67 @@ _NO_TOKEN = "GITHUB_TOKEN missing"
 _UNSAFE_WORKTREE_CONFIG = "unsafe transport config in worktree .git/config"
 
 _UNSAFE_TARGET_CONFIG = "unsafe transport config in target_root .git/config"
+
+
+@dataclass(frozen=True)
+class _FetchRequest:
+    """One authenticated fetch: where it runs, what it fetches, how it refuses.
+
+    The two fetch names differ in nothing else, so the request carries exactly
+    that: the checkout git runs in -- whose own config the admission probes --
+    the refspec, whether replayed commits need the agent identity because
+    global config is detached, and the two things a refusal over that checkout
+    is reported as -- the kind of checkout the log line names and the stderr
+    the caller is handed back.
+    """
+
+    cwd: Path
+    refspec: str
+    checkout: str
+    unsafe_config: str
+    include_identity: bool = False
+
+    def fetched(
+        self, spec: _config_models.RepoSpec,
+    ) -> subprocess.CompletedProcess:
+        """Run this fetch under the admission and the per-target-root lock.
+
+        The lock is taken only once the admission let the call through: a
+        refusal reads the checkout's own config and nothing else, so it
+        serializes behind no fetch of another worktree.
+        """
+        fetching = credentials._TokenOperation(
+            cwd=self.cwd,
+            operation=_FETCH,
+            refused=f"fetch into {self.cwd}",
+            checkout=self.checkout,
+            include_identity=self.include_identity,
+        )
+        with fetching.admitted(spec) as auth_session:
+            if auth_session is credentials._TransportRefusal.NO_TOKEN:
+                return _failed_fetch(_NO_TOKEN)
+            if auth_session is credentials._TransportRefusal.UNSAFE_CONFIG:
+                return _failed_fetch(self.unsafe_config)
+            with locks._target_root_lock(spec.target_root):
+                fetched = subprocess.run(
+                    [
+                        *commands._AUTHED_GIT_PREFIX,
+                        _FETCH, "--quiet", auth_session.auth_url, self.refspec,
+                    ],
+                    cwd=str(self.cwd),
+                    capture_output=True,
+                    text=True,
+                    env=auth_session.env,
+                    check=False,
+                )
+                # Scrubbed here rather than at each caller, because this is
+                # the last frame that still holds the token: what a fetch hands
+                # back is logged by some callers and carried into a reported
+                # record by others.
+                fetched.stderr = credentials._scrubbed(
+                    fetched.stderr, auth_session.token,
+                )
+                return fetched
 
 
 def _failed_fetch(stderr: str) -> subprocess.CompletedProcess:
@@ -117,43 +186,18 @@ def _authed_fetch(
     outside the lock since it only reads the worktree's own
     `.git/config`.
     """
-    # Resolve the token from `spec.slug` rather than from any one
-    # repository's, so a multi-repo deployment with one token file per slug
-    # under `~/.config/<owner>/<repo>/token` fetches with the right repo's
-    # token. Mirrors `_push_branch`'s per-spec token resolution; without this,
-    # `_handle_resolving_conflict` would fail conflict resolution for every
-    # other repo (or use the wrong token).
-    token = credentials._resolved_git_token(spec, _FETCH)
-    if not token:
-        return _failed_fetch(_NO_TOKEN)
-    unsafe = commands._unsafe_local_transport_config(cwd)
-    if unsafe:
-        log.error(
-            "refusing to fetch into %s: worktree .git/config has "
-            "transport-hijacking config: %s", cwd, unsafe,
-        )
-        return _failed_fetch(_UNSAFE_WORKTREE_CONFIG)
-    with credentials._git_auth_session(
-        spec, token, include_identity=True,
-    ) as auth_session, locks._target_root_lock(spec.target_root):
-        fetched = subprocess.run(
-            [
-                *commands._AUTHED_GIT_PREFIX,
-                _FETCH, "--quiet", auth_session.auth_url, refspec,
-            ],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            env=auth_session.env,
-            check=False,
-        )
-        # Scrubbed here rather than at each caller, because this is the last
-        # frame that still holds the token: what a fetch hands back is logged
-        # by some callers and carried into a reported record by others.
-        fetched.stderr = credentials._scrubbed(
-            fetched.stderr, auth_session.token,
-        )
-        return fetched
+    # The admission resolves the token from `spec.slug` rather than from any
+    # one repository's, so a multi-repo deployment with one token file per
+    # slug under `~/.config/<owner>/<repo>/token` fetches with the right
+    # repo's token; without that, `_handle_resolving_conflict` would fail
+    # conflict resolution for every other repo (or use the wrong token).
+    return _FetchRequest(
+        cwd=cwd,
+        refspec=refspec,
+        checkout="worktree",
+        unsafe_config=_UNSAFE_WORKTREE_CONFIG,
+        include_identity=True,
+    ).fetched(spec)
 
 
 def _authed_target_fetch(
@@ -205,37 +249,12 @@ def _authed_target_fetch(
     holding it -- the worktree creators -- re-enters cleanly) for the
     same `.git/config.lock` reason described on `_ensure_worktree`.
     """
-    token = credentials._resolved_git_token(spec, _FETCH)
-    if not token:
-        return _failed_fetch(_NO_TOKEN)
-    unsafe = commands._unsafe_local_transport_config(spec.target_root)
-    if unsafe:
-        log.error(
-            "refusing to fetch into %s: target_root .git/config has "
-            "transport-hijacking config: %s", spec.target_root, unsafe,
-        )
-        return _failed_fetch(_UNSAFE_TARGET_CONFIG)
-    refspec = (
-        f"+refs/heads/{branch}:refs/remotes/{spec.remote_name}/{branch}"
-    )
-    with credentials._git_auth_session(spec, token) as auth_session, locks._target_root_lock(spec.target_root):
-        fetched = subprocess.run(
-            [
-                *commands._AUTHED_GIT_PREFIX,
-                _FETCH, "--quiet", auth_session.auth_url, refspec,
-            ],
-            cwd=str(spec.target_root),
-            capture_output=True,
-            text=True,
-            env=auth_session.env,
-            check=False,
-        )
-        # Scrubbed for the reason `_authed_fetch` is: this frame is the last
-        # one holding the token, and what a fetch reports travels.
-        fetched.stderr = credentials._scrubbed(
-            fetched.stderr, auth_session.token,
-        )
-        return fetched
+    return _FetchRequest(
+        cwd=spec.target_root,
+        refspec=f"+refs/heads/{branch}:refs/remotes/{spec.remote_name}/{branch}",
+        checkout="target_root",
+        unsafe_config=_UNSAFE_TARGET_CONFIG,
+    ).fetched(spec)
 
 
 def _remote_branch_tip(
@@ -287,61 +306,19 @@ def _remote_branch_read(
     deployment could not resolve for the repository, and a checkout whose own
     config could send a token-bearing read somewhere else.
     """
-    token = credentials._resolved_git_token(spec, "read the remote branch tip")
-    if not token:
-        return ref_transport._RefRead(detail=_NO_TOKEN)
-    unsafe = commands._unsafe_local_transport_config(worktree)
-    if unsafe:
-        log.error(
-            "refusing to read %s from the remote: worktree .git/config has "
-            "transport-hijacking config: %s", branch, unsafe,
-        )
-        return ref_transport._RefRead(detail=_UNSAFE_WORKTREE_CONFIG)
-    with credentials._git_auth_session(spec, token) as auth_session:
+    reading = credentials._TokenOperation(
+        cwd=worktree,
+        operation="read the remote branch tip",
+        refused=f"read {branch} from the remote",
+    )
+    with reading.admitted(spec) as auth_session:
+        if auth_session is credentials._TransportRefusal.NO_TOKEN:
+            return ref_transport._RefRead(detail=_NO_TOKEN)
+        if auth_session is credentials._TransportRefusal.UNSAFE_CONFIG:
+            return ref_transport._RefRead(detail=_UNSAFE_WORKTREE_CONFIG)
         return ref_transport._remote_ref_read(
             auth_session, worktree, branch, f"refs/heads/{branch}",
         )
-
-
-def _push_with_auth(
-    auth_session: credentials._GitAuthSession,
-    worktree: Path,
-    branch: str,
-    force_with_lease: str | None,
-    revision: str,
-) -> bool:
-    """Push one branch through an established askpass session."""
-    ref = f"refs/heads/{branch}"
-    remote_sha = (
-        ref_transport._remote_ref_read(
-            auth_session, worktree, branch, ref,
-        ).sha
-        if force_with_lease is None
-        else force_with_lease
-    )
-    if remote_sha is None:
-        return False
-    push_result = subprocess.run(
-        [
-            *commands._AUTHED_GIT_PREFIX,
-            _PUSH,
-            f"--force-with-lease={ref}:{remote_sha}",
-            auth_session.auth_url,
-            f"{revision}:{ref}",
-        ],
-        cwd=str(worktree),
-        capture_output=True,
-        text=True,
-        env=auth_session.env,
-        check=False,
-    )
-    if push_result.returncode == 0:
-        return True
-    scrubbed = credentials._scrubbed(
-        push_result.stderr, auth_session.token,
-    )
-    log.error("git push failed for %s: %s", branch, scrubbed)
-    return False
 
 
 def _push_branch(
@@ -464,28 +441,51 @@ def _push_branch(
         verification. Env-var proxies (`https_proxy`) are operator-set and
         stay honored -- only agent-writable config-file transport is rejected.
     """
-    # Resolve the token from `spec.slug` rather than from any one
-    # repository's, so a multi-repo deployment with one token file per slug
-    # under `~/.config/<owner>/<repo>/token` pushes with the right repo's
+    # The admission resolves the token from `spec.slug` rather than from any
+    # one repository's, so a multi-repo deployment with one token file per
+    # slug under `~/.config/<owner>/<repo>/token` pushes with the right repo's
     # token. A process `GITHUB_TOKEN` or `ORCHESTRATOR_TOKEN_FILE` still
     # answers for every slug alike.
-    token = credentials._resolved_git_token(spec, _PUSH)
-    if not token:
-        return False
-    unsafe = commands._unsafe_local_transport_config(worktree)
-    if unsafe:
-        log.error(
-            "refusing to push %s: worktree .git/config has "
-            "transport-hijacking config: %s", branch, unsafe,
-        )
-        return False
-    with credentials._git_auth_session(spec, token) as auth_session:
+    with credentials._TokenOperation(
+        cwd=worktree, operation=_PUSH, refused=f"push {branch}",
+    ).admitted(spec) as auth_session:
+        if isinstance(auth_session, credentials._TransportRefusal):
+            return False
         # The caller's own question, asked behind the token, the config
         # refusal, and the session, since each runs in the worktree after the
         # caller last looked at it; whatever it raises sends nothing.
         push_questions._asks()
+        ref = f"refs/heads/{branch}"
         # An empty expected SHA means the remote ref must not exist, which
         # preserves the create-branch lease behavior.
-        return _push_with_auth(
-            auth_session, worktree, branch, force_with_lease, revision or _HEAD,
+        remote_sha = (
+            ref_transport._remote_ref_read(
+                auth_session, worktree, branch, ref,
+            ).sha
+            if force_with_lease is None
+            else force_with_lease
         )
+        if remote_sha is None:
+            return False
+        published = revision or _HEAD
+        pushed = subprocess.run(
+            [
+                *commands._AUTHED_GIT_PREFIX,
+                _PUSH,
+                f"--force-with-lease={ref}:{remote_sha}",
+                auth_session.auth_url,
+                f"{published}:{ref}",
+            ],
+            cwd=str(worktree),
+            capture_output=True,
+            text=True,
+            env=auth_session.env,
+            check=False,
+        )
+        if pushed.returncode == 0:
+            return True
+        log.error(
+            "git push failed for %s: %s",
+            branch, credentials._scrubbed(pushed.stderr, auth_session.token),
+        )
+        return False
