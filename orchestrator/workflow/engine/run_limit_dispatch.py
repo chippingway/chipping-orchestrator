@@ -21,8 +21,8 @@ from orchestrator.github.issues import (
 )
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    park_notices as _park_notices,
     run_grant as _run_grant,
-    run_limit as _run_limit,
     run_limit_state as _run_limit_state,
     run_limit_values as _run_limit_values,
     stage_targets as _stage_targets,
@@ -105,7 +105,7 @@ def _run_limit_holds_the_tick(
     a park nobody can see going on refusing is one an operator reads as a
     workflow that stopped for no reason.
     """
-    if not _run_limit_state._park_stands(state) or ended:
+    if not _park_notices.stands(state, _run_limit_state.RUN_LIMIT_PARK) or ended:
         return False
     if _run_grant._lifts_the_park(gh, issue, state):
         return False
@@ -114,8 +114,10 @@ def _run_limit_holds_the_tick(
         "it for a human rather than dispatching it",
         spec.slug, issue.number,
     )
-    _run_limit._replay_owed_notice(gh, issue, state)
-    _run_limit._emit_phase(gh, issue, _run_limit_values.RunLimitPhase.STANDING)
+    _park_notices.replay(gh, issue, state, _run_limit_state.RUN_LIMIT_PARK)
+    _run_limit_state.RUN_LIMIT_PARK.emit(
+        gh, issue, state, _run_limit_values.RunLimitPhase.STANDING,
+    )
     return True
 
 
@@ -137,7 +139,7 @@ def _spent_work_has_ended(
     was enumerated is one this tick was routed on the strength of. The PULL
     REQUEST behind it is the half the object cannot show.
     """
-    if not _run_limit_state._park_stands(state):
+    if not _park_notices.stands(state, _run_limit_state.RUN_LIMIT_PARK):
         return False
     if observed_closed or issue_is_closed(issue):
         return True

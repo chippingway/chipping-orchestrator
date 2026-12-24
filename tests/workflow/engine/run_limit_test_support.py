@@ -24,6 +24,9 @@ ISSUE_NUMBER = 1541
 
 RUN_LIMIT_EVENT = "agent_run_limit"
 
+# The logger channel the park's log lines are written on.
+CHANNEL = "orchestrator.workflow"
+
 DELIVERED = _run_limit_values.RunLimitPhase.DELIVERED
 
 RECONCILED = _run_limit_values.RunLimitPhase.RECONCILED

@@ -60,11 +60,11 @@ from orchestrator.github.comments import carries_own_marker, filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    park_notices as _park_notices,
     run_budget as _run_budget,
     run_grant_request as _run_grant_request,
     run_ledger as _run_ledger,
     run_ledger_values as _run_ledger_values,
-    run_limit as _run_limit,
     run_limit_state as _run_limit_state,
     run_limit_values as _run_limit_values,
 )
@@ -139,7 +139,7 @@ def _lifts_the_park(
     there rather than answering them with the command above.
     """
     unanswerable = (
-        not _run_limit_state._park_stands(state)
+        not _park_notices.stands(state, _run_limit_state.RUN_LIMIT_PARK)
         or _run_limit_state._owed_notice(state) is not None
     )
     if unanswerable:
@@ -226,7 +226,7 @@ def _grant_runs(
     )))
     state.set(_run_ledger_values.AGENT_RUN_ALLOWANCE, allowance)
     _run_limit_state._restore_displaced(state)
-    _run_limit_state._settle_notice(state)
+    _run_limit_state.RUN_LIMIT_PARK.settle(state)
     _consumed(gh, issue, state, (request, thread), _run_limit_values.RunLimitPhase.GRANTED)
     _run_budget._emit_extension(gh, issue, _run_ledger._read_ledger(state))
 
@@ -324,7 +324,7 @@ def _consumed(
     through = _answered_through(gh, issue, state, *answered)
     if through is not None and (not isinstance(consumed, int) or through > consumed):
         state.set(_LAST_ACTION_COMMENT_ID, through)
-    _run_limit._emit_phase(gh, issue, phase)
+    _run_limit_state.RUN_LIMIT_PARK.emit(gh, issue, state, phase)
     gh.write_pinned_state(issue, state)
 
 

@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    park_notices as _park_notices,
     retry_park_state as _retry_park_state,
     retry_values as _retry_values,
     usage as _usage,
@@ -51,7 +52,7 @@ def _consume_retry_slot(state: PinnedState, *, stage: str) -> _retry_values.Retr
     by `_stage_retry_cap_park`, which the caller runs when it has decided this
     tick is the one that parks.
     """
-    if _retry_park_state._park_stands(state):
+    if _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         return _retry_values.RetryDecision(
             False, stage, _bound_in_force(state),
             int(state.get(_retry_values._RETRY_COUNT) or 0),

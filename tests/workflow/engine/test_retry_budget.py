@@ -15,11 +15,13 @@ from unittest.mock import Mock, patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import (
+    park_notices as _park_notices,
     retry_budget as _retry_budget,
     retry_hold as _retry_hold,
-    retry_notices as _retry_notices,
+    retry_park_state as _retry_park_state,
     retry_values as _retry_values,
 )
+from orchestrator.workflow.engine.park_notice_values import NoticeReading
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.engine import retry_budget_test_support as support
 from tests.workflow.fixtures import _iso_hours_ago
@@ -31,6 +33,8 @@ _OUT_OF_RANGE_GRANTS = ((2, [True, False]), (-1, [False, False]))
 # Whether the stage's own park owner still owes a sentence -- which is whether
 # the hold stands -- and the one retry-cap phase the tick records.
 _STAGE_OBLIGATIONS = ((True, ["standing"]), (False, ["continued"]))
+
+_PARK = _retry_park_state.RETRY_CAP_PARK
 
 
 class RetryDecisionTest(unittest.TestCase):
@@ -247,7 +251,7 @@ class NoticeDeliveryTest(unittest.TestCase):
         self.state = support.parked_state(retry_cap_notice=support.NOTICE)
 
     def test_delivery_says_it_once_and_records_it(self) -> None:
-        said = _retry_notices._deliver_notice(self.gh, self.issue, self.state)
+        said = _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertTrue(said)
         posted = self.gh.posted_comments[-1][1]
@@ -266,10 +270,10 @@ class NoticeDeliveryTest(unittest.TestCase):
         self.assertEqual(support.phases(self.gh), ["delivered"])
 
     def test_a_settled_obligation_says_nothing(self) -> None:
-        _retry_notices._deliver_notice(self.gh, self.issue, self.state)
+        _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertFalse(
-            _retry_notices._deliver_notice(self.gh, self.issue, self.state),
+            _park_notices.deliver(self.gh, self.issue, self.state, _PARK),
         )
         self.assertEqual(len(self.gh.posted_comments), 1)
 
@@ -280,7 +284,7 @@ class NoticeDeliveryTest(unittest.TestCase):
             patch.object(self.gh, "comment", side_effect=RuntimeError("nope")),
             self.assertRaises(RuntimeError),
         ):
-            _retry_notices._deliver_notice(self.gh, self.issue, self.state)
+            _park_notices.deliver(self.gh, self.issue, self.state, _PARK)
 
         self.assertIsNotNone(support.owed(self.state))
         self.assertEqual(support.phases(self.gh), [])
@@ -290,15 +294,21 @@ class NoticeReconciliationTest(unittest.TestCase):
     """A sentence the thread already carries is not said a second time."""
 
     def test_a_posted_notice_is_recorded_not_repeated(self) -> None:
-        gh, state, reading = self._reconcile(
-            FakeComment(
-                id=support.WATERMARK + 5,
-                body=f"@ops {support.NOTICE}",
-                user=FakeUser(support.BOT_LOGIN),
-            ),
-        )
+        with self.assertLogs(support.CHANNEL, "INFO") as logged:
+            gh, state, reading = self._reconcile(
+                FakeComment(
+                    id=support.WATERMARK + 5,
+                    body=f"@ops {support.NOTICE}",
+                    user=FakeUser(support.BOT_LOGIN),
+                ),
+            )
+            said = "\n".join(logged.output)
 
-        self.assertIs(reading, _retry_values.NoticeReading.SAID)
+        self.assertIs(reading, NoticeReading.SAID)
+        self.assertIn(
+            "already carries its retry-cap notice; recording it as said",
+            said,
+        )
         self.assertEqual(gh.posted_comments, [])
         self.assertIsNone(support.owed(state))
         # Repaired to the comment that carried it -- the id the write that
@@ -319,7 +329,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             ),
         )
 
-        self.assertIs(reading, _retry_values.NoticeReading.UNSAID)
+        self.assertIs(reading, NoticeReading.UNSAID)
         self.assertIsNotNone(support.owed(state))
         self.assertEqual(support.phases(gh), [])
 
@@ -335,7 +345,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             ),
         )
 
-        self.assertIs(reading, _retry_values.NoticeReading.UNSAID)
+        self.assertIs(reading, NoticeReading.UNSAID)
         self.assertIsNotNone(support.owed(state))
         self.assertEqual(
             state.get(support.LAST_ACTION_COMMENT_ID), support.WATERMARK,
@@ -349,10 +359,17 @@ class NoticeReconciliationTest(unittest.TestCase):
         gh, issue = support.issue_and_client()
         state = support.parked_state(retry_cap_notice=support.NOTICE)
 
-        with patch.object(gh, "comments_after", side_effect=RuntimeError("502")):
-            reading = _retry_notices._reconcile_notice(gh, issue, state)
+        with (
+            patch.object(gh, "comments_after", side_effect=RuntimeError("502")),
+            self.assertLogs(support.CHANNEL, "ERROR") as logged,
+        ):
+            reading = _park_notices.reconcile(gh, issue, state, _PARK)
+            self.assertIn(
+                "could not be read for a retry-cap notice already posted",
+                "\n".join(logged.output),
+            )
 
-        self.assertIs(reading, _retry_values.NoticeReading.UNREADABLE)
+        self.assertIs(reading, NoticeReading.UNREADABLE)
         self.assertIsNotNone(support.owed(state))
 
     def _reconcile(self, *comments):
@@ -361,7 +378,7 @@ class NoticeReconciliationTest(unittest.TestCase):
             retry_cap_notice=support.NOTICE,
             last_action_comment_id=support.WATERMARK,
         )
-        reading = _retry_notices._reconcile_notice(gh, issue, state)
+        reading = _park_notices.reconcile(gh, issue, state, _PARK)
         return gh, state, reading
 
 
