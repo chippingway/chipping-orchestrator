@@ -127,8 +127,8 @@ the decomposition builder in `workflow/engine/decomposition_prompts.py`, and the
   payloads resume a live session that already received the block at spawn time, so repeating it would only burn
   tokens.
 
-The default single-repo deployment (or any host with `EXPOSE_TRACKED_REPOS=off`) gets an empty string here — **zero
-added prompt tokens and zero behavior change**. See
+The default single-repo deployment (or any host with `EXPOSE_TRACKED_REPOS=off`) gets no block: the preamble ends on
+the conversation — **zero added prompt tokens and zero behavior change**. See
 [`../configuration.md#agent-roles`](../configuration.md#agent-roles) for the env var.
 
 ## What a prompt's conversation excerpt records

@@ -87,7 +87,7 @@ park semantics:
 When the orchestrator drives more than one repo (`REPOS`) and `EXPOSE_TRACKED_REPOS` is on (the default), the
 reasoning-prompt builders prepend a compact, read-only awareness block naming the *other* repos this process tracks
 and where their durable checkouts are. The framing is stage-neutral, so it never widens what the surrounding prompt
-granted, and a single-repo host gets an empty string and zero added tokens. Which builders embed it and what the block
+granted, and a single-repo host gets no block and zero added tokens. Which builders embed it and what the block
 contains:
 [`workflow/conversations.md#tracked-repository-awareness-in-working-agent-prompts`][tracked-repos]. Disclosure
 analysis: [`security.md#cross-repo-awareness-disclosure-expose_tracked_repos`][disclosure].
