@@ -31,7 +31,9 @@ through every owner between the run and a park deep in its disposition: the
 initial decomposition's, whose run was handed a frozen reading of a parked
 thread, and whose split can park on a lineage it cannot prove, a child it could
 not create or seed, or a release refused -- and its retry-cap park, whose lost
-write's repair (`park_notices.reconcile`) walks too inside the scope.
+write's repair (`park_notices.reconcile`) walks too inside the scope. The
+question stage's disposition asks the same way, since each of its five parks
+ends the run before it.
 The scope is per execution context,
 like the edit question (`github/edit_questions.py`), so the threads a tick fans
 out across never see each other's.

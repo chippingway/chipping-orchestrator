@@ -90,7 +90,7 @@ def _resume_question_on_human_reply(
         run,
         session,
         _session._build_question_resume_prompt(
-            run.spec, run.issue, new_comments, session.session_id,
+            run, new_comments, session.session_id,
         ),
         worktree,
         session.session_id,
@@ -114,7 +114,7 @@ def _spawn_fresh_question(run: _models._QuestionRun) -> AgentResult:
     # Persist the full spec before the spawn so a run that returns no session
     # id still locks future replies to the backend and args that actually ran.
     run.state.set(_state._QUESTION_AGENT_KEY, session.spec)
-    prompt = _session._build_first_round_question_prompt(run.spec, run.issue)
+    prompt = _session._build_first_round_question_prompt(run)
     return _execute_question_prompt(run, session, prompt, worktree)
 
 

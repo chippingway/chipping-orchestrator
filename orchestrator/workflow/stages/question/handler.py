@@ -35,6 +35,7 @@ from orchestrator.github import pinned_refusal as _pinned_refusal
 from orchestrator.github.client import GitHubClient
 from orchestrator.workflow.engine import (
     issue_usage as _issue_usage,
+    park_watermarks as _park_watermarks,
     record_admission as _record_admission,
     usage as _usage,
 )
@@ -82,6 +83,14 @@ def _finalize_closed_question(run: _models._QuestionRun) -> bool:
 
 
 def _process_question_run(run: _models._QuestionRun) -> None:
+    """Run the agent and park on what it left.
+
+    Every park here follows that run, so all of them are bounded
+    (`park_watermarks.bounded_parks`): the thread is recorded read through the
+    notice only where nothing but our own comments stands between it and the
+    mark. A reply written while the agent was out sits below the notice, and
+    a park that recorded the notice's id would have every later read skip it.
+    """
     question_result = _run._select_question_run(run)
     if question_result is None:
         return
@@ -90,7 +99,8 @@ def _process_question_run(run: _models._QuestionRun) -> None:
     # outcomes must preserve the worktree even when posting the park raises.
     run.keep_worktree = outcome.keep_worktree
     if outcome.park_reason is not None:
-        _outcomes._route_question_outcome(run, question_result, outcome)
+        with _park_watermarks.bounded_parks(True):
+            _outcomes._route_question_outcome(run, question_result, outcome)
 
 
 def _cleanup_question_run(run: _models._QuestionRun) -> None:

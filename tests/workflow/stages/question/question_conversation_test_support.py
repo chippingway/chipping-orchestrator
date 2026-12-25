@@ -131,14 +131,15 @@ def _assert_fresh_round(case, round_result: _QuestionRound) -> None:
         _QuestionConversation.session_id,
     )
     case.assertEqual(round_result.answer_comment_count, 1)
-    case.assertGreaterEqual(round_result.watermark, round_result.answer_comment_id)
+    # A thread with nothing on it gives the park no floor to walk from, so it
+    # records nothing read rather than its own notice.
+    case.assertIsNone(round_result.watermark)
 
 
 def _assert_resumed_round(
     case,
     round_result: _QuestionRound,
     *,
-    previous_watermark: int,
     human_reply: str,
     excluded_answers: tuple[str, ...],
 ) -> None:
@@ -151,13 +152,15 @@ def _assert_resumed_round(
         case.assertNotIn(answer, round_result.prompt)
     case.assertTrue(round_result.state[KEY_AWAITING_HUMAN])
     case.assertEqual(round_result.state[KEY_PARK_REASON], PARK_QUESTION_ANSWER)
-    case.assertGreater(round_result.watermark, previous_watermark)
+    # Nothing landed between the consumed reply and the answer, so the park
+    # walks through its own notice.
+    case.assertGreaterEqual(round_result.watermark, round_result.answer_comment_id)
 
 
 @dataclass(frozen=True)
 class _QuestionRound:
     state: dict
-    watermark: int
+    watermark: int | None
     prompt: str
     resume_session_id: str | None
     answer_comment_id: int
@@ -187,7 +190,7 @@ class _QuestionConversation:
         if human_reply is not None:
             self.issue.comments.append(
                 FakeComment(
-                    id=self.watermark + MULTI_ROUND_REPLY_ID_STEP,
+                    id=self.gh.next_reply_id(self.issue),
                     body=human_reply,
                 ),
             )
@@ -205,16 +208,12 @@ class _QuestionConversation:
         answer_comments = self._answer_comments(answer)
         return _QuestionRound(
             state=state,
-            watermark=state[KEY_LAST_ACTION_COMMENT_ID],
+            watermark=state.get(KEY_LAST_ACTION_COMMENT_ID),
             prompt=call.args[1],
             resume_session_id=call.kwargs["options"].resume_session_id,
             answer_comment_id=answer_comments[0].id,
             answer_comment_count=len(answer_comments),
         )
-
-    @property
-    def watermark(self) -> int:
-        return self.gh.pinned_data(self.issue_number)[KEY_LAST_ACTION_COMMENT_ID]
 
     def assert_no_reply_is_a_noop(self, case) -> None:
         mocks = case._run_question(

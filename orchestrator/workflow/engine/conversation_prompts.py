@@ -15,17 +15,32 @@ from orchestrator.config import models as _config_models
 from orchestrator.workflow.engine import (
     messages as _messages,
     prompt_context as _prompt_context,
+    prompt_inputs as _prompt_inputs,
     prompt_notes as _prompt_notes,
 )
 from orchestrator.workflow.engine.prompt_context import _SECTION_SEP
 from orchestrator.workflow.state import WorkflowLabel
 
+# The most a prompt may weigh: every backend hands the agent its prompt as one
+# argument, and Linux takes one of at most 32 pages of 4 KiB, its closing NUL
+# included.
+_ARGUMENT_BYTES = 131071
+
+# The line a question recovery's conversation puts its replies under, so an
+# agent remembering no earlier round can tell them from the history above,
+# whatever of the thread an allowlist leaves in that history.
+_QUESTION_REPLIES_HEADING = (
+    "Replies to answer now (everything above this line is earlier history):"
+    f"{_SECTION_SEP}"
+)
+
 
 def _build_question_prompt(
     spec: _config_models.RepoSpec,
-    issue: Issue,
+    issue: Issue | _prompt_inputs.IssueText,
     comments_text: str,
     specs: list[_config_models.RepoSpec],
+    reserved: int = 0,
 ) -> str:
     """Compose the read-only prompt used by the `question` stage.
 
@@ -40,9 +55,31 @@ def _build_question_prompt(
     and does not soften this stage's own no-write contract (the block's
     framing defers write permission to the surrounding prompt, which
     grants none here).
+
+    Where the whole prompt would outgrow one argument (`_ARGUMENT_BYTES`),
+    the conversation gives way from its head, so the newest comments that
+    close it are the last of it to go. Its last `reserved` characters -- the
+    replies a recovery answers -- go under their heading
+    (`_QUESTION_REPLIES_HEADING`), which the caller's bound on the
+    conversation's characters does not count and the byte cut does, and they
+    and it outlast the issue body as well: a body leaving them too little room
+    gives way from its tail, keeping the opening that asks the question, before
+    any of them does. Only where they alone are more than one argument takes
+    does the heading go, and they give way from their head like any
+    conversation. With nothing reserved there is no heading, the body never
+    gives way, and a body too long for one argument beside any conversation is
+    left for the launch to refuse. Every cut falls on whole characters.
     """
-    context = _prompt_context._issue_context(spec, issue, comments_text, specs)
-    return (
+    cut = max(len(comments_text) - reserved, 0)
+    context = _prompt_context._issue_context(
+        spec,
+        issue,
+        _QUESTION_REPLIES_HEADING.join(
+            (comments_text[:cut], comments_text[cut:]),
+        ) if reserved else comments_text,
+        specs,
+    )
+    prompt = (
         f"You are answering a standing question on GitHub issue "
         f"#{issue.number}: {issue.title!r}.\n\n"
         f"{context}"
@@ -58,6 +95,27 @@ def _build_question_prompt(
         "act on (close the issue, relabel it to "
         f"`{WorkflowLabel.IMPLEMENTING}`, etc.)."
     )
+    overflow = len(prompt.encode()) - _ARGUMENT_BYTES
+    if overflow <= 0:
+        return prompt
+    if cut:
+        kept = comments_text[:cut].encode()[overflow:]
+        return _build_question_prompt(
+            spec, issue, kept.decode(errors="ignore") + comments_text[cut:], specs, reserved,
+        )
+    if reserved and issue.body:
+        kept = issue.body.encode()[:-overflow]
+        return _build_question_prompt(
+            spec,
+            _prompt_inputs.IssueText(issue.number, issue.title, kept.decode(errors="ignore")),
+            comments_text,
+            specs,
+            reserved,
+        )
+    if comments_text:
+        # The reserved characters are all that is left to give way.
+        return _build_question_prompt(spec, issue, comments_text, specs)
+    return prompt
 
 
 def _build_question_followup_prompt(comments: list) -> str:
