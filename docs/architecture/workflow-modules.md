@@ -415,6 +415,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     verification_local_runs.py
                             what one local `VERIFY_COMMANDS` run is worth as evidence: only a run `is_reusable` vouches
                             for, bound with exactly the commands that ran
+    verify_failure_notices.py
+                            what a local `VERIFY_COMMANDS` run that did not pass says to the operator and the `verify_*`
+                            park reason it is filed under, worded once for the approval gate, the docs pass's park over
+                            its own commit, and a landed rewrite's failure notice
     verification_world.py   the branch and object half of the evidence proof: a checkout on this host, the branch held
                             to the target head, and both commits carrying the one tree the run recorded (`tree_of`)
     verification_subject.py
@@ -1354,7 +1358,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       squash_writes.py      the guarded commit every write of an approval's tail lands through (`lands`), the collapse
                             records a squash's writes own (`COLLAPSE_RECORDS`), and the client the squash is handed
       verify.py             the approval's local verify gate: its run of the configured `VERIFY_COMMANDS` under
-                            `VERIFY_TIMEOUT`, and how a refused result reads
+                            `VERIFY_TIMEOUT`; how a refused result reads is `engine/verify_failure_notices.py`'s
       squash_evidence.py    the verification evidence an approval's squash carries onto the head it published: the
                             carry-forward decision, and what the handoff write stages for a carry or an invalidation
       watermarks.py         the walk every in_review watermark is seeded, ratcheted, or initialized off, and the ratchet

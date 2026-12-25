@@ -78,6 +78,16 @@ _ENGINE = "orchestrator.workflow.engine"
 # The owner of the operator-command readers.
 _COMMAND_READERS = f"{_ENGINE}.messages"
 
+# The engine's owners a failed verification is worded through. The stages
+# that word one read them, so they name no stage owner themselves, at any
+# scope. The separator makes the root match the stage tree and nothing that
+# merely shares its spelling.
+_VERIFY_FAILURE_NOTICES = tuple(
+    f"{_ENGINE}.{owner}" for owner in ("verify_failure_notices", "rewrite_finish_notices")
+)
+
+_STAGE_TREE = "orchestrator.workflow.stages."
+
 # The owners each pinned record family's writers and readers take their wire
 # keys from.
 _RECORD_KEY_OWNERS = tuple(
@@ -208,7 +218,7 @@ class DeliveryOwnerDirectionTest(unittest.TestCase):
 
 
 class EngineImportGraphTest(unittest.TestCase):
-    """The engine's owners import one way, and its command readers load alone.
+    """The engine's owners import one way, its command readers load alone, and its verify-failure notices name no stage.
 
     A ring among the owners is a dependency whichever scope closes it: bound at
     module scope it decides whether an owner imports at all, and deferred into
@@ -233,6 +243,13 @@ class EngineImportGraphTest(unittest.TestCase):
         )
         self.assertEqual(reached, [])
 
+    def test_verify_failure_notices_name_no_stage(self) -> None:
+        for owner in _VERIFY_FAILURE_NOTICES:
+            with self.subTest(owner=owner):
+                named = self._named_in(Path(importlib.import_module(owner).__file__))
+                staged = [name for name in named if f"{name}.".startswith(_STAGE_TREE)]
+                self.assertEqual(sorted(staged), [])
+
     def _engine_imports(self) -> dict[str, frozenset[str]]:
         directory = Path(importlib.import_module(_ENGINE).__file__).parent
         leaves = package_owners(_ENGINE)
@@ -243,6 +260,9 @@ class EngineImportGraphTest(unittest.TestCase):
         }
 
     def _imported_among(self, source: Path, owners: frozenset[str]) -> frozenset[str]:
+        return self._named_in(source) & owners
+
+    def _named_in(self, source: Path) -> frozenset[str]:
         # `from engine import x` names its owner by the name it takes out of
         # the package and `from engine.x import name` by the module, so both
         # are kept.
@@ -254,7 +274,7 @@ class EngineImportGraphTest(unittest.TestCase):
                 named.update(f"{module}.{alias.name}" for alias in node.names)
             elif isinstance(node, ast.Import):
                 named.update(alias.name for alias in node.names)
-        return frozenset(named & owners)
+        return frozenset(named)
 
     def _reached_from(self, owner: str, graph: dict[str, frozenset[str]]) -> set[str]:
         reached: set[str] = set()

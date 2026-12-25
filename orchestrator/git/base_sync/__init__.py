@@ -51,7 +51,9 @@ leased no-op an outstanding transfer settles through -- with
 landed is the workflow's. The refusals and parks that publication ends an
 attempt with live in ``guards``, and the relabel, notice, and audit event a
 rebase that really conflicted is handed to its stage with live in
-``conflicts``. Every base-sync name is defined on one of these owners, and
+``conflicts``. The head a counted conflict round hands to ``validating``
+lives in ``handed_claim``, beside the write the conflict and validating stages
+both retire it with. Every base-sync name is defined on one of these owners, and
 callers import the owner they need directly, so this initializer binds nothing
 and importing ``state`` or ``pre_pr`` never drags the PyGithub types
 ``models``, ``refresh_selection``, and ``startup`` annotate their fields with
@@ -71,7 +73,8 @@ names ``landed_recovery``, ``recovery_push``, ``replay_evidence``,
 ``replay_publication_parks``, ``replay_transfer_parks``, ``rewrite_transport``,
 ``transfer_permits``, and ``transfers``, its finish names ``attempts``,
 ``attempt_records``, ``replay_evidence``, and ``state``, the conflicts owners
-name ``pre_pr``, and every stage that must leave an auto-rebase park alone
+name ``pre_pr`` and ``handed_claim``, the validating handler names
+``handed_claim``, and every stage that must leave an auto-rebase park alone
 names ``state``, so a mock lands there. ``state`` names its logger
 ``orchestrator.base_sync`` rather than after this package, because that is the
 name operator log filters select on.

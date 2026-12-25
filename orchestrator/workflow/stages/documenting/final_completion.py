@@ -69,6 +69,7 @@ from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     guards as _guards,
     report_commits as _commits,
+    verify_failure_notices as _verify_failures,
 )
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.documenting import (
@@ -79,7 +80,6 @@ from orchestrator.workflow.stages.documenting import (
     retention as _retention,
     state as _state,
 )
-from orchestrator.workflow.stages.validating import state as _validating_state, verify as _verify
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -111,7 +111,7 @@ _HELD = _commits.ReportWrite(owned=frozenset(), decided_on=_PUBLISHED.decided_on
 # way, and that one.
 _UNRECORDED_RUN = "verify_unrecorded"
 
-_FAILED_RUN_PARKS = frozenset((*_validating_state._VERIFY_STATUS_TO_REASON.values(), _UNRECORDED_RUN))
+_FAILED_RUN_PARKS = frozenset((*_verify_failures._VERIFY_STATUS_TO_REASON.values(), _UNRECORDED_RUN))
 
 _UNRECORDED_RUN_FAILURE = (
     "the configured verification commands passed on it, but their run could not be recorded as this "
@@ -229,7 +229,7 @@ def _parks_the_run(
     """Park a docs commit whose run of the configured commands did not pass, or passed and binds nothing.
 
     A failed run is worded as the approval's own verify gate words one
-    (`validating/verify._verify_failure_park`), naming the command and its
+    (`engine/verify_failure_notices._verify_failure_park`), naming the command and its
     output, under the reason it would carry; a run that passed and binds
     nothing is said as that (`verify_unrecorded`). The receipt and its lease
     stay, so the commit is still the pass's to complete: nothing reaches
@@ -240,7 +240,7 @@ def _parks_the_run(
     """
     reason, message = _UNRECORDED_RUN, _UNRECORDED_RUN_FAILURE
     if outcome.route is _ROUTE.FAILED:
-        reason, message = _verify._verify_failure_park(outcome.run)
+        reason, message = _verify_failures._verify_failure_park(outcome.run)
     _parks._park_documenting(ctx, _FAILED_RUN_NOTICE.format(
         mentions=config.HITL_MENTIONS, commit=checked_sha, failure=message,
     ), reason)

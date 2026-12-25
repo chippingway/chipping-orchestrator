@@ -73,22 +73,20 @@ that records the notice as the floor, so a notice never posted, or a park
 edit refused behind one that was, is said or read back by a later tick
 before any continue answers the park.
 
-`_VERIFY_STATUS_TO_REASON`, `_VALIDATING_TRANSIENT_PARK_REASONS`,
-`_REVIEWER_SIDE_PARK_REASONS`, and `_CONTINUE_ONLY_PARK_REASONS` are the four
-groupings that decide behavior on their own: the first turns a verify status
-into the durable tag a park is filed under, the second is the set a later tick
-is allowed to retry silently -- membership here is what says a condition can
-resolve without anyone commenting -- and the third is the set whose reply
-belongs to a fresh reviewer rather than to the developer, which the drift check
-stands down for as well. Four of those never retry themselves: an approval
-parked without valid evidence (`reviewer_unverified`) and a verdict parked
-without room to be recorded (`reviewer_unrecorded`) wait for exactly that
-reply, and the fourth grouping holds the two that wait for a narrower one
-still -- the operator's `/orchestrator continue` -- a reviewer its provider's
-usage limit stopped (`reviewer_usage_limit`), since only a human can say the
-quota has reset, and one the provider's cybersecurity filter stopped
-(`reviewer_cyber_policy`), since another poll hands a fresh reviewer the very
-subject that was flagged.
+`_VALIDATING_TRANSIENT_PARK_REASONS`, `_REVIEWER_SIDE_PARK_REASONS`, and
+`_CONTINUE_ONLY_PARK_REASONS` are the three groupings that decide behavior on
+their own: the first is the set a later tick is allowed to retry silently --
+membership here is what says a condition can resolve without anyone
+commenting -- and the second is the set whose reply belongs to a fresh
+reviewer rather than to the developer, which the drift check stands down for
+as well. Four of those never retry themselves: an approval parked without
+valid evidence (`reviewer_unverified`) and a verdict parked without room to be
+recorded (`reviewer_unrecorded`) wait for exactly that reply, and the third
+grouping holds the two that wait for a narrower one still -- the operator's
+`/orchestrator continue` -- a reviewer its provider's usage limit stopped
+(`reviewer_usage_limit`), since only a human can say the quota has reset, and
+one the provider's cybersecurity filter stopped (`reviewer_cyber_policy`),
+since another poll hands a fresh reviewer the very subject that was flagged.
 
 `_BOTH_MOVES` is the fourth. A write laid over the pinned comment as it stands
 keeps what another road wrote there and what this tick staged, and where both
@@ -283,8 +281,6 @@ _RECOVERY_HOLDS_THE_PARK = frozenset((
 
 _OUTCOME_RETURN = "return"
 
-_SHORT_SHA_LEN = 12
-
 _VALIDATING_TRANSIENT_PARK_REASONS = frozenset(
     (_REASON_PUSH_FAILED, _REASON_AGENT_TIMEOUT, _REASON_REVIEWER_TIMEOUT, _REASON_REVIEWER_FAILED)
 )
@@ -310,14 +306,6 @@ _REVIEWER_SIDE_PARK_REASONS = frozenset((
     _REASON_REVIEWER_UNRECORDED,
     *_CONTINUE_ONLY_PARK_REASONS,
 ))
-
-_VERIFY_STATUS_TO_REASON = MappingProxyType({
-    "failed": "verify_failed",
-    "timeout": "verify_timeout",
-    "dirty": "verify_dirty",
-    "head_changed": "verify_head_changed",
-    "tree_changed": "verify_tree_changed",
-})
 
 
 def _is_whole(written: Any) -> bool:
