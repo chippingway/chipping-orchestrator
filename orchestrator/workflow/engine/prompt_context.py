@@ -154,8 +154,8 @@ def _thread_text(
 
 
 def _recent_comments_text(issue: Issue, max_chars: int = _EXCERPT_CHARS) -> str:
-    """Conversation text fed to the agent prompts that settle nothing by it
-    (question and decomposition when it has no frozen thread).
+    """Conversation text fed to the agent prompt that settles nothing by it
+    (decomposition when it has no frozen thread).
 
     The validating reviewer is a prompt of the other kind: a round a park's
     reply bought records that reply, so it builds from `_delivered_thread`

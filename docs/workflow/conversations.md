@@ -141,9 +141,9 @@ that batch uncapped so the record cannot name an omission the followup never mad
 whole. Two readers render the bounded text and they differ in one thing — whether anything is going to be recorded
 about it:
 
-- `_recent_comments_text` reads the thread for the question prompt and for a decomposition that has yet to
-  freeze its thread. Discussion renders its own thread read with `_thread_text`. A fresh documentation pass
-  uses the conversation from its captured `IssueRequirements`.
+- `_recent_comments_text` reads the thread for a decomposition that has yet to freeze its thread. Discussion and
+  the full question prompt render their own thread read with `_thread_text`, since each moves its watermark off
+  that same read. A fresh documentation pass uses the conversation from its captured `IssueRequirements`.
   A parked decomposition's tick, and one spending an attempt a `retry_cap` continuation bought, quotes its own frozen
   read instead (`DecomposerReplies.conversation`, built on `_thread_delivery`): the part the park had read under the
   same bound, the replies past it whole, and the record its run settles.

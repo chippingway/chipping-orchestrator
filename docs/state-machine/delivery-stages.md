@@ -185,7 +185,8 @@ Non-human content is filtered eight ways:
 - untrusted authors via `github.comments.is_trusted_author` against `ALLOWED_ISSUE_AUTHORS`, so an outsider's
   comment cannot shift the hash and re-trigger drift on a public repo.
   The same trust helpers filter conversation excerpts. In `workflow/engine/prompt_context.py`, `_recent_comments_text`
-  renders the question and decomposition excerpts when those stages read a thread live. A fresh documentation pass
+  renders the decomposition excerpt when that stage reads a thread live; the question stage's full prompt calls
+  `_thread_text` over its own read, the one its watermark moves off. A fresh documentation pass
   renders the conversation captured by `IssueRequirements`. A decomposition triggered by a parked issue's edit or a
   `retry_cap` continuation quotes and settles its frozen read through `_thread_delivery`.
   The implementing fresh spawn, the validating reviewer round, and drift resumes

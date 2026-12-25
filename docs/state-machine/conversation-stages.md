@@ -24,19 +24,55 @@ What each prompt grants and forbids, and how a session is continued across round
   2. **Awaiting-human resume.** If `awaiting_human`, resolve the issue's branch first, whether or not the checkout is
      still on disk, so a record naming no branch live work may use is refused before any reply is consumed
      ([branch refusal](labels-and-state.md#branch-refusal)); then scan for new comments past
-     `last_action_comment_id`. No new comments → return (the `_question_run_cleanup` context manager still tears down
-     any worktree from a prior safe tick). New comments → advance the watermark BEFORE spawning, then resume the
-     locked session via `_build_question_followup_prompt` in the checkout still at the issue's path once it is proven
-     the issue's own (`creation._retained_checkout`), or in one recreated on that branch where it has gone. A tree
+     `last_action_comment_id`, dropping untrusted authors, the pinned comment (by its id, as the bounded walk drops
+     it, so a reply quoting its marker is still read), and the stage's own comments (by the id the orchestrator
+     ledger recorded, as the walk knows them; never by login or marker, so a human sharing the token's account, or
+     quoting or pasting the marker, is still read), since a park can leave its notice above the mark. Only below the
+     oldest id a full ledger holds, where it may have evicted a notice still above the mark, does a comment by the
+     orchestrator's own login count as the stage's own too, and only one that is one of the five question notices
+     whole (mentions of any handles, since the configured ones can change while a conversation waits, then that
+     notice's fixed wording, its count where it carries one, its free part in the only shape its writer gives it --
+     an answer as quoted lines, a stderr tail as quoted lines between its label line and one of the two exit-code
+     lines the diagnostics writer ends it on, dirty files as one-line list items each quoting one path in
+     backticks (a newline or a backtick in a path is written escaped), the last perhaps the count left out -- and
+     at most the trailer) and carries the marker, wherever the marker sits; any other comment there is still read,
+     whatever marker it carries, a notice pasted back with a question added included. No new
+     comments → return (the `_question_run_cleanup` context manager still tears down any worktree from a prior safe
+     tick). New comments → advance the watermark BEFORE spawning, past as many replies, oldest first, as a follow-up
+     quoting them keeps one command-line argument (every backend hands the agent its prompt as one, and Linux takes
+     at most 128 KiB) -- the first whatever its length -- then resume the locked session via
+     `_build_question_followup_prompt` -- or, when that first reply alone is too long to quote, resume the same
+     session on the full prompt below, which shows only the reply's tail and still counts it read -- in the checkout
+     still at the issue's path once it is proven the issue's own (`creation._retained_checkout`), or in one recreated
+     on that branch where it has gone. A tree
      that is not the issue's own refuses the resume with nothing written and every file in place.
   3. **Fresh spawn.** Ensure the per-issue worktree, resolve the question spec via `_read_question_session` (falls back
      to the decomposer's spec on the first-ever spawn), persist `question_agent` BEFORE invoking `run_agent`, build the
-     read-only `_build_question_prompt`, spawn, and persist `question_session_id`. The run's usage is accounted as it
-     returns, at the tracked spawn, whatever follows. A mid-run `paused` / `backlog` re-check
-     (`_paused_during_agent_run`) right after the run returns -- or an accounting left unresolved
-     (`AgentResult.unaccounted`) -- short-circuits the resume and fresh spawn alike BEFORE the park or pinned-state
-     write, so the next tick re-runs from durable state, the accounting alone landed (the `_question_run_cleanup`
-     context manager still disposes the worktree per `keep_worktree`).
+     read-only `_build_question_prompt` from one read of the thread and ratchet `last_action_comment_id` past the
+     newest trusted comment that read held -- one quoting the pinned-state marker included, since with no pinned
+     comment yet that read cannot tell it from one, while every later read knows the pinned comment by its id --
+     spawn, and persist `question_session_id`. A
+     resume whose locked session id is missing, or whose batch is one reply too long to quote, gets this same full
+     prompt, but its replies -- the consumed batch and any written since, as the prompt's own read holds them -- are
+     delivered oldest first, as many as both the excerpt's
+     bound and the bytes one argument leaves beside the rest of the prompt show whole (the first always, by its tail
+     if it alone exceeds either), placed after the rest of the trusted thread under a heading that marks them as the
+     ones to answer, since an allowlist of humans alone leaves none of the stage's notices to show where an earlier
+     round ended; the excerpt's bound does not count the heading, one argument's bytes do. That rest is history,
+     replies an
+     earlier round delivered among it (a backlog split across consecutive recoveries included): a recovery's agent is
+     fresh and remembers none of it, a session resumed on this prompt already holds it, and what happens once is a
+     reply being handed over as one to answer. The replies left
+     over are not shown, and the watermark moves back to the newest reply delivered, so they are read from the next
+     tick on, on whichever prompt each builds. Where the whole
+     full prompt would outgrow one argument, its conversation gives way from the head, so the replies a round
+     answers, last in it, are the last to go; on a recovery, a body leaving those replies too little room gives way
+     from its tail before they do. The run's
+     usage is accounted as it returns, at the tracked spawn, whatever follows. A
+     mid-run `paused` / `backlog` re-check (`_paused_during_agent_run`) right after the run returns -- or an
+     accounting left unresolved (`AgentResult.unaccounted`) -- short-circuits the resume and fresh spawn alike BEFORE
+     the park or pinned-state write, so the next tick re-runs from durable state, the accounting alone landed (the
+     `_question_run_cleanup` context manager still disposes the worktree per `keep_worktree`).
   4. Branch on result:
      - a launch that never became a process (`invoked=False` — the agent-run circuit refused it) → return WITHOUT
        writing, ahead of the pause re-check and every reading below it. Nothing in the worktree is that launch's
@@ -47,6 +83,15 @@ What each prompt grants and forbids, and how a session is continued across round
      - empty `last_message` → `_park_question` with `question_silent` (worktree torn down).
      - clean answer → post the agent's quoted message to the issue (pinging `HITL_MENTIONS`), park with
        `question_answer`, tear the worktree down.
+
+     Every one of these parks follows the run, so all of them are bounded (`park_watermarks.bounded_parks`): rather
+     than being set to the id of the notice just posted, the watermark is carried from where this tick's reads left it
+     through the stage's own identified comments, stopping at the first comment that is not one of them. It reaches
+     the notice only where there is a mark to walk from and every comment in between is ours. A comment a human writes
+     while the agent runs lands below that notice and stops the walk, so it is handed to the agent as a reply: by
+     the next tick where it is the only reply waiting, and where more are waiting, oldest first, as many a tick as
+     that tick's prompt delivers, until none is left. Where neither this tick's reads nor an earlier stage left a
+     mark, it stays unset.
 
   The `_question_run_cleanup` context manager runs `_cleanup_question_worktree` unless one of the three unsafe-park
   branches set `keep_worktree=True`, or the run met a pinned record admission refuses — a human's edit since the

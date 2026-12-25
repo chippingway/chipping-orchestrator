@@ -109,7 +109,12 @@ def _assess_question_worktree(
 def _park_dirty_question(
     run: _models._QuestionRun, dirty_files: tuple[str, ...],
 ) -> None:
-    shown_files = dirty_files[:10]
+    # One line an item, and no backtick in it but an escaped one, a path git
+    # hands back with either in it included, so the list keeps the shape the
+    # reply reader knows the notice by.
+    shown_files = [
+        file_path.replace("\n", r"\n").replace("`", r"\`") for file_path in dirty_files[:10]
+    ]
     display_lines = [f"- `{file_path}`" for file_path in shown_files]
     hidden_count = len(dirty_files) - len(shown_files)
     if hidden_count:
@@ -117,10 +122,8 @@ def _park_dirty_question(
     files_markdown = "\n".join(display_lines)
     _run._park_question(
         run,
-        f"{config.HITL_MENTIONS} question agent left "
-        f"{len(dirty_files)} uncommitted change(s) but this stage "
-        "is read-only; refusing to push. Reset the worktree "
-        f"before resuming.\n\n{files_markdown}",
+        f"{config.HITL_MENTIONS} {_state._NOTICE_LEFT}"
+        f"{len(dirty_files)}{_state._NOTICE_LEFT_TAIL}\n\n{files_markdown}",
         reason=_state._QUESTION_DIRTY,
     )
 
@@ -129,13 +132,11 @@ def _park_silent_question(
     run: _models._QuestionRun, question_result: AgentResult,
 ) -> None:
     diagnostics = _agent_diagnostics._format_stderr_diagnostics(
-        question_result, "Question agent",
+        question_result, _state._DIAGNOSTICS_LABEL,
     )
     _run._park_question(
         run,
-        f"{config.HITL_MENTIONS} question agent produced no "
-        "output (likely a session-resume failure); manual "
-        f"intervention needed.{diagnostics}",
+        f"{config.HITL_MENTIONS} {_state._NOTICE_SILENT}{diagnostics}",
         reason=_state._QUESTION_SILENT,
     )
     log.warning(
@@ -150,11 +151,9 @@ def _park_silent_question(
 
 def _park_answered_question(run: _models._QuestionRun, answer: str) -> None:
     quoted_lines = answer.replace("\n", "\n> ")
-    quoted_answer = f"> {quoted_lines}"
     _run._park_question(
         run,
-        f"{config.HITL_MENTIONS} question agent responded:\n\n"
-        f"{quoted_answer}",
+        f"{config.HITL_MENTIONS} {_state._NOTICE_RESPONDED}{quoted_lines}",
         reason=_state._QUESTION_ANSWER,
     )
 
@@ -168,18 +167,15 @@ def _route_question_outcome(
     if outcome.park_reason == _state._QUESTION_TIMEOUT:
         _run._park_question(
             run,
-            f"{config.HITL_MENTIONS} question agent timed out "
-            f"after {config.AGENT_TIMEOUT}s; manual intervention "
-            "needed. The per-issue worktree is left intact for inspection.",
+            f"{config.HITL_MENTIONS} {_state._NOTICE_TIMED_OUT}"
+            f"{config.AGENT_TIMEOUT}{_state._NOTICE_TIMED_OUT_TAIL}",
             reason=_state._QUESTION_TIMEOUT,
         )
         return
     if outcome.park_reason == _state._QUESTION_COMMITS:
         _run._park_question(
             run,
-            f"{config.HITL_MENTIONS} question agent committed in "
-            "the worktree but this stage is read-only; refusing "
-            "to push. Reset the worktree before resuming.",
+            f"{config.HITL_MENTIONS} {_state._NOTICE_COMMITTED}",
             reason=_state._QUESTION_COMMITS,
         )
         return

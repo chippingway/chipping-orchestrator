@@ -241,10 +241,10 @@ class HandleQuestionAwaitingHumanResumeTest(
     def test_multi_round_qa_advances_each_tick(self) -> None:
         # Three-round conversation: fresh spawn answers Q1, human asks
         # Q2, agent answers Q2, human asks Q3, agent answers Q3.
-        # Each round the watermark must advance past the orchestrator's
-        # OWN answer comment so the next no-reply tick is a no-op (i.e.
-        # bot comments do not feed back into the resume loop) AND past
-        # the consumed human comment so the same reply is not replayed.
+        # Bot comments never feed back into the resume loop: the reader drops
+        # the stage's own answers, and each resumed round's park carries the
+        # watermark past the consumed human comment and through its own
+        # answer, so the same reply is not replayed either.
         conversation = _QuestionConversation()
 
         first_round = conversation.answer(self, ROUND_ONE_ANSWER)
@@ -259,7 +259,6 @@ class HandleQuestionAwaitingHumanResumeTest(
         _assert_resumed_round(
             self,
             second_round,
-            previous_watermark=first_round.watermark,
             human_reply="follow-up Q2",
             excluded_answers=(ROUND_ONE_ANSWER,),
         )
@@ -272,7 +271,6 @@ class HandleQuestionAwaitingHumanResumeTest(
         _assert_resumed_round(
             self,
             third_round,
-            previous_watermark=second_round.watermark,
             human_reply="follow-up Q3",
             excluded_answers=(ROUND_ONE_ANSWER, ROUND_TWO_ANSWER),
         )

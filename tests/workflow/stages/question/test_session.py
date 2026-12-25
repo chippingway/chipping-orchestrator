@@ -189,14 +189,15 @@ class HandleQuestionSessionPersistenceTest(
         # The spawn prompt is the FULL question prompt: issue body,
         # title, and conversation are all present so the fresh
         # agent has the same context a first-tick spawn would. The
-        # human's new reply is included via the conversation block.
+        # human's new reply appears once, last in the conversation
+        # block.
         prompt = spawn_call.args[1]
         self.assertIn(QUESTION_TEXT, prompt)
         self.assertIn(
             "We need to know where X lives in the codebase.",
             prompt,
         )
-        self.assertIn("any progress on this?", prompt)
+        self.assertEqual(prompt.count("any progress on this?"), 1)
         # The fresh spawn's returned session id is captured for
         # future ticks (already covered by another test, but
         # asserting it here keeps the recovery path self-contained).
