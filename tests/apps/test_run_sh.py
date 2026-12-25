@@ -3,6 +3,7 @@
 """Tests for the development restart wrapper."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -24,6 +25,7 @@ _REFRESH_WARNING = "WARNING: dependency refresh failed -- the environment may be
 _INSTALLER_CALL = "install --no-interaction\n"
 _INSTALLER_FAILURE = "'poetry install --no-interaction' failed or timed out (300s limit)."
 _RUN_LAUNCH = ("-m", "orchestrator", "run")
+_BASE_BRANCH_VARIABLE = "ORCHESTRATOR_BASE_BRANCH"
 
 
 def _assert_launches(
@@ -82,10 +84,14 @@ def test_self_update_launches_without_crash_loop(
     warn_substr: str | None,
 ) -> None:
     scenario = _WrapperScenario.create(tmp_path, _SIGINT_EXIT_CODE)
-    completed = scenario.run(
-        git_branch=git_branch,
-        git_pull_rc=git_pull_rc,
-    )
+    # A deployment exports its own base branch. The cases still judge the
+    # checkout against the wrapper's default, because the wrapper sees only
+    # the variables a case hands it.
+    with patch.dict(os.environ, {_BASE_BRANCH_VARIABLE: "deployment-branch"}):
+        completed = scenario.run(
+            git_branch=git_branch,
+            git_pull_rc=git_pull_rc,
+        )
 
     _assert_launches(scenario, completed, count=1)
     _assert_self_update_attempt(scenario, expect_pull=expect_pull)
@@ -147,8 +153,14 @@ class TestDependencyRefresh:
             assert not scenario.installer_calls.exists()
 
     def test_refresh_preserves_launch_environment(self, tmp_path: Path) -> None:
-        scenario = _WrapperScenario.create(tmp_path, _SIGINT_EXIT_CODE)
         launch_environment = tmp_path / "launch-environment"
+        scenario = _WrapperScenario.create(tmp_path, _SIGINT_EXIT_CODE, environment={
+            "VIRTUAL_ENV": "/srv/other-project/.venv",
+            "CONDA_PREFIX": "/opt/conda/envs/operator",
+            "CONDA_DEFAULT_ENV": "operator",
+            "CONDA_SHLVL": "1",
+            "LAUNCH_ENV_CAPTURE": str(launch_environment),
+        })
         _write_executable(
             scenario.fake_bin / _INSTALLER,
             r"""
@@ -167,14 +179,7 @@ class TestDependencyRefresh:
             exit 130
             """,
         )
-        with patch.dict("os.environ", {
-            "VIRTUAL_ENV": "/srv/other-project/.venv",
-            "CONDA_PREFIX": "/opt/conda/envs/operator",
-            "CONDA_DEFAULT_ENV": "operator",
-            "CONDA_SHLVL": "1",
-            "LAUNCH_ENV_CAPTURE": str(launch_environment),
-        }):
-            completed = scenario.run(changed_path=_LOCK_NAME)
+        completed = scenario.run(changed_path=_LOCK_NAME)
 
         _assert_launches(scenario, completed, count=1)
         assert completed.stderr == ""

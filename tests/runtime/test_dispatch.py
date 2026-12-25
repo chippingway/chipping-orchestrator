@@ -22,11 +22,13 @@ class AsyncPollingDispatchTest(unittest.TestCase):
     """
 
     def test_long_handler_does_not_block_next_poll(self) -> None:
-        with _execution.dispatch_context(
-            [_support.ALPHA_REPO, _support.BETA_REPO],
-        ) as dispatch:
-            poll_probe = _probes.CrossPollProbe()
-            self.addCleanup(poll_probe.alpha_release.set)
+        poll_probe = _probes.CrossPollProbe()
+        with (
+            _execution.dispatch_context(
+                [_support.ALPHA_REPO, _support.BETA_REPO],
+            ) as dispatch,
+            _execution.released(poll_probe.alpha_release),
+        ):
             poll_probe.current_pass = 1
             started_at = time.monotonic()
             dispatch.run(poll_probe.tick)
@@ -51,9 +53,11 @@ class AsyncPollingDispatchTest(unittest.TestCase):
             )
 
     def test_issue_not_relaunched_across_polls(self) -> None:
-        with _execution.dispatch_context([_support.REPO]) as dispatch:
-            active_probe = _probes.DuplicateActiveProbe()
-            self.addCleanup(active_probe.release.set)
+        active_probe = _probes.DuplicateActiveProbe()
+        with (
+            _execution.dispatch_context([_support.REPO]) as dispatch,
+            _execution.released(active_probe.release),
+        ):
             dispatch.run(active_probe.tick)
             self.assertTrue(
                 active_probe.started.wait(timeout=_support.FAST_WAIT_SECONDS),

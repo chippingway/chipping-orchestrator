@@ -11,7 +11,6 @@ failed load with a single banner rather than a partial set of widgets.
 from __future__ import annotations
 
 import threading
-import time
 import unittest
 from functools import partial
 from inspect import signature
@@ -31,15 +30,10 @@ _WORKERS = 4
 # second reader once its first one returned.
 _WAVE = tuple(f"r{index}" for index in range(_WORKERS * 2))
 
-# Long enough that four sleepers run as one wave rather than as a scheduling
-# accident, short enough that the case stays cheap.
-_READER_DELAY = 0.08
-
-# The ceiling one wave of `_WORKERS` sleepers has to land under, as a multiple
-# of one sleeper. Loose enough not to flake on a busy host, tight enough that a
-# branch that ran them one after another -- `_WORKERS` times the delay -- fails
-# it.
-_ELAPSED_CEILING = 2.5
+# How long a reader waits at the barrier for the rest of its wave. Only a wave
+# that does not run its readers together ever spends it: one that does lets
+# every reader through the moment the last of them arrives.
+_MEETING_TIMEOUT = 5.0
 
 _READ_FAILED = "connection refused"
 
@@ -66,8 +60,8 @@ def _record_threaded_call(
     return name
 
 
-def _sleep_then_return(payload: str) -> str:
-    time.sleep(_READER_DELAY)
+def _meet_then_return(payload: str, meeting: threading.Barrier) -> str:
+    meeting.wait()
     return payload
 
 
@@ -132,20 +126,24 @@ class FanOutReadsParallelTest(unittest.TestCase):
         self.assertEqual(sorted(calls), sorted(_WAVE))
         self.assertNotIn(threading.get_ident(), threads)
 
-    def test_the_wave_beats_running_it_one_by_one(self) -> None:
+    def test_the_wave_runs_its_reads_together(self) -> None:
+        # Every reader waits at a barrier only the whole wave can pass, so a
+        # branch that ran them one after another leaves its first reader
+        # waiting alone until the barrier breaks.
+        meeting = threading.Barrier(_WORKERS, timeout=_MEETING_TIMEOUT)
         readers = [
-            (name, partial(_sleep_then_return, name))
+            (name, partial(_meet_then_return, name, meeting))
             for name in _WAVE[:_WORKERS]
         ]
 
-        started_at = time.perf_counter()
-        read_results = fanout.fan_out_reads(
-            readers, parallel=True, max_workers=_WORKERS,
-        )
-        elapsed = time.perf_counter() - started_at
+        try:
+            read_results = fanout.fan_out_reads(
+                readers, parallel=True, max_workers=_WORKERS,
+            )
+        except threading.BrokenBarrierError:
+            self.fail(f"the {_WORKERS} reads of one wave did not overlap")
 
         self.assertEqual(len(read_results), _WORKERS)
-        self.assertLess(elapsed, _READER_DELAY * _ELAPSED_CEILING)
 
     def test_a_reader_error_surfaces_from_the_pool(self) -> None:
         # A failure raised on a worker has to reach the caller as its own

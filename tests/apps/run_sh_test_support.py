@@ -3,11 +3,11 @@
 """Filesystem and process fixtures for the development restart wrapper."""
 from __future__ import annotations
 
-import os
 import shutil
 import stat
 import subprocess
 import textwrap
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,11 +45,11 @@ def _wrapper_copy(tmp_path: Path) -> Path:
 
 
 def _env(fake_bin: Path, **extra: str) -> dict[str, str]:
-    environment = os.environ.copy()
-    environment.update(extra)
+    # The case's own variables and nothing inherited from the runner: the
+    # wrapper reads its base branch from its environment, so a value the
+    # runner exports, as a deployment does, would decide what a case asserts.
     # Only explicitly provided tools can run, including on hosts with system Poetry.
-    environment["PATH"] = str(fake_bin)
-    return environment
+    return {**extra, "PATH": str(fake_bin)}
 
 
 def _write_fake_git(fake_bin: Path) -> None:
@@ -141,6 +141,7 @@ class _WrapperScenario:
     python_count: Path
     sleep_calls: Path
     installer_calls: Path
+    environment: Mapping[str, str]
 
     @property
     def dependency_stamp(self) -> Path:
@@ -161,6 +162,7 @@ class _WrapperScenario:
         *python_exit_codes: int,
         record_sleep: bool = False,
         installer_available: bool = True,
+        environment: Mapping[str, str] | None = None,
     ) -> _WrapperScenario:
         scenario = cls(
             root=_wrapper_copy(tmp_path),
@@ -170,6 +172,7 @@ class _WrapperScenario:
             python_count=tmp_path / "python-count",
             sleep_calls=tmp_path / "sleep-calls",
             installer_calls=tmp_path / "installer-calls",
+            environment=dict(environment or {}),
         )
         scenario.fake_bin.mkdir()
         _write_fake_git(scenario.fake_bin)
@@ -191,6 +194,7 @@ class _WrapperScenario:
             cwd=self.root,
             env=_env(
                 self.fake_bin,
+                **self.environment,
                 GIT_CALLS=str(self.git_calls),
                 GIT_BRANCH=git_branch,
                 GIT_PULL_RC=git_pull_rc,
