@@ -2248,18 +2248,23 @@ repository, and every entry sharing its clone, back to `REPOS`.
 
 ## Continuous integration
 
-[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs Ruff, WPS, pytest with an informational
-coverage report, `poetry build`, and separate wheel and sdist smoke installs on every push to `main` and every pull
-request. It installs Poetry 2.5.1 with `pipx`, checks the committed [`../../poetry.lock`](../../poetry.lock) with
+[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs two jobs on every push to `main` and every
+pull request. The `lint` job runs Ruff and WPS once, on Python 3.12, the oldest interpreter the distribution supports:
+their verdict is a fact about the tree rather than the interpreter, so no matrix leg repeats it. The `ci` job runs
+pytest with an informational coverage report, `poetry build`, and separate wheel and sdist smoke installs. Each job
+installs Poetry 2.5.1 with `pipx`, checks the committed [`../../poetry.lock`](../../poetry.lock) with
 `poetry check --lock`, then installs runtime and development dependencies with `poetry sync --no-interaction`.
 `poetry run` executes the checks without changing the environment. The coverage report sets no minimum threshold.
 
-The job runs the whole set on Python 3.12, 3.13, and 3.14. These are the versions CI verifies within the range
+The `ci` job runs its set on Python 3.12, 3.13, and 3.14. These are the versions CI verifies within the range
 [`../../pyproject.toml`](../../pyproject.toml) admits: `requires-python = ">=3.12"` names a floor and no ceiling, so a
 newer interpreter installs without CI coverage. The explicit classifiers name only the three tested versions. All
-matrix jobs install the same pins from the same lockfile. `actions/setup-python` provides each matrix interpreter,
+matrix jobs install the same pins from the same lockfile. `actions/setup-python` provides each job's interpreter,
 which `poetry env use "$(command -v python)"` selects explicitly. `fail-fast: false` keeps the remaining jobs running
-when one fails. Branch protection must require `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
+when one fails. Every leg's pytest step sets `COVERAGE_CORE=sysmon`, so coverage.py measures lines with its
+`sys.monitoring` core on every interpreter rather than with the C tracer it defaults to below 3.14. Where it cannot
+use that core it prints a warning with the slug `no-sysmon` and falls back to its default. Branch protection must
+require `lint`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
 ([`../security.md#required-checks`](../security.md#required-checks)).
 
 The packaging steps prove the distribution independently of the editable checkout. `poetry build` uses poetry-core
@@ -2277,9 +2282,9 @@ template owner imports no configuration at all.
 builds both artifacts with `poetry build` into temporary storage and checks that each carries the two templates with
 the text the checkout holds.
 
-The job declares `timeout-minutes: 20`, generous next to the few minutes a green run takes and far under the six-hour
-default GitHub would otherwise cancel it at; the reasoning that ceiling serves is the same one the scans below are
-bounded by. The workflow also declares a `concurrency` group of
+The `ci` job declares `timeout-minutes: 30` and the `lint` job `timeout-minutes: 10`, each above what a green run of
+the job takes and far under the six-hour default GitHub would otherwise cancel it at; the reasoning that ceiling
+serves is the same one the scans below are bounded by. The workflow also declares a `concurrency` group of
 `${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}` with
 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. A pull request runs in a lane per ref, and a second
 push cancels the run its own earlier push started rather than leaving two runs racing for a runner and reporting
@@ -2290,8 +2295,9 @@ cancels the one each newcomer replaces, so under a shared group a third push wou
 first still held the runner. A CI run on `main` is the record of what that commit does, and no later push may erase it,
 waiting or started.
 [`../../tests/repository/test_ci_workflow.py`](../../tests/repository/test_ci_workflow.py) holds that concurrency
-block, the interpreter matrix and its floor against `requires-python`, the packaging steps, and this page's versions
-against the matrix that proves them.
+block, the interpreter matrix and its floor against `requires-python`, `lint` as the one job running the two lint
+commands, on that floor, the pytest step's coverage core, the packaging steps, and this page's versions against the
+matrix that proves them.
 
 Ruff rules live in [`../../pyproject.toml`](../../pyproject.toml) under `[tool.ruff.lint]`; WPS is selected inline so
 Flake8 does not duplicate Ruff's checks; dev tools are declared in `[dependency-groups]`. The only on-disk Flake8
