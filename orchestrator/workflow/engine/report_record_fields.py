@@ -5,10 +5,12 @@
 A pending transaction and the current report it settles into both name the same
 subject and both name a place on a pull request; a delivered report and the
 transaction it is bound into both say how they complete and both carry one
-mode's own half. So each spelling lives here rather than in each round trip.
-Two owners spelling one group is how the pending record comes to carry a field
+mode's own half. So each group is composed here rather than in each round trip.
+Two owners composing one group is how the pending record comes to carry a field
 the settled one drops, and a reader of the second would then answer for a record
-the first could still write.
+the first could still write. The key each member is written under is spelled
+once, in `report_record_keys`, which every reader and writer of these records
+imports for the same reason.
 
 The pending transaction's whole pinned object is written here for the same
 reason: the subject is the only thing that record adds to the report a run
@@ -34,40 +36,11 @@ from typing import Any
 
 from orchestrator.github.pull_request_reports import ReportLocation
 from orchestrator.workflow.engine import (
+    report_record_keys as _keys,
     report_record_values as _record_values,
     report_records as _records,
 )
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
-
-_REPO = "repo"
-
-_PR = "pr"
-
-_BRANCH = "branch"
-
-_SHA = "sha"
-
-_REQUIREMENTS = "requirements"
-
-_LOCATION_PR = "location_pr"
-
-_LOCATION_COMMENT = "location_comment"
-
-_MODE = "mode"
-
-_ROUTE = "route"
-
-_REPORT = "report"
-
-_CONTENT_DIGEST = "content"
-
-_WATERMARKS = "watermarks"
-
-_SPENDS = "spends"
-
-_RECEIPT = "receipt"
-
-_REVISION = "revision"
 
 
 def subject_from(recorded: dict) -> _records.ReportSubject | None:
@@ -78,12 +51,12 @@ def subject_from(recorded: dict) -> _records.ReportSubject | None:
     member failed to read would pass a transaction bound to a pull request
     nobody checked, on a branch nobody resolved, over a commit nobody named.
     """
-    repo_slug = _record_values.as_slug(recorded.get(_REPO))
-    branch = _record_values.as_branch(recorded.get(_BRANCH))
-    pr_number = _record_values.as_recorded_number(recorded.get(_PR))
-    source_sha = _payloads.as_hex(recorded.get(_SHA), _formats.COMMIT_LENGTHS)
+    repo_slug = _record_values.as_slug(recorded.get(_keys.REPO))
+    branch = _record_values.as_branch(recorded.get(_keys.BRANCH))
+    pr_number = _record_values.as_recorded_number(recorded.get(_keys.PR))
+    source_sha = _payloads.as_hex(recorded.get(_keys.SHA), _formats.COMMIT_LENGTHS)
     requirements = _payloads.as_hex(
-        recorded.get(_REQUIREMENTS), _formats.DIGEST_LENGTHS,
+        recorded.get(_keys.REQUIREMENTS), _formats.DIGEST_LENGTHS,
     )
     if not repo_slug or not branch or not pr_number:
         return None
@@ -101,11 +74,11 @@ def subject_from(recorded: dict) -> _records.ReportSubject | None:
 def subject_fields(subject: _records.ReportSubject) -> dict[str, Any]:
     """Return the pinned fields one subject is recorded as."""
     return {
-        _REPO: subject.repo_slug,
-        _PR: subject.pr_number,
-        _BRANCH: subject.branch,
-        _SHA: subject.source_sha,
-        _REQUIREMENTS: subject.requirements_revision,
+        _keys.REPO: subject.repo_slug,
+        _keys.PR: subject.pr_number,
+        _keys.BRANCH: subject.branch,
+        _keys.SHA: subject.source_sha,
+        _keys.REQUIREMENTS: subject.requirements_revision,
     }
 
 
@@ -123,12 +96,12 @@ def location_from(recorded: dict) -> ReportLocation | None:
     description, a verification would reread the pull request's own body
     instead of the comment whose content it hashed.
     """
-    pr_number = _record_values.as_recorded_number(recorded.get(_LOCATION_PR))
-    if not pr_number or _LOCATION_COMMENT not in recorded:
+    pr_number = _record_values.as_recorded_number(recorded.get(_keys.LOCATION_PR))
+    if not pr_number or _keys.LOCATION_COMMENT not in recorded:
         return None
-    if recorded[_LOCATION_COMMENT] is None:
+    if recorded[_keys.LOCATION_COMMENT] is None:
         return ReportLocation(pr_number=pr_number)
-    comment_id = _record_values.as_recorded_number(recorded[_LOCATION_COMMENT])
+    comment_id = _record_values.as_recorded_number(recorded[_keys.LOCATION_COMMENT])
     if not comment_id:
         return None
     return ReportLocation(pr_number=pr_number, comment_id=comment_id)
@@ -137,8 +110,8 @@ def location_from(recorded: dict) -> ReportLocation | None:
 def location_fields(location: ReportLocation) -> dict[str, Any]:
     """Return the pinned fields one location is recorded as."""
     return {
-        _LOCATION_PR: location.pr_number,
-        _LOCATION_COMMENT: location.comment_id,
+        _keys.LOCATION_PR: location.pr_number,
+        _keys.LOCATION_COMMENT: location.comment_id,
     }
 
 
@@ -157,10 +130,10 @@ def routing_fields(
     publication is exactly that -- and the other is a truncation.
     """
     return {
-        _MODE: str(record.mode),
-        _ROUTE: str(record.route),
-        _WATERMARKS: [list(pair) for pair in record.watermarks],
-        _SPENDS: [list(pair) for pair in record.spends],
+        _keys.MODE: str(record.mode),
+        _keys.ROUTE: str(record.route),
+        _keys.WATERMARKS: [list(pair) for pair in record.watermarks],
+        _keys.SPENDS: [list(pair) for pair in record.spends],
     }
 
 
@@ -180,11 +153,11 @@ def carried_fields(
     of one, which would leave that promise unkept.
     """
     if record.mode is _records.ReportMode.PUBLISH:
-        return {_REPORT: record.report}
+        return {_keys.REPORT: record.report}
     if record.location is None:
         return None
     return {
-        _CONTENT_DIGEST: record.content_revision,
+        _keys.CONTENT_DIGEST: record.content_revision,
         **location_fields(record.location),
     }
 
@@ -207,9 +180,9 @@ def pending_object(
     if carried is None:
         return None
     return {
-        _RECEIPT: pending.receipt,
+        _keys.RECEIPT: pending.receipt,
         **subject_fields(pending.subject),
-        _REVISION: pending.report_revision,
+        _keys.REVISION: pending.report_revision,
         **routing_fields(pending),
         **carried,
     }

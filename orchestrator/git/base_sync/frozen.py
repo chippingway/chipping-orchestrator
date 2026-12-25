@@ -204,12 +204,11 @@ _LAUNCH_IN_FLIGHT_KEYS: tuple[str, ...] = (
 # and writes the transaction `null`, and so does an abandonment, after which
 # the refresh's own route answers the head as it stands. Matched by the
 # transaction's receipt, so a transaction of any other road's leaves the
-# branch to whatever else holds it.
+# branch to whatever else holds it. The record keys are spelled here; the
+# members' keys inside them are read from the workflow's key owners.
 _FINAL_DOCS = "docs_final_provenance"
 
 _PENDING_EVIDENCE = "verification_evidence_pending"
-
-_RECEIPT = "receipt"
 
 
 # A developer completion a run captured before its return could be discarded
@@ -433,13 +432,17 @@ def _docs_verification_owed(state: _pinned_state.PinnedState) -> tuple[str, ...]
     transaction carries its own: one receipt read on both sides is the
     completion's run still unsettled.
     """
+    # Inside the call, as every upward reach in this package is: the members
+    # are keyed as the workflow's writers key them, and a second spelling here
+    # could release a branch over a completion whose writer moved the key.
+    from orchestrator.workflow.engine import final_docs_keys as _final_docs_keys, report_record_keys as _record_keys
     final = state.get(_FINAL_DOCS)
     pending = state.get(_PENDING_EVIDENCE)
-    named = final.get("evidence") if isinstance(final, dict) else None
+    named = final.get(_final_docs_keys.EVIDENCE) if isinstance(final, dict) else None
     if not (isinstance(named, dict) and isinstance(pending, dict)):
         return ()
-    receipt = named.get(_RECEIPT)
-    owed = receipt is not None and receipt == pending.get(_RECEIPT)
+    receipt = named.get(_record_keys.RECEIPT)
+    owed = receipt is not None and receipt == pending.get(_record_keys.RECEIPT)
     return (_FINAL_DOCS,) if owed else ()
 
 

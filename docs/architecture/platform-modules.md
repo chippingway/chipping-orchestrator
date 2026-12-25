@@ -49,8 +49,9 @@ last is held by the loader itself rather than by a check.
   `base_sync/attempt_records.py` reaches `workflow/late_split/formats.py`, for the
   shape a recorded commit is held to, which spelled twice would let a pinned comment accept what every other reader
   refuses, and `base_sync/frozen.py` reaches `workflow/engine/completion_state.py` for the same reason, reading a
-  captured completion whole before the refresh releases a checkout over it; `replay_publication_parks.py` reads
-  `workflow/stages/decomposition/late_relabel.py`'s answer for whether
+  captured completion whole before the refresh releases a checkout over it, and `final_docs_keys.py` and
+  `report_record_keys.py` for the keys of the final-documentation evidence member and its receipt;
+  `replay_publication_parks.py` reads `workflow/stages/decomposition/late_relabel.py`'s answer for whether
   a live adjudication holds the label, so its stranded park never asks for a label back that guard restores; the
   base-sync transfer owners read the higher-layer records only inside their calls:
   `transfers.py` reads `workflow/late_split/exemption_reading.py`, `rewrite_reading.py`, and `rewrite_values.py`;

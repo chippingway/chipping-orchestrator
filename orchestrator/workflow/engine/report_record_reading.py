@@ -3,7 +3,9 @@
 """What one recorded object reads back as, or why it reads back as nothing.
 
 The read half of both outstanding records -- the report a run delivered and the
-transaction it is bound into -- apart from the writes that stage either. Every
+transaction it is bound into -- apart from the writes that stage either, and
+under the keys those writes take from the same owner (`report_record_keys`), so
+no member is written under one spelling and read under another. Every
 member is read before any is judged, so the refusal is about the RECORD rather
 than about whichever field happened to be looked at first -- and a record short
 of any member is refused whole, because the members are proved together: a
@@ -36,6 +38,7 @@ from __future__ import annotations
 from orchestrator.workflow.engine import (
     report_consumed_values as _consumed,
     report_record_fields as _fields,
+    report_record_keys as _keys,
     report_record_values as _record_values,
     report_records as _records,
 )
@@ -45,26 +48,6 @@ from orchestrator.workflow.late_split import (
     spends as _spends,
 )
 from orchestrator.workflow.state import WorkflowLabel
-
-_RECEIPT = "receipt"
-
-_REVISION = "revision"
-
-_REQUIREMENTS = "requirements"
-
-_MODE = "mode"
-
-_ROUTE = "route"
-
-_REPORT = "report"
-
-_CONTENT_DIGEST = "content"
-
-_WATERMARKS = "watermarks"
-
-_SPENDS = "spends"
-
-_LOCATION = "location"
 
 _INVALID = _record_values.RecordRefusal.INVALID_RECORD
 
@@ -82,7 +65,7 @@ def pending_or_refusal(
     routing = _routing_of(recorded)
     if identity is None or routing is None:
         return _INVALID
-    carried = _carried_by_mode(recorded, routing[_MODE])
+    carried = _carried_by_mode(recorded, routing["mode"])
     if isinstance(carried, _record_values.RecordRefusal):
         return carried
     # A location is exact in both halves and still names a place anywhere in
@@ -91,7 +74,7 @@ def pending_or_refusal(
     # would reread it, find trusted content at the revision claimed, and record
     # it as the report PR #12 now carries. A publication carries no location;
     # what says where it went is the comment the post returns.
-    location = carried.get(_LOCATION)
+    location = carried.get("location")
     if location is not None and location.pr_number != identity["subject"].pr_number:
         return _INVALID
     return _records.PendingReport(**identity, **routing, **carried)
@@ -116,15 +99,15 @@ def delivered_or_refusal(
     finished run's report dropped without a word on the tick that publishes
     its code.
     """
-    receipt = _record_values.as_receipt(recorded.get(_RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
+    receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
+    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
     requirements = _payloads.as_hex(
-        recorded.get(_REQUIREMENTS), _formats.DIGEST_LENGTHS,
+        recorded.get(_keys.REQUIREMENTS), _formats.DIGEST_LENGTHS,
     )
     routing = _routing_of(recorded)
     if not receipt or not revision or not requirements or routing is None:
         return _INVALID
-    carried = _carried_by_mode(recorded, routing[_MODE])
+    carried = _carried_by_mode(recorded, routing["mode"])
     if isinstance(carried, _record_values.RecordRefusal):
         return carried
     return _records.DeliveredReport(
@@ -150,9 +133,9 @@ def _identity_of(recorded: dict) -> dict | None:
     readable here and uncarriable there names a comment no search could match,
     and the retry would post a second report believing the first never landed.
     """
-    receipt = _record_values.as_receipt(recorded.get(_RECEIPT))
+    receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
     subject = _fields.subject_from(recorded)
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
+    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
     if not receipt or subject is None or not revision:
         return None
     return {
@@ -168,18 +151,15 @@ def _routing_of(recorded: dict) -> dict | None:
     The two pair groups are bounded by the tables that own them, which is what
     keeps a recovered record from writing into any field the workflow has.
     """
-    mode = _payloads.as_member(_records.ReportMode, recorded.get(_MODE))
-    route = _payloads.as_member(WorkflowLabel, recorded.get(_ROUTE))
+    mode = _payloads.as_member(_records.ReportMode, recorded.get(_keys.MODE))
+    route = _payloads.as_member(WorkflowLabel, recorded.get(_keys.ROUTE))
     watermarks = _consumed.recorded_pairs(
-        recorded.get(_WATERMARKS), _consumed.consumable,
+        recorded.get(_keys.WATERMARKS), _consumed.consumable,
     )
-    spends = _consumed.recorded_pairs(recorded.get(_SPENDS), _spends.spendable)
+    spends = _consumed.recorded_pairs(recorded.get(_keys.SPENDS), _spends.spendable)
     if mode is None or route is None or watermarks is None or spends is None:
         return None
-    return {
-        _MODE: mode, _ROUTE: route,
-        _WATERMARKS: watermarks, _SPENDS: spends,
-    }
+    return {"mode": mode, "route": route, "watermarks": watermarks, "spends": spends}
 
 
 def _carried_by_mode(
@@ -198,13 +178,13 @@ def _carried_by_mode(
     member a developer wrote and the one whose refusal it can correct.
     """
     if mode is _records.ReportMode.PUBLISH:
-        report = recorded.get(_REPORT)
+        report = recorded.get(_keys.REPORT)
         refused = _record_values.report_text_refusal(report)
-        return {_REPORT: report} if refused is None else refused
+        return {"report": report} if refused is None else refused
     location = _fields.location_from(recorded)
     digest = _payloads.as_hex(
-        recorded.get(_CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
+        recorded.get(_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
     )
     if location is None or not digest:
         return _INVALID
-    return {_LOCATION: location, "content_revision": digest}
+    return {"location": location, "content_revision": digest}

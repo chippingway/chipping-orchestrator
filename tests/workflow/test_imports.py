@@ -78,6 +78,12 @@ _ENGINE = "orchestrator.workflow.engine"
 # The owner of the operator-command readers.
 _COMMAND_READERS = f"{_ENGINE}.messages"
 
+# The owners each pinned record family's writers and readers take their wire
+# keys from.
+_RECORD_KEY_OWNERS = tuple(
+    f"{_ENGINE}.{owner}" for owner in ("report_record_keys", "verification_record_keys", "final_docs_keys")
+)
+
 # What those readers load nothing of: the GitHub layer and the PyGithub objects
 # beneath it, which are what a GitHub double stands in for. Each root carries
 # its separator, so it matches itself and what sits under it and nothing that
@@ -259,6 +265,37 @@ class EngineImportGraphTest(unittest.TestCase):
                 reached.add(current)
                 pending.extend(graph[current])
         return reached
+
+
+class RecordKeyOwnerTest(unittest.TestCase):
+    """Each record family's wire keys sit in an owner holding nothing else, and no key is spelled twice."""
+
+    def test_each_key_spelled_once_and_nothing_else(self) -> None:
+        spelled: dict[str, str] = {}
+        for owner in _RECORD_KEY_OWNERS:
+            for statement in self._statements_of(owner):
+                with self.subTest(owner=owner, statement=ast.unparse(statement)):
+                    key = self._key_spelled_by(statement)
+                    self.assertIsNone(spelled.get(key), msg=f"{key!r} is spelled twice")
+                    spelled[key] = owner
+        self.assertTrue(spelled, msg="read no key from the record key owners")
+
+    def _statements_of(self, owner: str) -> list[ast.stmt]:
+        """Every top-level statement of `owner` past its docstring and its future import."""
+        source = Path(importlib.import_module(owner).__file__).read_text(encoding="utf-8")
+        return [
+            statement for statement in ast.parse(source).body[1:]
+            if not (isinstance(statement, ast.ImportFrom) and statement.module == "__future__")
+        ]
+
+    def _key_spelled_by(self, statement: ast.stmt) -> str:
+        """The string one statement binds to one name, failing on a statement of any other kind."""
+        self.assertIsInstance(statement, ast.Assign)
+        self.assertEqual(len(statement.targets), 1)
+        self.assertIsInstance(statement.targets[0], ast.Name)
+        self.assertIsInstance(statement.value, ast.Constant)
+        self.assertIsInstance(statement.value.value, str)
+        return statement.value.value
 
 
 class PytestReaderDirectionTest(unittest.TestCase):

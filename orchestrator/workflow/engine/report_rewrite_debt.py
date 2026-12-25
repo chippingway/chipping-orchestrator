@@ -83,7 +83,9 @@ the commit it is about into the head the debt replaced
 (`report_squash_lineage.py`, which reads this record, so the validating stage
 asks it). Proved, the debt is owed a fresh report of the head it published,
 and the settled report keeps the commit it was written about. This owner is
-the record, its reader, its retargeting, and its drop.
+the record, its reader, its retargeting, and its drop; the keys its members
+are written under are spelled by `report_record_keys`, the pull request and
+branch as a report subject's are.
 """
 from __future__ import annotations
 
@@ -92,6 +94,8 @@ from dataclasses import dataclass, replace
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     delivery_fields as _delivery_fields,
+    record_round_trips as _round_trips,
+    report_record_keys as _keys,
     report_record_state as _report_record_state,
     report_record_values as _record_values,
     report_records as _records,
@@ -103,15 +107,7 @@ from orchestrator.workflow.late_split import formats as _formats, payloads as _p
 # report has paid yet.
 REWRITE_DEBT = "developer_report_rewrite_debt"
 
-_PR = "pr"
-
-_BRANCH = "branch"
-
-_PREVIOUS = "previous_head"
-
-_REWRITTEN = "rewritten_head"
-
-_MEMBERS = frozenset((_PR, _BRANCH, _PREVIOUS, _REWRITTEN))
+_MEMBERS = frozenset((_keys.PR, _keys.BRANCH, _keys.PREVIOUS_HEAD, _keys.REWRITTEN_HEAD))
 
 # The pull request the issue pins, which is the one a reviewer is handed.
 _PINNED_PR = "pr_number"
@@ -133,10 +129,10 @@ class RewriteDebt:
     def recorded(self) -> dict:
         """The pinned object this debt is written as."""
         return {
-            _PR: self.pr_number,
-            _BRANCH: self.branch,
-            _PREVIOUS: self.previous_head,
-            _REWRITTEN: self.rewritten_head,
+            _keys.PR: self.pr_number,
+            _keys.BRANCH: self.branch,
+            _keys.PREVIOUS_HEAD: self.previous_head,
+            _keys.REWRITTEN_HEAD: self.rewritten_head,
         }
 
     @classmethod
@@ -145,10 +141,10 @@ class RewriteDebt:
         if not isinstance(recorded, dict) or set(recorded) != _MEMBERS:
             return None
         debt = cls(
-            pr_number=_record_values.as_recorded_number(recorded[_PR]),
-            branch=_record_values.as_branch(recorded[_BRANCH]),
-            previous_head=_payloads.as_hex(recorded[_PREVIOUS], _formats.COMMIT_LENGTHS),
-            rewritten_head=_payloads.as_hex(recorded[_REWRITTEN], _formats.COMMIT_LENGTHS),
+            pr_number=_record_values.as_recorded_number(recorded[_keys.PR]),
+            branch=_record_values.as_branch(recorded[_keys.BRANCH]),
+            previous_head=_payloads.as_hex(recorded[_keys.PREVIOUS_HEAD], _formats.COMMIT_LENGTHS),
+            rewritten_head=_payloads.as_hex(recorded[_keys.REWRITTEN_HEAD], _formats.COMMIT_LENGTHS),
         )
         read_whole = (
             debt.pr_number is not None,
@@ -274,7 +270,7 @@ def records_rewrite(state: PinnedState, rewrite: RewriteDebt) -> bool:
     against the comment it lands on, and refused rather than truncated where
     GitHub would refuse the write. The caller writes.
     """
-    staged = rewrite if RewriteDebt.read(rewrite.recorded()) == rewrite else None
+    staged = rewrite if _round_trips.round_trips(RewriteDebt.recorded, RewriteDebt.read, rewrite) else None
     if staged is not None and carries_rewrite_debt(state):
         standing = read_rewrite_debt(state)
         staged = None if standing is None else standing.retargeted(state, rewrite)

@@ -8,7 +8,10 @@ evidence target IS a report subject about the head the evidence is written
 for, and two spellings of one group are how two readers come to disagree about
 what a record binds. What the run adds sits beside it -- the review subject as
 `review_subjects` records it, who witnessed the run, the commit and tree the
-commands ran on, and the context they ran under.
+commands ran on, and the context they ran under. Those keys, a transaction's
+commands, and its copied source are spelled by `verification_record_keys`, and
+its receipt and revision by `report_record_keys`, so the writer and the reader
+here, and the settled records beside them, cannot spell one differently.
 
 Everything is read fail-closed and all-or-nothing, for the reason every pinned
 record here is: a binding short of any member is no binding, since whoever
@@ -30,28 +33,12 @@ from typing import Any
 from orchestrator.github import verification_evidence as _evidence
 from orchestrator.workflow.engine import (
     report_record_fields as _report_fields,
+    report_record_keys as _report_keys,
     report_record_values as _record_values,
+    verification_record_keys as _keys,
     verification_records as _records,
 )
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
-
-_SUBJECT = "subject"
-
-_SOURCE = "source"
-
-_TESTED = "tested"
-
-_TREE = "tree"
-
-_CONTEXT = "context"
-
-_RECEIPT = "receipt"
-
-_REVISION = "revision"
-
-_COMMANDS = "commands"
-
-_COPIED_FROM = "copied_from"
 
 # One command as it is recorded: the command line, its exit status, and the
 # transcript the artifact carries for it.
@@ -60,9 +47,9 @@ _COMMAND_MEMBERS = 3
 # The run half of a binding, each member and the shape it has to be: the tested
 # commit and its tree as whole object ids, the context as a whole digest.
 _RUN_MEMBERS = (
-    (_TESTED, _formats.COMMIT_LENGTHS),
-    (_TREE, _formats.COMMIT_LENGTHS),
-    (_CONTEXT, _formats.DIGEST_LENGTHS),
+    (_keys.TESTED, _formats.COMMIT_LENGTHS),
+    (_keys.TREE, _formats.COMMIT_LENGTHS),
+    (_keys.CONTEXT, _formats.DIGEST_LENGTHS),
 )
 
 
@@ -70,11 +57,11 @@ def binding_fields(binding: _records.EvidenceBinding) -> dict[str, Any]:
     """The pinned fields one binding is recorded as."""
     return {
         **_report_fields.subject_fields(binding.target.publication),
-        _SUBJECT: dict(binding.target.subject),
-        _SOURCE: str(binding.source),
-        _TESTED: binding.tested_sha,
-        _TREE: binding.tested_tree,
-        _CONTEXT: binding.context_revision,
+        _keys.SUBJECT: dict(binding.target.subject),
+        _keys.SOURCE: str(binding.source),
+        _keys.TESTED: binding.tested_sha,
+        _keys.TREE: binding.tested_tree,
+        _keys.CONTEXT: binding.context_revision,
     }
 
 
@@ -89,7 +76,7 @@ def binding_from(recorded: dict) -> _records.EvidenceBinding | None:
         _payloads.as_hex(recorded.get(key), lengths) for key, lengths in _RUN_MEMBERS
     )
     target = _target_from(recorded)
-    source = _payloads.as_member(_evidence.EvidenceSource, recorded.get(_SOURCE))
+    source = _payloads.as_member(_evidence.EvidenceSource, recorded.get(_keys.SOURCE))
     if target is None or source is None or not all(run):
         return None
     # The run half in the binding's own member order: tested commit, tree, context.
@@ -102,12 +89,12 @@ def pending_object(pending: _records.PendingEvidence) -> dict[str, Any]:
     `copied_from` only for a carry that copied an artifact, so every other
     transaction is written in the shape it always was.
     """
-    copied = {} if pending.copied_from is None else {_COPIED_FROM: pending.copied_from}
+    copied = {} if pending.copied_from is None else {_keys.COPIED_FROM: pending.copied_from}
     return {
-        _RECEIPT: pending.receipt,
-        _REVISION: pending.revision,
+        _report_keys.RECEIPT: pending.receipt,
+        _report_keys.REVISION: pending.revision,
         **binding_fields(pending.binding),
-        _COMMANDS: [
+        _keys.COMMANDS: [
             [ran.command, ran.exit_status, ran.output] for ran in pending.commands
         ],
         **copied,
@@ -123,14 +110,17 @@ def pending_from(recorded: dict) -> _records.PendingEvidence | None:
     is one nobody can hold to that source, and one read as no carry at all
     would skip the source it copied.
     """
-    receipt = _record_values.as_receipt(recorded.get(_RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
+    receipt = _record_values.as_receipt(recorded.get(_report_keys.RECEIPT))
+    revision = _record_values.as_recorded_number(recorded.get(_report_keys.REVISION))
     binding = binding_from(recorded)
-    commands = _commands_from(recorded.get(_COMMANDS))
+    commands = _commands_from(recorded.get(_keys.COMMANDS))
     if not receipt or not revision or binding is None or commands is None:
         return None
-    copied = recorded.get(_COPIED_FROM)
-    if (_COPIED_FROM in recorded or binding.carries_a_copy) and _record_values.as_receipt(copied) is None:
+    copied = recorded.get(_keys.COPIED_FROM)
+    if (
+        (_keys.COPIED_FROM in recorded or binding.carries_a_copy)
+        and _record_values.as_receipt(copied) is None
+    ):
         return None
     if not _records.PendingEvidence.receipt_names(receipt, revision):
         return None
@@ -148,7 +138,7 @@ def _target_from(recorded: dict) -> _records.EvidenceTarget | None:
     about this pull request and these requirements.
     """
     publication = _report_fields.subject_from(recorded)
-    subject = recorded.get(_SUBJECT)
+    subject = recorded.get(_keys.SUBJECT)
     if publication is None or not isinstance(subject, dict):
         return None
     target = _records.EvidenceTarget(publication=publication, subject=subject)

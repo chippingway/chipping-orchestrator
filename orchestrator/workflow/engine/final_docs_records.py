@@ -51,7 +51,9 @@ issue straight to `in_review` (`stages/documenting/final_completion.py`), and
 the documenting stage reads it back to finish a relabel that completion's
 write landed ahead of (`stages/documenting/owed_completion.py`); the base
 refresh holds the branch still while the transaction it names is still owed
-(`git/base_sync/frozen.py`), which spells the record's keys itself.
+(`git/base_sync/frozen.py`), which spells the record's pinned key itself and
+reads its members' keys from the owners this module takes them from
+(`final_docs_keys`, `report_record_keys`).
 Reading it proves nothing beyond its own shape: whether the head, the
 approval, the report, the lineage, and the evidence it names are still what
 it says is the final-documentation proof's (`final_docs_proof`). The in_review
@@ -77,6 +79,9 @@ from enum import StrEnum
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
 from orchestrator.workflow.engine import (
+    final_docs_keys as _keys,
+    record_round_trips as _round_trips,
+    report_record_keys as _report_keys,
     report_record_values as _record_values,
     report_settlement_state as _report_settlement,
     verification_records as _records,
@@ -87,26 +92,14 @@ from orchestrator.workflow.late_split import formats as _formats, payloads as _p
 # The final-documentation completion this issue recorded, absent for none.
 FINAL_DOCS = "docs_final_provenance"
 
-_APPROVED = "approved"
-
-_ENTRY_HEAD = "entry_head"
-
-_FINAL_HEAD = "final_head"
-
-_VERIFICATION = "verification"
-
-_EVIDENCE = "evidence"
-
-_RECEIPT = "receipt"
-
-_REVISION = "revision"
-
-_MEMBERS = frozenset((_APPROVED, _ENTRY_HEAD, _FINAL_HEAD, _VERIFICATION, _EVIDENCE))
+_MEMBERS = frozenset((
+    _keys.APPROVED, _keys.ENTRY_HEAD, _keys.FINAL_HEAD, _keys.VERIFICATION, _keys.EVIDENCE,
+))
 
 # The pull request this issue records as its own.
 _PR_NUMBER = "pr_number"
 
-_EVIDENCE_MEMBERS = frozenset((_RECEIPT, _REVISION))
+_EVIDENCE_MEMBERS = frozenset((_report_keys.RECEIPT, _report_keys.REVISION))
 
 
 class FinalVerification(StrEnum):
@@ -134,8 +127,8 @@ class FinalEvidence:
         """The transaction `recorded` names, or None unless it is spelled as its revision's receipt."""
         if not isinstance(recorded, dict) or set(recorded) != _EVIDENCE_MEMBERS:
             return None
-        receipt = recorded[_RECEIPT]
-        revision = _record_values.as_recorded_number(recorded[_REVISION])
+        receipt = recorded[_report_keys.RECEIPT]
+        revision = _record_values.as_recorded_number(recorded[_report_keys.REVISION])
         if not isinstance(receipt, str) or revision is None:
             return None
         if not _records.PendingEvidence.receipt_names(receipt, revision):
@@ -205,13 +198,13 @@ class FinalDocs:
         """The pinned object this completion is written as."""
         evidence = None
         if self.evidence is not None:
-            evidence = {_RECEIPT: self.evidence.receipt, _REVISION: self.evidence.revision}
+            evidence = {_report_keys.RECEIPT: self.evidence.receipt, _report_keys.REVISION: self.evidence.revision}
         return {
-            _APPROVED: dict(self.approved),
-            _ENTRY_HEAD: self.entry_head,
-            _FINAL_HEAD: self.final_head,
-            _VERIFICATION: self.verification.value,
-            _EVIDENCE: evidence,
+            _keys.APPROVED: dict(self.approved),
+            _keys.ENTRY_HEAD: self.entry_head,
+            _keys.FINAL_HEAD: self.final_head,
+            _keys.VERIFICATION: self.verification.value,
+            _keys.EVIDENCE: evidence,
         }
 
     @classmethod
@@ -225,19 +218,19 @@ class FinalDocs:
         """
         if not isinstance(recorded, dict) or set(recorded) != _MEMBERS:
             return None
-        approved = recorded[_APPROVED]
+        approved = recorded[_keys.APPROVED]
         identity = ReviewSubject.identity_recorded_in(approved)
-        verification = recorded[_VERIFICATION]
+        verification = recorded[_keys.VERIFICATION]
         if identity is None or None in identity or verification not in _VERIFICATIONS:
             return None
         final = cls(
             approved=dict(approved),
-            entry_head=_payloads.as_hex(recorded[_ENTRY_HEAD], _formats.COMMIT_LENGTHS) or "",
-            final_head=_payloads.as_hex(recorded[_FINAL_HEAD], _formats.COMMIT_LENGTHS) or "",
+            entry_head=_payloads.as_hex(recorded[_keys.ENTRY_HEAD], _formats.COMMIT_LENGTHS) or "",
+            final_head=_payloads.as_hex(recorded[_keys.FINAL_HEAD], _formats.COMMIT_LENGTHS) or "",
             verification=FinalVerification(verification),
-            evidence=FinalEvidence.read(recorded[_EVIDENCE]),
+            evidence=FinalEvidence.read(recorded[_keys.EVIDENCE]),
         )
-        return final if final._whole(recorded[_EVIDENCE]) else None
+        return final if final._whole(recorded[_keys.EVIDENCE]) else None
 
     def _whole(self, evidence: object) -> bool:
         """Whether the heads read, are equal exactly for RETAINED, and `evidence` is named exactly where it is owed."""
@@ -259,10 +252,10 @@ def record_final_docs(state: PinnedState, final: FinalDocs) -> bool:
 
     The caller writes, through a guarded commit owning `FINAL_DOCS`.
     """
-    recorded = final.recorded()
-    if FinalDocs.read(recorded) != final:
+    trip = _round_trips.round_trips(FinalDocs.recorded, FinalDocs.read, final)
+    if not trip:
         return False
-    state.set(FINAL_DOCS, recorded)
+    state.set(FINAL_DOCS, trip.written)
     return True
 
 

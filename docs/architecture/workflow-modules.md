@@ -226,6 +226,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_consumed_values.py
                             the bookkeeping a recovered record may write, per key and per shape: the delivery watermarks
                             and requirements baseline a completion advances, and the round and bookmark fields it closes
+    report_record_keys.py   the wire keys every report record, the rewrite debt included, is written under, each spelled
+                            once and constants only, and read from here by the evidence and final-docs records for the
+                            members they write alike
+    record_round_trips.py   `round_trips`, whether a record written reads back as itself, which writers of report,
+                            evidence, final-docs and rewrite-debt records ask; it returns the written object and the
+                            decoder's answer
     report_record_fields.py
                             the groups more than one report record shares, read and written one way: the subject and the
                             location, the routing and the mode's own half, and the transaction's whole pinned object
@@ -289,6 +295,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_refusal_notices.py
                             what a human and the log are told about a delivery that refusal held: one notice per
                             refusal, each with its own recovery
+    handoff_fields.py       the one spelling both settled handoffs, a report's and an evidence transaction's, are
+                            written and read through, with what differs between them in each family's `HandoffSpelling`
+                            row
     report_settlement_state.py
                             the current report and the handoff receipt, written in the one durable write that drops the
                             pending record, each refused rather than stored when its own reader would not hand it back
@@ -385,12 +394,16 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     verification_records.py
                             the verification-evidence records and their pinned keys -- pending, current, history,
                             handoff, and the revision floor -- and the receipt spelling
+    verification_record_keys.py
+                            the wire keys the evidence records add to the ones they share with the report records, each
+                            spelled once and constants only
     verification_record_fields.py
                             the pinned object a binding and a pending transaction are written as, a carry's
                             `copied_from` receipt included
     verification_settled_fields.py
-                            the pinned objects current evidence and a handoff are written as, and the members every
-                            current and history record share (`record_members`)
+                            the pinned object current evidence is written as, the evidence handoff's row of the shared
+                            handoff spelling (`HANDOFF`), and the members every current and history record share
+                            (`record_members`)
     verification_history_fields.py
                             the pinned object one history entry is written as: the whole binding beside an index of an
                             artifact that stays on the pull request
@@ -412,6 +425,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     verification_current.py
                             whether the current record is still what the pull request carries, and whether a carry
                             (`carry_answers`) and the evidence it copied (`copied_source_verdict`) still hold
+    final_docs_keys.py      the wire keys the final-documentation completion adds, each spelled once and constants only
     final_docs_records.py   the final-documentation completion (`docs_final_provenance`), recorded apart from the
                             approval it followed, with `final_target`, `entry_target`, and `answers_for`
     final_docs_claims.py    the evidence the approval's own claim names, as a completion relies on it (`claim_refusal`,
