@@ -11,6 +11,7 @@ so a pass never rewrites the operator's sink.
 
 from __future__ import annotations
 
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import import_module
@@ -97,3 +98,17 @@ def dispatch_context(slugs: list[str], state: RuntimeState | None = None):
         )
     finally:
         scheduler.shutdown()
+
+
+@contextmanager
+def released(gate: threading.Event):
+    """Open `gate` on the way out of the block, whether or not it failed.
+
+    Entered after `dispatch_context`, so it exits first: the gate is open
+    before the scheduler's shutdown begins, and the drain waits only for a
+    worker held on it to return, rather than for its own bounded wait to give up.
+    """
+    try:
+        yield gate
+    finally:
+        gate.set()

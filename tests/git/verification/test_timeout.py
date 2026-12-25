@@ -13,9 +13,18 @@ from orchestrator.git.verification import process, runner
 from tests.git.verification import command_helpers
 
 VERIFY_TIMEOUT = "timeout"
+# Nothing has to finish inside the cap: it only has to outlast the shell
+# starting and forking whatever the command puts in the background.
+TIMEOUT_SECONDS = 0.25
 SLEEP_PAST_TIMEOUT = "sleep 5"
 MARKER_FILE = "post_timeout_marker.txt"
-BACKGROUND_SLACK_SECONDS = 3
+# Half a second past the cap, so a kill that a busy host delays still lands
+# before the background touch it is meant to prevent.
+BACKGROUND_DELAY_SECONDS = 0.75
+# Waited after the run returns, which is no sooner than the cap: the check
+# then falls a nominal quarter second after the background touch would have,
+# less however late the host starts the background subshell.
+BACKGROUND_SLACK_SECONDS = 0.75
 
 
 class TimeoutVerifyRunTest(
@@ -25,17 +34,17 @@ class TimeoutVerifyRunTest(
     """A command that outruns its cap is killed with its whole group."""
 
     def test_timeout_keeps_partial_output(self) -> None:
-        # `sleep 5` against a 1s timeout fires `TimeoutExpired`.
+        # `sleep 5` against the sub-second cap fires `TimeoutExpired`.
         run = runner._run_verify_commands(
             self.worktree,
             (SLEEP_PAST_TIMEOUT,),
-            timeout=1,
+            timeout=TIMEOUT_SECONDS,
         )
         self.assertEqual(run.status, VERIFY_TIMEOUT)
         self.assertEqual(run.command, SLEEP_PAST_TIMEOUT)
         self.assertIsNone(run.exit_code)
         # The cap it was killed under is recorded for the park comment to name.
-        self.assertEqual(run.timeout, 1)
+        self.assertEqual(run.timeout, TIMEOUT_SECONDS)
         # Nothing is read after the kill, so the after-readings stay unset
         # rather than repeating the baseline.
         self.assertEqual((run.head_before, run.tree_before), (run.commit, run.tree_identity))
@@ -55,16 +64,16 @@ class TimeoutVerifyRunTest(
         # sentinel file AFTER the timeout fires -- with the group-kill it
         # never gets to.
         marker = self.worktree / MARKER_FILE
-        # Background subshell sleeps 2s then touches the marker. Parent
-        # shell sleeps 10s so the 1s timeout definitely fires. If the
-        # group-kill works, the background subshell dies before its
+        # The background subshell sleeps past the cap, then touches the
+        # marker. The parent shell sleeps 10s so the cap definitely fires.
+        # If the group-kill works, the background subshell dies before its
         # sleep finishes and the marker is never created.
-        cmd = f"(sleep 2 && touch {marker}) & sleep 10"
-        run = runner._run_verify_commands(self.worktree, (cmd,), timeout=1)
+        cmd = f"(sleep {BACKGROUND_DELAY_SECONDS} && touch {marker}) & sleep 10"
+        run = runner._run_verify_commands(
+            self.worktree, (cmd,), timeout=TIMEOUT_SECONDS,
+        )
         self.assertEqual(run.status, VERIFY_TIMEOUT)
-        # Wait well past when the background touch would have fired.
-        # 3s gives the background its full 2s + 1s of slack.
-
+        # Wait past when the background touch would have fired.
         time.sleep(BACKGROUND_SLACK_SECONDS)
         self.assertFalse(
             marker.exists(),
