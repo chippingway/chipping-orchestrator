@@ -112,7 +112,7 @@ _HOLDING = frozenset((_live.Live.HELD, _live.Live.UNREAD))
 # The parent's markers of a split transaction begun: the count written before
 # its first child, and the children recorded as each lands
 # (`recovery._recover_stale_manifest`).
-_SPLIT_MARKERS = ("expected_children_count", "children")
+_SPLIT_BEGUN_MARKERS = ("expected_children_count", "children")
 
 # Why an attempt was never answered, by what its reading says of it -- an
 # exhausted one by whether a correction of it returned.
@@ -227,7 +227,7 @@ def _owed_park(state: PinnedState, reading: _standing.CorrectionReading) -> obje
     attempt = reading.attempt
     if reading.standing is _STANDING.EXHAUSTED:
         charged_since = _run_ledger_values._runs_used_strictly(state) != attempt.floor
-        split = any(state.get(marker) for marker in _SPLIT_MARKERS)
+        split = any(state.get(marker) for marker in _SPLIT_BEGUN_MARKERS)
         if charged_since or split or _standing.moved(state, attempt.source) is not None:
             return None
         return attempt.correction is not None

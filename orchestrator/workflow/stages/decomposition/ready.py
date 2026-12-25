@@ -26,10 +26,12 @@ for, so its current content is never taken as an unchanged baseline here. An
 issue no split made keeps the drift check's own first-encounter answer, the
 observed reading included, and so does every other stage.
 
-The reroute is the reset `_route_drift_to_decomposing` describes -- the locked
-decomposer spec kept, the late generation, ancestry, and snapshot left whole,
-every child the discarded manifest may have pointed at a snapshot written onto
-its consumer ledger first (`stages/decomposition/drift._account_discarded`) --
+The reroute is the reset the `decomposing` tick takes on an edit
+(`stages/decomposition/drift._clear_decomposition_manifest`) beside the new
+baseline -- the locked decomposer spec kept, the late generation, ancestry,
+and snapshot left whole, every child the discarded manifest may have pointed
+at a snapshot written onto its consumer ledger first
+(`stages/decomposition/drift._account_discarded`) --
 landed before anything else as one guarded commit over the claimed reading
 (`ready_handoff.lands`), decided on what the decision read and on every field
 the reset wipes. A change the handoff read only behind its own checkpoint is
@@ -95,7 +97,7 @@ _WIPED = frozenset((
     "decomposer_session_id",
     _state._CHILDREN,
     "dep_graph",
-    *_drift._SPLIT_MARKERS,
+    *_decomposition_drift._SPLIT_MARKERS,
     _state._AWAITING_HUMAN,
     _state._PARK_REASON,
 ))
@@ -166,7 +168,8 @@ def _reset(
     other pin shadows above all -- answers None too (`ready_handoff.lands`).
     """
     owed = _notice.minted(_decomposition_drift._account_discarded(gh, issue, state), unbaselined=unbaselined)
-    _drift._reset_decomposition_for_drift(state, current)
+    state.set(_content_hash.USER_CONTENT_HASH, current)
+    _decomposition_drift._clear_decomposition_manifest(state)
     state.set(_state._READY_REROUTE, owed)
     if _readings.held(gh, issue):
         state.withheld = True

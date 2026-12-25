@@ -13,6 +13,12 @@ the park flags -- so the tick falls through and re-derives a manifest against
 the updated body rather than returning the way the pre-implementation drift
 routes do.
 
+Those routes take the same wipe and say the same notice. An umbrella's reroute
+(`parents.py`) and a `ready` reroute (`ready.py`) record the new baseline and
+clear through `_clear_decomposition_manifest`, and `ready` decides the guarded
+commit landing it on every field that wipe owns, `_SPLIT_MARKERS` included;
+the notice all three post is `ready_notice.changed`.
+
 Three things survive it. The locked agent spec stays, since a mid-flight
 `DECOMPOSE_AGENT` flip must not retarget an issue whose pinned session id was
 written by another backend; only the session id is retired, and through the
@@ -113,22 +119,8 @@ _SPLIT_MARKERS = (
 )
 
 
-def _decomposition_drift_notice(orphans: list) -> str:
-    notice = (
-        ":pencil2: issue content changed; re-running decomposer against "
-        "the updated body."
-    )
-    if not orphans:
-        return notice
-    orphan_list = _state._issue_ref_list(orphans)
-    return (
-        f"{notice} The previously-tracked children ({orphan_list}) will be "
-        "ORPHANED -- the orchestrator no longer tracks them; please close "
-        "any that no longer apply to the updated requirements."
-    )
-
-
 def _clear_decomposition_manifest(state: PinnedState) -> None:
+    """Retire the decomposer session and forget the split and the park, keeping the locked spec and baseline."""
     _session._retire_decomposer_session(state)
     _drop_split(state)
     state.set(_state._AWAITING_HUMAN, False)
@@ -219,7 +211,7 @@ def _reset_decomposing_on_drift(
     if new_hash is None:
         return
     _comments._post_issue_comment(
-        gh, issue, state, _decomposition_drift_notice(_account_discarded(gh, issue, state)),
+        gh, issue, state, _ready_notice.changed(_account_discarded(gh, issue, state)),
     )
     if replies is None:
         state.set(_USER_CONTENT_HASH, new_hash)

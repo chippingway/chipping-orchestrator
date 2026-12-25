@@ -48,8 +48,9 @@ The drift-sensitive handlers — `_handle_decomposing`, `_handle_ready`, `_handl
 `_handle_validating`, `_handle_documenting`, `_handle_in_review`, `_handle_resolving_conflict` — run
 `_detect_user_content_change` somewhere in their flow. The hash covers the issue title, body, and every
 human-authored *issue-thread* comment body (PR-conversation comments are not in the hash). The hash and eight
-filters below live in `workflow/engine/content_hash.py`; baseline handling and drift routes live in
-`workflow/engine/drift.py`, and the frozen prompt every drift resume is answered with — on an open pull
+filters below live in `workflow/engine/content_hash.py`; baseline handling lives in
+`workflow/engine/drift.py`, the decomposition reset the pre-implementation routes take in
+`workflow/stages/decomposition/drift.py`, and the frozen prompt every drift resume is answered with — on an open pull
 request as much as before one — in `workflow/engine/drift_delivery.py`. Operator-command filters read the
 syntax from the owners of those commands.
 
@@ -266,7 +267,8 @@ the same one fingerprint. On drift the action depends on lifecycle position:
 - **`workflow:blocked`** — nothing: the hold is answered only by its release, and the edit is `workflow:ready`'s to
   compare (above).
 - **`workflow:ready` / `workflow:umbrella`** (no implementation has started) — route back to
-  `workflow:decomposing` via `_route_drift_to_decomposing`: same state-wipe + notice, plus a label flip to
+  `workflow:decomposing`: the umbrella's `_route_parent_drift` takes the same state-wipe
+  (`_clear_decomposition_manifest`) and notice (`ready_notice.changed`), plus a label flip to
   `workflow:decomposing`. `workflow:ready` takes the same reset as a guarded checkpoint instead, landed with its
   `ready_reroute` marker before the relabel and the notice behind it, so a lost answer is finished from the marker
   rather than read as unchanged, and the notice is said once, found again by its receipt (see
@@ -1020,7 +1022,7 @@ because there it is the claim that this stage has already rerouted rather than a
   3. **Changed, or unbaselined → the reroute.** The discarded manifest's children are accounted for first through
      `stages/decomposition/drift._account_discarded` — every child a live late split may have pointed at the snapshot,
      an unrecorded replacement found by its receipt included, written onto `late_consumers` — then the decomposition
-     reset is staged (`_reset_decomposition_for_drift`: baseline set to the current fingerprint, decomposer session
+     reset is staged (baseline set to the current fingerprint, `_clear_decomposition_manifest`: decomposer session
      retired with its spec kept, `children` / `dep_graph` / split markers / park flags cleared; the late generation,
      ancestry, and snapshot kept whole) beside `ready_reroute` — the orphaned children, whether the baseline was
      missing, and a receipt minted for the notice. All of it lands as one guarded commit over the claimed reading,
