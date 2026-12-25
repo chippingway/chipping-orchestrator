@@ -32,38 +32,29 @@ are the same rule seen from either end: nothing here ever clears a settled
 record -- a settlement replaces one -- so every shape these readers refuse got
 onto the comment either from a caller that should have been told or from an
 edit nobody made through this owner, and neither is an absence.
+
+Both are written under the keys every report record takes from one owner
+(`report_record_keys`), and the handoff is written and read through the
+spelling an evidence handoff shares (`handoff_fields`), with what differs
+between the two named in this owner's row of it.
 """
 from __future__ import annotations
 
 from orchestrator.github import pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
+    handoff_fields as _handoffs,
+    record_round_trips as _round_trips,
     report_record_fields as _fields,
+    report_record_keys as _keys,
     report_record_values as _record_values,
     report_records as _records,
 )
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
-from orchestrator.workflow.state import WorkflowLabel
 
-_REVISION = "revision"
-
-_CONTENT_DIGEST = "content"
-
-# Which road settled the report. Additive: a record without the member was
-# settled before it existed, while one carrying any value that is no mode --
-# `null` included, which no writer here spells -- is damage.
-_MODE = "mode"
-
-_RECEIPT = "receipt"
-
-_HANDOFF_PR = "pr"
-
-_HANDOFF_SHA = "sha"
-
-# Which workflow label the issue carried when the settlement landed. Additive:
-# a record without the member was settled before it existed, while one carrying
-# any value that is no label -- `null` included, which no writer here spells --
-# is damage.
-_SETTLED_UNDER = "under"
+# What the handoff is written and read with where it differs from an evidence
+# handoff: the commit is written under the subject's key, and the receipt is
+# held to the header's spelling alone.
+_HANDOFF = _handoffs.HandoffSpelling(record=_records.ReportHandoff, head=_keys.SHA)
 
 
 def carries_settled_record(state: _pinned_state.PinnedState) -> bool:
@@ -126,17 +117,10 @@ def record_current_report(
     place of the one the report it just published deserved. Asked here, the
     caller hears it while the answer is still worth something.
     """
-    recorded = {
-        **_fields.subject_fields(current.subject),
-        _REVISION: current.report_revision,
-        _CONTENT_DIGEST: current.content_revision,
-        **_fields.location_fields(current.location),
-    }
-    if current.mode is not None:
-        recorded[_MODE] = str(current.mode)
-    if _current_from(recorded) != current:
+    trip = _round_trips.round_trips(_current_object, _current_from, current)
+    if not trip:
         return False
-    state.set(_records.CURRENT_REPORT, recorded)
+    state.set(_records.CURRENT_REPORT, trip.written)
     return True
 
 
@@ -145,15 +129,13 @@ def read_handoff(
 ) -> _records.ReportHandoff | None:
     """Return the completed handoff this issue records, or None for none.
 
-    Read fail-closed like everything else here, and what a caller does with
+    Read fail-closed like everything else here, through the one spelling an
+    evidence handoff shares (`handoff_fields`), and what a caller does with
     None is repeat the work: a handoff nobody can read is not evidence that a
     transaction finished, and re-running a settlement whose report is already
     on the thread finds it there rather than posting a second one.
     """
-    recorded = state.get(_records.REPORT_HANDOFF)
-    if not isinstance(recorded, dict):
-        return None
-    return _handoff_from(recorded)
+    return _HANDOFF.read(state.get(_records.REPORT_HANDOFF))
 
 
 def record_handoff(
@@ -176,18 +158,28 @@ def record_handoff(
     answer: a settlement nobody can place is one no route hands a round back
     on.
     """
-    recorded = {
-        _RECEIPT: handoff.receipt,
-        _HANDOFF_PR: handoff.pr_number,
-        _REVISION: handoff.report_revision,
-        _HANDOFF_SHA: handoff.source_sha,
-    }
-    if handoff.settled_under is not None:
-        recorded[_SETTLED_UNDER] = str(handoff.settled_under)
-    if _handoff_from(recorded) != handoff:
+    trip = _round_trips.round_trips(_HANDOFF.recorded, _HANDOFF.read, handoff)
+    if not trip:
         return False
-    state.set(_records.REPORT_HANDOFF, recorded)
+    state.set(_records.REPORT_HANDOFF, trip.written)
     return True
+
+
+def _current_object(current: _records.CurrentReport) -> dict:
+    """The pinned object one current report is recorded as.
+
+    The mode only where the caller named one: the member is additive, and a
+    record without it was settled before it existed.
+    """
+    recorded = {
+        **_fields.subject_fields(current.subject),
+        _keys.REVISION: current.report_revision,
+        _keys.CONTENT_DIGEST: current.content_revision,
+        **_fields.location_fields(current.location),
+    }
+    if current.mode is not None:
+        recorded[_keys.MODE] = str(current.mode)
+    return recorded
 
 
 def _current_from(recorded: dict) -> _records.CurrentReport | None:
@@ -200,19 +192,24 @@ def _current_from(recorded: dict) -> _records.CurrentReport | None:
     request carries is somewhere else -- which is what a reviewer would then be
     handed, and what a later transaction would compare its own revision
     against.
+
+    The mode, which road settled the report, is additive: a record without
+    the member was settled before it existed, while one carrying any value
+    that is no mode -- `null` included, which no writer here spells -- is
+    damage.
     """
     subject = _fields.subject_from(recorded)
     location = _fields.location_from(recorded)
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
+    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
     digest = _payloads.as_hex(
-        recorded.get(_CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
+        recorded.get(_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
     )
     if subject is None or location is None or not revision or not digest:
         return None
     if location.pr_number != subject.pr_number:
         return None
-    mode = _payloads.as_member(_records.ReportMode, recorded.get(_MODE))
-    if mode is None and _MODE in recorded:
+    mode = _payloads.as_member(_records.ReportMode, recorded.get(_keys.MODE))
+    if mode is None and _keys.MODE in recorded:
         return None
     return _records.CurrentReport(
         subject=subject,
@@ -220,39 +217,4 @@ def _current_from(recorded: dict) -> _records.CurrentReport | None:
         content_revision=digest,
         location=location,
         mode=mode,
-    )
-
-
-def _handoff_from(recorded: dict) -> _records.ReportHandoff | None:
-    """Return the handoff one recorded object is, or None for damage.
-
-    The receipt is held to the same spelling the pending record's is, because
-    the two are compared: a receipt that reads back here in a shape the other
-    reader would refuse could never match the transaction it claims to have
-    settled, and would leave that transaction replaying forever.
-
-    The settling label is the one member an absence is allowed on, since a
-    handoff written before it existed carries none -- but a value that is no
-    label is damage, and read as an absence it would say a settlement happened
-    somewhere nobody can name rather than that the record is wrong.
-    """
-    receipt = _record_values.as_receipt(recorded.get(_RECEIPT))
-    pr_number = _record_values.as_recorded_number(recorded.get(_HANDOFF_PR))
-    revision = _record_values.as_recorded_number(recorded.get(_REVISION))
-    source_sha = _payloads.as_hex(
-        recorded.get(_HANDOFF_SHA), _formats.COMMIT_LENGTHS,
-    )
-    if not receipt or not pr_number or not revision or not source_sha:
-        return None
-    settled_under = _payloads.as_member(
-        WorkflowLabel, recorded.get(_SETTLED_UNDER),
-    )
-    if settled_under is None and _SETTLED_UNDER in recorded:
-        return None
-    return _records.ReportHandoff(
-        receipt=receipt,
-        pr_number=pr_number,
-        report_revision=revision,
-        source_sha=source_sha,
-        settled_under=settled_under,
     )

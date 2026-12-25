@@ -64,6 +64,7 @@ import operator
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    record_round_trips as _round_trips,
     report_record_state as _report_record_state,
     verification_history_fields as _history_fields,
     verification_record_fields as _record_fields,
@@ -116,7 +117,7 @@ def read_evidence_handoff(state: PinnedState) -> _records.EvidenceHandoff | None
     with that is repeat the work -- which the receipt-scoped publication turns
     into finding the artifact already there.
     """
-    return _settled_fields.handoff_from(state.get(_records.EVIDENCE_HANDOFF))
+    return _settled_fields.HANDOFF.read(state.get(_records.EVIDENCE_HANDOFF))
 
 
 def settled_state(
@@ -156,9 +157,9 @@ def settled_state(
         target_head=pending.binding.target.target_head,
         settled_under=settled_under,
     )
-    if _settled_fields.current_from(_settled_fields.current_object(current)) != current:
+    if not _round_trips.round_trips(_settled_fields.current_object, _settled_fields.current_from, current):
         return None
-    if _settled_fields.handoff_from(_settled_fields.handoff_object(handoff)) != handoff:
+    if not _round_trips.round_trips(_settled_fields.HANDOFF.recorded, _settled_fields.HANDOFF.read, handoff):
         return None
     # The copy is handed back to be written, so it keeps the comment it was
     # read from: written without one, it would land as a second state comment
@@ -172,7 +173,7 @@ def settled_state(
             superseded, _records.Retirement.SUPERSEDED,
         ))
     composed.set(_records.CURRENT_EVIDENCE, _settled_fields.current_object(current))
-    composed.set(_records.EVIDENCE_HANDOFF, _settled_fields.handoff_object(handoff))
+    composed.set(_records.EVIDENCE_HANDOFF, _settled_fields.HANDOFF.recorded(handoff))
     composed.set(_records.PENDING_EVIDENCE, None)
     return composed
 

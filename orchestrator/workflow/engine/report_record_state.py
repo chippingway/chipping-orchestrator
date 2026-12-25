@@ -68,6 +68,7 @@ from orchestrator.workflow.engine import (
     report_settlement_state as _settlement,
     stage_targets as _stage_targets,
 )
+from orchestrator.workflow.engine.record_round_trips import round_trips
 from orchestrator.workflow.engine.report_record_values import MAX_RECORDED_NUMBER, RecordRefusal
 from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.state import WorkflowLabel
@@ -210,16 +211,15 @@ def stage_pending_report(
     terminator escaped (`fits_the_comment`), for a caller reserving this
     transaction's room ahead of a record that is not written yet.
     """
-    recorded = _fields.pending_object(pending)
-    read = _INVALID if recorded is None else _reading.pending_or_refusal(recorded)
-    if read != pending:
-        return read if isinstance(read, RecordRefusal) else _INVALID
+    trip = round_trips(_fields.pending_object, _reading.pending_or_refusal, pending)
+    if not trip:
+        return trip.read if isinstance(trip.read, RecordRefusal) else _INVALID
     for later in (_room.LaterWrites(), _room.LaterWrites(receipt=True)):
         carried = later.over(state)
         settled = settled_payload(carried, pending)
         if settled is None:
             return _INVALID
-        carried.set(_records.PENDING_REPORT, recorded)
+        carried.set(_records.PENDING_REPORT, trip.written)
         if not fits_the_comment(carried.state_data, escaped_in_full=escaped_in_full):
             return _room.CommentOverflow.of(
                 carried.state_data, _room.MeasuredWrite.RECORD, later, escaped_in_full=escaped_in_full,
@@ -228,7 +228,7 @@ def stage_pending_report(
             return _room.CommentOverflow.of(
                 settled, _room.MeasuredWrite.SETTLEMENT, later, escaped_in_full=escaped_in_full,
             )
-    state.set(_records.PENDING_REPORT, recorded)
+    state.set(_records.PENDING_REPORT, trip.written)
     return None
 
 

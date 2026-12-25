@@ -9,51 +9,50 @@ the receipt, the pull request, the revision, and the head -- since the artifact
 itself stays on the pull request and a second copy on the pinned comment would
 only be a second thing to disagree with it. A history entry is written by
 `verification_history_fields` over the same binding, and the members
-`record_members` reads here for both.
+`record_members` reads here for both. Every key is spelled once, by
+`verification_record_keys` or, for the members a report record writes the same
+way, by `report_record_keys`.
 
 Every reader here refuses what its own writer would not have produced, and
-answers None for it. The state owner above decides what a refusal means for
-each record, which differs: an unreadable current record is no current
-evidence, and an unreadable handoff proves no transaction finished.
+answers None for it. The handoff is written and read through the spelling a
+developer report's handoff shares (`handoff_fields`), with what differs
+between the two named in this owner's row of it (`HANDOFF`). The state owner above decides
+what a refusal means for each record, which differs: an unreadable current
+record is no current evidence, and an unreadable handoff proves no
+transaction finished.
 """
 from __future__ import annotations
 
 from typing import Any
 
 from orchestrator.workflow.engine import (
+    handoff_fields as _handoffs,
+    report_record_keys as _report_keys,
     report_record_values as _record_values,
     verification_record_fields as _fields,
+    verification_record_keys as _keys,
     verification_records as _records,
 )
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
-from orchestrator.workflow.state import WorkflowLabel
 
-RECEIPT = "receipt"
-
-REVISION = "revision"
-
-CONTENT_DIGEST = "content"
-
-COMMENT = "comment"
-
-PASSED = "passed"
-
-_HEAD = "head"
-
-_PR = "pr"
-
-_SETTLED_UNDER = "under"
+# What a handoff is written and read with where it differs from a report's: the
+# head is written under its own key, and the receipt has to spell the revision.
+HANDOFF = _handoffs.HandoffSpelling(
+    record=_records.EvidenceHandoff,
+    head=_keys.HEAD,
+    receipt_names=_records.PendingEvidence.receipt_names,
+)
 
 
 def current_object(current: _records.CurrentEvidence) -> dict[str, Any]:
     """The pinned object current evidence is recorded as."""
     return {
-        RECEIPT: current.receipt,
-        REVISION: current.revision,
+        _report_keys.RECEIPT: current.receipt,
+        _report_keys.REVISION: current.revision,
         **_fields.binding_fields(current.binding),
-        CONTENT_DIGEST: current.content_revision,
-        COMMENT: current.comment_id,
-        PASSED: current.passed,
+        _report_keys.CONTENT_DIGEST: current.content_revision,
+        _keys.COMMENT: current.comment_id,
+        _keys.PASSED: current.passed,
     }
 
 
@@ -63,51 +62,10 @@ def current_from(recorded: object) -> _records.CurrentEvidence | None:
         return None
     members = record_members(recorded)
     binding = _fields.binding_from(recorded)
-    comment_id = _record_values.as_recorded_number(recorded.get(COMMENT))
+    comment_id = _record_values.as_recorded_number(recorded.get(_keys.COMMENT))
     if members is None or binding is None or not comment_id:
         return None
     return _records.CurrentEvidence(**members, binding=binding, comment_id=comment_id)
-
-
-def handoff_object(handoff: _records.EvidenceHandoff) -> dict[str, Any]:
-    """The pinned object one handoff is recorded as.
-
-    The settling label only where one was read: the member is optional and its
-    reader holds an absence to "nobody could say".
-    """
-    recorded: dict[str, Any] = {
-        RECEIPT: handoff.receipt,
-        _PR: handoff.pr_number,
-        REVISION: handoff.revision,
-        _HEAD: handoff.target_head,
-    }
-    if handoff.settled_under is not None:
-        recorded[_SETTLED_UNDER] = str(handoff.settled_under)
-    return recorded
-
-
-def handoff_from(recorded: object) -> _records.EvidenceHandoff | None:
-    """The handoff one recorded object is, or None for damage."""
-    if not isinstance(recorded, dict):
-        return None
-    receipt = _record_values.as_receipt(recorded.get(RECEIPT))
-    pr_number = _record_values.as_recorded_number(recorded.get(_PR))
-    revision = _record_values.as_recorded_number(recorded.get(REVISION))
-    head = _payloads.as_hex(recorded.get(_HEAD), _formats.COMMIT_LENGTHS)
-    under = _payloads.as_member(WorkflowLabel, recorded.get(_SETTLED_UNDER))
-    if not (receipt and pr_number and revision and head):
-        return None
-    if not _records.PendingEvidence.receipt_names(receipt, revision):
-        return None
-    if under is None and _SETTLED_UNDER in recorded:
-        return None
-    return _records.EvidenceHandoff(
-        receipt=receipt,
-        pr_number=pr_number,
-        revision=revision,
-        target_head=head,
-        settled_under=under,
-    )
 
 
 def record_members(recorded: dict) -> dict[str, Any] | None:
@@ -118,10 +76,10 @@ def record_members(recorded: dict) -> dict[str, Any] | None:
     where any of them is not what the writers spell -- a receipt naming
     another revision than the record's included.
     """
-    receipt = _record_values.as_receipt(recorded.get(RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(REVISION))
-    digest = _payloads.as_hex(recorded.get(CONTENT_DIGEST), _formats.DIGEST_LENGTHS)
-    passed = recorded.get(PASSED)
+    receipt = _record_values.as_receipt(recorded.get(_report_keys.RECEIPT))
+    revision = _record_values.as_recorded_number(recorded.get(_report_keys.REVISION))
+    digest = _payloads.as_hex(recorded.get(_report_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS)
+    passed = recorded.get(_keys.PASSED)
     if not (receipt and revision and digest) or not isinstance(passed, bool):
         return None
     if not _records.PendingEvidence.receipt_names(receipt, revision):

@@ -69,6 +69,7 @@ from orchestrator.github import verification_artifacts as _artifacts, verificati
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    record_round_trips as _round_trips,
     report_record_state as _report_record_state,
     report_record_values as _record_values,
     verification_record_fields as _fields,
@@ -203,7 +204,7 @@ def _acceptable(state: PinnedState, pending: _records.PendingEvidence) -> bool:
     latest = _latest_revision(state)
     if latest is None or pending.revision <= latest:
         return False
-    if _fields.pending_from(_fields.pending_object(pending)) != pending:
+    if not _round_trips.round_trips(_fields.pending_object, _fields.pending_from, pending):
         return False
     try:
         return bool(_artifacts.render_verification_artifact(pending.artifact))

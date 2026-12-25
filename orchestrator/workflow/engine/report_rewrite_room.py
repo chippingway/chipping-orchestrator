@@ -20,7 +20,7 @@ cannot come to differ between them.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import report_rewrite_debt as _rewrite_debt
+from orchestrator.workflow.engine import record_round_trips as _round_trips, report_rewrite_debt as _rewrite_debt
 
 
 def outgrows_the_comment(state: PinnedState, rewrite: _rewrite_debt.RewriteDebt) -> bool:
@@ -33,7 +33,7 @@ def outgrows_the_comment(state: PinnedState, rewrite: _rewrite_debt.RewriteDebt)
     is answered as room too, which holds the handoff rather than letting a
     proved rewrite through without its debt.
     """
-    if _rewrite_debt.RewriteDebt.read(rewrite.recorded()) != rewrite:
+    if not _round_trips.round_trips(_rewrite_debt.RewriteDebt.recorded, _rewrite_debt.RewriteDebt.read, rewrite):
         return False
     if not _rewrite_debt.carries_rewrite_debt(state):
         return True

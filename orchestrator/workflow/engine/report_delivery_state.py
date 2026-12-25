@@ -59,7 +59,9 @@ from dataclasses import replace
 
 from orchestrator.github import pinned_state as _pinned_state
 from orchestrator.workflow.engine import (
+    record_round_trips as _round_trips,
     report_record_fields as _fields,
+    report_record_keys as _keys,
     report_record_reading as _reading,
     report_record_room as _room,
     report_record_state as _record_state,
@@ -68,12 +70,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.state import WorkflowLabel
-
-_RECEIPT = "receipt"
-
-_REVISION = "revision"
-
-_REQUIREMENTS = "requirements"
 
 _INVALID = _record_values.RecordRefusal.INVALID_RECORD
 
@@ -187,25 +183,12 @@ def stage_delivered_report(
     the ceiling: what a captured completion's reservation of its transfer asks
     (`completion_handoff`), since that record is not written yet.
     """
-    # Every group but the subject, spelled by the owner the transaction shares
-    # them with, so a field added to one record is a field on both. A
-    # verification carrying no location has no half to record at all.
-    carried = _fields.carried_fields(delivered)
-    if carried is None:
-        return _INVALID
-    recorded = {
-        _RECEIPT: delivered.receipt,
-        _REVISION: delivered.report_revision,
-        _REQUIREMENTS: delivered.requirements_revision,
-        **_fields.routing_fields(delivered),
-        **carried,
-    }
-    read = _reading.delivered_or_refusal(recorded)
-    if read != delivered:
-        return read if isinstance(read, _record_values.RecordRefusal) else _INVALID
-    refused = _room_refusal(state, delivered, recorded, escaped_in_full)
+    trip = _round_trips.round_trips(_delivered_object, _reading.delivered_or_refusal, delivered)
+    if not trip:
+        return trip.read if isinstance(trip.read, _record_values.RecordRefusal) else _INVALID
+    refused = _room_refusal(state, delivered, trip.written, escaped_in_full)
     if refused is None:
-        state.set(_records.DELIVERED_REPORT, recorded)
+        state.set(_records.DELIVERED_REPORT, trip.written)
     return refused
 
 
@@ -282,6 +265,25 @@ def binds_delivered_report(
     if _record_state.record_pending_report(_pinned_state.PinnedState(), pending):
         return CROWDED_COMMENT
     return UNBINDABLE_RECORD
+
+
+def _delivered_object(delivered: _records.DeliveredReport) -> dict | None:
+    """The pinned object one delivered report is recorded as, or None.
+
+    Every group but the subject is spelled by the owner the transaction shares
+    them with, so a field added to one record is a field on both. None for a
+    verification carrying no location, which has no half to record at all.
+    """
+    carried = _fields.carried_fields(delivered)
+    if carried is None:
+        return None
+    return {
+        _keys.RECEIPT: delivered.receipt,
+        _keys.REVISION: delivered.report_revision,
+        _keys.REQUIREMENTS: delivered.requirements_revision,
+        **_fields.routing_fields(delivered),
+        **carried,
+    }
 
 
 def _room_refusal(

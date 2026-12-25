@@ -153,6 +153,10 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # The refresh's freeze reaches the captured completion's own reader for the
 # same reason: a capture it released on a second spelling would be one every
 # other reader refuses, and so one whose recovery may still need the commit.
+# It reads the final-documentation completion's evidence member and the
+# receipt beside it, on that record and on the pending evidence transaction,
+# under the keys their writers take from the workflow's key owners, for the
+# same reason.
 #
 # Every auto-rebase park, and a recovery's clear, abandonment, or record of a
 # gate's hold, lands as the attempt's checkpoint through the tick-state guarded
@@ -181,7 +185,11 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.engine.verification_records",
     ),
     f"{_BASE_SYNC}.conflicts": (_COMMENTS,),
-    f"{_BASE_SYNC}.frozen": (f"{PACKAGE}.workflow.engine.completion_state",),
+    f"{_BASE_SYNC}.frozen": (
+        f"{PACKAGE}.workflow.engine.completion_state",
+        f"{PACKAGE}.workflow.engine.final_docs_keys",
+        f"{PACKAGE}.workflow.engine.report_record_keys",
+    ),
     f"{_BASE_SYNC}.terminal_handoff": (
         f"{PACKAGE}.workflow.stages.implementing.late_approval_state",
         f"{PACKAGE}.workflow.stages.implementing.late_publication_state",
