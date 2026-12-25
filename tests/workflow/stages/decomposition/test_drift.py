@@ -11,6 +11,7 @@ from orchestrator.workflow.late_split.obligations import LateResourceState
 from orchestrator.workflow.stages.decomposition import (
     blocked as _blocked,
     drift as _drift_reset,
+    ready_notice as _ready_notice,
     run as _decomposing,
     split_receipts as _split_receipts,
     umbrella as _umbrella,
@@ -343,7 +344,7 @@ class DecomposingHashChangeResetsSessionTest(
     def test_notice_names_every_child_it_orphans(self) -> None:
         for orphans in ([], list(ORPHANED_CHILD_NUMBERS)):
             with self.subTest(orphans=orphans):
-                notice = _drift_reset._decomposition_drift_notice(orphans)
+                notice = _ready_notice.changed(orphans)
 
                 self.assertIn("issue content changed", notice)
                 self.assertEqual(ORPHAN_NOTICE_WORD in notice, bool(orphans))

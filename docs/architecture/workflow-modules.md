@@ -184,8 +184,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             final release settles a deferred close
     content_hash.py         the user-content hash and its filters (pinned records, orchestrator output, bots, untrusted
                             authors, whole-comment operator commands), `recorded_revision`, and `unbaselined`
-    drift.py                baseline persistence, the dev resume a requirements edit earns, and the pre-implementation
-                            decomposition reset
+    drift.py                baseline persistence and comparison, and the dev resume a requirements edit earns
     drift_delivery.py       the prompt a requirements edit is answered with and the record of what it quoted, frozen
                             together off ONE read
     guards.py               what a finished agent run may leave behind: the never-invoked, shutdown-interruption, and
@@ -686,8 +685,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             resume on the pinned command and session, and the retirement
       replies.py            the one read of a parked thread a `decomposing` tick decides on: what the park had already
                             read, and the replies past its boundary
-      drift.py              what a body edit resets on an issue already wearing this label: the orphan notice, the
-                            manifest markers wiped in one step, and the session retired
+      drift.py              what a body edit resets on an issue already wearing this label: the manifest markers
+                            wiped in one step and the session retired, the wipe the `ready` and umbrella reroutes take
       manifest.py           the fenced-block envelope rules both modes are held to, the JSON decode, and the parse entry
                             point the stage routes on
       child_validation.py   child text and dependency shapes, every malformed field refused before graph traversal
@@ -751,7 +750,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       ready.py              what `workflow:ready` decides before anything implements: unchanged requirements handed off,
                             changed ones rerouted to `workflow:decomposing` with the `ready_reroute` marker
       ready_notice.py       the notice a `ready` reroute owes its thread: the record its reset lands with (`minted`) and
-                            the saying of it (`says`)
+                            the saying of it (`says`), and the changed-requirements text the `decomposing` reset and
+                            the umbrella reroute post too (`changed`)
       ready_handoff.py      the handoff an unchanged `ready` issue takes: the pickup, the reply-boundary ratchet, any
                             staged baseline landed as one guarded commit, the relabel, and the implementer run
       ready_readings.py     what the ready decision reads between its claimed record and its effects: the thread once

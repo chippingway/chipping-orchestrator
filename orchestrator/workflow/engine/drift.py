@@ -1,13 +1,15 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Detect requirement changes and route the workflow against the new baseline.
+"""Detect requirement changes against the recorded baseline.
 
 The content_hash owner defines which text is human guidance. This owner persists
-the first baseline, resumes implementation with the changed text, and clears
-split claims and the split's recorded rationale before routing
-pre-implementation drift to decomposition. A recorded baseline is compared
-with the current fingerprint and nothing else: one it does not reproduce is
-the drift it reads as, whoever wrote it, and nothing here rewrites it.
+the first baseline, compares a reading against it, and builds the prompt that
+resumes implementation with the changed text. What pre-implementation drift
+resets belongs to the decomposition stage (`stages/decomposition/drift.py`),
+and so does the notice it posts (`stages/decomposition/ready_notice.py`). A
+recorded baseline is compared with the current fingerprint and nothing else:
+one it does not reproduce is the drift it reads as, whoever wrote it, and
+nothing here rewrites it.
 
 An issue whose workflow label reads `workflow:blocked` is answered with
 nothing done. It is waiting on prerequisites, and what it says is compared
@@ -50,16 +52,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.prompt_inputs import IssueText
 from orchestrator.workflow.state import WorkflowLabel
-
-# What a split writes beside its register, every one of them a claim about the
-# manifest a reroute throws away -- see `_clear_drift_manifest`.
-_SPLIT_MARKERS = (
-    "expected_children_count",
-    "split_attempt",
-    "split_rationale",
-    "split_ledger_sealed",
-    "umbrella",
-)
 
 
 def _detect_user_content_change(
@@ -184,92 +176,3 @@ def _build_user_content_change_prompt(
         "reply (same as a regular agent question).\n\n"
         f"{_prompt_notes._FOREGROUND_ONLY_NOTE}"
     )
-
-
-def _drift_to_decomposing_notice(orphan_children: list) -> str:
-    """Build the reroute notice, including any orphaned child numbers."""
-    if not orphan_children:
-        return (
-            ":pencil2: issue content changed; re-running decomposer "
-            "against the updated body."
-        )
-    orphan_list = ", ".join(
-        f"#{child_number}" for child_number in orphan_children
-    )
-    return (
-        ":pencil2: issue content changed; re-running decomposer "
-        "against the updated body. The previously-tracked children "
-        f"({orphan_list}) will be ORPHANED -- the orchestrator no "
-        "longer tracks them; please close any that no longer apply to "
-        "the updated requirements."
-    )
-
-
-def _reset_decomposition_for_drift(
-    state: PinnedState, new_hash: str,
-) -> None:
-    """Clear manifest/session state while retaining the locked agent spec."""
-    state.set(_content_hash.USER_CONTENT_HASH, new_hash)
-    # A fresh decomposer session must keep the pinned backend so an agent-spec
-    # configuration change cannot retarget an issue already in flight.
-    state.set("decomposer_session_id", None)
-    _clear_drift_manifest(state)
-
-
-def _clear_drift_manifest(state: PinnedState) -> None:
-    """Empty manifest tracking, so half-finished decomposition recovery reads
-    the intentional reroute as one rather than as a crashed split.
-
-    The seal that calls a child register FINAL goes with the count it is a
-    fact about, and the split attempt with the receipts it names: a manifest
-    being thrown away takes every claim about what it made with it, and one
-    left behind would let a later split short of its own count read as
-    complete, or adopt a child the discarded one cut. The split's rationale
-    goes for the same reason: a parent whose children all finished keeps it
-    on `ready` as the work left for its own pass, and that work was scoped
-    against the body this edit replaced.
-    """
-    state.set("children", [])
-    state.set("dep_graph", {})
-    for marker in _SPLIT_MARKERS:
-        state.set(marker, None)
-    state.set("awaiting_human", False)
-    state.set("park_reason", None)
-
-
-def _route_drift_to_decomposing(
-    gh: GitHubClient,
-    issue: Issue,
-    state: PinnedState,
-    new_hash: str,
-    orphan_children: list,
-) -> None:
-    """Route an issue back to `decomposing` after a pre-implementation
-    user-content drift, clearing the locked decomposer session and any
-    in-flight manifest state so the next tick spawns a fresh decomposer
-    against the updated body.
-
-    `orphan_children` is the parent's previously-tracked children list:
-    existing children are NOT closed on GitHub by this helper, but their
-    record is dropped from the parent's pinned state so the new manifest does
-    not collide with them. Only the umbrella reaches it
-    (`parents._route_parent_drift`), on the check's answer above, which a
-    `workflow:blocked` issue never earns. The notice posted on the issue lists
-    the orphan numbers explicitly so the operator can close any that no longer
-    apply.
-
-    What drops is the manifest and nothing else. A late generation a split
-    left on the parent is kept exactly as it was: it records which children
-    its snapshot was preserved for and what the remote is still owed, and
-    the umbrella's cleanup goes on proving that ref against those orphans
-    whatever the new manifest tracks.
-
-    Caller writes pinned state (`gh.write_pinned_state`) after returning.
-    `ready` takes the reset and the notice apart instead
-    (`stages/decomposition/ready.py`), landing the reset as a guarded
-    checkpoint before its relabel and saying the notice behind it.
-    """
-    notice = _drift_to_decomposing_notice(orphan_children)
-    _comments._post_issue_comment(gh, issue, state, notice)
-    _reset_decomposition_for_drift(state, new_hash)
-    gh.set_workflow_label(issue, WorkflowLabel.DECOMPOSING)

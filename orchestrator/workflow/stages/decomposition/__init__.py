@@ -52,7 +52,8 @@ the preserved baseline says, a split's child carrying none rerouted like a
 changed one -- with `ready_handoff` the guarded handoff an unchanged one takes,
 `ready_readings` the thread, hold, and receipt readings both are decided on,
 and `ready_notice` the notice a reroute owes, said once by whichever tick
-finishes it.
+finishes it, in the words the `decomposing` reset and the umbrella reroute
+post too when the requirements changed.
 `child_claims` holds the writer claim of each child a parent acts on and admits
 the child's record read behind it; a split that meets
 a child another poller holds, or one whose record admission refuses, leaves it

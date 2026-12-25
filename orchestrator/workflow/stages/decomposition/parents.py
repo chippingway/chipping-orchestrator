@@ -46,13 +46,21 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import drift as _drift, guards as _guards, terminals as _terminals
+from orchestrator.workflow.engine import (
+    comments as _comments,
+    content_hash as _content_hash,
+    drift as _drift,
+    guards as _guards,
+    terminals as _terminals,
+)
 from orchestrator.workflow.stages.decomposition import (
     child_claims as _child_claims,
     drift as _decomposition_drift,
+    ready_notice as _ready_notice,
     state as _state,
 )
 from orchestrator.workflow.stages.decomposition.models import _ChildScan
+from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -77,16 +85,24 @@ def _route_parent_drift(
     reroute re-derives the manifest against the updated body, and the
     in-flight children are listed as orphans in the notice (the new
     manifest may overlap; the operator closes the obsolete ones manually).
-    An issue on `workflow:blocked` is never routed here: `_handle_blocked`
-    does not ask, and the check answers one with nothing hashed or written,
-    since its requirements wait for `ready`, which asks its own guarded
-    decision rather than this one (`ready.py`).
+    The notice is the one the `decomposing` reset and a `ready` reroute say
+    (`ready_notice.changed`), posted ahead of the reset, which is the wipe a
+    `decomposing` tick takes (`drift._clear_decomposition_manifest`) beside
+    the new baseline: the locked decomposer spec and a late generation the
+    split left survive it, and the orphans stay open on GitHub. An issue on
+    `workflow:blocked` is never routed here: `_handle_blocked` does not ask,
+    and the check answers one with nothing hashed or written, since its
+    requirements wait for `ready`, which asks its own guarded decision
+    rather than this one (`ready.py`).
     """
     new_hash = _drift._detect_user_content_change(gh, issue, state)
     if new_hash is None:
         return False
     orphans = _decomposition_drift._account_discarded(gh, issue, state)
-    _drift._route_drift_to_decomposing(gh, issue, state, new_hash, orphans)
+    _comments._post_issue_comment(gh, issue, state, _ready_notice.changed(orphans))
+    state.set(_content_hash.USER_CONTENT_HASH, new_hash)
+    _decomposition_drift._clear_decomposition_manifest(state)
+    gh.set_workflow_label(issue, WorkflowLabel.DECOMPOSING)
     gh.write_pinned_state(issue, state)
     return True
 

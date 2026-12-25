@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The notice a `ready` reroute owes its thread, said once whichever tick finishes the reroute.
 
+The words it says when the requirements changed (`changed`) are the ones the
+reset an issue already on `decomposing` takes (`drift.py`) and an umbrella's
+reroute (`parents.py`) post too, so a thread reads the same notice whichever
+of those roads reset it.
+
 A reroute records what its notice is owed beside its reset (`minted`): the
 children the reset stopped tracking, whether the baseline it compared against
 was missing rather than moved, and a receipt minted for the notice, which the
@@ -35,7 +40,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import comments as _comments, delivery_receipts as _receipts, drift as _drift
+from orchestrator.workflow.engine import comments as _comments, delivery_receipts as _receipts
 from orchestrator.workflow.stages.decomposition import ready_readings as _readings, state as _state
 
 log = logging.getLogger("orchestrator.workflow")
@@ -52,6 +57,8 @@ _RECEIPT = "receipt"
 # receipt so no receipt that is a prefix of another claims a comment.
 _RECEIPT_MARKER = "<!--orchestrator-ready-reroute:receipt={receipt}-->"
 
+_CHANGED_NOTICE = ":pencil2: issue content changed; re-running decomposer against the updated body."
+
 _UNBASELINED_NOTICE = (
     ":pencil2: this issue's record carries no baseline of the requirements it was created with, so nothing "
     "proves they still say what its split cut it for; re-running decomposer against the current body."
@@ -61,6 +68,13 @@ _ORPHANED = (
     " The previously-tracked children ({orphans}) will be ORPHANED -- the orchestrator no longer tracks "
     "them; please close any that no longer apply to the updated requirements."
 )
+
+
+def changed(orphans: list) -> str:
+    """The notice of a reroute the requirements' change ran, naming the children it orphaned."""
+    if not orphans:
+        return _CHANGED_NOTICE
+    return _CHANGED_NOTICE + _ORPHANED.format(orphans=_state._issue_ref_list(orphans))
 
 
 def minted(orphans: list, *, unbaselined: bool) -> dict:
@@ -110,7 +124,7 @@ def _rendered(recorded: dict) -> str:
         named = []
     orphans = [number for number in named if _state._names_an_issue(number)]
     if recorded.get(_UNBASELINED) is not True:
-        return _drift._drift_to_decomposing_notice(orphans)
+        return changed(orphans)
     if not orphans:
         return _UNBASELINED_NOTICE
     return _UNBASELINED_NOTICE + _ORPHANED.format(orphans=_state._issue_ref_list(orphans))
