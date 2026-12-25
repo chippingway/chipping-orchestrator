@@ -1722,7 +1722,8 @@ The keys that matter for the state machine fall into a few groups:
   FIRST publication carries the pending record and neither settled one; and an issue inside any later publication
   carries the transaction beside the previous report and its receipt, which are what a reader still needs while the
   new one is outstanding and are exactly what the settlement then replaces. The owners are the
-  `workflow/engine/report_record*`, `report_delivery_state` and `report_settlement_state` modules, what turns a
+  `workflow/engine/report_record*`, `report_delivery_state` and `report_settlement_state` modules, with the handoff
+  written and read through the spelling the evidence handoff shares (`handoff_fields`), what turns a
   finished run into a delivery is `report_delivery.py`, what binds it and publishes it once the code reaches a pull
   request is `report_binding.py`, and what reconciles an outstanding transaction ahead of every handler is
   [the developer-report transaction](delivery-stages.md#the-developer-report-transaction-every-dispatch). The
