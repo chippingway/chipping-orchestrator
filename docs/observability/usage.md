@@ -347,9 +347,10 @@ record and the trajectory `run_usage` carry the field on exactly the unpriced ru
 ]}
 ```
 
-A Claude turn's cost states no reasons of its own. `unpriced.recorded_reasons` reads a record back for only the entries
-this vocabulary writes, a model a non-empty string; an unpriced record carrying none — every one an earlier build
-wrote — gives no reason, which the analytics dashboard shows as `Reason unavailable`, and nothing re-estimates it.
+A Claude turn's cost states no reasons of its own. `unpriced.stated_reasons` reads a record's `unpriced_reasons` for
+only the entries this vocabulary writes, a model a non-empty string; an unpriced record carrying none — every one an
+earlier build wrote — gives no reason, which the analytics dashboard shows as `Reason unavailable`, and nothing
+re-estimates it.
 Recorded reasons ship in [v0.16.0](../release-timeline.md#v0160);
 [pull request #2522](https://github.com/chippingway/chipping-orchestrator/pull/2522) identifies the source boundary.
 v0.15.0 and every earlier release record none, and a source checkout between the v0.15.0 and v0.16.0 tags can record

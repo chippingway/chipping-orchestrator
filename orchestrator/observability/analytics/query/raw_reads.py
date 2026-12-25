@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The six reads answered off the raw events table, row by row.
+"""The five reads answered off the raw events table, row by row.
 
 Each one binds its keyword call against the signature its family is declared
 with, resolves the connection behind it, and hands the filtered window to the
@@ -23,7 +23,6 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.observability.analytics.query.agent_exits import recent_agent_exit_rows
-from orchestrator.observability.analytics.query.event_breakdowns import event_breakdown_rows
 from orchestrator.observability.analytics.query.filter_options import (
     filter_options_from_rows,
     filter_options_sql,
@@ -40,7 +39,6 @@ from orchestrator.observability.analytics.query.overview_models import (
 )
 from orchestrator.observability.analytics.query.raw_values import empty_filter_selected
 from orchestrator.observability.analytics.query.requests import (
-    FILTERED_READ_SIGNATURE,
     ISSUE_EVENTS_SIGNATURE,
     ISSUES_SIGNATURE,
     RECENT_EXITS_SIGNATURE,
@@ -51,7 +49,6 @@ from orchestrator.observability.analytics.query.requests import (
 )
 from orchestrator.observability.analytics.query.run_models import (
     AgentExitRow,
-    EventBreakdown,
     IssueEventRow,
     IssueSummaryRow,
 )
@@ -61,9 +58,6 @@ _FILTER_OPTIONS_SIGNATURE = SOURCE_READ_SIGNATURE.replace(
 )
 _DATA_EXTENT_SIGNATURE = SOURCE_READ_SIGNATURE.replace(
     return_annotation="DataExtent",
-)
-_EVENT_BREAKDOWN_SIGNATURE = FILTERED_READ_SIGNATURE.replace(
-    return_annotation="list[EventBreakdown]",
 )
 _RECENT_AGENT_EXITS_SIGNATURE = RECENT_EXITS_SIGNATURE.replace(
     return_annotation="list[AgentExitRow]",
@@ -104,18 +98,6 @@ def get_data_extent(*args: Any, **kwargs: Any) -> DataExtent:
 
 
 get_data_extent.__signature__ = _DATA_EXTENT_SIGNATURE
-
-
-def get_event_breakdown(*args: Any, **kwargs: Any) -> list[EventBreakdown]:
-    """Return per-event counts inside the selected window."""
-    request = bind_read_request(_EVENT_BREAKDOWN_SIGNATURE, args, kwargs)
-    query = resolve_read_query(request)
-    if not query.available:
-        return []
-    return event_breakdown_rows(query, window_filters(request))
-
-
-get_event_breakdown.__signature__ = _EVENT_BREAKDOWN_SIGNATURE
 
 
 def get_recent_agent_exits(

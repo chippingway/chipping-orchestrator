@@ -64,18 +64,18 @@ cost and token aggregates hang off; `cost_models.py` the spend breakdowns
 (`ReviewRoundBucketRow`, `BackendEfficiencyRow`, `RepoBreakdownRow`, `CostCoverageRow`), each group's spend the
 `CostCohort` its runs fold to, and the unpriced runs counted per model and reason (`UnpricedReasonRow`);
 `run_models.py` the run,
-issue, and traced-event rows (`StageBreakdown`, `EventBreakdown`, `AgentExitRow`, `IssueSummaryRow`, `IssueEventRow`)
+issue, and traced-event rows (`StageBreakdown`, `AgentExitRow`, `IssueSummaryRow`, `IssueEventRow`)
 plus `public_event_result`, the accessor installed as the trace row's `result` property over its stored `event_result`
 column; and `skill_models.py` the skill cells (`SkillTriggerRateRow`, `SkillTriggerMatrixRow`, `SkillAdoptionRow`) with
 the zero-denominator-guarded share each derives.
 
-**Raw-read owners.** `raw_reads.py` owns the six reads that stay on `analytics_events` rather than the day-bucketed
-rollup above it — `get_filter_options`, `get_data_extent`, `get_event_breakdown`, `get_recent_agent_exits`,
-`get_issues`, and `get_issue_events`. It also decides the answers that need no database: an unconfigured URL with no
+**Raw-read owners.** `raw_reads.py` owns the five reads that stay on `analytics_events` rather than the day-bucketed
+rollup above it — `get_filter_options`, `get_data_extent`, `get_recent_agent_exits`, `get_issues`, and
+`get_issue_events`. It also decides the answers that need no database: an unconfigured URL with no
 caller-owned `conn=`, a non-positive `limit`, and a cleared multiselect each return the empty result without dialing,
 while an unknown `sort_by` raises before the connect. Each read hands its filtered window to a projection owner:
 `filter_options.py` (the tagged union behind the five dropdowns, plus the in-Python bucketing and sort it is read back
-through), `event_breakdowns.py` (the per-event count), `agent_exits.py` (the pinned `event = 'agent_exit'` spliced
+through), `agent_exits.py` (the pinned `event = 'agent_exit'` spliced
 ahead of the generated predicate, so its operand binds first and the `LIMIT` last, and each run's stored cost read off
 its own row), `issue_summaries.py` (the per-`(repo, issue)` aggregate scan with each issue's cost cohort and token
 total, `SORT_BY_LAST_SEEN` / `SORT_BY_COST`, and the SQL ordering each becomes, the cost one on the stated amount), and
@@ -123,7 +123,8 @@ and `get_skill_adoption`. Their fact is not a column: a skill name, a repository
 count ride in an `agent_exit` row's `extras` JSONB, which neither the rollup nor the agent-run view carries. All three
 therefore scan `analytics_events` and pin `conditions.py`'s `AGENT_EXIT_CONDITION` themselves, so an events selection
 that excludes `agent_exit` returns without dialing rather than running a query whose two conditions contradict; the
-two capped reads pass a non-positive `limit` through as "every cell". One aggregate owner sits under each:
+two capped reads pass a non-positive `limit` through as "every cell", and an omitted one is the row limit the aggregate
+owner beneath declares. One aggregate owner sits under each:
 `skill_trigger_rates.py` (the whole-cohort denominator, the key-presence probe, and the summed trigger count),
 `skill_matrices.py` (the window-scoped runs scan, the zero-padding over it, and the ranking the cap keeps the top
 of), and `skill_adoption.py` (the per-session ratio and the invocation / load / incidental diagnostics beside it).
@@ -229,8 +230,6 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
 - `get_filter_options` (base table) — distinct repos / events / stages / backends / agent_roles for dropdowns. All
   five columns pulled in a single `UNION`'d round-trip with rows tagged by their column.
 - `get_data_extent` (base table) — min / max `ts` so the sidebar date picker defaults to a window that contains rows.
-- `get_event_breakdown` (base table) — per-event counts (the rollup pre-aggregates more finely than `event` alone, so
-  the base-table read is cheaper here).
 - `get_recent_agent_exits` (base table) — newest rows filtered to `event='agent_exit'`, each carrying its
   non-overlapping `total_tokens` (`None` where its evidence leaves it unknown) and its stored `cost` as a
   `CostEvidence` (`EVENT_RUN_COST_SQL`): a CLI-reported amount as its record ranked it ahead of any estimate, an
@@ -461,7 +460,7 @@ intercepting that patches the owner that names it. What a case intercepts, and w
   line: `summary_html`.
 - A panel's render: the section owner that orders it — `chart_sections` for the five figure cards, `page_sections` for
   the five beneath them.
-- The trigger-rate table, or the adoption table's or the matrix's declaration: `skill_panel` or `skill_trigger_panel`.
+- The trigger-rate table, or the adoption table's or the matrix's declaration: `skill_panel`.
   The render or the sort parse of either sortable table: `sortable_table`, since both panels call `table_html` and
   `parse_sort` through that module.
 - The issues table, the efficiency card, or the ranking depth: `issue_cost_panel`.
@@ -569,7 +568,7 @@ Above the panels those waves feed sit the banners, the headline tiles, and the w
   card's container by, the banner stack whose severity picks a class and a glyph, and the reliability strip whose
   numbers the calling page's own formatter renders.
 
-Four panels are hand-rolled tables, and two cards report three of them:
+Four panels are hand-rolled tables, and one card reports three of them:
 
 - `tables.py` — the compact table those four panels are listed in: the stylesheet each panel scopes to itself under its
   own class, the header and body they are assembled from, and the bar width, short repository name, and missing count a
@@ -606,15 +605,13 @@ Four panels are hand-rolled tables, and two cards report three of them:
   sorted opens in, the `TRACK_SKILL_TRIGGERS`-naming notice a window with no catalog-backed cell renders instead, and
   what one cell says under those same five naming columns, its zero and derived rate toned down together while the
   cohort's run total stays plain.
-- `skill_panel.py` and `skill_trigger_panel.py` — the two cards three of those four panels are reported on. The first is
-  the one the page draws, laid out as the "Skill adoption" entry of the body layout below describes: one notice answers
-  a window with no `agent_exit` row for the whole card rather than for each table in it, and the caption under the level
-  sections qualifies a window nobody adopted anything in — naming whichever of availability, loads, or incidental
-  references it did carry — instead of recommending a `TRACK_SKILL_TRIGGERS` the presence of a row already proves is on.
-  Whether that evidence was there is what the fold above those sections is handed, so a window where no run triggered
-  reads as a genuine no-trigger or as a prompt to switch tracking on accordingly. The second is the trigger-rate card
-  the section led with before adoption did, with its own fold-out matrix; nothing in the render pipeline draws it, and
-  its prompt is unconditional, since trigger rates alone carry no per-session evidence to tell those two windows apart.
+- `skill_panel.py` — the card three of those four panels are reported on, laid out as the "Skill adoption" entry of the
+  body layout below describes: one notice answers a window with no `agent_exit` row for the whole card rather than for
+  each table in it, and the caption under the level sections qualifies a window nobody adopted anything in — naming
+  whichever of availability, loads, or incidental references it did carry — instead of recommending a
+  `TRACK_SKILL_TRIGGERS` the presence of a row already proves is on. Whether that evidence was there is what the fold
+  above those sections is handed, so a window where no run triggered reads as a genuine no-trigger or as a prompt to
+  switch tracking on accordingly.
 
 The cards, sections, and listings around those tables:
 
@@ -970,8 +967,7 @@ group.
   `mode="type"` / `mode="backend"` switch: the window shaped, the stack added in the mode the page asked for, the
   subtotal marker, the unstated-cost marker, and the cost line overlaid, and the layout merged last so the token axis is
   scaled to the stack that was actually drawn, or the shared placeholder at the same pinned height when the shaping came
-  back with nothing to draw -- with the `backend_per_day` stub published beside it. The hero card names that one owner
-  and the five beneath it are reached through it.
+  back with nothing to draw. The hero card names that one owner and the five beneath it are reached through it.
 
 **Theme.** The plotly-free theme lives under `orchestrator/observability/dashboard/`, split by what a value is.
 `palette.py` holds the chrome colors (cool gray `#f4f5f8` page, white cards, indigo accent, muted ink tints), the

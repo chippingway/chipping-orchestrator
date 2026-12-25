@@ -114,7 +114,6 @@ _SURFACES = MappingProxyType({
     ),
     _LOG_PATHS_OWNER: (
         "configured_path",
-        "resolve_path",
         "unconfigured_message",
     ),
     _MODELS_OWNER: (

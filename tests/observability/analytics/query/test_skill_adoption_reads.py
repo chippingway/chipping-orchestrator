@@ -6,6 +6,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 
+from orchestrator.observability.analytics.query.skill_adoption import SKILL_ADOPTION_ROW_LIMIT
 from orchestrator.observability.analytics.query.skill_reads import get_skill_adoption
 from tests.observability.analytics.analytics_assertions import assert_column_values, assert_row_fields
 from tests.observability.analytics.query.query_fake_driver import (
@@ -262,7 +263,7 @@ _PRE_WINDOW_SCANS = (
 
 
 class SkillAdoptionScanTest(unittest.TestCase):
-    """What the read settles before dialing, and what each scan reaches."""
+    """What the read settles before dialing, what each scan reaches, and how many cells it keeps."""
 
     def test_an_unconfigured_database_answers_empty(self) -> None:
         with configured_db_url(None):
@@ -345,6 +346,23 @@ class SkillAdoptionScanTest(unittest.TestCase):
         self.assertEqual(
             [_EXIT_SCAN in executed_sql for executed_sql, _ in conn.executed],
             [False, True, True],
+        )
+
+    def test_the_row_limit_caps_an_omitted_limit(self) -> None:
+        # One session offered a skill past the limit is a cell past it; a call
+        # naming no cap keeps the limit's worth, and a non-positive one keeps
+        # every cell rather than none.
+        offered = tuple(f"skill-{index}" for index in range(SKILL_ADOPTION_ROW_LIMIT + 1))
+        conn = FakeConnection(rows_for={
+            _WINDOW_SCAN: (_window_row(row_id=1, session=_SESSION_ONE),),
+            _HISTORY_SCAN: (_history_row(row_id=1, session=_SESSION_ONE, available=offered),),
+        })
+        with configured_db_url():
+            capped = get_skill_adoption(connect=conn.as_connect)
+            uncapped = get_skill_adoption(limit=0, connect=conn.as_connect)
+        self.assertEqual(
+            (len(capped), len(uncapped)),
+            (SKILL_ADOPTION_ROW_LIMIT, SKILL_ADOPTION_ROW_LIMIT + 1),
         )
 
 

@@ -6,7 +6,10 @@ Every public read is called by keyword -- `start=`, `events=`, `conn=` -- and
 each family accepts a slightly different list. The signatures here are that
 vocabulary, declared once and composed from the same parameter groups, so the
 defaults a caller relies on (an omitted `limit`, `sort_by="last_seen"`, a zero
-hour offset) are stated in one place rather than per family.
+hour offset) are stated in one place rather than per family. The one exception
+is the capped skill reads' `limit`: `limited_read_signature` declares that
+parameter with the default it is handed, since each skill aggregate owns the
+cap it trims its ranking to.
 
 `bind_read_request` is what turns one such call into the typed request: it
 binds against the family's signature, applies those defaults, and sorts the
@@ -83,13 +86,6 @@ ISSUE_EVENTS_SIGNATURE = inspect.Signature(
         *_SOURCE_PARAMETERS,
     )
 )
-LIMITED_READ_SIGNATURE = inspect.Signature(
-    (
-        *_FILTER_PARAMETERS,
-        _keyword(LIMIT_FIELD, 100),
-        *_SOURCE_PARAMETERS,
-    )
-)
 HEATMAP_SIGNATURE = inspect.Signature(
     (
         *_FILTER_PARAMETERS,
@@ -107,6 +103,17 @@ REVIEW_USEFULNESS_SIGNATURE = inspect.Signature(
         *_SOURCE_PARAMETERS,
     )
 )
+
+
+def limited_read_signature(default_limit: int) -> inspect.Signature:
+    """A filtered read whose row cap a caller may omit, defaulting to `default_limit`."""
+    return inspect.Signature(
+        (
+            *_FILTER_PARAMETERS,
+            _keyword(LIMIT_FIELD, default_limit),
+            *_SOURCE_PARAMETERS,
+        )
+    )
 
 
 def bind_read_request(

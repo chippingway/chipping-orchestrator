@@ -50,7 +50,6 @@ SETTLED_AFTER_COMPLETION = "completed-and-later-frames"
 # The model an `init` named that this collection refused -- too long to keep, or no string at all. No kept model is
 # empty, so it stands for a model that is unknown from that `init` on, never an earlier one or the fallback.
 UNKEPT_MODEL = ""
-_USER_INPUT = "user_input"
 _STEP_TYPE_PATHS = ((agy_events.STEP_TYPE,),)
 _DURATION = "duration_seconds"
 

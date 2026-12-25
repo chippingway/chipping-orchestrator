@@ -79,14 +79,6 @@ class StageBreakdown:
 
 
 @dataclass(frozen=True)
-class EventBreakdown:
-    """Per-`event` aggregate row for the event breakdown table."""
-
-    event: str
-    count: int
-
-
-@dataclass(frozen=True)
 class AgentExitRow:
     """One row of the recent-agent-exits overview table.
 

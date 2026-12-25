@@ -28,21 +28,6 @@ def configured_path(settings_holder: Any) -> Path | None:
     return analytics_config.settings_on(settings_holder).trajectory_log_path
 
 
-def resolve_path(
-    settings_holder: Any,
-    path: Path | None,
-) -> Path | None:
-    """Resolve one read's file: the caller's explicit path, else the knob.
-
-    A caller pointing the reader at a file of its own is not asking about the
-    sink at all, so the fallback policy is settled here once rather than at
-    each read.
-    """
-    if path is None:
-        return configured_path(settings_holder)
-    return path
-
-
 def unconfigured_message(settings_holder: Any) -> str | None:
     """Return the opt-in banner when that holder's sink is switched off."""
     if configured_path(settings_holder) is None:

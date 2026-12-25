@@ -29,7 +29,7 @@ _PROVIDERS = (*_UNDATED, (prices.GEMINI_PRICES, _cases.GEMINI))
 _TABLES = tuple(table for table, _provider in _PROVIDERS)
 _VERIFIED_ON = date.fromisoformat(_cases.VERIFIED_ON)
 _LAST_LISTED_ON = date.fromisoformat(_cases.LAST_LISTED_ON)
-_PRODUCTION_LOOKUPS = ((prices.claude_rates, _cases.CLAUDE), (prices.codex_row, _cases.OPENAI))
+_PRODUCTION_LOOKUPS = ((prices.claude_row, _cases.CLAUDE), (prices.codex_row, _cases.OPENAI))
 
 
 def _claude_run(model: str) -> _metrics.UsageMetrics:

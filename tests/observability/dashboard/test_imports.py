@@ -100,8 +100,6 @@ _SKILL_MATRIX_OWNER = "skill_matrix"
 
 _SKILL_PANEL_OWNER = "skill_panel"
 
-_SKILL_TRIGGER_PANEL_OWNER = "skill_trigger_panel"
-
 _SKILL_TRIGGER_TABLE_OWNER = "skill_trigger_table"
 
 _SKILLS_OWNER = "skills"
@@ -170,8 +168,8 @@ _OWNERS = package_owners(_PACKAGE)
 # writes that URL, assemble either panel those cells are sorted into, draw the
 # card the two invocation views
 # open and the adoption one folds under by source level together with the
-# caption that names what a quiet window did record, draw the trigger-rate card
-# a caller reaching past that one still gets, pair the lifecycle bars a window's spend is split across
+# caption that names what a quiet window did record, pair the lifecycle bars a
+# window's spend is split across
 # at the one height both are drawn at, rank that window's issues beside the
 # backends that ran them, set that window's repositories beside the tiles and
 # days the runs behind them are read for, lay the tokens under all of those out
@@ -229,9 +227,7 @@ _OWNERS = package_owners(_PACKAGE)
 # the ten columns and the eight, each table's class, the two query parameters
 # its headings write, the counts among them a first click sorts down, and the
 # notice each renders in place of a table -- the rules the shared sortable table
-# scopes to either class, the notice the
-# trigger-rate card answers a window with no run at all with, the KPI
-# owner's ranking cap and rework buckets, the floor the projection owner
+# scopes to either class, the KPI owner's ranking cap and rework buckets, the floor the projection owner
 # clamps a flat window's span at, the default box the rendering owner beside it
 # draws a line in together with the keyword surface it binds one through, the
 # two historical surfaces the chrome owner past them binds its pill and its
@@ -465,10 +461,6 @@ _SURFACES = MappingProxyType({
         "skill_adoption_evidence_caption",
         "skill_adoption_zero_caption",
     ),
-    _SKILL_TRIGGER_PANEL_OWNER: (
-        "render_skill_matrix_expander",
-        "render_skill_triggers",
-    ),
     _SKILL_TRIGGER_TABLE_OWNER: (
         "skill_trigger_row_html",
         "skill_triggers_html",
@@ -553,7 +545,6 @@ _SURFACES = MappingProxyType({
     ),
     _WINDOWS_OWNER: (
         "DateWindow",
-        "default_date_range",
         "extent_dates",
         "preset_window",
         "previous_window",
@@ -584,8 +575,8 @@ _RENDERED_SURFACES = (_CSS_OWNER, _LAYOUT_OWNER)
 # reports, the pair of windows the strip beneath it is reduced from, the issue
 # rows a table is ranked from, the cohort rows the trigger-rate panel beneath it
 # reports, the adoption cells and the matrix cells each table's declaration
-# reads and draws -- and the two panel owners
-# above all three of those tables are handed a window's worth of each -- the
+# reads and draws -- and the panel owner
+# above all three of those tables is handed a window's worth of each -- the
 # per-backend and per-cost-source rows the two card owners weigh and size, and
 # the run rows the listing under all of them is projected from -- are the rows
 # those reads hand back, and the trace under that listing names the raw family

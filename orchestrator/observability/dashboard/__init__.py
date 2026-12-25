@@ -116,18 +116,14 @@ the two quiet cells reports an undefined rate and which a real zero.
 ``skill_matrix`` is the fourth, declared the same way: the eight columns it is
 read across, its class, its own `mtx_sort` / `mtx_dir` pair, its order and
 notice, and what one cell triggered.
-``skill_panel`` and ``skill_trigger_panel`` are the two cards three of those
-four are reported on. The first is the one the page draws: the aggregate rates
-and the matrix open it in one collapsed expander, adoption follows in a
-collapsed section per source level -- project, user, harness, and a fourth for
-a cell no record classified -- one notice answers a window with no `agent_exit`
-row for the whole card, and the caption under those sections qualifies a window
-nobody adopted anything in rather than recommending a switch a present row
-already proves is on -- which is also what the fold above is handed, to tell a
-genuine no-trigger from tracking nobody turned on. The second is the card the
-section led with before that one and is kept for a caller that names it: its
-own notice, its unconditional prompt to enable tracking, and its own fold-out
-matrix.
+``skill_panel`` is the card three of those four are reported on: the
+aggregate rates and the matrix open it in one collapsed expander, adoption
+follows in a collapsed section per source level -- project, user, harness, and
+a fourth for a cell no record classified -- one notice answers a window with no
+`agent_exit` row for the whole card, and the caption under those sections
+qualifies a window nobody adopted anything in rather than recommending a switch
+a present row already proves is on -- which is also what the fold above is
+handed, to tell a genuine no-trigger from tracking nobody turned on.
 ``recent_runs`` is the listing under those four panels rather than a fifth in
 that table: the rows behind the readings above it, projected into the columns
 one run is scanned by -- its stored cost as its figure and the short status

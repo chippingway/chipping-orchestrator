@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The page surface the two skill cards are drawn onto, faked.
+"""The page surface the skill card is drawn onto, faked.
 
 Streamlit is in the optional `dashboard` group and a card is handed its `st`
 rather than reaching for one, so the cases drive a whole render against a
