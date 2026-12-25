@@ -449,9 +449,9 @@ cryptography==51.0.1 ; python_version >= "3.12" and python_version < "3.15" and 
     --hash=sha256:f6fd4281d300fcdae8e26c8de037ad750eebba51a167199542d3b231992945eb \
     --hash=sha256:f9c18c710877eb0207015c39cc5bb13d923072e3410fa21c0f8dbccd78ca4ef7 \
     --hash=sha256:fe98363c62de07fa9ac1644432df4981eeefede15d14284b75dd365493b0a4dd
-distlib==0.4.4 ; python_version >= "3.12" and python_version < "3.15" \
-    --hash=sha256:ca4175b4ac7f71223cc30ed7248c45d2b38c2439d8ee6e498ab67ed63cf3508d \
-    --hash=sha256:cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638
+distlib==0.4.5 ; python_version >= "3.12" and python_version < "3.15" \
+    --hash=sha256:0e40821787eb8831fad1a5a240bc1492f4b206dac47b2f6307576109a6539020 \
+    --hash=sha256:5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61
 dulwich==1.2.22 ; python_version >= "3.12" and python_version < "3.15" \
     --hash=sha256:0c7039bea7e029fb931a4ce444139a867f92e1616afb7d1000422c3660cd616f \
     --hash=sha256:0e4880b1d300107a2e70408860fecd86a65f9c424ad4bd0b215fea569657bec1 \
