@@ -5151,9 +5151,9 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
 - **Internal flow**:
   0. **External-merge / closed-issue short-circuit** (same chain as implementing / documenting). The reviewer is not
      spawned on either short-circuit. Ahead of even these, a `conflict_handed_sha` that `_handle_resolving_conflict`'s
-     lost write behind its relabel left standing is dropped in a write of its own (`conflicts/handoff.py`): the move
-     it claims is owed has been made by the time this handler runs, and left standing it would read to the next
-     conflict episode over the same head as that move still owed (see
+     lost write behind its relabel left standing is dropped in a write of its own
+     (`git/base_sync/handed_claim.py`): the move it claims is owed has been made by the time this handler runs, and
+     left standing it would read to the next conflict episode over the same head as that move still owed (see
      [_handle_resolving_conflict](#_handle_resolving_conflict-label-workflowresolving_conflict)).
   1. A squash this issue began and did not finish (`late_collapse_*` on the pinned comment) is answered here,
      ahead of every route that could point an agent at the branch — the drift resume, the awaiting-human path, and
@@ -5695,8 +5695,8 @@ approval the reconciliation ahead of the next handler pays as a leased no-op and
        being evidence that anything passed, and any other non-ok result parks — only where the subject and those
        records stood: a result about a subject that moved while it ran is recorded, not parked on — through the
        funnel a returned verdict's parks take (`review_parks.parks_over_the_subject`, worded by
-       `verify._verify_failure_park`), which holds it to the subject once more behind its own notice and lands it only
-       behind a notice that was identified, with a typed `park_reason`
+       `verify_failure_notices._verify_failure_park`), which holds it to the subject once more behind its own notice
+       and lands it only behind a notice that was identified, with a typed `park_reason`
        (`verify_failed` / `verify_timeout` / `verify_dirty` / `verify_head_changed` / `verify_tree_changed`) and the
        approval / squash / handoff do NOT fire (see
        [`configuration.md#local-verification-gate`](../configuration.md#local-verification-gate)); otherwise, where

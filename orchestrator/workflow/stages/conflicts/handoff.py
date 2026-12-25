@@ -24,7 +24,7 @@ reads -- but only where that is PROVED: a head nothing could prove holds the
 tick with the claim in place, since read as no claim the branch would be
 resolved again and the counted round counted, or capped, a second time. A
 write behind the relabel that was lost leaves the claim on
-`validating`, which retires it first thing (`_retires_the_claim`): reached
+`validating`, which retires it first thing (`base_sync/handed_claim`): reached
 there, the move it was written for has been made. Left standing it would
 outlive the review, the approval and the docs pass, and the next conflict
 episode over that same head -- a base the branch no longer rebases onto
@@ -46,14 +46,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from github.Issue import Issue
-
+from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import creation as _worktree_creation, paths as _worktree_paths
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
-from orchestrator.workflow.stages.conflicts import models as _models, state as _state
+from orchestrator.workflow.stages.conflicts import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -70,7 +67,7 @@ def _writes_the_count(ctx: _models._ConflictContext, sha: str | None) -> None:
     nothing can be compared against could only ever be dropped.
     """
     if sha:
-        ctx.state.set(_state._HANDED_SHA, sha)
+        ctx.state.set(_handed_claim._CONFLICT_HANDED_SHA, sha)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)
 
 
@@ -83,7 +80,7 @@ def _moves_on(ctx: _models._ConflictContext) -> None:
     worktree = _worktree_paths._worktree_path(ctx.spec, ctx.issue.number)
     _worktree_creation._proven_checkout(ctx.spec, ctx.issue.number, worktree, rebasing=True)
     ctx.gh.set_workflow_label(ctx.issue, WorkflowLabel.VALIDATING)
-    _retires_the_claim(ctx.gh, ctx.issue, ctx.state)
+    _handed_claim._retires_the_claim(ctx.gh, ctx.issue, ctx.state)
 
 
 def _makes_the_owed_move(
@@ -107,12 +104,12 @@ def _makes_the_owed_move(
     raises `naming.BranchRefused` with the claim in place, as the move
     behind the count's write does.
     """
-    recorded = ctx.state.get(_state._HANDED_SHA)
+    recorded = ctx.state.get(_handed_claim._CONFLICT_HANDED_SHA)
     if recorded is None:
         return False
     handed = _payloads.as_hex(recorded, _formats.COMMIT_LENGTHS)
     if not handed or sync.ahead or sync.behind:
-        ctx.state.set(_state._HANDED_SHA, None)
+        ctx.state.set(_handed_claim._CONFLICT_HANDED_SHA, None)
         return False
     proved = _measurement_commits._prove_candidate_commit(sync.worktree, _HEAD)
     if not proved.is_frozen:
@@ -128,7 +125,7 @@ def _makes_the_owed_move(
             "handed on; dropping the move it owed",
             ctx.issue.number, proved.sha, handed,
         )
-        ctx.state.set(_state._HANDED_SHA, None)
+        ctx.state.set(_handed_claim._CONFLICT_HANDED_SHA, None)
         return False
     log.info(
         "issue=#%d resolving_conflict: the round that handed %s on is counted "
@@ -137,7 +134,7 @@ def _makes_the_owed_move(
     )
     _worktree_creation._proven_checkout(ctx.spec, ctx.issue.number, sync.worktree, rebasing=True)
     ctx.gh.set_workflow_label(ctx.issue, WorkflowLabel.VALIDATING)
-    _retires_the_claim(ctx.gh, ctx.issue, ctx.state)
+    _handed_claim._retires_the_claim(ctx.gh, ctx.issue, ctx.state)
     return True
 
 
@@ -159,16 +156,3 @@ def _standing_on(
         ctx.issue.number, proved.sha or "an unreadable head", recorded,
     )
     return False
-
-
-def _retires_the_claim(gh: GitHubClient, issue: Issue, state: PinnedState) -> None:
-    """Drop the claim in a write of its own; a comment carrying none is left alone.
-
-    Behind the move it was about, on this stage, and on `validating` before
-    anything else that stage does, where the move has been made by the time
-    it reads the comment.
-    """
-    if state.get(_state._HANDED_SHA) is None:
-        return
-    state.set(_state._HANDED_SHA, None)
-    gh.write_pinned_state(issue, state)

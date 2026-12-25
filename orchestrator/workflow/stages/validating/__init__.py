@@ -18,9 +18,9 @@ pinned records still standing behind the requests ahead of it. `squash` plans th
 rewrite and records its terms. `squash_publication` publishes a fresh or
 recovered commit through the size gate and decides when to restore the original
 head. `verify` holds
-the gate's run and the other side of it -- how a refused result reads, and
-the words of the park it earns; ``ok`` and the ``not_run`` an empty
-`VERIFY_COMMANDS` returns both advance. `squash_evidence` carries the evidence
+the gate's run; ``ok`` and the ``not_run`` an empty `VERIFY_COMMANDS` returns
+both advance, and how any other result reads, with the words of the park it
+earns, is the engine's (`workflow/engine/verify_failure_notices`). `squash_evidence` carries the evidence
 the approval rests on onto the head the squash published, only by tree
 equivalence, and the relabel waits for that carry to settle. `handoff` owns
 what that arc leaves on the pull request for its own sake -- the approval

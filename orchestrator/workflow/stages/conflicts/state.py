@@ -30,10 +30,9 @@ The rebase the developer may have run itself diverges the branch exactly as a
 replay does, and a crash before the push leaves that shape with nothing else
 saying whose commits the force-push would drop.
 
-The handed head is the tail's own: what a counted round handed to `validating`,
-written in the write that counts it, ahead of the relabel, and dropped by the
-write behind it -- so a relabel that never landed is made by the next tick
-without the round being counted twice.
+The handed head the tail writes with a counted round is not spelled here: the
+claim is retired on `validating` and dropped by the base refresh too, so its
+key sits with that retirement below both stages (`git/base_sync/handed_claim`).
 
 One slot, one round. A resume that commits while a receipt is still outstanding
 would write its own over it -- pushed, the owed round is cleared without ever
@@ -138,7 +137,3 @@ _RESUME_TO_SHA = "conflict_resume_to_sha"
 _RESUME_PR_NUMBER = "conflict_resume_pr_number"
 
 _RESUME_KEYS = (_RESUME_FROM_SHA, _RESUME_TO_SHA, _RESUME_PR_NUMBER)
-
-# The head a counted round handed to `validating`, standing only between the
-# write that counts it and the write behind the relabel.
-_HANDED_SHA = "conflict_handed_sha"

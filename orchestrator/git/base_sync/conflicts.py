@@ -17,9 +17,9 @@ committed by the same call that publishes every other durable field.
 """
 from __future__ import annotations
 
+from orchestrator.git.base_sync.handed_claim import _CONFLICT_HANDED_SHA
 from orchestrator.git.base_sync.models import _ConflictRouteContext
 from orchestrator.git.base_sync.state import (
-    _CONFLICT_HANDED_SHA,
     _CONFLICT_RESUME_KEYS,
     _CONFLICT_ROUND,
     _REVIEW_ROUND,

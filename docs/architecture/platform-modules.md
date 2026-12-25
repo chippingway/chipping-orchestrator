@@ -439,6 +439,8 @@ orchestrator/
                         freeze the current publication entry and ask its transfer permit ahead of the workflow's retry
                         of a recovered replay or the leased no-op that receipts a landed one
       conflicts.py      the counter, notice, event, and relabel that hand a genuinely conflicted rebase to its stage
+      handed_claim.py   the head a counted conflict round hands to `validating` (`conflict_handed_sha`), and the
+                        write the conflict and validating stages both retire it with
       guards.py         the no-op completion and the unreadable-HEAD, dirty-tree, and failed-push refusals the
                         workflow's publication ends an attempt with
       snapshot.py       the branch fetch, the local / remote head reads and divergence counts, the abort an unreadable

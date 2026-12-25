@@ -66,10 +66,10 @@ import copy
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
+from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import record_admission as _record_admission, terminals as _terminals
-from orchestrator.workflow.stages.conflicts import handoff as _conflict_handoff
 from orchestrator.workflow.stages.validating import (
     awaiting_resume as _awaiting_resume,
     collapse as _collapse,
@@ -147,7 +147,7 @@ def _handle_validating(gh: GitHubClient, spec: _config_models.RepoSpec, issue: I
     # the time this stage runs, so a claim a lost write left is retired before
     # anything else: standing, the next conflict episode over the same head
     # would read it as that move still owed and skip its rebase.
-    _conflict_handoff._retires_the_claim(gh, issue, state)
+    _handed_claim._retires_the_claim(gh, issue, state)
     # The comment as this tick read it, which the reading a reviewer round is
     # bound to is measured from: every road below stages its moves on `state`.
     read = copy.deepcopy(state.state_data)

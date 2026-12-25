@@ -36,7 +36,7 @@ A landed head whose configured verification failed is said once more, and
 ahead of its announcement (`failure`): the finish's evidence step records and
 posts that notice before the landing is announced, so the failing command, how
 it failed, and the tail of what it printed -- worded as the approval's own
-verify gate words a failure (`stages/validating/verify.py`) -- stay actionable
+verify gate words a failure (`verify_failure_notices`) -- stay actionable
 on the pull request although nothing records them as evidence. That notice is
 not best effort: it is recorded before it is posted and neither the
 announcement nor the route goes on until the pull request carries it
@@ -53,9 +53,9 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
     rewrite_finish_events as _filing,
+    verify_failure_notices as _verify_failures,
 )
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome, FinishRoad, LandedFinish
-from orchestrator.workflow.stages.validating import verify as _verify
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -141,7 +141,7 @@ def failure(finish: LandedFinish, run: VerifyResult) -> str:
     short_head = finish.head[:_SHORT_SHA]
     said = (
         ":x: The configured verification failed on the rebased head "
-        f"`{short_head}`: {_verify._verify_failure_detail(run)}. Nothing is recorded "
+        f"`{short_head}`: {_verify_failures._verify_failure_detail(run)}. Nothing is recorded "
         f"as verification evidence for it; routing to `{WorkflowLabel.VALIDATING}`, where the "
         "fresh reviewer runs the verification itself."
     )

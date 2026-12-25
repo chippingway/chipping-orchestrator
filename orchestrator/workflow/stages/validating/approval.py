@@ -162,6 +162,7 @@ from orchestrator.workflow.engine import (
     report_commits as _commits,
     review_subjects as _review_subjects,
     verification_proof as _proof,
+    verify_failure_notices as _verify_failures,
 )
 from orchestrator.workflow.late_split import (
     collapses as _collapses,
@@ -680,7 +681,7 @@ def _finalize_validating_approval(
         # park itself where it lands and where it does not.
         _review_parks.parks_over_the_subject(
             gate.gh, gate.issue, state, reviewer_run.measured_over(held.comment),
-            (*_verify._verify_failure_park(verify), None, held.verdict),
+            (*_verify_failures._verify_failure_park(verify), None, held.verdict),
         )
         return
     # An approval the subject moved out from under is dropped, and one whose

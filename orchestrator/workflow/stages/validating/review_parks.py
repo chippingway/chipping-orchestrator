@@ -29,8 +29,8 @@ reviewer-side park.
 Both go down through `parks_over_the_subject`, since each is a park of a
 reviewed subject that only means anything while that subject stands -- and so
 does the park a failed verify gate takes over an approval (`approval`, worded
-by `verify`), holding the approval of its run's round and subject where one
-waits and reporting no agent's run, since a failure over a head nobody
+by `engine/verify_failure_notices`), holding the approval of its run's round
+and subject where one waits and reporting no agent's run, since a failure over a head nobody
 reviewed is a fresh reviewer's to answer rather than a human's. Each names
 the verdict it holds, the only one it may drop, rather than taking whatever the
 comment has waiting: an unverified approval's park holds the approval its run
