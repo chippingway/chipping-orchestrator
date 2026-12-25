@@ -37,6 +37,13 @@ see, and is called out as such.
   import statements name, whether the statement sits at module scope or inside a function: a helper whose call closes
   a ring moves to the owner the call ends on. `tests/workflow/test_imports.py` reads every import statement in the
   package's modules and fails on a cycle; an owner loaded by name through `importlib` is outside what it reads.
+- **The hand-off stages import one way.** Of the four stage packages a branch is handed between — `implementing/`,
+  `validating/`, `fixing/`, and `conflicts/` — no two import each other, at any scope. What two of them both need sits
+  below them: the retirement of a counted conflict round's handed claim on `git/base_sync/handed_claim.py`, beside its
+  one key, and the wording of a failed verify run on `engine/verify_failure_notices.py`. That owner names no stage,
+  and neither does `engine/rewrite_finish_notices.py`, which words a landed rewrite's failed verification through it.
+  `tests/workflow/stages/test_imports.py` reads every import statement in the four packages and fails on a pair, and
+  `tests/workflow/test_imports.py` holds the two notice owners to naming no stage owner.
 - **Operator log channels, spelled literally.** The engine, `late_split/`, and stage owners report on
   `orchestrator.workflow`, `workflow/transition_guard.py` on `orchestrator.state_machine`, and
   `engine/base_refresh.py` on `orchestrator.base_sync`, the channel of every git base-sync owner a refresh route runs
