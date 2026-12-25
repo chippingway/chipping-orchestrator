@@ -25,6 +25,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The lint verdict is a fact about the tree, not about the interpreter, so
+  # one job reaches it once per push on the oldest version the distribution
+  # supports instead of every matrix leg spending minutes on the same answer.
+  lint:
+    runs-on: ubuntu-latest
+    # The WPS pass takes a few minutes; a hung one fails well inside this
+    # rather than at GitHub's six-hour default.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pipx install "poetry==2.5.1"
+
+      - name: Select the interpreter
+        run: poetry env use "$(command -v python)"
+
+      - name: Check the lockfile
+        run: poetry check --lock
+
+      - name: Install from lock
+        run: poetry sync --no-interaction
+
+      - name: Lint (ruff)
+        run: poetry run ruff check orchestrator tests fuzz .github/scripts
+
+      - name: Lint (wemake-python-styleguide)
+        run: poetry run flake8 orchestrator tests fuzz .github/scripts --select=WPS
+
   ci:
     runs-on: ubuntu-latest
     # Generous next to the few minutes a green run takes, and far under the
@@ -61,13 +94,15 @@ jobs:
       - name: Install from lock
         run: poetry sync --no-interaction
 
-      - name: Lint (ruff)
-        run: poetry run ruff check orchestrator tests fuzz .github/scripts
-
-      - name: Lint (wemake-python-styleguide)
-        run: poetry run flake8 orchestrator tests fuzz .github/scripts --select=WPS
-
+      # Below 3.14 coverage.py traces with its C tracer unless told otherwise,
+      # and the `sys.monitoring` core costs a fraction of that tracer's
+      # overhead. coverage.py refuses the core only for what this run does not
+      # ask for -- branch coverage before 3.14, dynamic contexts, gevent-style
+      # concurrency -- and then warns with the slug `no-sysmon` and falls back
+      # to its default.
       - name: Tests (pytest)
+        env:
+          COVERAGE_CORE: sysmon
         run: poetry run python -m pytest tests --cov=orchestrator --cov-report=term-missing
 
       - name: Build distributions

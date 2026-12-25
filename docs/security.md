@@ -443,13 +443,15 @@ Two GitHub-side controls combine to enforce this:
 
 Mark these checks **required** in the branch-protection rule (job names as they appear on the PR):
 
-- `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` from [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) —
-  Ruff, WPS (`flake8 orchestrator tests fuzz --select=WPS`), pytest with an informational coverage report, and a
-  launch of `chipping-orchestrator --help` and a read of both packaged `.env` templates from the built wheel and sdist
-  in fresh pip environments. Lint and tests install
-  from [`../poetry.lock`](../poetry.lock). The job is a matrix over the three tested interpreters, and each matrix job
-  reports its own check name
-  ([`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration)).
+- `lint`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` from [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml)
+  — `lint` runs Ruff and WPS (`flake8 orchestrator tests fuzz .github/scripts --select=WPS`) once, on Python 3.12,
+  under a 10-minute job timeout; each `ci` job runs pytest with an informational coverage report, which coverage.py
+  measures with its `sys.monitoring` core, and a launch of `chipping-orchestrator --help` and a read of both packaged
+  `.env` templates from the built wheel and sdist in fresh pip environments, under a 30-minute job timeout. Lint and
+  tests install from [`../poetry.lock`](../poetry.lock). The `ci` job is a matrix over the three tested interpreters,
+  and each matrix job reports its own check name. No other job runs Ruff and WPS over the tree — the documentation
+  `build` below lints only its build hook — so a lint failure in the tree blocks a merge only while `lint` is on this
+  list ([`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration)).
 - `dependency-review` from [`../.github/workflows/dependency-review.yml`](../.github/workflows/dependency-review.yml)
   — fails when a PR introduces a vulnerable or non-compliant dep.
 - `build` from the [documentation workflow](../.github/workflows/docs.yml) — lints the site's build hook, builds the
@@ -600,7 +602,7 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   ([`configuration.md#local-verification-gate`](configuration.md#local-verification-gate)). Set
   `VERIFY_COMMANDS=python3 -m pytest -q;ruff check .` (or your project equivalent) so an AI-produced regression is
   caught locally before the PR is advertised to humans for merge.
-- **CI on every PR.** The `ci`, `dependency-review`, and documentation `build` checks run on every PR, and
+- **CI on every PR.** The `lint`, `ci`, `dependency-review`, and documentation `build` checks run on every PR, and
   [Required checks](#required-checks) lists what each one covers. Mark every one of those checks **required** in
   branch protection.
 - **Human merge by default.** The orchestrator is permanently manual-merge-only — it pings HITL handles when a PR is

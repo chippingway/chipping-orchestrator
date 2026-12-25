@@ -1213,15 +1213,19 @@ with links to each part's setup and launch commands.
 
 ## Continuous integration
 
-[`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `ruff check orchestrator tests fuzz`,
-`flake8 orchestrator tests fuzz --select=WPS`, pytest with an informational missing-line coverage report,
-`poetry build`, and, from the wheel and sdist in fresh environments with their declared runtime dependencies, a launch
-of `chipping-orchestrator --help` and a read of both packaged `.env` templates, as separate mandatory steps for every
-push to `main` and every pull request. The whole set
-runs on Python 3.12, 3.13, and 3.14 — the versions a run proves, out of the
-open-ended range `requires-python = ">=3.12"` admits — under a 20-minute job timeout. A second push to a pull request
-cancels the run its earlier push started, while a run on `main` is cancelled by nothing, queued or started. Dependabot
-opens weekly `workflow:dependencies` update PRs. The coverage report has no minimum threshold.
+[`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs two jobs for every push to `main` and every pull
+request. The `lint` job runs `ruff check orchestrator tests fuzz .github/scripts` and
+`flake8 orchestrator tests fuzz .github/scripts --select=WPS` once, on Python 3.12, under a 10-minute job timeout. The
+`ci` job runs pytest with an informational missing-line coverage report, `poetry build`, and, from the wheel and sdist
+in fresh environments with their declared runtime dependencies, a launch of `chipping-orchestrator --help` and a read
+of both packaged `.env` templates, as separate mandatory steps. It runs that set on Python 3.12, 3.13, and 3.14 — the
+versions a run proves, out of the open-ended range `requires-python = ">=3.12"` admits — under a 30-minute job
+timeout, and on every one of them coverage.py measures lines with its `sys.monitoring` core (`COVERAGE_CORE=sysmon`).
+Mark `lint`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` required
+([`security.md#required-checks`](security.md#required-checks)).
+A second push to a pull request cancels the run its earlier push started, while a run on `main` is cancelled by
+nothing, queued or started. Dependabot opens weekly `workflow:dependencies` update PRs. The coverage report has no
+minimum threshold.
 [`../.github/workflows/vulnerability-scan.yml`](../.github/workflows/vulnerability-scan.yml) adds the standing half of
 dependency scanning: on a weekly `schedule` and on `workflow_dispatch` it audits every version pinned in
 [`../poetry.lock`](../poetry.lock) — not what a PR changes — and fails when a published advisory names one.
@@ -1236,8 +1240,8 @@ every workflow names a full commit SHA with its release in a trailing comment, a
 updates rewrite that pair. The lint contract the Ruff run enforces — its own defaults plus `E501`, with no baseline
 of this repo's own — the per-file lint scopes, the repository-wide 120-column target, workflow token permissions, the
 rules an inline `# noqa` may name, the order imports are sorted into, the commit-SHA pins, the job timeouts, the
-run-cancellation rule, the three interpreters, the packaging smoke checks, the dependency review, and how the scheduled
-scans work are in
+run-cancellation rule, the lint job, the three interpreters, the coverage core, the packaging smoke checks, the
+dependency review, and how the scheduled scans work are in
 [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration); the fuzzing
 budgets, artifacts and their retention, corpus restoration and pruning, reuse limits, and the post-merge checks of the
 hosted runs and of Scorecard are in
