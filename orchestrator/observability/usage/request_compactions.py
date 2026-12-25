@@ -40,7 +40,6 @@ COMPACTION_COVERAGE = "compaction_coverage"
 COMPLETE = "complete"
 PARTIAL = "partial"
 UNAVAILABLE = "unavailable"
-COVERAGES = (COMPLETE, PARTIAL, UNAVAILABLE)
 
 # The limitation a collection lists where its source never prints a compaction boundary.
 NO_COMPACTION_MARKERS = "no-compaction-markers"

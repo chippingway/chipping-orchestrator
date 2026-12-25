@@ -5,44 +5,9 @@
 from __future__ import annotations
 
 import unittest
-from datetime import UTC
-from unittest.mock import patch
 
 from orchestrator.observability.dashboard import windows
 from tests.observability.dashboard import dashboard_test_support as fixtures
-
-_WINDOW_DAYS = 7
-
-
-class DefaultDateRangeTest(unittest.TestCase):
-    """The range a page opens on spans `days` ending today, inclusive."""
-
-    def test_window_includes_today_and_n_days(self) -> None:
-        start, end = windows.default_date_range(
-            today=fixtures.MAY28, days=_WINDOW_DAYS,
-        )
-        self.assertEqual(end, fixtures.MAY28)
-        self.assertEqual(start, fixtures.MAY22)
-
-    def test_days_one_yields_today_only(self) -> None:
-        start, end = windows.default_date_range(today=fixtures.MAY28, days=1)
-        self.assertEqual(start, end)
-
-    def test_unnamed_today_is_read_off_the_utc_clock(self) -> None:
-        # The window this day becomes is midnight-aligned UTC, so the host's
-        # own zone may not decide which day the page opens on.
-        with patch.object(windows, "datetime") as clock:
-            clock.now.return_value = fixtures.utc_midnight(fixtures.MAY28)
-            start, end = windows.default_date_range(days=_WINDOW_DAYS)
-            clock.now.assert_called_once_with(UTC)
-        self.assertEqual((start, end), (fixtures.MAY22, fixtures.MAY28))
-
-    def test_days_zero_clamps_to_today_only(self) -> None:
-        # `days=0` is non-sensical (an empty window) so the helper clamps to
-        # "today only" instead of returning end < start.
-        start, end = windows.default_date_range(today=fixtures.MAY28, days=0)
-        self.assertEqual(start, fixtures.MAY28)
-        self.assertEqual(end, fixtures.MAY28)
 
 
 class ToWindowTest(unittest.TestCase):

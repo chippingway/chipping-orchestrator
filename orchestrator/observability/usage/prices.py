@@ -476,11 +476,6 @@ def claude_row(model: str) -> price_catalogue.PriceRow | None:
     return price_catalogue.active_row(CLAUDE_PRICES, model)
 
 
-def claude_rates(model: str) -> protocol.RateMap | None:
-    row = claude_row(model)
-    return None if row is None else row.rates
-
-
 def claude_price(
     model: str,
     bucket: protocol.TokenBucket,

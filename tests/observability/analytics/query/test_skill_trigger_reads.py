@@ -7,6 +7,7 @@ import unittest
 from itertools import product
 from types import MappingProxyType
 
+from orchestrator.observability.analytics.query.skill_matrices import SKILL_MATRIX_ROW_LIMIT
 from orchestrator.observability.analytics.query.skill_reads import (
     get_skill_trigger_matrix,
     get_skill_trigger_rates,
@@ -82,6 +83,12 @@ _DEVELOP_SCANS = MappingProxyType({
     _CATALOG_SCAN: _DEVELOP_CATALOG,
     _EXIT_SCAN: (_DEVELOP_RUN,),
 })
+
+# A catalog offering one skill more than the matrix's row limit, so the cohort
+# that ran is padded one cell past it.
+_PAST_LIMIT_SKILLS = tuple(f"skill-{index}" for index in range(SKILL_MATRIX_ROW_LIMIT + 1))
+
+_PAST_LIMIT_CATALOG = ((_REPO, _PAST_LIMIT_SKILLS, dict.fromkeys(_PAST_LIMIT_SKILLS, _PROJECT)),)
 
 _DRILL_DOWN_ISSUE = 551
 
@@ -408,7 +415,9 @@ class SkillMatrixCellTest(unittest.TestCase):
         )
         # A non-positive cap means every cell, not no rows.
         self.assertEqual(len(uncapped), 3)
-
+        # A call naming no cap keeps the row limit's worth of cells.
+        defaulted = _matrix_rows(_PAST_LIMIT_CATALOG, (_SKILL_FREE_RUN,))
+        self.assertEqual(len(defaulted), SKILL_MATRIX_ROW_LIMIT)
 
 class SkillMatrixProvenanceTest(unittest.TestCase):
     """Which level a load that named none is filed at, and which it is not."""

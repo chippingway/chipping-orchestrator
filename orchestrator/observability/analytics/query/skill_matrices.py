@@ -54,6 +54,7 @@ from orchestrator.observability.analytics.query.skill_values import (
     skill_cohort,
 )
 
+# The cap `get_skill_trigger_matrix` applies when its caller names no `limit`.
 SKILL_MATRIX_ROW_LIMIT = 100
 
 

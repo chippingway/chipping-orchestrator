@@ -133,10 +133,7 @@ _SURFACES = MappingProxyType({
         "done_per_day_bars",
         "throughput_series",
     ),
-    _USAGE_OWNER: (
-        "backend_per_day",
-        "usage_over_time",
-    ),
+    _USAGE_OWNER: ("usage_over_time",),
     _USAGE_AXIS_OWNER: (
         "nice_axis_max",
         "usage_axis_ranges",

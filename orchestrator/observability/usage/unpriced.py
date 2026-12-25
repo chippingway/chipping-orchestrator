@@ -44,7 +44,7 @@ to fill one in. A reader takes only the entries this vocabulary writes.
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
@@ -164,11 +164,6 @@ def unrated(rates: protocol.RateMap, bucket: protocol.TokenBucket) -> tuple[str,
     missing = charged - rates.keys()
     named = {_CLASS_REASONS.get(token_class, UNRATED_TOKEN_CLASS) for token_class in missing}
     return tuple(sorted(named))
-
-
-def recorded_reasons(record: Mapping[str, Any]) -> tuple[UnpricedReason, ...]:
-    """The reasons one serialized usage record states, each once and in order; none where it states none."""
-    return stated_reasons(record.get(UNPRICED_REASONS))
 
 
 def stated_reasons(raw: Any) -> tuple[UnpricedReason, ...]:

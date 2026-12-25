@@ -260,7 +260,8 @@ class RunCostEvidenceTest(unittest.TestCase):
                 self.assertEqual(_cost.recorded_cost(serialized), metrics.cost_evidence)
                 # Only an unpriced run carries reasons, so a priced one leaves the field off.
                 self.assertEqual(serialized.get(_unpriced.UNPRICED_REASONS), case.reasons)
-                self.assertEqual(_unpriced.recorded_reasons(serialized), metrics.unpriced_reasons)
+                read = _unpriced.stated_reasons(serialized.get(_unpriced.UNPRICED_REASONS))
+                self.assertEqual(read, metrics.unpriced_reasons)
 
 
 class RecordedCostTest(unittest.TestCase):
@@ -271,10 +272,10 @@ class RecordedCostTest(unittest.TestCase):
     """
 
     def test_only_current_entries_are_reasons(self) -> None:
-        self.assertEqual(_unpriced.recorded_reasons(_HISTORICAL_RECORD), ())
+        self.assertEqual(_unpriced.stated_reasons(_HISTORICAL_RECORD.get(_unpriced.UNPRICED_REASONS)), ())
         for name, serialized, reasons in _SERIALIZED_REASONS:
             with self.subTest(name):
-                read = _unpriced.recorded_reasons({_unpriced.UNPRICED_REASONS: serialized})
+                read = _unpriced.stated_reasons(serialized)
                 self.assertEqual(tuple(reason.reason for reason in read), reasons)
                 self.assertTrue(all(reason.model == _ASTRA for reason in read))
 

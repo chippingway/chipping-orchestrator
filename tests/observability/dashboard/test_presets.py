@@ -85,20 +85,9 @@ class PresetWindowValidationTest(unittest.TestCase):
         )
         self.assertIsNone(windows.extent_dates(DataExtent()))
 
-    def test_preset_options_match_the_page(self) -> None:
-        # Pin the inline labels the filter bar exposes (3D / 7D / 30D / All)
-        # and the full option tuple including the Custom fallback, so a later
-        # refactor cannot silently re-introduce a retired preset.
-        self.assertEqual(
-            windows.PRESET_OPTIONS,
-            (
-                windows.PRESET_RECENT_THREE_DAYS,
-                windows.PRESET_RECENT_WEEK,
-                windows.PRESET_RECENT_THIRTY_DAYS,
-                windows.PRESET_ALL,
-                windows.PRESET_CUSTOM,
-            ),
-        )
+    def test_inline_presets_match_the_page(self) -> None:
+        # Pin the inline labels the filter bar exposes (3D / 7D / 30D / All),
+        # so a later refactor cannot silently re-introduce a retired preset.
         self.assertEqual(
             set(windows.PRESET_INLINE_LABELS),
             {

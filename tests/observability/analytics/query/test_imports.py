@@ -44,8 +44,6 @@ _SKILL_MODELS_OWNER = "skill_models"
 
 _AGENT_EXITS_OWNER = "agent_exits"
 
-_EVENT_BREAKDOWNS_OWNER = "event_breakdowns"
-
 _FILTER_OPTIONS_OWNER = "filter_options"
 
 _ISSUE_EVENTS_OWNER = "issue_events"
@@ -152,14 +150,15 @@ _OWNERS = package_owners(_PACKAGE)
 # about a connection rather than a query; the cache is the scope a thread
 # reuses, its teardown, and the entry bookkeeping beneath them; execution is the
 # resolved inputs one read carries and the two connection paths a SELECT runs
-# through. On the input side, requests is the bind and the two projections a
-# family reads back off it, request_models the parts it binds into, filters the
+# through. On the input side, requests is the bind, the capped-read signature
+# a skill aggregate's row cap defaults, and the two projections a family reads
+# back off it, request_models the parts it binds into, filters the
 # selection and the builder a clause accumulates in, predicates the one clause
 # builder behind the three tables it can be scanned on, and conditions the two
 # splices and the exclusion probe. On the result side each family owns the rows
 # a page reads back off it -- the time cells, the window frame, the spend
 # breakdowns, the run and issue rows plus the accessor behind the trace row's
-# `result` alias, and the skill cells. The raw reads are the six public
+# `result` alias, and the skill cells. The raw reads are the five public
 # entry points under raw_reads, one projection owner per family beneath them,
 # the named rows the widest SELECT lists are read back through, and the
 # coercions a raw column is narrowed by. The rollup reads are the seven public
@@ -236,6 +235,7 @@ _SURFACES = MappingProxyType({
     ),
     _REQUESTS_OWNER: (
         "bind_read_request",
+        "limited_read_signature",
         "resolve_read_query",
         "window_filters",
     ),
@@ -259,7 +259,6 @@ _SURFACES = MappingProxyType({
     ),
     _RUN_MODELS_OWNER: (
         "AgentExitRow",
-        "EventBreakdown",
         "IssueEventRow",
         "IssueSummaryRow",
         "StageBreakdown",
@@ -273,9 +272,6 @@ _SURFACES = MappingProxyType({
     _AGENT_EXITS_OWNER: (
         "agent_exit_from_row",
         "recent_agent_exit_rows",
-    ),
-    _EVENT_BREAKDOWNS_OWNER: (
-        "event_breakdown_rows",
     ),
     _FILTER_OPTIONS_OWNER: (
         "filter_options_from_rows",
@@ -303,7 +299,6 @@ _SURFACES = MappingProxyType({
     ),
     _RAW_READS_OWNER: (
         "get_data_extent",
-        "get_event_breakdown",
         "get_filter_options",
         "get_issue_events",
         "get_issues",

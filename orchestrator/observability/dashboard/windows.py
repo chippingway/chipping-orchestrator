@@ -20,19 +20,11 @@ from types import MappingProxyType
 
 from orchestrator.observability.analytics.query.overview_models import DataExtent
 
-DEFAULT_WINDOW_DAYS = 7
 PRESET_RECENT_THREE_DAYS = "3d"
 PRESET_RECENT_WEEK = "7d"
 PRESET_RECENT_THIRTY_DAYS = "30d"
 PRESET_ALL = "All"
 PRESET_CUSTOM = "Custom"
-PRESET_OPTIONS = (
-    PRESET_RECENT_THREE_DAYS,
-    PRESET_RECENT_WEEK,
-    PRESET_RECENT_THIRTY_DAYS,
-    PRESET_ALL,
-    PRESET_CUSTOM,
-)
 PRESET_LABELS: Mapping[str, str] = MappingProxyType({
     PRESET_RECENT_THREE_DAYS: "Last 3 days",
     PRESET_RECENT_WEEK: "Last 7 days",
@@ -58,19 +50,6 @@ DEFAULT_PRESET = PRESET_RECENT_WEEK
 class DateWindow:
     start: datetime
     end: datetime
-
-
-def default_date_range(
-    *,
-    today: date | None = None,
-    days: int = DEFAULT_WINDOW_DAYS,
-) -> tuple[date, date]:
-    # Named on the same clock the window it becomes is aligned to. A local
-    # `today` in a zone ahead of UTC names a day the midnight-UTC bounds have
-    # not reached, and one behind it stops short of the newest events.
-    range_end = today or datetime.now(UTC).date()
-    range_start = range_end - timedelta(days=max(days - 1, 0))
-    return range_start, range_end
 
 
 def to_window(start_date: date, end_date: date) -> DateWindow:

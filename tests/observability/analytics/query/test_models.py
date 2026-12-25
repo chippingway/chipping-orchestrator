@@ -27,7 +27,6 @@ from orchestrator.observability.analytics.query.overview_models import (
 from orchestrator.observability.analytics.query.run_models import (
     RESULT_FIELD,
     AgentExitRow,
-    EventBreakdown,
     IssueEventRow,
     IssueSummaryRow,
     StageBreakdown,
@@ -83,7 +82,6 @@ _RESULT_MODELS = (
     Summary,
     TimeSeriesPoint,
     AgentExitRow,
-    EventBreakdown,
     IssueEventRow,
     IssueSummaryRow,
     StageBreakdown,

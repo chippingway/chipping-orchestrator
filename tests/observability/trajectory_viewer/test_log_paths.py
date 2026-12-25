@@ -21,8 +21,6 @@ _LOG_PATH_ATTR = "TRAJECTORY_LOG_PATH"
 
 _CONFIGURED = Path("/var/log/traj.jsonl")
 
-_EXPLICIT = Path("/var/log/asked-for.jsonl")
-
 
 def _holder(log_path):
     """A settings holder carrying just the knob this owner reads."""
@@ -39,18 +37,6 @@ class ConfiguredPathTest(unittest.TestCase):
                 log_paths.configured_path(_holder(None)),
             ),
             (_CONFIGURED, None),
-        )
-
-    def test_a_read_without_a_path_falls_back_to_it(self) -> None:
-        self.assertEqual(
-            log_paths.resolve_path(_holder(_CONFIGURED), None), _CONFIGURED,
-        )
-
-    def test_an_explicit_path_wins_over_it(self) -> None:
-        # A caller pointing the reader at a file of its own is not asking
-        # about the sink, so a disabled one costs it nothing.
-        self.assertEqual(
-            log_paths.resolve_path(_holder(None), _EXPLICIT), _EXPLICIT,
         )
 
 

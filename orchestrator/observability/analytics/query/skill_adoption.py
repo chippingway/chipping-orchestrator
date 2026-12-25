@@ -60,6 +60,7 @@ from orchestrator.observability.analytics.query.skill_values import (
     SkillCohort,
 )
 
+# The cap `get_skill_adoption` applies when its caller names no `limit`.
 SKILL_ADOPTION_ROW_LIMIT = 100
 
 

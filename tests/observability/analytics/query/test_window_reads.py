@@ -12,7 +12,6 @@ from orchestrator.observability.analytics.query.overview_models import (
 )
 from orchestrator.observability.analytics.query.raw_reads import (
     get_data_extent,
-    get_event_breakdown,
     get_filter_options,
 )
 from tests.observability.analytics.query.query_fake_driver import (
@@ -31,13 +30,8 @@ _REPO_B = "owner/b"
 
 _DIM_REPO = "repo"
 
-# The five dropdowns the union fills, and the counts the assertions below read
-# against them.
+# The five dropdowns the union fills.
 _FILTER_COLUMN_COUNT = 5
-
-_AGENT_EXIT_COUNT = 5
-
-_STAGE_ENTER_COUNT = 3
 
 _YEAR = 2026
 
@@ -137,31 +131,6 @@ class DataExtentTest(unittest.TestCase):
         with configured_db_url():
             extent = get_data_extent(connect=conn.as_connect)
         self.assertEqual(extent, DataExtent())
-
-
-class EventBreakdownTest(unittest.TestCase):
-    """How many of each event fired inside the window."""
-
-    def test_an_unconfigured_database_counts_nothing(self) -> None:
-        with configured_db_url(None):
-            self.assertEqual(get_event_breakdown(connect=FakeConnect()), [])
-
-    def test_counts_come_back_ranked(self) -> None:
-        conn = FakeConnection(rows=(
-            (_AGENT_EXIT, _AGENT_EXIT_COUNT),
-            (_STAGE_ENTER, _STAGE_ENTER_COUNT),
-        ))
-        with configured_db_url():
-            rows = get_event_breakdown(connect=conn.as_connect)
-        self.assertEqual(
-            [(row.event, row.count) for row in rows],
-            [(_AGENT_EXIT, _AGENT_EXIT_COUNT), (_STAGE_ENTER, _STAGE_ENTER_COUNT)],
-        )
-        scan_sql, _ = conn.executed[0]
-        self.assertIn("GROUP BY event", scan_sql)
-        # Ties break on the event name, so redrawing the same window cannot
-        # reshuffle the table.
-        self.assertIn("ORDER BY c DESC, event ASC", scan_sql)
 
 
 if __name__ == "__main__":

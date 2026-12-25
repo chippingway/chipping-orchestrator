@@ -270,7 +270,7 @@ class AgentExitUsageEvidenceTest(unittest.TestCase):
         record = _analytics_records(path, event=EVENT_AGENT_EXIT)[0]
         written = agent_result.usage.to_dict()[_unpriced.UNPRICED_REASONS]
         self.assertEqual(record[_unpriced.UNPRICED_REASONS], written)
-        self.assertEqual(_unpriced.recorded_reasons(record), _ASTRA_REASONS)
+        self.assertEqual(_unpriced.stated_reasons(record[_unpriced.UNPRICED_REASONS]), _ASTRA_REASONS)
         self.assertEqual(_cost.recorded_cost(record), _cost.CostEvidence(_cost.INCOMPLETE))
 
     def test_antigravity_record_priced_at_its_exit(self) -> None:

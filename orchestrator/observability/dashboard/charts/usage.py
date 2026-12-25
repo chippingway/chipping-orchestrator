@@ -18,11 +18,6 @@ window with nothing behind it never becomes a figure at all: the shared
 placeholder answers it instead, at the same pinned height, so an empty hero
 panel keeps the slot the drawn one would have taken.
 
-`backend_per_day` is the stub beside it, answering with an empty mapping. No
-panel calls it: the per-backend stack takes its rows through
-`usage_over_time`'s own parameter, so what this owner publishes under that name
-is the shape a per-backend daily aggregate would be read back in.
-
 Plotly lives in the optional `dashboard` dependency group, so it is imported
 inside the call that builds the figure: importing this owner has to work in
 the default install, which does not carry it.
@@ -32,9 +27,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from orchestrator.observability.analytics.query.cost_models import (
-    BackendEfficiencyRow,
-)
 from orchestrator.observability.analytics.query.overview_models import (
     TimeSeriesPoint,
 )
@@ -85,10 +77,3 @@ def usage_over_time(
         **usage_layout(usage, backend_rows_by_day, mode, title)
     )
     return figure
-
-
-def backend_per_day(
-    rows: Sequence[BackendEfficiencyRow],
-) -> dict[str, dict[str, float]]:
-    """Keep the historical placeholder for a future backend-day aggregate."""
-    return {}

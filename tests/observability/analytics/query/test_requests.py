@@ -90,7 +90,7 @@ class KeywordBindingTest(unittest.TestCase):
             (_support.FILTERED_READ_SIGNATURE, ReadOptions()),
             (_support.HEATMAP_SIGNATURE, ReadOptions()),
             (_support.RECENT_EXITS_SIGNATURE, ReadOptions(limit=_support.RECENT_EXIT_LIMIT)),
-            (_support.LIMITED_READ_SIGNATURE, ReadOptions(limit=_PAGE_LIMIT)),
+            (_support.limited_read_signature(_PAGE_LIMIT), ReadOptions(limit=_PAGE_LIMIT)),
             (
                 _support.ISSUES_SIGNATURE,
                 ReadOptions(limit=_PAGE_LIMIT, sort_by=_SORT_BY_LAST_SEEN),

@@ -21,7 +21,8 @@ failure. And a selection that excludes `agent_exit` leaves every one of these
 scans nothing to match, since each pins that event itself, so all three return
 without dialing rather than running a query whose two conditions contradict.
 The two capped reads pass a non-positive cap straight through, where it means
-"every cell" rather than "no rows".
+"every cell" rather than "no rows", and an omitted cap is the row limit the
+aggregate owner behind each declares.
 """
 
 from __future__ import annotations
@@ -31,13 +32,17 @@ from typing import Any
 from orchestrator.observability.analytics.query.conditions import agent_event_excluded
 from orchestrator.observability.analytics.query.requests import (
     FILTERED_READ_SIGNATURE,
-    LIMITED_READ_SIGNATURE,
     bind_read_request,
+    limited_read_signature,
     resolve_read_query,
     window_filters,
 )
-from orchestrator.observability.analytics.query.skill_adoption import skill_adoption_rows
+from orchestrator.observability.analytics.query.skill_adoption import (
+    SKILL_ADOPTION_ROW_LIMIT,
+    skill_adoption_rows,
+)
 from orchestrator.observability.analytics.query.skill_matrices import (
+    SKILL_MATRIX_ROW_LIMIT,
     skill_trigger_matrix_rows,
 )
 from orchestrator.observability.analytics.query.skill_models import (
@@ -52,10 +57,10 @@ from orchestrator.observability.analytics.query.skill_trigger_rates import (
 _SKILL_TRIGGER_RATE_SIGNATURE = FILTERED_READ_SIGNATURE.replace(
     return_annotation="list[SkillTriggerRateRow]",
 )
-_SKILL_TRIGGER_MATRIX_SIGNATURE = LIMITED_READ_SIGNATURE.replace(
+_SKILL_TRIGGER_MATRIX_SIGNATURE = limited_read_signature(SKILL_MATRIX_ROW_LIMIT).replace(
     return_annotation="list[SkillTriggerMatrixRow]",
 )
-_SKILL_ADOPTION_SIGNATURE = LIMITED_READ_SIGNATURE.replace(
+_SKILL_ADOPTION_SIGNATURE = limited_read_signature(SKILL_ADOPTION_ROW_LIMIT).replace(
     return_annotation="list[SkillAdoptionRow]",
 )
 
