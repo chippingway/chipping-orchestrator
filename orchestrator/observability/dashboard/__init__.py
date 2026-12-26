@@ -28,19 +28,20 @@ whole band is read back as, and the staged plan every panel below is drawn
 from. Keeping the narrowing and the staging together is what makes them one
 description, since the filters one resolves are what the other's keys are
 hashed from.
-``read_plan`` is what that state is spent on: the one table every read is
-declared in under the name its result is looked up by, the two waves a load is
-staged into, the one cached function each entry is bound to, and the pair of
-keys -- this window and the one before it -- they are issued under. ``fanout``
-runs one of those waves the way the knob said, on the calling thread or across
-a pool capped at the count beside it, and ``dispatch`` drives both of them in
-turn: one spinner over the pair, the chrome rendered between them, a banner and
-a stop when a read cannot reach the database, and one timing line when the load
-comes back. ``page_pipeline`` is that chrome and the load it opens: the banner
-and filter line written back into the slots the controls left, the collapsed
-Cost details section under them, the banners a window is worth interrupting a
-page for, the four-tile strip every section below is read against, and the
-staged load all of them are drawn inside -- whose
+``read_plan`` is what that state is spent on: the one table every widget read
+is declared in under the name its result is looked up by, the two waves a load
+is staged into, the one cached function each entry is bound to, and the pair of
+keys -- this window and the one before it -- they are issued under. The extent,
+the filter vocabulary, and the issue trace are read outside that table.
+``fanout`` runs one of those waves the way the knob said, on the calling thread
+or across a pool capped at the count beside it, and ``dispatch`` drives both of
+them in turn: one spinner over the pair, the chrome rendered between them, a
+banner and a stop when a read cannot reach the database, and one timing line
+when the load comes back. ``page_pipeline`` is that chrome and the load it
+opens: the banner and filter line written back into the slots the controls
+left, the collapsed Cost details section under them, the banners a window is
+worth interrupting a page for, the four-tile strip every section below is read
+against, and the staged load all of them are drawn inside -- whose
 first pass is also where a load can end, since a window reporting no event at
 all leaves through the empty-window notice and hands nothing back, which is
 what the dispatch above short-circuits the second wave on. Each

@@ -38,12 +38,12 @@ or stage selection, each with `ValueError` before dialing. `requests.py` owns `R
 else a fresh connection from `connect` (or the default factory) on `db_url` (or the configured URL) — and `answer_read`,
 the skeleton every read shares: it returns the read's empty answer without dialing when the read marks its selection
 excluded — an event filter leaving no finished run for a read that pins them, a cleared multiselect on the issue trace,
-a row cap of zero on a capped listing — or no database is configured, and otherwise runs the read's projection, its own
-inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark reaches its projection, which
-decides for itself: the throughput and recent-run projections return nothing for a cleared stage selection before any
-SQL runs, while the summary, time-series, stage, and repository rollups run a query whose predicate matches nothing for
-a cleared multiselect. Both connection paths resolve an omitted `db_url` through `observability/analytics/config.py`'s
-`resolve_db_url`, so the URL-source policy has one home.
+a non-positive row cap on either capped listing — or no database is configured, and otherwise runs the read's
+projection, its own inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark reaches its
+projection, which decides for itself: the throughput and recent-run projections return nothing for a cleared stage
+selection before any SQL runs, while the summary, time-series, stage, and repository rollups run a query whose predicate
+matches nothing for a cleared multiselect. Both connection paths resolve an omitted `db_url` through
+`observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
 
 **Input owners.** `filters.py` owns `WindowFilters` — the one selection a read narrows by, hashable so the dashboard
 caches a read under it, with each multiselect held as a tuple (`None` for no clause, `()` for the cleared selection),
