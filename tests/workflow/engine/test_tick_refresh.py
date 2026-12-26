@@ -13,12 +13,11 @@ from orchestrator.workflow.engine import (
     usage as _usage,
 )
 from tests.git.base_sync.sync_test_support import _git_result
-from tests.support.fakes import make_issue
+from tests.support.fakes import FakeGitHubClient, make_issue
 from tests.support.writer_claims import held_elsewhere
 from tests.workflow.engine import (
     captured_checkout_support as captured,
     refused_checkouts_support as refused,
-    tick_parallel_test_support as support,
 )
 from tests.workflow.engine.dispatch_scheduler_workers import patch_base_refresh
 from tests.workflow.engine.refresh_checkouts_support import (
@@ -36,7 +35,7 @@ from tests.workflow.engine.writer_claim_test_support import (
     StandInHandler,
     WriterClaimDispatchCase,
 )
-from tests.workflow.fixtures import LABEL_BLOCKED, LABEL_IMPLEMENTING, LABEL_IN_REVIEW, LABEL_VALIDATING
+from tests.workflow.fixtures import _TEST_SPEC, LABEL_BLOCKED, LABEL_IMPLEMENTING, LABEL_IN_REVIEW, LABEL_VALIDATING
 
 # A pull request the refresh publishes a rebase onto, a pre-PR neighbor whose
 # checkout it rebases locally, and a pull request another poller is writing.
@@ -84,24 +83,22 @@ class TickInvokesBaseRefreshTest(unittest.TestCase):
     """
 
     def test_refresh_called_once_before_issues(self) -> None:
-        gh = support.FakeGitHubClient()
-        gh.add_issue(support.make_issue(1, label=support.LABEL_IMPLEMENTING))
+        gh = FakeGitHubClient()
+        gh.add_issue(make_issue(1, label=LABEL_IMPLEMENTING))
         refresh = MagicMock()
         process = MagicMock()
-        with patch_base_refresh(refresh), \
-             patch.object(_issue_processing, support.PROCESS_ISSUE, process):
-            tick.tick(gh, support._TEST_SPEC)
-        refresh.assert_called_once_with(gh, support._TEST_SPEC, scheduler=None)
+        with patch_base_refresh(refresh), patch.object(_issue_processing, "_process_issue", process):
+            tick.tick(gh, _TEST_SPEC)
+        refresh.assert_called_once_with(gh, _TEST_SPEC, scheduler=None)
         process.assert_called_once()
 
     def test_refresh_error_does_not_block_issues(self) -> None:
-        gh = support.FakeGitHubClient()
-        gh.add_issue(support.make_issue(1, label=support.LABEL_IMPLEMENTING))
+        gh = FakeGitHubClient()
+        gh.add_issue(make_issue(1, label=LABEL_IMPLEMENTING))
         refresh = MagicMock(side_effect=RuntimeError("fetch boom"))
         process = MagicMock()
-        with patch_base_refresh(refresh), \
-             patch.object(_issue_processing, support.PROCESS_ISSUE, process):
-            tick.tick(gh, support._TEST_SPEC)
+        with patch_base_refresh(refresh), patch.object(_issue_processing, "_process_issue", process):
+            tick.tick(gh, _TEST_SPEC)
         process.assert_called_once()
 
 

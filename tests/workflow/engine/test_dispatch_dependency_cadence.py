@@ -77,16 +77,11 @@ _MIXED_OPEN = (
     (_FANOUT_NUMBER, LABEL_IMPLEMENTING),
 )
 
-_POOL_LIMIT = 3
-
 _SEQUENTIAL = "sequential"
-_POOL = "pool"
 _SCHEDULER = "scheduler"
 
 _WORKER_PATHS = tuple(
-    (boundary, cadence, due_polls)
-    for boundary in (_POOL, _SCHEDULER)
-    for cadence, due_polls in _CADENCES
+    (_SCHEDULER, cadence, due_polls) for cadence, due_polls in _CADENCES
 )
 
 _EVERY_PATH = tuple(
@@ -137,7 +132,7 @@ def _mixed_routes(*, due: bool) -> _Routes:
 class _TickProbe:
     """What each tick handed to processing, and the worker clients it minted.
 
-    Locked, because the two worker paths record from their own threads.
+    Locked, because the scheduler's workers record from their own threads.
     """
 
     def __init__(self, github: FakeGitHubClient) -> None:
@@ -199,8 +194,6 @@ class _DependencyCadenceCase(ObservedCloseCase, _SchedulerWorkflowTest):
         """One tick on the dispatch path this boundary names, run to the end."""
         if boundary == _SEQUENTIAL:
             _tick.tick(github, self._spec(parallel_limit=1))
-        elif boundary == _POOL:
-            _tick.tick(github, self._spec(parallel_limit=_POOL_LIMIT))
         else:
             scheduler = self._scheduler()
             _tick.tick(github, self._spec(), scheduler=scheduler)
@@ -208,7 +201,7 @@ class _DependencyCadenceCase(ObservedCloseCase, _SchedulerWorkflowTest):
 
 
 class PartitionCadenceTest(_DependencyCadenceCase):
-    """The partition the bounded pool and the scheduler both submit from."""
+    """The partition the scheduler submits from."""
 
     def test_the_walks_join_only_a_due_family_bucket(self) -> None:
         # The bucket keeps its order and its other members on every poll, so
@@ -270,7 +263,7 @@ class TickCadenceTest(_DependencyCadenceCase):
 
     def test_each_path_walks_only_on_due_ticks(self) -> None:
         # The sequential loop classifies on the polling thread and mints
-        # nothing; the two worker paths mint one client per issue they
+        # nothing; the scheduler's workers mint one client per issue they
         # process, so a skipped walk costs neither a dispatch nor a client.
         for boundary, cadence, due_polls in _EVERY_PATH:
             self._assert_mixed_ticks(boundary, cadence, due_polls)

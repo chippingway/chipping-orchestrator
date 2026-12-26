@@ -106,9 +106,10 @@ comment markers, watermarks, event formats, branch/ref names, host record format
 names. Public Python names are the explicit `__all__` exports [C-13] covers: `orchestrator.agents` publishes its result
 model as `AgentResult` alone, `orchestrator.github` publishes `PinnedState`, built from keywords and carrying its
 payload as `state_data` alone, and the agent runner and the scheduler's `submit` take only their typed records,
-`AgentRunOptions` and `SubmissionRequest`; no keyword form or attribute beside them is a current call shape. An
-internal refactor changes none of them; a deliberate change updates the affected contracts, specifications, and tests
-with the behavior.
+`AgentRunOptions` and `SubmissionRequest`; no keyword form or attribute beside them is a current call shape.
+`orchestrator.workflow.tick` takes a client, a spec, and an optional `scheduler` alone: the scheduler is the only
+concurrency a tick has, and a call without one runs its issues one at a time. An internal refactor changes none of
+them; a deliberate change updates the affected contracts, specifications, and tests with the behavior.
 
 The 1.0 release preparation supports current formats only: breaking changes have already landed, and earlier state has
 no promised conversion or continuity. Pinned-state admission accepts only version 1; records missing `schema_version` or
@@ -238,6 +239,7 @@ or lost write interrupted are current state, not historical compatibility.
 
 **Checks:** [state](../tests/github/test_pinned_state.py), [events](../tests/github/test_events.py),
 [agent surface](../tests/agents/test_imports.py), [submissions](../tests/scheduler/test_submission.py),
+[tick surface](../tests/workflow/test_imports.py), [direct ticks](../tests/workflow/engine/test_tick_sequential.py),
 [refused closes](../tests/workflow/engine/test_dispatch_refused_record_cleanup.py),
 [dispatch admission](../tests/workflow/engine/test_dispatch_record_admission.py),
 [later readings](../tests/workflow/engine/test_dispatch_admitted_rereads.py),

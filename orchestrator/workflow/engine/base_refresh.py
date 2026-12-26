@@ -361,8 +361,8 @@ def _refresh_base_and_worktrees(
     so the workflow handler itself does not run for the in-flight
     issue this tick -- the refresh skip keeps the worktree contract
     matching that "active issues are skipped until completion"
-    guarantee. `None` preserves the legacy behavior so direct test
-    invocations that supply no scheduler still refresh every worktree.
+    guarantee. `None` is a direct invocation: no scheduler worker runs
+    beside it, so no worktree is skipped for one.
 
     What a scheduler cannot see is another poller on this host, whose own
     dispatch or refresh writes the same issue. So each worktree that clears

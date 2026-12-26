@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -20,10 +19,7 @@ from tests.workflow.engine.dispatch_scheduler_test_support import (
     _patch_process_issue,
     _SchedulerWorkflowTest,
 )
-from tests.workflow.engine.dispatch_scheduler_workers import (
-    _record_current_thread,
-    patch_base_refresh,
-)
+from tests.workflow.engine.dispatch_scheduler_workers import patch_base_refresh
 
 REPO_SLUG = "acme/widget"
 TARGET_ROOT = Path("/tmp/orchestrator-test-target-root")
@@ -34,38 +30,20 @@ WORKER_TIMEOUT_SECONDS = 5.0
 DEFERRED_ISSUE_NUMBERS = (10, 11, 12)
 FAMILY_ISSUE_NUMBER = 42
 RELABELLED_FANOUT_ISSUE_NUMBER = 50
+# Three issues the partition reads labels for, and the one whose read fails.
+LABEL_READ_ISSUE_NUMBERS = (1, 2, 3)
+LABEL_READ_FAILING_ISSUE = 2
+_READ_LABEL = FakeGitHubClient.workflow_label
+
+
+def _flaky_workflow_label(client, issue):
+    """The fake's own label read, refused for one issue the way an outage would."""
+    if issue.number == LABEL_READ_FAILING_ISSUE:
+        raise ConnectionError("github unreachable")
+    return _READ_LABEL(client, issue)
 
 
 class TickExecutionIsolationTest(_SchedulerWorkflowTest):
-    def test_legacy_path_used_when_scheduler_is_none(self) -> None:
-        # `scheduler=None` must keep the existing synchronous in-thread
-        # behavior intact. The legacy path runs `_process_issue` on the
-        # caller thread for `parallel_limit=1`, never touches the
-        # scheduler, and -- crucially -- never calls `_for_worker_thread`
-        # on that path.
-        gh = FakeGitHubClient()
-        gh.add_issue(make_issue(1, label=LABEL_IMPLEMENTING))
-
-        caller_thread = threading.get_ident()
-        worker_threads: list[int] = []
-
-        clone = MagicMock(
-            side_effect=AssertionError(
-                "_for_worker_thread must not be called on the legacy path",
-            )
-        )
-        with (
-            patch.object(gh, "_for_worker_thread", clone),
-            patch_base_refresh(),
-            _patch_process_issue(
-                side_effect=lambda *args, **read: _record_current_thread(worker_threads, *args),
-            ),
-        ):
-            _tick.tick(gh, self._spec(parallel_limit=1))
-
-        self.assertEqual(worker_threads, [caller_thread])
-        clone.assert_not_called()
-
     def test_refresh_skips_active_issue_on_next_tick(self) -> None:
         # The "active issues are skipped until completion" requirement
         # has to hold for the pre-tick base refresh too, not just the
@@ -106,13 +84,32 @@ class TickExecutionIsolationTest(_SchedulerWorkflowTest):
             _tick.tick(gh, self._spec(), scheduler=sched)
             self.assertEqual(refresh.sync.call_args.args[3], 7)
 
+    def test_a_failing_label_read_stops_no_others(self) -> None:
+        # The partition reads every issue's label before anything is
+        # submitted. A read that fails is isolated to its own issue, which
+        # is routed into the family bucket, where the drain's per-issue
+        # isolation answers for any failure that persists -- so the issues
+        # read on either side of it are still submitted, and it still runs.
+        sched = self._scheduler()
+        gh = FakeGitHubClient([make_issue(number, label=LABEL_IMPLEMENTING) for number in LABEL_READ_ISSUE_NUMBERS])
+        process = self._processor(*LABEL_READ_ISSUE_NUMBERS, blocking=False)
+
+        with (
+            patch.object(FakeGitHubClient, "workflow_label", _flaky_workflow_label),
+            self._route_through(process),
+        ):
+            _tick.tick(gh, self._spec(), scheduler=sched)
+            self._wait_idle(sched)
+
+        self.assertEqual(sorted(process.processed_snapshot()), list(LABEL_READ_ISSUE_NUMBERS))
+
     def test_workers_use_own_clients_and_refetch(
         self,
     ) -> None:
-        # The scheduler dispatch must mirror the legacy parallel path:
-        # mint a worker-thread client via `_for_worker_thread()` and
-        # refetch the Issue against that client so PyGithub's
-        # Requester chain isn't shared across threads.
+        # Each scheduler submit mints a worker-thread client via
+        # `_for_worker_thread()` and refetches the Issue against that
+        # client so PyGithub's Requester chain isn't shared across
+        # threads.
         sched = self._scheduler(global_cap=4, per_repo_cap=4)
         gh = FakeGitHubClient()
         gh.add_issue(make_issue(1, label=LABEL_IMPLEMENTING))

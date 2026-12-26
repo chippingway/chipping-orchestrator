@@ -4,7 +4,7 @@
 
 This pass has no per-issue home. A PR opened by somebody else carries no pinned
 state for a handler to consult, so nothing dispatches it and the tick drives
-the sweep itself instead -- once, ahead of the scheduler / in-tick split, so a
+the sweep itself instead -- once, ahead of the scheduler / direct split, so a
 newly opened outsider PR is answered on either dispatch path.
 
 `ALLOWED_ISSUE_AUTHORS` is what decides there is anything to sweep at all. An

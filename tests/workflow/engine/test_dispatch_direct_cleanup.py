@@ -1,16 +1,15 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The same observation hold, on the two ticks that run without a scheduler.
+"""The same observation hold, on the tick that runs without a scheduler.
 
-`parallel_limit` picks one of three paths: the scheduler's submit, a
-sequential stream on the polling thread, and a bounded fan-out. All three run
-the same cleanup route over a closed late-split owner, so all three have to
-keep the same thing when that pass fails -- the OBSERVATION, which is the
-reading a human who reopens the issue before the next tick takes off the
-remote for good.
+A tick runs a closed late-split owner's cleanup route through the scheduler's
+submit or, called directly, through the sequential stream on the polling
+thread. Both have to keep the same thing when that pass fails -- the
+OBSERVATION, which is the reading a human who reopens the issue before the next
+tick takes off the remote for good.
 
-Neither direct path has the scheduler's wrapper to do it, and the failure they
-have to survive is the first thing a cleanup spends: the refetch it opens with.
+The direct path has no scheduler wrapper to do it, and the failure it has to
+survive is the first thing a cleanup spends: the refetch it opens with.
 
 The sequential path classifies for itself rather than taking a hand-off, so it
 is also where a CLOSED issue on any of the four cleanup labels is told apart
@@ -36,33 +35,16 @@ from tests.workflow.observation_support import left_on_github, refuse_record
 
 _OWED = frozenset((OWNER_NUMBER,))
 
-# The two supported direct modes: the legacy in-thread stream, and the fan-out
-# anything above one worker takes.
-_DIRECT_LIMITS = (1, 2)
-
 
 class DirectCleanupFailureTest(DeferralCase, unittest.TestCase):
     """A cleanup that broke on a schedulerless tick still owes its reading."""
 
-    def test_the_failed_pass_marks_nothing(self) -> None:
-        for limit in _DIRECT_LIMITS:
-            with self.subTest(limit=limit):
-                self.setUp()
+    def test_the_failed_pass_owes_the_observation(self) -> None:
+        with self.assertLogs(WORKFLOW_LOG):
+            ticked_directly(self, 1, failing=True)
 
-                with self.assertLogs(WORKFLOW_LOG):
-                    ticked_directly(self, limit, failing=True)
-
-                self.assertFalse(self._cancelled())
-
-    def test_the_observation_is_owed_again(self) -> None:
-        for limit in _DIRECT_LIMITS:
-            with self.subTest(limit=limit):
-                self.setUp()
-
-                with self.assertLogs(WORKFLOW_LOG):
-                    ticked_directly(self, limit, failing=True)
-
-                self.assertEqual(self._observed(REPO_SLUG), _OWED)
+        self.assertFalse(self._cancelled())
+        self.assertEqual(self._observed(REPO_SLUG), _OWED)
 
     def test_a_reopen_after_the_failure_still_ends_it(self) -> None:
         # The whole of it: nothing ever reads this issue closed again, and
@@ -71,57 +53,47 @@ class DirectCleanupFailureTest(DeferralCase, unittest.TestCase):
         # exactly that handler over a cycle a close already ended. The issue
         # has been written on this host before, so the claim the failed pass
         # took finds a hold that ended ahead of the poll's reading.
-        for limit in _DIRECT_LIMITS:
-            with self.subTest(limit=limit):
-                self.setUp()
-                self.assertTrue(claimable(self.github.repo_id, OWNER_NUMBER))
+        self.assertTrue(claimable(self.github.repo_id, OWNER_NUMBER))
 
-                with self.assertLogs(WORKFLOW_LOG):
-                    ticked_directly(self, limit, failing=True)
-                self._reopened()
-                with self.assertLogs(WORKFLOW_LOG):
-                    ticked_directly(self, limit)
+        with self.assertLogs(WORKFLOW_LOG):
+            ticked_directly(self, 1, failing=True)
+        self._reopened()
+        with self.assertLogs(WORKFLOW_LOG):
+            ticked_directly(self, 1)
 
-                self.assertTrue(self._cancelled())
-                self.stage.assert_not_called()
-                self.assertEqual(self._observed(REPO_SLUG), frozenset())
+        self.assertTrue(self._cancelled())
+        self.stage.assert_not_called()
+        self.assertEqual(self._observed(REPO_SLUG), frozenset())
 
     def test_a_pass_that_lands_settles_it(self) -> None:
-        # The baseline both paths are measured against, so the hold is not
+        # The baseline the failures are measured against, so the hold is not
         # simply "never settled here".
-        for limit in _DIRECT_LIMITS:
-            with self.subTest(limit=limit):
-                self.setUp()
+        with self.assertLogs(WORKFLOW_LOG):
+            ticked_directly(self, 1)
 
-                with self.assertLogs(WORKFLOW_LOG):
-                    ticked_directly(self, limit)
-
-                self.assertTrue(self._cancelled())
-                self.assertEqual(self._observed(REPO_SLUG), frozenset())
+        self.assertTrue(self._cancelled())
+        self.assertEqual(self._observed(REPO_SLUG), frozenset())
 
 
 class DirectRefusedRecordTest(DeferralCase, unittest.TestCase):
     """A closed owner whose pinned record admission refuses, on a schedulerless tick.
 
-    Both direct modes reach the same sweep through observation holds of their
-    own, and neither writes anything for it -- on the poll that reads it
-    closed, the pass, or the exit that asks whether its ending is over.
+    The direct tick reaches the same sweep through an observation hold of its
+    own, and writes nothing for it -- on the poll that reads it closed, the
+    pass, or the exit that asks whether its ending is over.
     """
 
-    def test_both_direct_modes_leave_it_as_it_stands(self) -> None:
-        for limit in _DIRECT_LIMITS:
-            with self.subTest(limit=limit):
-                self.setUp()
-                refuse_record(self.github, OWNER_NUMBER)
-                before = left_on_github(self.github, OWNER_NUMBER)
+    def test_the_direct_tick_leaves_it_as_it_stands(self) -> None:
+        refuse_record(self.github, OWNER_NUMBER)
+        before = left_on_github(self.github, OWNER_NUMBER)
 
-                with self.assertLogs(WORKFLOW_LOG) as logged:
-                    ticked_directly(self, limit)
-                    said = list(logged.output)
+        with self.assertLogs(WORKFLOW_LOG) as logged:
+            ticked_directly(self, 1)
+            said = list(logged.output)
 
-                self.assertEqual(left_on_github(self.github, OWNER_NUMBER), before)
-                self.stage.assert_not_called()
-                self.assertTrue(any("running no cleanup" in line for line in said), said)
+        self.assertEqual(left_on_github(self.github, OWNER_NUMBER), before)
+        self.stage.assert_not_called()
+        self.assertTrue(any("running no cleanup" in line for line in said), said)
 
 
 class DirectRecoveryLabelTest(UnfinishedCleanupCase, unittest.TestCase):

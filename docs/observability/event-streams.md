@@ -724,7 +724,7 @@ the [dashboard](analytics-dashboard.md#dashboard-orchestratorappsanalytics_dashb
 
 `orchestrator/skills/catalog.py` appends one repo-level `event="repo_skill_catalog"` analytics record per tick per spec,
 driven from `workflow/engine/tick.py` after `_refresh_base_and_worktrees` has fetched `<remote_name>/<base_branch>`,
-before the scheduler / in-tick split so it fires once per tick on either dispatch path. It enumerates
+before the scheduler / direct split so it fires once per tick on either dispatch path. It enumerates
 the `SKILL.md` definitions the *target repo* carries on its base ref via `git -C <target_root> ls-tree -r --name-only
 <remote_name>/<base_branch> .agents/skills .claude/skills`, keeps only direct `<root>/<name>/SKILL.md` definitions (a
 `SKILL.md` nested deeper — e.g. `.claude/skills/.system/<name>/SKILL.md` — is ignored, matching the names-only

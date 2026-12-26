@@ -42,10 +42,6 @@ def _wait_for_first_started(
     return None
 
 
-def _record_current_thread(thread_ids: list[int], _gh, _spec, _issue) -> None:
-    thread_ids.append(threading.get_ident())
-
-
 def _wait_for_log(
     log_capture,
     *fragments: str,

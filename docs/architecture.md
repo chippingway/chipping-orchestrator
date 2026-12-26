@@ -502,25 +502,27 @@ than one repo's thread.
 
 One repo's pass is owned by `workflow/engine/tick.py` — the base refresh (`workflow/engine/base_refresh.py`), the
 community-contribution PR sweep (`workflow/engine/community.py`), the skill-catalog emission, and then either the
-scheduler handoff or the in-tick execution, in that order. That last step is the sequential loop on `tick.py` itself
-at `parallel_limit=1`, and the bounded thread pool on `workflow/engine/parallel.py` beside it at any higher limit. The
-refresh runs first because every step after it reads what that fetch left behind, and the sweep and the catalog
-emission both precede the scheduler / in-tick split so each fires exactly once per tick on either path. The refresh
-decides which worktree is synced, under whose claim, and by which route; a PR-having worktree's route is ordered by
-the base-rewrite coordinator beside it (`workflow/engine/base_rewrite.py`). The git `base_sync` owners under it supply
-the selection, the rebase, the candidate and its push, and the recovery's readings, refusals, and parks; every finish
-of what landed is the workflow's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
+scheduler handoff or, when a direct caller passes no scheduler, the sequential loop on `tick.py` itself, in that
+order. The scheduler is the only parallel mechanism: the polling process always passes it, and the sequential loop
+runs one issue at a time on the caller's thread whatever `parallel_limit` says. The refresh runs first because every
+step after it reads what that fetch left behind, and the sweep and the catalog emission both precede the scheduler /
+direct split so each fires exactly once per tick on either path. The refresh decides which worktree is synced, under
+whose claim, and by which route; a PR-having worktree's route is ordered by the base-rewrite coordinator beside it
+(`workflow/engine/base_rewrite.py`). The git `base_sync` owners under it supply the selection, the rebase, the
+candidate and its push, and the recovery's readings, refusals, and parks; every finish of what landed is the
+workflow's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
-`DEPENDENCY_POLL_EVERY_N_TICKS` skips, and then folds every remaining family-aware issue
+`DEPENDENCY_POLL_EVERY_N_TICKS` skips. The scheduler handoff then folds every remaining family-aware issue
 (`workflow:decomposing` / `workflow:blocked` / `workflow:umbrella` / unlabeled — the labels that write cross-issue
 parent ↔ child state) into ONE bucket submit per repo that drains sequentially on a single worker, so a stale child
-cannot starve the parent umbrella issue, and submits everything else one callable per issue. Whichever way an issue
-is executed, its pass runs under the issue's [writer claim](#process-model). The pinned comment the dispatch guards
-decide on is read and admitted under that claim, ahead of every guard and handler (`late_relabel._dispatch_state`,
-asked by `workflow/engine/dispatch_guards.py`): a record admission refuses stops the pass with nothing written and a
-local warning. A family handler writes its children under each child's own claim and admits each child's record
-there before it acts (`stages/decomposition/child_claims.py`); a refused child is written nothing.
+cannot starve the parent umbrella issue, and submits everything else one callable per issue; the sequential loop
+submits nothing and runs each remaining issue in turn on the caller's thread. Whichever way an issue is executed, its
+pass runs under the issue's [writer claim](#process-model). The pinned comment the dispatch guards decide on is read
+and admitted under that claim, ahead of every guard and handler (`late_relabel._dispatch_state`, asked by
+`workflow/engine/dispatch_guards.py`): a record admission refuses stops the pass with nothing written and a local
+warning. A family handler writes its children under each child's own claim and admits each child's record there before
+it acts (`stages/decomposition/child_claims.py`); a refused child is written nothing.
 
 Per-issue durable state lives in a single **pinned comment** on the issue (`<!--orchestrator-state {...json...}-->`).
 It is state only where the orchestrator's own account wrote it and its whole body is the marker, and a record only where
@@ -1154,8 +1156,8 @@ cost-precedence rules in [`observability/usage.md`](observability/usage.md).
   every launch makes once its options are read, before any GitHub client. Cadence: once per start — up to two per
   selected target, and the same for the package root when proving a source checkout
   ([`configuration.md#developer-fallback-and-target-checks`](configuration.md#developer-fallback-and-target-checks)).
-- **`workflow.engine.tick.tick(gh, spec)`** — function call. Trigger: each loop iteration. Cadence: once per tick per
-  configured `RepoSpec`; multi-repo fans out across a `ThreadPoolExecutor`, single-repo stays in-thread.
+- **`workflow.engine.tick.tick(gh, spec, scheduler=...)`** — function call. Trigger: each loop iteration. Cadence: once
+  per tick per configured `RepoSpec`; multi-repo fans out across a `ThreadPoolExecutor`, single-repo stays in-thread.
 - **`_refresh_base_and_worktrees(gh, spec)`** (`workflow/engine/base_refresh.py`) — function call. Trigger: start of
   each `workflow.engine.tick.tick`. Cadence: once
   per tick per repo: one `git fetch <spec.remote_name> <spec.base_branch>`, then per-worktree dispatch — a pre-PR

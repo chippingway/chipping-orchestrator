@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The freshness the path with no worker hand-off has to take for itself.
 
-`parallel_limit == 1` dispatches on the caller thread, straight off the objects
-the enumeration yielded. On the two labels where the CLOSE decides which
+A tick called without a scheduler dispatches on the caller thread, straight
+off the objects the enumeration yielded. On the two labels where the CLOSE decides which
 handler runs, a reading that old decides it wrongly in both directions. An
 owner closed after the poll reaches the stage its label names -- spawning the
 decomposer, or walking a dependency graph and activating children, on an issue
