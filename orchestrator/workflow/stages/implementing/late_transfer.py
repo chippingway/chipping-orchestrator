@@ -249,7 +249,7 @@ def _put_back(rewrite: _rewrite_values.LateRewrite, restored: str) -> bool:
     Held to the record's own ends rather than to "anywhere but the rewritten
     commit", which is the fail-closed rule every other reader of this group
     follows: a reset nothing here can tie to the permission in front of it is
-    not this rewrite's rollback, and the group is the only account there is of
-    how the exemption came to name what it names.
+    not this rewrite's rollback, and its record stays
+    (`_abandoned_authorization`).
     """
     return restored in (rewrite.from_sha, rewrite.lease)

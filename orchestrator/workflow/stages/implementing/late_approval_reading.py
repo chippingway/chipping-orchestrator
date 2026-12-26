@@ -27,8 +27,9 @@ class LateApprovalBasis(StrEnum):
     questions of it and a boolean would have to be renamed the first time a
     third road approved anything.
 
-    Every writer of an approval records one of these. A value from anywhere
-    else, and none at all, read back as no basis -- and an approval standing
+    Every approval this build issues records one of these; one carried
+    forward keeps whatever it stood on. A value from anywhere else, and none
+    at all, read back as no basis -- and an approval standing
     without one claims a debt it cannot show the grounds of, which buys no
     unmeasured push (`_unreadable_approval`).
     """
@@ -115,9 +116,9 @@ def _unreadable_approval(state: _pinned_state.PinnedState) -> bool:
     present that is not a commit is another, since the head a published
     approval was frozen against is what its retry is pinned to and a value
     nothing can read is no pin. And a commit standing with no basis this build
-    can name is the third: every writer records one beside it, so a basis
-    absent, `null`, or spelled outside the vocabulary is a claim to grounds
-    the record cannot show.
+    can name is the third: every approval this build issues records one beside
+    it, so a basis absent, `null`, or spelled outside the vocabulary is a
+    claim to grounds the record cannot show.
 
     False for the ordinary comment, which carries a group of nulls: the write
     that ends a debt blanks these fields rather than removing them, so all

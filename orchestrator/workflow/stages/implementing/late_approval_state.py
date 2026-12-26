@@ -1,9 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Write publication approval coordinates together and retain their existing basis.
+"""Write publication approval coordinates together, issuing or carrying their basis.
 
-An approval already naming the candidate keeps its basis exactly as the
-record holds it, readable or not. Clearing the approval also clears route
+A new approval is issued on a basis this build names. One already naming the
+candidate carries its basis forward: a readable one as it is, an unreadable
+one still unreadable. Clearing the approval also clears route
 spends, since those steps are owed only by that publication. What each
 basis means is in `docs/state-machine.md#pinned-state` ("Late generation
 state").
@@ -40,9 +41,10 @@ def _approve(
 
     `None` and a bare string are a caller carrying forward the basis a
     standing approval holds where that basis does not read -- the field
-    absent or `null`, or a value outside the vocabulary -- and each is written
-    back as it was: the record's own claim to grounds it cannot show, which
-    the readers fail closed on (`_unreadable_approval`).
+    absent or `null`, or a value outside the vocabulary. Each is written back
+    still unreadable, a bare string as it was and `None` as `null` (an absent
+    field becomes present), so the readers keep failing closed on it
+    (`_unreadable_approval`).
     """
     state.set(_state._APPROVED_SHA, candidate_sha)
     state.set(_state._APPROVED_LEASE, lease or None)
@@ -62,7 +64,7 @@ def _owes_a_publication(
     The grounds are CARRIED where an approval already stands for this very
     commit, since nothing about a checkout that moved changes what the
     publication was allowed on -- and an approval whose basis does not read is
-    carried as it stands, not upgraded (`_standing_basis`). Where none stands,
+    carried still unreadable, not upgraded (`_standing_basis`). Where none stands,
     the grounds are the record's (`_minted_basis`).
 
     The whole group goes down either way rather than the commit alone. A
@@ -99,10 +101,11 @@ def _minted_basis(state: _pinned_state.PinnedState) -> _late_approval_reading.La
 def _standing_basis(
     state: _pinned_state.PinnedState,
 ) -> _late_approval_reading.LateApprovalBasis | str | None:
-    """What the standing approval rests on, exactly as the record holds it.
+    """What the standing approval rests on, carried forward.
 
-    A basis that does not read -- absent, `null`, or a value this build
-    cannot name -- is handed back VERBATIM. Where no approval stands at all
+    A basis that does not read stays unreadable: a value this build cannot
+    name comes back verbatim, and an absent or `null` field as None. Where no
+    approval stands at all
     -- the whole group null, the record of no transaction -- the answer is
     what a debt minted now rests on (`_minted_basis`), never no basis.
     """

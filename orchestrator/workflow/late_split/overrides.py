@@ -136,10 +136,9 @@ class LateOversizedPublication:
 class LatePublicationOverride:
     """One authorized oversized publication, once every field proved out.
 
-    Handed out whole or not at all, so nothing downstream has to decide what
-    half of a bypass means. `fingerprint_format` sits beside the publication
-    rather than inside it because it is this build's own answer rather than
-    the caller's.
+    Handed out whole or not at all. `fingerprint_format` sits beside the
+    publication rather than inside it because it is this build's own answer
+    rather than the caller's.
     """
 
     publication: LateOversizedPublication

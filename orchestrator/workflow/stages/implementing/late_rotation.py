@@ -214,9 +214,8 @@ def _abandoned(
     identity beside it still describes that commit's own contribution.
 
     Only an outstanding record this reader can vouch for entirely is dropped
-    -- the two refusals above this call are what guarantee it -- which is the
-    rollback's rule for the same reason: a group nobody can check is the only
-    account there is of how the exemption came to name what it names.
+    -- the two refusals above this call are what guarantee it -- on the
+    rollback's rule (`late_transfer._abandoned_authorization`).
     """
     log.info(
         "issue=#%d published %s and no longer has a head to spend the "

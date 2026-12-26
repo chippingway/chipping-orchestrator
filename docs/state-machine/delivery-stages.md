@@ -4567,13 +4567,13 @@ after the freeze leaves a record about the wrong commit and one after the push l
 request.
 
 The approval a crash left owed a push names its commit too, off the record rather than off a read: a debt is a claim
-about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named,
-that proof and the gate's own reading are about the same approval — a commit landing between them is refused rather
-than published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams
-that genuinely read no commit (the reconciliation answering a recorded pair, the failed-push retry whose commit that
-approval already identifies), where the head this gate proves is the whole of the answer. A seam that publishes a
-checkout it did not just write is not one of those: nothing in that checkout is its own output, so the commit its
-reading placed is exactly the one a head moving under it would be measured and pushed in place of.
+about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named, that
+proof and the gate's own reading are about the same approval — a commit landing between them is refused rather than
+published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams that
+genuinely read no commit (the reconciliation answering a recorded pair), where the head this gate proves is the whole of
+the answer. A seam that publishes a checkout it did not just write is not one of those: nothing in that checkout is its
+own output, so the commit its reading placed is exactly the one a head moving under it would be measured and pushed in
+place of.
 
 **The head a round began at is named too, and it is the PUBLICATION's rather than the checkout's.** A fix or docs
 round opens with the branch in sync with its pull request — the reviewer just read that head — so the head the run

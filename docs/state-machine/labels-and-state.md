@@ -5764,11 +5764,12 @@ rather than preserving.
   what the handoff's `:package: squashed N commits` notice is worded from — the notice being owed only where history
   was replaced by less of it, so a recorded count of `1` announces nothing.
 
-  Read whole or not at all, like every other late record: a missing member, an end that is not a whole object id,
-  and a count no squash replaces (zero replaces nothing, so it describes no rewrite anybody made) each read back as
-  no pending collapse. Being unreadable is not being absent here either, and the caller asks both — a comment
-  CARRYING one of those members is claiming a rewrite it cannot produce, and the branch behind that claim is exactly
-  the one commit that reads as having nothing left to rewrite, so the squash refuses rather than reporting success.
+  Read whole or not at all, like every other late record, so no reader has to decide what half of one means: a missing
+  member, an end that is not a whole object id, and a count no squash replaces (zero replaces nothing, so it describes
+  no rewrite anybody made) each read back as no pending collapse. Being unreadable is not being absent here either, and
+  the caller asks both — a comment CARRYING one of those members is claiming a rewrite it cannot produce, and the branch
+  behind that claim is exactly the one commit that reads as having nothing left to rewrite, so the squash refuses rather
+  than reporting success.
 
   Shape is not enough to ACT on either. Before a resumed publication runs, four things the record claims are proved
   against the objects — both recorded ends, the base's place in the head's history, the count, and the tree and one

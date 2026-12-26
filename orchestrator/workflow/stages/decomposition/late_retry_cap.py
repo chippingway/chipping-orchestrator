@@ -54,10 +54,8 @@ def _park_owns_the_tick(context: _LateContext) -> bool:
     """Whether a standing retry-cap park stops this adjudication where it is.
 
     The shared hold's question (`retry_hold.park_owns_the_tick`), asked with
-    this road's answers. True is the whole tick: the caller returns having
-    neither proved the frozen pair, reconciled the hold on the pull request,
-    read what the humans have said since the candidate was frozen, nor reused
-    a recorded answer. False means either that this issue is not parked on
+    this road's answers. True is the whole tick: the park stands, and no
+    adjudication is settled, reused, or spawned on it. False means either that this issue is not parked on
     its budget at all, or that a human has just bought it another attempt,
     already durable.
     """

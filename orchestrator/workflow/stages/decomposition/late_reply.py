@@ -14,11 +14,9 @@ initial mode, and the budget every child owes are in
 `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a late
 adjudication is asked, and what it may answer").
 
-What this owner does NOT decide is whether a `split` is allowed at all. The
-lineage bound is the record's invariant and is enforced where the generation
-is: a structurally perfect split proposed at the bound parses cleanly here and
-is refused one layer up, which is what keeps "the agent got the format wrong"
-apart from "the agent proposed something the lineage forbids".
+What this owner does NOT decide is whether a `split` is allowed at all: a
+structurally perfect split proposed at the lineage bound parses cleanly here,
+and the bound is `late_verdict`'s.
 """
 from __future__ import annotations
 

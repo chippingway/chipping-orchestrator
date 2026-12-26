@@ -82,9 +82,9 @@ class _PublicationEntry:
 
     Absent where the gate was entered before anything was published, which is
     what the whole implementing seam is, and refused with its reason where the
-    three fields below could not be established -- `is_frozen` is what a
-    caller asks, since a group short of any one of them is a publication
-    nothing could name.
+    publication could not be established. `is_frozen` says only that no
+    refusal stands: an entry may carry fewer than the three fields, as the
+    head-only one a switched-off squash gets (`late_rewrite._entered_rewrite`).
     """
 
     stage: WorkflowLabel | None = None
@@ -113,8 +113,8 @@ class _Gate:
     issue: Issue
     state: _pinned_state.PinnedState
     worktree: Path
-    # Whether a developer ran on this tick. Nothing in the checkout can be a
-    # run's output where none did, which is what makes a head that moved off
+    # True where NO developer ran on this tick. Nothing in the checkout can be
+    # a run's output where none did, which is what makes a head that moved off
     # the recorded candidate something that moved rather than fresh work.
     reconciling: bool = False
     # Whether this tick is answering a reading a PREVIOUS one recorded. The
@@ -126,9 +126,8 @@ class _Gate:
     answering: bool = False
     # The commit the caller named as the one it means to publish, where it
     # read one for itself. Empty where the caller genuinely read none -- a
-    # recovery answering a recorded pair, a failed-push retry whose commit the
-    # approval already identifies -- and the head this owner proves is the
-    # whole of the answer there.
+    # recovery answering a recorded pair -- and the head this owner proves is
+    # the whole of the answer there.
     candidate: str = ""
     # The commit the report this issue still owes was captured over, where a
     # captured completion handed that report off
@@ -276,8 +275,8 @@ class _GateVerdict:
     A measured success carries none: the measurement's owner records its
     approval with its own basis as it retires the generation
     (`late_verdict._accepted`, `late_verdict._authorized`). A road that decided
-    nothing to carry leaves it empty too, and its debt is recorded on the
-    ordinary unmeasured basis.
+    nothing to carry leaves it empty too; what a debt recorded behind it rests
+    on is its writer's choice.
 
     `delivered_pr` is the fourth, and it travels for the same reason as the
     commit: only the answer that admitted this candidate read the pull request

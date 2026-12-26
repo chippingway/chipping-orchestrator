@@ -102,8 +102,7 @@ class LateRewrite:
 class LateRewriteAuthorization:
     """One granted transfer, once every field of it proved out.
 
-    Handed out whole or not at all, so nothing downstream has to decide what
-    half of one means.
+    Handed out whole or not at all.
 
     The `fingerprint` is what the permission was granted OVER, and it is
     handed out to be compared: a caller re-deriving the contribution holds

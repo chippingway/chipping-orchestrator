@@ -24,10 +24,8 @@ _LINE_ENDINGS = ("\n", "\r")
 
 _FENCE_LINE = re.compile(r"\A[ \t]*(`+|~+)[ \t]*(?:\r\n|[\n\r])?\Z")
 
-# Every width from the shortest fence up to the widest line is tried by
-# doubling, and the smallest rendering wins. Each pass is one walk of the
-# lines and there are as many passes as the quote has doublings, which is
-# nothing beside what it costs to be wrong.
+# The factor widths are tried at. Each pass is one walk of the lines, and
+# there are as many passes as the quote has doublings.
 _CAP_STEP = 2
 
 

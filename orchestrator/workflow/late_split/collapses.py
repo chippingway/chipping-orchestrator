@@ -54,8 +54,7 @@ _REWRITTEN_AT_LEAST = 1
 class LateCollapse:
     """One squash this issue began and may not have finished.
 
-    Handed out whole or not at all, so nothing downstream has to decide what
-    half of one means.
+    Handed out whole or not at all.
     """
 
     head: str

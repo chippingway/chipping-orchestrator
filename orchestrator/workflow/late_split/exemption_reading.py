@@ -60,11 +60,10 @@ _EXEMPTION_KEYS = (LATE_EXEMPT_SHA, *_IDENTITY_KEYS)
 class LateSemanticIdentity:
     """What an exempt commit contributes, once every field of it proved out.
 
-    Handed out whole or not at all, so nothing downstream has to decide what
-    half of one means. `exempt_sha` and `candidate_sha` are the same commit by
-    construction and are both carried because the reader PROVES that rather
-    than assuming it: they are separate pinned fields, and a comment where
-    they disagree is one this domain did not write.
+    Handed out whole or not at all. `exempt_sha` and `candidate_sha` are the
+    same commit by construction and are both carried because the reader
+    PROVES that rather than assuming it: they are separate pinned fields, and
+    a comment where they disagree is one this domain did not write.
     """
 
     exempt_sha: str

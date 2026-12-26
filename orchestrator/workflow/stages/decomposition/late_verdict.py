@@ -6,7 +6,8 @@ What is here is the reading, the bound a split is refused at, the record it
 becomes, and the one sentence a question owes the issue.
 
 The lineage bound is enforced here rather than in the parser, because it is a
-property of the generation and not of the reply.
+property of the generation and not of the reply -- which also keeps a reply
+the agent got wrong apart from a split the lineage forbids.
 
 What this owner deliberately does NOT do is act on the verdict it recorded.
 Restoring or superseding the held pull request, creating children, and pushing
