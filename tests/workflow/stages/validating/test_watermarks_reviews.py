@@ -9,13 +9,12 @@ from unittest.mock import patch
 from orchestrator import config
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakePRRef,
     FakePRReview,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow.fixtures import (
     _agent,
@@ -50,9 +49,8 @@ RUN_AGENT = "run_agent"
 
 class _AllWatermarksHandoffFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self, *, reviews=(), review_comments=()):
-        gh = FakeGitHubClient()
         long_ago = datetime.now(UTC) - timedelta(hours=1)
-        issue = make_issue(
+        gh, issue = seeded(
             ALL_WATERMARKS_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -69,8 +67,14 @@ class _AllWatermarksHandoffFixtureMixin(_PatchedWorkflowMixin):
                     created_at=long_ago,
                 ),
             ],
+            pr_number=ALL_WATERMARKS_PR,
+            branch=ALL_WATERMARKS_BRANCH,
+            dev_agent=BACKEND_CLAUDE,
+            dev_session_id=DEV_SESSION,
+            review_round=0,
+            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
+            pickup_comment_id=PICKUP_COMMENT_ID,
         )
-        gh.add_issue(issue)
         pr = FakePR(
             number=ALL_WATERMARKS_PR,
             head_branch=ALL_WATERMARKS_BRANCH,
@@ -81,16 +85,6 @@ class _AllWatermarksHandoffFixtureMixin(_PatchedWorkflowMixin):
             reviews=list(reviews),
         )
         gh.add_pr(pr)
-        gh.seed_state(
-            ALL_WATERMARKS_ISSUE,
-            pr_number=ALL_WATERMARKS_PR,
-            branch=ALL_WATERMARKS_BRANCH,
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            review_round=0,
-            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
-            pickup_comment_id=PICKUP_COMMENT_ID,
-        )
         return gh, issue, pr, long_ago
 
 
@@ -220,8 +214,7 @@ class HandoffInlineIdCollisionTest(unittest.TestCase, _PatchedWorkflowMixin):
     """
 
     def test_bot_issue_id_collision_survives_handoff(self) -> None:
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        gh, issue = seeded(
             WATERMARK_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -235,8 +228,14 @@ class HandoffInlineIdCollisionTest(unittest.TestCase, _PatchedWorkflowMixin):
                     ),
                 ),
             ],
+            pr_number=INLINE_COLLISION_PR,
+            branch=WATERMARK_BRANCH,
+            dev_agent=BACKEND_CLAUDE,
+            dev_session_id=DEV_SESSION,
+            review_round=0,
+            orchestrator_comment_ids=[REVIEW_FEEDBACK_ID],
+            pickup_comment_id=REVIEW_FEEDBACK_ID,
         )
-        gh.add_issue(issue)
         pr = FakePR(
             number=INLINE_COLLISION_PR,
             head_branch=WATERMARK_BRANCH,
@@ -259,16 +258,6 @@ class HandoffInlineIdCollisionTest(unittest.TestCase, _PatchedWorkflowMixin):
             ],
         )
         gh.add_pr(pr)
-        gh.seed_state(
-            WATERMARK_ISSUE,
-            pr_number=INLINE_COLLISION_PR,
-            branch=WATERMARK_BRANCH,
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            review_round=0,
-            orchestrator_comment_ids=[REVIEW_FEEDBACK_ID],
-            pickup_comment_id=REVIEW_FEEDBACK_ID,
-        )
 
         # Step 1: validating handoff. The inline comment must NOT bump
         # pr_last_review_comment_id past 4242.

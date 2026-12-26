@@ -19,7 +19,7 @@ from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import review_subjects as _review_subjects
 from orchestrator.workflow.stages.validating import models as _models, provider_stops as _provider_stops
 from tests.agents import codex_stream_cases as _streams
-from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
+from tests.support.fakes import FakeComment, FakeUser, seeded
 from tests.workflow.stages.validating import (
     review_park_test_support as _parked,
     validating_review_test_support as review_support,
@@ -80,31 +80,19 @@ class StopParkRoomTest(unittest.TestCase):
 
     def _parks(self, spare: int) -> tuple:
         """What a flagged reviewer's park leaves over a comment `spare` short of its ceiling."""
-        github = FakeGitHubClient()
-        issue = make_issue(ISSUE)
-        github.add_issue(issue)
-        issue.comments.append(_EARLIER)
-        github.seed_state(
-            ISSUE, pr_number=PR, review_round=1,
+        world = seeded(
+            ISSUE, comments=[_EARLIER], pr_number=PR, review_round=1,
             last_action_comment_id=_EARLIER_NOTICE, orchestrator_comment_ids=[_EARLIER_NOTICE],
         )
-        _parked.fills_to(_World(github, issue), spare)
-        state = github.read_pinned_state(issue=issue)
-        self.assertTrue(_provider_stops.parks_a_provider_stop(github, issue, state, _FLAGGED))
-        pinned = github.pinned_data(ISSUE)
+        _parked.fills_to(world, spare)
+        state = world.state()
+        self.assertTrue(_provider_stops.parks_a_provider_stop(world.github, world.issue, state, _FLAGGED))
+        pinned = world.pinned()
         return (
-            bool(github.posted_comments),
+            bool(world.github.posted_comments),
             pinned.get("park_reason"),
-            pinned.get("reviewer_cyber_policy_floor_comment_id") == issue.comments[-1].id,
+            pinned.get("reviewer_cyber_policy_floor_comment_id") == world.issue.comments[-1].id,
         )
-
-
-class _World:
-    """The issue `fills_to` fills the pinned comment of."""
-
-    def __init__(self, github: FakeGitHubClient, issue) -> None:
-        self.github = github
-        self.issue = issue
 
 
 if __name__ == "__main__":

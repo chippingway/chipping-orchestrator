@@ -79,7 +79,7 @@ class RewrittenSubjectRealGitTest(
 
         self._crashes_before_the_reset(gate)
 
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertEqual(pinned[_support.KEY_COLLAPSE_HEAD], accepted)
         self.assertEqual(pinned[_support.KEY_COLLAPSE_BASE_SHA], self._base_sha())
         self.assertEqual(pinned[_support.KEY_COLLAPSE_COUNT], REWRITTEN_COMMITS)

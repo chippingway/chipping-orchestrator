@@ -28,12 +28,11 @@ from orchestrator.workflow.late_split import (
 from orchestrator.workflow.stages.validating import state as _validating_state
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakePRRef,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow import verified_approvals as _verified
 from tests.workflow.fixtures import (
@@ -182,12 +181,10 @@ class _RefusesTheRelabel:
 
 class _SquashApprovalFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self):
-        gh = FakeGitHubClient()
         long_ago = datetime.now(UTC) - timedelta(hours=1)
-        issue = make_issue(
+        gh, issue = seeded(
             APPROVAL_ISSUE,
             label="workflow:validating",
-            title="add a feature",
             comments=[
                 FakeComment(
                     id=PICKUP_COMMENT_ID,
@@ -202,8 +199,15 @@ class _SquashApprovalFixtureMixin(_PatchedWorkflowMixin):
                     created_at=long_ago,
                 ),
             ],
+            pr_number=APPROVAL_PR,
+            branch=APPROVAL_BRANCH,
+            dev_agent="claude",
+            dev_session_id="dev-sess",
+            review_round=0,
+            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
+            pickup_comment_id=PICKUP_COMMENT_ID,
         )
-        gh.add_issue(issue)
+        issue.title = "add a feature"
         # PR head SHA mirrors the post-squash remote head -- the force-push
         # inside the squash helper updates the remote, so by the time the
         # next gh.get_pr() is taken (inside _handle_validating's seeding
@@ -217,16 +221,6 @@ class _SquashApprovalFixtureMixin(_PatchedWorkflowMixin):
             check_state="success",
         )
         gh.add_pr(pr)
-        gh.seed_state(
-            APPROVAL_ISSUE,
-            pr_number=APPROVAL_PR,
-            branch=APPROVAL_BRANCH,
-            dev_agent="claude",
-            dev_session_id="dev-sess",
-            review_round=0,
-            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
-            pickup_comment_id=PICKUP_COMMENT_ID,
-        )
         return gh, issue, pr
 
     def _run_squash_approval(

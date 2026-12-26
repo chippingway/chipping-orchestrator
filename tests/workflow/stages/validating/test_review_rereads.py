@@ -52,7 +52,7 @@ from orchestrator.workflow.stages.validating import (
     review_verdicts as _verdicts,
     review_writes as _review_writes,
 )
-from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
+from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, seeded
 from tests.workflow.stages.validating import (
     review_park_test_support as _parked,
     review_write_test_support as _roads,
@@ -311,9 +311,8 @@ class ConcurrentWritesTest(unittest.TestCase):
     """What a guarded reread keeps where this tick and another road both moved a field."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        # Seeded by the case's first race, under the record that race starts from.
+        self.world = None
 
     def test_both_moves_are_kept_either_way(self) -> None:
         # Kept whole, no run the other road counted is written away, no
@@ -328,7 +327,7 @@ class ConcurrentWritesTest(unittest.TestCase):
                 reread, carried = self._raced(_RESOLVED, theirs, persisted=reading.persisted)
 
                 self.assertEqual(
-                    (reread.stood, reread.read), (reading.stood, self.github.pinned_data(RACED_ISSUE)),
+                    (reread.stood, reread.read), (reading.stood, self.world.pinned()),
                 )
                 self.assertEqual(
                     {field: carried.get(field) for field in (*_BOTH_KEPT, REVIEW_ROUND)},
@@ -414,15 +413,23 @@ class ConcurrentWritesTest(unittest.TestCase):
                 self.assertEqual(_comments._orchestrator_ids(PinnedState(state_data=carried)), set())
 
     def _raced(self, resolved, theirs, *, persisted: bool, ours=_OURS):
-        """The reread's answer (`review_comment._Reread`, or None), and the state it leaves, once both moved."""
-        self.github.seed_state(self.issue, **resolved)
-        state = self.github.read_pinned_state(self.issue)
+        """The reread's answer (`review_comment._Reread`, or None), and the state it leaves, once both moved.
+
+        `resolved` is seeded with the issue on the case's first race and
+        reseeded on that client by a later one.
+        """
+        if self.world is None:
+            self.world = seeded(RACED_ISSUE, **resolved)
+        else:
+            self.world.github.seed_state(self.world.issue, **resolved)
+        world = self.world
+        state = world.state()
         resolved_over = dict(state.state_data)
         _moves(state, *ours)
-        other = self.github.read_pinned_state(self.issue)
+        other = world.state()
         _moves(other, *theirs)
-        self.github.write_pinned_state(self.issue, other)
-        reread = _review_comment._records_stand(self.github, self.issue, state, resolved_over, persisted=persisted)
+        world.github.write_pinned_state(world.issue, other)
+        reread = _review_comment._records_stand(world.github, world.issue, state, resolved_over, persisted=persisted)
         return reread, state.state_data
 
 
@@ -430,9 +437,9 @@ class BindingTest(unittest.TestCase):
     """What the reading a subject is bound to lays over the state in hand, measured from the tick's own read."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        self.world = seeded(RACED_ISSUE, **_RESOLVED)
+        self.github = self.world.github
+        self.issue = self.world.issue
 
     def test_each_move_is_kept_once(self) -> None:
         # This tick wrote a total and the pull-request thread mark earlier in
@@ -455,8 +462,7 @@ class BindingTest(unittest.TestCase):
 
     def _written_earlier(self) -> tuple[PinnedState, dict]:
         """The state this tick holds once it wrote `_WRITTEN_EARLIER` and staged `_STAGED`; and the comment it read."""
-        self.github.seed_state(self.issue, **_RESOLVED)
-        state = self.github.read_pinned_state(self.issue)
+        state = self.world.state()
         read = dict(state.state_data)
         _moves(state, _WRITTEN_EARLIER, None)
         self.github.write_pinned_state(self.issue, state)
@@ -530,9 +536,9 @@ class ReturnCommitTest(unittest.TestCase):
     """What the return's commit lands where another road wrote behind the reread it was decided on."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        self.world = seeded(RACED_ISSUE, **_RETURNED_OVER)
+        self.github = self.world.github
+        self.issue = self.world.issue
 
     def test_independent_moves_are_kept(self) -> None:
         # Another road counts a run on the totals, reads the issue thread
@@ -546,7 +552,7 @@ class ReturnCommitTest(unittest.TestCase):
 
         landed = _review_writes.lands(self.github, self.issue, state, _review_writes.RETURN)
 
-        pinned = self.github.pinned_data(RACED_ISSUE)
+        pinned = self.world.pinned()
         self.assertTrue(landed)
         self.assertEqual(
             {field: pinned.get(field) for field in _COMMITTED}, dict(_COMMITTED),
@@ -604,12 +610,11 @@ class ReturnCommitTest(unittest.TestCase):
 
     def _written(self) -> tuple:
         """What the pinned comment carries, and how many writes it has taken."""
-        return self.github.pinned_data(RACED_ISSUE), self.github.write_state_calls
+        return self.world.pinned(), self.github.write_state_calls
 
     def _reread(self) -> PinnedState:
         """The state this tick holds once it staged the return's moves and read the comment again behind them."""
-        self.github.seed_state(self.issue, **_RETURNED_OVER)
-        state = self.github.read_pinned_state(issue=self.issue)
+        state = self.world.state()
         resolved_over = dict(state.state_data)
         _moves(state, *_RETURN_MOVES)
         _review_comment._records_stand(self.github, self.issue, state, resolved_over, persisted=True)
@@ -631,8 +636,12 @@ class UnreadReplyTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        answered = self._reply("A question this issue already answered.")
+        self.world = seeded(
+            RACED_ISSUE, github=self.github, comments=[answered],
+            **{**_RESOLVED, ISSUE_THREAD_MARK: answered.id, LEDGER: []},
+        )
+        self.issue = self.world.issue
 
     def test_the_unread_reply_is_delivered(self) -> None:
         for reading in _READINGS:
@@ -641,17 +650,14 @@ class UnreadReplyTest(unittest.TestCase):
                 unread = self._raced_on_the_thread(reading)
 
                 batch = _resume_batch._freeze(
-                    self.github, self.issue, self.github.read_pinned_state(self.issue),
+                    self.github, self.issue, self.world.state(),
                 )
 
                 self.assertEqual([reply.id for reply in batch.comments], [unread])
 
     def _raced_on_the_thread(self, reading: _Reading) -> int:
         """Both roads' moves on the thread, then the reread under `reading` and its write; the unread reply's id."""
-        self.github.seed_state(self.issue, **{
-            **_RESOLVED, ISSUE_THREAD_MARK: self._replied("A question this issue already answered."), LEDGER: [],
-        })
-        state = self.github.read_pinned_state(self.issue)
+        state = self.world.state()
         resolved_over = dict(state.state_data)
         read_through = self.github.comment(self.issue, "Another road's notice, read through.").id
         state.set(ISSUE_THREAD_MARK, self._replied("A reply this tick delivered."))
@@ -667,11 +673,13 @@ class UnreadReplyTest(unittest.TestCase):
         self.github.write_pinned_state(self.issue, state)
         return unread
 
+    def _reply(self, body: str) -> FakeComment:
+        """One trusted human reply, numbered above every comment the client holds."""
+        return FakeComment(id=self.github._next_comment_id(), body=body, user=FakeUser("alice"))
+
     def _replied(self, body: str) -> int:
-        """One trusted human reply, above everything the thread holds; its id."""
-        reply = FakeComment(
-            id=self.github._next_comment_id(self.issue), body=body, user=FakeUser("alice"),
-        )
+        """One trusted human reply, above everything the thread holds, put on the thread; its id."""
+        reply = self._reply(body)
         self.issue.comments.append(reply)
         return reply.id
 

@@ -48,11 +48,11 @@ from tests.support.fakes import (
     DEFAULT_BOT_LOGIN,
     DEFAULT_PR_HEAD_SHA,
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakeUser,
     make_issue,
+    seeded,
 )
 from tests.workflow.fixtures import (
     _TEST_SPEC,
@@ -196,14 +196,9 @@ class _EditedUnderReview(_PatchedWorkflowMixin):
     """A `validating` issue whose body a human moved while the reviewer ran."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(
-            SETTLEMENT_ISSUE, label=LABEL_VALIDATING, body=UPDATED_BODY,
-        )
-        self.github.add_issue(self.issue)
-        self.github.add_pr(FakePR(number=SETTLEMENT_PR, head_branch=BRANCH))
-        self.github.seed_state(
-            self.issue,
+        self.world = seeded(
+            SETTLEMENT_ISSUE,
+            label=LABEL_VALIDATING,
             user_content_hash=STALE_HASH,
             dev_agent=BACKEND,
             dev_session_id=DEV_SESSION,
@@ -212,6 +207,10 @@ class _EditedUnderReview(_PatchedWorkflowMixin):
             review_round=1,
             branch=BRANCH,
         )
+        self.github = self.world.github
+        self.issue = self.world.issue
+        self.issue.body = UPDATED_BODY
+        self.github.add_pr(FakePR(number=SETTLEMENT_PR, head_branch=BRANCH))
 
     def _they_say(self, body: str) -> int:
         """Add one reply from a trusted author, above the recorded watermark."""
@@ -255,12 +254,9 @@ class _EditedUnderReview(_PatchedWorkflowMixin):
         """One notice of our own, as a prompt quotes it back to an agent."""
         return _said(DEFAULT_BOT_LOGIN, self.github.posted_comments[which][1])
 
-    def _pinned(self):
-        return self.github.pinned_data(SETTLEMENT_ISSUE)
-
     def _assert_recorded(self, spoke: int, mark: str = _REPLY) -> None:
         """What the issue says it has read, and the revision it says it is at."""
-        pinned = self._pinned()
+        pinned = self.world.pinned()
         recorded = {
             _REPLY: spoke,
             _PAST_OUR_NOTICE: self.issue.comments[-1].id,
@@ -313,7 +309,7 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
                 self.issue, _said(TRUSTED_AUTHOR, GUIDANCE), self._we_said(),
             ),
         )
-        self.assertEqual(self._pinned().get(REVIEW_ROUND), 1)
+        self.assertEqual(self.world.pinned().get(REVIEW_ROUND), 1)
         self._assert_recorded(spoke, _UNTOUCHED)
 
     def test_a_reply_written_mid_run_stays_unread(self) -> None:
@@ -333,7 +329,7 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
                 self.issue, _said(TRUSTED_AUTHOR, GUIDANCE), self._we_said(),
             ),
         )
-        recorded = self._pinned()
+        recorded = self.world.pinned()
         self.assertGreaterEqual(recorded.get(LAST_ACTION_COMMENT_ID), spoke)
         self.assertLess(recorded.get(LAST_ACTION_COMMENT_ID), self.landed)
         self.assertNotEqual(
@@ -349,7 +345,7 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
         # frozen words are handed over. The tick reads the thread for
         # detection, delivery, and the question park's watermark.
         self.github.seed_state(
-            self.issue, **{**self._pinned(), "dev_session_id": None},
+            self.issue, **{**self.world.pinned(), "dev_session_id": None},
         )
         spoke = self._they_say(GUIDANCE)
 
@@ -393,7 +389,7 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
         )
         self.assertNotIn(GUIDANCE, quoted)
         self.assertIn(OVERSIZED_TAIL, quoted)
-        self.assertEqual(self._pinned().get(LAST_ACTION_COMMENT_ID), PARKED_AT)
+        self.assertEqual(self.world.pinned().get(LAST_ACTION_COMMENT_ID), PARKED_AT)
 
     def test_the_report_names_that_revision(self) -> None:
         # The reply that lands while the notice goes out is in the prompt and
@@ -424,7 +420,7 @@ class ValidatingDriftSettlementTest(_EditedUnderReview, unittest.TestCase):
 
     def _assert_stamped(self, before: str, spoke: int) -> None:
         """The revision the report names, the baseline, and the mark agree."""
-        pinned = self._pinned()
+        pinned = self.world.pinned()
         written = _record_state.read_pending_report(PinnedState(state_data=pinned))
         self.assertEqual(
             written.subject.requirements_revision,

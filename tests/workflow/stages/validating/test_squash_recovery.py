@@ -41,7 +41,7 @@ class RecordedCollapseRealGitTest(
 
         self._crashes_before_the_reset(gate)
 
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertEqual(pinned[_support.KEY_COLLAPSE_HEAD], accepted)
         self.assertEqual(pinned[_support.KEY_COLLAPSE_BASE_SHA], self._base_sha())
         self.assertEqual(pinned[_support.KEY_COLLAPSE_COUNT], _support.APPROVED_COMMITS)
@@ -59,7 +59,7 @@ class RecordedCollapseRealGitTest(
         self.assertEqual(self._head_sha(), accepted)
         self.assertNotIn(_support.KEY_COLLAPSE_HEAD, gate.state.state_data)
         # The caller persists this drop with its park. A crash first leaves the original claim for recovery.
-        self.assertEqual(self._pinned(gate)[_support.KEY_COLLAPSE_HEAD], accepted)
+        self.assertEqual(self._world(gate).pinned()[_support.KEY_COLLAPSE_HEAD], accepted)
 
     def test_a_failed_commit_restores_the_branch(self) -> None:
         # The two commits have the base tree, so the soft reset succeeds and git commit finds an empty index diff.
@@ -76,7 +76,7 @@ class RecordedCollapseRealGitTest(
         self.assertIn("squash commit failed", squash_run.error or "")
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), accepted)
-        self.assertNotIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertNotIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def test_a_landed_push_leaves_the_claim(self) -> None:
         # The push is not the end of the collapse: the count on this record is
@@ -100,7 +100,7 @@ class RecordedCollapseRealGitTest(
 
         self.assertFalse(squash_run.success)
         self.assertEqual(self._head_sha(), accepted)
-        self.assertNotIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertNotIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
         # The branch is back on the approved commits, so the caller's notice
         # may say so.
         self.assertEqual(squash_run.standing, _support.BRANCH_INTACT)
@@ -180,7 +180,7 @@ class AuthorizedCollapseRealGitTest(
         accepted = self._head_sha()
         self._crashes_before_the_push(gate)
         squashed = self._head_sha()
-        self.assertEqual(self._pinned(gate)[_support.KEY_APPROVED_SHA], squashed)
+        self.assertEqual(self._world(gate).pinned()[_support.KEY_APPROVED_SHA], squashed)
 
         squash_run = self._squashes(self._next_tick(gate))
 
@@ -208,7 +208,7 @@ class PublishedCollapseRealGitTest(
         gate = self._gate_subject()
         self._crashes_after_the_push(gate)
         squashed = self._head_sha()
-        self.assertNotIn(_support.KEY_RECEIPT_SHA, self._pinned(gate))
+        self.assertNotIn(_support.KEY_RECEIPT_SHA, self._world(gate).pinned())
 
         squash_run = self._squashes(
             self._next_tick(gate), push_result=self._publishes(gate),
@@ -241,7 +241,7 @@ class PublishedCollapseRealGitTest(
         self.assertIsNotNone(squash_run.error)
         self.assertEqual(self._head_sha(), squashed)
         self._assert_branch_carries(_support.COLLAPSED_COMMITS)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertIn(_support.KEY_COLLAPSE_HEAD, pinned)
         self.assertEqual(pinned[_support.KEY_APPROVED_SHA], squashed)
 
@@ -253,7 +253,7 @@ class PublishedCollapseRealGitTest(
         resumed = self._next_tick(gate)
         self._squashes(resumed, push_result=self._publishes(gate))
 
-        pinned = self._pinned(resumed)
+        pinned = self._world(resumed).pinned()
         self.assertEqual(pinned[_support.KEY_RECEIPT_SHA], squashed)
         self.assertIsNone(pinned.get(_support.KEY_APPROVED_SHA))
         self._assert_branch_carries(_support.COLLAPSED_COMMITS)
@@ -301,7 +301,7 @@ class UnfinishedHandoffRealGitTest(
         self.assertIsNotNone(squash_run.error)
         self.assertEqual(self._head_sha(), squashed)
         self._assert_branch_carries(_support.COLLAPSED_COMMITS)
-        pinned = self._pinned(resumed)
+        pinned = self._world(resumed).pinned()
         self.assertIn(_support.KEY_COLLAPSE_HEAD, pinned)
         self.assertEqual(pinned[_support.KEY_COLLAPSE_COUNT], _support.APPROVED_COMMITS)
 

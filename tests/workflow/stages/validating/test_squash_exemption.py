@@ -123,7 +123,7 @@ class SquashedExemptionRealGitTest(
             authorized.phase, _rewrite_values.LateRewritePhase.PUBLISHED,
         )
         self.assertEqual(
-            self._pinned(gate)[KEY_PUBLISHED_SHA], squashed,
+            self._world(gate).pinned()[KEY_PUBLISHED_SHA], squashed,
         )
 
     def test_a_refused_receipt_leaves_the_verdict_put(self) -> None:
@@ -142,7 +142,7 @@ class SquashedExemptionRealGitTest(
 
         self.assertNotEqual(self._head_sha(), accepted)
         self._assert_exempts(gate, accepted)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertEqual(
             pinned[_rewrite_fields.LATE_REWRITE_PHASE],
             str(_rewrite_values.LateRewritePhase.AUTHORIZED),
@@ -196,7 +196,7 @@ class SquashedExemptionRealGitTest(
 
         self.assertFalse(squash_run.success)
         self.assertEqual(self._head_sha(), accepted)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self._assert_exempts(gate, accepted)
         self.assertNotIn(_rewrite_fields.LATE_REWRITE_PHASE, pinned)
         identity = _exemption_reading.read_semantic_identity(
@@ -225,7 +225,7 @@ class UntransferredSquashRealGitTest(
             (gate.issue.number, LABEL_DECOMPOSING), gate.gh.label_history,
         )
         self.assertEqual(
-            self._pinned(gate)[KEY_CANDIDATE_SHA], self._head_sha(),
+            self._world(gate).pinned()[KEY_CANDIDATE_SHA], self._head_sha(),
         )
 
     def test_a_hand_edited_base_is_adjudicated(self) -> None:
@@ -252,7 +252,7 @@ class UntransferredSquashRealGitTest(
         gate.gh.write_pinned_state(gate.issue, gate.state)
 
         self.assertTrue(self._squashes(gate).held)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self._assert_exempts(gate, accepted)
         self.assertEqual(pinned[KEY_CANDIDATE_SHA], self._head_sha())
 
@@ -271,7 +271,7 @@ class UntransferredSquashRealGitTest(
             (gate.issue.number, LABEL_DECOMPOSING), gate.gh.label_history,
         )
         self._assert_exempts(gate, accepted)
-        self.assertNotIn(_rewrite_fields.LATE_REWRITE_PHASE, self._pinned(gate))
+        self.assertNotIn(_rewrite_fields.LATE_REWRITE_PHASE, self._world(gate).pinned())
 
     def test_unadjudicated_work_is_still_measured(self) -> None:
         # The exemption names one commit and only it. An issue that never
@@ -333,7 +333,7 @@ class InterruptedSquashRealGitTest(
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), accepted)
         self._assert_exempts(gate, accepted)
-        self.assertNotIn(_rewrite_fields.LATE_REWRITE_PHASE, self._pinned(gate))
+        self.assertNotIn(_rewrite_fields.LATE_REWRITE_PHASE, self._world(gate).pinned())
         identity = _exemption_reading.read_semantic_identity(
             gate.gh.read_pinned_state(gate.issue),
         )
@@ -371,7 +371,7 @@ class LostGrantRealGitTest(
         self.assertIn(
             (gate.issue.number, LABEL_DECOMPOSING), gate.gh.label_history,
         )
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertEqual(pinned[KEY_CANDIDATE_SHA], self._head_sha())
         # The move the refused write staged is put back, so what the comment
         # exempts is still the commit the adjudication accepted.

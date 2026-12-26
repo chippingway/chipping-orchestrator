@@ -22,7 +22,7 @@ from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.workflow.engine import issue_processing as _issue_processing
 from orchestrator.workflow.late_split import collapses as _collapses
 from orchestrator.workflow.stages.validating import handler as _validating
-from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.fakes import FakePR, FakePRRef, IssueWorld, seeded
 from tests.workflow import verified_approvals as _verified
 from tests.workflow.stages.validating.squash_tick_git_support import (
     APPROVED_COMMITS,
@@ -41,8 +41,9 @@ class HalfMadeCollapseWorld(ApprovedCheckoutMixin):
 
     def setUp(self) -> None:
         self.repo = self.build_checkout()
-        self.github = self._seeded_client()
-        self.issue = self.github.get_issue(ISSUE_NUMBER)
+        self.world = self._seeded()
+        self.github = self.world.github
+        self.issue = self.world.issue
         _verified.verifies_the_approval(self.github, self.issue)
         self._crashes_between_the_reset_and_the_commit()
 
@@ -98,16 +99,12 @@ class HalfMadeCollapseWorld(ApprovedCheckoutMixin):
         )
         self.github.write_pinned_state(self.issue, state)
 
-    def _seeded_client(self) -> FakeGitHubClient:
+    def _seeded(self) -> IssueWorld:
         """The issue this branch belongs to, mid-review, with its PR open on the approved head."""
-        github = FakeGitHubClient()
-        github.add_issue(make_issue(ISSUE_NUMBER, label=LABEL_VALIDATING))
-        github.add_pr(FakePR(
+        world = seeded(ISSUE_NUMBER, label=LABEL_VALIDATING, pr_number=PR_NUMBER, branch=self.repo.branch)
+        world.github.add_pr(FakePR(
             number=PR_NUMBER,
             head_branch=self.repo.branch,
             head=FakePRRef(sha=self.repo.accepted),
         ))
-        github.seed_state(
-            ISSUE_NUMBER, pr_number=PR_NUMBER, branch=self.repo.branch,
-        )
-        return github
+        return world

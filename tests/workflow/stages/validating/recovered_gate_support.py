@@ -27,12 +27,10 @@ from orchestrator.git.measurement.models import FrozenCommit as FrozenCommit
 from orchestrator.git.worktrees import paths as _worktree_paths
 from tests.support import fakes
 from tests.workflow import fixtures
-from tests.workflow.stages import implementing_fixing_test_cases
 
 config = _config
 patch = mock.patch
 MagicMock = mock.MagicMock
-IssueScenario = implementing_fixing_test_cases.IssueScenario
 
 MEASURED_BASE_SHA = fixtures.MEASURED_BASE_SHA
 LABEL_DECOMPOSING = fixtures.LABEL_DECOMPOSING
@@ -135,10 +133,6 @@ DECOMPOSE = "DECOMPOSE"
 class _RecoveredPublicationAssertions:
     """What a tick that went through the gate on this seam looks like after."""
 
-    def _pinned(self, scenario) -> dict:
-        """What the pinned comment says once this tick has finished."""
-        return scenario.github.pinned_data(RECOVERY_ISSUE)
-
     def _assert_pushed_once(self, mocks):
         """One push went out, reported so its keywords can be read off it."""
         pushed = mocks[PUSH_BRANCH]
@@ -155,14 +149,14 @@ class _RecoveredPublicationAssertions:
 
     def _assert_park_stands(self, scenario, reason: str) -> None:
         """The park is where the tick found it, and nothing was announced."""
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertTrue(pinned[AWAITING_HUMAN])
         self.assertEqual(pinned[PARK_REASON], reason)
         self.assertEqual(scenario.github.posted_comments, [])
 
     def _assert_park_cleared(self, scenario) -> None:
         """The park healed, so the flags are down and the label has not moved."""
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertFalse(pinned[AWAITING_HUMAN])
         self.assertIsNone(pinned[PARK_REASON])
         self.assertEqual(scenario.github.label_history, [])
@@ -189,10 +183,7 @@ class _RecoveredPublicationMixin(
         park's own mention, so the thread is left exactly as the park left it
         and the watermark is the mention's own id.
         """
-        github = fakes.FakeGitHubClient()
-        issue = fakes.make_issue(RECOVERY_ISSUE, label=LABEL_VALIDATING)
-        github.add_issue(issue)
-        seeded = {
+        parked = {
             "pr_number": RECOVERY_PR,
             "branch": fixtures._issue_branch(RECOVERY_ISSUE),
             "dev_agent": fixtures.BACKEND_CLAUDE,
@@ -202,12 +193,12 @@ class _RecoveredPublicationMixin(
             PARK_REASON: reason,
             fixtures.LAST_ACTION_COMMENT_ID: PARK_MENTION_ID,
         }
-        seeded.update(extra_state)
-        github.seed_state(RECOVERY_ISSUE, **seeded)
+        parked.update(extra_state)
+        scenario = fakes.seeded(RECOVERY_ISSUE, label=LABEL_VALIDATING, **parked)
         fixtures._open_pr_for(
-            github, issue_number=RECOVERY_ISSUE, pr_number=RECOVERY_PR,
+            scenario.github, issue_number=RECOVERY_ISSUE, pr_number=RECOVERY_PR,
         )
-        return IssueScenario(github, issue)
+        return scenario
 
     def _seed_deferred_push(self, **extra_state):
         """The park a gated push that missed leaves behind.
