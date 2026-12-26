@@ -34,7 +34,7 @@ import time
 import unittest
 from pathlib import Path
 
-from orchestrator.observability.analytics.query import rollup_reads
+from orchestrator.observability.analytics.query import requests as read_requests, rollup_reads
 from tests.repository import (
     analytics_db_test_support as analytics,
     analytics_sync_test_support as support,
@@ -210,11 +210,12 @@ class LiveSyncTest(_DatabaseCase):
             ran = self.sync.script(_RUN)
             self.assertEqual((ran.returncode, ran.stderr), (0, ""))
         output = self.output()
-        series = rollup_reads.get_time_series(db_url=self.db_url)
+        connection = read_requests.ReadConnection(db_url=self.db_url)
+        series = rollup_reads.get_time_series(connection=connection)
         counted = {
             "events": self.scalar(_EVENT_TOTAL),
             "rollup": self.scalar(_ROLLUP_TOTAL),
-            "summary": rollup_reads.get_summary(db_url=self.db_url).total_events,
+            "summary": rollup_reads.get_summary(connection=connection).total_events,
             "time series": sum(point.count for point in series),
         }
 

@@ -9,11 +9,10 @@ operator opens once a run in that listing raised a question only the sequence
 answers -- what ran before it, how long each step took, and where the cost
 went.
 
-It is the one read on the page issued outside the cached wrappers, because it
-is scoped by more than a cache key carries: those keys are hashed per window
-and filter set, and a trace is narrowed to one issue on top of them. It still
-enters the shared connection scope, so it runs on the socket the waves above it
-opened rather than dialing one of its own.
+It is read outside the cached read table and is not cached at all, under the
+same selection the window's reads are narrowed by. It still enters the shared
+connection scope, so it runs on the socket the waves above it opened rather
+than dialing one of its own.
 
 A repository has to be picked before a number narrows anything. GitHub issue
 numbers repeat across repositories, so a trace opened while every repo is
@@ -37,7 +36,6 @@ from typing import Any
 from orchestrator.observability.analytics.query import connections, raw_reads
 from orchestrator.observability.analytics.query.run_models import IssueEventRow
 from orchestrator.observability.dashboard import (
-    filter_binding,
     page_models,
     scoped_reads,
     spend_text,
@@ -69,15 +67,7 @@ def read_issue_trace(
     filters: page_models.DashboardFilters,
 ) -> list[IssueEventRow]:
     """Read one issue's trace inside the scope the page's reads share."""
-    return scoped_reads.scoped_read(
-        raw_reads.get_issue_events,
-        repo=filters.repo,
-        issue=filters.issue_input,
-        start=filters.window.start,
-        end=filters.window.end,
-        events=filter_binding.filter_list(filters.events),
-        stages=filter_binding.filter_list(filters.stages),
-    )
+    return scoped_reads.scoped_read(raw_reads.get_issue_events, filters.selection)
 
 
 def render_drilldown_view(
@@ -88,7 +78,8 @@ def render_drilldown_view(
     if filters.issue_input is None:
         return
     modules.st.subheader(f"Issue #{filters.issue_input} drill-down")
-    if filters.repo is None:
+    repo = filters.selection.repo
+    if repo is None:
         modules.st.info(MISSING_REPO_MESSAGE)
         return
     try:
@@ -106,5 +97,5 @@ def render_drilldown_view(
     else:
         modules.st.info(
             "No analytics events recorded for "
-            f"`{filters.repo}#{filters.issue_input}` under the current filters."
+            f"`{repo}#{filters.issue_input}` under the current filters."
         )

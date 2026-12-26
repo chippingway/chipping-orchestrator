@@ -1,13 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a page narrows its window by, and the key that reads follow it."""
+"""What a page narrows and displays its window by."""
 
 from __future__ import annotations
 
 import unittest
 from datetime import UTC, datetime, timedelta
 
-from orchestrator.observability.dashboard import filters, windows
+from orchestrator.observability.dashboard import filters
 from tests.observability.dashboard import dashboard_test_support as fixtures
 
 # The offset the page opens on. It is documented as UTC+7 rather than merely
@@ -31,10 +31,6 @@ _NOON_UTC = datetime(
 )
 
 _NOON_NAIVE = _NOON_UTC.replace(tzinfo=None)
-
-_CACHE_REPO = "acme/widgets"
-
-_EVENT_NAMES = ("agent_exit", "stage_enter")
 
 _STAGE_NAMES = ("implementing",)
 
@@ -167,55 +163,6 @@ class ResolveStageFilterTest(unittest.TestCase):
             available=(*_STAGE_NAMES, _OTHER_STAGE),
         )
         self.assertEqual(resolved, list(_STAGE_NAMES))
-
-
-class CacheKeyTest(unittest.TestCase):
-    """Every cached read is stored under this key.
-
-    Streamlit hashes it, so the multiselect lists have to become tuples, and
-    `None` has to survive so the tri-state filter contract (None / [] / [...])
-    does not collapse at the cache layer.
-    """
-
-    def test_lists_become_tuples(self) -> None:
-        window = windows.to_window(fixtures.MAY01, fixtures.MAY07)
-        key = filters.cache_key(
-            window,
-            _CACHE_REPO,
-            list(_EVENT_NAMES),
-            list(_STAGE_NAMES),
-            _ISSUE_NUMBER,
-        )
-        self.assertEqual(
-            key,
-            (
-                window.start,
-                window.end,
-                _CACHE_REPO,
-                _EVENT_NAMES,
-                _STAGE_NAMES,
-                _ISSUE_NUMBER,
-            ),
-        )
-        hash(key)
-
-    def test_none_is_preserved(self) -> None:
-        window = windows.to_window(fixtures.MAY01, fixtures.MAY07)
-        key = filters.cache_key(window, None, None, None, None)
-        self.assertEqual(
-            key, (window.start, window.end, None, None, None, None),
-        )
-
-    def test_empty_list_distinct_from_none(self) -> None:
-        # Empty events / stages mean "cleared multiselect, show nothing"; the
-        # key keeps the empty tuple distinct from None so the two SQL shapes
-        # cannot collide in cache.
-        window = windows.to_window(fixtures.MAY01, fixtures.MAY07)
-        empty = filters.cache_key(window, _CACHE_REPO, [], [], None)
-        unfiltered = filters.cache_key(window, _CACHE_REPO, None, None, None)
-        self.assertNotEqual(empty, unfiltered)
-        self.assertEqual(empty.events, ())
-        self.assertEqual(empty.stages, ())
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from datetime import datetime
 
 from orchestrator.observability.analytics.query.breakdown_reads import get_unpriced_reasons
 from orchestrator.observability.analytics.query.cost_models import UnpricedReasonRow
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.usage import cost_evidence as usage_cost, unpriced as usage_unpriced
 from tests.observability.analytics.analytics_assertions import assert_sql_fragments
 from tests.observability.analytics.query.query_fake_driver import FakeConnect, FakeConnection
@@ -42,17 +43,21 @@ class UnpricedReasonReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_answers_empty(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_unpriced_reasons(connect=FakeConnect()), [])
+            self.assertEqual(get_unpriced_reasons(connection=FakeConnect().as_read_connection), [])
 
     def test_no_agent_exit_selected_never_dials(self) -> None:
         for events in ([_STAGE_ENTER], []):
             with self.subTest(events=events), configured_db_url():
-                self.assertEqual(get_unpriced_reasons(events=events, connect=FakeConnect()), [])
+                reasons = get_unpriced_reasons(
+                    WindowFilters(events=events),
+                    connection=FakeConnect().as_read_connection,
+                )
+                self.assertEqual(reasons, [])
 
     def test_rows_come_back_as_ranked(self) -> None:
         conn = FakeConnection(rows=_RANKED)
         with configured_db_url():
-            rows = get_unpriced_reasons(connect=conn.as_connect)
+            rows = get_unpriced_reasons(connection=conn.as_read_connection)
         self.assertEqual(rows, [UnpricedReasonRow(*ranked) for ranked in _RANKED])
 
     def test_the_scan_counts_every_selected_run(self) -> None:
@@ -63,11 +68,8 @@ class UnpricedReasonReadTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_unpriced_reasons(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                events=["agent_exit", _STAGE_ENTER],
-                connect=conn.as_connect,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO, events=["agent_exit", _STAGE_ENTER]),
+                connection=conn.as_read_connection,
             )
         scan_sql, bindings = conn.executed[0]
         assert_sql_fragments(

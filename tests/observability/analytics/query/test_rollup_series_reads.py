@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.query.cost_cohorts import ROLLUP_COST_COHORT_SQL
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.rollup_reads import (
     get_throughput_breakdown,
     get_time_series,
@@ -113,12 +114,12 @@ class TimeSeriesReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_plots_nothing(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_time_series(connect=FakeConnect()), [])
+            self.assertEqual(get_time_series(connection=FakeConnect().as_read_connection), [])
 
     def test_each_aggregate_rides_on_its_cell(self) -> None:
         conn = FakeConnection(rows=(_cell(_DAY, _AGENT_EXIT, 3, _COSTS, _TOKEN_CELLS),))
         with configured_db_url():
-            points = get_time_series(connect=conn.as_connect)
+            points = get_time_series(connection=conn.as_read_connection)
         self.assertEqual(len(points), 1)
         assert_row_fields(self, points[0], _EXPECTED_CELL)
         self.assertEqual(points[0].cost, cohort_cases.cohort(*_COSTS))
@@ -144,7 +145,7 @@ class TimeSeriesReadTest(unittest.TestCase):
         # than a spend of zero, and no tokens.
         conn = FakeConnection(rows=(_cell(_DAY, _STAGE_ENTER, 5),))
         with configured_db_url():
-            point = get_time_series(connect=conn.as_connect)[0]
+            point = get_time_series(connection=conn.as_read_connection)[0]
         self.assertTrue(point.cost.is_empty)
         self.assertIsNone(point.cost.evidence.total_usd)
         self.assertEqual((point.total_tokens, point.unknown_token_runs), (0, 0))
@@ -153,7 +154,7 @@ class TimeSeriesReadTest(unittest.TestCase):
         narrow = _cell(_DAY, _AGENT_EXIT, 1)[:-1]
         conn = FakeConnection(rows=(narrow,))
         with configured_db_url(), self.assertRaises(ValueError):
-            get_time_series(connect=conn.as_connect)
+            get_time_series(connection=conn.as_read_connection)
 
     def test_a_widened_day_narrows_back_to_a_date(self) -> None:
         # Some drivers hand the `day` column back as a timestamp even where the
@@ -164,7 +165,7 @@ class TimeSeriesReadTest(unittest.TestCase):
             _cell(_NEXT_DAY, _STAGE_ENTER, 7),
         ))
         with configured_db_url():
-            points = get_time_series(connect=conn.as_connect)
+            points = get_time_series(connection=conn.as_read_connection)
         self.assertEqual([point.day for point in points], [_DAY, _NEXT_DAY])
 
 
@@ -173,15 +174,15 @@ class ThroughputReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_counts_nothing(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_throughput_breakdown(connect=FakeConnect()), [])
+            self.assertEqual(get_throughput_breakdown(connection=FakeConnect().as_read_connection), [])
 
     def test_a_selection_without_terminals_stops(self) -> None:
         for selection in _EMPTY_SELECTIONS:
             with self.subTest(selection=selection), configured_db_url():
                 self.assertEqual(
                     get_throughput_breakdown(
-                        connect=FakeConnect(),
-                        **selection,
+                        WindowFilters(**selection),
+                        connection=FakeConnect().as_read_connection,
                     ),
                     [],
                 )
@@ -189,7 +190,7 @@ class ThroughputReadTest(unittest.TestCase):
     def test_each_day_is_a_resolved_rejected_pair(self) -> None:
         conn = FakeConnection(rows=((_DAY, 3, 1), (_NEXT_DAY, 5, 0)))
         with configured_db_url():
-            rows = get_throughput_breakdown(connect=conn.as_connect)
+            rows = get_throughput_breakdown(connection=conn.as_read_connection)
         self.assertEqual(
             [(row.day, row.resolved, row.rejected) for row in rows],
             [(_DAY, 3, 1), (_NEXT_DAY, 5, 0)],
@@ -207,8 +208,8 @@ class ThroughputReadTest(unittest.TestCase):
         conn = FakeConnection(rows=((_DAY, 1, 0),))
         with configured_db_url():
             rows = get_throughput_breakdown(
-                stages=[_DONE, _STAGE_IMPLEMENTING],
-                connect=conn.as_connect,
+                WindowFilters(stages=[_DONE, _STAGE_IMPLEMENTING]),
+                connection=conn.as_read_connection,
             )
         self.assertEqual(len(rows), 1)
         _, bindings = conn.executed[0]

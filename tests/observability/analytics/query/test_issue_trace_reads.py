@@ -13,10 +13,10 @@ import unittest
 from datetime import UTC, datetime
 from types import MappingProxyType
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.raw_reads import get_issue_events
 from orchestrator.observability.analytics.query.run_models import IssueEventRow
-from tests.observability.analytics import analytics_usage_cases as cases
-from tests.observability.analytics.analytics_assertions import assert_row_fields, assert_sql_fragments
+from tests.observability.analytics import analytics_assertions as assertions, analytics_usage_cases as cases
 from tests.observability.analytics.query.query_fake_driver import (
     FakeConnect,
     FakeConnection,
@@ -92,9 +92,8 @@ def _read_one_event(row: tuple) -> IssueEventRow:
     """Read `row` back as the only event of one issue's trace."""
     with configured_db_url():
         trace = get_issue_events(
-            repo=_REPO,
-            issue=_ISSUE,
-            connect=FakeConnection(rows=(row,)).as_connect,
+            WindowFilters(repo=_REPO, issue=_ISSUE),
+            connection=FakeConnection(rows=(row,)).as_read_connection,
         )
     return trace[0]
 
@@ -105,7 +104,7 @@ class IssueEventsTest(unittest.TestCase):
     def test_an_unconfigured_database_returns_nothing(self) -> None:
         with configured_db_url(None):
             self.assertEqual(
-                get_issue_events(repo=_REPO, issue=1, connect=FakeConnect()),
+                get_issue_events(WindowFilters(repo=_REPO, issue=1), connection=FakeConnect().as_read_connection),
                 [],
             )
 
@@ -115,9 +114,12 @@ class IssueEventsTest(unittest.TestCase):
             trace_row(_AGENT_EXIT_COLUMNS, cost=cases.REPORTED),
         ))
         with configured_db_url():
-            rows = get_issue_events(repo=_REPO, issue=_ISSUE, connect=conn.as_connect)
+            rows = get_issue_events(
+                WindowFilters(repo=_REPO, issue=_ISSUE),
+                connection=conn.as_read_connection,
+            )
         self.assertEqual([row.event for row in rows], [_STAGE_ENTER, _AGENT_EXIT])
-        assert_row_fields(
+        assertions.assert_row_fields(
             self,
             rows[1],
             {
@@ -133,7 +135,7 @@ class IssueEventsTest(unittest.TestCase):
         scan_sql, bindings = conn.executed[0]
         self.assertIn("ORDER BY ts ASC, id ASC", scan_sql)
         self.assertEqual(bindings, (_REPO, _ISSUE))
-        assert_sql_fragments(
+        assertions.assert_sql_fragments(
             self,
             scan_sql,
             ("session_id", "review_round", "retry_count", "timed_out", "extras", "gemini_rates_verified_on"),
@@ -167,15 +169,11 @@ class IssueEventsTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_issue_events(
-                repo=_REPO,
-                issue=_ISSUE,
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                events=[_AGENT_EXIT],
-                connect=conn.as_connect,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO, events=[_AGENT_EXIT], issue=_ISSUE),
+                connection=conn.as_read_connection,
             )
         scan_sql, bindings = conn.executed[0]
-        assert_sql_fragments(
+        assertions.assert_sql_fragments(
             self,
             scan_sql,
             ("ts >= %s", "ts < %s", "event IN (%s)"),
@@ -192,13 +190,19 @@ class IssueEventsTest(unittest.TestCase):
             with self.subTest(selection=selection), configured_db_url():
                 self.assertEqual(
                     get_issue_events(
-                        repo=_REPO,
-                        issue=_ISSUE,
-                        connect=FakeConnect(),
-                        **selection,
+                        WindowFilters(repo=_REPO, issue=_ISSUE, **selection),
+                        connection=FakeConnect().as_read_connection,
                     ),
                     [],
                 )
+
+    def test_a_trace_needs_both_a_repo_and_an_issue(self) -> None:
+        # GitHub issue numbers repeat across repositories, so a trace missing
+        # either half would read runs that share nothing but a number; it is
+        # refused before any connection is dialed.
+        for filters in (WindowFilters(issue=_ISSUE), WindowFilters(repo=_REPO), WindowFilters()):
+            with self.subTest(filters=filters), configured_db_url(), self.assertRaises(ValueError):
+                get_issue_events(filters, connection=FakeConnect().as_read_connection)
 
 
 class TracedRunCostTest(unittest.TestCase):
@@ -218,7 +222,7 @@ class TracedRunCostTest(unittest.TestCase):
         # nothing it could state, rather than as measured values or a zero.
         event = _read_one_event(_STAGE_ENTER_ROW)
         self.assertEqual(event.event, _STAGE_ENTER)
-        assert_row_fields(self, event, _UNCORRELATED)
+        assertions.assert_row_fields(self, event, _UNCORRELATED)
 
 
 if __name__ == "__main__":

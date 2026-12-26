@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from orchestrator.observability.analytics.query import rollup_reads
+from orchestrator.observability.analytics.query import requests as read_requests, rollup_reads
 from orchestrator.observability.analytics.query.overview_models import Summary
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.analytics.sync.models import SyncResult
@@ -138,8 +138,8 @@ class Migration:
         )
         self.rehearsal.replayed = self._sync(self.ports.restored)
         self.rehearsal.summaries = (
-            rollup_reads.get_summary(db_url=_url(self.ports.source)),
-            rollup_reads.get_summary(db_url=_url(self.ports.restored)),
+            rollup_reads.get_summary(connection=read_requests.ReadConnection(db_url=_url(self.ports.source))),
+            rollup_reads.get_summary(connection=read_requests.ReadConnection(db_url=_url(self.ports.restored))),
         )
         _succeeded(subprocess.run(
             (support.DOCKER, "stop", restored), capture_output=True, text=True, check=False,

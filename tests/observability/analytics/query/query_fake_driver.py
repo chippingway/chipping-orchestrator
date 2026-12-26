@@ -23,6 +23,8 @@ from types import SimpleNamespace
 from typing import Any, Self
 from unittest.mock import patch
 
+from orchestrator.observability.analytics.query.requests import ReadConnection
+
 _DRIVER = "psycopg"
 
 # One recorded dial: the URL asked for and the keywords it was asked with.
@@ -111,6 +113,11 @@ class FakeConnection:
         """Serve as the owner's `connect(db_url) -> conn` factory."""
         return self
 
+    @property
+    def as_read_connection(self) -> ReadConnection:
+        """The connection record a read dials this connection through, on the configured URL."""
+        return ReadConnection(connect=self.as_connect)
+
 
 class FakeConnect:
     """One dial at a time, standing in for both factories a read can meet.
@@ -138,6 +145,11 @@ class FakeConnect:
         if isinstance(opened, BaseException):
             raise opened
         return opened
+
+    @property
+    def as_read_connection(self) -> ReadConnection:
+        """The connection record a read dials through this factory, on the configured URL."""
+        return ReadConnection(connect=self)
 
     @property
     def urls(self) -> list[str | None]:

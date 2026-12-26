@@ -77,7 +77,9 @@ class LiveGroupedReadsTest(unittest.TestCase):
             run.sync_jsonl_to_postgres(log_path=path, db_url=self.database.db_url)
 
     def test_each_stage_folds_its_runs(self) -> None:
-        stages = {row.stage: row for row in rollup_reads.get_stage_breakdown(db_url=self.database.db_url)}
+        stages = {row.stage: row for row in rollup_reads.get_stage_breakdown(
+            connection=self.database.read_connection,
+        )}
         for stage, records in grouped.grouped(itemgetter(grouped.STAGE)).items():
             row = stages[stage]
             with self.subTest(stage=stage):
@@ -90,7 +92,7 @@ class LiveGroupedReadsTest(unittest.TestCase):
         self.assertEqual(stages[grouped.IMPLEMENTING].count, 2)
 
     def test_each_backend_counts_declared_tokens(self) -> None:
-        backends = rollup_reads.get_backend_efficiency(db_url=self.database.db_url)
+        backends = rollup_reads.get_backend_efficiency(connection=self.database.read_connection)
         expected = grouped.grouped(lambda record: record.get("backend") or "unknown")
         self.assertEqual({row.backend for row in backends}, set(expected))
         for row in backends:
@@ -101,7 +103,7 @@ class LiveGroupedReadsTest(unittest.TestCase):
                 self.assertEqual(tokens, grouped.declared_tokens(records))
 
     def test_each_repository_folds_its_runs(self) -> None:
-        repos = rollup_reads.get_repo_breakdown(db_url=self.database.db_url)
+        repos = rollup_reads.get_repo_breakdown(connection=self.database.read_connection)
         expected = grouped.grouped(itemgetter("repo"))
         self.assertEqual({row.repo for row in repos}, set(expected))
         for row in repos:
@@ -113,7 +115,9 @@ class LiveGroupedReadsTest(unittest.TestCase):
     def test_each_round_role_folds_its_runs(self) -> None:
         # Only development and review runs are filed under a round, each role's
         # apart; a role with no run in a round reads as the empty cohort.
-        reads = _role_reads(breakdown_reads.get_review_round_breakdown(db_url=self.database.db_url))
+        reads = _role_reads(breakdown_reads.get_review_round_breakdown(
+            connection=self.database.read_connection,
+        ))
         expected = grouped.grouped(
             _round_key,
             (record for record in grouped.RUNS if record["agent_role"] in _REVIEWED_ROLES),
@@ -127,7 +131,7 @@ class LiveGroupedReadsTest(unittest.TestCase):
                 _assert_bands(self, role_read.bands, records, role_read.cost)
 
     def test_a_round_folds_both_roles(self) -> None:
-        for row in breakdown_reads.get_review_round_breakdown(db_url=self.database.db_url):
+        for row in breakdown_reads.get_review_round_breakdown(connection=self.database.read_connection):
             records = tuple(
                 record for record in grouped.RUNS if _round_key(record) in {
                     (row.bucket, grouped.DEVELOPER), (row.bucket, grouped.REVIEWER),

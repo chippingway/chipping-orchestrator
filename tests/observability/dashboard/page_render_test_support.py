@@ -27,6 +27,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import DataExtent
 from orchestrator.observability.dashboard import page_models, windows
 
@@ -53,11 +54,8 @@ TZ_OFFSET = 3
 
 # The filter set a page nobody narrowed carries: the window and nothing else.
 WIDE_OPEN_FILTERS = page_models.DashboardFilters(
-    window=WINDOW,
-    repo=None,
+    selection=WindowFilters(start=WINDOW.start, end=WINDOW.end),
     issue_input=None,
-    events=None,
-    stages=None,
 )
 
 # The theme, with each formatter marking what it was handed so a case can say

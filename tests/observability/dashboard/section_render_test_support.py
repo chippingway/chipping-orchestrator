@@ -35,7 +35,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
-from orchestrator.observability.analytics.query.overview_models import Summary
+from orchestrator.observability.analytics.query import filters as query_filters, overview_models
 from orchestrator.observability.analytics.query.run_models import (
     AgentExitRow,
     IssueEventRow,
@@ -211,39 +211,43 @@ def frames() -> SimpleNamespace:
 def traced_filters() -> page_models.DashboardFilters:
     """What the sidebar resolved: a repo, an issue, and two narrowings."""
     return page_models.DashboardFilters(
-        window=WINDOW,
-        repo=RUN_REPO,
+        selection=query_filters.WindowFilters(
+            start=WINDOW.start,
+            end=WINDOW.end,
+            repo=RUN_REPO,
+            events=TRACE_EVENTS,
+            stages=TRACE_STAGES,
+            issue=ISSUE_NUMBER,
+        ),
         issue_input=ISSUE_NUMBER,
-        events=TRACE_EVENTS,
-        stages=TRACE_STAGES,
     )
 
 
 def traced_reads(
-    getter: Callable[..., Any], /, **read_filters: Any,
+    read: Callable[..., Any], filters: Any, /, **options: Any,
 ) -> list[IssueEventRow]:
     """Stand in for the scope entry, answering with what it was bound by.
 
     The trace is drawn from these rows, so every narrowing the section handed
     down is read back off the table an operator sees rather than off a record
-    of the call. The getter is the drilldown module's own contract and is
+    of the call. The read is the drilldown module's own contract and is
     checked there.
     """
     scope = TRACE_SCOPE.format(
-        repo=read_filters["repo"],
-        issue=read_filters["issue"],
-        end=read_filters["end"].date(),
+        repo=filters.repo,
+        issue=filters.issue,
+        end=filters.end.date(),
     )
     return [
         replace(
             _TRACED_EVENT,
-            ts=read_filters["start"],
+            ts=filters.start,
             event=event,
             stage=stage,
             event_result=scope,
         )
-        for event in read_filters["events"] or ()
-        for stage in read_filters["stages"] or ()
+        for event in filters.events or ()
+        for stage in filters.stages or ()
     ]
 
 
@@ -256,5 +260,5 @@ def section_rows() -> dict[str, Any]:
         "skill_adoption_rows": [_ADOPTION_CELL],
         "skill_matrix_rows": [_MATRIX_CELL],
         "skill_rows": [_TRIGGER_COHORT],
-        "summary": Summary(total_agent_runs=AGENT_RUNS),
+        "summary": overview_models.Summary(total_agent_runs=AGENT_RUNS),
     }

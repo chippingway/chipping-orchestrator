@@ -2,10 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one read filters by, and the clause a filter set accumulates into.
 
-`WindowFilters` is the selection every read family accepts -- the window
-bounds, the repo, the issue, and the event / stage multiselects -- carried as
-one value, so a dimension the dashboard threads into one aggregate reaches all
-of them. Its three projections are how a caller narrows that set: for a view
+`WindowFilters` is the one selection every filtered read accepts -- every
+read but the two that describe the whole database -- holding the window
+bounds, the repo, the issue, and the event / stage multiselects as one value,
+so a dimension the dashboard threads into one aggregate reaches all of them.
+It is hashable, which is what lets the dashboard cache a read under it: a
+multiselect is held as a tuple whatever sequence it arrived as, with `None` for
+"no clause" and the empty tuple for the cleared selection that must match
+nothing. Its three projections are how a caller narrows that set: for a view
 with no `event` column, for repo-level catalog rows, and for a session's
 evidence from before the window.
 
@@ -25,7 +29,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class WindowFilters:
-    """The common window and selection filters accepted by readers."""
+    """The window and selection filters a filtered read narrows by, hashable as a cache key."""
 
     start: datetime | None = None
     end: datetime | None = None
@@ -33,6 +37,10 @@ class WindowFilters:
     events: Sequence[str] | None = None
     stages: Sequence[str] | None = None
     issue: int | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "events", _held_selection(self.events))
+        object.__setattr__(self, "stages", _held_selection(self.stages))
 
     def without_events(self) -> WindowFilters:
         """Return filters suitable for a view with no `event` column."""
@@ -92,3 +100,14 @@ class WhereBuilder:
             return "", self.bindings
         where_clause = " AND ".join(self.conditions)
         return f" WHERE {where_clause}", self.bindings
+
+
+def _held_selection(selection: Sequence[str] | None) -> tuple[str, ...] | None:
+    if selection is None:
+        return None
+    return tuple(selection)
+
+
+# What a read narrows by when its caller names no filter: every row the
+# database holds.
+UNFILTERED = WindowFilters()

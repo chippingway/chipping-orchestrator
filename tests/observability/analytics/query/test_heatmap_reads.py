@@ -6,6 +6,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.observability.analytics.query.breakdown_reads import get_hourly_heatmap
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.token_totals import EVENT_TOKEN_TOTAL_SQL
 from tests.observability.analytics.analytics_assertions import assert_column_values, assert_sql_fragments
 from tests.observability.analytics.query.query_fake_driver import (
@@ -40,12 +41,12 @@ class HourlyHeatmapReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_answers_empty(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_hourly_heatmap(connect=FakeConnect()), [])
+            self.assertEqual(get_hourly_heatmap(connection=FakeConnect().as_read_connection), [])
 
     def test_each_cell_carries_count_and_tokens(self) -> None:
         conn = FakeConnection(rows=_CELLS)
         with configured_db_url():
-            cells = get_hourly_heatmap(connect=conn.as_connect)
+            cells = get_hourly_heatmap(connection=conn.as_read_connection)
         assert_column_values(
             self,
             cells,
@@ -64,11 +65,13 @@ class HourlyHeatmapReadTest(unittest.TestCase):
         # rides beside the count so a page can render intensity by spend rather
         # than by the many cheap rows that dwarf the agent runs: the runs'
         # stored non-overlapping totals, with an unknown total counted only on
-        # an `agent_exit` row, since every other event states none.
+        # an `agent_exit` row, since every other event states none. A caller
+        # naming no offset is bucketed in UTC.
         conn = FakeConnection(rows=(_CELL,))
         with configured_db_url():
-            get_hourly_heatmap(connect=conn.as_connect)
-        scan_sql, _ = conn.executed[0]
+            get_hourly_heatmap(connection=conn.as_read_connection)
+        scan_sql, bindings = conn.executed[0]
+        self.assertEqual(bindings, (0, 0))
         assert_sql_fragments(
             self,
             scan_sql,
@@ -90,7 +93,7 @@ class HourlyHeatmapReadTest(unittest.TestCase):
         # than a short circuit.
         conn = FakeConnection(rows=(_CELL,))
         with configured_db_url():
-            get_hourly_heatmap(events=[_AGENT_EXIT], connect=conn.as_connect)
+            get_hourly_heatmap(WindowFilters(events=[_AGENT_EXIT]), connection=conn.as_read_connection)
         scan_sql, bindings = conn.executed[0]
         self.assertIn("event IN (%s)", scan_sql)
         self.assertIn(_AGENT_EXIT, bindings)
@@ -104,8 +107,8 @@ class HourlyHeatmapReadTest(unittest.TestCase):
             conn = FakeConnection(rows=(_CELL,))
             with self.subTest(tz_offset=tz_offset), configured_db_url():
                 get_hourly_heatmap(
+                    connection=conn.as_read_connection,
                     tz_offset_hours=tz_offset,
-                    connect=conn.as_connect,
                 )
             scan_sql, bindings = conn.executed[0]
             assert_sql_fragments(
