@@ -336,7 +336,7 @@ def _pinned_as(
     ):
         return True
     commit.state.withheld = True
-    if fresh is None or not _record_admission.refuses(issue, fresh, "going no further"):
+    if fresh is None or not _record_admission.refuses(fresh, "going no further"):
         log.warning(
             "issue=#%d reads another pinned record than its ready decision expects; going no further", issue.number,
         )

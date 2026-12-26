@@ -54,6 +54,9 @@ while that review stands (`carry_answers`), which the pinned comment alone
 says: the approval squash's carry is bound to the approved review, so a
 review returned since, or the record removed or replaced by hand, leaves it
 answering for nothing.
+
+The first of those questions is asked of any revision, not only the current
+record's (`outranked`).
 """
 from __future__ import annotations
 
@@ -98,7 +101,7 @@ def settled_artifact(
     still the one that settled, rather than from a second one that could
     find it edited.
     """
-    if _outranked(state, current):
+    if outranked(state, current.revision):
         return _evidence_models.ReportEvidence(
             _evidence_models.ReportEvidenceVerdict.DEFER,
             "verification evidence newer than the current record is recorded",
@@ -178,10 +181,17 @@ def carry_answers(state: PinnedState) -> bool:
     return _subject.subject_verdict(state, current.binding) is None
 
 
-def _outranked(state: PinnedState, current: _records.CurrentEvidence) -> bool:
-    """Whether this issue spent a revision past the current record's, or nobody can say."""
+def outranked(state: PinnedState, revision: int) -> bool:
+    """Whether this issue spent a revision past `revision`, or nobody can say.
+
+    Read off the revision floor every record raises in its own write
+    (`verification_record_state`), so a transaction recorded past it and since
+    dropped still counts: evidence at `revision` is no longer the latest this
+    issue recorded, and where nobody can say what was spent, nobody can say it
+    is.
+    """
     latest = _record_state._latest_revision(state)
-    return latest is None or latest > current.revision
+    return latest is None or latest > revision
 
 
 def handoff_describes(state: PinnedState, current: _records.CurrentEvidence) -> bool:

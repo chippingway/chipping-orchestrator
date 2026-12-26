@@ -330,7 +330,7 @@ def _resolves(finish: LandedFinish, *, announced: bool) -> FinishOutcome | None:
     nothing announced. A head the base advanced past again decides no
     evidence, but a transaction an earlier finish recorded for it is
     abandoned before its continuation is announced
-    (`rewrite_finish_evidence.continues`), and an abandonment that did not
+    (`rewrite_finish_captured.sets_aside`), and an abandonment that did not
     land holds it the same way, as does a record left unresolved beside the
     evidence this landing already resolved. A debt the comment has no room for
     runs and records nothing ahead of the park it takes

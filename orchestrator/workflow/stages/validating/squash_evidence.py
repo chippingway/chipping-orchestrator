@@ -322,7 +322,7 @@ def _rests_on(state: PinnedState, current: CurrentEvidence | PendingEvidence) ->
     named = None if claim is None else (claim.receipt, claim.revision, claim.digest)
     if named != (current.receipt, current.revision, current.content_revision):
         return False
-    return not _current._outranked(state, current) and (
+    return not _current.outranked(state, current.revision) and (
         isinstance(current, PendingEvidence) or _current.handoff_describes(state, current)
     )
 

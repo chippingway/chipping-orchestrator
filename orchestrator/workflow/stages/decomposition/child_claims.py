@@ -120,7 +120,7 @@ def admitted_child(owner_number: int, child: Issue, reading: PinnedState) -> Pin
     child with no authenticated pinned comment is admitted: it is a genuinely
     fresh child, whose first write the writer stamps with the supported version.
     """
-    if _record_admission.refuses(child, reading, _left_unwritten(owner_number)):
+    if _record_admission.refuses(reading, _left_unwritten(owner_number)):
         raise ChildRefused(f"child #{child.number} of issue #{owner_number} refused admission")
     return reading
 

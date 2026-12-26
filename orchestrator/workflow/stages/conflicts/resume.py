@@ -59,11 +59,11 @@ from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
     park_watermarks as _park_watermarks,
-    prompt_context as _prompt_context,
+    report_delivery as _report_delivery,
     usage as _usage,
 )
-from orchestrator.workflow.engine.delivery_fields import PINNED_LAST_ACTION_COMMENT_ID
 from orchestrator.workflow.engine.delivery_records import IssuePromptDelivery
+from orchestrator.workflow.engine.prompt_context import IssueRequirements
 from orchestrator.workflow.engine.prompt_notes import _CONTINUE_RETRY_PROMPT, _FOREGROUND_ONLY_NOTE
 from orchestrator.workflow.stages.conflicts import (
     guards as _conflict_guards,
@@ -204,7 +204,7 @@ def _run_drift_resume(
     retried = None if reply is None else reply.retried
     answered = _drift_delivery._drift_resume_prompt(ctx.gh, ctx.issue, ctx.state, answering=retried)
     prompt = f"{_CONTINUE_RETRY_PROMPT}\n\n{answered.text}" if retried else answered.text
-    consumed = ((PINNED_LAST_ACTION_COMMENT_ID, reply.through),) if retried else ()
+    consumed = (("last_action_comment_id", reply.through),) if retried else ()
     settled = _drift_road.DriftReading.settled_by(answered.delivery, ctx.state)
     return _run_conflict_resume(
         ctx, prompt,
@@ -291,7 +291,9 @@ def _resume_awaiting_human(
     reply = _awaiting_human_followup(ctx)
     if reply is None:
         return
-    owes = _resume_reports._owes_a_report(ctx.state)
+    # Read before the run, since the resume clears the park the debt may be
+    # standing as.
+    owes = _report_delivery.owes_a_report(ctx.state)
     if reply.retried or not owes:
         ctx.state.set("last_action_comment_id", reply.through)
     before_sha = _verification_probes._head_sha(
@@ -344,7 +346,7 @@ def _awaiting_human_followup(
     # human comment that landed ahead of it, so its notice can stand above the
     # watermark, and read as a reply it would resume the developer with nobody
     # having said anything.
-    thread = _prompt_context.IssueRequirements.read(ctx.issue, ctx.state)
+    thread = IssueRequirements.read(ctx.issue, ctx.state)
     new_comments = thread.trusted_after(ctx.gh, ctx.issue, ctx.state.get("last_action_comment_id"))
     if not new_comments:
         return None  # no human reply yet
@@ -375,20 +377,7 @@ def _awaiting_human_followup(
             retried,
             thread.conversation(excluding=retried),
         )
-    return _models._ParkedReply(
-        _quoted_reply(new_comments), through, quoted=frozenset(comment.id for comment in new_comments),
-        grounding=thread.conversation(),
-    )
-
-
-def _quoted_reply(new_comments: list) -> str:
-    """The trusted replies as the resume prompt quotes them."""
-    joined = "\n\n".join(
-        _prompt_context._quote_comment_line(comment)
-        for comment in new_comments
-        if comment.body
-    )
-    return f"{joined}\n\n{_FOREGROUND_ONLY_NOTE}"
+    return _models._ParkedReply.quoting(new_comments, through, thread.conversation())
 
 
 def _run_conflict_resume(

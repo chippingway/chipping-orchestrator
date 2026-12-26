@@ -60,8 +60,9 @@ abandoned into history in its own write, with nothing run again and the
 fresh reviewer owing the evidence; and once abandoned it is still a run this
 landing captured, so the finish after one that stopped short of its route
 decides nothing afresh either. A head the base advanced past again is decided
-nothing for (`continues`): a transaction recorded for it is abandoned before
-the attempt retires, since the next rebase replaces that head.
+nothing for here: a transaction recorded for it is abandoned before the
+attempt retires (`rewrite_finish_captured.sets_aside`), since the next rebase
+replaces that head.
 
 Whether the current evidence has to be invalidated is asked as the write is
 staged, on every road, rather than taken from a decision read before its
@@ -133,19 +134,6 @@ def settles(finish: LandedFinish) -> FinishOutcome | None:
     return _captured.stands_before_the_route(
         finish, proof=next(iter(observed.observed), None), behind=stopped,
     )
-
-
-def continues(finish: LandedFinish) -> FinishOutcome | None:
-    """Abandon what an earlier finish recorded for a landed head the base advanced past; None to continue it.
-
-    The caller's next rebase replaces that head, so a transaction recorded
-    for it is a decision no route takes (`rewrite_finish_captured.sets_aside`),
-    abandoned in a write of its own before the
-    continuation is announced or the attempt retires; one that does not land
-    holds the continuation with nothing announced. Nothing is decided, run, or
-    invalidated for the head itself.
-    """
-    return _captured.sets_aside(finish)
 
 
 def _decides(finish: LandedFinish) -> FinishOutcome | None:

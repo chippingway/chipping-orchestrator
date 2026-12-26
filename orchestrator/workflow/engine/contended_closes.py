@@ -28,8 +28,8 @@ from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.scheduler import claim_notes as _claim_notes
 from orchestrator.workflow.engine import (
-    close_admission as _close_admission,
     observations as _observations,
+    record_admission as _record_admission,
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.late_split import endings as _endings, state as _late_state
@@ -39,6 +39,9 @@ log = logging.getLogger("orchestrator.workflow")
 # How many issue reads a contender takes behind its record, waiting for the
 # record to name the same cycle either side of one.
 _CONFIRMING_READS = 3
+
+# What a contender does over a record admission refuses.
+_CLOSE_UNTIED = f"tying the close it read to no cycle, {_record_admission.LEFT_STANDING}"
 
 
 def _kept_contended_close(
@@ -184,7 +187,7 @@ def _ended_cycle(
     nor a retirement in flight may name a cycle for it, so the close is held
     unresolved for the pass under the claim, which refuses it in turn.
     """
-    if _close_admission.refuses(state, "tying the close it read to no cycle"):
+    if _record_admission.refuses(state, _CLOSE_UNTIED):
         raise RuntimeError(f"issue #{issue_number}'s record is one admission refuses")
     notes.add(_claim_notes.noted_retirement(gh.repo_id, issue_number))
     late_close_reading = importlib.import_module(_stage_targets._LATE_CLOSE_READING_OWNER)

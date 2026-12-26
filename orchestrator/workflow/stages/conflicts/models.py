@@ -24,7 +24,8 @@ whether an operator paused mid-run, and -- on the body-edit road -- the record
 of exactly what its prompt quoted.
 
 `_ParkedReply` is what a trusted reply to a parked rebase resumes the
-developer on, and which of its comments a retry spent as a command.
+developer on -- the replies quoted whole (`quoting`) or the retry prompt --
+and which of its comments a retry spent as a command.
 """
 from __future__ import annotations
 
@@ -37,7 +38,12 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import delivery_records as _delivery_records, thread_delivery as _thread_delivery
+from orchestrator.workflow.engine import (
+    delivery_records as _delivery_records,
+    prompt_context as _prompt_context,
+    thread_delivery as _thread_delivery,
+)
+from orchestrator.workflow.engine.prompt_notes import _FOREGROUND_ONLY_NOTE
 
 
 @dataclass(frozen=True)
@@ -128,6 +134,21 @@ class _ParkedReply:
     retried: frozenset = frozenset()
     grounding: _delivery_records.IssuePromptDelivery | None = None
     quoted: frozenset = frozenset()
+
+    @classmethod
+    def quoting(
+        cls, replies: list, through: int, grounding: _delivery_records.IssuePromptDelivery,
+    ) -> _ParkedReply:
+        """The trusted replies as the resume prompt quotes them, each named as quoted whole."""
+        joined = "\n\n".join(
+            _prompt_context._quote_comment_line(comment)
+            for comment in replies
+            if comment.body
+        )
+        return cls(
+            f"{joined}\n\n{_FOREGROUND_ONLY_NOTE}", through,
+            quoted=frozenset(comment.id for comment in replies), grounding=grounding,
+        )
 
     def delivered_by(self, run_result: AgentResult, gh: GitHubClient, issue: Issue, state: PinnedState) -> None:
         """Record the replies the resolution road quoted as delivered, once a process was launched with them.

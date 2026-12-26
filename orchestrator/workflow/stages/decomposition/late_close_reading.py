@@ -21,8 +21,8 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
 )
 from orchestrator.workflow.engine import (
-    close_admission as _close_admission,
     observations as _observations,
+    record_admission as _record_admission,
     retiring_cycles as _retiring_cycles,
 )
 from orchestrator.workflow.late_split import (
@@ -53,6 +53,11 @@ _OBSERVED_CLOSE_MARKER = (
 # them or by the in-memory observation, and by nothing at all once it wears
 # neither.
 _SWEPT_LABELS = frozenset(_issues.CLEANUP_ROUTE_LABELS)
+
+# What the settled-cleanup check and the live-cycle probe do over a record
+# admission refuses.
+_CLEANUP_READING_KEPT = f"keeping the observation its cleanup was routed by, {_record_admission.LEFT_STANDING}"
+_POLL_READING_KEPT = f"keeping the observation the poll took, {_record_admission.LEFT_STANDING}"
 
 
 def _cleanup_settled(
@@ -119,7 +124,7 @@ def _cleanup_settled(
         )
         return None
     issue, state = reading
-    if _close_admission.refuses(state, "keeping the observation its cleanup was routed by"):
+    if _record_admission.refuses(state, _CLEANUP_READING_KEPT):
         return None
     if not _issues.issue_is_closed(issue):
         return True
@@ -207,7 +212,7 @@ def _ending_cycle(
     and neither a retirement in flight nor a scope this process holds stands
     in for the one it does not name. That None is no record saying there is
     nothing to end, so a caller that would drop the reading on it asks
-    admission first (`close_admission`).
+    admission first (`record_admission.refuses`).
     """
     generation = _late_state.read_late_generation(state)
     if generation.cancelled or not state.supported:
@@ -263,6 +268,6 @@ def _owns_a_live_cycle(
             spec.slug, issue_number,
         )
         return None
-    if _close_admission.refuses(state, "keeping the observation the poll took"):
+    if _record_admission.refuses(state, _POLL_READING_KEPT):
         return None
     return _ending_cycle(spec, issue_number, state) is not None

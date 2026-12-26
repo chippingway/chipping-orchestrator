@@ -27,10 +27,10 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
 )
 from orchestrator.workflow.engine import (
-    close_admission as _close_admission,
     comments as _comments,
     observation_receipts as _observation_receipts,
     observations as _observations,
+    record_admission as _record_admission,
 )
 from orchestrator.workflow.late_split import (
     endings as _endings,
@@ -44,6 +44,8 @@ from orchestrator.workflow.stages.decomposition import (
 
 log = logging.getLogger("orchestrator.workflow")
 
+# What a receipt's post does over a record admission refuses.
+_RECEIPT_WITHHELD = f"posting no close receipt and keeping the observation, {_record_admission.LEFT_STANDING}"
 
 _OBSERVED_CLOSE_NOTICE = (
     ":no_entry: **Cancelled.** This issue was observed closed while its "
@@ -184,7 +186,7 @@ def _observed_close_posted(
     state = gh.read_pinned_state(issue)
     cycle = _late_close_reading._ending_cycle(spec, issue_number, state)
     if cycle in {None, landed}:
-        return cycle, not _close_admission.refuses(state, "posting no close receipt and keeping the observation")
+        return cycle, not _record_admission.refuses(state, _RECEIPT_WITHHELD)
     standing = _issues.issue_is_closed(issue) and _issues.issue_is_closed(gh.get_issue(issue_number))
     if _late_close_reading._ending_cycle(spec, issue_number, gh.read_pinned_state(issue)) != cycle:
         return cycle, False

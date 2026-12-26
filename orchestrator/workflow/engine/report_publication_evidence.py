@@ -57,25 +57,14 @@ log = logging.getLogger("orchestrator.workflow")
 _PR_OPEN = "open"
 
 
-def publication_verdict(
-    gh: GitHubClient, pending: _records.PendingReport,
+def subject_verdict(
+    gh: GitHubClient, subject: _records.ReportSubject,
 ) -> _evidence_models.ReportEvidence:
-    """Prove the pull request this report may be published onto, or refuse.
+    """Prove the pull request a record bound to `subject` may be published onto, or refuse.
 
-    The pull request is read by the NUMBER the record froze, and everything
-    that makes it the right one is then asked of the object that comes back. A
-    number is unique in a repository and a search is not: several pull requests
-    can stand on one branch carrying one commit -- a replacement opened beside
-    the original, a second thread somebody raised against another base -- and a
-    search answering with whichever it reaches first would refuse this
-    transaction forever while the pull request it names sits open on the very
-    commit the report is about.
-
-    What the search did prove, and a bare number does not, is that the work
-    actually got there. That is not lost: the head read off this object has to
-    BE the recorded commit, which is strictly more than carrying it. So the
-    reading is one request, about one thread, and it answers every question the
-    enumeration did.
+    One reading, under one boundary, proves any record bound to a report
+    subject against its pull request, and the proved pull request travels on
+    the verdict.
 
     A read that did not happen HOLDS. "The pull request is not what the record
     says" and "nobody could say" are different answers and only the first may
@@ -91,21 +80,6 @@ def publication_verdict(
     object yet. Left outside, any one of them leaves this guard by an exception
     rather than by a verdict -- through the dispatcher and out of the tick --
     which is the one answer a reading here may never give.
-
-    The repository is asked through the client rather than compared here, so
-    this reading inherits the case-insensitive rule GitHub itself applies.
-    """
-    return subject_verdict(gh, pending.subject)
-
-
-def subject_verdict(
-    gh: GitHubClient, subject: _records.ReportSubject,
-) -> _evidence_models.ReportEvidence:
-    """The reading above, for any record bound to a report subject.
-
-    Public for the verification-evidence transaction, whose target is a
-    report subject about the head the evidence is written for: one reading,
-    under one boundary, proves both kinds of record against a pull request.
     """
     try:
         return _read_verdict(gh, subject)

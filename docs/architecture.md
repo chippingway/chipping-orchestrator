@@ -555,7 +555,7 @@ and `workflow:umbrella`, while `implementing`, `documenting`, `validating`, `in_
 `workflow/engine/pickup.py` answers rather than a stage package; the `done` / `rejected` terminals are no-ops the
 dispatch leaves alone. Each subpackage is a set of responsibility-named owners with nothing flat beside them,
 and the dispatcher reaches a handler by importing the module its label is paired with in `_STAGE_HANDLER_TARGETS` and
-reading the handler off it — as `pickup.py` does for the stage it starts an issue on — so a patch that has to
+reading the handler off it — for the stage `pickup.py` starts an issue on too — so a patch that has to
 intercept a dispatched handler targets that module. A stage-to-stage call is named the same way: the decomposition
 disabled-rollout and `ready` paths name `stages/implementing/handler.py` for `_handle_implementing`.
 

@@ -179,7 +179,7 @@ def _durable_state(gh: GitHubClient, issue: Issue) -> PinnedState | None:
             issue.number,
         )
         return None
-    if _record_admission.refuses(issue, durable, _CHARGE_ABANDONED):
+    if _record_admission.refuses(durable, _CHARGE_ABANDONED):
         raise _pinned_refusal.RecordRefused(f"issue #{issue.number} refused admission at its agent-run charge")
     return durable
 

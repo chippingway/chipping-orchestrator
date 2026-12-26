@@ -5,6 +5,13 @@
 Merged and rejected work retain their effect order and event attribution.
 A human-closed issue with an open publication records its end while leaving
 that publication available to its own terminal decision.
+
+Every ending's event -- `pr_merged`, `pr_closed_without_merge` from a drained
+arc, and the one a closed issue's closed pull request is said in -- is built
+by `_emit_terminal_event`, with the conflict round the context attributes
+(`terminal_context._ReviewTerminalContext.conflict_round`), a conflict stage's
+unrecorded round reading 0 -- save the closed issue's, which carries the round
+as recorded, absent where none was, whatever label the issue wears.
 """
 from __future__ import annotations
 
@@ -26,6 +33,7 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
+_CLOSED_WITHOUT_MERGE = "pr_closed_without_merge"
 
 
 def _close_terminal_issue(
@@ -60,17 +68,7 @@ def _finalize_merged_pr(
     context.gh.set_workflow_label(context.issue, WorkflowLabel.DONE)
     _issue_usage._post_issue_usage_verdict(context.gh, context.issue, context.state)
     context.gh.write_pinned_state(context.issue, context.state)
-    context.gh.emit_event(
-        "pr_merged",
-        issue_number=context.issue.number,
-        stage=context.stage,
-        pr_number=context.pr_number,
-        sha=getattr(context.pr.head, _terminal_reading._HEAD_SHA_ATTR, None) or None,
-        merge_method="external",
-        review_round=int(context.state.get("review_round") or 0),
-        conflict_round=context.conflict_round,
-        retry_count=context.state.get("retry_count"),
-    )
+    _emit_terminal_event(context, "pr_merged", merge_method="external")
     if (
         not close_if_open_only
         or getattr(context.issue, _STATE_ATTR, _ISSUE_STATE_OPEN) != _ISSUE_STATE_CLOSED
@@ -84,16 +82,7 @@ def _finalize_rejected_pr(context: _terminal_context._ReviewTerminalContext) -> 
     context.gh.set_workflow_label(context.issue, WorkflowLabel.REJECTED)
     _issue_usage._post_issue_usage_verdict(context.gh, context.issue, context.state)
     context.gh.write_pinned_state(context.issue, context.state)
-    context.gh.emit_event(
-        "pr_closed_without_merge",
-        issue_number=context.issue.number,
-        stage=context.stage,
-        pr_number=context.pr_number,
-        sha=getattr(context.pr.head, _terminal_reading._HEAD_SHA_ATTR, None) or None,
-        review_round=int(context.state.get("review_round") or 0),
-        conflict_round=context.conflict_round,
-        retry_count=context.state.get("retry_count"),
-    )
+    _emit_terminal_event(context, _CLOSED_WITHOUT_MERGE)
     _close_terminal_issue(context, "could not close after reject")
     _cleanup_review_terminal(context)
 
@@ -106,14 +95,36 @@ def _finalize_closed_issue_with_open_pr(context: _terminal_context._ReviewTermin
 
 
 def _emit_closed_pr_rejection(context: _terminal_context._ReviewTerminalContext) -> None:
+    # The round as recorded rather than as the context attributes it: an issue
+    # a hand-off fetched afresh can reach this under `resolving_conflict`, and
+    # a round it never recorded is left out rather than reported as 0.
+    _emit_terminal_event(context, _CLOSED_WITHOUT_MERGE, round_as_recorded=True)
+    _cleanup_review_terminal(context)
+
+
+def _emit_terminal_event(
+    context: _terminal_context._ReviewTerminalContext,
+    event: str,
+    *,
+    round_as_recorded: bool = False,
+    **extras: str,
+) -> None:
+    """Record the audit event a pull request's ending is said in, attributed to the rounds the state counted.
+
+    The conflict round is the one the context attributes; `round_as_recorded`
+    takes it as the state recorded it instead, left out where none was.
+    `extras` are the event's own fields (`pr_merged`'s `merge_method`),
+    recorded between the head and the round counts.
+    """
+    conflict_round = context.state.get("conflict_round") if round_as_recorded else context.conflict_round
     context.gh.emit_event(
-        "pr_closed_without_merge",
+        event,
         issue_number=context.issue.number,
         stage=context.stage,
         pr_number=context.pr_number,
         sha=getattr(context.pr.head, _terminal_reading._HEAD_SHA_ATTR, None) or None,
+        **extras,
         review_round=int(context.state.get("review_round") or 0),
-        conflict_round=context.state.get("conflict_round"),
+        conflict_round=conflict_round,
         retry_count=context.state.get("retry_count"),
     )
-    _cleanup_review_terminal(context)

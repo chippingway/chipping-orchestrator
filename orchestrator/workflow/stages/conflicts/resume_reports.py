@@ -80,7 +80,6 @@ dispatcher's recovery through `_disposes` itself on that exact lease
 from __future__ import annotations
 
 from orchestrator.git.verification import probes as _verification_probes
-from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_delivery as _report_delivery,
@@ -113,15 +112,6 @@ from orchestrator.workflow.state import WorkflowLabel
 # What a round a body-edit resume finished is recorded as, in the audit event
 # and in the receipt a hold leaves for the tick that resumes behind it.
 _DRIFT_RESOLVED = "drift_resolved"
-
-
-def _owes_a_report(state: PinnedState) -> bool:
-    """Whether the park a reply is about to answer left this issue owing a report.
-
-    Read before the run, since the resume clears the park the debt may be
-    standing as.
-    """
-    return _report_delivery.owes_a_report(state)
 
 
 def _answers_the_reply(

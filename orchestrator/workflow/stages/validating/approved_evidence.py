@@ -117,7 +117,7 @@ def stands(gh: GitHubClient, state: PinnedState) -> bool | None:
     Every part of the proof the rewrite left standing. The records first: the
     claim names the current record exactly, no revision past it has been
     spent -- a newer transaction raises the floor the moment it is recorded,
-    settled or not (`verification_current._outranked`) -- the evidence
+    settled or not (`verification_current.outranked`) -- the evidence
     handoff still describes it, and it was minted under the verification
     context configured now. Then its artifact, re-read at the comment it
     settled as on the pull request it was published on, which no rewrite
@@ -184,7 +184,7 @@ def _on_the_records(
     named = (claim.receipt, claim.revision, claim.digest)
     return (
         (current.receipt, current.revision, current.content_revision) == named
-        and not _current._outranked(state, current)
+        and not _current.outranked(state, current.revision)
         and _current.handoff_describes(state, current)
         and current.binding.context_revision == _proof.configured_context_revision()
     )

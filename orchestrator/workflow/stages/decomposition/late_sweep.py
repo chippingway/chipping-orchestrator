@@ -46,7 +46,7 @@ ever made, and it leaves without a write of its own. An issue whose pinned
 record admission refuses is not one of those, though it reads back the same:
 it is refused before anything here reads it, and left exactly as it stands --
 no mark, adoption, terminal, label, or reclamation, and no reading of it as an
-owner with nothing left to end (`close_admission`).
+owner with nothing left to end (`record_admission.refuses`).
 
 Nothing here decides a terminal by measuring the workflow. The umbrella's own
 branch is where a settled ledger earns a `done`, and an issue a human already
@@ -72,7 +72,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.labels import hard_skip_control_label
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import close_admission as _close_admission, observations as _observations
+from orchestrator.workflow.engine import observations as _observations, record_admission as _record_admission
 from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     late_cancellation as _late_cancellation,
@@ -85,6 +85,9 @@ from orchestrator.workflow.stages.decomposition import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
+
+# What the pass does over a record admission refuses.
+_CLEANUP_WITHHELD = f"running no cleanup over it, {_record_admission.LEFT_STANDING}"
 
 
 def _handle_closed_owner_cleanup(
@@ -136,7 +139,7 @@ def _handle_closed_owner_cleanup(
     (`late_cancellation_state._persisted`).
     """
     state = gh.read_pinned_state(issue)
-    if _close_admission.refuses(state, "running no cleanup over it"):
+    if _record_admission.refuses(state, _CLEANUP_WITHHELD):
         return
     generation = _late_state.read_late_generation(state)
     if not generation.is_present:

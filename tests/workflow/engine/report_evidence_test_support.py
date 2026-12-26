@@ -32,6 +32,7 @@ from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     report_evidence as _evidence,
     report_evidence_models as _evidence_models,
+    report_publication_evidence as _publication,
     report_records as _records,
 )
 from orchestrator.workflow.stages.implementing import (
@@ -145,7 +146,7 @@ class ReportEvidenceCase:
         self, owed: _records.PendingReport | None = None,
     ) -> _evidence_models.ReportEvidence:
         """The pull-request reading alone, which every other one stands behind."""
-        return _evidence.publication_for(self.gh, owed or self.pending())
+        return _publication.subject_verdict(self.gh, (owed or self.pending()).subject)
 
     def evidence(
         self, owed: _records.PendingReport | None = None,
@@ -163,7 +164,7 @@ class ReportEvidenceCase:
         with self._seams():
             return _evidence.evidence_for(
                 _TEST_SPEC, self.issue, self.state, pending,
-                _evidence.publication_for(self.gh, pending),
+                _publication.subject_verdict(self.gh, pending.subject),
             )
 
     @contextlib.contextmanager
