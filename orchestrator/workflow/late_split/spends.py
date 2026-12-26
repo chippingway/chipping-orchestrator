@@ -100,13 +100,7 @@ SPENDABLE_FIELDS = frozenset(_SPENDABLE_FIELDS)
 
 
 def spendable(pair: Any) -> bool:
-    """Whether one recorded pair is a field a write may set, at a value it may.
-
-    Both halves, because the field is what says what the value MEANS: a
-    counter that came back as text is not a smaller claim than an unknown key,
-    it is the same damage one owner further on -- applied to the comment and
-    then read by the cap that counts rounds.
-    """
+    """Whether one recorded pair is a field a write may set, at a value it may."""
     if not isinstance(pair, list) or len(pair) != _PAIR:
         return False
     field, spent = pair

@@ -5,6 +5,8 @@
 The switch governs measurement entry, while every push keeps its terminal
 barrier. Resumes name their recorded candidate, and a proved rollback drops
 its abandoned approval, transfer permission, and collapse claim together.
+The squash's protocol is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 
@@ -32,14 +34,6 @@ log = logging.getLogger("orchestrator.workflow")
 
 def _switched_off(gate: _Gate) -> bool:
     """Whether the switch keeps this squash out of the gate entirely.
-
-    A squash is NEW work by the switch's own definition: the commit it
-    publishes is one it makes itself, out of commits a reviewer approved. So
-    an install with `DECOMPOSE=off` freezes no entry: no pull request is read
-    for the measurement and nothing parks over one. The barrier immediately
-    before the push reads the recorded pull request on every install, and this
-    question does not reach it -- what a setting about measurement may not buy
-    is a force-push onto work somebody merged.
 
     It is the gate's own question, asked HERE rather than left to the reading
     inside the call, because this seam reaches that reading twice and the
@@ -72,12 +66,7 @@ def _entered_rewrite(
 
     `candidate` is the commit the caller means to publish, and only a caller
     that already HAS one names it: a squash about to be made names nothing,
-    because the object does not exist yet. A resumed one does, and naming it
-    is what lets the entry recognize a pull request standing on the rewritten
-    commit as this issue's own push having landed -- the receipt dates that
-    tip to this attempt -- rather than as a remote somebody else moved. Read
-    without it, the tick that pushed and died before its record would be
-    refused by the very reading that exists to finish it.
+    because the object does not exist yet.
 
     Where the switch keeps this squash out of the gate, nothing is read and
     nothing can refuse: what comes back names only the head the caller
@@ -104,11 +93,6 @@ def _proved_publication(
     branch exactly as it found it -- so a reading skipped there is the last
     thing between a pull request that moved and `documenting` having the
     issue.
-
-    `DECOMPOSE=off` buys an install a gate that measures nothing and
-    adjudicates nothing. It was never a licence to hand the next stage a
-    branch whose publication has left, so this road asks whatever it is set
-    to.
     """
     entry = _overflow._frozen_entry(
         gate,
@@ -134,40 +118,14 @@ def _publishes_rewrite(
 ) -> _push._PushedCandidate:
     """Measure the squashed commit, then publish what it earned.
 
-    The one call every gated push goes through, handed the head this stage
-    established: the entry re-freezes over it, the checkout is proved to be
-    standing on the commit the squash just made, the diff from the frozen base
-    to it is counted, and only a candidate at or under the ceiling is pushed
-    -- named against that commit and pinned to the frozen head.
-
-    `reconciling` is what this call is: no developer ran on this tick, so a
-    checkout that is not on the squashed commit is something that moved rather
-    than a run's fresh output, and it is refused rather than measured as new
-    work. It says nothing about the switch, which is asked against the
-    narrower `answering` -- and a squash never is one: the commit it publishes
-    is one it makes itself, out of commits a reviewer approved.
-
     `entry` is what the caller froze before it rewrote anything. It is not
     handed to the gate -- the entry inside the call is the one the record
     carries -- but the head it names is, so both readings are pinned to the
     same fact and the second cannot silently freeze a publication the first
     would have refused.
 
-    `squashed` is asked twice, and the second is the binding one. The gate
-    proves HEAD for itself and a first generation has no record to prove it
-    against, so handed a checkout something moved between the squash and the
-    freeze it would measure and publish the replacement as if it were the
-    squash. Naming the commit closes that: the gate refuses a checkout it was
-    not handed, before anything is persisted or pushed. The reading before the
-    call is the cheap half -- it refuses without spending the pull-request
-    read the entry costs.
-
     `collapsed` is what the plan read before the reset: the head the squash
-    replaced, and the merge base it was read over. Together they turn the pair
-    of commits into the pair of CONTRIBUTIONS the gate needs to recognize a
-    change it has already adjudicated, and they are the caller's because only
-    that plan still holds them -- the head is off the branch by the time this
-    runs and the base is not derivable from the object that replaced it.
+    replaced, and the merge base it was read over.
     """
     if not _late_squash_proof._standing_on_the_squash(gate, squashed):
         return _push._PushedCandidate(held=True)
@@ -228,24 +186,7 @@ def _rewritten(
 def _forgets_the_rollback(gate: _Gate, restored: str) -> None:
     """Drop a debt the rollback above just threw the commit away for.
 
-    The gate approves the squashed commit before it is pushed and records it
-    as one still owed a publication. A push that is then refused rolls the
-    branch back to the pre-squash head, so that commit is not on this branch
-    any more and only the reflog still has it.
-
-    Left standing, it is a debt nothing can pay and everything trips over: the
-    reconciliation ahead of every handler finds an approval whose commit the
-    checkout is not on and stops the tick for a publication that is never
-    coming, poll after poll. An approval whose commit was abandoned is
-    superseded, which has always been one of the three things that drops one
-    -- so the owner doing the abandoning is the one that drops it.
-
-    The permission a refused rewrite held goes in the same write, and for the
-    same reason: it was granted for a commit that is not on this branch any
-    more either. The exemption itself needs no repair -- the grant never moved
-    it -- so what is left over is a claim about a push that will never
-    happen.
-
+    The transfer permission granted for that commit goes in the same write.
     And so does the record of the collapse itself, which is the claim the
     reset has just made false: the branch is standing on the head that record
     says was rewritten, so nothing is part-way through any more. Left there it
@@ -279,19 +220,11 @@ def _resumed_entry(
     The same entry a fresh squash freezes, taken over the head the RECORD
     names rather than one this tick read: the commits that head reached are
     off the branch, so nothing in the checkout could say what the force-push
-    behind this rewrite is leased against.
-
-    The commit is named, which a fresh squash cannot do -- its object does not
-    exist yet -- and naming it is what makes the far side of the window
-    recoverable: a pull request already standing on the rewritten commit is
-    this issue's own push having landed, dated to this attempt by the receipt
-    beside it, and the entry admits it rather than refusing it as a remote
-    somebody moved.
+    behind this rewrite is leased against. The squashed commit is named as the
+    candidate.
 
     Refuses on exactly the terms every other entry does, and the caller is
-    handed the reason: a pull request a human closed while the process was
-    down, a remote off both heads this collapse accounts for, a tree that
-    stopped being provably clean.
+    handed the reason.
     """
     log.info(
         "issue=#%d resumes the squash it recorded over %s: %d commits are "

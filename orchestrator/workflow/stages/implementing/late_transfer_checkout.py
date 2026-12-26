@@ -4,7 +4,9 @@
 
 The owner is re-read after the close latch and must retain its stage and
 controls. A clean checkout names the rewritten commit, and the remote
-base must contain the base used for its contribution.
+base must contain the base used for its contribution. The permit these
+terms belong to is on `docs/state-machine.md#pinned-state` ("Exemption
+identity and rotation").
 """
 from __future__ import annotations
 
@@ -203,25 +205,7 @@ def _unproven_base(
 ) -> str:
     """Why the base the rewrite was read over is not the branch's, or "".
 
-    The one end of the evidence the digests cannot prove for themselves, and
-    the reason is what equality of the two fingerprints actually says: the
-    rewritten pair contributes what the accepted pair did. Over WHICH base it
-    contributes it is the caller's claim, and a rewrite that moves the base --
-    which is what a rebase is -- is free to name one that is not the branch's
-    at all. A base carrying work the remote does not have subtracts that work
-    from the rewritten contribution, so the pair fingerprints to the digest a
-    human ruled on while the object it names carries that change AND the bulk
-    the forged base swallowed. Granted, the exemption moves onto it and the
-    gate publishes it without a reading.
-
-    That claim is not the caller's to make good either, and it is not enough
-    that the caller read the base off `refs/remotes/<remote>/<base>`. That ref
-    lives in the object store the issue's agent writes to and any worktree
-    sharing it can repoint -- after this tick's fetch, at that -- so a fork
-    point taken against it and the branch the remote really carries are two
-    different answers whenever something in that checkout wants them to be.
-
-    So the base branch is frozen from the REMOTE, the way every other reading
+    The base branch is frozen from the REMOTE, the way every other reading
     that has to mean something off this host freezes it, and the recorded base
     is held to being a commit that tip's history contains. Reachability rather
     than equality, because the base moves on its own: a rebase replays onto

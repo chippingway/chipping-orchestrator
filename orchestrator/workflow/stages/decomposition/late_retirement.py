@@ -6,10 +6,10 @@ The generation and umbrella label are written together before any child runs.
 Activation preserves the shared walk's owner and publication barriers; cleanup
 runs afterwards and records failures for the umbrella's terminal to retry.
 The transaction calls these effects only after its fresh supersession checks.
-The requirements baseline the umbrella's drift check reads is not taken here:
-it is the one the last consumed reply already made durable -- or, on an issue
-that had none and consumed no reply, the reading the adjudication carried on
-over, recorded as observed -- and the handoff writes it through unchanged.
+The requirements baseline the umbrella's drift check reads is not taken here.
+The order, and why the handoff reads the thread no further, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -62,20 +62,6 @@ def _handed_to_children(
     is durable before the cleanup that reconciles it is attempted -- and the
     activation that follows can therefore never be waiting on it.
 
-    What that write does NOT do is read the thread again. The umbrella's first
-    poll runs the ordinary drift check, and the `user_content_hash` it compares
-    against is the one the late path recorded when it last consumed a reply,
-    off the reading that reply came in on -- or, on an issue that had none and
-    consumed no reply, `observed_user_content_hash`, the reading the
-    adjudication carried on over, which that check compares against in place
-    of the missing baseline. Either is durable since the write that recorded
-    it, so a death
-    between the label and this write, which the relabel guard repairs by
-    re-entering the transaction, finds it already there.
-    Re-reading here would be the one way to break it: a comment written since
-    that reading was acted on by nobody, and folding it in would silence the
-    drift the next agent is owed for it.
-
     Reports the disposition that ended the cycle, or None where the children
     were started. The retirement write is itself a request, and a close
     landing inside it is the last one this transaction can still catch: past
@@ -83,23 +69,7 @@ def _handed_to_children(
 
     Activation is last and is best-effort: a child this pass could not flip
     reads as deps-satisfied on the umbrella's own next walk, which is the
-    retry. It runs through that same walk rather than the initial split's
-    one-shot flip, because by the time it runs a child's state is no longer
-    this transaction's to assume. The supersession above can park for as long
-    as a human takes to settle a pull request, and a child that reached
-    `rejected` or `done` in that window would be flipped back to `ready` by a
-    write that reads nothing -- the transition guard only warns by default, so
-    nothing else would stop it. The walk reads each child fresh and moves only
-    the ones still `blocked` with their recorded dependencies satisfied.
-
-    And the publication is asked about again inside that walk rather than
-    here, immediately in front of each relabel it makes. Here would be one
-    child scan too early: the scan is a request per child, and a walk licensed
-    by a reading taken in front of it would release its second child on
-    evidence taken before its first. A pull request that came back leaves
-    every child exactly where it is -- the umbrella's own walk is the retry,
-    and it asks the same question in the same place on its next dependency
-    poll.
+    retry.
     """
     context.generation = _settled_generation(context.generation, branch)
     # The pull request this issue recorded is closed and carries superseded
@@ -118,11 +88,6 @@ def _activated(
     context: _LateContext, plan: _SplitPlan,
 ) -> _LateDisposition | None:
     """Let the children this split may still start, run.
-
-    A read that failed leaves every child where it is. The umbrella's own walk
-    takes the same reading on its next dependency poll, so nothing is lost by
-    declining to guess -- while flipping a child whose state could not be
-    established is the write this exists to avoid.
 
     The walk asks the latch before every relabel of its own, and what it does
     with a close it finds there is HOLD the children after it -- it does not
@@ -149,21 +114,6 @@ def _activated(
 
 def _reclaimed_branch(context: _LateContext, branch: str) -> None:
     """Take the first swing at the superseded branch, and record the answer.
-
-    After activation on purpose: the branch is tidiness with a deadline rather
-    than a precondition, and children held back until a remote delete succeeded
-    would be work stalled on housekeeping. What it does gate is the umbrella's
-    own terminal completion -- which is why a failure is written down rather
-    than logged and forgotten, and why the retry lives on the umbrella
-    (`late_cleanup`) rather than here: an issue this transaction has finished
-    with is one nothing brings back to this owner.
-
-    The local checkout goes with it -- the reclamation takes every surface the
-    branch exists on -- and it is safe here for one reason: the snapshot was
-    created and proved before any of this, so the commit the worktree holds is
-    no longer the only copy. A worktree left on a superseded branch is not
-    merely untidy: the per-tick base refresh treats it as a pre-PR checkout and
-    accretes merges onto a branch nobody will publish.
     """
     context.generation = _late_branch_reclamation._reclaim_branch(
         context.gh,
@@ -184,30 +134,8 @@ def _settled_generation(
 ) -> LateGeneration:
     """What is left of a generation whose candidate became children.
 
-    The measurement is what goes. A parent that has become an umbrella has no
-    candidate to measure -- the work is its children's now -- and keeping the
-    reading would leave the record answering "oversized", which is the one
-    thing that pins `workflow:decomposing` and would put the umbrella label
-    back on every dispatch.
-
-    Everything a later reader still needs stays. The identity is what a
-    cleanup record is correlated by, the commits are what the snapshot
-    preserves, and both ledgers are what the remote is still owed -- including
-    the branch this write is recording as owed for the first time. The ordered
-    child register stays with them: it is what says which child owns which
-    slice of the manifest, and a transaction re-entered against a retired
-    generation has to adopt them rather than open a second set.
-
-    And the publication group stays, which is the one part of this that is
-    about a question rather than an obligation. Everything the supersession
-    licenses is not finished when this write lands: children are still to be
-    released and a branch is still to be deleted, and both run on later ticks
-    under `umbrella`, where nothing else on the issue could say which pull
-    request this split closed or what head it closed over. Dropping the group
-    here would leave those two steps with nothing to re-ask, so a change
-    somebody reopened afterwards would have its branch deleted under it and
-    its work handed to children anyway. It costs no live adjudication: what
-    pins `workflow:decomposing` is the measurement, and that is what goes.
+    The measurement goes; the identity, both commits, both ledgers (this
+    branch newly owed), the child register, and the publication group stay.
     """
     owed = _late_cleanup_state._record_branch_obligation(generation, branch)
     return LateGeneration(

@@ -9,29 +9,9 @@ once that decision is on the comment. Split because they answer to different
 readers: the decision is a claim about the pinned state, held to the permit and
 to the rollback's rule, while the record is a claim about work that moved, held
 to a field list two sinks and every query over them are written against.
-
-Reached from the push tail rather than from the rotation, and only on the far
-side of the pinned write it stages, which is what makes the order a property of
-the call site rather than an instruction one owner is trusted to honour. A
-record of a verdict that moved is worth nothing if the write carrying the move
-was refused -- and a refused write ends the tick, so there is no road on which
-the transfer stands reported and unsettled.
-
-One record, and one family. A transfer carries a decision a human already made
-onto the object that replaced the one they made it about, so a second
-`late_verdict` on the stream would read as a second adjudication of work nobody
-was asked about twice -- and a rotation that moved no verdict says nothing at
-all, because a permission left standing and one this publication went past
-both leave the exemption exactly where the adjudication put it.
-
-Once is also what the write behind the record is for. The settlement keeps the
-proof it was taken on -- which reading showed the push had landed, the one fact
-nothing later could re-derive -- on the comment precisely so a process lost
-between the settlement and this record leaves the next reader something to
-report from. A comment still carrying one therefore MEANS a report is owed, so
-the drop is this owner's own last step rather than a caller's: left standing,
-it would say a settled transfer had never been announced for as long as the
-issue lives.
+The record, and why there is one, is in
+`docs/observability.md#audit-event-log-event_log_path` ("Late-split records
+(both sinks)").
 """
 from __future__ import annotations
 

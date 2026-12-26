@@ -4,70 +4,15 @@
 
 An additive mode beside the initial parser, on its own fence and with its own
 decision vocabulary, so that what a missing or malformed initial manifest
-means is exactly what it always meant. The two fences cannot be mistaken for
+means is untouched by this one. The two fences cannot be mistaken for
 each other -- `orchestrator-manifest` is not a substring of
 `orchestrator-late-manifest` and the patterns are anchored on the whole name
 -- so an initial reply cannot be read as a late one or the other way round.
 
-The envelope is the same and is asked once, on the owner beside this one: one
-block, and nothing after it. What differs is what a reply with NO block means.
-The initial contract treats it as the decomposer asking a question, because
-there its question has nowhere else to go; the late contract gives a question
-its own structured decision, complete with the category telemetry counts, so a
-reply with no block is a protocol failure and is parked for a human rather
-than read as an answer.
-
-`split` is validated by the initial mode's own split validator rather than by
-a second copy of it. The child cap, the shape of a child, and the acyclicity
-of the graph they declare are properties of a manifest that is about to become
-GitHub issues, and that is the same manifest either mode produces -- so a rule
-tightened there tightens here, and the number the late prompt states is still
-the number the reply is judged against. That validator requires every child
-to state its `depends_on` list -- `[]` for none -- and one that leaves it
-missing or null is refused naming the child and the field. Read as no
-prerequisites, it would be created and released beside the sibling its own
-body says it waits on.
-
-`single` carries one field the other two do not: the explanation of what
-stopped a split. The verdict says the committed work is one change AND that no
-safe split of it is available, and it decides nothing on its own -- it hands an
-oversized candidate to a human -- so that reason is the whole of what the human
-is given to decide on. It is read off the reply as text rather than left in the
-prose around the block, which nothing keeps, and a fresh reply that declares
-the outcome without it is refused rather than recorded: what would be kept
-otherwise is a verdict missing the one thing it exists to carry, and the park a
-refusal takes names the field that was owed. The record is held to the same
-rule on the way back (`late_result_models._LateRun.is_actionable`): a recorded
-`single` with no explanation beside it is no answer, and the candidate is
-adjudicated again.
-
-Every child of a `split` owes one field the initial mode never asks for: the
-lines that child is estimated to ADD across all of its paths. It is required
-and it is bounded -- a real count of at least one line, strictly below the
-ceiling this candidate was measured against -- because a split whose children
-are each still oversized is not a split, and the cheapest place to catch one
-that says so is while it is still a reply rather than after it has become
-issues. What is judged here is whether the proposal is ACTIONABLE, and never
-whether a later measurement may disagree with it: what decides that a child is
-oversized is the cumulative measurement of that child's own diff. The number
-itself travels past this owner -- the record keeps it and the child issue
-states it -- so the slice a developer is handed says what it was sized at.
-
-The ceiling comes from the generation the reply is about rather than from
-configuration, so an answer is judged against the number its own prompt
-stated even where an operator retuned the knob while the agent was running. A
-generation that cannot say what its ceiling was refuses nothing on size, and
-still refuses a child that declared no estimate at all: a missing budget is a
-protocol failure whatever the bound is, while a bound nobody can name is not
-one a reply can be measured against.
-
-That rule sits on THIS owner and the budget owner beside it rather than on
-the shared split validator, because the initial decomposer's children carry no
-budget: the validator is the rule both modes share, and a budget is the late
-mode's alone. The record a late split is kept as is held to the presence half
-of it on the way back (`late_run_reading`), so a recorded slice with no budget
-is no manifest children are created from; the ceiling half is asked of the
-reply alone, before anything is recorded.
+What each verdict has to carry, which rules a fresh reply shares with the
+initial mode, and the budget every child owes are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a late
+adjudication is asked, and what it may answer").
 
 What this owner does NOT decide is whether a `split` is allowed at all. The
 lineage bound is the record's invariant and is enforced where the generation
@@ -166,13 +111,6 @@ def _single_adjudication(
     late_manifest: dict,
 ) -> tuple[_LateAdjudication | None, str | None]:
     """Require a `single` to say why no safe split of the work is available.
-
-    Asked of the reply for the same reason the question's own sentence is:
-    this verdict publishes nothing and hands the candidate to a human, so an
-    answer that names no obstacle has decided the one thing it is not allowed
-    to decide alone and given the human nothing to decide it on. A reply
-    refused here parks naming the field, which is a cheaper thing to read than
-    a recorded verdict nobody can act on.
     """
     blocked = _text(late_manifest, _SPLIT_BLOCKER)
     if not blocked:

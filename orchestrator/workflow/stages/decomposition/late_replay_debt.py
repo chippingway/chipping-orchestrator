@@ -2,39 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The report a taken-over auto-rebase replay leaves its pull request owing once the settlement publishes it.
 
-An authorized `single` over a generation that took an unpublished replay over
-from its auto rebase (`workflow/engine/rewrite_takeover.py`) publishes a head
-this orchestrator made: the clean rebase of the head the pull request stood
-on, which no developer report is about. Handed back to its stage as it is,
-the reviewer road refuses the report the issue last settled and parks for a
-human whose reply only restarts a report of a commit this orchestrator made
--- the gap the rewrite finish closes for every rebase it publishes itself. So
-the settlement records the same claim (`workflow/engine/report_rewrite_debt.py`)
-before its label hands the head on: the pull request, the branch the push
-went to, the head the replay replaced, and the replay itself, retargeting a
-claim an earlier rewrite left exactly as that owner does. The rounds the
-reviewer spent go back to zero in the same write, as the rewrite finish puts
-them back for every rebase it publishes: the reviewer has to read a head no
-round of its own produced, and a cap those rounds already reached would park
-the issue on a review that never ran.
-
-What proves the rewrite is the generation's own ownership of the replay,
-beside the code-publication receipt the push wrote -- or the retry after a
-landed push re-recorded -- naming the replay over the frozen head on the frozen
-pull request. Either short of that records nothing, and the reviewer road
-holds the report it finds to the head, as it does for every head nobody
-proved this orchestrator's.
-
-The ownership stays on the generation until the retirement that drops it, so
-a retry after a landed push re-derives the same claim without pushing again,
-and a claim already recorded is a replay that writes nothing. A proved claim
-the pinned comment has no room for holds the handoff with the push kept: the
-issue stays under adjudication and the next tick records the claim and
-finishes the settlement once room is made. The park that asks for that room
-is measured before it is taken, since it grows the same full comment: where
-it does not fit either, nothing is posted or written, and the generation's
-ownership and the receipt already on the comment are what the next tick
-re-derives the claim from.
+Why the claim is owed, what proves it, and the park a full pinned comment
+takes are in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 

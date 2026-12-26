@@ -4263,7 +4263,8 @@ request when an issue that has one is relabelled to `workflow:implementing`, and
 - and the final documentation pass `documenting/publication._push_docs_and_advance`.
 
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
-`decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:
+`decomposition/late_verdict_push`, through `implementing/late_accepted._publishes_approved`, ships a commit a
+human's adjudication already accepted:
 the checkout is re-proved — proven the issue's own last before the push, again before the handoff, and once more
 immediately before the label, behind the report debt a taken-over replay writes, since one switched onto the flat
 branch at the accepted commit stands on it cleanly — the push is named and leased from the record, and the debt is
@@ -4932,13 +4933,13 @@ stage it was entered on would go back for that by itself. So the dispatcher asks
 beside its other late-domain guards and ahead of every handler: a generation carrying a whole publication group, no
 count, and a `late_source_stage` equal to the label the issue is wearing — and one of the five that publish onto an
 existing pull request, since a group naming any other state is no context to measure from — is measured *first*. Small
-retires the record PUBLISHES it -- named against the commit that was measured and pinned to the head the pair froze --
-and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler does not
-run; a refusal parks, durably, since nothing runs behind it to write the flags, and so does a push that was allowed
-and did not land. The publication is the reconciliation's own because nothing goes back for it: the reading is settled
-and the record is gone, so a handler run behind an unpublished candidate spawns a reviewer over a pull request that
-never received it — and an approval past that finds one commit on the branch, squashes nothing, and hands an unpushed
-head to the docs pass, which reads it as recovered work and skips the pass it was relabelled for.
+retires the record and PUBLISHES it -- named against the commit that was measured and pinned to the head the pair
+froze -- and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler
+does not run; a refusal parks, durably, since nothing runs behind it to write the flags, and so does a push that was
+allowed and did not land. The publication is the reconciliation's own because nothing goes back for it: the reading is
+settled and the record is gone, so a handler run behind an unpublished candidate spawns a reviewer over a pull request
+that never received it — and an approval past that finds one commit on the branch, squashes nothing, and hands an
+unpushed head to the docs pass, which reads it as recovered work and skips the pass it was relabelled for.
 
 **An approval with no generation behind it is the same window one step on.** The write that approves a candidate
 retires its generation in the same breath, deliberately and before the push, so a tick that dies past that write

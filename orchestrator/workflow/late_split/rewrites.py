@@ -5,7 +5,9 @@
 A grant records evidence before a push and moves no exemption. Publication
 spends a readable outstanding grant, rotates the exemption and its identity,
 carries the operator authorization, and records the proof together. Callers
-persist that staged group with their account of what the remote holds.
+persist that staged group with their account of what the remote holds. The
+rotation is in `docs/state-machine.md#pinned-state` ("Exemption identity and
+rotation").
 """
 from __future__ import annotations
 
@@ -27,12 +29,7 @@ def record_rewrite_authorization(
     """Record what authorizes this issue's exemption to move, before any push.
 
     Nothing moves here. The exemption stays exactly on the commit a human
-    ruled on, and what goes down beside it is the permission for a later write
-    to move it -- so a transfer whose push never lands leaves the verdict
-    where the adjudication put it rather than on an object no branch carries.
-    The rotation belongs to `record_rewrite_publication`, which the write that
-    receipts the push stages it into, so the move lands with that receipt or
-    not at all.
+    ruled on.
 
     Written beside that exemption and validated against it: the accepted end
     of the rewrite has to BE the commit this issue exempts, because the whole
@@ -41,7 +38,7 @@ def record_rewrite_authorization(
 
     Every field is held to the shape it claims for the reason the exemption
     itself is -- a value that cannot name a commit, a digest, a bounded kind,
-    a pull request, or a stage a publication is entered from is not one, and
+    a pull request, or a stage that makes its kind is not one, and
     writing it would move the failure onto a reader whose only move is to
     reverse a transfer it could not check.
 
@@ -86,38 +83,16 @@ def record_rewrite_publication(
     identity beside it becomes what that commit contributes over its own base,
     the authorization an operator granted for the accepted commit follows the
     exemption onto the same pair, and the phase says the transfer is over.
-    Split across writes, a crash between any two leaves a comment whose phase
-    and whose commit disagree -- which every reader here refuses, and rightly,
-    since it cannot be told from a hand edit.
-
-    The authorization travels because the exemption is not on its own what
-    lets a candidate past the gate: a commit an exemption names and no
-    authorization stands behind is one the gate measures. Left on the accepted
-    commit, an operator's decision would stop covering the object the workflow
-    replaced it with, and a rewrite nobody has to decide about again would be
-    held for a decision that was already made. What moves with it is the pair
-    alone -- the size, the ceiling, and the comment are what a human decided
-    rather than facts about an object -- and a comment carrying no
-    authorization moves nothing: an exemption no gesture stands behind gains
-    none by being carried.
 
     Held to the RECORD rather than to the caller. The permission is read back
-    whole and has to still be outstanding, so what is spent is a transfer this
-    build granted and can still account for: a group missing a member, one
-    bound to a commit this issue does not exempt, one whose kind or phase came
-    from somewhere else, and one already `published` are each a record nothing
-    may move a human's verdict on, and each refuses rather than being
-    repaired. The digest is the record's own for the same reason -- it is what
+    whole and has to still be outstanding, or this raises `InvalidLateValue`.
+    The digest is the record's own for the same reason -- it is what
     the permit was granted over, re-derived and compared before the grant, and
     a reading taken here would fingerprint a checkout that has been writable
     since.
 
     The PROOF rides the same statement, and it is the one field here that is
-    not about the move: it says which reading showed the push had landed, and
-    nothing later can re-derive it. Kept on the comment until the record it
-    belongs to reaches the sinks, so a process lost between this write and
-    that record leaves the next reader something to report from rather than a
-    settled transfer nobody ever announced.
+    not about the move.
 
     Staged rather than persisted, like every other writer in this domain: what
     makes the move durable is the caller's own write, which is what lets the

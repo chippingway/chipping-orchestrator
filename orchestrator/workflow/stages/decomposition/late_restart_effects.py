@@ -5,6 +5,9 @@
 The cycle receipt deduplicates announcements after a crash. A label put
 on by another writer is reapplied so its provenance separates the restart
 from the predecessor terminal.
+
+Why a restart's own label application is what separates the cycles is under
+"Late generation state" at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -72,8 +75,7 @@ def _announced(
 
     Proved from the thread rather than from a record, because the comment and
     the write that would record it cannot be made one operation: a crash
-    between them would say it twice. The marker is scoped to the cycle being
-    minted, so a later restart of the same issue still gets its own sentence.
+    between them would say it twice.
 
     A notice a PREVIOUS pass posted is adopted rather than merely recognized,
     and that is the whole reason this reads the comment rather than a boolean.
@@ -127,14 +129,7 @@ def _relabelled(gh: _client.GitHubClient, issue: Issue, target: str) -> None:
     `stage_enter` on a state the issue never re-entered, and that is exactly
     the state a crash between the label and the retirement leaves behind.
 
-    Where somebody else applied it, the label is not what this write is for.
-    A restart's own application is the bot-authored event that separates one
-    cycle's terminal from the next's, and the ending beside this owner reads
-    the newest such application as its last-resort proof that a `rejected` it
-    has no record of ever landed. A cycle minted over a hand-applied target
-    leaves the PREVIOUS cycle's `rejected` standing as the newest, so the next
-    unlabeled cancellation would adopt a terminal it never reached and restart
-    on a removal nobody made. The name is therefore re-applied rather than
+    Where somebody else applied it, the name is re-applied rather than
     accepted, and the label history is asked ONLY here -- a paginated walk,
     reached on the one pass that finds the target already in place.
     """

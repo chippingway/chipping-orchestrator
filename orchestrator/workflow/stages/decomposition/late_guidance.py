@@ -5,6 +5,9 @@
 A first reading establishes the baseline. Drift parks without discarding
 the candidate, while guidance, certification, and the standing park decide
 which answer or developer revision the next reading is allowed to apply.
+What each reading earns is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 
@@ -47,15 +50,6 @@ def _reconcile_late_content(
 
     A settlement with no disposition is the only answer that lets adjudication
     carry on. Every other one is the whole of what the tick did.
-
-    A generation with no baseline yet is taking one -- over the part of the
-    content the issue-wide baseline already covers (`late_issue_baseline`) --
-    and one baselined over the whole thread before its baselines were bounded
-    by that one gives up what it counts first, drifted or not, since it may
-    count comments no stage consumed. Only once a baseline stands is there
-    anything to compare. Drift over the baseline a first reading parked on is
-    compared once more against that issue-wide one, since a revert is what
-    only that comparison can see.
     """
     signal = _late_content._read_content_signal(
         context.issue, context.state, context.generation,
@@ -86,17 +80,8 @@ def _baselined(
     """Record the requirements this candidate was frozen against.
 
     What the issue-wide baseline covers is what the candidate was written
-    against, so that is what the late one is taken over. Anything past it --
-    a comment the developer's last run never saw, one a park's notice has
-    since put under the reply floor -- is left uncounted and read the way any
-    uncounted conversation is, on this same reading: guidance resumes the
-    developer with it quoted whole rather than being folded into a baseline
-    nothing read. A reading no prefix of which reproduces the issue-wide
-    baseline is one whose title, body, or covered comments moved since, and
-    that is drift: it parks, and the candidate is not adjudicated over it. It
-    parks on a baseline that counts no comment, so the thread's trusted
-    comments -- one written under the park's notice included -- are withheld
-    guidance the answer to that park hands the developer whole.
+    against, so that is what the late one is taken over; a reading no prefix
+    of which reproduces it parks as drift instead.
     """
     covered = _late_issue_baseline._covered(
         context.state, context.generation, signal,
@@ -141,13 +126,8 @@ def _drifted(
     The park comes first and consumes nothing, so an answer that arrived in
     the same window is still unread when the human comes back to it. Only once
     the park stands does a reply resolve it, and which reply it is decides
-    whether the frozen candidate is certified or the developer is resumed.
-
-    Words that arrived in that window under the park's own notice are
-    withheld: they answer nothing, but a certificate answering the park does
-    not answer them either. So a certificate over withheld guidance resumes
-    the developer with it quoted, rather than certifying and spending it on
-    an adjudication that may never get past its spawn gates.
+    whether the frozen candidate is certified or the developer is resumed. A
+    certificate over withheld guidance resumes the developer with it quoted.
     """
     if _standing_park(context) != _late_park_state.PARK_CONTENT_DRIFT:
         return _parked_drift(context)
@@ -170,15 +150,8 @@ def _undrifted(
 
     An issue waiting on nothing is the case with no park to read, and guidance
     means there what it means everywhere else: the work has to change, so the
-    developer is resumed against it. That includes guidance a park's notice
-    withheld once the park that withheld it is gone: the boundary kept those
-    words from answering it, and with nothing left for them to answer they
-    are an instruction nobody has read. Folding it into the baseline instead
-    would consume a human's instruction without acting on it -- and with a
-    verdict already recorded, leave that verdict standing over work the human
-    just asked to be different. A bare continue is the one reply that lands
-    here with nothing to do: no park is waiting on it and no candidate needs
-    certifying, so it is consumed and the tick carries on.
+    developer is resumed against it, withheld guidance included; a bare
+    continue there is consumed and the tick carries on.
 
     With nothing to answer at all the adjudication carries on over this
     reading, consuming none of it; an issue with no recorded baseline has it

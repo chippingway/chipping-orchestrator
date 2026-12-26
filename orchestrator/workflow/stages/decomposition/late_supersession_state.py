@@ -45,13 +45,8 @@ def _parked_publication(
     once the disagreement is reconciled.
 
     Parked with the disagreement in the notice rather than with the write
-    failure's sentence, because this is not a supersession that failed. It is
-    one this transaction refuses to finish -- and past the close it is one it
-    already MADE -- so telling the human it "could not be superseded" would
-    send them looking for a write that never went wrong. Which of the two the
-    human is reading is `park`: a pull request that may not be superseded and
-    one whose supersession came undone are different things to reconcile, and
-    only the caller knows which side of the close it is on.
+    failure's sentence; `park` is the caller's, since only the caller knows
+    which side of the close it is on.
     """
     log.error(
         "issue=#%d was adjudicated as a split against PR #%d and %s; "

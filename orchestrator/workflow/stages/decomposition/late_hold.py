@@ -4,7 +4,10 @@
 
 The issue preserves the pull-request identity, head, and description before
 editing it. Unknown holds and displaced descriptions are never overwritten;
-a moved head is reported while the recorded hold remains anchored.
+a moved head is reported while the recorded hold remains anchored. Which
+pull request is held, and why each refusal below holds, is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a late
+adjudication is asked, and what it may answer").
 """
 from __future__ import annotations
 
@@ -50,20 +53,10 @@ def _reconcile_hold(
 
     The pull request is fetched ONCE and everything is decided about that one
     snapshot -- what it may be, its state, the head it stands on, and the body
-    preserved from it -- because a head is a mutable thing. Past the
-    discussion handoff a plan is told from an implementation by the commit its
-    head is on, so a tick that classified one read and then edited another
-    could preserve and overwrite a description a human pushed in between.
+    preserved from it.
 
     A hold left on a pull request this record has since moved off is settled
-    BEFORE any of that, because the notice has to end up where the candidate
-    is: a generation re-measured past its own push is adjudicating the change
-    on the published pull request, and a "do not merge" standing on the plan
-    one instead marks nothing while leaving the change a human could merge
-    unmarked. The old hold is released first and the new one taken after --
-    never both at once, since the record holds one identity and one preserved
-    body, and taking the second before restoring the first would destroy the
-    only copy of a description there is.
+    BEFORE any of that -- released first, the new one taken after.
     """
     settled = _late_hold_release._settled_stale_hold(gh, issue, generation)
     if settled is None:
@@ -110,12 +103,8 @@ def _reconciled_hold(
 ) -> _HeldPrHold:
     """Decide what an open pull request needs: a retry, refusal, or hold.
 
-    The middle one is the crash window the persist-first order leaves no room
-    for: a body already carrying a hold that this issue preserved no original
-    for was held by something else -- an older cycle, or a spelling this
-    binary never writes -- and capturing it would record the hold text as
-    somebody's description, destroying the only copy of it. A human settles
-    that; this refuses it.
+    A body already carrying a hold this issue preserved no original for is
+    refused rather than captured as somebody's description.
     """
     if (
         generation.plan_pr_number == held_pr.number
@@ -138,14 +127,8 @@ def _report_moved_head(
 ) -> None:
     """Say when the change under this hold is not the one it was taken on.
 
-    Said and nothing more. What the notice is for is stopping a human from
-    merging while an adjudication is open, and that is as true of a branch
-    somebody has pushed to as of the one the hold was written over -- so the
-    hold stands, the retry re-applies the same body it would have anyway, and
-    the recorded head is left as the reading it was rather than being restamped
-    to whatever the pull request has become. What movement costs is settled
-    where the evidence is: the gate refuses to re-enter a publication over it,
-    and the settlement refuses to publish or supersede against one that moved.
+    Said and nothing more: the hold stands, and the recorded head is left as
+    the reading it was.
 
     Nothing is said for a hold recorded without a head. That can only be a
     record an older binary wrote -- a head this one cannot name refuses the
@@ -173,36 +156,10 @@ def _taken_hold(
 ) -> _HeldPrHold:
     """Record the identity, the head, and the body, then apply the hold.
 
-    All three go down in one write, and the head goes with them because it is
-    the only thing that says which change wore the notice: the same pull
-    request stands on a different commit the moment somebody pushes, and a
-    later tick reading only the identity could not tell the two apart. What is
-    NOT written is the published head one field over -- the gate froze that
-    one and a settlement pushes against it, so a hold that re-stamped it from
-    its own reading would move the evidence under the verdict.
-
-    A head this reading could not name refuses the hold before anything is
-    touched, rather than being recorded as absent. The write drops an empty
-    one, so the record it would leave is an identity and a body with no head
-    between them -- a notice on a change no later tick could show it was
-    written over -- and the description would already have been replaced by
-    the time anything noticed. Two of three is not this record.
-
-    A write that does not land is a hold that may not be taken. The preserved
-    body is the only copy of the description the edit is about to replace, so
-    editing on the strength of a record nobody kept would destroy it. Nothing
-    is edited and the caller parks.
-
-    Whether it CAN land is asked before anything is written, and asked about
-    the whole of what follows rather than about this write alone. A body that
-    fits the comment exactly is the worst case, not the safe one: the write
-    that STARTS the run comes next and has no safe failure of its own, since
-    parking is another write of the same oversized comment. So the run record
-    that write would make -- built from the spec this issue is locked to,
-    which is an operator's command line and bounded by nothing here -- is
-    measured beside the preserved body, and a description too long to hold
-    with it is refused while nothing has been touched and a park is still
-    small enough to land.
+    All three go down in one write before the edit. A head this reading
+    could not name, a description too long to preserve beside the run record
+    the next write has to make, and a write that does not land each refuse
+    the hold with nothing edited.
     """
     if not held_pr.head_sha:
         log.error(
@@ -254,10 +211,7 @@ def _applied_hold(
     runs, and each answers differently:
 
     * this cycle's hold, VERBATIM -- the edit already landed, so the retry
-      does nothing rather than editing a second time. Verbatim and not "wears
-      the marker", because a sentence somebody changed inside the notice is
-      their edit, and calling it held is what would have the release put the
-      preserved copy back over their words;
+      does nothing rather than editing a second time;
     * the description recorded beside the identity -- exactly what a crash
       between the persist and the edit leaves behind, and the first
       application besides;
@@ -266,10 +220,7 @@ def _applied_hold(
       it is rewritten in the side the record now names by the very edit that
       would have applied a fresh one;
     * anything else -- a human writing over the notice, or a hold in a
-      spelling this binary never writes. That body is not ours to replace,
-      and the release beside this one already refuses to overwrite it; what
-      it does with the preserved copy beside one this cycle never stamped is
-      that release's to say.
+      spelling this binary never writes -- is left alone, reported displaced.
 
     A generation that advanced needs no case of its own: the hold is keyed to
     the cycle and quotes nothing that moves inside one, so a re-measured

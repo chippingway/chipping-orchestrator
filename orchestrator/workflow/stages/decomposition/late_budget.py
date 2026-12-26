@@ -52,9 +52,7 @@ def _estimates_error(
 ) -> str | None:
     """Return the first child whose declared addition budget is not one.
 
-    What a budget IS is the shared owner's, since the record this reply
-    becomes and the child issue it creates both read one back. What an absent
-    one costs is this owner's alone: a fresh reply that declared no size for a
+    A fresh reply that declared no size for a
     slice is refused, because a proposal nobody sized can still be re-asked
     for the price of the run that is already over -- and a record holding one
     is read with no ceiling (`threshold` None) and refused the same way, since

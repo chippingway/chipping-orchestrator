@@ -1002,9 +1002,10 @@ Three answers, and each is a different obligation.
 
 That marker is the load-bearing half, because nothing else would bring a tick back to the read. A revision that came
 back under the ceiling is not adjudicable and an issue parked for a human is not adjudicating, so a retry hanging off
-either would never run — which is why reconciling a pending check is the **first** thing a tick does, ahead of the
-size gate, the hold, and any spawn. The retry costs no agent: the run has already been paid for and its
-result is already recorded, so the recorded answer is what settles the candidate once the read succeeds.
+either would never run — which is why reconciling a pending check is the **first** gate a tick asks, behind only
+the park-notice reconciliation against the thread, and ahead of the size gate, the hold, and any spawn. The retry
+costs no agent: the run has already been paid for and its result is already recorded, so the recorded answer is what
+settles the candidate once the read succeeds.
 
 It is written **before** the read rather than derived from its failure, because a read that fails is not the only one
 that does not come back: a process killed mid-read would leave nothing at all behind, on exactly the two routes above
@@ -1299,7 +1300,8 @@ candidate goes on to.
 
 The order is chosen so every window a crash can land in is one the next tick repairs. The hold is released first,
 while nothing else has moved; the exemption and the identity beside it are written next, with the generation still
-live behind them; only then is `workflow:implementing` handed back; and only after that is the generation retired
+live behind them; only then is the label handed back (`workflow:implementing`, or for a verdict taken past a
+publication the stage its record names); and only after that is the generation retired
 (`late_handback.py` owns that half) — behind the one comment naming the accepted commit, the additions measured and
 the ceiling they were judged against, the human operator who authorized it, and the exemption's scope (that commit
 only; anything committed on top of it is measured again), with the decomposer's rationale quoted beneath under its

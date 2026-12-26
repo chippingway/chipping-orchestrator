@@ -7,6 +7,10 @@ also requires the publication to remain superseded, and unchanged failures
 remain distinguishable from state changes that require a pinned write.
 A held snapshot is selected against the consumers the ledger records rather
 than the manifest the caller scanned.
+
+The reclamation rules are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -45,17 +49,9 @@ def _asked_of(
     once every recorded direct consumer is proved ended -- the rule that owns
     it -- or, past that proof, only for a ref the remote no longer has.
 
-    Nothing at all while the RESOURCE ledger is opaque. The typed view is a
-    projection of the entries this binary could read, and the write puts the
-    verbatim copy back -- so a reclamation recorded against that view would be
-    dropped at the next write and asked for again forever.
-
-    An opaque CONSUMER ledger stops only what it is about. It is the thing a
-    snapshot's proof is taken from, so no ref may be reclaimed while it cannot
-    be read -- but a branch owes no consumer anything, and freezing the two
-    together would leave a superseded branch on the remote for as long as a
-    hand-edited consumer list stayed hand-edited. The two are preserved and
-    written independently, and they are refused independently here.
+    Nothing at all while the RESOURCE ledger is opaque
+    (`late_cleanup_reading._unwritable`); an opaque CONSUMER ledger stops
+    only a snapshot's proof (`late_cleanup_proof._reclaimable`).
     """
     if _late_cleanup_reading._unwritable(generation):
         return ()
@@ -73,27 +69,13 @@ def _asked_snapshots(
     Every held ref qualifies once the consumers are proved ended, which is the
     rule that owns the snapshot. The consumers are the ones the ledger
     RECORDS, read from the pass's scan only where that scan was asked about
-    them -- see `_consumer_scan`. The umbrella's scan is of the manifest it
-    tracks, and a genuine edit can replace that manifest with other children:
-    the ones pointed at this ref are recorded beside the originals and
-    answered off that scan like any it tracks, and the rest were never cut
-    from it. Proved off that scan alone, the originals would be consumers
-    nobody read, so a ref every one of them had finished with would be held
-    for good -- and the terminal with it.
+    them -- see `_consumer_scan`.
 
     Nothing is read where nothing is held, which is every visit after the
     ref is reconciled and every umbrella whose split preserved none.
 
-    Past that proof there is exactly one more way in, and it is narrow on
-    purpose. An entry reading `reclaiming` or `failed` records a decision that
-    was taken against a proof, and half of what a retry has to finish is not
-    repeatable: the ledger may be behind a delete that already landed, and a
-    child told against it, while the consumers a fresh reading finds are
-    whoever a human has reopened since. So the ref itself is asked about
-    first, and the entry qualifies only if the remote no longer has it. A ref
-    the remote still holds is a ref a reopened consumer may still be cutting
-    from -- and the decision to take it, however durably recorded, does not
-    outrank the reading in front of it.
+    Past that proof, an entry reading `reclaiming` or `failed` qualifies only
+    where the remote no longer has the ref.
 
     Qualifying a ref decides nothing about deleting it. This scan is taken
     under no consumer's claim and reads no consumer's pinned record, so the
@@ -153,18 +135,9 @@ def _reclaimed_one(
 ) -> LateGeneration | None:
     """Settle one obligation, or None where this pass may not touch it.
 
-    The branch is the one that can be refused here, and it is refused HERE
-    rather than where the work list was assembled because of what stands
-    between the two: the snapshot rule may spend a remote probe deciding
-    whether an ordered ref is already gone, and a human can reopen the pull
-    request inside it. An answer good enough to build a list with is not one
-    good enough to delete on.
-
-    What it protects is the one act on this pass nothing could undo. A split
-    closed that pull request and this delete is what takes its branch away, so
-    a human who reopened it has a change pointing at a ref this would remove
-    out from under them. The record is what still names it: the retirement
-    keeps the publication group for exactly this.
+    The branch is refused HERE rather than where the work list was assembled:
+    the snapshot rule may spend a remote probe in between, and a human can
+    reopen the pull request inside it.
 
     Declined rather than recorded `failed`, and the difference matters.
     Nothing was attempted, so there is nothing to report and nothing to write;

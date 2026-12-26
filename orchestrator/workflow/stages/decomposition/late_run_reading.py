@@ -56,8 +56,7 @@ def _read_late_run(state: _pinned_state.PinnedState) -> _LateRun:
     hand-edited or older value that cannot be typed reads back absent, so a
     damaged `late_result_verdict` leaves the run looking unanswered -- which
     costs one more adjudication -- rather than publishing on a verdict nobody
-    recorded. The command is read by `_locked_spec`, and the manifest by
-    `_recorded_children`, which holds it to the rules the reply was held to.
+    recorded.
     """
     locked = _locked_spec(state)
     verdict = _pinned_values.as_member(
@@ -95,18 +94,7 @@ def _recorded_rationale(
 ) -> str:
     """Return the rationale a `single` or `split` recorded, or nothing.
 
-    Read as absent rather than refused, because a rationale decides nothing:
-    a value no reader can use leaves the verdict beside it this candidate's
-    answer, and never sends the adjudicator round again to recover prose. A
-    record written before this key existed carries none. A blank value and
-    one that is not a string are not an argument anybody can be shown; one
-    longer than a record is ever written at would hand a reader more than the
-    bound it relies on; and one beside a `question` is not a record this
-    binary writes.
-
-    Nothing is rewritten on the way: the comment keeps whatever it holds, so
-    a record carrying an unusable value stays distinguishable from one with
-    nothing under the key.
+    Read as absent rather than refused, and nothing is rewritten on the way.
     """
     if verdict not in _RATIONALE_VERDICTS:
         return ""
@@ -121,15 +109,8 @@ def _recorded_children(state: _pinned_state.PinnedState) -> tuple[dict, ...]:
 
     Held to the rules the reply was: the child cap, the shape of each child,
     a stated `depends_on` list on every one of them, the acyclicity of the
-    graph they declare, and a declared budget on every slice. A manifest left
-    in a shape these refuse -- a list missing or null, a slice nobody sized --
-    is not one children may be created from or released by: a child read as
-    having no prerequisites is released at once, and one created without a
-    budget states a size nobody estimated. Reading it back as empty is what
-    keeps the split it names from being acted on.
-
-    The ceiling a fresh reply is held under is not asked again. That is a
-    bound on what an agent may propose, asked before the record is written.
+    graph they declare, and a declared budget on every slice. The ceiling a
+    fresh reply is held under is not asked again.
     """
     recorded = state.get(_LATE_RESULT_CHILDREN)
     if not isinstance(recorded, list) or not recorded:
@@ -167,12 +148,8 @@ def _recovered_adjudication(run: _LateRun) -> _LateAdjudication:
     `split` argued with comes back beside them, as the bounded text the record
     kept rather than the reply the agent sent.
 
-    Asked only of a record that answers, which is what makes it whole: a
-    `single` with no explanation is no answer to rebuild. A record with no
-    rationale is rebuilt with none, and a reader showing one says so for
-    itself. What the record holds is what an agent wrote, and a rebuilt
-    outcome that manufactured a sentence would be indistinguishable from one
-    that had it all along.
+    Asked only of a record that answers; one with no rationale is rebuilt
+    with none.
     """
     return _LateAdjudication(
         verdict=run.verdict,
@@ -198,12 +175,8 @@ def _spawn_record_for(
     command line and is not bounded by anything here, so measuring anything
     other than the real one would be measuring the wrong write.
 
-    `resuming` is the caller saying this run carries a human's answer to the
-    question the pinned session asked. It is not enough on its own: the record
-    also has to say that session really ran against THIS cycle, generation,
-    and commit, because a session pinned before a revision replaced the
-    candidate holds a conversation about work nobody is adjudicating. A run
-    that fails either test opens a fresh conversation, and the session id goes
+    `resuming` keeps the pinned session only where the record says it ran
+    against THIS cycle, generation, and commit; otherwise the session id goes
     with the record it belonged to.
     """
     recorded = _read_late_run(state)

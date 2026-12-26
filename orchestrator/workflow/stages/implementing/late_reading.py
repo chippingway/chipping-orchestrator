@@ -5,20 +5,9 @@
 The two roads into a count, and they are one owner because they end in the
 same place: whatever a candidate's size turns out to be, the verdict is
 settled by `late_verdict` and a reading that did not happen is parked by
-`late_parks`. What differs is only where the pair came from.
-
-A FRESH reading freezes the pair before it counts. The write goes out carrying
-both commits and the `measuring` boundary, so a tick that dies over the diff
-comes back to the pair this one froze rather than re-deriving one from a
-branch and a remote that have both moved.
-
-A RECORDED one is the other side of exactly that crash, and it is not simply
-believed. A count on the pinned comment is one END of a reading whose other
-fields say what it means -- without a base there is no pair it was taken over,
-without a threshold no ceiling to compare it to, without a whole identity
-nothing to join it to afterwards -- and the base it names is proved present
-here, because a host that cannot show the object the count was taken against
-cannot show the diff a verdict is defended by either.
+`late_parks`. What differs is only where the pair came from. Why a fresh
+pair is frozen before it is counted is in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 

@@ -6,28 +6,11 @@ Two readings of the same pinned fields, taken together because they are the
 same question asked twice: does this issue still owe the gate something, and
 can the record it owes it under be read at all.
 
-Every field in this domain is read fail-closed, and for the readings the gate
-takes that is the whole answer: a value it cannot use is a value it does not
-have. Ahead of the HANDLER it is only half of one. The reconciliations behind
-this recognise unfinished work by what the record says -- a whole publication
-group with no count, an approval with the head it was pinned against -- so a
-record missing any one of those pieces reads as no record at all, and the
-stage runs.
-
-That is the fail-open this owner closes. A pinned comment that CLAIMS a
-post-publication reading and cannot produce it is evidence something is wrong
-with the evidence, and the one thing that must not follow is the stage: a
-reviewer spawned over a pull request nobody can say received the work, a
-bounce relabelling on a candidate nobody measured, a docs pass committing on
-top of either. So the raw fields are read here, before anything is parsed into
+The raw fields are read here, before anything is parsed into
 a shape that can lose them, and a claim that cannot be made whole parks.
-
-Nothing here repairs anything. The pieces are not recoverable from elsewhere
--- the label the record names has been replaced, the hold beside it names a
-pull request only because this record named one first, the head is a commit
-the branch has moved off -- so what
-the refusal owes is a human, and it owes them one notice rather than one per
-poll.
+Why, and on which stages, is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`
+("A record that CLAIMS a reading it cannot produce").
 """
 from __future__ import annotations
 
@@ -59,23 +42,8 @@ log = logging.getLogger("orchestrator.workflow")
 def _awaits_its_count(recorded: LateGeneration) -> bool:
     """Whether a live post-publication record still owes its measurement.
 
-    The only window a source stage can be left holding one. A count that came
-    back small retires the record in the same write, and one past the ceiling
-    moves the issue to the adjudication -- so a generation still sitting on a
-    stage that publishes, with a whole publication group and no number, is a
-    tick that died between the freeze and the diff and nothing else.
-
-    Unless the split that reading earned has settled. A candidate that became
-    children owes no count, and the record says so by carrying none: what a
-    settled split keeps is the publication group, for the releases and the
-    branch delete its umbrella still has to make, and what it drops is the
-    measurement, because one answering "oversized" pins `workflow:decomposing`
-    and would put the umbrella label back on every dispatch. Read without that,
-    the finished adjudication wears the whole shape of a reading nobody took,
-    and the record it is read off strands the very umbrella it made: the group
-    names the stage the gate was entered from, the issue is on
-    `workflow:umbrella` now, and the refusal for a pair read off its own stage
-    holds every dispatch in front of the handler that would release the children.
+    False once the split that reading earned has settled: a candidate that
+    became children owes no count.
     """
     if not recorded.publication.is_complete or recorded.cancelled:
         return False
@@ -205,35 +173,8 @@ def _unreadable_record(
 
     All five claims on the five stages that publish onto a pull request the
     remote already carries, and they are named off the transition graph's own
-    set rather than derived from it. `workflow:implementing` has an edge to
-    the adjudication too and is NOT one of them: its approval carries no
-    pull-request head because its push is the one that opens the pull
-    request, so a crash between the two leaves exactly the shape this owner
-    would otherwise call damaged.
-
-    The five are also where every rewrite this workflow settles resumes, which
-    is what puts the transfer's own note among the claims. The note is written
-    by the statement that settles a transfer and dropped by the write behind
-    the record it feeds, so one standing over a permission, a phase, or a
-    reading nothing can account for is a comment saying two things at once --
-    and the report that would make its record reads it as nothing owed, so
-    left unasked the record is never made and the stage runs behind a verdict
-    nobody can account for.
-
+    set rather than derived from it.
     `workflow:decomposing` is the adjudication's, and it is asked TWO of them.
-    The publication group is the one piece of evidence that mode cannot
-    re-derive and the one it decides everything by: a settlement reads it to
-    know which pull request the verdict was taken over, which head to pin the
-    push it licenses to, and which stage to hand the issue back to -- so a
-    marker a hand edit took reads as a candidate nothing had published, and
-    the accepted commit is routed to `workflow:implementing` with the frozen
-    evidence retired behind it. The transfer note is the other, because a note
-    nothing can report from is damage in any mode: nothing writes an
-    unreadable one, so there is no settlement in flight for a refusal to hold
-    up. The remaining three are not asked there, and the approval is the
-    reason: a verdict taken before anything was published approves its commit
-    with no head to pin it against, which is exactly the half-written pair
-    this owner calls damage everywhere else.
     """
     if label == WorkflowLabel.DECOMPOSING:
         asked = _ADJUDICATION_CLAIMS
@@ -333,9 +274,8 @@ def _claims_a_publication(state: PinnedState) -> bool:
     the marker gone reads as an entry taken before publication, and any of the
     other three gone reads as a marker standing over nothing.
 
-    A cancelled cycle is not one of these: the cancellation owner reads the
-    same record and ends it, and a group half-cleared on the way out is that
-    owner's to finish rather than a human's to repair.
+    A cancelled cycle is not one of these, for the reason `_claims_a_reading`
+    gives.
     """
     if not any(state.get(key) is not None for key in _PUBLICATION_GROUP):
         return False

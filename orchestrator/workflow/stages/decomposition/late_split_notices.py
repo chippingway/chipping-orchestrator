@@ -4,6 +4,9 @@
 
 A thread receipt recovers an announcement whose pinned write was lost.
 Every notice retains the exact snapshot, candidate, and ordered children.
+How each is said exactly once, and why its receipt is scoped, is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -27,10 +30,7 @@ _DECOMPOSED_AT = "decomposed_at"
 
 # Stamped on the two comments this transaction owes, so a retry recognizes one
 # it posted even when the write that was supposed to record it never landed.
-# Both are scoped to the exact adjudication: a pull request outlives a cycle
-# and an issue thread outlives everything, so an unscoped marker would
-# read an earlier episode's receipt as this one's. HTML comments, so neither is
-# visible in the rendered thread.
+# Both are scoped to the exact adjudication.
 _SUPERSESSION_MARKER = (
     "<!--orchestrator-late-supersession:issue={issue}"
     ":cycle={cycle}:generation={generation}-->"
@@ -67,17 +67,8 @@ def _announced(
 ) -> None:
     """Say on the parent what it became, exactly once.
 
-    Two gates, because neither answers the whole question on its own. The
-    generation's own `links_announced` flag is the cheap one and the one that
-    holds on the ordinary retry -- it is scoped to this adjudication, unlike
-    `decomposed_at`, which an EARLIER decomposition of the same issue already
-    wrote and which would therefore suppress this announcement entirely. The
-    thread is the expensive one and the one that covers the window the flag
-    cannot: a comment that landed and a process that died before the write is
-    indistinguishable from the outside, so the marker this generation stamps
-    into its own sentence is looked for among the comments before another is
-    posted. It is asked only when the flag is unset, so a resume past the
-    announcement costs nothing.
+    Gated on the generation's `links_announced` flag and, only where it is
+    unset, on this generation's marker among the thread's comments.
 
     `decomposed_at` is written all the same, because it is what the stage's
     own readers date a decomposition by; it is simply not this step's receipt.

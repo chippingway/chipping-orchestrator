@@ -2,69 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """The developer run a human's guidance earns, and the prompt it runs under.
 
-Guidance about an oversized candidate is not a decomposition question, so it
-does not go to the late decomposer. The work itself has to change, and the
-session that wrote it is the one that knows what it wrote -- so the ORIGINAL
-developer session is resumed, with the human's comments quoted, in the
-worktree the candidate already lives in. It runs under `agent_role=developer`
-and `stage=decomposing`, because that is what it is and where it happened: the
-issue never leaves `workflow:decomposing`, and an analytics row that claimed
-otherwise would put a developer run in a stage the issue was not in.
-
-The budgets are the ones that already exist. The resume budget and the
-session rotation behind it belong to the shared developer resume, which this
-goes through rather than around; the per-issue daily retry cap counts fresh
-spawns, and a resume driven by a human's reply is an unblock signal rather
-than a retry, exactly as it is in every other stage that resumes on one.
-
-The prompt is this owner's own, and one line of it is a contract with the
-reconciliation: it asks for the same `ACK:` marker every other drift resume
-asks for, because an unchanged commit needs one before it may be re-measured
-as an answer. Like theirs, it carries the developer report contract and
-offers the marker only while the report needs no change either, since
-guidance can leave the code as it is and still change what the report says.
-What the marker is read against, and what a commit nobody vouched for earns
-instead, are decided where the checkout is.
-
-Nothing of the tick before that reconciliation is durable. The guidance is
+The two entry points below -- the guidance that buys a developer run, and the
+reply to a revision that stalled -- are the whole of what the stage calls, and
+both ask `late_revision_obligations` first, ahead of the notice and the spawn.
+Nothing of the tick before the reconciliation is durable, save the capture
+of a run that finished on a report (`late_revision_road`). The guidance is
 consumed, the park is cleared, and the session is recorded in memory; the
-write that keeps any of it is the one the reconciliation itself makes. A
-mid-run pause, a shutdown sweep, and a launch the run circuit refused
-therefore leave the issue exactly as the prior tick did, with the human's
-guidance still unread -- which costs one repeated developer run and never a
-dropped instruction. The one exception is the run's own return where it
-finished on a report: the launch carries the revision's road
-(`late_revision_road`), so the shared coordinator captures that return as it
-comes back, beside its accounting, and nothing else -- the guidance stays
-unread, the generation and the park as they stood, no report delivered, and
-nothing said, relabelled, or published. A held capture is finished by the
-dispatcher's recovery once the hold lifts (`captured_revision`), with no
-second developer run, and an unheld one is handed to the report delivery in
-the very write that re-measures the candidate it describes. A run whose
-CLI stopped before it worked -- on its account's quota, on any refusal its
-provider answered with, or with a failed exit and nothing said -- is
-reconciled like any other, but consumes nothing: the park it earns stands over
-guidance still unread, and whatever answers that park hands it to the
-developer whole.
+write that keeps any of it is the one the reconciliation itself makes.
 
-What that consumption covers is the reading the guidance came off, on all
-three baselines `late_park_state` keeps for it -- the issue-wide
-`user_content_hash` included. The run the guidance bought is what answers it,
-so a candidate this revision re-freezes and a later adjudication splits hands
-its umbrella a baseline the guidance is already inside, and the first poll of
-that umbrella does not orphan the children over an edit nobody made. It is
-taken once the run is back and past the close latch asked then, so a close
-latched inside that notice, or while the developer ran, cancels the cycle
-with the guidance still unread.
-
-Two owners carry the halves this one asks for rather than performs.
-`late_revision_obligations` decides whether the committed candidate may be
-replaced at all, and it is asked first on both roads in, ahead of the notice
-and the spawn; `late_revision_reconciliation` proves the tree, re-freezes
-whatever commit the checkout ends on, and measures it again. Both are reached
-from here and neither reaches back, so the two entry points below -- the
-guidance that buys a developer run, and the reply to a revision that stalled
--- are the whole of what the stage calls.
+The `ACK:` contract the prompt shares with the reconciliation, and what a
+revision consumes and when, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 
@@ -152,42 +101,10 @@ def _revise_from_guidance(
 ) -> _LateContentSettlement:
     """Resume the locked developer session with this guidance, then remeasure.
 
-    The guidance is consumed in memory off the reading the prompt quoted, so
-    the comments quoted into the prompt and the ones the watermark covers are
-    the same set, and it becomes durable only on a path that reconciles what
-    the run left. That set
-    includes any guidance a park's notice withheld: the run folds it into
-    every baseline, so it is quoted too, ahead of the fresh replies. That is
-    the same order every stage that resumes on a human reply keeps: a mid-run
-    pause and a shutdown sweep both mean this tick did not happen, and a
-    consumption made durable by one of them would drop a human's instruction
-    on the floor with nothing left on the issue pointing at it. The cost is
-    the one every declined run has -- the next tick resumes the developer
-    again on the same reply, and it sees its own prior commit -- save a run
-    that finished on a report, whose captured return the next dispatch
-    finishes instead, consuming the reading it was handed then.
-
-    The replies an earlier consumption left owed a whole quote are quoted
-    too, and they are repaid only where the reconciliation lands on this
-    run's answer. A run its timeout killed, one that stopped before it
-    worked, and one whose reconciliation parked -- a question over an
-    unchanged commit among them -- have answered none of them, so they stay
-    owed to the next.
-
-    The park this answers goes the same way. Clearing it is staged here so a
+    The park this answers is cleared here, staged, so a
     run that then fails re-parks with the reason it actually failed for rather
     than leaving the issue claiming it is still waiting to be told what the
     edit meant.
-
-    A close a poll observed stops it before the agent and again after, and
-    the "before" is asked twice: the resume is the same kind of step a spawn
-    is -- an agent on somebody's repository, paid for and free to decide --
-    and the notice this call posts ahead of it is a request the poll runs
-    beside. So the reading is taken as the tick is entered, again right
-    against the resume, and once more when the run comes back, because no one
-    of the three covers the other two: the first two stop the agent, and the
-    last stops the remeasure that would write a fresh candidate over a cycle
-    a close already ended.
     """
     stranded = _late_obligations._stranded_by_effects(context)
     if stranded is not None:
@@ -207,25 +124,8 @@ def _resumed(
 ) -> _LateContentSettlement:
     """Start the developer this guidance bought, then read what it left.
 
-    The notice above is a request and the park answer is a write, so the poll
-    can observe the close inside either -- which is why the latch is asked
-    once more here, immediately against the resume, and once again when the
-    run comes back.
-
     The reading is consumed once the run is back and past the latch asked
-    then, and nowhere earlier: a close caught on either side cancels a cycle
-    whose run nothing will reconcile, and the cancellation's write must carry
-    no consumption of guidance nothing acted on -- no requirements baseline
-    moved, no owed reply repaid. Nor may the park a run that never started
-    work earns.
-
-    A session that cannot be resumed -- none pinned, one retired, or one a
-    poisoned transcript replaces -- is spawned fresh and re-grounded with the
-    conversation, which is rendered off the very batch this reading was cut
-    from. A reply landing
-    in between, behind the notice above among them, reaches no agent the
-    requirements the run is captured over (`late_revision_road`) do not
-    describe: it is left for the next tick to read as fresh guidance.
+    then, and nowhere earlier.
     """
     latched = _latched_close(context)
     if latched is not None:
@@ -274,14 +174,7 @@ def _read_by(
     other timeout did work on the reading, and what it left is reconciled as
     its answer, so its guidance is consumed the way every stage consumes a
     timed-out batch; what it was quoted whole stays owed, since a run stopped
-    short has acted on none of it for certain.
-
-    What it read is delivered too, and it is the one late road that records
-    so: its prompt quoted every reply of the reading whole, so the delivered
-    stretch moves over them where nothing else unread stands among them
-    (`thread_delivery.DeliveredThread.carry`). Every other late consumption --
-    a control answered, a notice recovered -- carries it over nobody's input
-    alone (`late_park_state._mark_replies_read`).
+    short has acted on none of it for certain. What it read is delivered too.
     """
     said = (agent_result.last_message or "").strip()
     if (
@@ -303,9 +196,7 @@ def _latched_close(
 ) -> _LateContentSettlement | None:
     """Whether a poll's own reading ends this revision instead of running it.
 
-    The latch alone, like every barrier whose step is too tight for a request:
-    a claim names `owner_check`, and writing it over the boundary this tick
-    reached is the rewind the record refuses. `persisted` is set because the
+    It asks the latch alone. `persisted` is set because the
     mark it leaves IS a durable write, and the caller must not take it as an
     outcome it still owes one for.
     """
@@ -327,11 +218,8 @@ def _retry_revision(
     commit re-frozen, and the size measured again, with no agent spawned at
     all.
 
-    Unless guidance the park's notice withheld is still unread. The continue
-    ends the park, and a re-read runs no agent: a candidate it re-measured
-    under the ceiling would go straight to publication, where the next agent
-    sees the thread only through a bounded excerpt. So the continue buys the
-    developer run instead, with those words quoted whole.
+    Unless guidance the park's notice withheld is still unread: then the
+    continue buys the developer run instead, with those words quoted whole.
     """
     if signal.guidance or (signal.bare_continue and signal.withheld):
         return _revise_from_guidance(context, signal)
@@ -366,14 +254,7 @@ def _revision_request(context: _LateContext, signal: _LateContentSignal) -> _dev
 
 
 def _revision_prompt(issue: IssueText, guidance: tuple) -> str:
-    """The followup one developer revision is resumed with.
-
-    The title and body are quoted beside the guidance because a resume is
-    exactly the case that cannot see them: the session's replayed transcript
-    holds the issue as it read when the work started, and the commonest reason
-    to be here is that a human edited it since. A developer left to act on the
-    text it remembers would revise against requirements nobody is asking for.
-    """
+    """The followup one developer revision is resumed with."""
     quoted = "\n\n".join(
         _prompt_context._quote_comment_line(issue_comment)
         for issue_comment in guidance

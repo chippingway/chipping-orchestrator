@@ -6,7 +6,9 @@ A cycle being retired can still own an observed close. Unreadable owners
 keep their observations until a later pass establishes where the ending stands,
 and so do owners whose pinned record admission refuses, whatever their label
 and whether they are open again: such a record names no cycle a close would
-end, and is never read as one with nothing left to end.
+end, and is never read as one with nothing left to end. The observation and
+the sweep it routes are in `docs/state-machine.md#stage-handlers`
+("Closed-owner cleanup sweep").
 """
 from __future__ import annotations
 
@@ -65,52 +67,10 @@ def _cleanup_settled(
 ) -> bool | None:
     """Whether the ending a cleanup pass was routed for is actually over, or None.
 
-    What the dispatcher asks before it drops the close a cleanup was carrying,
-    and the reason it has to ask at all: a pass can return having finished
-    nothing. A consumer that is live again holds the ref, a remote that
-    refuses a delete holds the branch, a held pull request a human reopened
-    holds itself, and the terminal write is one more request that can be
-    declined -- each of them leaves the pass returning normally with the
-    ending still owed.
+    True also where something else brings a tick back: an owner open again, or
+    one still wearing a swept label.
 
-    Held only where nothing ELSE would come back, though, because the reading
-    is not the only route: the closed sweep queries the two labels an
-    adjudication runs under AND the two an interrupted ending can be left on,
-    so an owner still wearing any of the four is one a later tick reaches on
-    the sweep's own cadence -- which is the budget an operator set. Holding a
-    reading over it would buy nothing and cost a cleanup pass per tick for as
-    long as the ending is owed, and an ending can be owed for a very long
-    time: a consumer that is live again keeps the ref until somebody ends it.
-
-    What it covers is the label OUTSIDE all four, which is where a hand
-    relabel or a terminal correction can leave an owner mid-ending. The sweep
-    repairs that label where it can, so what the reading is really holding is
-    the pass whose repair GitHub refused -- and there it is the only route
-    left, until the process carrying it exits.
-
-    An owner that is OPEN again is settled rather than held, and that is not
-    the same as finished. The sweep may act externally on nobody's reopened
-    issue -- it marks the cancellation and stops -- so holding the reading
-    would route the owner back to a pass that is forbidden to advance it,
-    every tick, forever. What the mark buys instead is the dispatcher's own
-    guard, which is durable, owns a reopened cancelled owner, and reconciles
-    it from the next tick.
-
-    Fail-closed on a read that did not answer. The reading is the one thing
-    this path exists to keep, and a request that failed establishes nothing
-    about the ending -- so it keeps the observation and the next tick asks
-    again, which costs one cleanup pass over an owner that may owe nothing.
-
-    A record admission refuses is answered the same way, and ahead of both
-    answers above, because neither holds for it: the sweep refused it too, so
-    no cancellation was marked for the dispatcher's guard to own on a reopened
-    issue, and a swept label brings back only another refusal. Handed back,
-    the reading would be gone by the time a supported record is back on the
-    issue, and the cycle it names would resume as though never closed; kept,
-    it is what ends that cycle there. Until then it costs a refused cleanup
-    pass per tick, or until the process carrying it exits.
-
-    None is that answer -- a read that established nothing, failed or refused
+    None is a read that established nothing, failed or refused
     -- which the caller keeps the reading on without calling the ending owed:
     its reader has already said why. False is an ending still owed.
     """
@@ -159,11 +119,6 @@ def _ending_is_over(
     -- the label is the write that takes an owner out of the sweep, and it is
     the one step of the ending that leaves no trace in the pinned comment.
 
-    Asked only of an owner outside every swept label, so `rejected` is not
-    the only label it can answer True for -- an ending whose terminal write
-    GitHub refused stays on the label it had, which is what brings the next
-    pass.
-
     A record with no cycle at all is over by definition: an umbrella the
     initial decomposer made never had one, and a retirement that dropped one
     is an ending that already ran. A record admission refuses reads back with
@@ -186,23 +141,10 @@ def _ending_cycle(
     """Which cycle a close observed now would end on this issue's record, if any.
 
     The record's own answer, and -- for the one window where the record has
-    none -- the cycle a worker on this very issue is retiring RIGHT NOW. That
-    window is an authorized settlement's last write: the identity comes off the
-    record and the barrier that would answer a latched close stands behind
-    it, so a reading taken in between would be called spent against a record
-    whose worker is still holding the question open.
-
-    It is what makes the durable half survive that write at all. A receipt is
-    scoped to a cycle and a retired record has none to scope it to, so an
-    observation made in the window would be latched in memory and written
-    down nowhere -- exactly the shape a restart takes away entirely.
+    none -- the cycle a worker on this very issue is retiring RIGHT NOW.
 
     A close this process already holds scoped to the very cycle the record
-    says a retirement dropped answers the same way. It was read inside a
-    retirement window another poller on this host held and noted on the
-    claim, whose barrier never saw it (`contended_closes`), and it is what the
-    cleanup pass under the claim adopts that cycle back from -- so it is owed,
-    and written down, rather than dropped as ending nothing.
+    says a retirement dropped answers the same way.
 
     None for a cycle already marked over as well as for no cycle at all:
     the ending is already on the record and the sweep its label names is
@@ -237,18 +179,6 @@ def _owns_a_live_cycle(
     gh: _client.GitHubClient, spec: _config_models.RepoSpec, issue_number: int,
 ) -> bool | None:
     """Whether this issue's record carries a cycle a close would end, or None.
-
-    Asked for a CLOSED issue whose submit was refused, and only then: the
-    cleanup route establishes the same thing from the label, and this
-    establishes it from the record for the one window where no label says it.
-    A read on a path that runs when a worker is already holding the issue is
-    a read this orchestrator can afford.
-
-    Taken only where the receipt above is not being written from a read of
-    its own, which is the one case another poll is posting it right now: a
-    memo answers for one cycle, and the record is read to see which. The poll
-    posting it answers this from the read it wrote the receipt with, so the
-    two never disagree about the same record.
 
     Three answers rather than two, and the third is what keeps the reading
     safe. False is the record positively saying there is nothing to end -- no

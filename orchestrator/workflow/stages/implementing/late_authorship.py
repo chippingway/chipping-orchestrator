@@ -2,20 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which comments on an authorization park's thread are this stage's own words.
 
-The publication seam says things nobody in this stage words, and it says them
-before anything records having said them. What a later reader cannot attribute
-it treats as somebody's word -- so our own prose becomes the last reply on the
-thread, the park's reading hands the tick back, and the ordinary resume spawns
-a developer against it and consumes whatever a human wrote underneath.
-
 Two records answer that, in this order.
 
 The ID is the first and the ordinary one. The client here records what GitHub
 hands back the instant each post returns, into `orchestrator_comment_ids`,
-which is what says a comment is ours everywhere in this stage. That write is
-made here rather than left to the seam because the seam says several things
-before it returns, and a sentence unattributed for the whole of that call is
-one every reader in between misreads.
+which is what says a comment is ours everywhere in this stage.
 
 The RECEIPT is the second, and it is what the one API call between a post and
 that write leaves. It is a digest, written down before the comment carrying it
@@ -23,17 +14,9 @@ exists, and what it commits to is the SENTENCE rather than the sender: the
 secret in it, and the exact body it goes out on. So a comment answers it only
 by being that sentence, word for word, and nothing else.
 
-Which is the whole of why claiming one is safe, and it is not a claim about
-who typed it. A secret is unforgeable only until it is disclosed, and posting
-the sentence discloses it: from that moment a reply quoting our comment
-carries the secret too, and the login beside both is a token this repository
-says outright may be shared with the human whose consent this park collects.
-Ordering told the two apart only while our comment stood, and ordering does
-not survive that comment being deleted -- one tidy-up on a thread where
-somebody has already quoted it. Bound to the body instead, their reply answers
-nothing: a quote carries their words as well as ours, and the digest is of
-ours alone. What can still answer is a verbatim copy of the sentence, which
-carries nobody's words to lose.
+Why our sentences must be attributed, and why a receipt may be claimed where a
+marker or a login may not, is in `docs/state-machine.md#pinned-state` ("HITL
+park").
 """
 from __future__ import annotations
 
@@ -79,11 +62,7 @@ _BODY = "body"
 def _commits_to(secret: str, said: str = "") -> str:
     """What the record keeps in place of a sentence it may not publish.
 
-    The secret AND the body it goes out on, because binding to the secret
-    alone binds to nothing a quote of the sentence does not also have. Written
-    down before the comment exists, so a body answering this digest is that
-    comment's body and no other -- ours, or a copy of ours carrying nobody
-    else's words.
+    The secret AND the body it goes out on.
 
     An empty body is the promise a handoff makes before it has worded
     anything: it commits to the secret so the record says a sentence is in
@@ -114,44 +93,15 @@ def _records_a_commitment(state: PinnedState, commitment: str) -> None:
 def _recovers_a_stranded_sentence(issue: Issue, state: PinnedState) -> bool:
     """Put the sentences an outstanding receipt names back in the ledger.
 
-    The poll after a tick died in the one API call between a post and the
-    write recording it. Ahead of every routing decision, because everything
-    downstream reads `orchestrator_comment_ids` to tell our own prose from a
-    human's: run after, the park's reading has already handed the tick back
-    and the resume has already spawned a developer against our own notice.
-
-    What it repairs is the LEDGER and never the watermark. A watermark moved
-    to our sentence crosses everything under it, so an operator who read the
-    notice and wrote the corrected command before this poll ran would have it
-    consumed unread and never acted on. A ledger entry moves nothing -- it
-    says only that one comment is ours -- so the next reading drops it and
-    finds whatever a human wrote last.
+    What it repairs is the LEDGER and never the watermark.
 
     ONE reading of the thread answers every outstanding receipt, so nothing
     landing between two of them can change which comment a second one picks.
 
     The EARLIEST comment answering each, and no other. Answering means the
-    body IS that sentence, word for word: a reply quoting it carries its
-    author's words too and answers nothing, so the accidental case -- a
-    reviewer on the shared token quoting our notice back -- can never be
-    claimed. What can still answer is a verbatim copy, and a copy can only
-    follow what it copies, so ours is the earlier of the two.
+    body IS that sentence, word for word.
 
-    Where our own comment has been DELETED, the earliest answer left is that
-    copy, and nothing on a thread can tell it from ours. Producing one takes
-    reposting a bot notice byte for byte, hidden receipt included, and
-    removing the original -- which is not something a reviewer does by
-    accident, and which is available only to somebody already holding the
-    token that authorizes publication outright. The window is the same one API
-    call, and what the claim costs there is bounded by that: the ledger says a
-    comment is ours, which drops it from the readings, and the body it was
-    claimed on carried nobody's words.
-
-    Every receipt is dropped whether it was answered or not. One the thread
-    answers nowhere is a sentence that never left the process that recorded
-    it, and nothing here re-says a sentence the seam worded -- the next
-    handoff words its own -- so keeping it would buy a thread read a poll
-    forever and say nothing new.
+    Every receipt is dropped whether it was answered or not.
     """
     outstanding = _outstanding(state)
     if not outstanding:
@@ -201,22 +151,11 @@ def _says(seen, commitment: str) -> bool:
 def _thread_beside_the_record(issue: Issue, state_comment_id: int | None) -> list:
     """Every comment on this issue except the pinned record itself.
 
-    By ID, as every other reading here names it: told to find the record by
-    its marker instead, this would drop each comment that merely QUOTES one --
-    a sentence of ours a human quoted our payload under included, which is the
-    one comment the caller is asking about.
+    By ID, as every other reading here names it, never by its marker.
 
     A comment whose id nothing can read stays in, and so does every comment on
     an issue with no record pinned yet. Keeping one comment too many costs a
     sentence said twice; dropping one costs the sentence entirely.
-
-    Both readings that ask a THREAD about a receipt come through here, and the
-    record is excluded from each for one reason: a receipt is a FIELD on that
-    record before it is a sentence on a thread, and the record is written as
-    its own unescaped payload wherever escaping it would put the comment past
-    GitHub's ceiling -- so on exactly those issues every receipt it holds sits
-    verbatim in the pinned comment, under our own login. Read there, a
-    sentence recorded and never said reads as one already said.
     """
     return [
         seen for seen in issue.get_comments()
@@ -226,19 +165,6 @@ def _thread_beside_the_record(issue: Issue, state_comment_id: int | None) -> lis
 
 class _StampsWhatItPosts:
     """A client that proves and records every sentence the seam posts.
-
-    The seam is the one road on this park that says something the stage did
-    not word, so there is no sentence to stamp at the call site and nothing a
-    later reading could identify its notices by. Our marker beside our login
-    is exactly what a reviewer quoting one of them from a shared token looks
-    like, and reading that as authorship deletes what they said.
-
-    So each comment goes out under a secret of its own, and two records are
-    made around it. The DIGEST of the secret and the finished body goes down
-    first, which is what the poll after a crash finds the sentence by. The ID
-    goes down the instant the post returns, which is what says the comment is
-    ours everywhere else. Between them is one API call, and it is the only
-    window on this road.
 
     One receipt per COMMENT, because one cannot answer for two: the seam says
     a pull request opened and then a refusal over a checkout that moved under
@@ -302,11 +228,6 @@ class _StampsWhatItPosts:
 
     def _promises(self, body: str) -> str:
         """Compose the sentence, and commit to it before it goes anywhere.
-
-        The digest binds the secret to the finished body rather than to the
-        secret alone, so what it commits to is this sentence: a reply quoting
-        it carries the secret but carries its author's words too, and answers
-        nothing.
 
         The promise the caller left on the record ahead of the seam is
         replaced rather than added to, since it was a promise about the same

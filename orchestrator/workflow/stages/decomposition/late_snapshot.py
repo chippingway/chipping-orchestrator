@@ -2,33 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The immutable copy every child of a split is cut from, taken before any.
 
-Snapshot-first is the whole ordering rule of the split transaction, and it is
-not a preference. A split ends with the parent's branch superseded, its pull
-request closed, and the parent itself an umbrella that implements nothing --
-so once children exist, the only thing standing between them and the work they
-were told to reuse is this ref. A child created ahead of it would be a child
-pointed at a branch a merge, a force-push, or an auto-delete may already have
-taken away.
-
-Three steps, and each is durable before the one after it:
-
-**The intent goes down first.** The ref this generation will write is derived
-from its own identity and recorded on the obligation ledger BEFORE anything is
-pushed, because a push that landed and a process that died a statement later
-are indistinguishable from the outside. What the ledger holds is what a
-reclamation walks, and an obligation nobody recorded is a ref nothing on the
-issue can ever name again.
-
-**The create is create-or-verify.** The transport asks the remote first, so a
-retry finds the ref it already pushed and spends a read instead of a write.
-There is no overwrite: a ref already carrying another commit is reported as a
-mismatch and the transaction parks, because the automatic alternative is
-destroying the only copy of somebody else's candidate.
-
-**Proof is a fetch, not a read.** Every child is about to be told it can obtain
-this candidate, so the ref is fetched back into the clone the worktrees share
-and resolved there. A namespace a token may write and not read would otherwise
-pass every check here and fail the first child that tried to use it.
+Three steps, and each is durable before the one after it: the intent on the
+obligation ledger, the create-or-verify, and the proof by fetch. Why, and what
+each refuses, is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What a cleared split actually does").
 
 All of it runs against `target_root` rather than the candidate's worktree.
 The object being preserved is in the store the linked worktrees share, so the
@@ -166,10 +143,7 @@ def _recorded(
     was never created costs a reclamation one read, while a ref created with
     no obligation recorded is an object nothing on the issue can name.
 
-    Refused outright when the ledger is opaque. An entry this binary cannot
-    type is preserved verbatim by the write, so an update merged into the
-    typed view would be dropped at the next one -- and a snapshot obligation
-    that quietly disappears is a ref nobody reclaims.
+    Refused outright when the ledger is opaque.
     """
     try:
         updated = replace(

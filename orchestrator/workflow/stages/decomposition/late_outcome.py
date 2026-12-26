@@ -2,20 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What every finished late run leaves behind, and the write that keeps it.
 
-The bookkeeping half of the late mode, split from the coordinator that
-produces a run and from `late_verdict`, which reads one and decides what it
-MEANS. What is here is what any completion owes before the tick does anything
+What is here is what any completion owes before the tick does anything
 that might not come back: the records each ending hands its caller, the three
 emissions that report what those endings left, and the one write every one of
 them closes on.
-
-That write is what a completed adjudication is worth. The agent has already
-been paid for by the time a run finishes, so a crash between finishing and
-recording costs a second run of an agent that already answered -- which is why
-the durable write goes out before any external effect, the ordering rule
-`late_park_state` owns beside it. A timeout, a contaminated worktree, an unusable
-reply, and a verdict are all the same kind of thing here: a run somebody paid
-for, whose ending has to survive the tick that saw it.
 
 The three emissions sit here rather than beside the sinks they reach. A
 verdict, a typed failure, and the cancellation an owner read earns are each
@@ -23,10 +13,10 @@ written straight after the state they describe, and keeping them beside those
 writes is what stops one of them reporting a step whose durable half never
 landed.
 
-What this owner deliberately does NOT do is decide or publish. Reading a reply
-and recording the verdict it carries is `late_verdict`; announcing a question,
-restoring or superseding the held PR, creating children, and pushing an
-accepted candidate all belong to the steps that act on the verdict.
+What this owner deliberately does NOT do is decide or publish. Why that write
+goes out first and carries the owner read it owes is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The owner read a
+finished run has to pass").
 """
 from __future__ import annotations
 
@@ -70,9 +60,7 @@ def _reused(
     """Report an answer this tick did not have to earn.
 
     The announcement a recorded question still owes the issue is not made
-    here: it is made past the owner guard, from the question the record kept,
-    which is what lets an outcome recorded and never said be said by a later
-    tick rather than by another agent run.
+    here.
 
     What IS owed here is the write. This is the one branch that returns
     without doing anything else, so a park retired into memory and not
@@ -102,16 +90,7 @@ def _parked_run(
     no exit that does not -- what the returned record claims is what the
     pinned comment holds.
 
-    Staged rather than said, because the run this parks has already been paid
-    for: the session and the park are made durable by the write below, and the
-    notice waits for a read that proves the issue is still there.
-
-    That write is this owner's own and not the guard's, which is the whole
-    difference between a completion nobody has to pay for twice and one that
-    can be lost. A timeout and a contaminated worktree are as finished as a
-    verdict is -- the agent ran, the issue paid for it, and what it left is
-    exactly as unrepeatable -- so what they decided goes down here, before
-    anything that could fail to come back.
+    Staged rather than said: the notice waits for the owner read.
     """
     _late_session._record_late_session(context.state, agent_result)
     _late_parks._stage_park(context, message, reason=reason)
@@ -199,22 +178,7 @@ def _completed(context: _LateContext) -> None:
     """Write what a finished run left, and the read it now owes, as one thing.
 
     The last step of every completion and the first one that could survive it.
-    A run that finished is not free to repeat -- the agent has been paid for,
-    and a second one is free to decide differently -- so what it decided is
-    durable before the tick does anything that might not come back. That is
-    as true of a timeout, an unusable reply, an outcome too large to record,
-    a contaminated worktree, and a reconciliation nobody could make as it is
-    of a verdict: each is a completed run, and each leaves a park a later tick
-    would otherwise neither find nor be able to rebuild.
-
-    The owner read the completion now owes rides the very same write, and that
-    is not a convenience. Deriving the obligation from the guard a step later
-    means a tick that dies in between leaves a generation still reading as
-    `adjudicating` -- no park, no claim, and a next tick that pays for another
-    agent against a candidate this one already answered.
-
-    Which is why this is the LAST step of a completion and never a step in the
-    middle of one. Everything the completion staged -- the session, the park,
+    Everything the completion staged -- the session, the park,
     the notice it owes, the recorded outcome -- is already in memory when this
     runs, so the one write carries all of it. A caller that staged something
     afterwards would be staging it into a write that has already happened.

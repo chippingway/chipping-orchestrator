@@ -4,7 +4,9 @@
 
 A wholly absent or wholly empty receipt differs from a partial claim.
 Claimed commits and publication numbers must parse, and a nonempty receipt
-must include both its published commit and pull request.
+must include both its published commit and pull request. Why a partial group
+is damage rather than an absence is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 
@@ -31,29 +33,8 @@ _RECEIPT_GROUP = (
 def _damaged_receipt(state: _pinned_state.PinnedState) -> str:
     """Which member of the receipt group claims a publication it cannot name.
 
-    Asked of all three at once, because the three are ONE record: `_record_
-    publication` writes every member on every receipt and clears every member
-    on none, so a group that reads back partial is not a record with a gap in
-    it but one nothing here produced. Every other reader in this domain is
-    fail-CLOSED and so reads a partial group as an absence -- right for one
-    deciding "may this commit publish", and exactly wrong for one deciding
-    whether the record is SOUND. Told "no receipt", that second reader
-    measures the candidate and publishes: the branch is force-pushed, a second
-    pull request is opened over whatever the first may already carry, and the
-    write behind that push puts a fresh group down over the damaged one, which
-    destroys the evidence an operator would have repaired it from.
-
     Three shapes are damage, and `_missing_member` and `_unusable_member`
-    below own them in that order. A KEY that is not there while its siblings
-    are is the first, and telling it from the `null` an initial publication
-    writes is the whole reason presence is asked of every member rather than
-    of the commit alone: the write puts all three keys down, so one that has
-    gone is a hand edit or a half-written record and the group can no longer
-    say what it is about. A member that carries a VALUE this build cannot read
-    is the second, and it is named so the park can tell a human which field to
-    repair. An ORPHAN is the third -- a lease or a pull request with no
-    readable commit beside it, which claims this stage published and cannot
-    say what.
+    below own them in that order.
 
     An empty MEMBER is not damage where its key is there: `null` is what an
     initial publication records for the head it froze none of, and what an
@@ -107,10 +88,6 @@ def _unusable_member(state: _pinned_state.PinnedState) -> str:
     published and cannot say what, and a commit with no number cannot say
     where it went -- which leaves every reader behind it a lookup by branch,
     and that answers with whatever is open on the ref.
-
-    An empty LEASE is sound, and is why the two are named rather than the
-    whole group being required: the initial publication froze no head to be
-    pinned to and records none.
     """
     unreadable = [
         member for member, read_member in _RECEIPT_GROUP

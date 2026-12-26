@@ -5,7 +5,9 @@
 An unreadable claim cannot be overwritten as though nothing was recorded.
 An authorized transfer remains outstanding until publication rotates its
 exemption; a published transfer keeps its reporting proof until the caller
-receipts it. Every read checks the phase-dependent exempt end.
+receipts it. Every read checks the phase-dependent exempt end. Why each read
+answers as it does is in `docs/state-machine.md#pinned-state` ("Late
+generation state").
 """
 from __future__ import annotations
 
@@ -22,18 +24,8 @@ def carries_rewrite_authorization(state: PinnedState) -> bool:
     """Whether this comment carries any part of an authorization at all.
 
     Presence rather than truth, and presence of ANY member rather than of all
-    of them, because what this answers is whether the comment is CLAIMING a
-    transfer -- which a record a crash left half written, or one a hand edit
-    damaged, claims just as loudly as a whole one. A reader that asked the
-    fail-closed reader instead would read a damaged claim as no claim, which
-    is the one reading that lets a repair overwrite evidence nobody checked.
-
-    The key being THERE is the whole test, rather than the value under it
-    being something. A pinned comment is JSON, so a field can be present and
-    `null` -- a hand edit's, say -- and a group carrying one member spelled
-    that way is exactly the minimal damaged claim this exists to catch. Asked
-    for a value instead, it would answer "no group at all" and let the write
-    past.
+    of them, `null` included: a record a crash left half written, or one a
+    hand edit damaged, claims just as loudly as a whole one.
     """
     return any(key in state.state_data for key in _rewrite_fields._AUTHORIZATION_KEYS)
 
@@ -41,22 +33,10 @@ def carries_rewrite_authorization(state: PinnedState) -> bool:
 def claims_the_exemption(state: PinnedState) -> bool:
     """Whether a group standing here claims the commit currently exempt.
 
-    What a WRITER has to ask before it replaces one. An authorization is
-    evidence for the exemption beside it, so overwriting a group this build
-    could not read would throw away the only account of how the exemption came
-    to name what it names -- and a transfer that did so would be granting
-    itself the right to repair a record nobody checked.
+    What a WRITER has to ask before it replaces one. A group whose phase-bound
+    end is readable and is NOT the exempt one is the exception.
 
-    A group whose new commit is readable and is NOT the exempt one is the
-    exception, and it is not a claim about anything a transfer is doing: the
-    exemption has moved on since, which drops the identity and leaves this
-    group describing a commit nothing exempts. Left as a claim it would refuse
-    every transfer this issue could ever earn again.
-
-    Anything else counts, the missing and the damaged `to_sha` included. A
-    record that cannot name its own new commit has not been shown to be about
-    some other one, and "not shown to be stale" is the only reading a writer
-    may act on here.
+    Anything else counts, a missing or damaged phase or bound end included.
     """
     if not carries_rewrite_authorization(state):
         return False
@@ -103,16 +83,10 @@ def read_rewrite_authorization(
     can fail to: a field that is missing, a group where only some of them are
     there, a value that is not the shape its field takes, a kind or a phase
     this build cannot account for, a digest taken under a scheme it does not
-    compute, a stage no publication is entered from, and an end the phase
+    compute, a stage that does not make its kind, and an end the phase
     binds to that is not the commit the exemption currently names -- the
     accepted one while the transfer stands at `authorized`, the rewritten one
     once the receipt has moved it.
-
-    Each of those is a record nothing may act on, and what acting on it would
-    do is MOVE a human's verdict: onto the rewritten commit where the push it
-    licensed has landed, and back off it where a rollback abandoned one.
-    Either way, a record whose ends nobody can name would move that verdict
-    onto whatever the damaged field happened to say.
     """
     recorded = {
         key: _formats.as_hex(state.get(key), lengths)
@@ -145,18 +119,9 @@ def read_rewrite_authorization(
 def unreported_transfer(state: PinnedState) -> _rewrite_values.LateRewriteProof | None:
     """The proof a settled transfer still owes the sinks a record of, or None.
 
-    A transfer is settled by the write that receipts its push, and the record
-    of it goes to the sinks behind that write -- so a process lost in between
-    leaves a verdict that moved and nothing anywhere saying so. What cannot be
-    re-derived later is which reading PROVED the push landed, since the
-    receipt looks identical either way, so the proof is kept on the comment
-    until the record is out and dropped by the write that follows it.
-
     None wherever there is nothing owed: a comment carrying no proof, one
     whose transfer this build cannot read back whole, one still outstanding,
-    and one whose proof is not a reading this build knows. Each of those is a
-    record nothing may be reported from, which is the same answer every other
-    reader in this domain gives evidence it cannot check.
+    and one whose proof is not a reading this build knows.
 
     Answering None is not the same as saying the comment is sound, and the
     caller that has to know the difference asks `stranded_transfer_proof`
@@ -176,23 +141,7 @@ def unreported_transfer(state: PinnedState) -> _rewrite_values.LateRewriteProof 
 def stranded_transfer_proof(state: PinnedState) -> bool:
     """Whether a proof stands here that nothing can be reported from.
 
-    Presence rather than truth, which is the difference the reader above
-    cannot express. A proof is written by the one statement that settles a
-    transfer and dropped by the write behind the record it feeds, so the key
-    being there at all says a settlement happened and its record may still be
-    owed. Where that key is present and no proof comes back, the comment is
-    saying two things that cannot both be true: a settled transfer, and a
-    record naming a reading, a phase, or an authorization this build cannot
-    account for.
-
-    Read as simply "nothing owed", such a comment lets a road finish over a
-    settled transfer no sink ever heard about, with the one fact that would
-    have reported it left for nobody. So it is answered as the damage it is,
-    and every road that asks fails closed on it.
-
-    False for the ordinary comment, which carries no proof at all: the key is
-    dropped by the report, by a rollback, and by the grant that replaces the
-    transfer it belonged to.
+    False for the ordinary comment, which carries no proof at all.
     """
     if _rewrite_fields.LATE_REWRITE_PROOF not in state.state_data:
         return False

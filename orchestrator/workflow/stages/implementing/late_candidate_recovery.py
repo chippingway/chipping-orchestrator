@@ -5,6 +5,8 @@
 A trusted bare continue retries a failed measurement; restoring an approved
 candidate to its checkout retries the held publication. Both routes carry
 the proved commit into the ordinary publication seam and persist its answer.
+Both parks are in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("The size gate a committed candidate passes").
 """
 from __future__ import annotations
 
@@ -34,31 +36,12 @@ def _try_recover_late_measurement_park(
 ) -> bool:
     """Re-measure a candidate a human has told the orchestrator to retry.
 
-    The recovery a measurement park earns, and it is deliberately not a
-    session retry. What failed was a READING -- a base the remote would not
-    name, an object this host does not hold, a diff nothing could pin -- and
-    the developer that produced the commit finished long ago, so paying for
-    another run would buy a second answer to a question nobody asked. The bare
-    `/orchestrator continue` is the operator saying the reading should be
-    taken again; everything else on the thread is guidance, which the ordinary
-    resume feeds to the developer.
-
     Returns True when the command was answered and the caller must return, and
     it answers every one of them: a command this reconciliation recognized is
-    never handed back to the generic parked-continue classifier, which would
-    refuse it as carrying no guidance -- the wrong thing to tell an operator
-    whose command is exactly the right one, and a refusal that consumes their
-    reply against a question nobody asked.
+    never handed back to the generic parked-continue classifier.
 
-    The committed work goes back through the same publication seam it came out
-    of, so the retry reaches the same three outcomes a fresh disposition does:
-    the branch is published, the candidate is routed to adjudication, or the
-    park is taken again with the reason it fails for now. A checkout that is
-    gone is the fourth, and it is the one outcome the seam cannot reach on its
-    own: there is no commit to read there, the recorded SHA is evidence no
-    fresh checkout may stand in for, and re-running the developer would answer
-    with different work -- so it parks saying exactly that, and the next
-    continue retries it once the worktree is back. The branch and a checkout
+    A checkout that is gone parks saying so, and the next continue retries it
+    once the worktree is back. The branch and a checkout
     standing there are admitted before any of it (`_admitted_checkout`): a
     refusal consumes no reply and measures nothing.
 
@@ -111,26 +94,12 @@ def _try_recover_moved_candidate_park(
 ) -> bool:
     """Republish an approved commit whose checkout has been put back.
 
-    The way out of the one park a human cannot answer with words. What that
-    park refused was the HANDOFF -- the commit was measured and approved, and
-    the checkout it would have handed to review was somewhere else -- so what
-    settles it is the checkout coming back, not guidance and not another
-    developer run over work that is already committed.
-
-    Which makes it quiet: the approved commit is recorded beside the park, so
+    Quiet: the approved commit is recorded beside the park, so
     every tick asks one local question of the checkout and says nothing until
-    the answer changes. An operator who restores the worktree sees the branch
-    publish on the next poll without having to ask for it, and one who leaves
-    it where it is is not told the same thing once a tick.
+    the answer changes.
 
     What it hands on is the ordinary reconciliation, and the approval travels
-    with it rather than being spent on the way. The record is the gate's own
-    verdict about that exact commit, so the reconciliation republishes it
-    under it -- named against it and not measured again -- and the publication
-    that lands is what drops it. Spending it here instead would leave the
-    reconciliation asking the size question about a settled commit, against a
-    base that has moved since, and a park in the window between the two with
-    nothing on the issue naming what it is waiting for.
+    with it rather than being spent on the way.
 
     The checkout put back has to be the issue's own, admitted with the branch
     before it is read (`_admitted_checkout`): a tree on the flat branch at the
@@ -168,10 +137,8 @@ def _try_recover_moved_candidate_park(
 def _admitted_checkout(spec: _config_models.RepoSpec, issue: Issue, state: PinnedState) -> Path | None:
     """The checkout standing at the issue's path once its branch and it are the issue's own; None where none stands.
 
-    Both recoveries carry the commit in that checkout into the publication
-    seam, whose size gate records what it measures as this issue's candidate
-    and can hand it to an adjudication, so the record's branch and the tree
-    are admitted before it is read, as the seam would prove them
+    The record's branch and the tree are admitted before it is read, as the
+    publication seam would prove them
     (`creation._retained_checkout`, detached in the middle of rebasing
     exactly that branch included). A refusal raises `naming.BranchRefused`.
     """

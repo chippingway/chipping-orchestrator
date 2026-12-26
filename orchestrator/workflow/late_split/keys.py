@@ -2,26 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The pinned keys one late generation owns, spelled once.
 
-Every late field is additive: an issue that never entered the late gate
-carries none of them, reads back as an absent generation, and is written back
-untouched, so no migration reaches a live issue and an older pinned comment
-stays exactly as valid as it was. The key spellings are the compatibility
-contract live issues would carry, so they are spelled here and named nowhere
-else -- `LATE_STATE_KEYS` is the whole of what one GENERATION owns inside the
+The key spellings are the compatibility contract live issues would carry, so
+they are spelled here and named nowhere else -- `LATE_STATE_KEYS` is the
+whole of what one GENERATION owns inside the
 pinned comment, and clearing late mode is defined as dropping exactly it.
-
-They sit apart from the round trip that reads and writes them because every
-direction needs the same spellings: the reader, the two encoders behind the
-write, and the stage that parks on a claim its pinned comment cannot produce
-each name a key. A second spelling of one is a field a live issue carries and
-this binary never sees.
-
-Two of this domain's other keys are deliberately NOT in the group, and each
-for the same reason: it has to survive the clear that ends the generation
-which earned it. The commit an accepted candidate publishes under is spelled
-on the `exemption` owner, and the pair a cycle's ending leaves behind on the
-`endings` owner. This list drops those no more than it drops another stage's
-keys.
+Why every late field is additive, and which late keys sit outside the group,
+is in `docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 

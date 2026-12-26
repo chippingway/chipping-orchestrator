@@ -4,6 +4,8 @@
 
 Opaque ledgers and unprovable pull-request holds remain outstanding.
 Restart requires both the cleanup obligations and the domain ledger to settle.
+What is owed, and why, is in `docs/state-machine.md#stage-handlers`
+("Closed-owner cleanup sweep").
 """
 from __future__ import annotations
 
@@ -32,10 +34,7 @@ _UNPROVABLE_HOLD = "held PR #{0} (no preserved description)"
 def _still_owed(generation: _late_models.LateGeneration) -> bool:
     """Whether this cycle still holds something on the remote.
 
-    The half of `_ending_is_over` that costs no request, asked on its own by
-    the pass that decides whether an owner may be allowed to leave the sweep:
-    what a terminal is withheld for is exactly what a label the sweep queries
-    has to keep the issue reachable for.
+    The half of `_ending_is_over` that costs no request.
     """
     return generation.is_present and bool(_outstanding(generation))
 
@@ -53,12 +52,7 @@ def _held_pull_request(generation: _late_models.LateGeneration) -> int | None:
     without this the close would run behind a no-op that proved nothing.
     `_unprovable_hold` is what holds the terminal for the repair instead.
 
-    None while the RESOURCE ledger is opaque too, for the reason nothing else
-    is reclaimed there: the typed view is a projection of the entries this
-    binary could read and the write puts the verbatim copy back, so an
-    outcome recorded against it would be dropped at the next write and the
-    pull request acted on again forever. What holds the terminal in that case
-    is the opaque ledger itself, which the reclamation owner already reports.
+    None while the RESOURCE ledger is opaque too.
     """
     if _late_cleanup_reading._unwritable(generation) or _unprovable_hold(generation):
         return None
@@ -75,25 +69,6 @@ def _unprovable_hold(generation: _late_models.LateGeneration) -> bool:
 
 def _owed_plan_pr(generation: _late_models.LateGeneration) -> tuple[str, ...]:
     """Every held pull request this cancellation has still to settle.
-
-    What the terminal is held by, and a different question from what the pass
-    ACTS on. Acting takes the hold's own record, since releasing one means
-    knowing which pull request this cycle marked; being owed takes the LEDGER,
-    because that is where an obligation lives once it is written. The two can
-    disagree -- a supersession that failed leaves an entry behind, and the
-    number beside it is a field a later write can clear or a hand edit can
-    damage -- and only the ledger's answer may decide a terminal. An entry
-    left behind by a `rejected` owner is a pull request nothing revisits, and
-    it is also what makes a restart refuse the fresh cycle that terminal is
-    supposed to authorize: restart counts every unreconciled resource as owed,
-    and it is right to.
-
-    A record naming a pull request it cannot show it held is owed too, and it
-    is the one entry here nothing can settle: the description that hold
-    displaced is the only copy there was, so no later pass may put it back or
-    close over it. It holds the terminal until a human repairs the record,
-    which is the answer that neither closes somebody else's change nor
-    quietly forgets a pull request this cycle may really have marked.
 
     Empty while the RESOURCE ledger is opaque only because the reclamation
     owner already blocks on that outright, and its answer names it.
@@ -115,9 +90,7 @@ def _outstanding(generation: _late_models.LateGeneration) -> tuple[str, ...]:
     """Everything this cancellation may not leave the remote holding.
 
     The reclamation owner's own reading of the branch and the ref, plus the
-    held pull request that owner never sees: a cycle cancelled before its
-    split landed is the one case where one is still open, since
-    every path that reaches an umbrella superseded it on the way.
+    held pull request that owner never sees.
 
     What it names is what this ending ACTS on and reports, which is why it is
     a list of names. Whether anything at all is still owed is the wider
@@ -128,13 +101,6 @@ def _outstanding(generation: _late_models.LateGeneration) -> tuple[str, ...]:
 
 def _unsettled(generation: _late_models.LateGeneration) -> bool:
     """Whether anything this cancellation took on is owed by any reading.
-
-    Two readings, because neither contains the other and an obligation either
-    one counts is one nobody is coming back for once the issue has left this
-    owner. What the ending lists is the branch, the ref, and the plan pull
-    request -- including the one it can name and cannot prove it ever held.
-    What the domain's own settled-ledger answer adds is a child receipt, which
-    is none of those three, and a consumer ledger this binary could not type.
 
     It is the question a DISPATCH is decided by rather than the one a terminal
     is: an unlabeled owner is let past this guard into ordinary work only over

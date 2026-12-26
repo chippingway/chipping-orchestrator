@@ -35,15 +35,6 @@ def _latched_stop(
 ) -> _LateDisposition | None:
     """Ask the close latch with the retry accounting handed back.
 
-    The latch is asked twice on the way to a spawn, and both times the slot
-    this tick charged is sitting in memory: the gate takes it before the
-    first, and `_begin` puts it back on after the write it holds it out of.
-    A latch that fires ends the cycle with a write of its own -- and what
-    that write would carry is a spend for an agent that never started, which
-    is the one thing a declined run may not leave behind. The attempt a
-    continuation bought is spent by the same gate, so it is handed back by
-    the same move.
-
     Put on again only where the tick goes on to spawn. Where it stops, the
     accounting stays as the issue had it and the cancellation records exactly
     that.
@@ -61,14 +52,7 @@ def _begin(
 ) -> None:
     """Record what this run IS, and the phase it reached, before it starts.
 
-    Deliberately NOT the accounting. The identity of the attempt has to be
-    durable before the agent starts -- it is what a crashed tick reads back
-    instead of paying for a second run -- but the retry slot this run holds
-    must not be, because a run the tick then declines is one every other stage
-    drops by returning without writing. Flushing the slot here would spend the
-    issue's daily budget on a run whose outcome nothing kept, so a shutdown
-    sweep landing on late adjudication over and over could exhaust the cap
-    without ever producing an answer. So the write goes out with the counters
+    Deliberately NOT the accounting: the write goes out with the counters
     as they stood, and the increment becomes durable only on a path that
     records what the run decided.
     """

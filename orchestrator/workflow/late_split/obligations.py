@@ -10,6 +10,8 @@ must refuse rather than disappear at the next pinned write.
 The ordered child register belongs to the generation: its positions name
 manifest slices, while these ledgers account for resources still owed even
 when the generation's identity is damaged or its adjudication has ended.
+What each ledger holds the issue to is in `docs/state-machine.md#pinned-state`
+("Late generation state").
 """
 from __future__ import annotations
 
@@ -42,17 +44,6 @@ class LateResourceState(StrEnum):
     `RETAINED` is not a failure: a snapshot whose direct consumers are still
     live is deliberately kept, and saying so is what keeps a retained ref
     apart from one whose deletion was refused.
-
-    `RECLAIMING` is the decision, written before the delete that carries it
-    out, so a tick that died between the delete landing and the record of it
-    has something durable to come back to. It is not a pass on the proof: the
-    consumers are read again on every visit that would delete, and one that
-    came back keeps the ref with the entry left here. What the state buys is
-    the retry of a delete that may already have happened -- a ref the remote
-    no longer has is finished without re-proving anything, since what is left
-    is the record and the receipts rather than the deletion. Every state but
-    `RECONCILED` is still owed, so a record left here holds a terminal exactly
-    as `RETAINED` does.
     """
 
     PENDING = "pending"
@@ -108,8 +99,7 @@ class LateObligations:
 
         Refused while the resource ledger is opaque. What gets written back
         then is the verbatim copy, so the update would be returned here and
-        lost at the next write -- and merging into a ledger this binary could
-        not read is exactly the rewrite the verbatim copy exists to prevent. A
+        lost at the next write. A
         caller that reaches this has a ledger a human has to settle first.
         """
         if self.opaque_resources is not None:
@@ -123,14 +113,8 @@ class LateObligations:
     def with_consumers(self, numbers: tuple[int, ...]) -> LateObligations:
         """Return these obligations with direct snapshot consumers recorded.
 
-        Deduplicated and ordered, because the ledger is what a reclamation
-        sweep walks: a child recorded twice would be asked about twice, and
-        the order it was created in is not what decides anything.
-
-        Only a positive whole number is an issue: converting anything else
-        would put a consumer nobody can ask about into the one ledger that
-        decides whether a snapshot may be reclaimed -- `True` is not issue 1,
-        2.5 is not issue 2, and "7" is a string somebody hand-edited.
+        Deduplicated and ordered. Only a positive whole number is an issue;
+        anything else is refused.
 
         Refused while the consumer ledger is opaque, for the reason
         `with_resource` is: the verbatim copy is what a write puts back, so an

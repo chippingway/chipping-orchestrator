@@ -7,6 +7,8 @@ which are taken under every recorded consumer's writer claim, held through the
 notices behind the delete, over records those claims' readings admit. A
 missing ref can finish interrupted receipt delivery, while cancellation
 between effects leaves the generation marked and suppresses child notices.
+Why each step stands where it does is in
+`docs/state-machine.md#_handle_umbrella-label-workflowumbrella`.
 """
 from __future__ import annotations
 
@@ -51,47 +53,13 @@ def _reclaim_snapshot(
 ) -> LateGeneration:
     """Order, carry out, and announce the reclamation of one snapshot ref.
 
-    Four steps, and the order is the whole crash-safety argument.
-
-    **The decision goes down first.** Reaching here means every recorded
-    consumer was just proved ended, and that proof is not repeatable: a human
-    can reopen one at any moment. So the entry is written `reclaiming` BEFORE
-    the delete, which is what stops a tick that died after the push from
-    leaving a ref the ledger says is retained and the remote does not have.
-    What the entry does not buy is a later visit acting on this visit's proof:
-    the consumers are read again ahead of every delete, and only a ref the
-    remote no longer has finishes without one -- there the delete has already
-    happened, and a consumer that came back to it is answered by the receipt
-    and the child's own guard.
-
-    **The delete is named against the commit this generation preserved**, so a
-    ref somebody re-pointed is refused rather than reclaimed, and an absent
-    one is a success -- which is what makes the retry cost one read.
-
-    **The children are told before the entry is closed.** A child that reads
-    its ancestry after this owner has gone quiet would otherwise follow a
-    pointer to nothing, so each is sent one comment saying the ref is gone and
-    what continuing takes. It runs behind a delete the remote accepted and
-    ahead of the record of it, so a tick that dies in between re-enters
-    through `reclaiming` and repeats it; a child already holding this
-    reclamation's receipt is skipped, which is what keeps the sentence to one.
-    Nothing here touches a consumer's pinned state -- what acts on the receipt
-    is the child's own guard, on the child's own dispatch.
-
-    Refused outright unless the target IS this generation's ref. The transport
-    proves the namespace and the commit, and neither is identity: every
-    generation of every issue in a lineage cut from the same candidate names
-    the same SHA, so a hand-edited entry naming a sibling's ref would pass
-    both tests and destroy the only copy of what that sibling was told to
-    reuse. The name is re-derived here from the issue being walked and the
-    record's own counters, and nothing else is deleted.
-
-    **The consumers are held while the proof is read and acted on.** The pass
-    qualified this ref on a scan no claim covered, and the delete is a
-    decision about every issue cut from it: each recorded consumer's writer
-    claim is taken, `alongside` a handler of this process's as the notices
-    are, in front of the fresh reading, and held through the delete and the
-    receipts behind it, so no other poller moves one of them in between.
+    Refused outright unless the target IS this generation's ref, whose name is
+    re-derived here from the issue being walked and the
+    record's own counters, and nothing else is deleted. Otherwise the decision
+    is written `reclaiming` before the delete, the consumers are read again
+    under their writer claims (`alongside`) immediately ahead of it and held
+    through the receipts behind it, and the children are told before the
+    entry is closed.
     """
     issue_number = walk.issue.number
     if not _late_cleanup_reading._our_snapshot(issue_number, generation, ref):
@@ -134,27 +102,9 @@ def _may_take(
 ) -> bool:
     """The last reading before the delete, taken as late as one can be.
 
-    The scan the pass qualified this ref on was taken before the branch half
-    ran and before anything was written, and every one of those steps is a
-    request a human can reopen a consumer during. So the consumers are read
-    ONE more time, past the write that records the decision and immediately
-    ahead of the delete it authorizes -- which leaves the delete request
-    itself as the only window, and that one is irreducible.
-
     That reading is only a proof where `claimed` -- every consumer's claim is
     held -- and where every consumer's pinned record, read now under those
-    claims, is one admission takes. A consumer another poller is writing may
-    be moving, and one whose record admission refuses -- closed and wearing a
-    terminal label, or an original the manifest no longer tracks, alike --
-    is one this build cannot say the ref no longer matters to: it is said
-    locally and the ref is kept, for whoever disposes of that record. A
-    consumer with no pinned record at all is a fresh one and is admitted.
-
-    A ref the remote no longer has is the one case that needs no proof: what
-    is left is finishing a delete that already happened, and a consumer that
-    came back to it is answered by the receipt and the child's own guard
-    rather than by keeping a ref nobody has -- a consumer the receipt may not
-    be posted on keeps that obligation owed instead.
+    claims, is one admission takes; a ref the remote no longer has needs none.
 
     A refusal leaves the entry `reclaiming` rather than putting it back. The
     decision was taken and not carried out, which is exactly what that state
@@ -215,11 +165,6 @@ def _ordered(
     walk: _late_cleanup_state._Pass, generation: LateGeneration, ref: str,
 ) -> LateGeneration:
     """Record that this ref is going, before anything makes it so.
-
-    The proof that let the decision be taken is a reading of live issues, and
-    a reading is not a thing a retry can reproduce. What a retry CAN act on is
-    a decision somebody durably took, so it is written down first and the
-    delete underneath it is idempotent.
 
     Written once, though, and not on every retry of it. A record that already
     reads `reclaiming` or `failed` already carries the decision -- both are

@@ -122,22 +122,7 @@ def _parked(
     message: str,
     detail: str = "",
 ) -> bool:
-    """Record the typed failure on both sinks, then hand the issue back.
-
-    Every reading that did not happen is reported, which is why the generation
-    reaching here is one a caller has already made reportable: a candidate the
-    gate could not even name has no record of its own yet, and the identity
-    minted for it is what lets the failure be joined to the cycle a later
-    freeze writes under the same number.
-
-    `failure` is whatever the caller stopped at, and the roads in do not agree
-    about what that is: the ones a reading refused name a member, while the
-    ones a RECORD refused -- a pinned comment too damaged to act on, a debt no
-    push can pay -- name the repair in their own words, because the whole
-    point of those parks is telling a human which part to fix. The record
-    keeps the member where there is one and says nothing where there is not,
-    so a step nobody reached is never reported as one that was.
-    """
+    """Record the typed failure on both sinks, then hand the issue back."""
     log.error(
         "issue=#%d committed work could not be measured (%s); parking rather "
         "than publishing an unadjudicated candidate",
@@ -168,15 +153,7 @@ def _emit(
     generation: _late_models.LateGeneration,
     event: _events.LateEvent,
 ) -> None:
-    """Report one late event from the stage the measurement happened in.
-
-    Which stage that is comes off the entry the call was taken on rather than
-    off this package's own name: the same gate runs at the seam that publishes
-    a pull request for the first time and at the one that pushes to a pull
-    request the remote already carries, and a record filed under
-    `implementing` for a reading taken in `fixing` would put a measurement in
-    a stage no developer of it ever ran under.
-    """
+    """Report one late event from the stage the gate entry was taken on."""
     stage = _state._IMPLEMENTING_STAGE
     if gate.entry is not None:
         stage = gate.entry.stage

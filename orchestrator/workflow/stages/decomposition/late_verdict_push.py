@@ -2,31 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The push an accepted candidate earns, and the checkout it is handed on with.
 
-Only a verdict taken PAST publication owes a push here, and the reason it is
-made on this tick rather than by the stage the issue continues at is that only
-this tick still holds the evidence. The verdict was taken against one pull
-request standing on one head, the reconciliation ahead of this proved both are
-still what they were, and the retirement behind it takes the record that said
-so away. The stage resumed afterwards has its own completion to finish and no
-way to re-derive any of that -- and two of the five have no publication seam a
-resumed tick would even reach. So the branch is put where the verdict said it
-may go, named against the accepted commit and pinned to the head the reading
-was taken over, and the stage picks up from a pull request that carries it.
-
-A pre-publication verdict pushes nothing: its candidate has no pull request
-yet, and the ordinary `implementing` publication it is handed back to is what
-opens one. Neither does a retry finishing a settlement whose push already
-landed -- the pull request is standing on the accepted candidate, and what is
-left to finish is the receipt that push may not have written (recorded beside
-the dropped approval), the label, and the retirement.
-
-Both of those still owe the CHECKOUT, which is why the proof is on the road out
-rather than inside the push. What the verdict licensed is one commit, and the
-worktree it was accepted from is writable through the whole adjudication,
-through the push itself, and through the tick that died between a landed push
-and the retry that finds it. The proof first holds that worktree to the issue's
-own branch, since one switched onto the flat branch at the accepted commit
-stands on it cleanly.
+Only a verdict taken PAST publication owes a push here; a pre-publication
+verdict pushes nothing, and neither does a retry finishing a settlement whose
+push already landed. The checkout is proved on the road out rather than inside
+the push, so that retry has it proved as well. Why the push is this tick's,
+and why the checkout is proved again last, are in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 
@@ -78,34 +59,9 @@ _UNPROVED_CHECKOUT_PARK = (
 def _pushed_where_it_was_measured(context: _LateContext) -> bool:
     """Put an accepted post-publication candidate on its pull request.
 
-    The push belongs HERE rather than to the stage the issue continues at,
-    and the reason is that only this tick still holds the evidence. The
-    verdict was taken against one pull request standing on one head; the
-    reconciliation a moment ago proved both are still what they were; and the
-    retirement behind this takes the record that said so away. The stage
-    resumed behind this one has its own work to finish and no way to re-derive
-    any of that -- and two of the five have no publication seam a resumed tick
-    would even reach.
-
-    So the branch is put where the verdict said it may go, and the stage picks
-    up from a pull request that carries the commit. A push that did not land
-    parks with the label still on the adjudication: the exemption and the
-    approval are already durable, so the retry asks for the same commit
-    against the same head and settles from there.
-
-    A pre-publication verdict pushes nothing here. Its candidate has no pull
-    request yet, and the `implementing` publication it is handed back to is
-    what opens one. Neither does a retry finishing a settlement whose push
-    already landed: the reconciliation above found the pull request standing
-    on the accepted candidate, so what is left to finish is the receipt, the
-    label, and the retirement, not a second push of a commit that is already
-    there.
-
-    Both of those still owe the checkout, which is why the proof below is on
-    the road out rather than inside the push: what the verdict licensed is one
-    commit, and the worktree it was accepted from is writable through the
-    whole adjudication, through the push itself, and through the tick that
-    died between a landed push and this retry.
+    A pre-publication verdict pushes and proves nothing here. A retry whose
+    push already landed pushes nothing again, and the checkout is proved
+    last on both post-publication roads.
     """
     if not context.generation.publication.is_complete:
         return True
@@ -169,21 +125,8 @@ def _proven_before_the_label(context: _LateContext) -> None:
 def _proved_before_the_handoff(context: _LateContext, worktree) -> bool:
     """Refuse the handoff where the checkout is not what the verdict accepted.
 
-    The last thing this settlement owns is the worktree, and the two ticks
-    that reach here have left it unwatched for different stretches: the one
-    that pushes leaves it writable across the push, the pull-request read, and
-    the label; the one finishing an interrupted settlement has left it
-    writable since a previous process died. Either way what a human accepted
-    is one commit with nothing loose beside it, and every stage the label is
-    about to hand this issue to works from the CHECKOUT -- the reviewer reads
-    a head ahead of the pushed branch as unpublished work, the squash rewrites
-    what is on it, the docs pass commits on top.
-
-    So the publication stands and the handoff stops. The branch carries the
-    accepted commit either way, the generation stays live and the label stays
-    on the adjudication, and a tick taken once the worktree is back on that
-    commit finds the pull request already standing on it and finishes from
-    there -- no second push, no agent re-run.
+    The publication stands and the handoff stops: the generation stays live
+    and the label stays on the adjudication.
 
     Reached with a checkout in hand on both roads: a push is made from one or
     not at all, and a recorded verdict is refused for a missing worktree well

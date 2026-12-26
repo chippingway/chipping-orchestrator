@@ -35,15 +35,7 @@ def _stale_hold(generation: LateGeneration) -> bool:
     """Whether the recorded hold marks a pull request this record has left.
 
     One record says it: a publication entry naming a pull request the hold
-    does not. That entry is the gate's own proof of which change the candidate
-    is measured against, so a hold standing anywhere else is marking a change
-    nothing is adjudicating -- and, worse, leaving the one that IS adjudicated
-    open with nothing on it saying so.
-
-    `pr_number` moving is deliberately NOT this answer. It names whichever
-    pull request the issue currently records rather than the change under
-    adjudication, and a hold that chased it would come off a pull request over
-    a pointer somebody re-aimed.
+    does not. `pr_number` moving is deliberately NOT this answer.
     """
     if generation.plan_pr_number is None or generation.plan_pr_body is None:
         return False
@@ -96,45 +88,23 @@ def _release_hold(
     """Take this generation's hold off the PR it marked, if it still is.
 
     Which pull request is asked is the generation's own record, not whichever
-    one the issue currently points at: the hold was taken on exactly the
-    pull request `plan_pr_number` names, the body beside it is the only copy
-    of the description that hold displaced, and a `pr_number` the issue has
-    since been re-pointed at is a different change nothing here marked.
+    one the issue currently points at.
 
-    Neither provenance nor the recorded head is re-asked. Provenance decided
-    whether the description could be replaced, and it was decided on the
-    snapshot that was replaced; asking again means a human pushing onto the
-    branch while the adjudication ran would leave the "do not merge" notice
-    standing forever on a pull request nothing is adjudicating any more. The
-    head is that argument one field over: it says which change wore the
-    notice, never whose the words under it are. What proves the current text
-    is this generation's to overwrite is the marker in it, which is a fact
-    about the body rather than about the head above it.
+    Neither provenance nor the recorded head is re-asked: the whole body is
+    what proves the current text is this generation's to overwrite.
 
-    Only a REUSABLE pull request can hold the caller up. `failed` is what
-    parks it, and what parking is for is a change a human can still merge
-    while it wears a "do not merge" notice this generation put there -- which
-    is a description of an OPEN pull request and of no other kind. One a human
-    has already merged or closed is settled, so its description is tidied on a
-    best-effort basis and an edit GitHub refuses is logged and stepped over
-    rather than being allowed to hold an accepted candidate back for good. A
+    Only a REUSABLE pull request can hold the caller up; a merged or closed
+    one's refused edit is logged and stepped over. A
     pull request that could not be read at all fails closed with the open
     ones: what could not be read might be open.
 
     Everything else leaves the generation exactly as it arrived with nothing
     touched -- nothing recorded, a body somebody rewrote while the hold stood,
-    and one already released, since a preserved copy that is no longer what
-    the description says is stale and a human's own words are not this
-    generation's to replace.
+    and one already released.
 
     Save one: an open pull request still held by a notice this cycle never
-    wrote (`late_hold_text._wears_unwritten_hold`). It is left exactly as it
-    stands, since nothing here may rewrite or restore over it, but it is not
-    released either -- the "do not merge" stands on a change somebody can
-    merge, and the copy recorded beside it is still the only one of the
-    description under it. So it fails as a refused restoration of an open
-    pull request does: every caller holds what depends on the release, and
-    the record keeps the copy for whoever settles that pull request.
+    wrote (`late_hold_text._wears_unwritten_hold`), which is left untouched
+    and fails as a refused restoration of an open pull request does.
     """
     pr_number = generation.plan_pr_number
     if pr_number is None or generation.plan_pr_body is None:

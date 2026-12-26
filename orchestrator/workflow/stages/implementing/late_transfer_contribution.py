@@ -4,7 +4,9 @@
 
 The recorded adjudication must reproduce on this host. A different
 claimed base must preserve that contribution too, and the rewritten pair
-receives a permit only when its fingerprint is equal.
+receives a permit only when its fingerprint is equal. The permit this proof
+belongs to is on `docs/state-machine.md#pinned-state` ("Exemption identity
+and rotation").
 """
 from __future__ import annotations
 

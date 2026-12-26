@@ -4,7 +4,8 @@
 
 The phase chooses which commit binds the record to the exemption. Field
 readers preserve unknown data as a refusal, and writers validate the full
-kind/stage, publication, commit, base, lease, and digest group.
+kind/stage, publication, commit, base, lease, and digest group. What each key
+records is in `docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -18,9 +19,7 @@ from orchestrator.workflow.state import (
     WorkflowLabel,
 )
 
-# Which rewrite the transfer was granted for, and how far it got. Spelled here
-# because this is the record's owner, and deliberately outside the keys
-# `clear_late_generation` drops.
+# Which rewrite the transfer was granted for, and how far it got.
 LATE_REWRITE_KIND = "late_rewrite_kind"
 
 LATE_REWRITE_PHASE = "late_rewrite_phase"
@@ -57,17 +56,7 @@ LATE_REWRITE_SOURCE_STAGE = "late_rewrite_source_stage"
 LATE_REWRITE_LEASE = "late_rewrite_lease"
 
 # Which reading proved the push a settled transfer was spent on, kept beside
-# the record until the sinks have been told. The proof is a fact about the
-# remote at the moment of the push and nothing later can re-derive it, so a
-# process lost between the write that settles the transfer and the record it
-# owes would lose it for good. Written with the settlement and dropped by the
-# report, so a comment still carrying one is a report somebody still owes.
-#
-# Deliberately outside the group a reader is held to whole: the transfer is
-# settled whether or not it has been reported, and a record short of this
-# member is not one to refuse. Being PRESENT is another matter -- the key
-# stands only between a settlement and the record it owes -- so one standing
-# over a phase or a reading nothing here can account for is damage.
+# the record until the sinks have been told.
 LATE_REWRITE_PROOF = "late_rewrite_proof"
 
 # What each recorded hex field has to be, at its exact length: every end of
@@ -100,15 +89,6 @@ _AUTHORIZATION_KEYS = (
 def _bound_end(state: PinnedState) -> str | None:
     """Which end of the rewrite this record says the exemption is on, or None.
 
-    The one thing the phase decides for a reader, and the reason it is on the
-    record at all. A transfer is granted BEFORE the push and rotates nothing:
-    while it stands at `authorized` the exemption is still the commit a human
-    ruled on, so the accepted end is what binds the record to it. The write
-    that receipts the landed push is what moves the exemption onto the object
-    the rewrite produced, and past that boundary the rewritten end is what
-    binds -- which is why that write moves the two in one statement rather
-    than one after the other.
-
     None where the phase or the end it names is not one this build can read,
     which is not the same claim as "bound to some other commit": a record that
     cannot say which end it is on has not been shown to be about anything
@@ -132,14 +112,6 @@ def _bounded_terms(state: PinnedState) -> dict | None:
     Together because they fail together: a kind, a phase, a digest scheme, a
     pull request, and a stage are each a value this build either accounts for
     or does not, and a record short of any of them is not one to act on.
-
-    The stage is asked what it IS rather than merely whether it is a label,
-    and asked AGAINST THE KIND beside it: the two are one claim about which
-    rewrite this workflow made and where, so a record whose stage does not
-    make its kind is one nothing here produced however well each field types
-    on its own. That is narrower than the predicate the entry was frozen
-    against and admits nothing it would not, so a record this reads whole
-    still describes a publication the remote already carries.
     """
     kind = _pinned_values.as_member(_rewrite_values.LateRewriteKind, state.get(LATE_REWRITE_KIND))
     phase = _pinned_values.as_member(

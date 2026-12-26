@@ -5,6 +5,9 @@
 No snapshot is published for an inadmissible manifest, and no child is created
 until the committed candidate is safe on the immutable ref. The owner guard
 between those effects leaves cancellation to the boundary it actually reached.
+Why each refusal is taken here, and why the owner is read before every step,
+are in `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+cleared split actually does").
 """
 from __future__ import annotations
 
@@ -77,20 +80,6 @@ def _prepare_split(
     guarantee the guarded handoff carries: nothing between that read and the
     snapshot re-asks it.
 
-    Past the snapshot the owner is read again before EVERY step that puts
-    something on the remote nobody takes back: before each child the loop
-    creates, and again before the announcement, the supersession, and the
-    activation behind them. What separates those steps from the snapshot is
-    not time but consequence -- a ref is an object a later pass can reclaim,
-    and a child is a real issue somebody will work.
-
-    Asked repeatedly rather than once because the steps are not one moment,
-    and because of who else can see a close while they run: a poll that
-    observes one cannot hand it anywhere, since the scheduler admits no
-    second worker for an issue one is already running. That observation is
-    deferred to a later tick, and until it arrives this run is the only thing
-    standing between a closed issue and another child created against it.
-
     Fails closed, like the guard it repeats: an owner that cannot be read
     parks where it stands, with the read owed on the record and the verdict
     still recorded, so the next tick resumes at no agent's cost.
@@ -143,33 +132,10 @@ def _refused_split(
 ) -> str | None:
     """Why this split may not run at all, or None when it may.
 
-    Four refusals, and each is about state no step below could repair. A
-    lineage at the bound is checked again here even though the verdict was
-    already converted to a question where it was read: this is the transaction
-    that creates a generation, so the cap is enforced where the children would
-    be born as well as where the reply is parsed.
-
-    An ancestry that disagrees with the generation is the second, and it is
-    the same cap read from the other side. A child born of an earlier split
-    carries the lineage it was created under; its own generation is minted
-    from that record, so a generation naming a different root or a shallower
-    depth is one minted without it -- and a shallower depth is exactly how a
-    lineage buys itself another generation past the bound.
-
-    An opaque ledger is the third. A split records a snapshot and one consumer
-    per child on ledgers whose unreadable entries are written back verbatim, so
-    an update merged into the typed view would vanish at the next write --
-    taking with it either the ref nobody would then reclaim or the consumer the
-    reclamation would stop waiting for.
-
-    A manifest declaring one of this orchestrator's own receipt markers is the
-    fourth, and it is refused HERE rather than where the child body is built
-    for two reasons. It is a fact about the manifest, not about one slice: the
-    slice that declares another slice's marker is fine, and it is the other
-    slice's lookup that then finds the wrong issue. And this is the last point
-    at which refusing costs nothing -- past it the snapshot is pushed, and a
-    generation holding a snapshot may no longer be revised, so the same
-    refusal below would need a human where here it needs a new commit.
+    Four refusals, and each is about state no step below could repair: a
+    lineage at the bound, an ancestry that disagrees with the generation, an
+    opaque ledger, and a manifest declaring one of this orchestrator's own
+    receipt markers.
     """
     if not context.generation.may_split:
         return _AT_BOUND_PARK

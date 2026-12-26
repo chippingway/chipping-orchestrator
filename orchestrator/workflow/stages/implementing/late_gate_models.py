@@ -29,19 +29,6 @@ class _RecordedPublication:
 
     Three answers rather than two, because a field that is NOT THERE and one
     that is there and will not type are different facts about an issue.
-    Absent is one that has published nothing: the first push of all is what
-    OPENS a pull request, so there is none for a barrier before it to hold it
-    to, and the pre-relabel window leaves the same shape.
-
-    DAMAGED is the record disagreeing with itself -- a hand edit, an older
-    write, a value this build cannot read back -- and reading it as an absence
-    is exactly how a barrier fails open. Every identity here is read
-    fail-closed, so an unusable one comes back as no identity at all: waved
-    through for that, a push onto a pull request a human has just merged goes
-    out as though the issue never had one, force-moving a terminal branch or
-    opening a second pull request over work the first already carries.
-    Neither is undoable, and what refusing instead costs is the poll that
-    asks again once somebody repairs the comment.
     """
 
     number: int = 0
@@ -66,19 +53,6 @@ class _RecordedPublication:
 class _Spends:
     """The route bookkeeping a hold closes on its caller's behalf.
 
-    A hold is the end of the tick for the caller: the commit is on the branch,
-    the issue is on `workflow:decomposing`, and the caller returns without
-    pushing, relabelling, or counting anything. But the round IS spent -- the
-    head a reviewer rejected is superseded either way -- and no later tick of
-    that stage can count it, because an authorized settlement publishes the
-    accepted commit itself and the resumed stage finds nothing left to push.
-
-    So the caller says up front what its hold owes, and the hold writes it in
-    the same durable write that carries the measurement, AHEAD of the relabel.
-    Applied by the caller afterwards instead, it would be lost to a crash in
-    exactly the window the relabel opens: the issue is already the
-    adjudication's and nothing goes back for the count.
-
     Spelled as pinned fields rather than as a call into the route's own owner,
     so a stage's bookkeeping stays that stage's to describe and this owner
     stays free of the stage packages that import it.
@@ -93,15 +67,7 @@ _SPENDS_NOTHING = _Spends()
 
 
 def _spend(state: _pinned_state.PinnedState, spends: _Spends) -> None:
-    """Close the route bookkeeping a caller said its hold owed.
-
-    Spelled beside the record rather than at either site that applies it, so
-    the routed hold and the recovery that publishes what a crash interrupted
-    write the same fields the same way. Both are the same claim -- this is
-    what the tick that reached the gate would have done -- and only the moment
-    differs: the hold writes it ahead of its own relabel, the recovery once
-    the push it makes has landed.
-    """
+    """Close the route bookkeeping a caller said its hold owed."""
     for key, spent in spends.fields:
         state.set(key, spent)
 
@@ -110,19 +76,11 @@ def _spend(state: _pinned_state.PinnedState, spends: _Spends) -> None:
 class _PublicationEntry:
     """The publication a gate call was entered on, or why there is none.
 
-    What tells a candidate the remote already carries from one nothing has
-    published, and the only three facts about it a reconciliation could not
-    re-derive: the stage the gate is taking the issue out of, which the
-    adjudication label replaces the moment it is applied; the pull request the
-    work already has, which the hold beside it names only because this entry
-    named it first; and the head that pull request was left standing on, which
-    the next push to the branch moves. All three are read once, before any
-    effect, and travel frozen for the same reason every other late field does.
-
     Absent where the gate was entered before anything was published, which is
     what the whole implementing seam is, and refused with its reason where the
-    three could not be established -- `is_frozen` is what a caller asks, since
-    a group short of any one of them is a publication nothing could name.
+    three fields below could not be established -- `is_frozen` is what a
+    caller asks, since a group short of any one of them is a publication
+    nothing could name.
     """
 
     stage: WorkflowLabel | None = None
@@ -163,11 +121,7 @@ class _Gate:
     # to publish untouched.
     answering: bool = False
     # The commit the caller named as the one it means to publish, where it
-    # read one for itself. Every road that READS a commit names it, whether a
-    # developer ran for it or not: the fix disposition names the head its run
-    # left, the no-feedback bounce names the commit its branch reading counted
-    # and froze, and the transient recovery names the commit it published as
-    # the killed run's. Empty where the caller genuinely read none -- a
+    # read one for itself. Empty where the caller genuinely read none -- a
     # recovery answering a recorded pair, a failed-push retry whose commit the
     # approval already identifies -- and the head this owner proves is the
     # whole of the answer there.
@@ -246,20 +200,8 @@ class _Entered:
     """The terms the CALLER entered this gate call on.
 
     Every field is something this owner could read for itself and must not, or
-    could not know at all. A stage read back off a cached issue names the
-    label of the last write made through that object -- on one a same-tick
-    relabel did not go through, the label the fetch carried rather than the
-    one the relabel wrote -- and a head read again is not the head the caller
-    pinned its own decision to.
-    `reconciling` says no developer ran on this tick, which is what tells a
-    checkout that MOVED from a resumed developer's fresh commit. `answering`
-    is the narrower claim behind it -- that this call is answering a reading a
-    previous tick RECORDED -- and it is what the switch is asked against, so a
-    rebase or a recovery push that no developer ran for is still the new work
-    `DECOMPOSE=off` publishes untouched. `spends` is the route bookkeeping a
-    hold has to close on the caller's behalf. `rewrite` is the before-state a
-    caller that REPLACED a commit destroyed getting here, which is the one
-    thing no reading taken now could recover.
+    could not know at all. A field `_Gate` carries too means what it means
+    there.
 
     Empty is the ordinary answer and means the caller established none of it:
     the label is current, the remote has not been read, a run has just
@@ -320,18 +262,9 @@ _UNENTERED = _Entered()
 class _GateVerdict:
     """What the gate decided, and the exact commit it decided about.
 
-    The SHA travels because the caller's next step is a PUSH, and a push that
-    named nothing would publish whatever the checkout points at when it runs.
-    Everything this gate does is a claim about one object id -- it proved that
-    commit, measured that commit, and recorded that commit -- so handing back
-    a bare "go ahead" would drop the one fact the publication needs to be the
-    same event the measurement was about.
-
-    Empty where this gate has nothing to name: a candidate the switch kept
-    out of it was never proved here, so there is no commit THIS answer can be
-    published under. The publication resolves the checkout's own head there
-    rather than pushing an unnamed branch -- the switch keeps candidates out
-    of the measurement, not out of the record of what went out.
+    The SHA travels because the caller's next step is a push named against
+    it. It is empty where this gate has nothing to name: a candidate the
+    switch kept out of it was never proved here.
 
     `permitted_sha` is the second commit and answers a different question: not
     "may this publish" but "did a rewrite permit prove out for it on THIS
@@ -339,15 +272,6 @@ class _GateVerdict:
     included -- a permit that refused leaves the candidate to the cumulative
     gate, and a candidate the gate then lets through publishes on the count
     rather than on the exemption.
-
-    The first two are separate because the write past the push turns on the
-    second and only the second. A permission standing on the comment is
-    evidence a permit was once granted, not that it still holds: a repointed
-    pull request, a relabelled issue, a moved remote, or a contribution that
-    no longer fingerprints alike each refuse it while the ordinary reading may
-    still publish the same commit. Read off the record instead, that
-    publication would rotate a human's verdict onto a rewrite this tick
-    declined to vouch for.
 
     `basis` is what ADMITTED this candidate, carried as the wire value the
     approval group records. It travels for the reason the commit does: the

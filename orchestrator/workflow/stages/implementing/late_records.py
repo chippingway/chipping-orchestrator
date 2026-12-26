@@ -60,27 +60,8 @@ def _minted(
 ) -> LateGeneration:
     """The generation this freeze records, under identities nothing reused.
 
-    The cycle is this issue's own while one is live, and the number after the
-    one a retirement dropped otherwise, so two attempts at the same issue are
-    never the same attempt in a record. The generation counter advances with
-    every candidate frozen inside a cycle, which is what keeps a verdict
-    recorded against an earlier commit from reading as an answer to this one.
-
-    The lineage comes off the ancestry wherever there is one, because that is
-    the record a split WROTE about this issue and the one the split
-    transaction checks its own generation against. An issue no split created
-    is the root of its own lineage at depth 0; one whose ancestry records no
-    readable depth stays unknown, which reads as "may not split" rather than
-    as a root with room to spare.
-
-    The readings a retry has already lost travel with the CANDIDATE rather
-    than with the generation counter beside it, and that is what makes the
-    bound reachable at all: a base the remote would not name records no base,
-    so the next tick freezes afresh -- under a new generation, over the same
-    commit -- and a count reset there would start every retry of that pair
-    back at nothing. A candidate that MOVED is fresh work whose reading nobody
-    has lost yet, so its own count starts at zero rather than inheriting one
-    taken over a commit nothing measures any more.
+    The readings a retry has already lost travel with the candidate, and a
+    candidate that moved starts its own count at zero.
     """
     return replace(
         _identified(gate, recorded),
@@ -117,14 +98,6 @@ def _identified(gate: _late_gate_models._Gate, recorded: LateGeneration) -> Late
 
 def _entered(gate: _late_gate_models._Gate, generation: LateGeneration) -> LateGeneration:
     """Stamp the publication this call was entered on onto one record.
-
-    Every record a call writes goes through here, the measurement and the
-    refusal alike, because the group is context rather than a result: what an
-    operator has to be able to ask of a stream is which of two questions a
-    record answers -- whether an unpublished candidate may be pushed at all,
-    or whether a pull request the remote already carries may be pushed to
-    again -- and a failure taken before either end of the diff was established
-    is as much one of those as a count is.
 
     A call entered before anything was published stamps nothing, and that
     absence IS the answer: a record with no group describes an initial
@@ -174,25 +147,12 @@ def _named(
 
 
 def _reportable(gate: _late_gate_models._Gate, recorded: LateGeneration) -> LateGeneration:
-    """The identity a failure is reported under, minted where there is none.
+    """The identity a failure is reported under, minted where none is usable.
 
-    A candidate the gate could not name is one no generation has been written
-    for, and a record with no cycle is exactly what the sinks may not carry --
-    so the identity is minted here rather than the failure going unreported.
-    A DAMAGED record is the same problem wearing a cycle: the record gate
-    refuses it just as flatly, and a record whose `late_current_issue` names
-    another issue is worse than refused, since both sinks would accept it and
-    file this issue's failure over there. Either way the refusal would be lost
-    with the record it is about -- which is precisely the failure an operator
-    has to be told about -- so the whole identity is asked, not just the
-    cycle.
-
-    Minted identities are deliberately not PERSISTED: a pinned record naming a
-    cycle and no candidate freezes nothing, reconciles nothing, and would be
-    read as a live cycle by the guard that ends one when the issue is closed.
-    Minting is stable across retries -- the cycle is derived from what the
-    record already says -- so a reading that keeps failing reports the same
-    correlation each time rather than a new attempt per tick.
+    A damaged identity, or one naming another issue, is minted in its place.
+    Minted identities are not persisted; why is on
+    `docs/observability.md#audit-event-log-event_log_path` ("Late-split
+    records (both sinks)").
     """
     if _late_identity_reading._unusable_identity(gate, recorded) is None:
         return recorded

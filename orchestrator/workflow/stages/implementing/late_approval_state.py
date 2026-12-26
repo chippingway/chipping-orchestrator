@@ -4,7 +4,9 @@
 
 An approval already naming the candidate keeps its basis exactly as the
 record holds it, readable or not. Clearing the approval also clears route
-spends, since those steps are owed only by that publication.
+spends, since those steps are owed only by that publication. What each
+basis means is in `docs/state-machine.md#pinned-state` ("Late generation
+state").
 """
 from __future__ import annotations
 
@@ -36,18 +38,11 @@ def _approve(
     debt a later tick has to GUESS the provenance of -- which is the guess
     that publishes an adjudication's debt as though this gate had counted it.
 
-    The basis is handed in rather than derived, because the owner granting an
-    approval is the only one that knows: the records standing around it are
-    the same on every road, and a reader can tell them apart only if the
-    writer said so.
-
     `None` and a bare string are a caller carrying forward the basis a
     standing approval holds where that basis does not read -- the field
     absent or `null`, or a value outside the vocabulary -- and each is written
     back as it was: the record's own claim to grounds it cannot show, which
-    the readers fail closed on (`_unreadable_approval`). A caller inventing a
-    basis here would answer a question it was never in a position to, and
-    turn that claim into a decision nobody made.
+    the readers fail closed on (`_unreadable_approval`).
     """
     state.set(_state._APPROVED_SHA, candidate_sha)
     state.set(_state._APPROVED_LEASE, lease or None)
@@ -62,28 +57,13 @@ def _owes_a_publication(
     The write for a caller holding one commit and no lease, which is the
     implementing seam: nothing froze a publication head there because there is
     no pull request yet, and the push that opens one reads the remote for
-    itself. The gate's own debt writer declines for exactly that reason, so
-    this seam mints its own -- and it has two callers, since the publication
-    that normally does it is skipped whenever the checkout stopped being the
-    commit that was approved.
+    itself.
 
     The grounds are CARRIED where an approval already stands for this very
     commit, since nothing about a checkout that moved changes what the
     publication was allowed on -- and an approval whose basis does not read is
-    carried as it stands, not upgraded: turned into `unmeasured` here, a claim
-    the readers refuse would become debt this workflow owns, which is a bypass
-    nobody would ever revalidate.
-
-    Where no approval stands for the commit, the grounds are the record's.
-    The exemption CLAIM decides -- presence, not readability, since a field a
-    hand edit truncated still says an adjudication happened and only fails to
-    say which commit -- so a comment carrying one leaves the adjudication's
-    debt, to be revalidated like every other debt a human's gesture is behind.
-    A comment carrying none leaves `unmeasured`, which is what every road
-    reaching here on such an issue is: a receipt the remote already carries, a
-    permit, a candidate the switch kept out of the gate -- records this
-    workflow made for itself and re-derives on the next tick, so each answers
-    for its own bypass.
+    carried as it stands, not upgraded (`_standing_basis`). Where none stands,
+    the grounds are the record's (`_minted_basis`).
 
     The whole group goes down either way rather than the commit alone. A
     commit with a lease left over from some other attempt beside it is the
@@ -121,24 +101,10 @@ def _standing_basis(
 ) -> _late_approval_reading.LateApprovalBasis | str | None:
     """What the standing approval rests on, exactly as the record holds it.
 
-    The debt a caller re-records is the one that was already there -- the same
-    commit, now the head the pull request stands on -- so what it rests on is
-    whatever granted it. Carried forward rather than re-decided, since nothing
-    about a checkout that stopped being what went out changes the grounds a
-    publication was allowed on.
-
     A basis that does not read -- absent, `null`, or a value this build
-    cannot name -- is handed back VERBATIM: it is no decision, it is a record
-    claiming grounds it cannot show, and the readers fail closed on exactly
-    that shape. Answered `unmeasured` instead, one carry-forward would promote
-    it to a decision nobody made, and the next tick would spend the debt
-    without asking anyone.
-
-    Where no approval stands at all -- the whole group null, the record of no
-    transaction -- there are no grounds to carry, and the answer is what a
-    debt minted now rests on (`_minted_basis`): a claim put back over a landed
-    commit no debt was standing for is the push a record this workflow made
-    licensed, or the adjudication's, never one without a basis.
+    cannot name -- is handed back VERBATIM. Where no approval stands at all
+    -- the whole group null, the record of no transaction -- the answer is
+    what a debt minted now rests on (`_minted_basis`), never no basis.
     """
     if all(state.get(key) is None for key in _late_approval_reading._APPROVAL_KEYS):
         return _minted_basis(state)

@@ -3,7 +3,9 @@
 """Reject incomplete or foreign frozen measurement records before their counts are used.
 
 A retained candidate needs its base, threshold, phase, and valid issue
-identity. Damage parks the record instead of turning it into a small verdict.
+identity. Damage parks the record instead of turning it into a small verdict,
+for the reasons in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("The size gate a committed candidate passes").
 """
 from __future__ import annotations
 
@@ -64,17 +66,7 @@ def _unusable_record(
     Which fields are asked for is the caller's, because it is the caller that
     knows what its road has established: a pair still waiting for its base is
     proved against everything but that one, and a pair that recorded one is
-    proved against all of them.
-
-    The identity carries the same weight as the count's own fields and is the
-    half that is easy to forget, because nothing downstream reads it: a record
-    with no cycle, no generation, or no root cannot be joined to the audit
-    line the measurement was reported on, to the lineage a split would be
-    bounded by, or to the verdict an adjudication files -- and a count that
-    can be published but not correlated is a reading no operator can defend
-    afterwards. One naming another issue is worse still: it is not this
-    issue's answer at all, so publishing on it would ship work here on a
-    reading taken over there.
+    proved against all of them. The identity is asked after the fields.
     """
     for field, missing in fields:
         if missing(recorded):
@@ -90,7 +82,7 @@ def _damaged_record(gate: _late_gate_models._Gate, recorded: LateGeneration) -> 
     reading that has still to be taken is as damaged without them as one whose
     number is already in. The counted road would otherwise be the only one
     guarded, and the uncounted one -- the ordinary crash retry -- would carry
-    a threshold-less record into `_verdict_owner._settled`, where the record's own comparison
+    a threshold-less record into `late_verdict._settled`, where the record's own comparison
     answers "not oversized" on a missing ceiling and publishes it.
 
     The whole record is asked here because a base is one of the fields: this

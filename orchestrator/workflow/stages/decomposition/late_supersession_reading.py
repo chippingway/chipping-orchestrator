@@ -32,27 +32,9 @@ def _publication_is_still_the_one(
 ) -> str:
     """Why this pull request is not the one the verdict was taken over, or "".
 
-    Named rather than counted, because what an operator has to reconcile
-    differs by which of the two moved: a change they settled themselves, and a
-    change somebody pushed to while the adjudication was open.
-
-    A pull request closed over THIS adjudication's own receipt is neither, as
-    far as the STATE goes. It is the supersession this transaction already
-    made, on a tick that died before the retirement behind it -- so the close
-    is no disagreement and the step below finishes as a read. A MERGED one is
-    not that, whatever the thread says: a human who reopened and landed the
-    work decided the opposite of what the supersession claims, and handing it
-    to children afterwards is the one outcome nothing takes back. A reopened
-    one is not that either -- it reads `open`, so the close is made again,
-    with the receipt already on the thread keeping the notice from repeating.
-
-    The head is proved on that path too, and on every other. A close does not
-    freeze a branch: somebody can push to it after this transaction closed the
-    pull request and before the retry arrives, and the receipt says only that
-    the close was made, never that what it closed is still what the verdict
-    was taken over. Waved through, the retry would settle the split, activate
-    the children, and RECLAIM that branch -- deleting a commit no snapshot
-    holds, because the snapshot was taken of the frozen head.
+    A pull request closed over THIS adjudication's own receipt is no
+    disagreement as far as the STATE goes, a MERGED one always is, and the
+    head is proved on both paths that can pass.
     """
     if reading.state == _late_publication.CLOSED and reading.superseded:
         return _own_supersession_holds(context, reading, number)

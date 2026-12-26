@@ -6,19 +6,7 @@ Both roads out of an adjudication entered on the published side have to ask
 the same question before they act, and neither can look it up: the entry the
 gate froze names the pull request the work is already on and the head it was
 standing on, so what a settlement or a split owes is a PROOF that those two
-are still what they were rather than a search. The BRANCH that head is the tip
-of is read with them, because the number and the branch are separate fields on
-one pinned comment and a settlement pushes the branch it resolves for itself:
-proved on the SHA alone, a pull request standing at the frozen head on some
-other ref would be accepted, and the push would grow a branch that pull request
-never carried while the handoff named it. The REPOSITORY that ref lives in is
-read beside it and asked first, because forks carry this repository's ref names
-over its commits -- so one agrees on both of the others while naming a branch
-no push of this issue's has ever touched. A settlement publishes onto
-that pull request; a `split` closes it over a supersession and hands the work
-to
-children. Both are irreversible on the remote, and both are wrong if somebody
-moved or settled the publication while the adjudication was open.
+are still what they were rather than a search.
 
 So the reading lives here rather than on either of them. It is one owner
 because it is one fact -- the state and the head of one pull request -- and
@@ -27,22 +15,15 @@ requests that can fail are the attribute reads behind it. A caller guarding
 only the lookup leaves those two to raise out of a road whose every other
 refusal parks, and an exception on the way to a park is a park nobody takes.
 
-The pull request those facts were read off travels back with them, so a caller
-that has to ACT may act on the object it proved rather than on a second
-lookup. A human can merge, push to, or reopen one between two round-trips, and
-a proof spent on the first says nothing about what the second returns -- so
-the window a caller cannot close is the write itself, never the fetch in front
-of it.
-
 The question a SETTLED split then keeps asking lives here too, and for the
 same reason the reading does: it is one fact about one pull request, and three
-owners need it. The transaction asks it in front of every step its own
-supersession licenses; the activation walk asks it before every child it
-releases; the reclamation asks it immediately before deleting the branch that
-pull request points at. None of them may share an answer with the step in
-front of it, so what is published is the ASK rather than a fact -- taken from
-the record each time, which is why the split's retirement keeps the
-publication group rather than dropping it with the measurement.
+owners need it, each asking it of the record every time.
+
+What the proof checks is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`,
+and who asks it again after a split in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -141,24 +122,11 @@ def _publication_undone(
     Read off the record every time it is asked rather than from a value a
     caller captured, because the answer is exactly as old as the request
     behind it: a step licensed by an answer the step in front of it took is a
-    step run on evidence a human had time to overtake. The record can carry it
-    because the retirement keeps the publication group.
+    step run on evidence a human had time to overtake.
 
     "" for everything that never had one -- an umbrella the initial decomposer
     made, a split entered before publication, a damaged group -- and no
     request is spent on any of them.
-
-    Three readings, and each is a different thing for a human to reconcile. An
-    OPEN one was reopened behind the close, and releasing children or deleting
-    the branch beside it is the outcome this whole road exists to prevent. A
-    MERGED one is a human deciding the opposite of what the supersession
-    claims. And a head that moved is the same refusal the close itself is
-    proved against: what the snapshot holds is the frozen commit rather than
-    whatever was pushed onto the branch since.
-
-    A reading nothing could take is a refusal like any other and reads as one
-    here: what the callers do with it is decline the step in front of them,
-    which is the same answer they give a publication that really did move.
 
     No receipt is asked for, so no comment listing is paid for. What these
     callers need is the STATE -- closed, and closed over the head the verdict
@@ -203,10 +171,6 @@ def _release_undone(
     gh: GitHubClient, issue: Issue, state: PinnedState,
 ) -> str:
     """The same question, for a caller holding the pinned comment.
-
-    Which is what the activation walk holds: it is shared with parents that
-    never entered the gate, so it asks the record rather than being told, and
-    a parent with no publication on it answers without a request.
     """
     return _publication_undone(
         gh, issue, _late_state.read_late_generation(state),

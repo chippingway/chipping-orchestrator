@@ -5,6 +5,8 @@
 Evidence, publication, checkout, owner, base, and authorization checks run
 in their fixed order before contribution proof. Failed writes restore the
 previous state; a proved rollback abandons only its outstanding permission.
+The terms and the two phases are on `docs/state-machine.md#pinned-state`
+("Exemption identity and rotation").
 """
 from __future__ import annotations
 
@@ -45,16 +47,6 @@ def _carried_over(gate: _late_gate_models._Gate, candidate_sha: str) -> str:
     human already ruled on is about to be measured again and may be routed
     back into adjudication with the branch already approved, so the reason is
     said out loud even though nothing is parked over it.
-
-    A caller with no evidence of its own is answered from the RECORD, which is
-    what makes the crash between a grant and the push it licensed recoverable
-    on the same terms it was granted on. The recovery that republishes an
-    approved commit has no plan behind it and no rewrite to describe, so the
-    permission already on the comment supplies both ends of both pairs, the
-    publication, and the lease -- and every question is asked again over them.
-    Believed instead of re-asked, a hand-edited record, a repointed pull
-    request, or a relabelled issue would each push an oversized rewrite that
-    nothing revalidated.
     """
     rewrite = gate.rewrite or _late_transfer_reading._outstanding_rewrite(gate.state, candidate_sha)
     if rewrite is None or rewrite.to_sha != candidate_sha:
@@ -131,43 +123,12 @@ def _authorized(
 ) -> bool:
     """Record what licenses this rewrite to publish, durably, before any push.
 
-    The PERMISSION rather than the move. The exemption stays exactly on the
-    commit a human ruled on and the identity beside it stays with it, because
-    the commit this permission is about is on no remote yet: rotated here, a
-    push that never lands would leave a verdict on an object only this host
-    has, and every later tick would read the accepted work at HEAD as carrying
-    none. The rotation belongs to the write that receipts the landed push,
-    where it goes down with the account of what the remote carries or not at
-    all -- so what this records is a permission that stands until that write
-    spends it.
-
     What licenses THIS tick's publication is the permit itself, handed back to
     the gate -- so nothing has to be rotated early for the push to be allowed.
 
-    Two things go down together. The authorization is what says the move was
-    earned rather than assumed: it names both pairs, the rewrite that produced
-    the second, and the publication it was made against, which is what lets
-    the receipt spend exactly this permission and a rollback drop exactly it.
-
-    And the DEBT is the second, because the account of what the branch carries
-    and the account of where it has still to go may not be split across two
-    writes. A rewrite has already replaced the branch's commits with one by
-    the time this runs, so a process dying between a record that explains that
-    commit and a debt naming the push it is owed comes back to a one-commit
-    branch, a remote still on the head it replaced, and nothing saying a push
-    is outstanding -- and the next squash finds a single commit, takes the
-    nothing-to-squash road, and reports success without measuring or pushing
-    anything, so reviewer-approved work reaches the merge button neither
-    counted nor on the remote. Carried on this write instead, the
-    reconciliation ahead of the next handler finds the debt, republishes the
-    commit under the lease the rewrite froze, and settles the transfer with
-    it. The verdict that follows this call finds the debt already down for the
+    The permission and the debt its push is owed go down in one write. The
+    verdict that follows this call finds the debt already down for the
     same commit and leaves it exactly as it is.
-
-    Ahead of the push rather than behind it, for the reason every other record
-    this gate writes goes down before the effect it is about: a process dying
-    in between comes back to an issue that says a push is owed for the commit
-    on its branch and what that push is allowed to carry over.
 
     Answers whether that write landed. A comment GitHub refused records no
     permission, so the caller may not report one either.
@@ -234,13 +195,6 @@ def _persisted(gate: _late_gate_models._Gate, before: dict) -> bool:
 
 def _abandoned_authorization(gate: _late_gate_models._Gate, restored: str) -> bool:
     """Drop the permission a rolled-back rewrite will never spend.
-
-    A force-push the remote refuses is followed by a reset onto the head the
-    rewrite found the branch on, so the object the permission was granted FOR
-    is on no branch any more -- only the reflog still has it. The exemption
-    itself needs no repair, because the grant never moved it: it is the commit
-    a human ruled on and has been the whole time. What is left over is the
-    permission, and it names a rewritten commit nothing will ever push.
 
     Left standing it is a claim about this issue's exemption that no later
     write spends and no reader can act on -- and the next rewrite would be

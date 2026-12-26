@@ -4,6 +4,10 @@
 
 A receipt takes precedence over a surviving local mirror. Unreadable
 evidence defers dispatch, and a remote ref must still carry its exact commit.
+
+The order of the evidence, and why each answer stops or releases a child, are
+in `docs/state-machine.md#stage-handlers` ("The reuse guard (every dispatch,
+ahead of every handler)").
 """
 from __future__ import annotations
 
@@ -65,19 +69,11 @@ def _unrecorded_verdict(
     corroborate -- an owner that has since minted another cycle keeps no
     record of the one this issue was cut from, while the receipt it left
     stays exactly where it was posted. A thread this tick could not read
-    holds the dispatch there and then, for the reason it does above: what it
-    may be hiding outranks everything asked after it.
+    holds the dispatch there and then, for the reason `_receipt_verdict`
+    gives: what it may be hiding outranks everything asked after it.
 
-    Then the owner's own generation, read fresh, because the marker is the one
-    lineage claim in this workflow that comes out of a field the world can
-    write. A claim that record does not vouch for is a claim about nothing:
-    the guard steps aside, since parking an issue -- comment, mention, and
-    all -- on the strength of a sentence somebody typed into its body is the
-    denial of service that reading it as authority buys. That is also the
-    honest answer for the OTHER crash window, the child created before its
-    number was recorded: the owner cannot reclaim a ref while its own ledger
-    may be short one child, so a ref nothing vouches for is a ref nothing has
-    taken.
+    Then the owner's own generation, read fresh, has to vouch for the claim
+    (`_unvouched_verdict`); the remote is asked about the pointer it yields.
 
     A record that could not be read, or one whose consumer list this binary
     cannot type, vouches for nothing either -- and that is not the same
@@ -85,10 +81,6 @@ def _unrecorded_verdict(
     tell, so the dispatch is held rather than released. An issue stalled that
     way is one whose own body says it came from a split; the way out is the
     owner's ledger becoming readable, or the marker not being there.
-
-    What a vouched claim yields is the whole pointer the failed seed never
-    wrote -- the ref the identity mints, the commit the owner recorded
-    preserving -- and the remote is asked about exactly that.
     """
     receipt = _receipt_verdict(gh, issue, claimed)
     if receipt is not None:
@@ -132,36 +124,6 @@ def _verdict(
     ancestry: _ancestry.LateAncestry,
 ) -> _Reuse:
     """What this child may do with the snapshot it names, decided once.
-
-    The receipt first and on its own terms: it records that the reclamation
-    HAPPENED, which no later reading of the ref can contradict. A mirror this
-    host has not dropped and a ref pushed again at the same commit both make
-    the world look untouched, and neither brings back the guarantee the child
-    was given -- that what it reuses provably came from one adjudicated
-    candidate. Which is also why a thread nobody could read stops here rather
-    than falling through: the readings below it are exactly the ones a receipt
-    would have overruled.
-
-    Reading it costs one walk of the child's own thread, per dispatch, for as long
-    as the child names a ref. That is the price of an answer a concurrent
-    writer cannot take away, and it is paid only by issues a split created.
-
-    What the world says is the fallback, for the reclamation whose receipt
-    never landed -- a crash, a thread it could not post to. This host answers
-    it first, and only where the pointer says that is worth anything: the
-    reclamation drops the local mirror BEFORE it touches the remote ref and
-    refuses to touch it at all while the mirror stands, so a mirror still here
-    says no reclamation has happened -- which is what keeps a per-dispatch guard
-    off the network for every child of a live split. A pointer written before
-    that ordering existed says nothing of the kind and skips straight to the
-    ask, and so does a copy standing at any commit but the one this child was
-    promised -- the mirror is a ref in the store the agents write, so what it
-    resolves TO is the whole of what it proves.
-
-    Both shapes of ancestry come through here, and both arrive whole: the one
-    whose seed failed carries the ref its own identity mints and the commit
-    the OWNER's ledger recorded preserving, so the question asked of the
-    remote is the same question either way.
     """
     receipt = _receipt_verdict(gh, issue, ancestry)
     if receipt is not None:
@@ -201,12 +163,8 @@ def _receipt_verdict(
 ) -> _Reuse | None:
     """What this child's own thread says about its snapshot, if anything.
 
-    Both halves of the marker matter and both come off the ancestry: it has to
-    name the owner, cycle, and generation this child was born of, so a later
-    reclamation's receipt is not read as this one's. The AUTHOR is checked with
-    it, as every receipt in this repository is: a hidden comment is invisible
-    in the rendered thread and trivially copied, so without it a third party
-    could park any child of any split by pasting one.
+    The marker has to name the owner, cycle, and generation this child was
+    born of, and the AUTHOR is checked with it.
 
     Three answers, and no caller may collapse two of them. A receipt is the
     reclamation itself and outranks every later reading of the ref, so it is
@@ -239,12 +197,7 @@ def _mirrored(
 ) -> bool:
     """Whether this host still holds this child's own candidate, asked locally.
 
-    Named against the commit the ancestry records, not merely against the ref:
-    the mirror lives in the object store every agent's worktree shares, so a
-    name that resolves to something proves nothing about WHAT it resolves to.
-    A copy carrying another commit is not this child's snapshot, and treating
-    it as one would both start the child on work nobody adjudicated and skip
-    the remote read that would have parked it.
+    Named against the commit the ancestry records, not merely against the ref.
     """
     try:
         return _snapshot_mirrors.local_snapshot_present(

@@ -7,7 +7,9 @@ prompt and telemetry use. The local checkout must then prove both ends of
 that frozen diff. A failed proof parks before any pull-request hold or agent
 spawn, leaving the recorded candidate available for an operator to restore.
 After a run, the mutation check requires the same head and a readable clean
-tree before its answer can be used.
+tree before its answer can be used. Why each is proved before any effect is
+in `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a late
+adjudication is asked, and what it may answer").
 """
 from __future__ import annotations
 
@@ -66,23 +68,8 @@ _MISSING_WORKTREE_PARK = (
 def _holds_the_objects(context: _LateContext) -> bool:
     """Prove this host really has the two commits the record names.
 
-    The step between the record being well SHAPED and it being usable, and it
-    runs before the hold for the same reason the shape check does:
-    everything past this point is an external effect. The hold rewrites a
-    human-visible description, and the spawn behind it puts an agent on
-    somebody's repository for as long as an agent runs -- both spent on a
-    generation whose evidence turns out not to be here.
-
-    Each end fails differently and each failure is one nothing may substitute
-    around. A checkout that is gone takes the frozen commit with it. A
-    candidate the checkout cannot peel is work made on another host, and the
-    prompt would send the agent to diff a commit it does not have. And a base
-    this host does not hold is the subtler one, because the run would look
-    fine: the agent is shown a `git diff <base>...<candidate>` that cannot
-    resolve, and a verdict returned over a diff nobody could read would be
-    accepted as an answer about this candidate.
-
-    So it parks instead, naming the worktree rather than another run: the
+    A gone checkout, an unpeelable candidate, and a missing base each park
+    before any hold or spawn, naming the worktree rather than another run: the
     recorded commits are the evidence, and a fresh checkout somewhere else is
     not them.
     """
@@ -144,14 +131,6 @@ def _absent_object(context: _LateContext, worktree: Path) -> str | None:
 def _has_frozen_evidence(context: _LateContext) -> bool:
     """Prove this generation is one that may be acted on, or park loudly.
 
-    Everything past this point is derived from the record: the prompt names
-    both commits and tells the agent to diff between them, the hold marks a
-    pull request in the generation's name, and the verdict is reported under
-    its identities. A generation missing one of those does not produce a
-    smaller reading of the candidate -- it produces a `git diff` against
-    nothing and a record two sinks would refuse afterwards, having already
-    paid for the run that made it.
-
     Nothing is emitted for the refusal. A record with no usable identity is
     exactly what the sinks may not carry, so the report is the park and the
     log line, which name the field and not its content.
@@ -185,12 +164,7 @@ def _incomplete_evidence(
     this whole adjudication is about.
 
     The last part is the one the gate cannot ask, because it does not know
-    which issue is being adjudicated. A generation is a record ABOUT an issue,
-    and a positive `late_current_issue` is not the same claim as one naming
-    THIS issue: a record carrying somebody else's number would show the agent
-    a prompt that names two issues, mark a pull request in a foreign
-    generation's name, and file the verdict against the issue it names rather
-    than the one it ran on.
+    which issue is being adjudicated: the record has to name THIS issue.
     """
     try:
         _late_validation.check_generation(generation)
@@ -226,13 +200,8 @@ def _candidate_mutation(
 ) -> str | None:
     """The park a worktree the read-only agent changed earns, or None.
 
-    Both halves are proved rather than assumed. HEAD has to still BE the
-    frozen commit -- not merely to contain it -- because a commit made on top
-    of the candidate is what a later publication would push, and an unreadable
-    HEAD proves nothing and reads the same way. The tree is asked through the
-    status form for the same reason: a caller whose next step ends in a push
-    has to prove the tree is clean, and a read that established nothing is not
-    that proof.
+    Both halves are proved rather than assumed: HEAD has to still BE the
+    frozen commit, and an unreadable HEAD or tree reads as changed.
     """
     head = _verification_probes._head_sha(worktree)
     if head != generation.candidate_sha:

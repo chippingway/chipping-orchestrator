@@ -61,6 +61,18 @@ The defaults (`claude` decomposes, `claude` implements, `codex` reviews) require
 authenticated on the host before the orchestrator starts. Per-role detail:
 [`workflow/roles.md`](workflow/roles.md#the-three-roles).
 
+## The size gate and the late adjudication
+
+Every clean committed candidate is measured against `MAX_ADDED_LINES` before it publishes, on the implementing stage's
+first push and on every push onto a pull request the remote already carries. One strictly past the ceiling is held
+unpublished and routed to `workflow:decomposing`, where a late generation freezes it and a read-only decomposer
+adjudicates it: a `split` cuts children from a snapshot of the candidate and supersedes its pull request, a `single`
+parks for a human, and a `question` asks one. An operator's `/orchestrator authorize-oversized <commit>` is the one way
+a frozen candidate publishes unsplit, under an exemption naming that commit alone. What the gate measures, what an
+adjudication is asked and may answer, the owner read a finished run passes, what each verdict earns, the order a
+cleared split runs in, and what a human can still change while the candidate is frozen:
+[`workflow/roles.md`](workflow/roles.md#the-size-gate-a-committed-candidate-passes).
+
 ## Question stage — read-only Q&A on the `question` label
 
 The `question` workflow label is operator-applied: there are no automatic transitions in or out. `_handle_question`

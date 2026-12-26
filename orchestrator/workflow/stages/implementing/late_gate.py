@@ -4,7 +4,9 @@
 
 The candidate must still be the commit its caller named. Publication
 receipts and existing permissions answer before a fresh or resumed count,
-and the verdict carries the basis that admitted the publication.
+and the verdict carries the basis that admitted the publication. What each
+answer earns is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("The size gate a committed candidate passes").
 """
 from __future__ import annotations
 
@@ -49,13 +51,6 @@ def _holds_committed_work(
     adjudicated, or never measured because the switch is off -- and the SHA
     beside it is the commit that earned that, which is what the push is then
     named against.
-
-    A record already carrying a measurement for the commit in hand is acted on
-    rather than re-taken, once it is proved to be a whole one this host can
-    still show. The threshold on it is the one that generation was frozen
-    under, so a setting retuned between two ticks cannot re-judge a candidate
-    mid-flight, and a crash between the count and the label costs a label
-    write rather than another reading of the same diff.
     """
     recovering = isinstance(work, _RecoveredWork)
     recorded = work.candidate_sha if recovering else ""
@@ -137,18 +132,9 @@ def _decided(
     ahead of it is a record read off the pinned comment and this one spends
     two fingerprints and a fresh owner read, and because a commit the record
     already calls decided has nothing left to earn. Refused, the candidate
-    falls through to the measurement exactly as it always did.
-
-    A caller that may publish on the permit and on NOTHING else is answered
-    one function over, and answered there ALONE rather than after the three
-    records below have had their say. That is the crash recovery, and every
-    other road to publishing is the wrong answer for it: the reading it would
-    otherwise fall back to measures a commit an interrupted push is already
-    leased for, and the reasons that skip a reading say the candidate may
-    publish without saying a verdict may move onto it -- so the switch being
-    off would let the push out with no permit behind it, the route would
-    finish with the exemption still on the commit a human ruled on, and the
-    permission would stand outstanding for ever.
+    falls through to the measurement like any other candidate. A caller that
+    may publish on the permit and on NOTHING else is answered by
+    `_permitted_only` alone.
 
     The delivery proof is taken ONCE, at the top and for every candidate,
     because the road past the measurement that rests on it -- a commit this
@@ -159,38 +145,7 @@ def _decided(
 
     A proof that FAILED holds the tick rather than falling through to the
     measurement, and it is asked before anything else acts on the candidate.
-    The commit is one the record says this stage already pushed, so a count
-    under the ceiling does not make republishing safe -- it force-pushes a
-    branch nothing here could confirm and opens a second pull request over
-    work the first may already carry. `late_delivery` owns which candidates
-    that covers and what the park says.
-
-    The permit's answer is kept APART from the other three rather than folded
-    into the one reason, because the two license different things. All four
-    say the candidate may publish without a reading; only the permit says a
-    human's verdict may move onto it once that publication lands. A refusal
-    that fell through to the measurement, and a count the ceiling then let
-    through, publish the same commit under an answer nothing vouched for --
-    so the write past the push is handed this commit and not the record, and
-    a permit that refused rotates nothing however readable the permission
-    beside it still is.
-
-    What ADMITTED the candidate travels with it, because this is the only
-    place that knows and because a second answer taken later is a second
-    chance to fail: proving an operator's authorization is a git reading, and
-    a store that stopped answering between the proof here and the write that
-    records the debt would leave that bypass looking like ordinary unmeasured
-    debt -- which the tick after a crash spends without asking anyone. One
-    answer here is a human's; every other road past the measurement is this
-    workflow's own record, and each of those already answers for itself.
-
-    A commit an exemption names and no authorization stands behind is none of
-    those answers, so it falls through to the ordinary measurement like any
-    other candidate -- which is the whole of what the compatibility costs.
-    What an oversized reading of one earns is decided where every other
-    reading is settled, by `late_verdict`: a hold for the person the exemption
-    cannot show rather than a second adjudication, which `late_consent` owns
-    along with the command that ends it.
+    `late_delivery` owns which candidates that covers and what the park says.
     """
     delivered = _delivery._delivered_before_the_relabel(gate, candidate_sha)
     if _delivery._holds_an_unprovable_receipt(gate, candidate_sha, delivered):
@@ -238,12 +193,7 @@ def _permitted_only(
     other answer this gate can give is about something else.
 
     That is why the three records that skip a reading are not asked here, and
-    the switch is not either. Each of them says a candidate may PUBLISH
-    without a count; none of them says a human's verdict may move onto it, and
-    the write past the push turns on the second. Let through on one of them,
-    the recovery would push, finish its route with the exemption still on the
-    commit the adjudication accepted, and leave the permission standing
-    outstanding with nothing left to spend it.
+    the switch is not either.
 
     The delivery proof above is still taken, because it is the one answer that
     is not about licensing: a commit the record says this stage already pushed
@@ -280,12 +230,7 @@ def _permitted_only(
 def _held_or_published(
     candidate_sha: str, held: bool,
 ) -> _GateVerdict:
-    """One reading's answer as the verdict its caller publishes or holds by.
-
-    The SHA travels with the go-ahead because the caller's next step is a
-    push, and a push that named nothing would publish whatever the checkout
-    points at when it runs.
-    """
+    """One reading's answer as the verdict its caller publishes or holds by."""
     if held:
         return _HELD
     return _GateVerdict(held=False, candidate_sha=candidate_sha)

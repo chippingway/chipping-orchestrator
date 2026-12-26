@@ -13,6 +13,9 @@ clears its own park and any notice that park still owed; neither path may
 silently dismiss the other reasons that require a human decision. The one
 park a run takes down unanswered is a verdict's whose record no longer holds
 that verdict whole, since nothing is left for a human to decide on.
+
+Which parks a fresh attempt retires, and why a repeat is suppressed only while
+unchanged, is in `docs/state-machine.md#pinned-state` ("The late run").
 """
 from __future__ import annotations
 
@@ -50,24 +53,8 @@ def _park_on_spent_budget(
 ) -> None:
     """Stop this adjudication on a per-issue budget it cannot spend.
 
-    The refusal the shared gate hands back, made durable here rather than
-    beside the gate. Nothing has been paid for -- the whole point is that no
-    agent started -- so this is the pre-run park shape: the write goes out and
-    the sentence follows it immediately, with no owner read between them and
-    no result a refused comment could take down with it.
-
-    The write carries the generation this tick reached, which is the reason
-    the park is staged through this owner at all: everything the refusal
-    leaves standing -- the frozen pair, the phase, the hold on the pull
-    request the candidate is on, the locked run and whatever it recorded -- is
-    late state, and a park written past it would either lose that record or
-    have to write it twice.
-
     The stage that ran out goes down beside the flag, unabbreviated by this
-    mode. The budget is shared, so a park carrying no stage is one a later
-    tick can neither attribute in an audit nor tell from another stage's --
-    and the tick that meets this one next may well be an initial
-    decomposition, on an issue whose generation has since been retired.
+    mode.
 
     What the park says is the gate's own sentence rather than a late-mode
     rewording of it. A human reading it is owed the bound the refusal was
@@ -85,29 +72,11 @@ def _park_on_spent_budget(
 def _stage_park(context: _LateContext, message: str, *, reason: str) -> None:
     """Record the park in memory and hold its notice for the caller.
 
-    The reason is written durably beside the flag, which the shared park
-    deliberately clears: without it, an issue parked here is one nothing can
-    tell from an issue parked by any other stage, and the next late attempt
-    could neither retire its own park nor leave somebody else's alone.
-
-    A park already standing for this same reason is not announced again. Every
-    late failure is reconciled on each eligible tick -- that is what makes the
-    retries idempotent -- so an unchanged one would otherwise say the same
-    sentence to the same thread once a tick until a human arrived. The state
-    is still written: what is suppressed is the notice, not the park -- which
-    is why the suppression is decided HERE, before the flags it reads are
-    overwritten.
+    A park already standing for this same reason is written but not announced
+    again; that is decided HERE, before the flags it reads are overwritten.
 
     Nothing is said, and the sentence is recorded as owed rather than assumed
-    delivered. It is staged beside the flag in the SAME memory the park is,
-    so the write the park rides out on carries both -- and until a post
-    actually lands, every reader of that flag can tell a human who has been
-    told from one who has not.
-
-    Every exit a COMPLETED run takes stages its park and lets the owner read
-    that follows decide whether the notice may be posted at all, so the
-    durable half rides whatever write comes next and no comment can be posted
-    ahead of it.
+    delivered.
     """
     repeated = _late_park_state._stands_already(context, reason)
     context.state.set(_late_park_state._AWAITING_HUMAN, True)
@@ -125,25 +94,11 @@ def _stage_park(context: _LateContext, message: str, *, reason: str) -> None:
 def _stage_unsuperseded_park(context: _LateContext) -> None:
     """Stage what a park explains for the caller to say, if nothing else ever will; nothing where something will.
 
-    The counterpart to holding a notice back for a read that could not be
-    taken. Holding one back is only ever a DEFERRAL, and it is a deferral
-    exactly where a later attempt supersedes the park: that attempt re-takes
-    it, and announces the reason it fails for then, which is the current one.
-
-    A park no attempt supersedes has no such tick coming. It IS what the issue
-    is waiting on, and its sentence is the only thing that will ever say what
-    the human has to do -- so dropping it leaves an `awaiting_human` standing
-    with nothing behind it, for as long as the read keeps failing, which is
-    unbounded. A comment on a thread this tick could not prove is open costs
-    less than that.
-
     Asked of what an earlier tick left owed as well as of what this one
     staged, because the two are the same obligation: a notice a refused
     comment stranded is exactly a sentence nothing else will ever say.
 
-    Staged rather than said, and a superseded one taken off the tick, so the
-    owner guard says what is left only once the issue lets it
-    (`late_owner._may_post`); held back there, it stays owed on the record.
+    Staged rather than said, and a superseded one taken off the tick.
     """
     staged = context.staged_park or _late_notice._owed_notice(context)
     if staged is not None and staged.reason in _late_park_state._SUPERSEDED_PARKS:
@@ -153,18 +108,6 @@ def _stage_unsuperseded_park(context: _LateContext) -> None:
 
 def _retire_park(context: _LateContext) -> bool:
     """Clear a late park this attempt has already answered.
-
-    A park is a claim that the issue is waiting on a human. Once the step that
-    failed has been reconciled the claim is stale, and leaving it standing is
-    not harmless: the announcement a question earns is suppressed by exactly
-    this flag, so a hold that failed once would silence a categorized question
-    -- decided, durable, and never said out loud.
-
-    Which is why this runs the moment the hold reconciles rather than beside
-    the spawn. The question being silenced need not be one this tick produced:
-    a run whose result persisted and whose comment then failed leaves an
-    announcement owing, and a hold that failed in between would bury it under
-    a park that has nothing to do with it.
 
     Only this mode's own parks, and only the ones an attempt answers. A park
     another stage left is not this one's to retire, and the question park is
@@ -201,13 +144,8 @@ def _answer_park(context: _LateContext) -> None:
     rather than another attempt -- and the caller that took the answer is the
     only thing that knows one arrived.
 
-    Deliberately NOT remembered on the tick the way a retirement is. That
-    memory exists to recognize a park re-taken unchanged, and an answered park
-    is never that: the human said something, something ran because they did,
-    and whatever it parks on next is news even when it carries the same reason.
-    A second question is a different question, and remembering the first would
-    leave it recorded, durable, and never said out loud. The write belongs to
-    the caller, as it does for every other state this mode stages.
+    Deliberately NOT remembered on the tick the way a retirement is: whatever
+    it parks on next is news. The write belongs to the caller.
 
     A sentence this park still owed is dropped with it. The human has spoken,
     which is more than being told what to speak about, and telling them now
@@ -222,18 +160,8 @@ def _answer_park(context: _LateContext) -> None:
 def _retire_outlived_park(context: _LateContext) -> None:
     """Take down a verdict's park whose record no longer answers as that verdict.
 
-    A `single` park and a `question` park each wait on a human deciding about
-    the verdict they were taken over, and a record with no whole one of it --
-    the verdict gone, a `single` with no explanation a human could decide on,
-    a `question` with no sentence a human could answer -- leaves no such
-    decision to owe. Asked where a fresh run is about to be bought for that
-    record: left standing, the park would go on claiming the issue waits on a
-    human through that run, and `awaiting_human` is the flag that silences
-    the question it may ask. So it comes down as a human's answer takes it
-    down, with any sentence it still owed -- which the redelivery at the top
-    of the tick has already declined to say over the same reading
-    (`late_notice._outlived_verdict`). The write is whichever one the tick
-    makes next, and whatever the run decides parks on its own.
+    It comes down as a human's answer takes it down, with any sentence it
+    still owed. The write is whichever one the tick makes next.
     """
     standing = context.state.get(_late_park_state._PARK_REASON)
     if not _late_park_state._stands_for(context, standing):

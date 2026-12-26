@@ -5,6 +5,10 @@
 Hard-skip labels defer the attempt. Restart identity is durable before
 notice and label effects, and the predecessor is retired only after both
 have been applied.
+
+What a restart has to prove, and what the fresh cycle inherits, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The restart that
+ending authorizes").
 """
 from __future__ import annotations
 
@@ -49,15 +53,6 @@ def _restarts(
 ) -> bool:
     """Whether this dispatch is one cancelled cycle's restart and nothing else.
 
-    Asked by the dispatcher ahead of the refusal a cancelled cycle otherwise
-    earns, because the two would answer the same issue differently in the
-    window between the marker and the retirement. A restart applies its target
-    label BEFORE it retires the marker, so a tick that crashed in between
-    finds an issue wearing `workflow:decomposing` over a record that still
-    says cancelled -- and the refusal beside this one would hand that issue
-    `rejected` again, undoing the very authorization it is halfway through
-    honoring.
-
     True means the issue was this owner's this tick and reaches no stage
     handler. The transaction below writes the label and the fresh cycle; the
     next tick dispatches the issue on them like any other.
@@ -95,29 +90,11 @@ def _restartable(
     The cycle has to exist and to be one a close already ended, and then three
     things have to be true of it.
 
-    It has to owe nothing, which is `_unsettled` on the cancellation owner --
-    one question over two readings, because neither contains the other. What
-    the ending lists counts a pull request this generation names and cannot
-    show it ever held, an obligation no ledger entry carries and only a
-    human can repair; projecting the fresh cycle over one would delete the
-    last thing on the issue pointing at a pull request this orchestrator left
-    marked and open. What the domain's settled-ledger answer adds is a child
-    receipt and a consumer ledger this binary could not type, and a restart
-    that reached its retirement over one of those would be refused there with
-    the marker already down and the label already applied. Asking the
-    cancellation owner rather than restating its rule is what keeps the two
-    guards exactly complementary: the tick that stops here is the tick that
-    guard runs its ending on, and no state falls between them.
+    It has to owe nothing, which is `_unsettled` on the cancellation owner,
+    asked rather than restated so the two guards stay exactly complementary.
 
-    The terminal has to be PROVED applied, which the record says and the label
-    cannot. `rejected` is what an operator removes to authorize a fresh cycle,
-    and an issue they took it off is indistinguishable on its surface from one
-    whose workflow label a human stripped while the cleanup was still running,
-    and from one whose terminal write GitHub refused. None of those three got
-    `rejected`, and restarting any of them would start a cycle on a gesture
-    nobody made. So it is the PROOF half of the terminal record that answers
-    here -- the receipt a pass writes for a `rejected` it can see on the issue
-    -- and not the decision half, which is only an attempt.
+    The terminal has to be PROVED applied -- the proof half of the terminal
+    record answers, never the decision half.
 
     And the gesture itself is read off the issue: an OPEN issue wearing no
     workflow label at all is one an operator reopened and took that terminal
@@ -143,13 +120,6 @@ def _restartable(
 
 def _deferred(spec: _config_models.RepoSpec, issue: Issue) -> bool:
     """Whether a control label says now is not the time to restart.
-
-    `backlog` and `paused` park an issue outside the state machine, and every
-    step of a restart is a write: a comment, a label, and a pinned comment
-    projected onto a cycle that will then spawn an agent. Nothing here has to
-    happen before the label comes off -- the authorization is durable on the
-    issue's own surface, since the operator's removal of `rejected` is not
-    something a later tick can lose.
     """
     skip_label = _labels.hard_skip_control_label(issue)
     if skip_label is None:
@@ -169,14 +139,6 @@ def _begun(
     generation: LateGeneration,
 ) -> LateGeneration:
     """Make the cycle this restart intends durable before anything acts on it.
-
-    Create-or-keep, and the keeping is the whole point: a marker this owner
-    could have written already IS this restart, so a tick re-entering after a
-    crash resumes that cycle rather than minting a second one and posting a
-    second notice. A record whose marker could not have been written here --
-    a pending cycle no audit line was ever issued for, a predecessor naming
-    ancestry nothing wrote -- is re-minted from the cycle in hand, which costs
-    one notice rather than a fabricated lineage.
 
     The boundary moves with it. `restarting` is what says this record is
     mid-transaction rather than merely cancelled, and it is safe to write over

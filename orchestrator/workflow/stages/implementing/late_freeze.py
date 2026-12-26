@@ -5,7 +5,9 @@
 A candidate must match the commit its caller named, and a reconciling tick
 cannot adopt a checkout changed during its own work.
 A retained base is recovered by object identity rather than replaced with
-a fresh remote reading.
+a fresh remote reading. The order and why each step holds are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The size gate a
+committed candidate passes").
 """
 from __future__ import annotations
 
@@ -40,44 +42,6 @@ def _candidate_commit(
 ) -> FrozenCommit | None:
     """The commit this tick decides about, or None when the gate is off for it.
 
-    `DECOMPOSE=off` is a decision about NEW work: it stops a candidate ever
-    entering the gate and deliberately decides nothing about one already in
-    it. So the switch is read against the record rather than on its own, and
-    an issue with nothing recorded is the only one it answers outright -- for
-    which no commit is proved at all, since there is no question to prove one
-    for.
-
-    A call ANSWERING a recorded reading is never that issue, whatever the
-    record says. It is a reading a previous tick recorded an intent to take --
-    a park a human answered, a frozen pair a crash stranded -- and the
-    commonest way to reach one with no candidate recorded is the refusal that
-    happens before a generation can be minted: the candidate could not be
-    proved, so there was nothing to freeze. Reading that as new work is the
-    switch failing OPEN, publishing the very head whose reading is what
-    somebody asked for. The switch keeps new candidates out of the gate; it
-    does not answer a question the gate already asked.
-
-    "No developer ran" is NOT that claim, and the two are separate fields
-    because the seams that borrow the first outnumber the ones that mean the
-    second: a clean rebase, a conflict resolution, a divergence publish, and a
-    recovery push are each taken with no agent behind them and are each a
-    candidate this gate has never seen. Answering the switch with the wider
-    fact would measure exactly the fresh work `DECOMPOSE=off` exists to
-    publish untouched.
-
-    An issue that still OWES a push is never that issue either, and for the
-    same reason one step later: the gate approved a commit, the record naming
-    it was dropped by the write that approved it, and the push has not
-    happened. Bypassing there hands the publication a candidate this gate has
-    not looked at while the record beside it says a debt was paid -- and the
-    debt is for one commit and only it, so what would ship is a head under a
-    decision taken about a different one.
-
-    The commit is proved rather than read, because everything downstream is a
-    claim about one object id: a revision this host cannot peel to a commit is
-    work made somewhere else, and nothing here may stand the current head in
-    for it.
-
     A caller that NAMED its candidate is proved even where the switch keeps it
     out, because the switch keeps candidates out of the MEASUREMENT and not
     out of a push that knows which commit it is sending. That proof is local
@@ -109,16 +73,8 @@ def _outside_the_gate(
     recorded, and a commit an approval still owes a push are each work the
     switch has nothing left to say about.
 
-    The middle one is asked as `answering` rather than as `reconciling`, which
-    is the wider fact that no developer ran: a rebase, a resolution, and a
-    recovery push each set that and are each new work this gate has never
-    seen.
-
     A caller that may publish on a transfer permit and on nothing else is kept
-    inside whatever the switch says, because the permit is asked over the
-    publication entry only the gate freezes. Kept out, it would reach that
-    question with no entry, be refused on every tick, and park an interrupted
-    rebase the permit would have finished.
+    inside whatever the switch says.
     """
     if config.DECOMPOSE or recorded.candidate_sha or gate.permit_only:
         return False
@@ -130,54 +86,10 @@ def _reconciled_candidate(
 ) -> FrozenCommit:
     """What a record whose candidate is not the current head is reconciled as.
 
-    The recorded commit is asked for FIRST, and that order is the whole
-    contract: a recorded SHA is the evidence, and the current head is never a
-    substitute for it. A host that cannot peel that object is one the work was
-    not made on -- a rebuilt checkout, a machine the branch never reached --
-    and it parks rather than measuring, adjudicating, or publishing whatever
-    the branch happens to point at there.
-
-    Past that proof the two commits are both HERE, and what that means splits
-    on whether a developer ran. On an ordinary disposition it is the ordinary
-    situation: the developer was resumed on a human's guidance and committed
-    again, so the branch has genuinely moved past what was frozen. That is a
-    fresh candidate, measured under a fresh generation of the same cycle --
-    exactly as a revision under the adjudication label is. With the switch off
-    it is a fresh candidate the gate does not measure, and the record it
-    supersedes is retired rather than left standing: a `late_candidate_sha`
-    naming work no longer on the branch freezes this branch out of the base
-    refresh for good, and describes a commit nothing is going to publish.
-
-    Either way the head is HANDED BACK by name. Which of the two it earns is
-    the switch's answer and is decided one owner on, where the record is
-    compared against the commit in hand; answering here with "no candidate at
-    all" would drop the one fact every step past this needs. Downstream an
-    unnamed verdict is not a smaller claim -- the push has no commit to send,
-    the receipt has none to record, and the debt reader finds the empty SHA
-    equal to an approval nobody wrote and parks the round for a lease that
-    does not exist.
-
-    On a RECONCILIATION none of that is available, and the checkout having
-    been on the recorded commit a moment ago does not make it available. No
-    developer ran on this tick, so there is no run whose output a moved head
-    could be; the paths that reach here proved the head against the record
-    before they started, and a head that differs NOW is one something moved
-    while the tick was in flight -- another process, an operator, a descendant
-    the timeout cleanup raced. Reading it as fresh work would measure and
-    publish a commit this reconciliation was never about, and with the switch
-    off it would retire the record and push that head unmeasured. So the
-    reading is refused and the recorded pair is left standing for the retry,
-    which is the same answer the pre-gate proof gives to a head that had
-    already moved.
-
-    That refusal is asked BEFORE the head is asked whether it is readable, and
-    the order is the point: a head that moved to a commit this host cannot
-    peel still NAMES one, and a named commit handed back from here is one the
-    park downstream records -- minting a generation around it and dropping the
-    pair this reconciliation exists to re-read. Unreadable or not, a head that
-    is not the recorded candidate is not this tick's to substitute, so on a
-    reconciliation it is refused without a name rather than passed on with
-    one.
+    The recorded commit is proved FIRST, and a host that cannot peel it is
+    refused. Past that proof a reconciliation refuses any other head without
+    a name, readable or not, leaving the recorded pair for the retry, while an
+    ordinary disposition hands the head back BY NAME as a fresh candidate.
     """
     kept = _measurement_commits._prove_candidate_commit(
         gate.worktree, recorded.candidate_sha,
@@ -208,36 +120,15 @@ def _frozen_pair(
 ) -> LateGeneration | None:
     """Persist the exact pair a count is taken over, or park without one.
 
-    The write is the point of the step. It goes out BEFORE the count, carrying
-    both commits and the `measuring` boundary, so a tick that dies over the
-    diff comes back to the pair this one froze rather than re-deriving one
-    from a branch and a remote that have both moved -- which is the difference
-    between a retry that measures the same candidate and a retry that measures
-    a different one.
-
     A pair this issue already froze for the commit in hand is reused as it
-    stands, and the remote is not asked again. It is the same evidence, the
-    base it names is the one a verdict has to be defensible against, and
-    re-freezing would let a base that advanced between two ticks change the
-    size of a candidate nobody touched -- which is exactly what a retry after
-    a base this host could not read would otherwise do, since the id it failed
-    on is recorded and the branch it came from has moved on since.
-
-    So the reuse proves that recorded object rather than assuming it, fetching
-    once for it as the freeze itself does. It is the retry the recorded
-    identity exists for: the SAME commit is asked for again, and a host that
-    still does not have it parks rather than measuring against a base nobody
-    froze.
+    stands, and the remote is not asked again: its recorded base is proved.
 
     None is a base the remote would not name, or one this host does not hold,
     which is a measurement that did not happen. The identity is recorded all
     the same -- beside the failure, where the freeze puts it -- so the failure
     is reportable on both sinks and the retry has one exact object to ask for.
-    Both of those are the transport rather than the record, so what the miss
-    costs is a count on the pinned pair and, only once that count runs out, a
-    human.
 
-    A base that WAS frozen ends the count in the same write that records the
+    A base that WAS frozen clears its misses in the same write that records the
     pair, since the write happens either way: what a retry is owed is the
     readings it has lost in a row, and one it did not lose is the end of that
     row.
@@ -262,13 +153,6 @@ def _refrozen_base(
 ) -> LateGeneration | None:
     """Prove the recorded pair may be reused here, or say why it may not.
 
-    The one question a reused pair still has to ask, because the pair is
-    durable and the object store is not: a record written on one host and
-    retried on another -- or on the same host after a prune -- names a commit
-    this checkout may not hold. Asking the REMOTE again instead would answer
-    with wherever the base branch is now, so the retry a human's continue
-    drives would silently measure a different pair under the same generation.
-
     Whether the record may be ACTED on at all is asked first, and it is this
     owner's own precondition rather than each caller's, because the retry
     below is durable: it writes the miss it counted back onto the pinned
@@ -282,11 +166,6 @@ def _refrozen_base(
     Past that proof the record is one the pinned comment may carry as it
     stands, so the retry persists it rather than an identity minted for the
     report: there is nothing left here to mint one for.
-
-    An object a fetch did not bring back is the transport rather than the
-    record, and the same fetch on the next tick is very often all it takes --
-    so what a miss costs is one of the readings this pair is allowed to lose,
-    and only the last of them is worth a human.
     """
     if _late_freeze_guards._damaged_record(gate, recorded):
         return None
@@ -349,33 +228,9 @@ def _moved_off_the_caller(
 ) -> bool:
     """Refuse a checkout that is not the commit its caller named.
 
-    The caller read a head for itself -- the commit its docs pass made, the
-    one its squash collapsed to, the resolution it just committed -- and this
-    owner proves the checkout's head again, because everything past here is a
-    claim about one object id and a caller's word is not a proof. Between the
-    two reads the worktree is writable, so a commit landing in that window is
-    a DIFFERENT candidate: measured here, pushed here, and recorded here,
-    while the caller goes on to stamp the id it read as the one it published.
-
-    So the two are made one decision. Asked before anything is persisted or
-    pushed, because that is the whole point: a refusal after the freeze leaves
-    a record about the wrong commit, and one after the push leaves the wrong
-    commit on the pull request.
-
-    A caller with no developer behind it names one for the same reason a run
-    does, and proves it for a sharper one: nothing in the checkout is that
-    tick's output, so the reading that licensed the publication is about a
-    commit something else left -- one a previous tick recorded, or one a
-    branch placement counted and froze -- and a head that moved between that
-    reading and this one is not a fresh candidate to measure in its place. It
-    is a commit an operator's authorization does not cover, or work no reading
-    placed, published on its own count while the record names another.
-
-    A report a captured completion handed off holds the checkout the same
-    way, beside whatever the caller named (`_Gate.captured`): the binding
-    refuses that report on any commit but the one it was captured over, so
-    publishing another -- a recorded candidate a recovery names included --
-    would open a pull request the report then parks on.
+    Asked before anything is persisted or pushed. A report a captured
+    completion handed off holds the checkout the same way, beside whatever
+    the caller named (`_Gate.captured`).
 
     Silent where the caller genuinely read no commit -- a retry whose
     publication the approval on the record already identifies -- and where
