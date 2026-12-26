@@ -111,9 +111,10 @@ def _hold_pull_request(context: _LateContext) -> bool:
 def _is_adjudicable(generation: LateGeneration) -> bool:
     """Whether this issue carries a live oversized generation to adjudicate.
 
-    An absent generation is an issue that never entered the gate, a measured
-    candidate at or below its ceiling is one that publishes unadjudicated,
-    and a cancelled cycle is cleanup-only -- none of the three may spawn.
+    An absent generation, never recorded or already retired, has nothing to
+    adjudicate, a measured candidate at or below its ceiling publishes
+    unadjudicated, and a cancelled cycle is cleanup-only -- none of the three
+    may spawn.
     """
     return (
         generation.is_present

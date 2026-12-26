@@ -7,11 +7,11 @@ that might not come back: the records each ending hands its caller, the three
 emissions that report what those endings left, and the one write every one of
 them closes on.
 
-The three emissions sit here rather than beside the sinks they reach. A
-verdict, a typed failure, and the cancellation an owner read earns are each
-written straight after the state they describe, and keeping them beside those
-writes is what stops one of them reporting a step whose durable half never
-landed.
+The three emissions sit here rather than beside the sinks they reach. Each
+caller owns where its emission falls: a verdict follows the completion write
+that records it, and a cancellation the write that marks it, while a typed
+failure is emitted where its caller detects it, which may be before the park
+or record it leads to is written.
 
 What this owner deliberately does NOT do is decide or publish. Why that write
 goes out first and carries the owner read it owes is in
@@ -160,11 +160,9 @@ def _emit_failure(
 def _emit_cancellation(context: _LateContext) -> None:
     """Report that this generation's owner was observed gone.
 
-    Emitted after the cancellation is durable, like every other record here,
-    so what a sink carries is a mark the cleanup can already read rather than
-    a claim about a write that may not have landed. The family says everything
-    on its own -- who was cancelled is the generation's own correlation -- so
-    it carries no detail of its own.
+    Emitted after the write that marks the cancellation has been attempted.
+    The family says everything on its own -- who was cancelled is the
+    generation's own correlation -- so it carries no detail of its own.
     """
     _telemetry.emit_late_event(
         context.gh,

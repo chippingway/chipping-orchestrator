@@ -64,14 +64,15 @@ def _handed_to_children(
     reconciles it is attempted -- and the activation that follows can
     therefore never be waiting on it.
 
-    Reports the disposition that ended the cycle, or None where the children
-    were started. The retirement write is itself a request, and a close
-    landing inside it is the last one this transaction can still catch: past
-    the read below, an agent is running on somebody's repository.
+    Reports the disposition that stopped short of activation, or what
+    `_activated` answers. The owner read behind the retirement write
+    (`late_owner._still_activating`) is the last full one and catches a close
+    that landed during that write; past it only the close latch is asked.
 
-    Activation is last and is best-effort: a child this pass could not flip
-    reads as deps-satisfied on the umbrella's own next walk, which is the
-    retry.
+    Activation is last and is best-effort: a child this pass could not flip,
+    or every child where their labels could not be read, reads as
+    deps-satisfied on the umbrella's own next walk, which is the retry. None
+    therefore does not mean a child started.
     """
     context.generation = _settled_generation(context.generation, branch)
     # The pull request this issue recorded is closed and carries superseded

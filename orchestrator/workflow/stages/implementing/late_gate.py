@@ -3,10 +3,11 @@
 """Read and decide one committed candidate through the late size gate.
 
 The candidate must still be the commit its caller named. Publication
-receipts and existing permissions answer before a fresh or resumed count,
-and a verdict the gate decided carries the basis that admitted the
-publication. What each
-answer earns is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+receipts and existing permissions answer before a fresh or resumed count.
+A verdict that skipped the count carries the basis that admitted it; a
+measured success carries only its commit, because the measurement's owner
+records the approval's basis itself. What each answer earns is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication`
 ("The size gate a committed candidate passes").
 """
 from __future__ import annotations

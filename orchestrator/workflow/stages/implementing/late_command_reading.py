@@ -72,9 +72,8 @@ def _names(reply) -> str:
     """The whole object id one reply authorizes, or "" if it authorizes none.
 
     A comment that is not the whole command answers "", and so does one whose
-    argument is not a whole git object id: nothing here abbreviates, so an
-    abbreviation is the mismatch it is rather than a prefix to compare -- and
-    the mismatch is what earns the sentence, since "" is never a candidate.
+    argument is not a whole git object id, an abbreviation included. Since ""
+    is never a candidate, such a reply is answered as a mismatch.
     """
     written = _messages._authorized_oversized_candidate(reply)
     if written is None:

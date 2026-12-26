@@ -199,10 +199,13 @@ def _publishes_the_debt(
 ) -> bool:
     """Pay an approval the tick that took it never got to, before the stage.
 
-    Nothing is measured again: the gate already ruled on this commit and the
-    record that said so is gone, so what is owed is the push under the id it
-    decided about and the head it decided against. Both come off the approval,
-    which is the only place either still exists.
+    What is owed is the push under the id the gate decided about and the head
+    it decided against, and both come off the approval, which is the only
+    place either still exists. An approval standing alone publishes without
+    another reading; one beside an outstanding transfer permission, or resting
+    on an exemption nothing authorizes any more, is not the gate's ruling
+    (`late_gate_permission._approved_on_a_reading`), so the permit is
+    re-asked and a refusal leaves the commit to the ordinary measurement.
 
     False is the debt paid -- the pull request carries the commit, the receipt
     is written, and the handler runs behind it over the same world the tick

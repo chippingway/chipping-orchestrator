@@ -119,7 +119,7 @@ class LateGeneration:
 
     @property
     def is_present(self) -> bool:
-        """Whether a late cycle was ever recorded on this issue."""
+        """Whether a late generation is recorded now; a retired cycle clears it."""
         return self.cycle_id > 0
 
     @property

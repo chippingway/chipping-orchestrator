@@ -58,9 +58,8 @@ class _RecordedPublication:
 class _Spends:
     """The route bookkeeping a hold closes on its caller's behalf.
 
-    Spelled as pinned fields rather than as a call into the route's own owner,
-    so a stage's bookkeeping stays that stage's to describe and this owner
-    stays free of the stage packages that import it.
+    Spelled as pinned fields rather than as a call into the route's own
+    owner, for the reason `late_split/spends` spells its keys as literals.
     """
 
     fields: tuple = ()
@@ -265,8 +264,8 @@ class _GateVerdict:
     gate (every caller but a permit-only one), a candidate the gate then lets
     through publishes on the count rather than on the exemption.
 
-    `basis` is what ADMITTED this candidate, carried as the wire value the
-    approval group records. It travels for the reason the commit does: the
+    `basis` is what admitted a candidate past the measurement without a
+    reading, carried as the wire value the approval group records. It travels for the reason the commit does: the
     caller's next step records a debt, and only the answer that let the
     candidate past can say what that debt rests on. Re-derived at the write
     instead, a proof that succeeded here and fails a moment later -- a store
@@ -274,8 +273,11 @@ class _GateVerdict:
     operator's bypass as ordinary unmeasured debt, which the tick after a
     crash then spends without asking anyone.
 
-    Empty for every road that decided nothing to carry, and read back as the
-    ordinary unmeasured basis there.
+    A measured success carries none: the measurement's owner records its
+    approval with its own basis as it retires the generation
+    (`late_verdict._accepted`, `late_verdict._authorized`). A road that decided
+    nothing to carry leaves it empty too, and its debt is recorded on the
+    ordinary unmeasured basis.
 
     `delivered_pr` is the fourth, and it travels for the same reason as the
     commit: only the answer that admitted this candidate read the pull request

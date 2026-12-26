@@ -1668,17 +1668,16 @@ sole gate, spend no comment listing per completion, and carry no receipt anythin
 the pinned write after that retires the generation: identity, both commits, both ledgers, and the publication group
 kept, the measurement dropped, and the recorded `pr_number` cleared. Dropping the measurement is what makes the label
 stick — a parent that has become an umbrella has no candidate to measure, and a record still answering "oversized" is
-exactly what pins `workflow:decomposing` and would have the relabel guard put the umbrella label back on every dispatch.
-Activation
-runs after that write for the reason the initial split's does: a crash between them must not leave a runnable child
-under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the umbrella's own
-walk as the retry. What that write does *not* do is read the thread again. The issue-wide `user_content_hash` it
-carries is the one the last reply this mode consumed already made durable, off the reading that reply came in on
-([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first drift check meets
-guidance a developer revision already answered as its baseline rather than as an edit, and does not orphan the children
-this split just made to decompose the same work again. A crash between the label and the write changes nothing about
-that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the recorded verdict and
-adopts the children it already made, and the baseline was durable before any of it.
+exactly what pins `workflow:decomposing`, which the relabel guard would put back in place of the umbrella label on every
+dispatch. Activation runs after that write for the reason the initial split's does: a crash between them must not leave
+a runnable child under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the
+umbrella's own walk as the retry. What that write does *not* do is read the thread again. The issue-wide
+`user_content_hash` it carries is the one the last reply this mode consumed already made durable, off the reading that
+reply came in on ([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first
+drift check meets guidance a developer revision already answered as its baseline rather than as an edit, and does not
+orphan the children this split just made to decompose the same work again. A crash between the label and the write
+changes nothing about that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the
+recorded verdict and adopts the children it already made, and the baseline was durable before any of it.
 
 It runs *through* that walk rather than through the initial split's one-shot flip, and the difference is the
 supersession above it: that step can park for as long as a human takes to settle a pull request, so by the time

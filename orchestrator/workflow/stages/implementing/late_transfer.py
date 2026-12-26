@@ -126,17 +126,18 @@ def _authorized(
     fingerprint: str,
     recorded: str,
 ) -> bool:
-    """Record what licenses this rewrite to publish, durably, before any push.
+    """Stage what licenses this rewrite to publish and write it, before any push.
 
     What licenses THIS tick's publication is the permit itself, handed back to
     the gate -- so nothing has to be rotated early for the push to be allowed.
 
-    The permission and the debt its push is owed go down in one write. The
-    verdict that follows this call finds the debt already down for the
-    same commit and leaves it exactly as it is.
+    The permission and the debt its push is owed are staged together and ride
+    one write. The verdict that follows this call finds the debt already
+    staged for the same commit and leaves it exactly as it is.
 
-    Answers False where that write raised, so the caller reports no permit;
-    `_persisted` says what it does not tell apart.
+    The answer is `_persisted`'s, which is narrower than durable: False only
+    where the write raised an ordinary exception, `RecordRefused` propagating,
+    and True where the pinned writer declined the write without raising.
     """
     before = dict(gate.state.state_data)
     log.info(

@@ -86,11 +86,11 @@ def _unproven_checkout(
     """Why the checkout is not provably the rewritten commit, or "".
 
     Both halves, because a transfer is a claim about what the checkout will
-    publish. A tree carrying anything loose is one whose contribution is not
-    the contribution a push would send, and a `git status` that established
-    nothing names no paths -- which is what a clean tree names too. And a head
-    that is not the rewritten commit, or one this host cannot peel, is a
-    checkout the rewrite's own before-and-after says nothing about.
+    publish. A tree carrying anything loose, or one `git status` could not
+    establish as clean, is one whose contribution may not be the one a push
+    would send. And a head that is not the rewritten commit, or one this host
+    cannot peel, is a checkout the rewrite's own before-and-after says nothing
+    about.
     """
     if not _worktree_status._worktree_status(gate.worktree).is_clean:
         return _UNPROVABLE_TREE

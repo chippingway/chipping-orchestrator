@@ -170,9 +170,8 @@ def _names_the_candidate(
     resumed, the work was re-frozen, and the sentence they were replying to is
     about a commit no longer under adjudication.
 
-    Held to being a whole object id on the way in, so an abbreviation is
-    refused as the mismatch it is rather than compared as text. Nothing here
-    abbreviates, so nothing here reads one back.
+    Held to being a whole object id on the way in, so an abbreviation answers
+    False rather than being compared as a prefix.
     """
     return _formats.as_hex(
         authorization.candidate_sha, _formats.COMMIT_LENGTHS,

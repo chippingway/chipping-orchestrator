@@ -54,10 +54,11 @@ def _adjudicate_late_generation(
 
     The whole late question in one call: hold the pull request the candidate
     stands on, settle what the humans have said since the candidate was
-    frozen, then reuse a completed answer or spawn for a new one and record
-    what it decided. Nothing is
-    published here and no label is written -- the caller owns what a verdict
-    earns.
+    frozen, then reuse a completed answer or spawn for a new one and settle
+    what it decided. That settlement runs inside this call, behind the owner
+    read a finished run passes (`late_completion._guarded`), so it may
+    publish the candidate and hand the label on, or run the split
+    transaction. The returned disposition says what the call came to.
 
     The admission gate is where a record naming no branch live work may use is
     refused (`late_admission._blocked_before_running`), so nothing below it --

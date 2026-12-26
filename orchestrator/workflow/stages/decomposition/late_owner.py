@@ -170,10 +170,11 @@ def _latch_stops(context: _LateContext) -> _LateDisposition | None:
 def _still_activating(context: _LateContext) -> _LateDisposition | None:
     """Whether the children this transaction made may be started.
 
-    The last gap of all and the only one past the retirement, so it is asked
-    without the claim every earlier barrier takes: the generation now stands
-    at `cleaning_up`, and a claim writes `owner_check` over that -- the very
-    boundary the whole-ledger rule reads to decide whether a ref may go.
+    The last full owner read and the only one past the retirement, so it is
+    asked without the claim every earlier barrier takes: the generation now
+    stands at `cleaning_up`, and a claim writes `owner_check` over that -- the
+    very boundary the whole-ledger rule reads to decide whether a ref may go.
+    What follows it asks the latch alone (`_latch_stops`).
 
     Three answers still, and the two that stop are not the same stop. A closed
     owner -- latched, or reported so by GitHub between the retirement write

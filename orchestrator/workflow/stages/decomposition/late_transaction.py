@@ -92,9 +92,11 @@ def _retired_split(
     """Hand the parent on, let its children run, and take its branch back.
 
     Entered with the pull request settled and the children still `blocked`,
-    which is the state the third and last owner read is asked from: past it
-    an agent runs on somebody's repository, so a close observed anywhere
-    between the supersession and here ends the cycle instead.
+    which is the state this transaction's third claimed owner read is asked
+    from, so a close observed between the supersession and here ends the
+    cycle before anything is retired. One more owner read, without a claim,
+    follows the retirement write, and only the latch is asked after that
+    (`late_retirement._handed_to_children`).
     """
     stopped = _stopped_publishing(context)
     if stopped is not None:

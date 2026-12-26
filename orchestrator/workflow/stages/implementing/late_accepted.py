@@ -101,10 +101,9 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
 def _standing_on(worktree: Path, approved: str) -> bool:
     """Whether this checkout is still the accepted commit, cleanly.
 
-    Both halves, and both PROVED: a `git status` that established nothing
-    names no paths, which is what a clean tree names too, and a revision this
-    host cannot peel is not a head that matches anything. Either failure is a
-    checkout the verdict was not taken over.
+    Both halves, and both PROVED: a tree `git status` could not establish as
+    clean, or a revision this host cannot peel, is a checkout the verdict was
+    not taken over.
     """
     if not _worktree_status._worktree_status(worktree).is_clean:
         log.error(

@@ -51,9 +51,9 @@ _RESTORED_NOTICE = (
 def _adjudication_is_live(generation: LateGeneration) -> bool:
     """Whether a generation is one nothing outside this mode may decide.
 
-    An issue that never entered the gate and a cancelled cycle are free to be
-    routed and relabelled like any other -- there is no open question about
-    either. Any other generation is live while its candidate is oversized or
+    An absent generation, never recorded or already retired, and a cancelled
+    cycle are free to be routed and relabelled like any other -- there is no
+    open question about either. Any other generation is live while its candidate is oversized or
     while an owner read it owes is still pending.
     """
     if not generation.is_present or generation.cancelled:

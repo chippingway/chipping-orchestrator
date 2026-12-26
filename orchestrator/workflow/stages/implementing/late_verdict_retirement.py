@@ -39,7 +39,7 @@ log = logging.getLogger("orchestrator.workflow")
 def _superseded(gate: _late_gate_models._Gate, recorded: LateGeneration) -> bool:
     """Drop a record this publication is going past, and publish without it.
 
-    An issue that never entered the gate has nothing to drop and is left
+    An issue with no generation recorded now has nothing to drop and is left
     exactly as it was.
 
     True is a close that ended the cycle instead, which the caller reads the

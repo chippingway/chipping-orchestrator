@@ -67,10 +67,11 @@ Every clean committed candidate the implementing stage publishes, and every one 
 pull request the remote already carries, passes the size gate first; the authorized settlement and the discussion
 stage's plan push go around it. A commit a record already decided about (an authorized exemption, the gate's own
 approval, a publication its pull request already carries, or a workflow rewrite granted a permit to carry the exemption
-over) publishes without a reading, and so does new work under `DECOMPOSE=off`. A crash recovery holding a rewrite permit
-is asked that permit alone, and a refusal there is handed back unmeasured. Any other candidate is measured: a count
-already recorded for it is acted on against the threshold recorded beside it, and otherwise its pair is frozen and its
-added lines counted against `MAX_ADDED_LINES`. One strictly past the ceiling is held unpublished and routed to
+over) publishes without a reading, and so does new work under `DECOMPOSE=off`. The crash recovery of a rewrite push its
+permit still licenses asks that permit alone and hands a refusal back unmeasured; an approval left beside an outstanding
+permission re-asks the permit, and a refusal there falls through to measurement. Any other candidate is measured: a
+count already recorded for it is acted on against the threshold recorded beside it, and otherwise its pair is frozen and
+its added lines counted against `MAX_ADDED_LINES`. One strictly past the ceiling is held unpublished and routed to
 `workflow:decomposing`, where a read-only decomposer adjudicates it: a `split` cuts children from a snapshot of the
 candidate and supersedes its pull request, a `single` parks for a human, and a `question` asks one. An adjudicated
 candidate that stays oversized publishes unsplit only on an operator's `/orchestrator authorize-oversized <commit>`,
