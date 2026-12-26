@@ -1033,7 +1033,7 @@ separators.
 Each polling tick advances issues concurrently along two axes:
 
 - **Across repos.** When `REPOS` lists more than one entry, `runtime.ticks.run_tick` fans the per-repo
-  `workflow.engine.tick.tick(gh, spec)` calls out across a `ThreadPoolExecutor` (one worker per repo).
+  `workflow.engine.tick.tick(gh, spec, scheduler=...)` calls out across a `ThreadPoolExecutor` (one worker per repo).
   A single configured repository — one `REPOS` entry, or the developer fallback — stays in-thread.
 - **Within a repo.** Per-issue handlers are dispatched to a long-lived `IssueScheduler`. Fan-out issues are submitted
   one callable per issue, and family-aware issues are folded into ONE bucket submit per repo that drains them
