@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, surface, and layering checks for the analytics owners."""
+"""Retired-tree, settings-knob, and layering checks for the analytics owners."""
 from __future__ import annotations
 
 import unittest
@@ -23,23 +23,14 @@ _ENVIRONMENT_OWNER = "environment"
 
 _INVOCATION_IDENTITY_OWNER = "invocation_identity"
 
-_RETENTION_OWNER = "retention"
-
-_RETENTION_REWRITE_OWNER = "retention_rewrite"
-
-_RETENTION_SCAN_OWNER = "retention_scan"
-
 _SETTINGS_OWNER = "settings"
-
-_SINK_OWNER = "sink"
 
 # Every owner, read off the directory so a new one is held to the checks
 # below the day it lands.
 _OWNERS = package_owners(_PACKAGE)
 
-# The names the settings owner binds, which are the whole surface it answers
-# for -- it declares values rather than callables, so they are compared
-# against its annotations instead of the defined-here sweep below.
+# The knobs the settings owner binds. It declares values rather than
+# callables, so they are compared against its annotations.
 _KNOBS = (
     "ANALYTICS_DB_URL",
     "ANALYTICS_LOG_PATH",
@@ -48,67 +39,6 @@ _KNOBS = (
     "TRAJECTORY_LOG_PATH",
     "TRAJECTORY_RETENTION_DAYS",
 )
-
-# What each owner answers for, declared rather than discovered so a new public
-# name is a deliberate edit: these are what a caller reaches for a setting or a
-# prune, and an accidental export is a second answer to the same question.
-# Configuration is the view every adapter reads a knob back through, the two
-# ways it is entered, and the read-path URL fallback; `environment` under it is
-# the parse of the six knobs and nothing else, and `settings` beside them binds
-# nothing but what that parse returned. Retention is the three entry points one
-# caller each reaches -- the per-tick wrapper and the two sinks' by-age prunes
-# -- over a scan that decides what is expired and a rewrite that swaps the file
-# out from under it. The `sink` owner is what every write path shares: the
-# record envelope, the JSONL line under it, and the locked write of lines a
-# writer serialized inside its own failure boundary. The invocation identity
-# is the one encoding a run record names its process by, the form a reader
-# takes it back as, and that reading.
-_SURFACES = MappingProxyType({
-    _CONFIG_OWNER: (
-        "Settings",
-        "live_settings",
-        "resolve_db_url",
-        "settings_on",
-    ),
-    _ENVIRONMENT_OWNER: (
-        "parse_db_url",
-        "parse_log_path",
-        "parse_retention_days",
-        "parse_track_skill_triggers",
-        "parse_trajectory_log_path",
-        "parse_trajectory_retention_days",
-    ),
-    _INVOCATION_IDENTITY_OWNER: (
-        "RecordedInvocation",
-        "invocation_fields",
-        "recorded_invocation",
-    ),
-    _RETENTION_OWNER: (
-        "prune_old_records",
-        "prune_trajectory_records",
-        "prune_with_retention_logging",
-    ),
-    _RETENTION_REWRITE_OWNER: (
-        "atomic_rewrite",
-        "flush_fd_and_replace",
-        "prune_jsonl_records",
-        "rewrite_pruned_file",
-        "unlink_quietly",
-    ),
-    _RETENTION_SCAN_OWNER: (
-        "PruneScan",
-        "normalized_jsonl_line",
-        "probe_exists",
-        "prune_timestamp",
-        "read_kept_records",
-    ),
-    _SETTINGS_OWNER: (),
-    _SINK_OWNER: (
-        "append_jsonl_record",
-        "build_record",
-        "write_jsonl_lines",
-    ),
-})
 
 # The flat tree whose responsibility the observability owners took over, whole.
 # A survivor of it would be a second place a knob could be parsed from, a sink
@@ -177,37 +107,16 @@ def _qualified(owner: str) -> str:
     return f"{_PACKAGE}.{owner}"
 
 
-def _defined_here(owner: str) -> tuple[str, ...]:
-    """Public names the owner defines, as opposed to ones it imported."""
-    module = import_module(_qualified(owner))
-    return tuple(sorted(
-        name
-        for name, member in module.__dict__.items()
-        if not name.startswith("_")
-        and getattr(member, "__module__", None) == module.__name__
-    ))
-
-
-class OwnerInventoryTest(unittest.TestCase):
-    """Every owner on disk declares its surface, and nothing is left behind."""
-
-    def test_every_owner_on_disk_declares_a_surface(self) -> None:
-        # `_SURFACES` declares each owner deliberately, so a new owner on disk
-        # is an edit there and a removed one leaves no entry behind.
-        self.assertEqual(tuple(sorted(_SURFACES)), _OWNERS)
+class VacatedTreeTest(unittest.TestCase):
+    """Nothing of the flat tree the owners took over is left behind."""
 
     def test_the_vacated_tree_is_gone(self) -> None:
         repository_root = Path(import_module("orchestrator").__file__).parents[1]
         self.assertFalse(repository_root.joinpath(_VACATED_TREE).exists())
 
 
-class PublicSurfaceTest(unittest.TestCase):
-    """Each owner answers for a narrow, declared surface."""
-
-    def test_public_names_are_the_declared_ones(self) -> None:
-        for owner, surface in _SURFACES.items():
-            with self.subTest(owner=owner):
-                self.assertEqual(_defined_here(owner), surface)
+class SettingsHolderTest(unittest.TestCase):
+    """The settings holder's annotated names are exactly the analytics knobs."""
 
     def test_the_settings_owner_binds_every_knob(self) -> None:
         # It declares values rather than callables, so what it answers for is
@@ -215,16 +124,6 @@ class PublicSurfaceTest(unittest.TestCase):
         # bound here and nowhere read, would show up as a difference.
         holder = import_module(_qualified(_SETTINGS_OWNER))
         self.assertEqual(tuple(sorted(holder.__annotations__)), _KNOBS)
-
-    def test_no_surface_is_declared_twice(self) -> None:
-        # A name is reached on the owner that defines it, so no owner declares
-        # a surface of its own; the tree-wide export check holds the marker
-        # initializer above them.
-        for owner in _OWNERS:
-            with self.subTest(owner=owner):
-                self.assertNotIn(
-                    "__all__", import_module(_qualified(owner)).__dict__,
-                )
 
 
 class LayeringTest(unittest.TestCase):

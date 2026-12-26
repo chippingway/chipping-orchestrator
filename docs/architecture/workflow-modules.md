@@ -29,11 +29,13 @@ see, and is called out as such.
   an issue on: the stage tree imports `engine/`, so a module-scope bind would point that edge back at itself.
   `tests/workflow/engine/test_dispatch.py` pins that the handler is read off its owner per call rather than
   bound at import, and `tests/workflow/stages/test_imports.py` that every labelled target lands on a stage
-  package here. The late size gate's own refusal is resolved the same way and for the same reason — it lives
-  on a stage owner, so the dispatcher imports it when it routes. The implementing and validating stages' pinned keys
-  (`stages/implementing/state.py`, `stages/validating/state.py`) and the code-publication receipt's reader and
-  soundness check (`late_publication_state.py`, `late_receipt_damage.py`) import no engine module, so they close no
-  such edge, and the engine owners that read them import them at module scope.
+  package here, which module and handler each label gets, that pickup reads the implementing handler off that same
+  owner, and that the cleanup sweep's target resolves and is no label's. The late size gate's own refusal is resolved
+  the same way and for the same reason — it lives on a stage owner, so the dispatcher imports it when it routes. The
+  implementing and validating stages' pinned keys (`stages/implementing/state.py`, `stages/validating/state.py`) and
+  the code-publication receipt's reader and soundness check (`late_publication_state.py`, `late_receipt_damage.py`)
+  import no engine module, so they close no such edge, and the engine owners that read them import them at module
+  scope.
 - **The engine's owners import one way.** No module under `engine/` reaches itself back through the engine owners its
   import statements name, whether the statement sits at module scope or inside a function: a helper whose call closes
   a ring moves to the owner the call ends on. `tests/workflow/test_imports.py` reads every import statement in the

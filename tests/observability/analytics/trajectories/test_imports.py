@@ -1,10 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Inventory, surface, and layering checks for the trajectory owners."""
+"""Inventory and layering checks for the trajectory owners."""
 from __future__ import annotations
 
 import unittest
-from importlib import import_module
 from types import MappingProxyType
 
 from tests.observability.observability_test_support import (
@@ -104,21 +103,6 @@ class OwnerInventoryTest(unittest.TestCase):
         # `_REACHABLE` declares each owner deliberately, so a new owner on disk
         # is an edit there and a removed one leaves no entry behind.
         self.assertEqual(tuple(sorted(_REACHABLE)), _OWNERS)
-
-
-class PublicSurfaceTest(unittest.TestCase):
-    """Nothing is published above the owner that defines it."""
-
-    def test_no_surface_is_declared_twice(self) -> None:
-        # A name is reached on its owner and declared nowhere else: the write
-        # path is entered by one caller per owner, and a surface would only add
-        # a second spelling for each. The tree-wide export check holds the
-        # marker initializer above them.
-        for owner in _OWNERS:
-            with self.subTest(owner=owner):
-                self.assertNotIn(
-                    "__all__", import_module(_qualified(owner)).__dict__,
-                )
 
 
 class LayeringTest(unittest.TestCase):

@@ -89,7 +89,9 @@ last is held by the loader itself rather than by a check.
   `tests/git/test_imports.py` asserts each is bound on the owner that defines it and nowhere in the module that spends
   it — a copy beside the caller would read as the patch target a test aims at while the session, the read, or the
   listing a call actually takes stayed the owner's, and a copy of the hardening beside the streamed runner would be free
-  to lose a protection the two runners it was taken from still have.
+  to lose a protection the two runners it was taken from still have. Inside `git/publication/` the owners reach each
+  other by module, and `tests/git/publication/test_imports.py` holds every owner on disk to binding no function or
+  class a sibling defines.
 - **One road to a process.** The `agents/` chain is reached at one point from above and one per hop below it: only
   `workflow/engine/usage.py` names and calls `runner.run_agent`; only `runner.py` names
   `codex.run_codex` / `claude.run_claude` / `agy.run_agy`; and only the three
@@ -124,12 +126,12 @@ last is held by the loader itself rather than by a check.
   `tests/git/publication/test_imports.py`.
 - **Import cost.** `import orchestrator` costs the root module and no owner behind it, and importing a `runtime/`
   owner plants neither the CLI nor an app — `tests/runtime/test_imports.py` and `tests/apps/test_imports.py`.
-- **Setup without configuration.** Importing `service/` or any owner in it plants nothing beyond that owner's own
-  chain, `orchestrator.config` above all: that package resolves the settings as it is imported, and an installed
-  package with no `REPOS` exits there, which is the state a first setup starts in —
-  `tests/service/test_imports.py`, which also declares which service owners each one loads, and admits outside them
-  only the agent backend names' owner, `settings/agent_backends.py`, and its marker, for a chain carrying the validator
-  that checks an answer against those names. That exact chain is what lets `config/` read the two install facts from
+- **Setup without configuration.** Importing `service/` or any owner in it loads nothing from `orchestrator` outside
+  `service/` but the agent backend names' owner, `settings/agent_backends.py`, and its marker, which the validator
+  checks an answer against — `orchestrator.config` above all: that package resolves the settings as it is imported,
+  and an installed package with no `REPOS` exits there, which is the state a first setup starts in.
+  `tests/service/test_imports.py` reads every module of the package off disk and holds a fresh import of each to that
+  boundary. That boundary is what lets `config/` read the two install facts from
   below, and the same module holds an import of `orchestrator.config` to planting those two, their marker package, and
   the backend names and nothing else outside `config/`: the set `tests/support/import_probes.py` declares, which every
   lower guard that admits the settings admits with them. The

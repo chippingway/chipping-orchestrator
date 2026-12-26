@@ -285,8 +285,11 @@ cached plain probe, so they reuse the sweep's run of a module while it is still 
 
 The test tree mirrors this one, and two more checks hold it there: every package above has a mirrored tests package,
 and every directory the suite collects from carries an initializer of its own, with nothing at the tests root but the
-suite-wide fixtures. The mirror is why the same short module name recurs once per domain — one `test_imports.py` per
-package — and those initializers are what keep the recurrences distinct at collection.
+suite-wide fixtures. The mirror is why the same short module name recurs once per domain — a package with import
+guards of its own keeps them in a `test_imports.py` — and those initializers are what keep the recurrences distinct at
+collection. Those guards state rules, such as what a module may load or which way two owners point, rather than a
+table pairing every function with the module that defines it, so adding a function, or renaming or moving one no rule
+names, owes them no edit.
 
 ## Workflow labels
 
