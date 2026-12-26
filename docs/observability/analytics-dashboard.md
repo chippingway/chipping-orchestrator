@@ -24,27 +24,30 @@ The raw, rollup, breakdown, and skill reads are owned by `raw_reads.py`, `rollup
 `skill_reads.py`, with one projection owner per read beside them and the frozen result models every family returns by
 the five result-family owners there, except the compaction total's `CompactionTotals`, defined beside its projection in
 `compaction_totals.py`; the review usefulness read, which no page draws, is owned by
-`usefulness_reads.py`, with two result-family owners of its own. Each caller names the owner its read is defined on:
-the three skill-panel adapters in `observability/dashboard/skills.py` reach `skill_reads.py` directly, the seven
-comparison-panel adapters in `observability/dashboard/breakdowns.py` reach `rollup_reads.py` and `breakdown_reads.py`
-the same way, the compaction-total adapter in `observability/dashboard/compactions.py` reaches `breakdown_reads.py`,
-and the seven headline and lifecycle adapters in `observability/dashboard/rollups.py` reach `rollup_reads.py` and
-`breakdown_reads.py` plus `raw_reads.py` and the `SORT_BY_COST` spelling `issue_summaries.py` declares.
+`usefulness_reads.py`, with two result-family owners of its own. The page names each read it draws on the owner that
+defines it, in the one read table `observability/dashboard/read_plan.py` declares.
 
-The shared call boundary is a `ReadRequest` composed of `ReadFilters`, `ReadConnection`, and `ReadOptions`, declared by
-`observability/analytics/query/request_models.py`. Its sibling `requests.py` binds every public read's keyword
-signature into that typed request before the family leaf executes, so a page calls each read by keyword while the
-implementation helpers beneath it thread one request rather than large argument lists. Every family leaf reaches
-`execution.py`'s `ReadQuery` for the connection inputs one read carries. Both connection paths resolve a caller's
-omitted `db_url=` through `observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
+Every public read is a plain function with one call form: the `WindowFilters` it narrows by, positionally, then as
+keywords the `ReadConnection` it runs on and any option of its own — `limit` on the recent runs (50), the issue ranking
+(100), and the two skill matrices (each aggregate's own cap), `sort_by` on the issue ranking (`last_seen`), and
+`tz_offset_hours` on the heatmap (0). The filters default to none and the connection to the configured database. Three
+reads take less: `get_filter_options` and `get_data_extent` describe the whole database and take a connection alone;
+`get_issue_events` refuses filters naming no repository or no issue number, and `get_review_usefulness` refuses an
+event or stage selection, each with `ValueError` before dialing. `requests.py` owns `ReadConnection` — a caller-owned
+`conn`, else a fresh connection from `connect` (or the default factory) on `db_url` (or the configured URL) — and
+`answer_read`, the skeleton every read shares: it returns the read's empty answer without dialing when the read's
+selection can match no row or no database is configured, and otherwise runs the read's projection on
+`execution.py`'s `ReadQuery`. Both connection paths resolve an omitted `db_url` through
+`observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
 
-**Input owners.** `filters.py` owns `WindowFilters` — the selection a read narrows by, plus the three scoped
-projections (`without_events` for a view with no `event` column, `catalog_scope` for repo-level catalog rows,
-`historical_scope` for a session's evidence from before the window) — and the builder that accumulates a clause and its
-bindings together. `predicates.py` owns the one `WHERE` builder behind all three scan targets, so the events table, the
-agent-run view, and the daily rollup read a filter the same way. `conditions.py` owns the two splices that add a
-table's own required condition to either end of a generated clause (which fixes whether its operand binds first or
-last) and `agent_event_excluded`, the probe view-backed readers short-circuit on.
+**Input owners.** `filters.py` owns `WindowFilters` — the one selection a read narrows by, hashable so the dashboard
+caches a read under it, with each multiselect held as a tuple (`None` for no clause, `()` for the cleared selection),
+plus the three scoped projections (`without_events` for a view with no `event` column, `catalog_scope` for repo-level
+catalog rows, `historical_scope` for a session's evidence from before the window) — and the builder that accumulates a
+clause and its bindings together. `predicates.py` owns the one `WHERE` builder behind all three scan targets, so the
+events table, the agent-run view, and the daily rollup read a filter the same way. `conditions.py` owns the two splices
+that add a table's own required condition to either end of a generated clause (which fixes whether its operand binds
+first or last) and `agent_event_excluded`, the probe view-backed readers short-circuit on.
 
 **Connection owners.** `connections.py` decides what a read dials with — the deferred psycopg import, the per-query and
 persistent connect factories over it, `AnalyticsReadError`, and the two judgments a caller makes about a socket rather
@@ -56,7 +59,7 @@ SELECT runs on, and closes only the descriptor it opened itself.
 **Result owners.** One module per result family, each a plain frozen-dataclass module that reaches only other plain
 code — the cost-cohort and token-share owners, the `usage/` package, and, for the process a run names, the analytics
 owner's `RecordedInvocation` — so importing a row never costs a connection factory, the configuration behind an
-omitted `db_url=`, or the driver behind those.
+omitted `db_url`, or the driver behind those.
 `activity_models.py` owns the time-bucketed cells (`BackendDailyTokensRow`, `HourlyHeatmapPoint`, `ThroughputDayRow`);
 `overview_models.py` what a page frames a window with — `FilterOptions`, `DataExtent`, and `Summary` construct bare so
 an unset `ANALYTICS_DB_URL` still renders a page, while `TimeSeriesPoint` requires the `(day, event, count)` key its
@@ -72,7 +75,7 @@ the zero-denominator-guarded share each derives.
 **Raw-read owners.** `raw_reads.py` owns the five reads that stay on `analytics_events` rather than the day-bucketed
 rollup above it — `get_filter_options`, `get_data_extent`, `get_recent_agent_exits`, `get_issues`, and
 `get_issue_events`. It also decides the answers that need no database: an unconfigured URL with no
-caller-owned `conn=`, a non-positive `limit`, and a cleared multiselect each return the empty result without dialing,
+caller-owned `conn`, a non-positive `limit`, and a cleared multiselect each return the empty result without dialing,
 while an unknown `sort_by` raises before the connect. Each read hands its filtered window to a projection owner:
 `filter_options.py` (the tagged union behind the five dropdowns, plus the in-Python bucketing and sort it is read back
 through), `agent_exits.py` (the pinned `event = 'agent_exit'` spliced
@@ -397,10 +400,10 @@ contract. Connection or query failures (driver-level psycopg errors, schema mism
 in a single `AnalyticsReadError` whose `__cause__` preserves the underlying exception. The psycopg import is deferred to
 call time inside `default_connect`; tests inject a fake `connect(db_url) -> connection` factory.
 
-Every public reader accepts an optional `conn=` so a caller (typically the dashboard, inside an `analytics_connection`
-scope) can run many reads on a single shared connection instead of paying the ~1 s psycopg handshake per call; absent
-`conn=`, the open-per-call / close-in-`finally` path runs unchanged. A caller-supplied `conn=` always wins over the URL
-short-circuit.
+Every public reader takes its connection as one keyword `connection=ReadConnection(...)`, whose `conn` lets a caller
+(typically the dashboard, inside an `analytics_connection` scope) run many reads on a single shared connection instead
+of paying the ~1 s psycopg handshake per call; absent `conn`, the open-per-call / close-in-`finally` path runs
+unchanged. A caller-supplied `conn` always wins over the URL short-circuit.
 
 `analytics_connection(*, db_url=None, connect=None)` is a context manager that maintains a single thread-local
 persistent connection. The first `with` block opens the socket (real psycopg connections open with `autocommit=True`);
@@ -408,10 +411,10 @@ subsequent `with` blocks on the same thread reuse it; a broken-connection error 
 inside the scope close-and-replaces the cached socket before re-raise. `close_thread_local_connection()` drains it
 explicitly for shutdown hooks or test teardown. The thread-local cache is keyed on the resolved URL: a later `with`
 block on the same thread requesting a different `db_url=` closes the stale socket first. The connection is not part of
-any Streamlit cache key (a raw `psycopg.Connection` is not hashable). Close-time exceptions are logged and swallowed,
-through the `orchestrator.analytics.connection` logger. That name is spelled out literally in
-`observability/analytics/query/connections.py` rather than derived from the module path, so an operator log filter
-selects on it regardless of which module the close lives in.
+any Streamlit cache key, which is the `WindowFilters` record alone (a raw `psycopg.Connection` is not hashable).
+Close-time exceptions are logged and swallowed, through the `orchestrator.analytics.connection` logger. That name is
+spelled out literally in `observability/analytics/query/connections.py` rather than derived from the module path, so an
+operator log filter selects on it regardless of which module the close lives in.
 
 The read model is deliberately separate from the sync: `observability/analytics/sync/` owns the JSONL → Postgres write
 path, while reads have a different error story and injection shape.
@@ -483,7 +486,7 @@ intercepting that patches the owner that names it. What a case intercepts, and w
 The state a run carries lives under `orchestrator/observability/dashboard/`, split by what it decides:
 
 - `windows.py` — the reported span and the presets that name one.
-- `filters.py` — the offset, issue, stage, and cache key a run is narrowed and displayed by.
+- `filters.py` — the offset, issue, and stage a run is narrowed and displayed by.
 - `date_controls.py` — the five slots the bar that window is picked in is laid out across, together with the label and
   the inline presets drawn in the first two of them.
 - `date_filter.py` — the bar itself: the window a preset opens the pickers on, the inclusive days they hand back, and
@@ -492,23 +495,19 @@ The state a run carries lives under `orchestrator/observability/dashboard/`, spl
   in and the selections it answers with, the offset its timestamps are displayed against, the filters those raw
   selections normalize into, the controls the band is read back as, and the staged plan beneath it.
 - `read_mode.py` — the parallel-read knob, the flag its import binds, and the unconfigured-database message.
-- `read_plan.py` — the two waves a load is staged into, the minute each cached entry is held for, and the current /
-  previous key pair they are issued under.
+- `read_plan.py` — the read table: every read a page draws on, declared once under the `PageRead` name its result is
+  looked up by, with the query read it issues, the options it passes, and its wave; the one cached function every read
+  is issued through, the minute each cached entry is held for, and the current / previous filter pair the waves are
+  issued under.
 - `fanout.py` — running one wave of named readers the way that flag said.
 - `dispatch.py` — driving both waves around the render between them: one spinner over the pair, one banner and a stop
   when a read cannot reach the database, and one `dashboard.load:` line when the load comes back.
-- `rollups.py` — the seven of those readers a headline or lifecycle section is drawn from, with the hundred-row cap the
-  run list among them is read under and the ranking depth the spend table borrows from the KPI owner.
-- `breakdowns.py` — the seven a comparison panel or the Cost details section is drawn from, each naming the rollup or
-  breakdown query owner that answers it.
-- `skills.py` — the three a skill panel is drawn from, each naming the skill query owner.
-- `compactions.py` — the one the compaction total is drawn from, naming the breakdown query owner, together with the
-  words that total is shown in.
+- `compactions.py` — the words the compaction total is shown in.
 
 What one read of a wave then goes through lives beside them:
 
-- `scoped_reads.py` — the thread's analytics connection it is issued inside.
-- `filter_binding.py` — the filters its cache key is read back as.
+- `scoped_reads.py` — the thread's analytics connection it is issued inside, handed to the read as its
+  `ReadConnection`.
 - `static_metadata.py` — the extent and filter vocabulary a page opens on, the TTL both are cached for, and the banner a
   failed one stops the run with.
 
@@ -684,7 +683,7 @@ The cards, sections, and listings around those tables:
   stops where it stands. A window that merely matched nothing still has a page around it, so that one keeps the chrome
   already rendered above it, says which way to broaden, and hands the page on to the trace at the foot of it — an
   operator narrowing to one issue is exactly who lands on an empty window, and that trace is scoped by the issue on top
-  of the window rather than by the cache key the skipped reads share. Emitting the load line is the other half of that
+  of the window rather than by the filters the skipped reads share. Emitting the load line is the other half of that
   hand-off: `dispatch.py` times a load off the line `run_read_waves` ends on, and a window that short-circuits the
   second wave never reaches it, so this owner reports the load off the plan's own clock and the first wave alone rather
   than the full inventory nobody paid for. The third render is the footer beneath a page that did draw, restating the
@@ -724,15 +723,16 @@ the data extent's max timestamp and clamped to its min) plus two date inputs for
 The sidebar surfaces a `Custom` preset fallback, a repo selector, event / stage multi-selects, and a `#123` / `123`
 issue-number input.
 
-**Caching.** Every per-filter read is wrapped in `st.cache_data` keyed by the immutable `DashboardCacheKey(start, end,
-repo, events, stages, issue)`, so a filter change invalidates every cached query in lockstep. `dashboard/read_plan.py`
-builds those wrappers under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes goes back to Postgres
-on the first rerun after that minute rather than on every widget interaction. `get_data_extent` and
-`get_filter_options` carry no filter inputs and live in argument-less wrappers under the longer
-`STATIC_METADATA_TTL_SECONDS = 300` (5 min) TTL so the sidebar / topbar only re-hit Postgres when a sync run
-ingests new events.
+**Caching.** Every per-filter read is issued through one `st.cache_data` function keyed by the read's `PageRead` name
+and the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, plus the heatmap's display offset, so
+a filter change invalidates every cached query in lockstep and two reads under the same filters never share an entry.
+`dashboard/read_plan.py` builds that function under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes
+goes back to Postgres on the first rerun after that minute rather than on every widget interaction. `get_data_extent`
+and `get_filter_options` carry no filter inputs and live in argument-less wrappers under the longer
+`STATIC_METADATA_TTL_SECONDS = 300` (5 min) TTL so the sidebar / topbar only re-hit Postgres when a sync run ingests new
+events.
 
-**Two-wave loading.** The 18 widget reads are staged into two waves by `dashboard/read_plan.py`:
+**Two-wave loading.** The 18 widget reads are staged into two waves by the table in `dashboard/read_plan.py`:
 
 - **First wave (7 reads).** `summary`, `prev_summary`, `ts_points`, `review_round_rows`, `throughput_rows`,
   `cost_coverage_rows`, `unpriced_reason_rows` — feeds the topbar, filter meta, Cost details section, insight banner,

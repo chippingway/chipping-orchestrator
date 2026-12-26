@@ -1,174 +1,131 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a keyword call binds into, and the projections a family reads back."""
+"""The skeleton every public read shares, and the call form each one takes."""
 from __future__ import annotations
 
+import inspect
 import unittest
-from datetime import UTC, datetime
-from types import MappingProxyType
+from typing import Any
 
-from orchestrator.observability.analytics.query import requests as _support
-from orchestrator.observability.analytics.query.filters import WindowFilters
-from orchestrator.observability.analytics.query.request_models import (
-    ReadConnection,
-    ReadFilters,
-    ReadOptions,
+from orchestrator.observability.analytics.query import (
+    breakdown_reads,
+    raw_reads,
+    requests as _support,
+    rollup_reads,
+    skill_reads,
+    usefulness_reads,
 )
+from orchestrator.observability.analytics.query.execution import ReadQuery
 from tests.observability.analytics.query.query_fake_driver import (
     FakeConnect,
     FakeConnection,
 )
-from tests.observability.analytics.query.query_test_support import DB_URL
+from tests.observability.analytics.query.query_test_support import DB_URL, configured_db_url
 
-_AGENT_EXIT = "agent_exit"
+_ROWS = ("row",)
 
-_STAGE_IMPLEMENTING = "implementing"
+_EMPTY = "empty"
 
-_REPO = "owner/r"
+_ARGUMENT = "argument"
 
-_ISSUE = 42
+_READ_MODULES = (breakdown_reads, raw_reads, rollup_reads, skill_reads, usefulness_reads)
 
-_YEAR = 2026
+# The two reads that describe the whole database rather than a selection of it.
+_SOURCE_READS = frozenset(("get_filter_options", "get_data_extent"))
 
-_WINDOW_END_DAY = 28
+_MAX_ARGUMENTS = 5
 
-_WINDOW_START = datetime(_YEAR, 5, 1, tzinfo=UTC)
-
-_WINDOW_END = datetime(_YEAR, 5, _WINDOW_END_DAY, tzinfo=UTC)
-
-# The row cap the paged families default to, and the ordering the issue table
-# falls back on.
-_PAGE_LIMIT = 100
-
-_SORT_BY_LAST_SEEN = "last_seen"
-
-# One dashboard call, spelled the way every public read is called.
-_FILTER_CALL = MappingProxyType({
-    "start": _WINDOW_START,
-    "end": _WINDOW_END,
-    "repo": _REPO,
-    "events": [_AGENT_EXIT],
-    "stages": [_STAGE_IMPLEMENTING],
-    "issue": _ISSUE,
-})
+# How many public reads the five read modules declare.
+_READ_COUNT = 22
 
 
-class KeywordBindingTest(unittest.TestCase):
-    """One flat keyword call, sorted into the parts a family asks for."""
+def _project(query: ReadQuery, argument: str) -> tuple[ReadQuery, str]:
+    return query, argument
 
-    def test_a_call_is_sorted_into_the_three_parts(self) -> None:
+
+def _public_reads() -> list[Any]:
+    return [
+        read
+        for module in _READ_MODULES
+        for name, read in inspect.getmembers(module, inspect.isfunction)
+        if name.startswith("get_") and inspect.getmodule(read) is module
+    ]
+
+
+def _positional(read: Any) -> list[str]:
+    return [
+        name
+        for name, parameter in inspect.signature(read).parameters.items()
+        if parameter.kind is not inspect.Parameter.KEYWORD_ONLY
+    ]
+
+
+class AnswerReadTest(unittest.TestCase):
+    """What the skeleton does before and around the read's own projection."""
+
+    def test_the_projection_runs_on_that_connection(self) -> None:
+        # Every field of the connection record reaches the query the
+        # projection runs on, and the read's own arguments follow it.
         conn = FakeConnection()
         connect = FakeConnect()
-        request = _support.bind_read_request(
-            _support.RECENT_EXITS_SIGNATURE,
-            (),
-            {**_FILTER_CALL, "db_url": DB_URL, "connect": connect, "conn": conn},
+        query, argument = _support.answer_read(
+            _support.ReadConnection(db_url=DB_URL, connect=connect, conn=conn),
+            _EMPTY,
+            _project,
+            _ARGUMENT,
         )
-        self.assertEqual(
-            request.filters,
-            ReadFilters(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                events=[_AGENT_EXIT],
-                stages=[_STAGE_IMPLEMENTING],
-                issue=_ISSUE,
-            ),
-        )
-        self.assertEqual(
-            request.connection,
-            ReadConnection(db_url=DB_URL, connect=connect, conn=conn),
-        )
-        self.assertEqual(request.options, ReadOptions(limit=_support.RECENT_EXIT_LIMIT))
-
-    def test_each_family_applies_its_own_defaults(self) -> None:
-        # The knob a caller omits is answered here rather than by the family,
-        # so the recent-runs cap and the issue table's ordering cannot differ
-        # between the reader and the signature its call is bound against.
-        families = (
-            (_support.SOURCE_READ_SIGNATURE, ReadOptions()),
-            (_support.FILTERED_READ_SIGNATURE, ReadOptions()),
-            (_support.HEATMAP_SIGNATURE, ReadOptions()),
-            (_support.RECENT_EXITS_SIGNATURE, ReadOptions(limit=_support.RECENT_EXIT_LIMIT)),
-            (_support.limited_read_signature(_PAGE_LIMIT), ReadOptions(limit=_PAGE_LIMIT)),
-            (
-                _support.ISSUES_SIGNATURE,
-                ReadOptions(limit=_PAGE_LIMIT, sort_by=_SORT_BY_LAST_SEEN),
-            ),
-        )
-        for signature, options in families:
-            with self.subTest(options=options):
-                request = _support.bind_read_request(signature, (), {})
-                self.assertEqual(request.options, options)
-                self.assertEqual(request.connection, ReadConnection())
-
-    def test_the_drilldown_demands_its_issue(self) -> None:
-        # `get_issue_events` is per-issue by definition; a call missing either
-        # half would otherwise read the whole window.
-        with self.assertRaises(TypeError):
-            _support.bind_read_request(_support.ISSUE_EVENTS_SIGNATURE, (), {})
-        request = _support.bind_read_request(
-            _support.ISSUE_EVENTS_SIGNATURE,
-            (),
-            {"repo": _REPO, "issue": _ISSUE},
-        )
-        self.assertEqual(request.filters.repo, _REPO)
-        self.assertEqual(request.filters.issue, _ISSUE)
-
-    def test_a_positional_argument_is_refused(self) -> None:
-        # Every parameter is keyword-only, so a value passed positionally is
-        # rejected rather than landing on whichever field comes first.
-        with self.assertRaises(TypeError):
-            _support.bind_read_request(_support.FILTERED_READ_SIGNATURE, (_WINDOW_START,), {})
-
-
-class FilterProjectionTest(unittest.TestCase):
-    """The SQL filter model a family builds its predicate from."""
-
-    def test_the_bound_filters_reach_the_sql_model(self) -> None:
-        request = _support.bind_read_request(_support.FILTERED_READ_SIGNATURE, (), _FILTER_CALL)
-        self.assertEqual(
-            _support.window_filters(request),
-            WindowFilters(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                events=[_AGENT_EXIT],
-                stages=[_STAGE_IMPLEMENTING],
-                issue=_ISSUE,
-            ),
-        )
-
-    def test_a_scoped_projection_drops_identity(self) -> None:
-        # What a query grouped by repo asks for: the window and the selections
-        # still narrow it, but the repo and issue it groups over must not.
-        request = _support.bind_read_request(_support.FILTERED_READ_SIGNATURE, (), _FILTER_CALL)
-        self.assertEqual(
-            _support.window_filters(request, include_identity=False),
-            WindowFilters(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                events=[_AGENT_EXIT],
-                stages=[_STAGE_IMPLEMENTING],
-            ),
-        )
-
-
-class ConnectionProjectionTest(unittest.TestCase):
-    """The connection a family runs its SELECT on."""
-
-    def test_the_connection_fields_reach_the_query(self) -> None:
-        conn = FakeConnection()
-        connect = FakeConnect()
-        request = _support.bind_read_request(
-            _support.SOURCE_READ_SIGNATURE,
-            (),
-            {"db_url": DB_URL, "connect": connect, "conn": conn},
-        )
-        query = _support.resolve_read_query(request)
-        self.assertEqual(query.db_url, DB_URL)
+        self.assertEqual((query.db_url, query.conn, argument), (DB_URL, conn, _ARGUMENT))
         self.assertIs(query.connect_fn, connect)
-        self.assertIs(query.conn, conn)
+
+    def test_an_omitted_url_is_the_configured_one(self) -> None:
+        with configured_db_url():
+            query, _ = _support.answer_read(_support.CONFIGURED, _EMPTY, _project, _ARGUMENT)
+        self.assertEqual(query.db_url, DB_URL)
+
+    def test_no_match_or_no_database_never_dials(self) -> None:
+        # A selection no row can match and a database nobody configured are
+        # both settled before a connection is opened: the factory below
+        # raises if it is ever called.
+        connection = FakeConnect().as_read_connection
+        for configured, excluded in ((DB_URL, True), (None, False)):
+            with self.subTest(configured=configured, excluded=excluded), configured_db_url(configured):
+                self.assertEqual(
+                    _support.answer_read(connection, _EMPTY, _project, _ARGUMENT, excluded=excluded),
+                    _EMPTY,
+                )
+
+    def test_an_owned_connection_needs_no_url(self) -> None:
+        conn = FakeConnection(rows=(_ROWS,))
+        with configured_db_url(None):
+            rows = _support.answer_read(
+                _support.ReadConnection(conn=conn),
+                [],
+                lambda query: query.select("SELECT 1"),
+            )
+        self.assertEqual(rows, [_ROWS])
+        self.assertEqual(conn.close_called, 0)
+
+
+class CallFormTest(unittest.TestCase):
+    """Every public read takes its filters and one connection record, typed."""
+
+    def test_filters_then_a_keyword_connection(self) -> None:
+        # The two whole-database reads take no filters at all; every other read
+        # takes its filter record first, and a connection record and its own
+        # options as keywords.
+        reads = _public_reads()
+        self.assertEqual(len(reads), _READ_COUNT)
+        for read in reads:
+            with self.subTest(read=read.__name__):
+                signature = inspect.signature(read)
+                connection = signature.parameters["connection"]
+                self.assertLessEqual(len(signature.parameters), _MAX_ARGUMENTS)
+                self.assertEqual(
+                    (connection.kind, connection.default),
+                    (inspect.Parameter.KEYWORD_ONLY, _support.CONFIGURED),
+                )
+                expected = [] if read.__name__ in _SOURCE_READS else ["filters"]
+                self.assertEqual(_positional(read), expected)
 
 
 if __name__ == "__main__":

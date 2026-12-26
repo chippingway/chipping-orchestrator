@@ -220,30 +220,30 @@ def traced_filters() -> page_models.DashboardFilters:
 
 
 def traced_reads(
-    getter: Callable[..., Any], /, **read_filters: Any,
+    read: Callable[..., Any], filters: Any, /, **options: Any,
 ) -> list[IssueEventRow]:
     """Stand in for the scope entry, answering with what it was bound by.
 
     The trace is drawn from these rows, so every narrowing the section handed
     down is read back off the table an operator sees rather than off a record
-    of the call. The getter is the drilldown module's own contract and is
+    of the call. The read is the drilldown module's own contract and is
     checked there.
     """
     scope = TRACE_SCOPE.format(
-        repo=read_filters["repo"],
-        issue=read_filters["issue"],
-        end=read_filters["end"].date(),
+        repo=filters.repo,
+        issue=filters.issue,
+        end=filters.end.date(),
     )
     return [
         replace(
             _TRACED_EVENT,
-            ts=read_filters["start"],
+            ts=filters.start,
             event=event,
             stage=stage,
             event_result=scope,
         )
-        for event in read_filters["events"] or ()
-        for stage in read_filters["stages"] or ()
+        for event in filters.events or ()
+        for stage in filters.stages or ()
     ]
 
 

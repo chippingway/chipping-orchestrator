@@ -13,6 +13,7 @@ from orchestrator.observability.analytics.query.breakdown_reads import (
     get_cost_coverage,
     get_review_round_breakdown,
 )
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.token_totals import RUN_TOKEN_TOTAL_SQL
 from tests.observability.analytics import analytics_cohorts as cohort_cases
 from tests.observability.analytics.analytics_assertions import (
@@ -133,7 +134,7 @@ class ViewReadShortCircuitTest(unittest.TestCase):
     def test_an_unconfigured_database_answers_empty(self) -> None:
         for read in _VIEW_READ_CALLS:
             with self.subTest(read=read.__name__), configured_db_url(None):
-                self.assertEqual(read(connect=FakeConnect()), [])
+                self.assertEqual(read(connection=FakeConnect().as_read_connection), [])
 
     def test_a_selection_without_exits_stops(self) -> None:
         # The view filters to `agent_exit` internally and carries no `event`
@@ -142,14 +143,14 @@ class ViewReadShortCircuitTest(unittest.TestCase):
         for read, events in product(_VIEW_READ_CALLS, _EXIT_FREE_SELECTIONS):
             with self.subTest(read=read.__name__, events=events):
                 with configured_db_url():
-                    empty = read(events=events, connect=FakeConnect())
+                    empty = read(WindowFilters(events=events), connection=FakeConnect().as_read_connection)
                 self.assertEqual(empty, [])
 
     def test_a_selection_naming_exits_scans(self) -> None:
         for read, row in _VIEW_READS:
             conn = FakeConnection(rows=(row,))
             with self.subTest(read=read.__name__), configured_db_url():
-                rows = read(events=[_AGENT_EXIT], connect=conn.as_connect)
+                rows = read(WindowFilters(events=[_AGENT_EXIT]), connection=conn.as_read_connection)
                 self.assertEqual(len(rows), 1)
             scan_sql, _ = conn.executed[0]
             self.assertIn(_VIEW_SCAN, scan_sql)
@@ -170,7 +171,7 @@ class ReviewRoundReadTest(unittest.TestCase):
         # cohort with no bands, not a zero.
         conn = FakeConnection(rows=_ROUND_ROWS)
         with configured_db_url():
-            rows = get_review_round_breakdown(connect=conn.as_connect)
+            rows = get_review_round_breakdown(connection=conn.as_read_connection)
         empty = cost_cohorts.EMPTY_COST_COHORT
         assert_column_values(
             self,
@@ -210,7 +211,7 @@ class ReviewRoundReadTest(unittest.TestCase):
         # token-share split rather than a sum of `cost_usd`.
         conn = FakeConnection(rows=(_ROUND_ROW,))
         with configured_db_url():
-            get_review_round_breakdown(connect=conn.as_connect)
+            get_review_round_breakdown(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         self.assertNotIn("stage = 'implementing'", scan_sql)
         self.assertNotIn("cost_usd)", scan_sql)
@@ -234,7 +235,7 @@ class ReviewRoundReadTest(unittest.TestCase):
         for row in (_ROUND_ROW[:-1], (*_ROUND_ROW, None)):
             conn = FakeConnection(rows=(row,))
             with self.subTest(width=len(row)), configured_db_url(), self.assertRaises(TypeError):
-                get_review_round_breakdown(connect=conn.as_connect)
+                get_review_round_breakdown(connection=conn.as_read_connection)
 
 
 class CostCoverageReadTest(unittest.TestCase):
@@ -255,7 +256,7 @@ class CostCoverageReadTest(unittest.TestCase):
             (_UNKNOWN, 1, 0, 1),
         ))
         with configured_db_url():
-            rows = get_cost_coverage(connect=conn.as_connect)
+            rows = get_cost_coverage(connection=conn.as_read_connection)
         assert_column_values(
             self,
             rows,
@@ -269,7 +270,7 @@ class CostCoverageReadTest(unittest.TestCase):
     def test_the_scan_names_nulls_and_sums_totals(self) -> None:
         conn = FakeConnection(rows=(_COVERAGE_ROW,))
         with configured_db_url():
-            get_cost_coverage(connect=conn.as_connect)
+            get_cost_coverage(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         assert_sql_fragments(
             self,
@@ -290,7 +291,7 @@ class BackendDailyTokensReadTest(unittest.TestCase):
             (_DAY_TWO, _CLAUDE, 8_000, 0),
         ))
         with configured_db_url():
-            rows = get_backend_daily_tokens(connect=conn.as_connect)
+            rows = get_backend_daily_tokens(connection=conn.as_read_connection)
         assert_column_values(
             self,
             rows,
@@ -309,7 +310,7 @@ class BackendDailyTokensReadTest(unittest.TestCase):
         # on top of it again.
         conn = FakeConnection(rows=(_BACKEND_ROW,))
         with configured_db_url():
-            get_backend_daily_tokens(connect=conn.as_connect)
+            get_backend_daily_tokens(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         assert_sql_fragments(
             self,

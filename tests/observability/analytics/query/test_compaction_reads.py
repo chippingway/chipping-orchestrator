@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from orchestrator.observability.analytics.query.breakdown_reads import get_compaction_totals
 from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.usage import request_compactions as compactions
 from tests.observability.analytics.analytics_assertions import assert_sql_fragments
 from tests.observability.analytics.query.query_fake_driver import FakeConnect, FakeConnection
@@ -44,15 +45,20 @@ class CompactionTotalReadTest(unittest.TestCase):
 
     def test_no_database_or_no_agent_exit_is_no_runs(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_compaction_totals(connect=FakeConnect()), CompactionTotals())
+            totals = get_compaction_totals(connection=FakeConnect().as_read_connection)
+        self.assertEqual(totals, CompactionTotals())
         for events in ([_STAGE_ENTER], []):
             with self.subTest(events=events), configured_db_url():
-                self.assertEqual(get_compaction_totals(events=events, connect=FakeConnect()), CompactionTotals())
+                totals = get_compaction_totals(
+                    WindowFilters(events=events),
+                    connection=FakeConnect().as_read_connection,
+                )
+                self.assertEqual(totals, CompactionTotals())
 
     def test_the_row_reads_back_by_coverage(self) -> None:
         conn = FakeConnection(rows=[_TOTALS_ROW])
         with configured_db_url():
-            totals = get_compaction_totals(connect=conn.as_connect)
+            totals = get_compaction_totals(connection=conn.as_read_connection)
         self.assertEqual(totals, _TOTALS)
         self.assertEqual(
             (totals.measured_runs, totals.observed_compactions, totals.unknown_runs),
@@ -62,7 +68,7 @@ class CompactionTotalReadTest(unittest.TestCase):
     def test_unmeasured_runs_sum_to_no_compaction(self) -> None:
         conn = FakeConnection(rows=[_UNMEASURED_ROW])
         with configured_db_url():
-            totals = get_compaction_totals(connect=conn.as_connect)
+            totals = get_compaction_totals(connection=conn.as_read_connection)
         self.assertEqual((totals.observed_compactions, totals.unknown_runs), (0, 3))
 
     def test_the_scan_counts_every_selected_run(self) -> None:
@@ -71,11 +77,8 @@ class CompactionTotalReadTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_compaction_totals(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                events=["agent_exit", _STAGE_ENTER],
-                connect=conn.as_connect,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO, events=["agent_exit", _STAGE_ENTER]),
+                connection=conn.as_read_connection,
             )
         scan_sql, bindings = conn.executed[0]
         assert_sql_fragments(

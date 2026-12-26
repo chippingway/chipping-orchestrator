@@ -11,8 +11,8 @@ handed down as: the panels below take a theme as a parameter rather than
 importing one, so a page composes that object once and every card is tinted,
 set, and shortened from the same reading.
 The state a run carries is the first to arrive -- ``windows`` for the date
-span and the presets that name one, ``filters`` for the offset, issue, stage,
-and cache key it is narrowed and displayed by, and ``read_mode`` for the knob
+span and the presets that name one, ``filters`` for the offset, issue, and
+stage it is narrowed and displayed by, and ``read_mode`` for the knob
 its reads are issued under and the message an unconfigured database is refused
 with. ``date_controls`` and ``date_filter`` are where an operator picks that
 span: the five slots the filter bar is laid out across together with the label
@@ -28,11 +28,12 @@ whole band is read back as, and the staged plan every panel below is drawn
 from. Keeping the narrowing and the staging together is what makes them one
 description, since the filters one resolves are what the other's keys are
 hashed from.
-``read_plan`` is what that state is spent on: the two waves a load is
-staged into, the cached task each entry is bound as, and the pair of keys --
-this window and the one before it -- they are issued under. ``fanout`` runs
-one of those waves the way the knob said, on the calling thread or across a
-pool capped at the count beside it, and ``dispatch`` drives both of them in
+``read_plan`` is what that state is spent on: the one table every read is
+declared in under the name its result is looked up by, the two waves a load is
+staged into, the one cached function each entry is bound to, and the pair of
+keys -- this window and the one before it -- they are issued under. ``fanout``
+runs one of those waves the way the knob said, on the calling thread or across
+a pool capped at the count beside it, and ``dispatch`` drives both of them in
 turn: one spinner over the pair, the chrome rendered between them, a banner and
 a stop when a read cannot reach the database, and one timing line when the load
 comes back. ``page_pipeline`` is that chrome and the load it opens: the banner
@@ -43,17 +44,12 @@ staged load all of them are drawn inside -- whose
 first pass is also where a load can end, since a window reporting no event at
 all leaves through the empty-window notice and hands nothing back, which is
 what the dispatch above short-circuits the second wave on. Each
-of those readers goes through ``scoped_reads`` for the connection it runs on,
-``filter_binding`` for the filters its cache key is read back as, and --
-before any of them, because it is what a window can be picked at all from --
-``static_metadata`` for the extent and filter vocabulary a page opens on. The
-readers themselves arrive with the panels they are drawn for: ``rollups`` for
-the seven a headline or lifecycle section is built from, ``breakdowns`` for
-the seven a comparison section or the Cost details section is, ``skills``
-for the three a skill section is, and ``compactions`` for the one the
-selection's context-compaction total is, together with the collapsed fold-out
-that total is worded in: the compactions the measured runs observed, a lower
-bound once a run was measured in part, and the runs no count could be read
+of those reads goes through ``scoped_reads`` for the connection it runs on,
+and -- before any of them, because it is what a window can be picked at all
+from -- ``static_metadata`` for the extent and filter vocabulary a page opens
+on. ``compactions`` is the collapsed fold-out the selection's
+context-compaction total is worded in: the compactions the measured runs
+observed, a lower bound once a run was measured in part, and the runs no count could be read
 for named apart from the ones recorded without one, which stay unknown.
 Above all of them, ``insights`` holds the observation a window is worth
 interrupting a page for and the ratio it is raised at, and ``kpis``
@@ -132,7 +128,7 @@ Cost details section -- and the offset the sidebar picked, drawn in the collapse
 expander the page ends on, and the notice a window with no `agent_exit` row
 renders in place of an empty frame.
 ``drilldown`` is the last narrowing under that listing: one issue's events in
-the order they happened, read outside the cached wrappers because it is scoped
+the order they happened, read outside the cached read table because it is scoped
 by an issue on top of the window those keys carry, together with the columns
 one event is traced in, the notice a number typed before a repository is
 answered with, and the two an empty window and a failed read leave instead.

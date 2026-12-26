@@ -15,6 +15,7 @@ from types import MappingProxyType
 
 from orchestrator.observability.analytics.query import breakdown_reads, raw_reads
 from orchestrator.observability.analytics.query.cost_models import UnpricedReasonRow
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.usage import unpriced as usage_unpriced
 from tests.observability.analytics import analytics_usage_cases as cases
@@ -126,10 +127,16 @@ class LiveUnpricedReasonsTest(unittest.TestCase):
         # reasons counts under each model it names with none, and neither a
         # CLI-reported run nor one with no evidence is counted; each listed
         # run reads back its own reasons off the same JSONB cell.
-        db_url = self.database.db_url
-        counted = breakdown_reads.get_unpriced_reasons(db_url=db_url, issue=_ISSUE)
+        counted = breakdown_reads.get_unpriced_reasons(
+            WindowFilters(issue=_ISSUE),
+            connection=self.database.read_connection,
+        )
         self.assertEqual(counted, list(_COUNTED))
-        listed = raw_reads.get_recent_agent_exits(db_url=db_url, issue=_ISSUE, limit=len(_RECORDS))
+        listed = raw_reads.get_recent_agent_exits(
+            WindowFilters(issue=_ISSUE),
+            connection=self.database.read_connection,
+            limit=len(_RECORDS),
+        )
         held = sorted(len(exit_row.unpriced_reasons) for exit_row in listed)
         self.assertEqual(tuple(held), _LISTED)
 

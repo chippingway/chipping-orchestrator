@@ -115,9 +115,9 @@ orchestrator/
                         bounded scan, and the Antigravity, Claude, and Codex request collectors dispatched through
                         them -- the Codex one reading native session log lines it is handed, with no I/O of its own
     dashboard/          the Streamlit analytics page: the visual theme both pages are drawn in, the window and
-                        filters one run of it carries, the two waves a load is staged into with the read adapters
-                        they are made of, the cost details, banner, and headline numbers drawn between them, and the
-                        panels, tables, and inline markup the rest of the page is
+                        filters one run of it carries, the two waves a load is staged into from the one table of
+                        reads they are made of, the cost details, banner, and headline numbers drawn between
+                        them, and the panels, tables, and inline markup the rest of the page is
       charts/           the Plotly figures those reads are drawn as: what every family is built out of, the frame
                         the horizontal cost families share, the weekday-by-hour grid and the per-day throughput
                         strip, and the usage hero figure

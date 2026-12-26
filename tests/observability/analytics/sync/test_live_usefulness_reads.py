@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.usefulness_reads import get_review_usefulness
 from orchestrator.observability.analytics.sync import run
 from tests.observability.analytics.observations.observation_test_support import SinkCase
@@ -55,11 +56,14 @@ class LiveUsefulnessReadsTest(SinkCase, expected.ScenarioAssertions):
         self.assertEqual((second.inserted, second.skipped_duplicate), (0, first.inserted))
 
     def test_the_replayed_scenario_reads_back(self) -> None:
-        self.assert_scenario(get_review_usefulness(db_url=self.database.db_url))
+        self.assert_scenario(get_review_usefulness(connection=self.database.read_connection))
 
     def test_a_window_joins_every_run_it_names(self) -> None:
         end = _exited_at(self.lines, _ROUND_ONE_CLOSED)
-        read = get_review_usefulness(db_url=self.database.db_url, end=end, repo=REPO)
+        read = get_review_usefulness(
+            WindowFilters(end=end, repo=REPO),
+            connection=self.database.read_connection,
+        )
         reviewed = [(review.review_ref, review.batches) for review in read.reviews]
         self.assertEqual(reviewed, [(scenario.REVIEWS[0], 1)], "round one's second recording is past the window")
         joined = [joined_run.invocation for joined_run in read.runs if joined_run.recorded]

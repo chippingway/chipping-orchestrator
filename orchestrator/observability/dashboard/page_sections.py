@@ -33,6 +33,7 @@ from orchestrator.observability.dashboard import (
     recent_runs,
     skill_panel,
 )
+from orchestrator.observability.dashboard.read_plan import PageRead
 
 
 def render_remaining_widgets(
@@ -44,25 +45,25 @@ def render_remaining_widgets(
     read_results = loaded.read_results
     skill_panel.render_skill_adoption(
         st=modules.st,
-        skill_adoption_rows=read_results["skill_adoption_rows"],
-        skill_rows=read_results["skill_rows"],
-        skill_matrix_rows=read_results["skill_matrix_rows"],
+        skill_adoption_rows=read_results[PageRead.SKILL_ADOPTION_ROWS],
+        skill_rows=read_results[PageRead.SKILL_ROWS],
+        skill_matrix_rows=read_results[PageRead.SKILL_MATRIX_ROWS],
     )
     compactions.render_compactions(
         st=modules.st,
-        totals=read_results["compaction_totals"],
+        totals=read_results[PageRead.COMPACTION_TOTALS],
     )
     recent_runs.render_recent_runs(
         st=modules.st,
         pd=modules.pd,
-        agent_exits=read_results["agent_exits"],
+        agent_exits=read_results[PageRead.AGENT_EXITS],
         tz_offset_choice=page.controls.timezone_offset,
     )
     drilldown.render_drilldown_view(modules, page.controls.filters)
     page_states.render_dashboard_footer(
         modules,
         page.controls.filters,
-        read_results["summary"],
+        read_results[PageRead.SUMMARY],
     )
 
 

@@ -168,6 +168,20 @@ class AgentEventExclusionTest(unittest.TestCase):
                 self.assertIs(agent_event_excluded(events), excluded)
 
 
+class FilterKeyTest(unittest.TestCase):
+    """One filter set is a value a cache can key a read by."""
+
+    def test_a_selection_is_held_as_a_tuple(self) -> None:
+        # Whatever sequence a multiselect arrives as, two equal selections are
+        # one key, and the cleared selection stays apart from no clause at all.
+        listed = WindowFilters(repo=_REPO, events=[_AGENT_EXIT], stages=[])
+        held = WindowFilters(repo=_REPO, events=(_AGENT_EXIT,), stages=())
+        self.assertEqual(listed, held)
+        self.assertEqual(hash(listed), hash(held))
+        self.assertEqual((listed.events, listed.stages), ((_AGENT_EXIT,), ()))
+        self.assertNotEqual(WindowFilters(stages=()), WindowFilters())
+
+
 class FilterScopeTest(unittest.TestCase):
     """The three projections a reader narrows a filter set with."""
 

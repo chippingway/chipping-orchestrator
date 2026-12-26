@@ -6,6 +6,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.skill_adoption import SKILL_ADOPTION_ROW_LIMIT
 from orchestrator.observability.analytics.query.skill_reads import get_skill_adoption
 from tests.observability.analytics.analytics_assertions import assert_column_values, assert_row_fields
@@ -188,7 +189,7 @@ def _assert_one_cell(
         _HISTORY_SCAN: history,
     })
     with configured_db_url():
-        rows = get_skill_adoption(connect=conn.as_connect)
+        rows = get_skill_adoption(connection=conn.as_read_connection)
     assert_column_values(
         test_case,
         rows,
@@ -267,7 +268,7 @@ class SkillAdoptionScanTest(unittest.TestCase):
 
     def test_an_unconfigured_database_answers_empty(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_skill_adoption(connect=FakeConnect()), [])
+            self.assertEqual(get_skill_adoption(connection=FakeConnect().as_read_connection), [])
 
     def test_a_selection_without_exits_stops(self) -> None:
         # The two session scans pin `agent_exit` themselves, so a selection
@@ -277,7 +278,10 @@ class SkillAdoptionScanTest(unittest.TestCase):
             conn = FakeConnection()
             with self.subTest(events=events):
                 with configured_db_url():
-                    empty = get_skill_adoption(events=events, connect=conn.as_connect)
+                    empty = get_skill_adoption(
+                        WindowFilters(events=events),
+                        connection=conn.as_read_connection,
+                    )
                 self.assertEqual(empty, [])
                 self.assertEqual(conn.executed, [])
 
@@ -288,10 +292,8 @@ class SkillAdoptionScanTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_skill_adoption(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                stages=["implementing"],
-                connect=conn.as_connect,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, stages=["implementing"]),
+                connection=conn.as_read_connection,
             )
         window_sql, window_bindings = conn.executed[1]
         history_sql, history_bindings = conn.executed[2]
@@ -312,9 +314,8 @@ class SkillAdoptionScanTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_skill_adoption(
-                issue=_DRILL_DOWN_ISSUE,
-                stages=["implementing"],
-                connect=conn.as_connect,
+                WindowFilters(stages=["implementing"], issue=_DRILL_DOWN_ISSUE),
+                connection=conn.as_read_connection,
             )
         catalog_sql, catalog_bindings = conn.executed[0]
         window_sql, window_bindings = conn.executed[1]
@@ -331,7 +332,7 @@ class SkillAdoptionScanTest(unittest.TestCase):
         # every scan so evidence from elsewhere cannot join the aggregate.
         conn = FakeConnection()
         with configured_db_url():
-            get_skill_adoption(repo=_REPO, connect=conn.as_connect)
+            get_skill_adoption(WindowFilters(repo=_REPO), connection=conn.as_read_connection)
         for scan_sql, bindings in conn.executed:
             self.assertIn(_BASE_SCAN, scan_sql)
             # Every scan reads the recorded levels beside the names it
@@ -358,8 +359,8 @@ class SkillAdoptionScanTest(unittest.TestCase):
             _HISTORY_SCAN: (_history_row(row_id=1, session=_SESSION_ONE, available=offered),),
         })
         with configured_db_url():
-            capped = get_skill_adoption(connect=conn.as_connect)
-            uncapped = get_skill_adoption(limit=0, connect=conn.as_connect)
+            capped = get_skill_adoption(connection=conn.as_read_connection)
+            uncapped = get_skill_adoption(connection=conn.as_read_connection, limit=0)
         self.assertEqual(
             (len(capped), len(uncapped)),
             (SKILL_ADOPTION_ROW_LIMIT, SKILL_ADOPTION_ROW_LIMIT + 1),
@@ -501,7 +502,7 @@ class SkillAdoptionDenominatorTest(unittest.TestCase):
             ),
         })
         with configured_db_url():
-            rows = get_skill_adoption(connect=conn.as_connect)
+            rows = get_skill_adoption(connection=conn.as_read_connection)
         by_level = {row.level: row for row in rows}
         self.assertEqual(sorted(by_level), [_PROJECT, _USER])
         for level, row in by_level.items():
@@ -616,7 +617,7 @@ class SkillAdoptionDenominatorTest(unittest.TestCase):
             ),
         })
         with configured_db_url():
-            rows = get_skill_adoption(connect=conn.as_connect)
+            rows = get_skill_adoption(connection=conn.as_read_connection)
         by_skill = {row.skill: row for row in rows}
         assert_row_fields(
             self,
@@ -682,7 +683,7 @@ class SkillAdoptionProvenanceTest(unittest.TestCase):
             ),
         })
         with configured_db_url():
-            rows = get_skill_adoption(connect=conn.as_connect)
+            rows = get_skill_adoption(connection=conn.as_read_connection)
         cells = {
             (row.skill, row.level): (row.sessions, row.adopted, row.incidental)
             for row in rows

@@ -22,10 +22,8 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from orchestrator.observability.analytics.query import raw_reads
-from orchestrator.observability.analytics.query.connections import (
-    AnalyticsReadError,
-)
+from orchestrator.observability.analytics.query import connections, raw_reads
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.run_models import IssueEventRow
 from orchestrator.observability.dashboard import (
     drilldown,
@@ -127,11 +125,12 @@ class _RecordingScope:
 
     def __call__(
         self,
-        getter: Callable[..., Any],
+        read: Callable[..., Any],
         /,
-        **read_filters: Any,
+        *read_args: Any,
+        **options: Any,
     ) -> list[IssueEventRow]:
-        self.calls.append((getter, read_filters))
+        self.calls.append((read, read_args, options))
         if self.failure is not None:
             raise self.failure
         return self.trace
@@ -183,15 +182,15 @@ def _render(
 
 
 class IssueTraceReadTest(unittest.TestCase):
-    """The one page read issued outside the cached wrappers, still scoped."""
+    """The one page read issued outside the cached read table, still scoped."""
 
     def test_the_read_carries_the_window_and_issue(self) -> None:
         # A cache key is hashed per window and filter set, so the issue this
         # trace is narrowed to has to travel with the read rather than in that
         # key -- and it still enters the shared scope, sharing the socket the
-        # waves above it opened. The selections reach the read as lists while a
-        # cleared one stays `None`, which is the difference between no clause
-        # and a selection that must match nothing.
+        # waves above it opened. A selection reaches the read as it was made
+        # while an unnarrowed one stays `None`, which is the difference between
+        # no clause and a selection that must match nothing.
         for events, stages in ((_EVENTS, _STAGES), (None, None)):
             with self.subTest(events=events):
                 scope = _RecordingScope()
@@ -202,14 +201,17 @@ class IssueTraceReadTest(unittest.TestCase):
                     scope.calls,
                     [(
                         raw_reads.get_issue_events,
-                        {
-                            "repo": _REPO,
-                            "issue": _ISSUE,
-                            "start": _WINDOW_START,
-                            "end": _WINDOW_END,
-                            "events": events and list(events),
-                            "stages": stages and list(stages),
-                        },
+                        (
+                            WindowFilters(
+                                start=_WINDOW_START,
+                                end=_WINDOW_END,
+                                repo=_REPO,
+                                events=events,
+                                stages=stages,
+                                issue=_ISSUE,
+                            ),
+                        ),
+                        {},
                     )],
                 )
 
@@ -314,7 +316,7 @@ class RenderDrilldownViewTest(unittest.TestCase):
         # Every panel above this one already rendered, so a trace that cannot
         # reach the database reports itself rather than stopping the page.
         st = _render(
-            _RecordingScope(failure=AnalyticsReadError(_READ_FAILED)),
+            _RecordingScope(failure=connections.AnalyticsReadError(_READ_FAILED)),
         )
 
         self.assertEqual(st.frames, [])

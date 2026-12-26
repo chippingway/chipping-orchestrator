@@ -14,7 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from orchestrator.observability.analytics.query import breakdown_reads, cost_cohorts, rollup_reads, token_totals
+from orchestrator.observability.analytics.query import (
+    breakdown_reads,
+    cost_cohorts,
+    filters as query_filters,
+    requests as read_requests,
+    rollup_reads,
+    token_totals,
+)
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.usage import cost_evidence as usage_cost, token_evidence as usage_tokens
 from tests.observability.analytics import analytics_usage_cases as cases
@@ -153,9 +160,14 @@ UNDERIVED_ROWS = (_UNDERIVED_RUN, _UNDERIVED_STAGE, "REFRESH MATERIALIZED VIEW a
 
 @dataclass(frozen=True)
 class LiveDatabase:
-    """The disposable database one live test runs against, and the calls it is driven through."""
+    """The disposable database one live test runs against, and the calls it is driven through.
+
+    `read_connection` is what every read in a live test runs on: a fresh
+    connection to `db_url`.
+    """
 
     db_url: str
+    read_connection: read_requests.ReadConnection
 
     @classmethod
     def from_environment(cls) -> LiveDatabase:
@@ -163,7 +175,7 @@ class LiveDatabase:
         db_url = os.environ.get(TEST_DB_URL_ENV, "").strip()
         if not db_url:
             raise unittest.SkipTest(f"{TEST_DB_URL_ENV} not set; live Postgres integration test skipped.")
-        database = cls(db_url)
+        database = cls(db_url, read_requests.ReadConnection(db_url=db_url))
         database.execute(("SELECT 1",))
         return database
 
@@ -199,9 +211,18 @@ class LiveDatabase:
         """What the three token-only reads answer once the provider runs are replayed."""
         with jsonl_log(list(_PROVIDER_RUNS)) as path:
             run.sync_jsonl_to_postgres(log_path=path, db_url=self.db_url)
-        backend_cells = breakdown_reads.get_backend_daily_tokens(db_url=self.db_url, issue=_PROVIDER_ISSUE)
-        hour_cells = breakdown_reads.get_hourly_heatmap(db_url=self.db_url, issue=_PROVIDER_ISSUE)
-        coverage = breakdown_reads.get_cost_coverage(db_url=self.db_url, issue=_PROVIDER_ISSUE)
+        backend_cells = breakdown_reads.get_backend_daily_tokens(
+            query_filters.WindowFilters(issue=_PROVIDER_ISSUE),
+            connection=self.read_connection,
+        )
+        hour_cells = breakdown_reads.get_hourly_heatmap(
+            query_filters.WindowFilters(issue=_PROVIDER_ISSUE),
+            connection=self.read_connection,
+        )
+        coverage = breakdown_reads.get_cost_coverage(
+            query_filters.WindowFilters(issue=_PROVIDER_ISSUE),
+            connection=self.read_connection,
+        )
         return (
             {cell.backend: (cell.total_tokens, cell.unknown_token_runs) for cell in backend_cells},
             [(cell.total_tokens, cell.unknown_token_runs) for cell in hour_cells],
@@ -229,9 +250,9 @@ def overview_answers(database: LiveDatabase, issue: int) -> tuple:
 
     The window's summary, the window a delta is measured against, and the day series folded back into one cohort.
     """
-    summary = rollup_reads.get_summary(db_url=database.db_url, issue=issue)
-    previous = rollup_reads.get_kpi_prev(db_url=database.db_url, issue=issue)
-    points = rollup_reads.get_time_series(db_url=database.db_url, issue=issue)
+    summary = rollup_reads.get_summary(query_filters.WindowFilters(issue=issue), connection=database.read_connection)
+    previous = rollup_reads.get_kpi_prev(query_filters.WindowFilters(issue=issue), connection=database.read_connection)
+    points = rollup_reads.get_time_series(query_filters.WindowFilters(issue=issue), connection=database.read_connection)
     day = cost_cohorts.fold_cohorts(point.cost for point in points)
     day_tokens = (
         sum(point.total_tokens for point in points),
@@ -246,7 +267,10 @@ def overview_answers(database: LiveDatabase, issue: int) -> tuple:
 
 def overview_bands(database: LiveDatabase) -> tuple:
     """The provider runs' series, after `provider_token_answers` replayed them, as the bands a stack draws."""
-    points = rollup_reads.get_time_series(db_url=database.db_url, issue=_PROVIDER_ISSUE)
+    points = rollup_reads.get_time_series(
+        query_filters.WindowFilters(issue=_PROVIDER_ISSUE),
+        connection=database.read_connection,
+    )
     return tuple(
         sum(getattr(point, field) for point in points)
         for field in ("total_tokens", "unknown_token_runs", "cache_tokens", "output_tokens", "uncached_input_tokens")

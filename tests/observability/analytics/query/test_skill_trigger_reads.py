@@ -7,6 +7,7 @@ import unittest
 from itertools import product
 from types import MappingProxyType
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.skill_matrices import SKILL_MATRIX_ROW_LIMIT
 from orchestrator.observability.analytics.query.skill_reads import (
     get_skill_trigger_matrix,
@@ -116,7 +117,7 @@ def _matrix_rows(catalog: tuple, runs: tuple) -> list:
     """Read the matrix, routing each of its two scans to its own rows."""
     conn = FakeConnection(rows_for={_CATALOG_SCAN: catalog, _EXIT_SCAN: runs})
     with configured_db_url():
-        return get_skill_trigger_matrix(connect=conn.as_connect)
+        return get_skill_trigger_matrix(connection=conn.as_read_connection)
 
 
 def _matrix_cells(rows) -> dict[tuple, tuple]:
@@ -133,7 +134,7 @@ class SkillReadShortCircuitTest(unittest.TestCase):
     def test_an_unconfigured_database_answers_empty(self) -> None:
         for read in _SKILL_READ_CALLS:
             with self.subTest(read=read.__name__), configured_db_url(None):
-                self.assertEqual(read(connect=FakeConnect()), [])
+                self.assertEqual(read(connection=FakeConnect().as_read_connection), [])
 
     def test_a_selection_without_exits_stops(self) -> None:
         # Each scan pins `agent_exit` itself, so a selection those rows fall
@@ -143,7 +144,7 @@ class SkillReadShortCircuitTest(unittest.TestCase):
             conn = FakeConnection()
             with self.subTest(read=read.__name__, events=events):
                 with configured_db_url():
-                    empty = read(events=events, connect=conn.as_connect)
+                    empty = read(WindowFilters(events=events), connection=conn.as_read_connection)
                 self.assertEqual(empty, [])
                 self.assertEqual(conn.executed, [])
 
@@ -156,7 +157,7 @@ class SkillReadShortCircuitTest(unittest.TestCase):
                 rows_for={_CATALOG_SCAN: (), _EXIT_SCAN: (row,)},
             )
             with self.subTest(read=read.__name__), configured_db_url():
-                read(connect=conn.as_connect)
+                read(connection=conn.as_read_connection)
             for scan_sql, _ in conn.executed:
                 self.assertIn(_BASE_SCAN, scan_sql)
                 self.assertNotIn(_ROLLUP_SCAN, scan_sql)
@@ -173,7 +174,7 @@ class SkillTriggerRateReadTest(unittest.TestCase):
             (_DECOMPOSER, _CODEX, 2, 0, 0),
         ))
         with configured_db_url():
-            rows = get_skill_trigger_rates(connect=conn.as_connect)
+            rows = get_skill_trigger_rates(connection=conn.as_read_connection)
         self.assertEqual(
             [(row.agent_role, row.backend) for row in rows],
             [(_DEVELOPER, _CLAUDE), (_REVIEWER, _CODEX), (_DECOMPOSER, _CODEX)],
@@ -193,7 +194,7 @@ class SkillTriggerRateReadTest(unittest.TestCase):
         # the recorded count, so a run that loaded three contributes three.
         conn = FakeConnection(rows=((_DEVELOPER, _CLAUDE, 9, 3, 3),))
         with configured_db_url():
-            get_skill_trigger_rates(connect=conn.as_connect)
+            get_skill_trigger_rates(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         assert_sql_fragments(
             self,
@@ -209,7 +210,7 @@ class SkillTriggerRateReadTest(unittest.TestCase):
     def test_an_unrecorded_cohort_label_reads_unknown(self) -> None:
         conn = FakeConnection(rows=((None, None, 4, 0, 0),))
         with configured_db_url():
-            rows = get_skill_trigger_rates(connect=conn.as_connect)
+            rows = get_skill_trigger_rates(connection=conn.as_read_connection)
         assert_row_fields(
             self,
             rows[0],
@@ -219,7 +220,7 @@ class SkillTriggerRateReadTest(unittest.TestCase):
     def test_the_window_and_repo_bind(self) -> None:
         conn = FakeConnection(rows=((_DEVELOPER, _CLAUDE, 9, 3, 3),))
         with configured_db_url():
-            get_skill_trigger_rates(repo=_REPO, connect=conn.as_connect)
+            get_skill_trigger_rates(WindowFilters(repo=_REPO), connection=conn.as_read_connection)
         scan_sql, bindings = conn.executed[0]
         self.assertIn("repo = %s", scan_sql)
         self.assertIn(_REPO, bindings)
@@ -231,7 +232,7 @@ class SkillMatrixScopeTest(unittest.TestCase):
     def test_the_repo_narrows_both_scans(self) -> None:
         conn = FakeConnection(rows_for=_DEVELOP_SCANS)
         with configured_db_url():
-            get_skill_trigger_matrix(repo=_REPO, connect=conn.as_connect)
+            get_skill_trigger_matrix(WindowFilters(repo=_REPO), connection=conn.as_read_connection)
         for scan_sql, bindings in conn.executed:
             self.assertIn("repo = %s", scan_sql)
             self.assertIn(_REPO, bindings)
@@ -244,9 +245,8 @@ class SkillMatrixScopeTest(unittest.TestCase):
         conn = FakeConnection(rows_for=_DEVELOP_SCANS)
         with configured_db_url():
             get_skill_trigger_matrix(
-                issue=_DRILL_DOWN_ISSUE,
-                stages=["implementing"],
-                connect=conn.as_connect,
+                WindowFilters(stages=["implementing"], issue=_DRILL_DOWN_ISSUE),
+                connection=conn.as_read_connection,
             )
         catalog_sql, catalog_bindings = conn.executed[0]
         run_sql, run_bindings = conn.executed[1]
@@ -263,7 +263,7 @@ class SkillMatrixScopeTest(unittest.TestCase):
         # over, since a cell is filed under the two together.
         conn = FakeConnection(rows_for=_DEVELOP_SCANS)
         with configured_db_url():
-            get_skill_trigger_matrix(connect=conn.as_connect)
+            get_skill_trigger_matrix(connection=conn.as_read_connection)
         catalog_sql, _ = conn.executed[0]
         run_sql, _ = conn.executed[1]
         assert_sql_fragments(
@@ -329,7 +329,7 @@ class SkillMatrixCellTest(unittest.TestCase):
             (_REPO, _REVIEWER, _CODEX, None, None),
         )})
         with configured_db_url():
-            rows = get_skill_trigger_matrix(connect=conn.as_connect)
+            rows = get_skill_trigger_matrix(connection=conn.as_read_connection)
         self.assertEqual(
             [(row.skill, row.level, row.agent_role, row.backend) for row in rows],
             [(_DEVELOP, _PROJECT, _DEVELOPER, _CLAUDE)],
@@ -407,8 +407,8 @@ class SkillMatrixCellTest(unittest.TestCase):
             _EXIT_SCAN: (_DEVELOP_RUN, review_run, review_run),
         })
         with configured_db_url():
-            capped = get_skill_trigger_matrix(limit=2, connect=conn.as_connect)
-            uncapped = get_skill_trigger_matrix(limit=0, connect=conn.as_connect)
+            capped = get_skill_trigger_matrix(connection=conn.as_read_connection, limit=2)
+            uncapped = get_skill_trigger_matrix(connection=conn.as_read_connection, limit=0)
         self.assertEqual(
             [(row.skill, row.skill_runs) for row in capped],
             [(_REVIEW, 2), (_DEVELOP, 1)],

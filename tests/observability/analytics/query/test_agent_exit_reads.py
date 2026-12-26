@@ -16,10 +16,10 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.raw_reads import get_recent_agent_exits
 from orchestrator.observability.usage import unpriced as usage_unpriced
-from tests.observability.analytics import analytics_usage_cases as cases
-from tests.observability.analytics.analytics_assertions import assert_row_fields
+from tests.observability.analytics import analytics_assertions as assertions, analytics_usage_cases as cases
 from tests.observability.analytics.query.query_fake_driver import (
     FakeConnect,
     FakeConnection,
@@ -180,14 +180,14 @@ class RecentAgentExitsTest(unittest.TestCase):
 
     def test_an_unconfigured_database_returns_nothing(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_recent_agent_exits(connect=FakeConnect()), [])
+            self.assertEqual(get_recent_agent_exits(connection=FakeConnect().as_read_connection), [])
 
     def test_a_non_positive_cap_never_dials(self) -> None:
         # Nothing can come back under a cap of zero, so the answer is settled
         # before a connection is opened.
         with configured_db_url():
             self.assertEqual(
-                get_recent_agent_exits(limit=0, connect=FakeConnect()),
+                get_recent_agent_exits(connection=FakeConnect().as_read_connection, limit=0),
                 [],
             )
 
@@ -198,14 +198,12 @@ class RecentAgentExitsTest(unittest.TestCase):
         conn = FakeConnection(rows=(_EXIT_ROW,))
         with configured_db_url():
             exits = get_recent_agent_exits(
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO),
+                connection=conn.as_read_connection,
                 limit=_LIMIT,
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                connect=conn.as_connect,
             )
         self.assertEqual(len(exits), 1)
-        assert_row_fields(
+        assertions.assert_row_fields(
             self,
             exits[0],
             {
@@ -239,7 +237,7 @@ class RecentAgentExitsTest(unittest.TestCase):
         # asking it for columns it does not carry.
         conn = FakeConnection()
         with configured_db_url():
-            get_recent_agent_exits(connect=conn.as_connect)
+            get_recent_agent_exits(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         self.assertIn(_BASE_SCAN, scan_sql)
         self.assertNotIn(_ROLLUP_SCAN, scan_sql)
@@ -248,9 +246,8 @@ class RecentAgentExitsTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_recent_agent_exits(
-                events=[_AGENT_EXIT, _STAGE_ENTER],
-                stages=[_STAGE_IMPLEMENTING],
-                connect=conn.as_connect,
+                WindowFilters(events=[_AGENT_EXIT, _STAGE_ENTER], stages=[_STAGE_IMPLEMENTING]),
+                connection=conn.as_read_connection,
             )
         scan_sql, _ = conn.executed[0]
         # The event selection is dropped in favour of the pinned equality,
@@ -265,7 +262,10 @@ class RecentAgentExitsTest(unittest.TestCase):
         for selection in ({"events": [_STAGE_ENTER]}, {"stages": []}):
             with self.subTest(selection=selection), configured_db_url():
                 self.assertEqual(
-                    get_recent_agent_exits(connect=FakeConnect(), **selection),
+                    get_recent_agent_exits(
+                        WindowFilters(**selection),
+                        connection=FakeConnect().as_read_connection,
+                    ),
                     [],
                 )
 
@@ -281,7 +281,7 @@ class RecentRunCostTest(unittest.TestCase):
             with self.subTest(cost=name):
                 conn = FakeConnection(rows=(_UNTOTALLED_COLUMNS + run_cost_cells(spent),))
                 with configured_db_url():
-                    run = get_recent_agent_exits(connect=conn.as_connect)[0]
+                    run = get_recent_agent_exits(connection=conn.as_read_connection)[0]
                 self.assertEqual((run.cost, run.total_tokens), (spent, None))
                 scan_sql, _ = conn.executed[0]
                 self.assertIn("total_tokens, ", scan_sql)
@@ -293,7 +293,7 @@ class RecentRunCostTest(unittest.TestCase):
             with self.subTest(stored=name):
                 conn = FakeConnection(rows=((*_EXIT_COLUMNS, stored, None, *_UNPRICED_CELLS),))
                 with configured_db_url():
-                    run = get_recent_agent_exits(connect=conn.as_connect)[0]
+                    run = get_recent_agent_exits(connection=conn.as_read_connection)[0]
                 self.assertEqual((run.cost, run.unpriced_reasons), (cases.UNPRICED, reasons))
                 self.assertIn("extras->'unpriced_reasons'", conn.executed[0][0])
 
@@ -306,7 +306,7 @@ class RecentRunCostTest(unittest.TestCase):
             with self.subTest(stored=name):
                 conn = FakeConnection(rows=((*_EXIT_COLUMNS, None, stored, *_REPORTED_CELLS),))
                 with configured_db_url():
-                    run = get_recent_agent_exits(connect=conn.as_connect)[0]
+                    run = get_recent_agent_exits(connection=conn.as_read_connection)[0]
                 self.assertEqual((run.invocation, run.cost), (invocation, cases.REPORTED))
                 self.assertIn("(extras->'invocation')::text", conn.executed[0][0])
 
@@ -315,7 +315,7 @@ class RecentRunCostTest(unittest.TestCase):
         # broken query, never a run whose cost reads as NULL.
         conn = FakeConnection(rows=(_EXIT_ROW[:-1],))
         with configured_db_url(), self.assertRaises(TypeError):
-            get_recent_agent_exits(connect=conn.as_connect)
+            get_recent_agent_exits(connection=conn.as_read_connection)
 
 
 if __name__ == "__main__":

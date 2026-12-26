@@ -9,8 +9,8 @@ operator opens once a run in that listing raised a question only the sequence
 answers -- what ran before it, how long each step took, and where the cost
 went.
 
-It is the one read on the page issued outside the cached wrappers, because it
-is scoped by more than a cache key carries: those keys are hashed per window
+It is the one read on the page issued outside the cached read table, because
+it is scoped by more than a cache key carries: those keys are hashed per window
 and filter set, and a trace is narrowed to one issue on top of them. It still
 enters the shared connection scope, so it runs on the socket the waves above it
 opened rather than dialing one of its own.
@@ -35,9 +35,9 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.observability.analytics.query import connections, raw_reads
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.run_models import IssueEventRow
 from orchestrator.observability.dashboard import (
-    filter_binding,
     page_models,
     scoped_reads,
     spend_text,
@@ -71,12 +71,14 @@ def read_issue_trace(
     """Read one issue's trace inside the scope the page's reads share."""
     return scoped_reads.scoped_read(
         raw_reads.get_issue_events,
-        repo=filters.repo,
-        issue=filters.issue_input,
-        start=filters.window.start,
-        end=filters.window.end,
-        events=filter_binding.filter_list(filters.events),
-        stages=filter_binding.filter_list(filters.stages),
+        WindowFilters(
+            start=filters.window.start,
+            end=filters.window.end,
+            repo=filters.repo,
+            events=filters.events,
+            stages=filters.stages,
+            issue=filters.issue_input,
+        ),
     )
 
 

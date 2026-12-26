@@ -16,6 +16,7 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.query import cache_shares, cost_cohorts, token_totals
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.rollup_reads import (
     get_backend_efficiency,
     get_repo_breakdown,
@@ -145,7 +146,7 @@ def _scan(read, row: tuple) -> str:
     """The SQL one read issued for a window answered by `row`."""
     conn = FakeConnection(rows=(row,))
     with configured_db_url():
-        read(connect=conn.as_connect)
+        read(connection=conn.as_read_connection)
     scan_sql, _ = conn.executed[0]
     return scan_sql
 
@@ -155,7 +156,7 @@ class StageBreakdownReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_breaks_none(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_stage_breakdown(connect=FakeConnect()), [])
+            self.assertEqual(get_stage_breakdown(connection=FakeConnect().as_read_connection), [])
 
     def test_each_cohort_keeps_its_evidence(self) -> None:
         # A stage's spend is read back as the cohort its runs fold to, so an
@@ -165,7 +166,7 @@ class StageBreakdownReadTest(unittest.TestCase):
         for name, costs in cohort_cases.NAMED_COSTS.items():
             conn = FakeConnection(rows=(_stage_row(name),))
             with self.subTest(cohort=name), configured_db_url():
-                rows = get_stage_breakdown(connect=conn.as_connect)
+                rows = get_stage_breakdown(connection=conn.as_read_connection)
                 self.assertEqual(rows[0].cost, cohort_cases.cohort(*costs))
                 assert_row_fields(self, rows[0], _EXPECTED_STAGE)
 
@@ -174,7 +175,7 @@ class StageBreakdownReadTest(unittest.TestCase):
         # can hide the column rather than show a zero it would read as instant.
         conn = FakeConnection(rows=(_stage_row(_AGY_ONLY, (_STAGE_VALIDATING, 10, None, 3)),))
         with configured_db_url():
-            rows = get_stage_breakdown(connect=conn.as_connect)
+            rows = get_stage_breakdown(connection=conn.as_read_connection)
         self.assertIsNone(rows[0].avg_duration_s)
 
     def test_the_scan_reduces_and_splits_by_share(self) -> None:
@@ -202,7 +203,7 @@ class StageBreakdownReadTest(unittest.TestCase):
         narrow = _stage_row(_REPORTED)[:-1]
         conn = FakeConnection(rows=(narrow,))
         with configured_db_url(), self.assertRaises(ValueError):
-            get_stage_breakdown(connect=conn.as_connect)
+            get_stage_breakdown(connection=conn.as_read_connection)
 
 
 class BackendEfficiencyReadTest(unittest.TestCase):
@@ -210,14 +211,17 @@ class BackendEfficiencyReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_compares_none(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_backend_efficiency(connect=FakeConnect()), [])
+            self.assertEqual(get_backend_efficiency(connection=FakeConnect().as_read_connection), [])
 
     def test_a_selection_without_exits_stops(self) -> None:
         # The pinned exit filter could never match, so the answer is settled
         # before a connection is opened.
         with configured_db_url():
             self.assertEqual(
-                get_backend_efficiency(events=[_STAGE_ENTER], connect=FakeConnect()),
+                get_backend_efficiency(
+                    WindowFilters(events=[_STAGE_ENTER]),
+                    connection=FakeConnect().as_read_connection,
+                ),
                 [],
             )
 
@@ -228,7 +232,7 @@ class BackendEfficiencyReadTest(unittest.TestCase):
             _backend_row(_MISSING_BASIS, (_UNKNOWN, 1, 0, None)),
         ))
         with configured_db_url():
-            rows = get_backend_efficiency(connect=conn.as_connect)
+            rows = get_backend_efficiency(connection=conn.as_read_connection)
         self.assertEqual(
             [(row.backend, row.cost) for row in rows],
             [
@@ -265,7 +269,7 @@ class RepoBreakdownReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_breaks_none(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_repo_breakdown(connect=FakeConnect()), [])
+            self.assertEqual(get_repo_breakdown(connection=FakeConnect().as_read_connection), [])
 
     def test_each_repo_carries_issues_and_cohort(self) -> None:
         # The bare distinct-issue count is safe only because the grouping is by
@@ -275,7 +279,7 @@ class RepoBreakdownReadTest(unittest.TestCase):
             (_REPO_B, 2, 10, 1) + _cells(_INCOMPLETE),
         ))
         with configured_db_url():
-            rows = get_repo_breakdown(connect=conn.as_connect)
+            rows = get_repo_breakdown(connection=conn.as_read_connection)
         assert_row_fields(
             self,
             rows[0],

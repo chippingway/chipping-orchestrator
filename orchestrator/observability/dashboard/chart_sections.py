@@ -30,6 +30,7 @@ from orchestrator.observability.dashboard import (
     stage_cost_panel,
     usage_panel,
 )
+from orchestrator.observability.dashboard.read_plan import PageRead
 
 
 def render_chart_widgets(
@@ -41,26 +42,26 @@ def render_chart_widgets(
     read_results = loaded.read_results
     usage_panel.render_hero_usage(
         st=modules.st,
-        ts_points=read_results["ts_points"],
-        backend_daily_rows=read_results["backend_daily_rows"],
+        ts_points=read_results[PageRead.TS_POINTS],
+        backend_daily_rows=read_results[PageRead.BACKEND_DAILY_ROWS],
     )
     stage_cost_panel.render_stage_review_bars(
         st=modules.st,
-        stage_rows=read_results["stage_rows"],
-        review_round_rows=read_results["review_round_rows"],
+        stage_rows=read_results[PageRead.STAGE_ROWS],
+        review_round_rows=read_results[PageRead.REVIEW_ROUND_ROWS],
     )
     issue_cost_panel.render_issues_and_backends(
         st=modules.st,
         theme=modules.theme,
-        issues_rows=read_results["issues_rows"],
-        backend_rows=read_results["backend_rows"],
+        issues_rows=read_results[PageRead.ISSUES_ROWS],
+        backend_rows=read_results[PageRead.BACKEND_ROWS],
     )
     reliability_panel.render_repo_and_reliability(
         modules,
         page_models.ReliabilityPanelData(
-            repos=read_results["repo_rows"],
-            summary=read_results["summary"],
-            throughput=read_results["throughput_rows"],
+            repos=read_results[PageRead.REPO_ROWS],
+            summary=read_results[PageRead.SUMMARY],
+            throughput=read_results[PageRead.THROUGHPUT_ROWS],
             window=page.controls.filters.window,
             resolved=loaded.kpis.resolved,
             rejected=loaded.kpis.rejected,
@@ -68,6 +69,6 @@ def render_chart_widgets(
     )
     activity_panel.render_activity_heatmap(
         st=modules.st,
-        heatmap_rows=read_results["heatmap_rows"],
+        heatmap_rows=read_results[PageRead.HEATMAP_ROWS],
         tz_offset_choice=page.controls.timezone_offset,
     )

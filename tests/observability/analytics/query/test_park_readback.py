@@ -13,10 +13,11 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.query_rows import IssueEventQueryRow
 from orchestrator.observability.analytics.query.raw_reads import get_issue_events
-from orchestrator.observability.analytics.recording import events as recording_events
-from orchestrator.observability.analytics.recording.models import PARK_AWAITING_HUMAN_SIGNATURE
+from orchestrator.observability.analytics.query.requests import ReadConnection
+from orchestrator.observability.analytics.recording import events as recording_events, models as recording_models
 from orchestrator.observability.analytics.sync import (
     columns as sync_columns,
     records as sync_records,
@@ -117,7 +118,8 @@ def _read_back(json_adapter):
     """Record the park, ingest it under `json_adapter`, and read it back."""
     stored = _stored_trace_row(_recorded_park_line(), json_adapter)
     trace = get_issue_events(
-        repo=_REPO, issue=_ISSUE, conn=FakeConnection(rows=(stored,)),
+        WindowFilters(repo=_REPO, issue=_ISSUE),
+        connection=ReadConnection(conn=FakeConnection(rows=(stored,))),
     )
     return trace[0]
 
@@ -133,7 +135,7 @@ class ParkReadbackTest(unittest.TestCase):
         # A field the recorder gains and this park does not carry would go
         # unproven below, so the two have to be widened together.
         self.assertEqual(
-            frozenset(PARK_AWAITING_HUMAN_SIGNATURE.parameters),
+            frozenset(recording_models.PARK_AWAITING_HUMAN_SIGNATURE.parameters),
             _PARK_ENVELOPE | frozenset(_PARK_CORRELATION),
         )
 

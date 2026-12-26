@@ -197,8 +197,7 @@ def prepare_dashboard_page(
     )
     readers = read_plan.widget_readers(
         st=modules.st,
-        key=keys[0],
-        prev_key=keys[1],
+        keys=keys,
         tz_offset_choice=controls.timezone_offset,
     )
     return page_models.DashboardPage(

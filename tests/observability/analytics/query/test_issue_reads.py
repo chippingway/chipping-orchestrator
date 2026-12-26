@@ -14,14 +14,14 @@ import unittest
 from datetime import UTC, datetime
 
 from orchestrator.observability.analytics.query.cost_cohorts import EVENT_COST_COHORT_SQL, EVENT_STATED_USD_SQL
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.issue_summaries import SORT_BY_COST
 from orchestrator.observability.analytics.query.raw_reads import (
     get_issue_events,
     get_issues,
 )
 from orchestrator.observability.usage import cost_evidence as usage_cost
-from tests.observability.analytics import analytics_usage_cases as cases
-from tests.observability.analytics.analytics_assertions import assert_row_fields, assert_sql_fragments
+from tests.observability.analytics import analytics_assertions as assertions, analytics_usage_cases as cases
 from tests.observability.analytics.query.query_fake_driver import (
     FakeConnect,
     FakeConnection,
@@ -136,7 +136,7 @@ _SORT_MODES = (
 def _read_issues(*aggregates: IssueAggregate) -> list:
     with configured_db_url():
         return get_issues(
-            connect=FakeConnection(rows=tuple(aggregate.cells() for aggregate in aggregates)).as_connect,
+            connection=FakeConnection(rows=tuple(aggregate.cells() for aggregate in aggregates)).as_read_connection,
         )
 
 
@@ -153,11 +153,11 @@ class IssuesOverviewTest(unittest.TestCase):
 
     def test_an_unconfigured_database_returns_nothing(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_issues(connect=FakeConnect()), [])
+            self.assertEqual(get_issues(connection=FakeConnect().as_read_connection), [])
 
     def test_a_non_positive_cap_never_dials(self) -> None:
         with configured_db_url():
-            self.assertEqual(get_issues(limit=0, connect=FakeConnect()), [])
+            self.assertEqual(get_issues(connection=FakeConnect().as_read_connection, limit=0), [])
 
     def test_a_pair_is_one_row_with_its_own_cohort(self) -> None:
         # The same bare issue number under two repos is two rows, and the
@@ -175,12 +175,12 @@ class IssuesOverviewTest(unittest.TestCase):
             IssueAggregate(_REPO_A, 1, _EVENT_TS, _NOON_TS, event_count=5).cells(),
         ))
         with configured_db_url():
-            issues = get_issues(connect=conn.as_connect)
+            issues = get_issues(connection=conn.as_read_connection)
         self.assertEqual(
             [(row.repo, row.issue) for row in issues],
             [(_REPO_B, 1), (_REPO_A, 1)],
         )
-        assert_row_fields(
+        assertions.assert_row_fields(
             self,
             issues[0],
             {
@@ -206,14 +206,12 @@ class IssuesOverviewTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_issues(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO),
+                connection=conn.as_read_connection,
                 limit=_CHOSEN_LIMIT,
-                connect=conn.as_connect,
             )
         scan_sql, bindings = conn.executed[0]
-        assert_sql_fragments(self, scan_sql, ("ts >= %s", "ts < %s", "repo = %s"))
+        assertions.assert_sql_fragments(self, scan_sql, ("ts >= %s", "ts < %s", "repo = %s"))
         self.assertEqual(
             bindings,
             (_WINDOW_START, _WINDOW_END, _REPO, _CHOSEN_LIMIT),
@@ -223,7 +221,7 @@ class IssuesOverviewTest(unittest.TestCase):
         # A maximum over no recorded value stays `None` rather than reading as
         # a measured round zero.
         rows = _read_issues(_UNRUN_ISSUE)
-        assert_row_fields(
+        assertions.assert_row_fields(
             self,
             rows[0],
             {
@@ -244,8 +242,8 @@ class IssuesOverviewTest(unittest.TestCase):
             ).cells(),
         ))
         with configured_db_url():
-            rows = get_issues(connect=conn.as_connect)
-        assert_row_fields(
+            rows = get_issues(connection=conn.as_read_connection)
+        assertions.assert_row_fields(
             self,
             rows[0],
             {
@@ -255,7 +253,7 @@ class IssuesOverviewTest(unittest.TestCase):
             },
         )
         scan_sql, _ = conn.executed[0]
-        assert_sql_fragments(
+        assertions.assert_sql_fragments(
             self,
             scan_sql,
             ("MAX(review_round)", "MAX(retry_count)", "failed_agent_runs"),
@@ -285,7 +283,7 @@ class IssueCostReadTest(unittest.TestCase):
         # broken query, never an issue whose cost reads as NULL.
         narrow = FakeConnection(rows=(_UNRUN_ISSUE.cells()[:-1],))
         with configured_db_url(), self.assertRaises(TypeError):
-            get_issues(connect=narrow.as_connect)
+            get_issues(connection=narrow.as_read_connection)
 
 
 class IssuesOrderingTest(unittest.TestCase):
@@ -296,9 +294,9 @@ class IssuesOrderingTest(unittest.TestCase):
             with self.subTest(mode=mode):
                 conn = FakeConnection()
                 with configured_db_url():
-                    get_issues(connect=conn.as_connect, **mode)
+                    get_issues(connection=conn.as_read_connection, **mode)
                 scan_sql, _ = conn.executed[0]
-                assert_sql_fragments(self, scan_sql, expected_fragments)
+                assertions.assert_sql_fragments(self, scan_sql, expected_fragments)
                 self.assertNotIn(rejected_fragment, scan_sql)
 
     def test_cost_order_ranks_on_every_stated_amount(self) -> None:
@@ -307,14 +305,14 @@ class IssuesOrderingTest(unittest.TestCase):
         # under the `unknown` basis, as the cohort reads it.
         conn = FakeConnection()
         with configured_db_url():
-            get_issues(connect=conn.as_connect, sort_by=SORT_BY_COST)
+            get_issues(connection=conn.as_read_connection, sort_by=SORT_BY_COST)
         scan_sql, _ = conn.executed[0]
-        assert_sql_fragments(
+        assertions.assert_sql_fragments(
             self,
             scan_sql,
             (f"SUM({EVENT_STATED_USD_SQL}) AS stated_cost_usd", EVENT_COST_COHORT_SQL),
         )
-        assert_sql_fragments(
+        assertions.assert_sql_fragments(
             self,
             EVENT_STATED_USD_SQL,
             (*_AMOUNT_COLUMNS, "WHEN cost_completeness IS NULL THEN cost_usd"),
@@ -324,7 +322,7 @@ class IssuesOrderingTest(unittest.TestCase):
         # A typo never degrades to the default ordering, and the refusal comes
         # before the connection so the caller cannot half-run the read.
         with configured_db_url(), self.assertRaises(ValueError):
-            get_issues(sort_by="not-a-mode", connect=FakeConnect())
+            get_issues(connection=FakeConnect().as_read_connection, sort_by="not-a-mode")
 
 
 class EventsTableScanTest(unittest.TestCase):
@@ -338,19 +336,17 @@ class EventsTableScanTest(unittest.TestCase):
 
     def test_neither_read_migrates_to_the_rollup(self) -> None:
         reads = (
-            ("issues", lambda connect: get_issues(connect=connect)),
+            ("issues", lambda connection: get_issues(connection=connection)),
             (
                 "issue_events",
-                lambda connect: get_issue_events(
-                    repo=_REPO, issue=_ISSUE, connect=connect,
-                ),
+                lambda connection: get_issue_events(WindowFilters(repo=_REPO, issue=_ISSUE), connection=connection),
             ),
         )
         for name, read in reads:
             with self.subTest(read=name):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(conn.as_connect)
+                    read(conn.as_read_connection)
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_BASE_SCAN, scan_sql)
                 self.assertNotIn(_ROLLUP_SCAN, scan_sql)
