@@ -231,21 +231,73 @@ Write every comment against the current state of the code, as if it had always b
   before/after story in the commit message or PR description instead.
 - Same rule for test docstrings: describe the behavior the test pins down, not the bug or implementation it replaced.
 
+## Docstrings
+
+A docstring under `orchestrator/` says what its own code owns and guarantees; test docstrings keep the
+[Comments](#comments) rule above. What spans several owners — a cross-module protocol, a contract, the module map —
+lives in `docs/`, so a behavior change edits one sentence there rather than the same sentence in a page, a module
+docstring, and the function docstrings under it:
+
+- **Package initializer:** one paragraph saying what the package owns. It names no modules: the module map lives
+  only in `docs/architecture/`.
+- **Module:** what the module owns and the invariants local to it. Where the module takes part in a protocol that
+  crosses modules, link the `docs/` section that carries it, against a stable address as
+  [Documentation pages and links](#documentation-pages-and-links) describes, instead of restating it.
+- **Function:** what the function guarantees — what it returns or writes, what it refuses, what holds when it fails.
+  It does not list its callers or retell what its callees do; a callee's own docstring says that.
+- **Reasoning:** an argument for why something is so is stated once, on the owner it is about, and a sibling that
+  relies on it points to that owner instead of repeating it. No decision history — what was tried, what this
+  replaced, which review asked for it: that belongs in the commit message or the pull request description.
+
+What stays in the code is what only the module knows: an invariant or a crash window that is local to the module and
+recorded nowhere else. Keep it in the docstring of the module or function it binds, or in a comment at the line it
+guards.
+
+For example (the names are illustrative), a function docstring that lists its callers, retells its callees, restates
+the pinned-state page, and keeps the history of a fix:
+
+```python
+def drop_settled_bookmark(state: dict[str, object]) -> bool:
+    """Drop the feedback bookmark once its batch is settled.
+
+    The fixing handler calls this after a pushed fix, and the in_review rescan
+    when a human answers. A bookmark is the id of the last comment a fix
+    consumed, which pinned state keeps so `/orchestrator continue` can replay
+    from it. `_settled_ids` reads the batch back from the recorded ids and
+    `_stage_field` stages the write. This replaced a watermark comparison that
+    dropped bookmarks a crash had left half-written.
+    """
+```
+
+keeps the guarantee, turns the history into the local crash window it protects, and links the rest:
+
+```python
+def drop_settled_bookmark(state: dict[str, object]) -> bool:
+    """Drop the feedback bookmark when every comment of its batch is settled,
+    and return whether it did. A bookmark a crash left half-written counts as
+    unsettled and stays. What a bookmark records, and who replays from it, is
+    in `docs/state-machine.md#pinned-state`.
+    """
+```
+
 ## Documentation drift
 
 When you move, rename, or delete a symbol or module — a handler, helper, constant, or whole owner — grep for its name
 across these files and update every inventory entry, prose pointer, and docstring it leaves stale in the same commit:
 
 - `docs/architecture.md` and the focused pages under `docs/architecture/` — the module-by-module inventory
-  lives here and nowhere else, with one exception:
-  `docs/architecture/observability-modules.md` maps `observability/` and `apps/` at the package boundary, so a
-  move, rename, or deletion inside those two trees updates the affected owner and package docstrings rather than a
-  map entry. Describe each module's responsibility in a line or two. Keep implementation details and rationale
-  in the module's docstring.
+  lives here and nowhere else. Describe each module's responsibility in a line or two; what only the module knows
+  stays in its docstring, as [Docstrings](#docstrings) describes. The one exception is
+  `docs/architecture/observability-modules.md`, which maps `observability/` and `apps/` at the package boundary: a
+  move, rename, or deletion inside those two trees edits its entry only when it changes what a package owns, and
+  edits an owner's module docstring only where the change alters what that module owns or the docstring names the
+  symbol.
 - `docs/state-machine.md` and the focused pages under `docs/state-machine/`
 - `docs/workflow.md` and the focused pages under `docs/workflow/`
-- the module docstrings at the top of the owners the symbol moved between, was renamed in, or was deleted from, and of
-  the package initializers above them that describe where a name answers
+- the module docstrings of the owners the symbol moved between, was renamed in, or was deleted from, where the change
+  alters what a module owns or a docstring names the symbol. A package initializer's docstring changes only when what
+  the package owns does: it names no module, so a move inside the package leaves it alone. Where an older initializer
+  still lists modules, correct the entry the change leaves stale and add none for a new module.
 
 `AGENTS.md` (and its `CLAUDE.md` symlink) is deliberately not on that list. It carries no module, owner, or test
 inventory, so a routine move, rename, or deletion of a symbol or module must leave it alone. Update it only when

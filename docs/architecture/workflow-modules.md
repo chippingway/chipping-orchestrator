@@ -7,10 +7,11 @@ routes into. It is split out of
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
 
-Each entry below names the responsibility its module owns in a line or two, and it answers there and on no second
-site. How a module meets that responsibility, and why, is in its own docstring, which is where that detail is kept.
-What a stage does per label is in [`../state-machine.md`](../state-machine.md); what the agent it spawns is prompted
-with and allowed to write is in [`../workflow.md`](../workflow.md).
+Each entry below names the responsibility its module owns in a line or two, and this page is the authoritative
+inventory of these modules. What a stage does per label is in [`../state-machine.md`](../state-machine.md); what the
+agent it spawns is prompted with and allowed to write is in [`../workflow.md`](../workflow.md). A module's own
+docstring says what it owns and keeps what is local to it — the invariants and crash windows no page records — and
+links the section that carries a protocol it takes part in rather than restating it.
 
 ## Enforced boundaries
 

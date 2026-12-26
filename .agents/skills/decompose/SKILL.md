@@ -33,9 +33,9 @@ alone:
 
 - the implementation;
 - the tests that prove it;
-- mechanically consequent documentation, inventories, and owner docstrings for every symbol or module it moves,
-  renames, or deletes — the pages the `develop` skill's [Documentation drift](../develop/SKILL.md#documentation-drift)
-  section lists;
+- mechanically consequent documentation and inventories for every symbol or module it moves, renames, or deletes,
+  and the owner docstrings that change leaves stale — what the `develop` skill's
+  [Documentation drift](../develop/SKILL.md#documentation-drift) section lists;
 - the format and integration work repository policy requires — workflow labels, pinned-state fields, comment
   markers, and event payloads keep their current formats under
   [C-03](../../../docs/contracts.md#c-03-persisted-and-externally-consumed-formats), so a child that deliberately

@@ -218,8 +218,15 @@ PR for stale pointers to that name, inventory entries and docstrings included, a
   rather than asking for one
 - `docs/state-machine.md` and the focused pages under `docs/state-machine/`
 - `docs/workflow.md` and the focused pages under `docs/workflow/`
-- module docstrings at the top of the owners the symbol moved between, was renamed in, or was deleted from, and of
-  the package initializers above them that describe where a name answers
+- module docstrings of the owners the symbol moved between, was renamed in, or was deleted from, where the change
+  alters what a module owns or a docstring names the symbol. A package initializer's docstring says only what the
+  package owns, so a move inside the package owes it nothing: do not ask for a module entry there, and flag one a PR
+  adds
+
+Check each docstring under `orchestrator/` the PR adds or rewrites against the `develop` skill's
+[Docstrings](../develop/SKILL.md#docstrings) rule; test docstrings keep the [Comment hygiene](#comment-hygiene) rule.
+Never ask for what that rule leaves out: a module list in an initializer, a list of callers, a callee's behavior
+retold, a protocol restated from `docs/`, or decision history.
 
 `AGENTS.md` (and its `CLAUDE.md` symlink) is deliberately off that list, and the inverse is what to flag: it is
 loaded into every agent session and carries no module, owner, or test inventory. Reject a PR that answers a routine
