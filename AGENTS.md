@@ -69,7 +69,7 @@ Top level only. Which module owns what is in
 
 Read [`.agents/skills/develop/SKILL.md`](.agents/skills/develop/SKILL.md) before changing anything under
 `orchestrator/`, `tests/`, or `docs/`. It carries the commands, commit format, license headers, test placement,
-comment rules, and dependency policy.
+comment and docstring rules, and dependency policy.
 
 When touching the state machine, agent invocation, or stage handlers, read
 [`docs/state-machine.md`](docs/state-machine.md) and [`docs/workflow.md`](docs/workflow.md) first.
