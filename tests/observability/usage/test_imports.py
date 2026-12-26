@@ -135,13 +135,6 @@ class PublicSurfaceTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIs(getattr(_package, name), getattr(owner, name))
 
-    def test_no_owner_declares_a_surface_of_its_own(self) -> None:
-        # One `__all__` for the package, so a name cannot be published here
-        # and forgotten there.
-        for owner, module in _OWNER_MODULES.items():
-            with self.subTest(owner=owner):
-                self.assertNotIn("__all__", module.__dict__)
-
     def test_records_report_their_defining_module(self) -> None:
         # A relocated `__module__` would point a reader at a module whose
         # source does not define the record it names.

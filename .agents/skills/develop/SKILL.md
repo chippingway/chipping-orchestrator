@@ -173,9 +173,11 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
   or renaming a module owes it no edit. A test-economy pass never trims it: one fresh process per module and per
   environment is the floor, since importing several modules in one interpreter hides a cycle behind an already
   populated `sys.modules`. Each tests package keeps the guards particular to it — layering direction, import cost,
-  public surface — in its own `test_imports.py`. A guard that holds every owner in a package to a rule takes them
-  from `tests/support/package_owners.py` rather than a hand-kept tuple, and a check a tree-wide test under
-  `tests/repository/` already makes is not copied into a package.
+  a publisher's `__all__` — in its own `test_imports.py`. A guard states a rule, such as what a module may load or
+  that no owner binds a function or class a sibling defines, rather than a table pairing every name with the module
+  that defines it, so adding a function, or renaming or moving one no rule names, owes it no edit. A guard that holds
+  every owner in a package to a rule takes them from `tests/support/package_owners.py` rather than a hand-kept tuple,
+  and a check a tree-wide test under `tests/repository/` already makes is not copied into a package.
 - Helpers that belong to no single stage get their own focused module under `tests/workflow/`, and
   `tests/workflow/fixtures.py` re-exports the ones a test spanning several of those leaves needs.
   Nothing lands at the `tests/` root: a helper shared across domains goes under `tests/support/`, and

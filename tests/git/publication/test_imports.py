@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import inspect
 import unittest
 from importlib import import_module
 from types import MappingProxyType
@@ -22,119 +23,6 @@ _OWNER_MODULES = MappingProxyType({
     owner: import_module(f"{_PACKAGE}.{owner}") for owner in _OWNERS
 })
 
-# The divergence probe, named once because it recurs across the owner surface
-# below.
-_DIVERGENCE = "_branch_divergence"
-
-# What each owner defines: the whole publication surface, split by the module a
-# patch aimed at one of these names has to land on. An owner absent here
-# defines nothing a caller reaches for.
-_DEFINED = MappingProxyType({
-    "commits": (
-        "_AUTHOR_RE",
-        "_Amendment",
-        "_PARENT_RE",
-        "_REPLACEMENT_REFLOG",
-        "_TREE_RE",
-        "_amend_commit_message",
-        "_commit_message",
-        "_commit_parts",
-        "_orchestrator_commit_env",
-        "_orchestrator_git",
-        "_replacement",
-    ),
-    "planning": (
-        "_SquashPlan",
-        "_SquashPreparationError",
-        "_prepare_squash",
-        "_squash_base_sha",
-        "_squash_commit_count",
-        "_squash_message",
-        "_squash_subjects",
-    ),
-    "models": ("_SquashOutcome",),
-    "pr_references": (
-        "_REFERENCE_NUMBER_RE",
-        "_TRAILING_REFERENCES_RE",
-        "_split_trailing_references",
-        "_subject_ending_in_references",
-        "_subject_owes_the_reference",
-        "_subject_with_pr_reference",
-        "_subject_without_issue_reference",
-    ),
-    "probes": (
-        "_BranchDivergence",
-        _DIVERGENCE,
-        "_fork_point",
-    ),
-    "rewrite": (
-        "_SquashCommitError",
-        "_SquashResetError",
-        "_create_squash_commit",
-        "_rewrite_squash",
-        "_rollback_squash",
-        "log",
-    ),
-    "resume": (
-        "_ABSENT_END",
-        "_MISCOUNTED_HISTORY",
-        "_UNEQUAL_COLLAPSE",
-        "_UNPROVABLE_TREE",
-        "_VANISHED_COLLAPSE",
-        "_UNBURIED_COLLAPSE",
-        "_UNCOLLAPSED_BRANCH",
-        "_UNCOLLAPSED_PARENTS",
-        "_UNREADABLE_SHAPE",
-        "_UNRELATED_PAIR",
-        "_is_ancestor",
-        "_unaccountable_branch",
-        "_unprovable_claim",
-        "_unrecovered_collapse",
-    ),
-    "standing": (
-        "_where_the_branch_stands",
-    ),
-    "titles": (
-        "_CONVENTIONAL_RE",
-        "_CONVENTIONAL_TYPES",
-        "_CONVENTIONAL_TYPES_ALT",
-        "_PREFIXED_RE",
-        "_PREFIX_TOKEN_RE",
-        "_first_commit_subject",
-        "_infer_subject_prefix",
-        "_is_conventional_subject",
-        "_is_prefixed_subject",
-        "_pr_title_from_commit_or_issue",
-        "_recent_base_subjects",
-        "_subject_prefix",
-    ),
-})
-
-# The functions and classes among those, which carry the module that defines
-# them; the rest are the subject vocabulary, the compiled patterns, and the
-# logger, none of which report one.
-_DEFINED_CALLABLES = MappingProxyType({
-    owner: tuple(
-        name for name in names
-        if callable(getattr(_OWNER_MODULES[owner], name))
-    )
-    for owner, names in _DEFINED.items()
-})
-
-# The owner each name is defined on, which every sibling owes an
-# `AttributeError` for.
-_OWNER_OF = MappingProxyType({
-    name: owner for owner, names in _DEFINED.items() for name in names
-})
-
-# Each name paired with a sibling owner that must not answer for it.
-_FOREIGN_LOOKUPS = tuple(
-    (sibling, name)
-    for name, owner in _OWNER_OF.items()
-    for sibling in _OWNERS
-    if sibling != owner
-)
-
 # The channel operators filter a squash on. It is a name rather than a module
 # path, so no module answers at the spelling it reads like.
 _LOGGER_NAME = "orchestrator.branch_publication"
@@ -142,44 +30,36 @@ _LOGGER_NAME = "orchestrator.branch_publication"
 _LOGGER_OWNER = "rewrite"
 
 
-def _defined_here(owner: str) -> tuple:
-    """The functions and classes the owner's own module defines."""
+# Where each owner's own definitions report they come from.
+_HOMES = frozenset(module.__name__ for module in _OWNER_MODULES.values())
+
+
+def _sibling_bindings(owner: str) -> tuple[str, ...]:
+    """The functions and classes the owner binds that a sibling owner defines."""
     module = _OWNER_MODULES[owner]
+    siblings = _HOMES - {module.__name__}
     return tuple(sorted(
         name for name, member in module.__dict__.items()
-        if getattr(member, "__module__", None) == f"{_PACKAGE}.{owner}"
+        if (inspect.isclass(member) or inspect.isroutine(member))
+        and member.__module__ in siblings
     ))
 
 
 class OwnerBoundaryTest(unittest.TestCase):
-    """No sibling answers for a name, and every owner's names are declared.
+    """No owner is a second site a sibling's function or class resolves at.
 
-    Each name answers on the owner that defines it, so what this class holds to
-    is that nothing in the package's own layer becomes a second site the same
-    name resolves at. The tree-wide layout check holds the flat spellings and
-    the aggregates beside the package to the same rule.
+    Each name answers on the owner that defines it, so a patch aimed there
+    intercepts every call. The tree-wide layout check holds the flat spellings
+    and the aggregates beside the package to the same rule.
     """
 
-    def test_no_sibling_answers_for_a_foreign_name(self) -> None:
+    def test_no_owner_binds_a_sibling_definition(self) -> None:
         # The owners reach each other by module rather than by name, so a
         # sibling never becomes a second binding site for a helper it only
-        # calls.
-        for sibling, name in _FOREIGN_LOOKUPS:
-            with self.subTest(sibling=sibling, name=name):
-                self.assertFalse(hasattr(_OWNER_MODULES[sibling], name))
-
-    def test_defined_names_report_their_owner(self) -> None:
-        # A helper lifted off a sibling would resolve here just as well, so the
-        # defining module is what separates an owner from an importer of one --
-        # and comparing both ways over every owner on disk keeps the inventory
-        # above complete, so a helper added to an owner, old or new, is an edit
-        # here rather than a silent gap.
+        # calls. Every owner on disk is asked, and every binding it holds.
         for owner in _OWNERS:
             with self.subTest(owner=owner):
-                self.assertEqual(
-                    _defined_here(owner),
-                    tuple(sorted(_DEFINED_CALLABLES.get(owner, ()))),
-                )
+                self.assertEqual(_sibling_bindings(owner), ())
 
 
 class LoggerChannelTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Layering, owner-surface, and call-site checks for the skill owners."""
+"""Layering and call-site checks for the skill owners."""
 from __future__ import annotations
 
 import unittest
@@ -24,22 +24,6 @@ _DISCOVERY_OWNER = "discovery"
 _OWNER_MODULES = MappingProxyType({
     owner: import_module(f"{_PACKAGE}.{owner}")
     for owner in package_owners(_PACKAGE)
-})
-
-_EMIT_CATALOG = "_emit_repo_skill_catalog"
-
-# What a caller reaches each owner for: the per-tick catalog producer, the two
-# per-run codex collectors, and the name/level pair type the provenance-carrying
-# scan hands back. `__module__` is what holds them here, so the offered-tools
-# baseline `discover_codex_tools` answers with -- a plain tuple carrying no
-# stamp -- is pinned by `tests/skills/test_discovery.py` instead.
-_OWNED_CALLABLES = MappingProxyType({
-    _CATALOG_OWNER: (_EMIT_CATALOG,),
-    _DISCOVERY_OWNER: (
-        "SkillSource",
-        "discover_codex_tools",
-        "discover_local_skill_sources",
-    ),
 })
 
 # The one pass that drives the catalog owner, and the only workflow module that
@@ -107,21 +91,6 @@ class LayeringTest(unittest.TestCase):
             probe_import(owner).orchestrator_modules,
             _ROOT_PACKAGE_MODULES | {_PACKAGE, owner},
         )
-
-
-class OwnerSurfaceTest(unittest.TestCase):
-    """Each owner defines the names its callers reach it for."""
-
-    def test_owners_define_what_callers_reach_for(self) -> None:
-        # A name re-exported from elsewhere would leave a patch aimed here
-        # intercepting a copy while the definition kept answering.
-        for owner, owned in _OWNED_CALLABLES.items():
-            module = _OWNER_MODULES[owner]
-            for name in owned:
-                with self.subTest(owner=owner, name=name):
-                    self.assertEqual(
-                        getattr(module, name).__module__, module.__name__,
-                    )
 
 
 class CallSiteTest(unittest.TestCase):

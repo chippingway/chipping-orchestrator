@@ -116,13 +116,6 @@ class PublicSurfaceTest(unittest.TestCase):
             _OWNER_MODULES[_EVENTS_OWNER].build_record, _package.build_record,
         )
 
-    def test_no_owner_declares_a_surface_of_its_own(self) -> None:
-        # One `__all__` for the package, so a name cannot be published here
-        # and forgotten there.
-        for owner, module in _OWNER_MODULES.items():
-            with self.subTest(owner=owner):
-                self.assertNotIn("__all__", module.__dict__)
-
 
 class LayeringTest(unittest.TestCase):
     """The owners reach only what they compose, and every producer names them."""

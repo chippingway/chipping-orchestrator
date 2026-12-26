@@ -11,7 +11,6 @@ from orchestrator.git import (
     branch_transport,
     commands,
     credentials,
-    locks,
     ref_discovery,
     ref_transport,
     streaming,
@@ -39,17 +38,6 @@ _REF_LISTING_NAMES = ("_remote_ref_listing", "_remote_ref_names")
 # streamed runner beside it reads them rather than restating them.
 _HARDENING_POLICY_NAMES = ("_HARDENED_GIT_PREFIX", "_hardened_env")
 
-# The plumbing no caller outside the package reaches for, paired with the owner
-# that defines it: the no-prompt environment every git call is spawned with and
-# the whole per-target-root lock surface. Naming them keeps each owner's own
-# definitions asserted rather than assumed.
-_OWNER_DEFINED = (
-    ("_GIT_NO_PROMPT_ENV", commands),
-    ("_TARGET_ROOT_LOCKS", locks),
-    ("_TARGET_ROOT_LOCKS_LOCK", locks),
-    ("_target_root_lock", locks),
-)
-
 # What the credential owner defines and every token-bearing caller only
 # spends: the record such a call is built from, the session that yields one,
 # the per-repository lookup behind it, and the admission every such call enters
@@ -61,19 +49,6 @@ _CREDENTIAL_NAMES = (
     "_TokenOperation",
     "_TransportRefusal",
 )
-
-
-class PackageSurfaceTest(unittest.TestCase):
-    """The unpublished names stay owner-only."""
-
-    def test_unpublished_names_stay_owner_only(self) -> None:
-        # The workflow slice is a deliberate surface rather than the whole
-        # package: these names have no second import site at all, so the
-        # environment every git call is spawned with and the lock the worktree
-        # mutations serialize under stay reachable only where they are defined.
-        for owner_name, owner in _OWNER_DEFINED:
-            with self.subTest(name=owner_name):
-                self.assertIn(owner_name, owner.__dict__)
 
 
 class OwnerImportSiteTest(unittest.TestCase):

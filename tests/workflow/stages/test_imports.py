@@ -7,15 +7,53 @@ from __future__ import annotations
 import ast
 import pkgutil
 import unittest
+from importlib import import_module
 from pathlib import Path
+from types import MappingProxyType
 
 from orchestrator.workflow import stages as _stages
-from orchestrator.workflow.engine import stage_targets as _stage_targets
+from orchestrator.workflow.engine import pickup as _pickup, stage_targets as _stage_targets
+from orchestrator.workflow.state import WorkflowLabel
 from tests.support.import_probes import probe_import
 
 _PACKAGE = "orchestrator.workflow.stages"
 
 _WORKFLOW_PACKAGE = "orchestrator.workflow"
+
+_DECOMPOSITION = f"{_PACKAGE}.decomposition"
+
+_BLOCKED = f"{_DECOMPOSITION}.blocked"
+
+# Every module under the stage tree, read off disk and imported at module
+# scope, so collecting this file is what plants each in `sys.modules` -- and
+# what keeps an owner from being first imported by a test that has already
+# reloaded the modules it binds.
+_STAGE_MODULES = tuple(
+    import_module(found.name)
+    for found in pkgutil.walk_packages(_stages.__path__, prefix=f"{_PACKAGE}.")
+)
+
+# The module and handler each workflow label is dispatched to, and the
+# unlabeled entry's pickup start. A patch has to land on the module named here
+# to intercept a label's handler, so which owner a label gets is pinned here
+# rather than left to whatever the engine's table says.
+_HANDLER_TARGETS = MappingProxyType({
+    None: ("orchestrator.workflow.engine.pickup", "_handle_pickup"),
+    WorkflowLabel.DECOMPOSING: (f"{_DECOMPOSITION}.run", "_handle_decomposing"),
+    WorkflowLabel.READY: (_BLOCKED, "_handle_ready"),
+    WorkflowLabel.BLOCKED: (_BLOCKED, "_handle_blocked"),
+    WorkflowLabel.UMBRELLA: (f"{_DECOMPOSITION}.umbrella", "_handle_umbrella"),
+    WorkflowLabel.IMPLEMENTING: (f"{_PACKAGE}.implementing.handler", "_handle_implementing"),
+    WorkflowLabel.DOCUMENTING: (f"{_PACKAGE}.documenting.handler", "_handle_documenting"),
+    WorkflowLabel.VALIDATING: (f"{_PACKAGE}.validating.handler", "_handle_validating"),
+    WorkflowLabel.IN_REVIEW: (f"{_PACKAGE}.in_review.handler", "_handle_in_review"),
+    WorkflowLabel.FIXING: (f"{_PACKAGE}.fixing.handler", "_handle_fixing"),
+    WorkflowLabel.RESOLVING_CONFLICT: (
+        f"{_PACKAGE}.conflicts.handler", "_handle_resolving_conflict",
+    ),
+    WorkflowLabel.QUESTION: (f"{_PACKAGE}.question.handler", "_handle_question"),
+    WorkflowLabel.DISCUSSION: (f"{_PACKAGE}.discussion.handler", "_handle_discussion"),
+})
 
 # The stage packages a branch is handed between, no two of which may import
 # each other: a pair that does is one package split in two, which neither half
@@ -104,6 +142,46 @@ class OwnerTreeImportSiteTest(unittest.TestCase):
                 continue
             with self.subTest(label=label):
                 self.assertIn(module_name.rpartition(".")[0], stage_packages)
+
+
+class DispatchTargetTest(unittest.TestCase):
+    """Each label, the pickup start, and the cleanup sweep name their owner.
+
+    `tests/workflow/engine/test_dispatch.py` proves every target imports and
+    is callable; this is where which handler each one gets is held.
+    """
+
+    def test_each_label_resolves_to_its_handler(self) -> None:
+        # Both key sets are walked, so a label the engine routes that is
+        # missing here fails under that label, as does one it dropped.
+        targets = _stage_targets._STAGE_HANDLER_TARGETS
+        for label in sorted(targets.keys() | _HANDLER_TARGETS.keys(), key=str):
+            with self.subTest(label=label):
+                self.assertEqual(
+                    targets.get(label), _HANDLER_TARGETS.get(label),
+                    msg=f"handler for label {label}",
+                )
+
+    def test_the_cleanup_route_names_its_owner(self) -> None:
+        # The one handler no label chooses. It is deliberately absent from the
+        # label table -- an entry there would make it the handler for
+        # `decomposing` and `umbrella` open or closed -- so a module renamed
+        # out from under it would surface as a closed owner nothing settles.
+        module_name, handler_name = _stage_targets._CLEANUP_SWEEP_TARGET
+
+        self.assertTrue(callable(getattr(import_module(module_name), handler_name)))
+        self.assertNotIn(
+            _stage_targets._CLEANUP_SWEEP_TARGET,
+            _stage_targets._STAGE_HANDLER_TARGETS.values(),
+        )
+
+    def test_decompose_off_start_names_its_owner(self) -> None:
+        # `DECOMPOSE=off` runs the implementing handler inside the pickup tick,
+        # so the pickup start reads it off the owner the label routes to, for
+        # the same reason the dispatcher does.
+        module_name, handler_name = _HANDLER_TARGETS[WorkflowLabel.IMPLEMENTING]
+        source = Path(_pickup.__file__).read_text(encoding="utf-8")
+        self.assertIn(f"from {module_name} import {handler_name}", source)
 
 
 if __name__ == "__main__":
