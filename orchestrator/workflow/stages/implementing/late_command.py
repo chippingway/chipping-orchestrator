@@ -88,8 +88,7 @@ class _Reading:
     nothing apart from each other. `answer` is the reply to act on, `spoke`
     says whether any fresh trusted word of somebody else's is there at all --
     an already-answered run-grant command is none -- and `furthest` is how far
-    this look got -- ours, untrusted comments, and that command included,
-    since what a watermark records is what has been LOOKED at.
+    this look got (`late_command_reading._furthest_read`).
 
     `answer` and `spoke` are deliberately not one field: a None answer is two
     different threads. Nothing new on it is a park with nothing to do but

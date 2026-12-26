@@ -157,9 +157,11 @@ def _repinned(
 def _unproven_checkout(gate: _late_gate_models._Gate, published: str) -> bool:
     """Refuse the handoff where the checkout stopped being what was pushed.
 
-    It writes nothing, and that is what makes it crash-safe. The answer rides
-    the settlement's own write behind it, so a refusal and the receipt it
-    refuses over land together or not at all.
+    It makes no pinned write of its own, and that is what makes it crash-safe:
+    the refusal's state rides the settlement's own pinned write behind it, so
+    a refusal and the receipt it refuses over land on the record together or
+    not at all. A checkout guard that refuses may already have posted its park
+    notice, which is visible on the thread before that write.
 
     The two readings of the commit are asked only where the push had a commit
     to be about; whose checkout it is is asked either way, and again behind

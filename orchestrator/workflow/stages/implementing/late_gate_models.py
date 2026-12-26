@@ -94,7 +94,7 @@ class _PublicationEntry:
 
     @property
     def is_frozen(self) -> bool:
-        """Whether this entry names a publication a record may carry."""
+        """Whether no refusal stands on this entry; its fields may still be partial."""
         return not self.refusal
 
 
@@ -253,8 +253,8 @@ class _GateVerdict:
     """What the gate decided, and the exact commit it decided about.
 
     The SHA travels because the caller's next step is a push named against
-    it. It is empty where this gate has nothing to name: a candidate the
-    switch kept out of it was never proved here.
+    it. It is empty where this gate has nothing to name: fresh work the switch
+    kept out with no commit its caller named was never proved here.
 
     `permitted_sha` is the second commit and answers a different question: not
     "may this publish" but "did a rewrite permit prove out for it on THIS

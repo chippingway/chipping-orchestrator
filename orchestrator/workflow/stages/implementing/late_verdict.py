@@ -143,8 +143,9 @@ def _routed(gate: _Gate, generation: LateGeneration) -> bool:
 
     The measurement is made durable first, because the label is what makes
     another handler read this issue: a tick that dies between the two leaves a
-    live oversized generation under `workflow:implementing`, which the
-    dispatcher's own relabel guard puts back where the adjudication left it.
+    live oversized generation under the workflow label the issue had before
+    the route, and the dispatcher's own relabel guard moves it to
+    `workflow:decomposing`.
     The reverse order would hand the coordinator an issue whose record cannot
     say what is being adjudicated.
 

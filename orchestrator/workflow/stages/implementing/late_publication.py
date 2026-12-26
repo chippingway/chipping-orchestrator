@@ -8,10 +8,9 @@ record, and the measurement decide is asked here in one place.
 
 What comes back is never a bare permission. A hold means the caller pushes
 nothing and hands the issue on to nothing; whatever the gate did instead it
-has already done. Anything else carries the two
-commits the push has to be named and pinned by, plus the head the pull request
-is standing on now, which is what says whether the push has anything left to
-do at all.
+has already done. Anything else carries what the push is named and pinned by
+and, where this tick read the pull request, the head it is standing on now;
+`_PublishedCandidate` says where each of those is empty.
 
 Whether that publication has ENDED is this owner's too, and it is asked
 immediately before the push rather than beside the answer above. The

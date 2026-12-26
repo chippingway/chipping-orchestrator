@@ -176,11 +176,10 @@ def _superseded_pull_request(
     looking for a receipt this pass already read. What is left between the
     confirmation above and the write is nothing at all.
 
-    Guarded for the reason the plan road guards its fetch: by the time this
-    runs the children are already live, so an exception would strand them
-    behind a traceback instead of behind a retry. A reading that carried no
-    pull request carried a refusal, which the caller has already answered --
-    this is the floor under it, superseding nothing it was handed nothing for.
+    Guarded for the reason `_closed_over_notice` guards its fetch. A reading
+    that carried no pull request carried a refusal, which the caller has
+    already answered -- this is the floor under it, superseding nothing it was
+    handed nothing for.
     """
     if confirmed.pull_request is None:
         return False

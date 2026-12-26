@@ -174,7 +174,9 @@ def _still_activating(context: _LateContext) -> _LateDisposition | None:
     asked without the claim every earlier barrier takes: the generation now
     stands at `cleaning_up`, and a claim writes `owner_check` over that -- the
     very boundary the whole-ledger rule reads to decide whether a ref may go.
-    What follows it asks the latch alone (`_latch_stops`).
+    The closure checks after it ask the latch alone (`_latch_stops`); the
+    activation walk still reads the parent for a pause or backlog hold and
+    proves the supersession before a release.
 
     Three answers still, and the two that stop are not the same stop. A closed
     owner -- latched, or reported so by GitHub between the retirement write

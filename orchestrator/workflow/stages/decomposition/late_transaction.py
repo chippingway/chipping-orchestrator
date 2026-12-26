@@ -94,9 +94,7 @@ def _retired_split(
     Entered with the pull request settled and the children still `blocked`,
     which is the state this transaction's third claimed owner read is asked
     from, so a close observed between the supersession and here ends the
-    cycle before anything is retired. One more owner read, without a claim,
-    follows the retirement write, and only the latch is asked after that
-    (`late_retirement._handed_to_children`).
+    cycle before anything is retired.
     """
     stopped = _stopped_publishing(context)
     if stopped is not None:

@@ -167,9 +167,10 @@ def _rewritten(
     of it.
 
     Handed over whether or not this issue has an exemption to carry, since
-    only the gate holds the record that would say -- and empty of everything
-    where the switch kept the squash out of the gate, whose entry names a head
-    and no publication at all.
+    only the gate holds the record that would say. Where the switch kept the
+    squash out of the gate, the entry names only a head, so the rewrite keeps
+    its kind, both ends, the merge base, and that head as its lease, with no
+    pull request or source stage.
     """
     return _rewrite_values.LateRewrite(
         kind=_rewrite_values.LateRewriteKind.SQUASH,
