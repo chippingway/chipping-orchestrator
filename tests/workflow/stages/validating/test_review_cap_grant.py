@@ -95,12 +95,12 @@ class ReviewCapGrantInsideGuidanceTest(
         # to answer them first -- with the grant written, so the cap stays
         # widened, and the mark left below the comment, so those words stay
         # deliverable by the scan that owns the issue thread.
-        github, _, mocks = self._capped_tick(
+        world, mocks = self._capped_tick(
             _agent(last_message=REVIEW_APPROVED_MESSAGE),
         )
 
         mocks[RUN_AGENT].assert_not_called()
-        state = self._capped(github)
+        state = world.pinned()
         self.assertEqual(state.get(REVIEW_ROUND), config.MAX_REVIEW_ROUNDS - 1)
         self.assertEqual(state.get(LAST_ACTION_COMMENT_ID), ACTION_COMMENT_ID)
         self.assertEqual(state.get(USER_CONTENT_HASH), _before_the_comment())
@@ -114,7 +114,7 @@ class ReviewCapGrantInsideGuidanceTest(
         # posted stays on the thread. The command is therefore still owed,
         # and the agent-run grant that lifts the run-limit park hands back
         # the very park it was written on, for it to be honored for real.
-        github, issue, mocks = self._capped_tick(
+        world, mocks = self._capped_tick(
             _agent(last_message=REVIEW_APPROVED_MESSAGE),
             GRANT_COMMAND,
             **{
@@ -124,22 +124,22 @@ class ReviewCapGrantInsideGuidanceTest(
         )
 
         mocks[RUN_AGENT].assert_not_called()
-        state = self._capped(github)
+        state = world.pinned()
         self.assertEqual(state.get(REVIEW_ROUND), config.MAX_REVIEW_ROUNDS)
         self.assertEqual(state.get(PARK_REASON), RUN_LIMIT_PARK)
         self.assertEqual(state.get(USER_CONTENT_HASH), _before_the_comment())
         self.assertIsNone(state.get(OWES_A_ROUND))
 
-        self._buy_more_agent_runs(github, issue)
+        self._buy_more_agent_runs(world.github, world.issue)
         bought = self._run_validating(
-            github,
-            issue,
+            world.github,
+            world.issue,
             run_agent=_agent(last_message=REVIEW_APPROVED_MESSAGE),
             head_shas=[BEFORE_FIX_SHA],
         )
 
         bought[RUN_AGENT].assert_called_once()
-        state = self._capped(github)
+        state = world.pinned()
         self.assertEqual(state.get(REVIEW_ROUND), config.MAX_REVIEW_ROUNDS - 1)
         self.assertIsNone(state.get(PARK_REASON))
 
@@ -149,39 +149,39 @@ class ReviewCapGrantInsideGuidanceTest(
         # would reset that cap for free, and every cap after it. The answer
         # standing above the command is what says this road has dealt with
         # it, so the second cap keeps its park and its spent budget.
-        github, issue, _ = self._capped_tick(
+        world, _ = self._capped_tick(
             _agent(last_message=REVIEW_APPROVED_MESSAGE),
         )
-        self._park_at_the_cap_again(github, issue)
+        self._park_at_the_cap_again(world.github, world.issue)
 
         mocks = self._run_validating(
-            github, issue, run_agent=_agent(), head_shas=[BEFORE_FIX_SHA],
+            world.github, world.issue, run_agent=_agent(), head_shas=[BEFORE_FIX_SHA],
         )
 
         mocks[RUN_AGENT].assert_not_called()
-        state = self._capped(github)
+        state = world.pinned()
         self.assertEqual(state.get(REVIEW_ROUND), config.MAX_REVIEW_ROUNDS)
         self.assertEqual(state.get(PARK_REASON), REVIEW_CAP)
         self.assertEqual(
             len([
                 body
-                for _, body in github.posted_comments
+                for _, body in world.github.posted_comments
                 if CAP_RESET_MESSAGE in body
             ]),
             1,
         )
 
     def _capped_tick(self, review, comment_body: str = MIXED_COMMAND, **seed):
-        """One `review_cap` tick answering the grant comment, mixed by default."""
-        github, issue = self._seeded(
+        """One `review_cap` tick answering the grant comment, mixed by default; the world, and the tick's mocks."""
+        world = self._seeded(
             comment_body=comment_body,
             user_content_hash=_before_the_comment(),
             **seed,
         )
         mocks = self._run_validating(
-            github, issue, run_agent=review, head_shas=[BEFORE_FIX_SHA],
+            world.github, world.issue, run_agent=review, head_shas=[BEFORE_FIX_SHA],
         )
-        return github, issue, mocks
+        return world, mocks
 
     def _buy_more_agent_runs(self, github, issue) -> None:
         """Buy runs past the spent ledger, through the dispatch hold itself.

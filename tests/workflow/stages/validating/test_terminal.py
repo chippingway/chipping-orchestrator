@@ -9,11 +9,10 @@ from orchestrator import config
 from orchestrator.git.verification.models import VerifyResult
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakePR,
     FakePRRef,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow.fixtures import (
     _TEST_SPEC,
@@ -45,25 +44,22 @@ class HandleValidatingExternalMergeTest(unittest.TestCase, _PatchedWorkflowMixin
     """
 
     def test_external_merge_finalizes_to_done(self) -> None:
-        gh = FakeGitHubClient()
-        issue = make_issue(MERGED_ISSUE, label="workflow:validating")
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=MERGED_PR,
-            head_branch=MERGED_BRANCH,
-            head=FakePRRef(sha="cafe1234" * 5),
-            merged=True,
-            state="closed",
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
+        gh, issue = seeded(
             MERGED_ISSUE,
+            label="workflow:validating",
             pr_number=MERGED_PR,
             branch=MERGED_BRANCH,
             dev_agent="claude",
             dev_session_id="dev-sess",
             review_round=0,
         )
+        gh.add_pr(FakePR(
+            number=MERGED_PR,
+            head_branch=MERGED_BRANCH,
+            head=FakePRRef(sha="cafe1234" * 5),
+            merged=True,
+            state="closed",
+        ))
 
         mocks = self._run_validating(
             gh,
@@ -93,26 +89,23 @@ class HandleValidatingClosedIssueTest(unittest.TestCase, _PatchedWorkflowMixin):
     """
 
     def test_open_pr_marks_closed_issue_rejected(self) -> None:
-        gh = FakeGitHubClient()
-        issue = make_issue(CLOSED_ISSUE, label="workflow:validating")
-        issue.closed = True
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=OPEN_PR,
-            head_branch=CLOSED_ISSUE_BRANCH,
-            head=FakePRRef(sha="cafe1234" * 5),
-            merged=False,
-            state="open",
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
+        gh, issue = seeded(
             CLOSED_ISSUE,
+            label="workflow:validating",
             pr_number=OPEN_PR,
             branch=CLOSED_ISSUE_BRANCH,
             dev_agent="claude",
             dev_session_id="dev-sess",
             review_round=0,
         )
+        issue.closed = True
+        gh.add_pr(FakePR(
+            number=OPEN_PR,
+            head_branch=CLOSED_ISSUE_BRANCH,
+            head=FakePRRef(sha="cafe1234" * 5),
+            merged=False,
+            state="open",
+        ))
 
         mocks = self._run_validating(
             gh,
@@ -129,8 +122,17 @@ class HandleValidatingClosedIssueTest(unittest.TestCase, _PatchedWorkflowMixin):
 
 class _ApprovalHandoffFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self, **extra_state):
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        state = {
+            "pr_number": APPROVAL_PR,
+            "branch": APPROVAL_BRANCH,
+            "dev_agent": "claude",
+            "dev_session_id": "dev-sess",
+            "review_round": 0,
+            "pickup_comment_id": PICKUP_COMMENT_ID,
+            "orchestrator_comment_ids": [PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
+        }
+        state.update(extra_state)
+        gh, issue = seeded(
             APPROVAL_ISSUE,
             label="workflow:validating",
             comments=[
@@ -145,25 +147,14 @@ class _ApprovalHandoffFixtureMixin(_PatchedWorkflowMixin):
                     user=FakeUser("orchestrator"),
                 ),
             ],
+            **state,
         )
-        gh.add_issue(issue)
         pr = FakePR(
             number=APPROVAL_PR,
             head_branch=APPROVAL_BRANCH,
             head=FakePRRef(sha=SQUASHED_SHA),
         )
         gh.add_pr(pr)
-        state = {
-            "pr_number": APPROVAL_PR,
-            "branch": APPROVAL_BRANCH,
-            "dev_agent": "claude",
-            "dev_session_id": "dev-sess",
-            "review_round": 0,
-            "pickup_comment_id": PICKUP_COMMENT_ID,
-            "orchestrator_comment_ids": [PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
-        }
-        state.update(extra_state)
-        gh.seed_state(APPROVAL_ISSUE, **state)
         return gh, issue, pr
 
 

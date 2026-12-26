@@ -14,6 +14,7 @@ from orchestrator.workflow.stages.validating import (
     models as _models,
     state as _state,
 )
+from tests.support.fakes import seeded
 from tests.workflow import published_reports as _published_reports
 from tests.workflow.stages.validating import (
     validating_review_test_support as review_support,
@@ -237,7 +238,7 @@ class HandleValidatingReviewCapAddRoundsCommandTest(
         # DEVELOPER answers a request for a reviewer. Read off the note the
         # reviewer runs, and what records those words is the read that
         # round's own prompt was rendered from.
-        gh, issue = self._seeded(
+        world = self._seeded(
             comment_body=RETRY_CONTROL,
             awaiting_human=False,
             park_reason=None,
@@ -247,21 +248,21 @@ class HandleValidatingReviewCapAddRoundsCommandTest(
             ),
             **{OWES_A_ROUND: _state._ROUND_BOUGHT_BY_A_REPLY},
         )
-        state = gh.read_pinned_state(issue)
+        state = world.state()
         state.set(_state._ROUND_BOUGHT_THROUGH, _prompt_context._delivered_thread(
-            gh, issue, state,
+            world.github, world.issue, state,
         ).requirements_revision)
-        gh.write_pinned_state(issue, state)
+        world.github.write_pinned_state(world.issue, state)
 
         mocks = self._run_validating(
-            gh, issue, run_agent=_agent(last_message=REVIEW_APPROVED_MESSAGE),
+            world.github, world.issue, run_agent=_agent(last_message=REVIEW_APPROVED_MESSAGE),
         )
 
         self.assertEqual(mocks[RUN_AGENT].call_args[0][0], config.REVIEW_AGENT)
         self.assertNotIn(
-            DRIFT_NOTICE, "".join(body for _, body in gh.posted_comments),
+            DRIFT_NOTICE, "".join(body for _, body in world.github.posted_comments),
         )
-        state = self._capped(gh)
+        state = world.pinned()
         self.assertEqual(state.get(LAST_ACTION_COMMENT_ID), HUMAN_COMMENT_ID)
         self.assertIsNone(state.get(OWES_A_ROUND))
 
@@ -273,7 +274,8 @@ class HandleValidatingReviewCapAddRoundsCommandTest(
         # carried. The command alone is recorded, which on this thread moves
         # nothing: the answer already standing above it is then what keeps
         # this road from saying the same thing on every poll.
-        gh, issue = self._seeded(comment_body="/orchestrator add-review-rounds 0")
+        world = self._seeded(comment_body="/orchestrator add-review-rounds 0")
+        gh, issue = world
         issue.comments.insert(
             0,
             FakeComment(
@@ -287,7 +289,7 @@ class HandleValidatingReviewCapAddRoundsCommandTest(
             self._run_validating(gh, issue, run_agent=_agent())
 
         self.assertEqual(
-            self._capped(gh).get(LAST_ACTION_COMMENT_ID), ACTION_COMMENT_ID,
+            world.pinned().get(LAST_ACTION_COMMENT_ID), ACTION_COMMENT_ID,
         )
         self.assertEqual(
             len([body for _, body in gh.posted_comments if "ignored" in body]), 1,
@@ -380,11 +382,9 @@ class HandleValidatingReviewCapCommandGuardTest(
         # When the orchestrator first parks on the cap, the park comment
         # itself surfaces the command so an operator who has never seen
         # the syntax can copy/paste it from the guard_issue thread.
-        guard_github = FakeGitHubClient()
-        guard_issue = make_issue(CAP_MESSAGE_ISSUE, label=LABEL_VALIDATING)
-        guard_github.add_issue(guard_issue)
-        guard_github.seed_state(
+        guard_github, guard_issue = seeded(
             CAP_MESSAGE_ISSUE,
+            label=LABEL_VALIDATING,
             review_round=config.MAX_REVIEW_ROUNDS,
             pr_number=CAP_MESSAGE_PR,
             branch=_issue_branch(CAP_MESSAGE_ISSUE),
@@ -406,11 +406,9 @@ class HandleValidatingReviewCapCommandGuardTest(
         # tick's awaiting-human dispatch sees `park_reason=None` and the
         # `/orchestrator add-review-rounds` parser never runs -- the
         # command would silently fall through to the dev-resume branch.
-        guard_github = FakeGitHubClient()
-        guard_issue = make_issue(CAP_REASON_ISSUE, label=LABEL_VALIDATING)
-        guard_github.add_issue(guard_issue)
-        guard_github.seed_state(
+        guard_github, guard_issue = seeded(
             CAP_REASON_ISSUE,
+            label=LABEL_VALIDATING,
             review_round=config.MAX_REVIEW_ROUNDS,
             pr_number=CAP_REASON_PR,
             branch=_issue_branch(CAP_REASON_ISSUE),
@@ -435,11 +433,9 @@ class HandleValidatingReviewCapCommandGuardTest(
         # and route through the cap-reset path so the round actually
         # resets. Pre-seeded tests above cover the command parser in
         # isolation; this one closes the loop on the production sequence.
-        guard_github = FakeGitHubClient()
-        guard_issue = make_issue(CAP_RECOVERY_ISSUE, label=LABEL_VALIDATING)
-        guard_github.add_issue(guard_issue)
-        guard_github.seed_state(
+        guard_github, guard_issue = seeded(
             CAP_RECOVERY_ISSUE,
+            label=LABEL_VALIDATING,
             review_round=config.MAX_REVIEW_ROUNDS,
             pr_number=SECONDARY_PR,
             branch=_issue_branch(CAP_RECOVERY_ISSUE),
@@ -553,20 +549,18 @@ class ValidatingInterruptedResumeHandlerTest(unittest.TestCase, _PatchedWorkflow
     def test_content_change_resume_not_persisted(
         self,
     ) -> None:
-        interrupted_github = FakeGitHubClient()
-        interrupted_issue = make_issue(8, label=LABEL_VALIDATING)
-        interrupted_issue.comments.append(
-            FakeComment(
-                id=FOLLOWUP_COMMENT_ID,
-                body="tweak the wording",
-                user=FakeUser(HUMAN_LOGIN),
-            )
-        )
-        interrupted_github.add_issue(interrupted_issue)
         # A stale hash forces `_detect_user_content_change` to report drift
         # and route into the user-content-change resume.
-        interrupted_github.seed_state(
+        interrupted_github, interrupted_issue = seeded(
             8,
+            label=LABEL_VALIDATING,
+            comments=[
+                FakeComment(
+                    id=FOLLOWUP_COMMENT_ID,
+                    body="tweak the wording",
+                    user=FakeUser(HUMAN_LOGIN),
+                ),
+            ],
             user_content_hash="stale-hash-forces-drift",
             last_action_comment_id=PICKUP_COMMENT_ID,
             dev_agent=BACKEND_CLAUDE,
@@ -601,35 +595,32 @@ class ValidatingInterruptedResumeHandlerTest(unittest.TestCase, _PatchedWorkflow
         self.assertEqual(interrupted_state.get(LAST_ACTION_COMMENT_ID), PICKUP_COMMENT_ID)
 
     def test_human_interrupted_resume_not_persisted(self) -> None:
-        interrupted_github = FakeGitHubClient()
-        interrupted_issue = make_issue(9, label=LABEL_VALIDATING)
-        interrupted_issue.comments.append(
-            FakeComment(
-                id=HUMAN_RETRY_COMMENT_ID,
-                body="please retry",
-                user=FakeUser(HUMAN_LOGIN),
-            )
+        retry = FakeComment(
+            id=HUMAN_RETRY_COMMENT_ID,
+            body="please retry",
+            user=FakeUser(HUMAN_LOGIN),
         )
-        interrupted_github.add_issue(interrupted_issue)
         # Seed a matching content hash so `_detect_user_content_change`
         # returns None (no drift, no first-call persist) and the handler
         # reaches the awaiting-human resume path cleanly.
-        interrupted_github.seed_state(
+        interrupted = seeded(
             9,
+            label=LABEL_VALIDATING,
+            comments=[retry],
             awaiting_human=True,
             last_action_comment_id=1000,
-            user_content_hash=_content_hash._compute_user_content_hash(interrupted_issue, set()),
+            user_content_hash=_content_hash._compute_user_content_hash(make_issue(9, comments=[retry]), set()),
             dev_agent=BACKEND_CLAUDE,
             dev_session_id=DEV_SESSION,
             review_round=1,
             pr_number=INTERRUPTED_RESUME_PR,
             branch=_issue_branch(9),
         )
-        launched = Launched.over(interrupted_github, 9)
+        launched = Launched.over(interrupted.github, 9)
 
         interrupted_patches = self._run_validating(
-            interrupted_github,
-            interrupted_issue,
+            interrupted.github,
+            interrupted.issue,
             run_agent=_agent(
                 session_id=DEV_SESSION,
                 interrupted=True,
@@ -643,7 +634,7 @@ class ValidatingInterruptedResumeHandlerTest(unittest.TestCase, _PatchedWorkflow
         # Nothing but the resume's own charge and accounting persisted: the
         # park stays put and the human reply is re-consumed next tick against
         # a fresh dev session.
-        interrupted_state = launched.held(self, interrupted_github, 9)
+        interrupted_state = launched.held(self, interrupted.github, 9)
         self.assertTrue(interrupted_state.get(AWAITING_HUMAN))
         self.assertEqual(interrupted_state.get(LAST_ACTION_COMMENT_ID), 1000)
 
@@ -857,15 +848,15 @@ class HandleValidatingReviewerProviderStopTest(unittest.TestCase, _PatchedWorkfl
         The pull request carries the report its delivery published, so the
         record a tick could move is whole before any tick runs.
         """
-        github = FakeGitHubClient()
-        issue = make_issue(QUOTA_ISSUE, label=LABEL_VALIDATING)
-        github.add_issue(issue)
-        github.seed_state(
+        github, issue = seeded(
             QUOTA_ISSUE,
+            label=LABEL_VALIDATING,
             awaiting_human=True,
             park_reason=reason,
             last_action_comment_id=ACTION_COMMENT_ID,
-            user_content_hash=_content_hash._compute_user_content_hash(issue, set()),
+            user_content_hash=_content_hash._compute_user_content_hash(
+                make_issue(QUOTA_ISSUE, label=LABEL_VALIDATING), set(),
+            ),
             review_round=1,
             dev_session_id=DEV_SESSION,
             dev_agent=BACKEND_CLAUDE,

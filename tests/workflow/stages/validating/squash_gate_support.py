@@ -33,10 +33,9 @@ from orchestrator.workflow.stages.implementing import (
 )
 from tests.git.publication.publication_helpers import _spec
 from tests.support.fakes import (
-    FakeGitHubClient,
-    FakeLabel,
     FakePR,
     FakePRRef,
+    seeded,
 )
 
 # The stage the squash runs in. It has an edge to the adjudication, which is
@@ -115,6 +114,8 @@ class PublicationSeed:
     rewrote anything. A case about a refusal moves, closes, or unseeds it.
     """
 
+    # The issue whose number and title the subject is seeded under: the
+    # fixture's own where the case chose none.
     issue: Any = None
     head: str = ""
     state: str = OPEN
@@ -213,23 +214,14 @@ def _squash_gate(fixture, seed: PublicationSeed):
     """
     if seed.gate is not None:
         return seed.gate
-    issue = seed.issue or fixture._make_issue()
+    chosen = seed.issue or fixture._make_issue()
     _gate_base_read(fixture)
-    github = FakeGitHubClient()
-    # Seeded on the issue rather than written through the client, because the
-    # relabel that put it there happened long before this tick: a write from
-    # nothing would be the illegal transition the guard refuses.
-    issue.labels.append(FakeLabel(SQUASH_LABEL))
-    github.add_issue(issue)
-    github.add_pr(FakePR(
-        number=SQUASH_PR_NUMBER,
-        head_branch=fixture.branch,
-        head=FakePRRef(sha=seed.head or fixture._head_sha()),
-        merged=seed.state == MERGED,
-        state=CLOSED if seed.state == MERGED else seed.state,
-    ))
-    github.seed_state(
-        issue.number,
+    world = seeded(
+        chosen.number,
+        # Seeded wearing the label rather than relabeled through the client,
+        # because the relabel that put it there happened long before this tick:
+        # a write from nothing would be the illegal transition the guard refuses.
+        label=SQUASH_LABEL,
         pr_number=seed.pinned_number or SQUASH_PR_NUMBER,
         # Persisted beside the number, as every publication that opens a pull
         # request persists it: a record naming one without the other names no
@@ -237,10 +229,18 @@ def _squash_gate(fixture, seed: PublicationSeed):
         # could stand on it.
         branch=fixture.branch,
     )
+    world.issue.title = chosen.title
+    world.github.add_pr(FakePR(
+        number=SQUASH_PR_NUMBER,
+        head_branch=fixture.branch,
+        head=FakePRRef(sha=seed.head or fixture._head_sha()),
+        merged=seed.state == MERGED,
+        state=CLOSED if seed.state == MERGED else seed.state,
+    ))
     return _late_records._gate(
-        github,
+        world.github,
         _spec(base_branch=BASE_BRANCH_NAME, remote_name=REMOTE_NAME),
-        issue,
-        github.read_pinned_state(issue),
+        world.issue,
+        world.state(),
         fixture.work,
     )

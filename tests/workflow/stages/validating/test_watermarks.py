@@ -15,12 +15,11 @@ from orchestrator.workflow.engine import (
 from tests.support.fakes import (
     DEFAULT_PR_HEAD_SHA,
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakePRRef,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow import published_reports as _published_reports, verified_approvals as _verified
 from tests.workflow.fixtures import (
@@ -83,8 +82,7 @@ AGENT_ROLE = "agent_role"
 
 class _HumanFeedbackHandoffFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self):
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        gh, issue = seeded(
             HUMAN_FEEDBACK_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -99,8 +97,14 @@ class _HumanFeedbackHandoffFixtureMixin(_PatchedWorkflowMixin):
                     user=FakeUser(BOT_LOGIN),
                 ),
             ],
+            pr_number=HUMAN_FEEDBACK_PR,
+            branch=HUMAN_FEEDBACK_BRANCH,
+            dev_agent=BACKEND_CLAUDE,
+            dev_session_id=DEV_SESSION,
+            review_round=0,
+            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
+            pickup_comment_id=PICKUP_COMMENT_ID,
         )
-        gh.add_issue(issue)
         long_ago = datetime.now(UTC) - timedelta(hours=1)
         pr = FakePR(
             number=HUMAN_FEEDBACK_PR,
@@ -122,16 +126,6 @@ class _HumanFeedbackHandoffFixtureMixin(_PatchedWorkflowMixin):
             ],
         )
         gh.add_pr(pr)
-        gh.seed_state(
-            HUMAN_FEEDBACK_ISSUE,
-            pr_number=HUMAN_FEEDBACK_PR,
-            branch=HUMAN_FEEDBACK_BRANCH,
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            review_round=0,
-            orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
-            pickup_comment_id=PICKUP_COMMENT_ID,
-        )
         return gh, issue, pr
 
 
@@ -198,9 +192,8 @@ class ValidatingHandoffPreservesHumanFeedbackTest(
 
 class _PrePickupHandoffFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self, *, pr_conversation=(), delivered_after=0):
-        gh = FakeGitHubClient()
         long_ago = datetime.now(UTC) - timedelta(hours=1)
-        issue = make_issue(
+        gh, issue = seeded(
             PRE_PICKUP_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -223,19 +216,6 @@ class _PrePickupHandoffFixtureMixin(_PatchedWorkflowMixin):
                     created_at=long_ago,
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=PRE_PICKUP_PR,
-            head_branch=PRE_PICKUP_BRANCH,
-            head=FakePRRef(sha=REVIEWED_SHA),
-            mergeable=True,
-            check_state=CHECKS_SUCCESS,
-            issue_comments=list(pr_conversation),
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
-            PRE_PICKUP_ISSUE,
             pr_number=PRE_PICKUP_PR,
             branch=PRE_PICKUP_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -250,6 +230,15 @@ class _PrePickupHandoffFixtureMixin(_PatchedWorkflowMixin):
             delivered_after_comment_id=delivered_after,
             delivered_through_comment_id=PICKUP_COMMENT_ID,
         )
+        pr = FakePR(
+            number=PRE_PICKUP_PR,
+            head_branch=PRE_PICKUP_BRANCH,
+            head=FakePRRef(sha=REVIEWED_SHA),
+            mergeable=True,
+            check_state=CHECKS_SUCCESS,
+            issue_comments=list(pr_conversation),
+        )
+        gh.add_pr(pr)
         return gh, issue, pr
 
     def _run_after_handoff(self, github, issue, pr):
@@ -420,8 +409,7 @@ class RunLimitToInReviewTest(unittest.TestCase, _PatchedWorkflowMixin):
     """
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(
+        world = seeded(
             GRANTED_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -432,18 +420,6 @@ class RunLimitToInReviewTest(unittest.TestCase, _PatchedWorkflowMixin):
                     id=PARK_COMMENT_ID, body=PARKED_QUESTION, user=FakeUser(BOT_LOGIN),
                 ),
             ],
-        )
-        self.github.add_issue(self.issue)
-        self.pr = FakePR(
-            number=GRANTED_PR,
-            head_branch=GRANTED_BRANCH,
-            head=FakePRRef(sha=DEFAULT_PR_HEAD_SHA),
-            mergeable=True,
-            check_state=CHECKS_SUCCESS,
-        )
-        self.github.add_pr(self.pr)
-        self.github.seed_state(
-            GRANTED_ISSUE,
             pr_number=GRANTED_PR,
             branch=GRANTED_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -462,6 +438,16 @@ class RunLimitToInReviewTest(unittest.TestCase, _PatchedWorkflowMixin):
                 _run_ledger_values.AGENT_RUNS_USED: SPENT_RUNS,
             },
         )
+        self.github = world.github
+        self.issue = world.issue
+        self.pr = FakePR(
+            number=GRANTED_PR,
+            head_branch=GRANTED_BRANCH,
+            head=FakePRRef(sha=DEFAULT_PR_HEAD_SHA),
+            mergeable=True,
+            check_state=CHECKS_SUCCESS,
+        )
+        self.github.add_pr(self.pr)
 
     def test_the_grant_command_is_no_review(self) -> None:
         commanded = self._approved_over_a_grant()

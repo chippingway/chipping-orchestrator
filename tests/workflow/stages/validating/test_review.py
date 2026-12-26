@@ -7,7 +7,7 @@ from contextlib import ExitStack
 
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.workflow.engine import report_delivery as _report_delivery
-from tests.support.fakes import DEFAULT_PR_HEAD_SHA
+from tests.support.fakes import DEFAULT_PR_HEAD_SHA, seeded
 from tests.workflow.stages.validating import (
     validating_review_test_support as review_support,
 )
@@ -19,7 +19,6 @@ config = review_support.config
 FakeComment = review_support.FakeComment
 FakeGitHubClient = review_support.FakeGitHubClient
 FakeUser = review_support.FakeUser
-make_issue = review_support.make_issue
 EVENT_AGENT_SPAWN = review_support.EVENT_AGENT_SPAWN
 LABEL_DOCUMENTING = review_support.LABEL_DOCUMENTING
 LABEL_FIXING = review_support.LABEL_FIXING
@@ -809,18 +808,16 @@ class HandleValidatingFixLoopRoutingTest(
 
 class HandleValidatingAwaitingHumanResumeTest(unittest.TestCase, _PatchedWorkflowMixin):
     def seed_human_resume(self):
-        github = FakeGitHubClient()
-        issue = make_issue(7, label=LABEL_VALIDATING)
-        issue.comments.append(
-            FakeComment(
-                id=HUMAN_COMMENT_ID,
-                body="use sqlite please",
-                user=FakeUser(HUMAN_LOGIN),
-            ),
-        )
-        github.add_issue(issue)
-        github.seed_state(
+        github, issue = seeded(
             7,
+            label=LABEL_VALIDATING,
+            comments=[
+                FakeComment(
+                    id=HUMAN_COMMENT_ID,
+                    body="use sqlite please",
+                    user=FakeUser(HUMAN_LOGIN),
+                ),
+            ],
             awaiting_human=True,
             last_action_comment_id=ACTION_COMMENT_ID,
             dev_agent=BACKEND_CODEX,
@@ -866,18 +863,16 @@ class HandleValidatingAwaitingHumanResumeTest(unittest.TestCase, _PatchedWorkflo
         # carry over from earlier silent parks, and a later single empty
         # resume could tip an otherwise-healthy session past the
         # fresh-session threshold.
-        resume_github = FakeGitHubClient()
-        resume_issue = make_issue(SILENT_STREAK_ISSUE, label=LABEL_VALIDATING)
-        resume_issue.comments.append(
-            FakeComment(
-                id=HUMAN_COMMENT_ID,
-                body="please fix it",
-                user=FakeUser(HUMAN_LOGIN),
-            )
-        )
-        resume_github.add_issue(resume_issue)
-        resume_github.seed_state(
+        resume_github, resume_issue = seeded(
             SILENT_STREAK_ISSUE,
+            label=LABEL_VALIDATING,
+            comments=[
+                FakeComment(
+                    id=HUMAN_COMMENT_ID,
+                    body="please fix it",
+                    user=FakeUser(HUMAN_LOGIN),
+                ),
+            ],
             awaiting_human=True,
             last_action_comment_id=ACTION_COMMENT_ID,
             dev_agent=BACKEND_CLAUDE,

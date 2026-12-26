@@ -22,6 +22,7 @@ FakeComment = fakes.FakeComment
 FakeGitHubClient = fakes.FakeGitHubClient
 FakeUser = fakes.FakeUser
 make_issue = fakes.make_issue
+seeded = fakes.seeded
 
 EVENT_AGENT_SPAWN = fixtures.EVENT_AGENT_SPAWN
 LABEL_DOCUMENTING = fixtures.LABEL_DOCUMENTING
@@ -69,6 +70,8 @@ FOLLOWUP_COMMENT_ID = 1200
 CAP_COMMAND_ID = 2000
 ACTION_COMMENT_ID = 950
 DEV_SESSION = "dev-sess"
+# The body every parked issue a continue command is tried on carries.
+_REQUIREMENTS = "the requirements"
 
 # The head a fix run starts on and the head it leaves the checkout at. The
 # second IS the commit the size gate proves that checkout to, because in
@@ -96,9 +99,6 @@ AWAITING_HUMAN = "awaiting_human"
 
 class FreshReviewFixtureMixin(_PatchedWorkflowMixin):
     def _seeded(self, **state):
-        github = FakeGitHubClient()
-        issue = make_issue(FRESH_REVIEW_ISSUE, label=LABEL_VALIDATING)
-        github.add_issue(issue)
         defaults = {
             PR_NUMBER: FRESH_REVIEW_PR,
             "branch": _issue_branch(FRESH_REVIEW_ISSUE),
@@ -107,13 +107,9 @@ class FreshReviewFixtureMixin(_PatchedWorkflowMixin):
             REVIEW_ROUND: 0,
         }
         defaults.update(state)
-        github.seed_state(FRESH_REVIEW_ISSUE, **defaults)
-        _open_pr_for(
-            github,
-            issue_number=FRESH_REVIEW_ISSUE,
-            pr_number=defaults[PR_NUMBER],
-        )
-        return github, issue
+        world = seeded(FRESH_REVIEW_ISSUE, label=LABEL_VALIDATING, **defaults)
+        _open_pr_for(world.github, issue_number=FRESH_REVIEW_ISSUE, pr_number=defaults[PR_NUMBER])
+        return world
 
     def _assert_dev_fix_call(self, mocks) -> None:
         self.assertEqual(mocks[RUN_AGENT].call_count, 2)
@@ -135,9 +131,6 @@ class FreshReviewFixtureMixin(_PatchedWorkflowMixin):
 
 class FixLoopFixtureMixin(_PatchedWorkflowMixin):
     def _seeded(self, *, stale_label_cache=False, **state):
-        github = FakeGitHubClient(stale_label_cache=stale_label_cache)
-        issue = make_issue(FIX_LOOP_ISSUE, label=LABEL_VALIDATING)
-        github.add_issue(issue)
         defaults = {
             PR_NUMBER: FIX_LOOP_PR,
             "branch": _issue_branch(FIX_LOOP_ISSUE),
@@ -146,13 +139,10 @@ class FixLoopFixtureMixin(_PatchedWorkflowMixin):
             REVIEW_ROUND: 0,
         }
         defaults.update(state)
-        github.seed_state(FIX_LOOP_ISSUE, **defaults)
-        _open_pr_for(
-            github,
-            issue_number=FIX_LOOP_ISSUE,
-            pr_number=defaults[PR_NUMBER],
-        )
-        return github, issue
+        github = FakeGitHubClient(stale_label_cache=stale_label_cache)
+        world = seeded(FIX_LOOP_ISSUE, label=LABEL_VALIDATING, github=github, **defaults)
+        _open_pr_for(github, issue_number=FIX_LOOP_ISSUE, pr_number=defaults[PR_NUMBER])
+        return world
 
     def _changes_requested_review(self):
         return _agent(
@@ -179,18 +169,16 @@ class ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
         second voice it would demote the command to prose and buy a developer
         run over words nobody meant as requirements.
         """
-        github = FakeGitHubClient()
-        issue = make_issue(number, label=LABEL_VALIDATING, body="the requirements")
-        issue.comments.append(
+        comments = [
             FakeComment(
                 id=HUMAN_COMMENT_ID,
                 body=command,
                 user=FakeUser("dave"),
             ),
-        )
+        ]
         recorded = []
         if under_our_notice:
-            issue.comments.append(
+            comments.append(
                 FakeComment(
                     id=PARK_NOTICE_COMMENT_ID,
                     body=f"{PARK_NOTICE}\n\n{ORCHESTRATOR_COMMENT_MARKER}",
@@ -198,9 +186,13 @@ class ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
                 ),
             )
             recorded = [PARK_NOTICE_COMMENT_ID]
-        github.add_issue(issue)
-        github.seed_state(
+        # The requirements as the parked issue carries them, hashed before the
+        # issue is registered because the hash is part of what it is seeded with.
+        requirements = make_issue(number, body=_REQUIREMENTS, comments=comments)
+        world = seeded(
             number,
+            label=LABEL_VALIDATING,
+            comments=comments,
             awaiting_human=True,
             park_reason=park_reason,
             last_action_comment_id=ACTION_COMMENT_ID,
@@ -211,10 +203,11 @@ class ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
             review_round=1,
             pr_number=RESUME_PR,
             branch=_issue_branch(number),
-            user_content_hash=_content_hash._compute_user_content_hash(issue, set()),
+            user_content_hash=_content_hash._compute_user_content_hash(requirements, set()),
         )
-        _open_pr_for(github, issue_number=number, pr_number=RESUME_PR)
-        return github, issue
+        world.issue.body = _REQUIREMENTS
+        _open_pr_for(world.github, issue_number=number, pr_number=RESUME_PR)
+        return world
 
     def _assert_retry_result(self, github, mocks) -> None:
         self.assertEqual(mocks[RUN_AGENT].call_count, 1)
@@ -234,17 +227,13 @@ class ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
 
 class ReviewCapFixtureMixin(_PatchedWorkflowMixin):
     def _seeded(self, *, comment_body: str | None = None, **state):
-        github = FakeGitHubClient()
-        issue = make_issue(REVIEW_CAP_ISSUE, label=LABEL_VALIDATING)
-        if comment_body is not None:
-            issue.comments.append(
-                FakeComment(
-                    id=HUMAN_COMMENT_ID,
-                    body=comment_body,
-                    user=FakeUser(HUMAN_LOGIN),
-                ),
-            )
-        github.add_issue(issue)
+        comments = () if comment_body is None else [
+            FakeComment(
+                id=HUMAN_COMMENT_ID,
+                body=comment_body,
+                user=FakeUser(HUMAN_LOGIN),
+            ),
+        ]
         defaults = {
             AWAITING_HUMAN: True,
             "park_reason": REVIEW_CAP,
@@ -256,17 +245,9 @@ class ReviewCapFixtureMixin(_PatchedWorkflowMixin):
             "branch": _issue_branch(REVIEW_CAP_ISSUE),
         }
         defaults.update(state)
-        github.seed_state(REVIEW_CAP_ISSUE, **defaults)
-        _open_pr_for(
-            github,
-            issue_number=REVIEW_CAP_ISSUE,
-            pr_number=defaults[PR_NUMBER],
-        )
-        return github, issue
-
-    def _capped(self, github) -> dict:
-        """What the cap park's pinned comment holds now."""
-        return github.pinned_data(REVIEW_CAP_ISSUE)
+        world = seeded(REVIEW_CAP_ISSUE, label=LABEL_VALIDATING, comments=comments, **defaults)
+        _open_pr_for(world.github, issue_number=REVIEW_CAP_ISSUE, pr_number=defaults[PR_NUMBER])
+        return world
 
     def _assert_reviewer_spawn(self, github) -> None:
         reviewer_spawns = [
@@ -283,26 +264,17 @@ class ReviewCapFixtureMixin(_PatchedWorkflowMixin):
 
 class InterruptedFixFixtureMixin:
     def _seeded(self, **state):
-        github = FakeGitHubClient()
-        issue = make_issue(HUMAN_RESUME_ISSUE, label=LABEL_VALIDATING)
-        github.add_issue(issue)
-        github.seed_state(HUMAN_RESUME_ISSUE, **state)
-        return github, github.read_pinned_state(issue), issue
+        world = seeded(HUMAN_RESUME_ISSUE, label=LABEL_VALIDATING, **state)
+        return world.github, world.state(), world.issue
 
 
 class ResumeTrustFixtureMixin(_PatchedWorkflowMixin):
     def _seed_cap_park(self, github, *, author, body):
-        issue = make_issue(TRUST_CAP_ISSUE, label=LABEL_VALIDATING)
-        issue.comments.append(
-            FakeComment(
-                id=HUMAN_COMMENT_ID,
-                body=body,
-                user=FakeUser(author),
-            ),
-        )
-        github.add_issue(issue)
-        github.seed_state(
+        world = seeded(
             TRUST_CAP_ISSUE,
+            label=LABEL_VALIDATING,
+            github=github,
+            comments=[FakeComment(id=HUMAN_COMMENT_ID, body=body, user=FakeUser(author))],
             awaiting_human=True,
             park_reason=REVIEW_CAP,
             last_action_comment_id=ACTION_COMMENT_ID,
@@ -312,23 +284,15 @@ class ResumeTrustFixtureMixin(_PatchedWorkflowMixin):
             pr_number=CAP_REASON_PR,
             branch=_issue_branch(TRUST_CAP_ISSUE),
         )
-        _open_pr_for(
-            github, issue_number=TRUST_CAP_ISSUE, pr_number=CAP_REASON_PR,
-        )
-        return issue
+        _open_pr_for(github, issue_number=TRUST_CAP_ISSUE, pr_number=CAP_REASON_PR)
+        return world.issue
 
     def _seed_reviewer_timeout_park(self, github, *, author):
-        issue = make_issue(TRUST_RETRY_ISSUE, label=LABEL_VALIDATING)
-        issue.comments.append(
-            FakeComment(
-                id=FOLLOWUP_COMMENT_ID,
-                body="please retry",
-                user=FakeUser(author),
-            ),
-        )
-        github.add_issue(issue)
-        github.seed_state(
+        world = seeded(
             TRUST_RETRY_ISSUE,
+            label=LABEL_VALIDATING,
+            github=github,
+            comments=[FakeComment(id=FOLLOWUP_COMMENT_ID, body="please retry", user=FakeUser(author))],
             awaiting_human=True,
             park_reason="reviewer_timeout",
             last_action_comment_id=ACTION_COMMENT_ID,
@@ -338,10 +302,8 @@ class ResumeTrustFixtureMixin(_PatchedWorkflowMixin):
             pr_number=SECONDARY_PR,
             branch=_issue_branch(TRUST_RETRY_ISSUE),
         )
-        _open_pr_for(
-            github, issue_number=TRUST_RETRY_ISSUE, pr_number=SECONDARY_PR,
-        )
-        return issue
+        _open_pr_for(github, issue_number=TRUST_RETRY_ISSUE, pr_number=SECONDARY_PR)
+        return world.issue
 
 
 class CapRecoveryAssertionsMixin:

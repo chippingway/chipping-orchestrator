@@ -155,10 +155,6 @@ class _SquashTickMixin:
         """A push that lands and moves the pull request onto what it sent."""
         return _squash_races._LandsOnTheRemote(self, gate)
 
-    def _pinned(self, gate) -> dict:
-        """The pinned comment as the client durably holds it."""
-        return dict(gate.gh.pinned_data(gate.issue.number))
-
     def _assert_branch_carries(self, commits: int) -> None:
         """How many commits the topic branch stands on over its base."""
         self.assertEqual(len(self._commits_on_branch()), commits)
