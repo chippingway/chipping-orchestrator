@@ -128,11 +128,12 @@ def _forgets_the_reported_proof(
     something has already been said, and it costs a request on the rare tick a
     verdict actually moves.
 
-    A write that raises can leave the proof on the COMMENT, which is the safe
-    way round: the record has been made and a later tick reading that comment
-    may make it again, rather than a settled transfer nobody ever announced.
-    So it is logged and the tick carries on; the drop stays staged, and a
-    later write this tick makes carries it.
+    A write that raises an ordinary exception can leave the proof on the
+    COMMENT, which is the safe way round: the record has been made and a
+    later tick reading that comment may make it again, rather than a settled
+    transfer nobody ever announced. So it is logged and the tick carries on;
+    the drop stays staged, and a later write this tick makes carries it.
+    `RecordRefused` propagates instead.
     """
     _rewrites.forget_transfer_proof(gate.state)
     try:

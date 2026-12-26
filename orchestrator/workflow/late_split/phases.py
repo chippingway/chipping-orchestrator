@@ -36,9 +36,10 @@ class LatePhase(StrEnum):
 
 # The boundaries a split TRANSACTION owns. A record standing at one of them
 # is inside that transaction, which may have created a child it has not
-# recorded yet -- a child is created before the write that records it, so in
-# that window the ledger is empty and the phase is the only evidence the
-# transaction began.
+# recorded yet -- a child is created before the write that records it, so the
+# register can be short of the children on GitHub. The phase, with the
+# expected-children count written beside `splitting`, is what says the
+# transaction got that far (`late_cleanup_proof._split_began`).
 IN_FLIGHT_PHASES = frozenset((
     LatePhase.SNAPSHOTTING,
     LatePhase.SPLITTING,

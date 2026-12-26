@@ -169,10 +169,8 @@ def _moved_stage_debt(
     go onto a branch that stage knows nothing about and the handler behind it
     would be dispatched over the result.
 
-    Announced ONCE, for the reason every refusal in this owner is: nothing
-    this process can repair is behind it -- a human moved the label, and only
-    a human can put it back -- so a fresh mention every poll would be one
-    nobody can answer any faster.
+    Announced ONCE: nothing this process can repair is behind it -- a human
+    moved the label, and only a human can put it back.
     """
     log.error(
         "issue=#%d owes a push onto a pull request and is labelled %r, which "
@@ -309,9 +307,8 @@ def _unreachable_debt(gate: _late_gate_models._Gate, unpayable: str) -> bool:
 
     Announced ONCE. The condition is not one this process can repair -- the
     commit is on a host this one is not, or behind a checkout an operator has
-    to restore -- so a fresh notice every poll would be a mention nobody can
-    answer any faster. A park already standing for the same reading is left
-    exactly as it is.
+    to restore. A park already standing for the same reading is left exactly
+    as it is.
     """
     if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
         log.warning(

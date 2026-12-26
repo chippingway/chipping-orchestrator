@@ -4915,8 +4915,9 @@ rather than preserving.
   starting a new one. It is a boundary marker rather than a resume token: the owner-read claim every retry passes
   through rewrites it to `owner_check` short of a transaction in flight, and a record an earlier binary wrote may carry
   `owner_check` over one, so a step that has to know whether it already ran keys on its own durable
-  fact instead — the ledger entry for the snapshot and the branch, the recorded `children` for the children, and
-  `decomposed_at` for the one comment a split owes its parent.
+  fact instead — the ledger entry for the snapshot and the branch, the generation's `late_split_children` register for
+  the children, and `late_links_announced` with the generation's own thread marker for the one comment a split owes its
+  parent.
 - **Measurement retries.** `late_measurement_miss_count` and `late_measurement_failure` are the record of a reading
   that did *not* happen: how many consecutive readings this CANDIDATE has lost — across generations, since a base the
   remote would not name records none and the next reading of that same commit freezes afresh under a new one — and the
@@ -5542,7 +5543,7 @@ rather than preserving.
   Being unreadable is not being absent, and the difference is what a WRITER asks. A grant replaces the whole group
   rather than adding beside it, so a group that CLAIMS the commit currently exempt and cannot be read back is
   evidence a transfer may not overwrite to repair: the permit refuses, the exemption stays where the adjudication
-  put it, and the rewrite is measured by the ordinary gate until a human settles the comment. A group whose
+  put it, and the rewrite publishes on no permit until a human settles the comment. A group whose
   phase-bound end (`late_rewrite_to_sha` once `published`, `late_rewrite_from_sha` before) names some other commit
   is the one exception, and it is not a claim about anything a
   transfer is doing — the exemption moved on since, which dropped the identity and left this group describing a

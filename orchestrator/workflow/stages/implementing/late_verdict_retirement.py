@@ -62,13 +62,12 @@ def _retired(
     """Drop this generation durably, BEFORE the publication it licenses.
 
     The write is the point, and it is one the caller cannot defer. What
-    follows a retirement is `_on_commits`, which pushes a branch, opens a pull
-    request, and moves the label to `workflow:validating` -- and the pinned
-    write that would have carried the retirement comes after all of it. A tick
-    that died in that window would leave a published pull request under
-    `validating` over a generation that still says `measuring`: the branch
-    frozen out of the base refresh for good, and a close on that issue read by
-    the cancellation guard as a live cycle to end.
+    follows a retirement is the publication it licenses, and the pinned write
+    that would have carried the retirement comes after all of it. A tick that
+    died in that window would leave a published pull request over a
+    generation that still says `measuring`: the branch frozen out of the base
+    refresh for good, and a close on that issue read by the cancellation
+    guard as a live cycle to end.
 
     True is the answer that stops the publication: a close ended this cycle
     instead, so nothing may be pushed, opened, or handed to review on an issue

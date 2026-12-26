@@ -3,9 +3,10 @@
 """Grant or refuse an exemption transfer and persist its permission with publication debt.
 
 Evidence, publication, checkout, owner, base, and authorization checks run
-in their fixed order before contribution proof. A write that raises restores
-the in-memory state it started from and refuses the permit; a proved rollback
-abandons only its outstanding permission.
+in their fixed order before contribution proof. A write that raises an
+ordinary exception restores the in-memory state it started from and refuses
+the permit (`RecordRefused` propagates); a proved rollback abandons only its
+outstanding permission.
 The terms and the two phases are on `docs/state-machine.md#pinned-state`
 ("Exemption identity and rotation").
 """
@@ -134,8 +135,8 @@ def _authorized(
     verdict that follows this call finds the debt already down for the
     same commit and leaves it exactly as it is.
 
-    Answers whether that write was confirmed. One that was not refuses the
-    permit, so the caller reports none.
+    Answers False where that write raised, so the caller reports no permit;
+    `_persisted` says what it does not tell apart.
     """
     before = dict(gate.state.state_data)
     log.info(
@@ -165,7 +166,9 @@ def _persisted(gate: _late_gate_models._Gate, before: dict) -> bool:
     What the remote holds after an unconfirmed write stays unknown, as for
     every unconfirmed write (contract C-06), and a later tick reads it afresh.
     A record admission refuses (`RecordRefused`) propagates, for the
-    dispatcher to answer.
+    dispatcher to answer, with the payload still staged. A write the pinned
+    writer declines without raising leaves `synced` unset, which this does
+    not read, so it answers True.
 
     Restored by content rather than by re-reading GitHub, because the read
     that would supply one is the request that just failed -- and because what

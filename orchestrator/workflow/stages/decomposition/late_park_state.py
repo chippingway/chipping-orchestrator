@@ -3,8 +3,8 @@
 """The durable claim a late park and its generation make together.
 
 Park reasons and pinned keys belong beside the predicates that read them.
-Every late writer commits its generation through this owner, so a park and
-whatever the step staged reach GitHub in one write. Notice delivery may only
+`_persist` commits the generation a tick reached and whatever the step
+staged beside it, a park included, in one write. Notice delivery may only
 follow that write; its own recovery owner reads the same state predicates.
 
 The consumed-comment watermark is shared with later workflow stages. A reply

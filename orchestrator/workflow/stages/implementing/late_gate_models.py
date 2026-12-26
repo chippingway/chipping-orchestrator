@@ -236,21 +236,13 @@ class _Entered:
     # destroys its own before-state.
     rewrite: LateRewrite | None = None
     # Whether the permit is the whole of what may license this publication.
-    #
-    # Off is the ordinary answer and the one every publishing seam gives: a
-    # permit that refuses leaves the candidate to the cumulative reading, and
-    # a count under the ceiling publishes the same commit on the count rather
-    # than on the exemption. That is right for a caller DECIDING whether to
-    # publish a rewrite it has just made.
-    #
-    # On is the recovery, and it is right there for the opposite reason. It
-    # holds a transfer it already knows about -- a permission the grant left,
-    # or evidence re-derived from the record -- and what it is finishing is a
-    # publication, not deciding one. Measured instead, a count under the
-    # ceiling would report the recovery as landed with the verdict still on
-    # the commit a human ruled on, and a count over it would route an
-    # adjudicated change into a second adjudication with the pull request
-    # already open over the work.
+    # Off for every publishing seam: a permit that refuses there leaves the
+    # candidate to the cumulative reading. On only for the crash recovery,
+    # whose protocol is on the published-PR size gate's docs. Measured there,
+    # a count under the ceiling would report the recovery as landed with the
+    # verdict still on the commit a human ruled on, and a count over it would
+    # route an adjudicated change into a second adjudication with the pull
+    # request already open over the work.
     permit_only: bool = False
 
 

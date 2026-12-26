@@ -64,9 +64,8 @@ _ROUTED_ON_PUBLICATION_NOTICE = (
 def _settled(gate: _Gate, generation: LateGeneration) -> bool:
     """What a measured candidate earns: adjudication, or the ordinary push.
 
-    Strictly past the ceiling, which is the record's own comparison: a
-    candidate exactly at the configured value publishes, so the trigger cannot
-    move by one line when the threshold is retuned. An oversized one goes to
+    Strictly past the ceiling, by the record's own comparison
+    (`LateGeneration.is_oversized`). An oversized one goes to
     the adjudication or, where an exemption already names it, waits for the
     authorization `late_consent` owns.
 

@@ -109,9 +109,10 @@ def _whole_ledger(state: PinnedState, generation: LateGeneration) -> bool:
     before the first child exists, so an owner a human closed in that interval
     has no consumers because there are none, and `all(())` settles it.
 
-    A loop the RECORD proves finished is whole at any boundary, which is
-    asked before the phase is consulted at all -- see `_every_child_recorded`.
-    Two writers make that necessary and neither is a bug: `splitting` is
+    Asked in this order: a boundary past the loop, then a ledger sealed for
+    the cycle it NAMES, then a loop the RECORD proves finished
+    (`_every_child_recorded`), which is whole at any boundary. Two writers
+    make that last reading necessary and neither is a bug: `splitting` is
     written before the first create and again beside every child recorded, so
     the phase alone cannot say which end of the loop a record sits at; and a
     retried transaction rewrites `snapshotting` over whatever it reached, so a
@@ -124,8 +125,6 @@ def _whole_ledger(state: PinnedState, generation: LateGeneration) -> bool:
     for one already in flight is evidence no phase write ever touched. Past
     the loop the phase needs no corroboration: the transaction reaches
     `superseding` only once every child is created and recorded.
-
-    A ledger sealed for the cycle it NAMES answers ahead of all of it.
 
     Which phase answers, for a cycle whose own `phase` field has been taken
     over by its cancellation, is `_accounted_at`'s question.

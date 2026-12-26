@@ -358,8 +358,7 @@ _FIELD_READS = MappingProxyType({
 def _parks_the_damage(gate: _late_gate_models._Gate, refusal: str) -> bool:
     """Stop a tick whose record claims a reading it cannot produce.
 
-    Announced ONCE. Nothing this process can repair is behind it, so a fresh
-    notice every poll would be a mention nobody can answer any faster; a park
+    Announced ONCE, since nothing this process can repair is behind it; a park
     already standing for the same reading is left exactly as it is.
     """
     if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:

@@ -123,16 +123,16 @@ def _persisted(
     Every step behind a checkpoint -- the held pull request closed, a branch
     or a ref deleted, a checkout torn down, the terminal written -- acts on
     the record saying what the checkpoint wrote, so a write the comment did
-    not take ends the pass rather than being a step of it. The writer answers
-    one it refused without saying so: over a record admission refuses, which a
-    human can edit the comment into after the pass read it, under the writer
-    claim the pass holds; over a withheld state; or with no account to
-    authenticate by. What it does leave is `synced`, which only a write that
-    lands sets -- so it is cleared first, and a write that leaves it clear
-    raises. Whatever holds the pass hands the failure back as it would any
-    other: the cleanup observation keeps its reading, a receipt scan's claim
-    is given back, and the tick's per-issue isolation logs it. The next pass
-    reads the record afresh.
+    not take ends the pass rather than being a step of it. The writer raises
+    `RecordRefused` over a comment admission refuses, which a human can edit
+    the comment into after the pass read it, and declines without saying so
+    over a withheld state, a payload admission refuses, or no account to
+    authenticate by. What a decline does leave is `synced`, which only a
+    write that lands sets -- so it is cleared first, and a write that leaves
+    it clear raises. Whatever holds the pass hands the failure back as it
+    would any other: the cleanup observation keeps its reading, a receipt
+    scan's claim is given back, and the tick's per-issue isolation logs it.
+    The next pass reads the record afresh.
     """
     _late_state.write_late_generation(state, generation)
     state.synced = None

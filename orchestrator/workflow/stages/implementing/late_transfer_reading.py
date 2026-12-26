@@ -82,20 +82,12 @@ def _unreadable_authorization(
 ) -> str:
     """Why a claim already standing here forbids replacing it, or "".
 
-    A grant writes the whole authorization group, so it does not add a record
-    beside one -- it destroys whatever was there. Where that was a claim about
-    the very commit this issue exempts and this build cannot read it back --
-    a member missing, a field hand-edited, a kind or a phase from somewhere
-    else -- overwriting it would repair evidence nobody checked, under the
-    authority of a transfer this owner is in the middle of deciding.
-
-    So it refuses, which costs the exemption nothing: the record stays exactly
-    as it stands until a human settles what is on the comment.
-
-    A group describing some OTHER commit is not that claim and is replaced
-    without ceremony: the exemption moved on since, so what is left names a
-    commit nothing exempts and is not evidence for anything this issue still
-    holds.
+    Refuses where a group claiming the commit this issue exempts cannot be
+    read back whole -- a member missing, a field hand-edited, a kind or a
+    phase from somewhere else -- and leaves the record exactly as it stands
+    until a human settles the comment. A group naming some other commit is
+    not that claim. Why a grant may not overwrite the one and replaces the
+    other is in `docs/state-machine.md#pinned-state` ("Accepted candidate").
     """
     if not _rewrite_reading.claims_the_exemption(gate.state):
         return ""
@@ -112,22 +104,13 @@ def _disagreeing_authorization(gate: _late_gate_models._Gate, fingerprint: str) 
     reaches: the ends are checked against the evidence, the publication
     against the entry, and the exemption against the record -- while the
     digest between them would otherwise be carried forward untested and
-    written back as whatever this reading happened to take.
+    written back as whatever this reading happened to take. A digest that
+    disagrees with the contribution in front of it refuses the permit and
+    leaves the record exactly as it stands, since nothing here knows which of
+    the two the human ruled on.
 
-    That is a repair, and this owner may not make one. A permission whose
-    digest disagrees with the contribution actually in front of it is either a
-    record somebody edited or one taken under rules this build no longer
-    reads the same way, and in both the honest answer is that nothing here
-    knows which of the two digests the human ruled on. So the permit is
-    refused and the record is left exactly as it stands.
-
-    Asked only of a group claiming the commit this issue exempts, because that
-    is the only one a grant would overwrite. One describing some other commit
-    is replaced without ceremony and is evidence for nothing this issue still
-    holds, so its digest is not a claim about this contribution either.
-
-    A group that cannot be read whole is somebody else's refusal -- it comes
-    first, and reaching here means the record proved out in every other field.
+    Asked only of a group claiming the commit this issue exempts that reads
+    back whole; an unreadable one is `_unreadable_authorization`'s refusal.
     """
     if not _rewrite_reading.claims_the_exemption(gate.state):
         return ""

@@ -4,7 +4,8 @@
 
 The candidate must still be the commit its caller named. Publication
 receipts and existing permissions answer before a fresh or resumed count,
-and the verdict carries the basis that admitted the publication. What each
+and a verdict the gate decided carries the basis that admitted the
+publication. What each
 answer earns is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
 ("The size gate a committed candidate passes").
 """
@@ -48,8 +49,10 @@ def _holds_committed_work(
     instead -- a park, a route to the adjudication, a lost reading left to a
     quiet retry -- it has already done. Not held means the candidate is this
     repository's to publish -- measured small, decided about by a record, or
-    kept out of the gate by the switch -- and the SHA beside it is the commit
-    that earned that, which is what the push is then named against.
+    kept out of the gate by the switch -- and the SHA beside it, where the
+    gate proved one, is the commit the push is then named against. Fresh
+    work the switch kept out, with no commit its caller named, comes back
+    with neither SHA nor basis, and its caller names the commit itself.
     """
     recovering = isinstance(work, _RecoveredWork)
     recorded = work.candidate_sha if recovering else ""
@@ -179,21 +182,13 @@ def _permitted_only(
 ) -> _GateVerdict:
     """What a candidate may publish on where a permit is the only licence.
 
-    One question and no fallbacks. The caller is finishing a publication
-    rather than deciding one -- the push it was leased for is already owed --
-    so what it needs to know is whether the permission may be spent, and every
-    other answer this gate can give is about something else.
+    One question and no fallbacks: the three records that skip a reading are
+    not asked here, and the switch is not either. The delivery proof above is
+    still taken, because it is the one answer that is not about licensing: a
+    commit the record says this stage already pushed and this host cannot
+    confirm holds the tick whatever a permit says.
 
-    That is why the three records that skip a reading are not asked here, and
-    the switch is not either.
-
-    The delivery proof above is still taken, because it is the one answer that
-    is not about licensing: a commit the record says this stage already pushed
-    and this host cannot confirm holds the tick whatever a permit says.
-
-    A refusal is handed back rather than parked or routed: nothing was
-    measured, nothing was decided, and the caller owns what it means where it
-    stands.
+    A refusal is handed back as `_REFUSED`, with nothing parked or routed.
     """
     permitted = _transfer._carried_over(gate, candidate_sha)
     if not permitted:
