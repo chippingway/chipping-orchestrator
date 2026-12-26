@@ -9,8 +9,9 @@ unconfigured database and an excluded selection with the read's empty model.
 The two that describe the whole database -- the values its filters offer and
 how far its data reaches -- take a connection alone.
 
-A cap of zero and a cleared multiselect are answered before any connection is
-dialed: no row can match, so the read returns nothing. Two inputs are rejected
+A cap of zero on the two capped listings, and a cleared multiselect on the
+issue trace, are answered before any connection is dialed: no row can match,
+so the read returns nothing. Two inputs are rejected
 instead. An unknown `sort_by` raises, because silently falling back to the
 default ordering would hand a caller a differently-ranked table than the one it
 asked for; and an issue trace without a repository or an issue number raises,
@@ -76,9 +77,7 @@ def get_recent_agent_exits(
     return answer_read(
         connection,
         [],
-        recent_agent_exit_rows,
-        filters,
-        limit,
+        lambda query: recent_agent_exit_rows(query, filters, limit),
         excluded=limit <= 0,
     )
 
@@ -102,10 +101,7 @@ def get_issues(
     return answer_read(
         connection,
         [],
-        issue_summary_rows,
-        filters,
-        limit,
-        sort_by,
+        lambda query: issue_summary_rows(query, filters, limit, sort_by),
         excluded=limit <= 0,
     )
 
@@ -120,15 +116,13 @@ def get_issue_events(
     Raises `ValueError` unless `filters` names both a repository and an issue
     number.
     """
-    if filters.repo is None or filters.issue is None:
+    repo, issue = filters.repo, filters.issue
+    if repo is None or issue is None:
         raise ValueError("an issue trace needs both a repository and an issue number")
     return answer_read(
         connection,
         [],
-        issue_event_rows,
-        replace(filters, repo=None, issue=None),
-        filters.repo,
-        filters.issue,
+        lambda query: issue_event_rows(query, replace(filters, repo=None, issue=None), repo, issue),
         excluded=empty_filter_selected(filters.events) or empty_filter_selected(filters.stages),
     )
 

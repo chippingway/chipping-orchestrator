@@ -35,7 +35,7 @@ def get_review_usefulness(
     """
     if filters.events is not None or filters.stages is not None:
         raise ValueError("the review usefulness read pins the events it scans and takes no event or stage selection")
-    return answer_read(connection, ReviewUsefulness(), _linked_usefulness, filters)
+    return answer_read(connection, ReviewUsefulness(), lambda query: _linked_usefulness(query, filters))
 
 
 def _linked_usefulness(query: ReadQuery, filters: WindowFilters) -> ReviewUsefulness:

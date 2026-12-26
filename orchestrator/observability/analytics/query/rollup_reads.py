@@ -58,7 +58,7 @@ def get_kpi_prev(
     connection: ReadConnection = CONFIGURED,
 ) -> Summary:
     """Return previous-window scalar totals used by KPI comparisons."""
-    return answer_read(connection, Summary(), _kpi_totals.kpi_prev_summary, filters)
+    return answer_read(connection, Summary(), lambda query: _kpi_totals.kpi_prev_summary(query, filters))
 
 
 def get_time_series(
@@ -67,7 +67,7 @@ def get_time_series(
     connection: ReadConnection = CONFIGURED,
 ) -> list[TimeSeriesPoint]:
     """Return daily event, cost, and token aggregates."""
-    return answer_read(connection, [], _time_series.time_series_rows, filters)
+    return answer_read(connection, [], lambda query: _time_series.time_series_rows(query, filters))
 
 
 def get_stage_breakdown(
@@ -76,7 +76,7 @@ def get_stage_breakdown(
     connection: ReadConnection = CONFIGURED,
 ) -> list[StageBreakdown]:
     """Return per-stage activity and cost aggregates."""
-    return answer_read(connection, [], _stage_breakdowns.stage_breakdown_rows, filters)
+    return answer_read(connection, [], lambda query: _stage_breakdowns.stage_breakdown_rows(query, filters))
 
 
 def get_backend_efficiency(
@@ -88,8 +88,7 @@ def get_backend_efficiency(
     return answer_read(
         connection,
         [],
-        _backend_efficiency.backend_efficiency_rows,
-        filters,
+        lambda query: _backend_efficiency.backend_efficiency_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -100,7 +99,7 @@ def get_repo_breakdown(
     connection: ReadConnection = CONFIGURED,
 ) -> list[RepoBreakdownRow]:
     """Return per-repository activity aggregates."""
-    return answer_read(connection, [], _repo_breakdowns.repo_breakdown_rows, filters)
+    return answer_read(connection, [], lambda query: _repo_breakdowns.repo_breakdown_rows(query, filters))
 
 
 def get_throughput_breakdown(
@@ -109,4 +108,4 @@ def get_throughput_breakdown(
     connection: ReadConnection = CONFIGURED,
 ) -> list[ThroughputDayRow]:
     """Return daily resolved and rejected issue counts."""
-    return answer_read(connection, [], _throughput_days.throughput_rows, filters)
+    return answer_read(connection, [], lambda query: _throughput_days.throughput_rows(query, filters))

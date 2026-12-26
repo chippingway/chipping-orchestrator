@@ -128,8 +128,8 @@ Cost details section -- and the offset the sidebar picked, drawn in the collapse
 expander the page ends on, and the notice a window with no `agent_exit` row
 renders in place of an empty frame.
 ``drilldown`` is the last narrowing under that listing: one issue's events in
-the order they happened, read outside the cached read table because it is scoped
-by an issue on top of the window those keys carry, together with the columns
+the order they happened, read outside the cached read table under the same
+selection the window's reads are cached under, together with the columns
 one event is traced in, the notice a number typed before a repository is
 answered with, and the two an empty window and a failed read leave instead.
 ``page_states`` is what is drawn where none of those panels can be: the startup

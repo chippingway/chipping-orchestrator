@@ -32,13 +32,15 @@ keywords the `ReadConnection` it runs on and any option of its own — `limit` o
 (100), and the two skill matrices (each aggregate's own cap), `sort_by` on the issue ranking (`last_seen`), and
 `tz_offset_hours` on the heatmap (0). The filters default to none and the connection to the configured database. Three
 reads take less: `get_filter_options` and `get_data_extent` describe the whole database and take a connection alone;
-`get_issue_events` refuses filters naming no repository or no issue number, and `get_review_usefulness` refuses an
-event or stage selection, each with `ValueError` before dialing. `requests.py` owns `ReadConnection` — a caller-owned
-`conn`, else a fresh connection from `connect` (or the default factory) on `db_url` (or the configured URL) — and
-`answer_read`, the skeleton every read shares: it returns the read's empty answer without dialing when the read's
-selection can match no row or no database is configured, and otherwise runs the read's projection on
-`execution.py`'s `ReadQuery`. Both connection paths resolve an omitted `db_url` through
-`observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
+`get_issue_events` refuses filters naming no repository or no issue number, and `get_review_usefulness` refuses an event
+or stage selection, each with `ValueError` before dialing. `requests.py` owns `ReadConnection` — a caller-owned `conn`,
+else a fresh connection from `connect` (or the default factory) on `db_url` (or the configured URL) — and `answer_read`,
+the skeleton every read shares: it returns the read's empty answer without dialing when the read marks its selection
+excluded — an event filter leaving no finished run for a read that pins them, a cleared multiselect on the issue trace,
+a row cap of zero on a capped listing — or no database is configured, and otherwise runs the read's projection, its own
+inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark still runs its query; on the
+rollup reads, for one, a cleared multiselect becomes a predicate matching nothing. Both connection paths resolve an
+omitted `db_url` through `observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
 
 **Input owners.** `filters.py` owns `WindowFilters` — the one selection a read narrows by, hashable so the dashboard
 caches a read under it, with each multiselect held as a tuple (`None` for no clause, `()` for the cleared selection),
@@ -74,9 +76,10 @@ the zero-denominator-guarded share each derives.
 
 **Raw-read owners.** `raw_reads.py` owns the five reads that stay on `analytics_events` rather than the day-bucketed
 rollup above it — `get_filter_options`, `get_data_extent`, `get_recent_agent_exits`, `get_issues`, and
-`get_issue_events`. It also decides the answers that need no database: an unconfigured URL with no
-caller-owned `conn`, a non-positive `limit`, and a cleared multiselect each return the empty result without dialing,
-while an unknown `sort_by` raises before the connect. Each read hands its filtered window to a projection owner:
+`get_issue_events`. It also decides the answers that need no database: an unconfigured URL with no caller-owned
+`conn`, a non-positive `limit` on the two capped listings, and a cleared multiselect on the issue trace each return the
+empty result without dialing, while an unknown `sort_by` raises before the connect. Each read hands its filtered window
+to a projection owner:
 `filter_options.py` (the tagged union behind the five dropdowns, plus the in-Python bucketing and sort it is read back
 through), `agent_exits.py` (the pinned `event = 'agent_exit'` spliced
 ahead of the generated predicate, so its operand binds first and the `LIMIT` last, and each run's stored cost read off
@@ -672,8 +675,8 @@ The cards, sections, and listings around those tables:
 - `drilldown.py` — that per-issue drill-down: one issue's events in the order they happened, in the columns one event is
   traced in, which is where an operator lands once a run in the listing raised a question the row cannot answer, each
   run's cost worded as the listing words it and every other event's left empty. It is the one page read issued outside
-  the cached wrappers, because it is scoped by an issue on top of the window and filters those keys are hashed from, and
-  it still goes through the scope owner so it runs on the socket the waves above it opened. A repository has to be
+  the cached read table, under the same selection the window's reads are cached under, and it still goes through the
+  scope owner so it runs on the socket the waves above it opened. A repository has to be
   picked before a number narrows anything, since GitHub issue numbers repeat across repositories, and the section names
   the control that answers it; an empty window names the repository, issue, and filters it found nothing under; and a
   failed read banners itself and returns rather than stopping a page whose panels already rendered.
@@ -682,8 +685,8 @@ The cards, sections, and listings around those tables:
   is drawn with every count it carries zeroed, the notice names the sync command that fills the table, and the script
   stops where it stands. A window that merely matched nothing still has a page around it, so that one keeps the chrome
   already rendered above it, says which way to broaden, and hands the page on to the trace at the foot of it — an
-  operator narrowing to one issue is exactly who lands on an empty window, and that trace is scoped by the issue on top
-  of the window rather than by the filters the skipped reads share. Emitting the load line is the other half of that
+  operator narrowing to one issue is exactly who lands on an empty window, and that trace is read under the same
+  selection, so the section still says what it found for that issue. Emitting the load line is the other half of that
   hand-off: `dispatch.py` times a load off the line `run_read_waves` ends on, and a window that short-circuits the
   second wave never reaches it, so this owner reports the load off the plan's own clock and the first wave alone rather
   than the full inventory nobody paid for. The third render is the footer beneath a page that did draw, restating the
@@ -724,9 +727,10 @@ the data extent's max timestamp and clamped to its min) plus two date inputs for
 The sidebar surfaces a `Custom` preset fallback, a repo selector, event / stage multi-selects, and a `#123` / `123`
 issue-number input.
 
-**Caching.** Every per-filter read is issued through one `st.cache_data` function keyed by the read's `PageRead` name
-and the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, plus the heatmap's display offset, so
-a filter change invalidates every cached query in lockstep and two reads under the same filters never share an entry.
+**Caching.** Every per-filter read is issued through one `st.cache_data` function keyed by the read's `PageRead` name,
+the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, and the read's options — the recent-run
+limit, the issue ranking's limit and order, and the heatmap's display offset — so a filter change invalidates every
+cached query in lockstep and two reads under the same filters never share an entry.
 `dashboard/read_plan.py` builds that function under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes
 goes back to Postgres on the first rerun after that minute rather than on every widget interaction. `get_data_extent`
 and `get_filter_options` carry no filter inputs and live in argument-less wrappers under the longer

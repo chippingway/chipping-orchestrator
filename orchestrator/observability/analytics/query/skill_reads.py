@@ -53,8 +53,7 @@ def get_skill_trigger_rates(
     return answer_read(
         connection,
         [],
-        skill_trigger_rate_rows,
-        filters,
+        lambda query: skill_trigger_rate_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -69,9 +68,7 @@ def get_skill_trigger_matrix(
     return answer_read(
         connection,
         [],
-        skill_trigger_matrix_rows,
-        filters,
-        limit,
+        lambda query: skill_trigger_matrix_rows(query, filters, limit),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -86,8 +83,6 @@ def get_skill_adoption(
     return answer_read(
         connection,
         [],
-        skill_adoption_rows,
-        filters,
-        limit,
+        lambda query: skill_adoption_rows(query, filters, limit),
         excluded=agent_event_excluded(filters.events),
     )

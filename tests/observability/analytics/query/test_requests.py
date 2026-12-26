@@ -30,8 +30,6 @@ _ROWS = ("row",)
 
 _EMPTY = "empty"
 
-_ARGUMENT = "argument"
-
 _READ_MODULES = (breakdown_reads, raw_reads, rollup_reads, skill_reads, usefulness_reads)
 
 # The two reads that describe the whole database rather than a selection of it.
@@ -64,8 +62,8 @@ _OPTIONS = MappingProxyType({
 _READ_PARAMETERS = frozenset(("filters", "connection"))
 
 
-def _project(query: ReadQuery, argument: str) -> tuple[ReadQuery, str]:
-    return query, argument
+def _project(query: ReadQuery) -> ReadQuery:
+    return query
 
 
 def _public_reads() -> list[Any]:
@@ -90,21 +88,20 @@ class AnswerReadTest(unittest.TestCase):
 
     def test_the_projection_runs_on_that_connection(self) -> None:
         # Every field of the connection record reaches the query the
-        # projection runs on, and the read's own arguments follow it.
+        # projection runs on.
         conn = FakeConnection()
         connect = FakeConnect()
-        query, argument = _support.answer_read(
+        query = _support.answer_read(
             _support.ReadConnection(db_url=DB_URL, connect=connect, conn=conn),
             _EMPTY,
             _project,
-            _ARGUMENT,
         )
-        self.assertEqual((query.db_url, query.conn, argument), (DB_URL, conn, _ARGUMENT))
+        self.assertEqual((query.db_url, query.conn), (DB_URL, conn))
         self.assertIs(query.connect_fn, connect)
 
     def test_an_omitted_url_is_the_configured_one(self) -> None:
         with configured_db_url():
-            query, _ = _support.answer_read(_support.CONFIGURED, _EMPTY, _project, _ARGUMENT)
+            query = _support.answer_read(_support.CONFIGURED, _EMPTY, _project)
         self.assertEqual(query.db_url, DB_URL)
 
     def test_no_match_or_no_database_never_dials(self) -> None:
@@ -115,7 +112,7 @@ class AnswerReadTest(unittest.TestCase):
         for configured, excluded in ((DB_URL, True), (None, False)):
             with self.subTest(configured=configured, excluded=excluded), configured_db_url(configured):
                 self.assertEqual(
-                    _support.answer_read(connection, _EMPTY, _project, _ARGUMENT, excluded=excluded),
+                    _support.answer_read(connection, _EMPTY, _project, excluded=excluded),
                     _EMPTY,
                 )
 
@@ -151,6 +148,13 @@ class CallFormTest(unittest.TestCase):
                 )
                 expected = [] if read.__name__ in _SOURCE_READS else ["filters"]
                 self.assertEqual(_positional(read), expected)
+
+    def test_the_skeleton_takes_one_bound_projection(self) -> None:
+        # Each read binds its own inputs into the projection it hands over, so
+        # the shared skeleton takes a fixed, short argument list.
+        declared = inspect.signature(_support.answer_read).parameters.values()
+        self.assertLessEqual(len(declared), _MAX_ARGUMENTS)
+        self.assertNotIn(inspect.Parameter.VAR_POSITIONAL, [parameter.kind for parameter in declared])
 
     def test_filters_are_typed_and_default_to_none(self) -> None:
         for read in _public_reads():

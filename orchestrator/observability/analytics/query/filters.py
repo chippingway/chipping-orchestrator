@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one read filters by, and the clause a filter set accumulates into.
 
-`WindowFilters` is the one selection every read accepts -- the window bounds,
-the repo, the issue, and the event / stage multiselects -- carried as one
-value, so a dimension the dashboard threads into one aggregate reaches all of
-them. It is hashable, which is what lets the dashboard cache a read under it:
-a multiselect is held as a tuple whatever sequence it arrived as, with `None`
-for "no clause" and the empty tuple for the cleared selection that must match
+`WindowFilters` is the one selection every filtered read accepts -- every
+read but the two that describe the whole database -- holding the window
+bounds, the repo, the issue, and the event / stage multiselects as one value,
+so a dimension the dashboard threads into one aggregate reaches all of them.
+It is hashable, which is what lets the dashboard cache a read under it: a
+multiselect is held as a tuple whatever sequence it arrived as, with `None` for
+"no clause" and the empty tuple for the cleared selection that must match
 nothing. Its three projections are how a caller narrows that set: for a view
 with no `event` column, for repo-level catalog rows, and for a session's
 evidence from before the window.
@@ -28,7 +29,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class WindowFilters:
-    """The window and selection filters every read narrows by, hashable as a cache key."""
+    """The window and selection filters a filtered read narrows by, hashable as a cache key."""
 
     start: datetime | None = None
     end: datetime | None = None

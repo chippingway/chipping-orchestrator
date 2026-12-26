@@ -62,8 +62,7 @@ def get_review_round_breakdown(
     return answer_read(
         connection,
         [],
-        review_round_rows,
-        filters,
+        lambda query: review_round_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -77,8 +76,7 @@ def get_cost_coverage(
     return answer_read(
         connection,
         [],
-        cost_coverage_rows,
-        filters,
+        lambda query: cost_coverage_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -92,8 +90,7 @@ def get_unpriced_reasons(
     return answer_read(
         connection,
         [],
-        unpriced_reason_rows,
-        filters,
+        lambda query: unpriced_reason_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -107,8 +104,7 @@ def get_compaction_totals(
     return answer_read(
         connection,
         CompactionTotals(),
-        selection_compaction_totals,
-        filters,
+        lambda query: selection_compaction_totals(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -122,8 +118,7 @@ def get_backend_daily_tokens(
     return answer_read(
         connection,
         [],
-        backend_daily_token_rows,
-        filters,
+        lambda query: backend_daily_token_rows(query, filters),
         excluded=agent_event_excluded(filters.events),
     )
 
@@ -135,4 +130,4 @@ def get_hourly_heatmap(
     tz_offset_hours: int = 0,
 ) -> list[HourlyHeatmapPoint]:
     """Return weekday-by-hour activity cells in the requested timezone."""
-    return answer_read(connection, [], hourly_heatmap_rows, filters, tz_offset_hours)
+    return answer_read(connection, [], lambda query: hourly_heatmap_rows(query, filters, tz_offset_hours))

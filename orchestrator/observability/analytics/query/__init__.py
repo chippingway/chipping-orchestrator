@@ -15,9 +15,10 @@ whether that connection is closed afterwards.
 
 So is what a read is asked for. ``requests`` owns the connection record every
 public read runs on and the skeleton every read shares -- its empty answer
-without dialing, else its projection on that connection; ``filters`` owns the
-one hashable selection every read narrows by and the builder a predicate and
-its bindings accumulate in together;
+without dialing for an exclusion the read marks or a database not configured,
+else its projection on that connection; ``filters`` owns the one hashable
+selection every filtered read narrows by and the builder a predicate and its
+bindings accumulate in together;
 ``predicates`` owns the `WHERE` clause that selection becomes against each of
 the three tables it can be scanned on; and ``conditions`` owns the splice of a
 table's own required condition into it, the finished-run condition the reads

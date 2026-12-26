@@ -10,13 +10,16 @@ connection that is: a caller-owned `conn`, else a fresh one opened with
 never part of a cache key, because a live connection is not hashable.
 
 `answer_read` is the part every read shares, so a read states only what is its
-own: the empty answer, the projection that reads its rows, and whether its
-selection can match anything. Two answers are decided here rather than in SQL.
-A selection the read says no row can match -- an event filter excluding the
-finished runs it pins, a cleared multiselect, a row cap of zero on a capped
-listing -- returns the empty answer without dialing. So does a database that is not configured with no
-caller-owned connection to fall back on, because "not wired up yet" is a page
-state and not a failure.
+own: the empty answer, the projection that reads its rows with the read's own
+inputs bound into it, and whether it excludes its selection. Two answers are
+decided here rather than in SQL. A selection the read marks excluded -- an
+event filter leaving no finished run for a read that pins them, a cleared
+multiselect on the issue trace, a row cap of zero on a capped listing --
+returns the empty answer without dialing. A selection a read does not mark
+still runs its query; on the rollup reads, for one, a cleared multiselect
+becomes a predicate matching nothing. A database that is not configured, with
+no caller-owned connection to fall back on, also returns the empty answer,
+because "not wired up yet" is a page state and not a failure.
 """
 
 from __future__ import annotations
@@ -45,11 +48,11 @@ CONFIGURED = ReadConnection()
 def answer_read[Answer](
     connection: ReadConnection,
     empty: Answer,
-    projection: Callable[..., Answer],
-    *projection_args: Any,
+    projection: Callable[[ReadQuery], Answer],
+    *,
     excluded: bool = False,
 ) -> Answer:
-    """Return `projection(query, *projection_args)` on the resolved connection.
+    """Return `projection(query)` on the resolved connection.
 
     Returns `empty` without dialing when `excluded` says no row can match or
     when neither a caller-owned connection nor a configured URL is available.
@@ -59,4 +62,4 @@ def answer_read[Answer](
     query = ReadQuery.resolve(connection.db_url, connection.connect, connection.conn)
     if not query.available:
         return empty
-    return projection(query, *projection_args)
+    return projection(query)
