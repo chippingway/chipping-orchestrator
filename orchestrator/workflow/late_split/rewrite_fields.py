@@ -38,9 +38,6 @@ LATE_REWRITE_TO_SHA = "late_rewrite_to_sha"
 LATE_REWRITE_TO_BASE_SHA = "late_rewrite_to_base_sha"
 
 # The digest both pairs fingerprinted to, and the scheme it was taken under.
-# The version travels with it for the reason it travels beside the exemption's
-# own: two digests taken under different rules are not comparable, and nothing
-# about the ids themselves would say so.
 LATE_REWRITE_FINGERPRINT = "late_rewrite_fingerprint"
 
 LATE_REWRITE_FINGERPRINT_FORMAT = "late_rewrite_fingerprint_format"

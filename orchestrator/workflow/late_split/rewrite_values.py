@@ -108,9 +108,7 @@ class LateRewriteAuthorization:
     The `fingerprint` is what the permission was granted OVER, and it is
     handed out to be compared: a caller re-deriving the contribution holds
     this digest to its own reading rather than carrying it forward, since a
-    digest nobody checks is one a grant would quietly rewrite. And
-    `fingerprint_format` travels with it because two digests taken under
-    different rules are not comparable.
+    digest nobody checks is one a grant would quietly rewrite.
     """
 
     rewrite: LateRewrite

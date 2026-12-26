@@ -25,9 +25,8 @@ from orchestrator.workflow.late_split.models import LateGeneration, LateVerdict
 # developer revision a trusted answer earns, which records its own role.
 _DECOMPOSER_ROLE = "decomposer"
 
-# The verdicts a record keeps a rationale for. A `question` asks rather than
-# argues, and a split refused at the lineage bound is recorded as the question
-# it became -- so the argument for a split nobody may act on is not kept.
+# The verdicts a record keeps a rationale for; why a `question` is not one is
+# in `docs/state-machine.md#pinned-state` ("The late run").
 _RATIONALE_VERDICTS = frozenset((LateVerdict.SINGLE, LateVerdict.SPLIT))
 
 # How much of a rationale a record keeps, in characters of the value. It is

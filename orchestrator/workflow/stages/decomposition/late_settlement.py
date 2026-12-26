@@ -78,10 +78,8 @@ def _handed_split(
 ) -> _LateAdjudicationRun:
     """Report a split the owner read cleared, for the transaction to take.
 
-    Nothing is created, snapshotted, or superseded here. What travels is the
-    generation as the guard left it and the manifest the verdict decided on,
-    so the transaction acts on the exact answer that was guarded rather than
-    re-reading a pinned comment that has moved on since.
+    Nothing is created, snapshotted, or superseded here; what travels is the
+    `_GuardedSplit` the transaction takes.
     """
     log.info(
         "issue=#%d late generation %d split into %d children is cleared to "

@@ -4,7 +4,7 @@
 
 The two roads into a count, and they are one owner because they end in the
 same place: whatever a candidate's size turns out to be, the verdict is
-settled by `late_verdict` and a reading that did not happen is parked by
+settled by `late_verdict` and a reading that did not happen is handed to
 `late_parks`. What differs is only where the pair came from. Why a fresh
 pair is frozen before it is counted is in
 `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.

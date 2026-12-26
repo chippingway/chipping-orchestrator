@@ -151,20 +151,20 @@ def _authorized(
 
 
 def _persisted(gate: _late_gate_models._Gate, before: dict) -> bool:
-    """Make the staged transfer durable, or put the comment back as it was.
+    """Make the staged permission and debt durable, or restore the comment.
 
-    A write GitHub refuses is a transfer that did not happen, and the one
-    thing that must not survive it is the belief that it did. Everything above
-    is staged in memory on the pinned state the whole tick shares, so a
-    refusal left as it stands would hand every owner behind this one an
-    exemption on a commit no comment names -- and the first of them to write
-    for its own reasons would make that until-then-imaginary move durable.
+    A write GitHub fails is a grant that did not happen, and the one thing
+    that must not survive it is the belief that it did. Everything above is
+    staged in memory on the pinned state the whole tick shares, so a failure
+    left as it stands would hand every owner behind this one a permission no
+    comment names -- and the first of them to write for its own reasons would
+    make it durable.
 
-    So the payload is put back exactly as it was found and the permit is
-    refused: the rewritten commit falls through to the ordinary cumulative
-    size gate, which is the same answer every other refusal here gives, and
-    the tick carries on rather than ending in an exception the gate never
-    returned from and the caller could not roll its rewrite back for.
+    So the payload is put back exactly as it was found and False refuses the
+    permit; the tick carries on rather than ending in an exception the caller
+    could not roll its rewrite back for. A record admission refuses
+    (`RecordRefused`) is the exception: it propagates, for the dispatcher to
+    answer.
 
     Restored by content rather than by re-reading GitHub, because the read
     that would supply one is the request that just failed -- and because what

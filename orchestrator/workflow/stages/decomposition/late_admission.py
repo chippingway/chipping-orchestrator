@@ -78,8 +78,8 @@ def _parks_before_running(context: _LateContext) -> bool:
 
     Ordered, and each step is only reached because the one above it passed:
     the spent spawn budget, the record, the two commits on this host, and
-    only then the hold -- the one step of the four that changes anything a
-    human can see.
+    only then the hold -- the one step of the four that changes the pull
+    request itself.
     """
     return (
         _late_retry_cap._park_owns_the_tick(context)

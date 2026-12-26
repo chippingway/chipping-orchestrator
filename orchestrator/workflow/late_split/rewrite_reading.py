@@ -5,9 +5,9 @@
 An unreadable claim cannot be overwritten as though nothing was recorded.
 An authorized transfer remains outstanding until publication rotates its
 exemption; a published transfer keeps its reporting proof until the caller
-receipts it. Every read checks the phase-dependent exempt end. Why each read
-answers as it does is in `docs/state-machine.md#pinned-state` ("Late
-generation state").
+receipts it. The reads that bind a group to the exempt commit check its
+phase-dependent end. Why each read answers as it does is in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -23,9 +23,8 @@ from orchestrator.workflow.late_split import (
 def carries_rewrite_authorization(state: PinnedState) -> bool:
     """Whether this comment carries any part of an authorization at all.
 
-    Presence rather than truth, and presence of ANY member rather than of all
-    of them, `null` included: a record a crash left half written, or one a
-    hand edit damaged, claims just as loudly as a whole one.
+    Presence rather than truth, of ANY member rather than of all of them,
+    `null` included.
     """
     return any(key in state.state_data for key in _rewrite_fields._AUTHORIZATION_KEYS)
 

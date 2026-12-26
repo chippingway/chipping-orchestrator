@@ -76,12 +76,8 @@ def _settled(gate: _Gate, generation: LateGeneration) -> bool:
 
     The record of what that park SAID goes with the flag, and it goes here
     for the same reason: every step a reading can stop at is behind this line,
-    so the member describes a refusal that is over. It is dropped before the
-    record is settled on rather than after, because an oversized candidate's
-    record survives the settlement to be adjudicated from -- and a step a
-    human was told about, carried into an adjudication where nothing is
-    refusing anything, is a sentence the announce-once guard would read as
-    still standing on a thread whose park this very verdict retired.
+    so the member describes a refusal that is over. Why it is dropped before
+    the record is settled on is `late_measurement_state._measured`'s.
     """
     _late_park_retirement._retire_spent_park(gate.state)
     settled = _late_measurement_state._measured(generation)

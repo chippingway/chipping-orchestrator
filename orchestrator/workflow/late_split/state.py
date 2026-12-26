@@ -9,9 +9,10 @@ Keys outside this domain are not read or written: the pinned comment is shared
 with every other stage, and a late write is only ever about its own fields.
 The one key this owner touches that is not the generation's own is the
 retirement correlation a write with an IDENTITY supersedes, spelled on the
-`endings` owner beside this one. The one late key staged on its own
-rather than through a whole write is the auto-rebase replay a generation takes
-over, so the takeover leaves every field it was proved against as written.
+`endings` owner beside this one. Two late keys are also staged on their own
+rather than through a whole write: `late_spends`, and the auto-rebase replay a
+generation takes over, so the takeover leaves every field it was proved
+against as written.
 
 The group's fields, and what each reads back as, are in
 `docs/state-machine.md#pinned-state` ("Late generation state").
@@ -168,7 +169,7 @@ def record_replay_takeover(state: PinnedState, replay_sha: str) -> None:
 
 
 def clear_late_generation(state: PinnedState) -> None:
-    """Drop every late field, leaving the rest of the pinned state alone."""
+    """Drop the generation's own keys, `LATE_STATE_KEYS`, and no other."""
     for key in _keys.LATE_STATE_KEYS:
         state.state_data.pop(key, None)
 

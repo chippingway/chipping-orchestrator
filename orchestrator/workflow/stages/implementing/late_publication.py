@@ -6,9 +6,9 @@ The answer half of a gated publication, between the entry `late_overflow`
 freezes and the push `late_push` makes with it. Everything the switch, the
 record, and the measurement decide is asked here in one place.
 
-What comes back is never a bare permission. A hold is the whole of what the
-tick did -- parked, or handed to the adjudication -- and the caller pushes
-nothing and hands the issue on to nothing. Anything else carries the two
+What comes back is never a bare permission. A hold means the caller pushes
+nothing and hands the issue on to nothing; whatever the gate did instead it
+has already done. Anything else carries the two
 commits the push has to be named and pinned by, plus the head the pull request
 is standing on now, which is what says whether the push has anything left to
 do at all.
@@ -72,8 +72,8 @@ _UNPINNABLE_APPROVAL_PARK = (
 class _PublishedCandidate:
     """What the gate let through, and the two commits the push is named by.
 
-    `revision` is the commit that was proved and measured, and it is what the
-    push publishes. `lease` is the head the pull request was standing on when
+    `revision` is the commit the gate's answer names, and it is what the push
+    publishes. `lease` is the head the pull request was standing on when
     the entry was frozen, and it is what the push is pinned against.
 
     Where the switch kept the candidate out of the gate, the checkout names
@@ -252,13 +252,13 @@ def _measured(
     verdict: _GateVerdict,
     entry: _PublicationEntry,
 ) -> _PublishedCandidate:
-    """The answer for a candidate this call proved, measured, and let through.
+    """Turn the gate's verdict over a frozen entry into this owner's answer.
 
-    Which head the push is pinned to turns on whether this tick did the
-    reading. Where it did, the entry it froze IS the reading, and it is what
-    the push is pinned to. An APPROVED commit is pinned to its recorded lease
-    and refused where that lease is gone, unless the pull request already
-    stands on it and no push is left to pin.
+    A hold passes through as a hold, or as the permit-only refusal. A
+    candidate let through is pinned to the head the frozen entry names,
+    unless it is the commit an approval owes a push for: that one is pinned
+    to its recorded lease and refused where that lease is gone, unless the
+    pull request already stands on it and no push is left to pin.
     """
     if verdict.held:
         return _REFUSED if verdict.refused else _HELD

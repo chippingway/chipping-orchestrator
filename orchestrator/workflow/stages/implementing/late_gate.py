@@ -44,13 +44,12 @@ def _holds_committed_work(
 ) -> _GateVerdict:
     """Whether the size gate keeps this committed candidate unpublished.
 
-    `held` is the whole of what this tick did with the candidate: it is either
-    parked on a reading nobody could take or handed to the late coordinator,
-    and on both the caller publishes nothing. Not held means the candidate is
-    this repository's to publish exactly as it always was -- small, already
-    adjudicated, or never measured because the switch is off -- and the SHA
-    beside it is the commit that earned that, which is what the push is then
-    named against.
+    `held` means the caller publishes nothing this tick; whatever the gate did
+    instead -- a park, a route to the adjudication, a lost reading left to a
+    quiet retry -- it has already done. Not held means the candidate is this
+    repository's to publish -- measured small, decided about by a record, or
+    kept out of the gate by the switch -- and the SHA beside it is the commit
+    that earned that, which is what the push is then named against.
     """
     recovering = isinstance(work, _RecoveredWork)
     recorded = work.candidate_sha if recovering else ""

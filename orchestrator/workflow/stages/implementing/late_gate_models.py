@@ -269,9 +269,9 @@ class _GateVerdict:
     `permitted_sha` is the second commit and answers a different question: not
     "may this publish" but "did a rewrite permit prove out for it on THIS
     tick". It is empty for every road but one, the ordinary measurement's
-    included -- a permit that refused leaves the candidate to the cumulative
-    gate, and a candidate the gate then lets through publishes on the count
-    rather than on the exemption.
+    included: where a refused permit leaves the candidate to the cumulative
+    gate (every caller but a permit-only one), a candidate the gate then lets
+    through publishes on the count rather than on the exemption.
 
     `basis` is what ADMITTED this candidate, carried as the wire value the
     approval group records. It travels for the reason the commit does: the
