@@ -158,7 +158,7 @@ def _admitted_state(gh: _client.GitHubClient, issue: Issue | None) -> _pinned_st
     if issue is None or _selection._hard_skipped(issue, issue.number):
         return None
     state = gh.read_pinned_state(issue)
-    if _record_admission.refuses(issue, state, _REFRESH_REFUSED):
+    if _record_admission.refuses(state, _REFRESH_REFUSED):
         return None
     return state
 

@@ -72,13 +72,14 @@ from orchestrator.workflow.engine import (
     guards as _guards,
     report_commits as _commits,
     report_evidence as _evidence,
-    report_evidence_models as _evidence_models,
+    report_publication_evidence as _publication,
     report_publishing as _publishing,
     report_record_state as _record_state,
     report_records as _records,
     report_replay_guards as _replay,
 )
 from orchestrator.workflow.engine.pinned_commit_models import CommitStatus
+from orchestrator.workflow.engine.report_evidence_models import ReportEvidenceVerdict
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -196,8 +197,9 @@ def _answers_what_is_owed(
 ) -> bool:
     """Answer one readable transaction, behind the pull request it is about.
 
-    The PULL REQUEST is read before anything else this owner decides, and that
-    is a correctness rule rather than a cost preference. A pull request that
+    The PULL REQUEST is read before anything else this owner decides
+    (`report_publication_evidence.subject_verdict`), and that is a correctness
+    rule rather than a cost preference. A pull request that
     has ENDED retires the transaction, and the terminal that drains a merged or
     closed one runs INSIDE a stage handler, which is behind this guard -- so
     every answer taken ahead of that reading is one that can hold the tick in
@@ -226,8 +228,8 @@ def _answers_what_is_owed(
     the drift resume that answers an edited issue, the park a dirty tree earns.
     Either way no handoff is written, so the transaction is still owed.
     """
-    found = _evidence.publication_for(gh, pending)
-    if found.verdict is _evidence_models.ReportEvidenceVerdict.ENDED:
+    found = _publication.subject_verdict(gh, pending.subject)
+    if found.verdict is ReportEvidenceVerdict.ENDED:
         log.info(
             "issue=#%d owes a developer report to PR #%d, which is over (%s); "
             "dropping the transaction",

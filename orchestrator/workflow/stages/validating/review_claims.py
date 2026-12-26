@@ -68,12 +68,13 @@ from orchestrator.workflow.engine import (
     report_settlement_state as _report_settlement,
     review_verification as _review_verification,
     review_verification_models as _verification_models,
+    verification_current as _current,
     verification_proof as _proof,
     verification_record_state as _record_state,
-    verification_records as _records,
     verification_settlement_state as _settlement,
     verification_world as _world,
 )
+from orchestrator.workflow.engine.verification_records import EvidenceBinding, EvidenceTarget, PendingEvidence
 from orchestrator.workflow.stages.validating import models as _models, review_verdicts as _verdicts
 
 _Refusal = _verification_models._VerificationRefusal
@@ -120,12 +121,12 @@ class ClaimedEvidence:
     """
 
     claim: _verdicts.EvidenceClaim | None = None
-    pending: _records.PendingEvidence | None = None
+    pending: PendingEvidence | None = None
     refusal: str = ""
 
     @classmethod
     def published(
-        cls, pending: _records.PendingEvidence, commands: tuple[_evidence.VerifiedCommand, ...],
+        cls, pending: PendingEvidence, commands: tuple[_evidence.VerifiedCommand, ...],
     ) -> ClaimedEvidence:
         """The claim minted transaction `pending` earns, or the refusal where its artifact cannot be published.
 
@@ -242,8 +243,7 @@ def claim_standing(state: PinnedState, claim: _verdicts.EvidenceClaim) -> ClaimS
     the reconciliation both hold -- and so does a spent revision nobody can
     read.
     """
-    latest = _record_state._latest_revision(state)
-    if latest is None or latest > claim.revision:
+    if _current.outranked(state, claim.revision):
         return ClaimStanding.LOST
     named = (claim.receipt, claim.revision, claim.digest, _proof.configured_context_revision())
     for standing, record in (
@@ -259,7 +259,7 @@ def claim_standing(state: PinnedState, claim: _verdicts.EvidenceClaim) -> ClaimS
 
 def _binding(
     state: PinnedState, reviewer_run: _models._ReviewerRun,
-) -> _records.EvidenceBinding | None:
+) -> EvidenceBinding | None:
     """What the reviewer's commands are evidence about, or None where it cannot be read.
 
     The publication is the settled report's own, moved to the head and the
@@ -277,8 +277,8 @@ def _binding(
         source_sha=subject.commit,
         requirements_revision=subject.requirements_revision,
     )
-    return _records.EvidenceBinding(
-        target=_records.EvidenceTarget(publication=publication, subject=subject.recorded()),
+    return EvidenceBinding(
+        target=EvidenceTarget(publication=publication, subject=subject.recorded()),
         source=_evidence.EvidenceSource.REVIEWER_REPORTED,
         tested_sha=subject.commit,
         tested_tree=tree,

@@ -120,7 +120,7 @@ def resolves(finish: LandedFinish) -> FinishOutcome | None:
 
     A head the base advanced past again is routed with none: a transaction an
     earlier finish recorded for it is abandoned before its continuation is
-    announced (`rewrite_finish_evidence.continues`), and nothing is decided or
+    announced (`rewrite_finish_captured.sets_aside`), and nothing is decided or
     settled for it -- evidence an earlier finish settled for it is kept for
     the rebase behind it. For any other head the evidence step decides and
     records it (`rewrite_finish_evidence.settles`) and a transaction it
@@ -150,7 +150,7 @@ def resolves(finish: LandedFinish) -> FinishOutcome | None:
     if held is not None:
         return held
     if finish.behind:
-        return _evidence.continues(finish)
+        return _captured.sets_aside(finish)
     current = _settlement.read_current_evidence(finish.state)
     standing = current is not None and current.binding.target.target_head == finish.head and (
         _captured.recorded(finish, logged=False) is None

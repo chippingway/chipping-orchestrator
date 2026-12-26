@@ -48,9 +48,9 @@ class CircuitGitHubClient(FakeGitHubClient):
         if self.unreadable:
             raise RuntimeError(_READ_REFUSED)
         if self.unparsed:
-            return PinnedState(comment_id=1, state_data={}, parsed=False)
+            return PinnedState(comment_id=1, state_data={}, parsed=False, issue_number=issue.number)
         if self.unsupported:
-            return PinnedState(comment_id=1, state_data={}, supported=False)
+            return PinnedState(comment_id=1, state_data={}, supported=False, issue_number=issue.number)
         return super().read_pinned_state(issue)
 
     def write_pinned_state(

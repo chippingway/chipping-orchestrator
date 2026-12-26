@@ -25,8 +25,8 @@ see, and is called out as such.
   without loading the engine or pointing back into their own initialization. `tests/workflow/test_imports.py` probes
   the import paths in a clean interpreter, and `tests/repository/test_layering.py` holds the direction under them.
 - **The stage handlers are resolved at call time.** `engine/stage_targets.py` pairs each label with the module
-  its handler lives on and imports it when it dispatches, as `engine/pickup.py` does for the stage it starts
-  an issue on: the stage tree imports `engine/`, so a module-scope bind would point that edge back at itself.
+  its handler lives on and imports it when it dispatches, for the stage `engine/pickup.py` starts an issue on
+  too: the stage tree imports `engine/`, so a module-scope bind would point that edge back at itself.
   `tests/workflow/engine/test_dispatch.py` pins that the handler is read off its owner per call rather than
   bound at import, and `tests/workflow/stages/test_imports.py` that every labelled target lands on a stage
   package here, which module and handler each label gets, that pickup reads the implementing handler off that same
@@ -164,8 +164,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     issue_processing.py     the issue writer claim every dispatch seam takes; apply controls, select cleanup or guarded
                             stage dispatch, hold publication through the handler, and record timed evaluation analytics
     record_admission.py     the admission every reading a dispatch acts on past its gate is held to, the one local line
-                            a refusal is said in, and `admitted_state`, `written`, `strictly_written`,
-                            `teardown_admitted`
+                            a refusal is said in (`refuses`), the close owners' included, and `admitted_state`,
+                            `written`, `strictly_written`, `teardown_admitted`
     dispatch_workers.py     take the writer claim at each worker entry, then refetch on the worker's own client,
                             keeping ordinary and cleanup observation scopes
     scheduled_dispatch.py   drain the family bucket under active tracking, enforce capacity rules, and submit fanout
@@ -177,8 +177,6 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     observations.py         latch, scope, read, enumerate, and settle observed closes
     contended_closes.py     what a poll refused an issue's writer claim keeps of the close it read -- its own fresh
                             latch and nothing on GitHub
-    close_admission.py      the admission the close owners outside the ordinary stage guard ask of the record they read
-                            under the issue's writer claim
     observation_receipts.py
                             generation-scoped exclusive receipt-post claims, landed memos, and owed thread scans
     retiring_cycles.py      the held cycle id across a retirement write and its final barrier, and `restarting()`, which
@@ -316,8 +314,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_evidence_models.py
                             the four answers a reading gives: PROVED, which alone licenses a publication; HOLD for one
                             nobody could take; DEFER for everything structural; ENDED for a pull request that is over
-    report_evidence.py      the affirmative evidence a completion needs: the pull-request reading and the rest composed
-                            behind it cheapest first; `refuses_for_good`, whether an owed transaction can ever settle
+    report_evidence.py      the affirmative evidence a completion needs, composed cheapest first behind the pull-request
+                            reading the caller takes; `refuses_for_good`, whether an owed transaction can ever settle
     report_checkout_evidence.py
                             the checkout half: on this host, clean by a reading that HAPPENED rather than by an empty
                             path list, and standing on the commit the report is about
@@ -388,8 +386,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     rewrite_evidence_models.py
                             the policy's decision (`RewriteEvidence`) and route (`RewriteEvidenceRoute`: fresh, carried,
                             reviewer, failed, or moved); `stages` retires invalidated current evidence into history
-    pickup.py               an unlabeled issue's first tick: the author allowlist, the `DECOMPOSE` route, and the
-                            greeting / hash / label / state order a start publishes in
+    pickup.py               an unlabeled issue's first tick: the author allowlist, the `DECOMPOSE` route's table entry,
+                            and the greeting / hash / label / state order its one start publishes in
     prompt_notes.py         shared empty-context placeholders, execution instructions, the commit-subject and developer
                             report contracts, session-limit continuation notes, and the finding-assessments request
     prompts.py              implementation, documentation, fixing, conflict-resolution, fresh-session, and
@@ -437,7 +435,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     verification_proof.py   the whole proof, pull request first and then cheapest first, in the report transaction's
                             verdict vocabulary (`binding_verdict`, `recorded_verdict`, `current_evidence_verdict`)
     verification_current.py
-                            whether the current record is still what the pull request carries, and whether a carry
+                            whether the current record is still what the pull request carries, whether the latest
+                            revision spent is unknown or past a given one (`outranked`), and whether a carry
                             (`carry_answers`) and the evidence it copied (`copied_source_verdict`) still hold
     final_docs_keys.py      the wire keys the final-documentation completion adds, each spelled once and constants only
     final_docs_records.py   the final-documentation completion (`docs_final_provenance`), recorded apart from the

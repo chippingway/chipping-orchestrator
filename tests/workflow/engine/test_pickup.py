@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pickup behavior for unlabeled issues: legacy decompose-off shortcut to
 implementing, the `ALLOWED_ISSUE_AUTHORS` allowlist (case-insensitive
-match, empty-list disables filter), and the anchors both starts publish before
-dispatching a stage in the same tick."""
+match, empty-list disables filter), and the anchors the one start publishes for
+either route before dispatching a stage in the same tick."""
 from __future__ import annotations
 
 import unittest
+from dataclasses import dataclass
+from types import ModuleType
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import pickup
 from orchestrator.workflow.stages.decomposition import run as _decomposing
 from orchestrator.workflow.stages.implementing import handler as _implementing
@@ -23,8 +24,29 @@ _CLARIFICATION_MESSAGE = "need clarification"
 _IMPLEMENTING_LABEL = "workflow:implementing"
 _DECOMPOSING_LABEL = "workflow:decomposing"
 _ISSUE_NUMBER = 1
-_START_DECOMPOSING = "_start_decomposing"
-_START_IMPLEMENTING = "_start_implementing"
+_START = "_start"
+_DECOMPOSING_GREETING = ":robot: orchestrator picking this up; decomposing."
+_IMPLEMENTING_GREETING = (
+    ":robot: orchestrator picking this up. Decomposition stage is "
+    "disabled; going straight to implementation."
+)
+
+
+@dataclass(frozen=True)
+class _Route:
+    """What one `DECOMPOSE` setting greets the issue with, labels it, and dispatches it to."""
+
+    decompose: bool
+    greeting: str
+    label: str
+    owner: ModuleType
+    handler_name: str
+
+
+_ROUTES = (
+    _Route(True, _DECOMPOSING_GREETING, _DECOMPOSING_LABEL, _decomposing, "_handle_decomposing"),
+    _Route(False, _IMPLEMENTING_GREETING, _IMPLEMENTING_LABEL, _implementing, "_handle_implementing"),
+)
 
 
 class _StageDispatchRecorder:
@@ -149,81 +171,49 @@ class HandlePickupTest(unittest.TestCase, _PatchedWorkflowMixin):
 
 
 class PickupOwnerPatchTest(unittest.TestCase):
-    """The owner reaches its own two starts and the stage handlers by module
-    attribute, so the owning module is where a patch has to land."""
+    """Either `DECOMPOSE` setting goes through the one start, which publishes
+    that route's greeting, label, and anchors before its stage runs; the stage
+    handler is read off its owning module, so a patch there intercepts the
+    dispatch."""
 
-    def test_decompose_switch_selects_the_owner_start(self) -> None:
-        selections = (
-            (True, _START_DECOMPOSING, _START_IMPLEMENTING),
-            (False, _START_IMPLEMENTING, _START_DECOMPOSING),
-        )
-        for decompose, taken_name, skipped_name in selections:
-            with self.subTest(decompose=decompose):
-                self._assert_start_selected(decompose, taken_name, skipped_name)
+    def test_each_route_dispatches_after_publishing(self) -> None:
+        for route in _ROUTES:
+            with self.subTest(label=route.label):
+                self._assert_route(route)
 
-    def test_start_dispatches_stage_after_publishing(self) -> None:
-        dispatches = (
-            (
-                pickup._start_decomposing,
-                _decomposing,
-                "_handle_decomposing",
-                _DECOMPOSING_LABEL,
-            ),
-            (
-                pickup._start_implementing,
-                _implementing,
-                "_handle_implementing",
-                _IMPLEMENTING_LABEL,
-            ),
-        )
-        for start, stage_owner, handler_name, label in dispatches:
-            with self.subTest(handler=handler_name):
-                self._assert_dispatched(start, stage_owner, handler_name, label)
-
-    def _assert_start_selected(
-        self, decompose: bool, taken_name: str, skipped_name: str,
-    ) -> None:
-        github = FakeGitHubClient()
-        issue = make_issue(_ISSUE_NUMBER)
-        github.add_issue(issue)
-
-        with patch.object(config, _DECOMPOSE_CONFIG, decompose), \
-             patch.object(pickup, _START_DECOMPOSING), \
-             patch.object(pickup, _START_IMPLEMENTING):
-            pickup._handle_pickup(github, _TEST_SPEC, issue)
-            getattr(pickup, skipped_name).assert_not_called()
-            self._assert_started(getattr(pickup, taken_name), github, issue)
-
-    def _assert_started(self, start, github, issue) -> None:
-        start.assert_called_once()
-        self.assertEqual(start.call_args.args[:3], (github, _TEST_SPEC, issue))
-        # The creation stamp is the only field pickup itself stages; the start
-        # it hands the fresh state to owns every other one.
-        self.assertIsNotNone(start.call_args.args[3].get("created_at"))
-
-    def _assert_dispatched(
-        self, start, stage_owner, handler_name: str, label: str,
-    ) -> None:
+    def _assert_route(self, route: _Route) -> None:
         github = FakeGitHubClient()
         issue = make_issue(_ISSUE_NUMBER)
         github.add_issue(issue)
         recorder = _StageDispatchRecorder(github, _ISSUE_NUMBER)
 
-        with patch.object(stage_owner, handler_name, recorder):
-            start(github, _TEST_SPEC, issue, PinnedState())
+        with patch.object(config, _DECOMPOSE_CONFIG, route.decompose), \
+             patch.object(pickup, _START, wraps=pickup._start) as start, \
+             patch.object(route.owner, route.handler_name, recorder):
+            pickup._handle_pickup(github, _TEST_SPEC, issue)
+            start.assert_called_once()
 
         # The stage runs in the same tick, and only once the label and the
         # anchors it reads back are already durable on the issue.
         self.assertEqual(recorder.calls, [(github, _TEST_SPEC, issue)])
-        self.assertEqual(recorder.labels, [(_ISSUE_NUMBER, label)])
-        self.assertIn("pickup_comment_id", recorder.state)
-        self.assertIn("user_content_hash", recorder.state)
+        self.assertEqual(recorder.labels, [(_ISSUE_NUMBER, route.label)])
+        self._assert_anchored(issue, recorder.state, route.greeting)
+
+    def _assert_anchored(self, issue, state: dict, greeting: str) -> None:
+        greeted = [
+            comment.id for comment in issue.comments
+            if comment.body.split("\n\n")[0] == greeting
+        ]
+        self.assertEqual(len(greeted), 1)
+        self.assertEqual(state.get("pickup_comment_id"), greeted[0])
+        self.assertIn("user_content_hash", state)
+        self.assertIn("created_at", state)
         # The reply boundary stands on the pickup, since nothing on the thread
         # is a reply to anything, and no delivery is recorded: nothing on it
         # is delivered until the stage's first prompt records what it quoted.
-        self.assertEqual(recorder.state.get("last_action_comment_id"), recorder.state["pickup_comment_id"])
-        self.assertNotIn("delivered_after_comment_id", recorder.state)
-        self.assertNotIn("delivered_through_comment_id", recorder.state)
+        self.assertEqual(state.get("last_action_comment_id"), greeted[0])
+        self.assertNotIn("delivered_after_comment_id", state)
+        self.assertNotIn("delivered_through_comment_id", state)
 
 
 if __name__ == "__main__":

@@ -235,7 +235,7 @@ def _dispatch_state(gh: GitHubClient, issue: Issue) -> PinnedState | None:
             getattr(issue, "number", "?"),
         )
         return None
-    if _record_admission.refuses(issue, state, _DISPATCH_REFUSED):
+    if _record_admission.refuses(state, _DISPATCH_REFUSED):
         return None
     return state
 

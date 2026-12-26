@@ -26,12 +26,11 @@ front of that terminal. A merge whose branch GitHub auto-deleted is the case tha
 bites: the fetch the remote reading takes fails, the tick holds, and an issue
 whose work is finished never reaches the handler that would finalize it.
 
-That reading is taken through an entry point of its own rather than inside the
-composition, because a caller has refusals of its own -- over the RECORDS rather
-than over the world -- and every one of them has to stand behind the same answer.
-A record nobody can act on parks the issue, and parked ahead of the pull request
-a transaction owed to work that has already merged would park instead of
-retiring, holding the terminal behind it for good.
+That reading is the caller's (`report_publication_evidence.subject_verdict`),
+and `evidence_for` composes the rest over the verdict it is handed rather than
+reading the pull request again. Why a caller takes that reading ahead of its
+own refusals over the records is in `docs/state-machine.md#pinned-state`, under
+the developer-report transaction.
 
 The local readings follow, cheapest of the rest first, so a transaction that was
 never going to complete this tick spends as little as it can: the checkout costs
@@ -68,28 +67,6 @@ from orchestrator.workflow.engine import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-
-def publication_for(
-    gh: GitHubClient, pending: _records.PendingReport,
-) -> _evidence_models.ReportEvidence:
-    """Take the pull-request reading, which every other one stands behind.
-
-    Split out of the composition below because a caller has a decision to make
-    on it alone before the rest is worth paying for: a pull request that has
-    ENDED retires the transaction, and that answer has to reach the caller
-    ahead of every refusal it could otherwise take -- including the refusals it
-    takes over its own records rather than over the world. The terminal that
-    drains a merged or closed pull request runs INSIDE a stage handler, which
-    is behind this guard, so anything answered before this reading can hold the
-    tick in front of that terminal for good.
-
-    The proved pull request travels on the verdict and is handed back to
-    `evidence_for`, so the world this licenses is the world it was read in: two
-    fetches are two moments, and a pull request somebody closes between them
-    would be proved open and written to closed.
-    """
-    return _publication.publication_verdict(gh, pending)
 
 
 def evidence_for(

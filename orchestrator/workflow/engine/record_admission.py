@@ -38,9 +38,16 @@ road that mutates an issue's artifacts whatever the handler concluded -- a
 scratch checkout's teardown -- asks `teardown_admitted` at the effect itself,
 so no road of the handler's in front of it decides whether the checkout stays.
 
+`refuses` says a refusal for a reading outside the ordinary stage guard too,
+and writes nothing either way: what is withheld, and whether the reading is
+kept, is the caller's. `LEFT_STANDING` is what a close owner puts behind what
+it withholds over a refused record. Which close owners ask, and when, is in
+`docs/state-machine.md#stage-handlers`, under the closed-owner cleanup sweep.
+
 Every refusal is said in one local line, naming the repository, the issue, the
 comment, its admission status, and the version found against the one supported,
-and never posted on the issue.
+and never posted on the issue. The repository and the issue are the ones the
+reading names (`PinnedState.repo_slug`, `PinnedState.issue_number`).
 """
 from __future__ import annotations
 
@@ -67,18 +74,24 @@ _HANDLER_ABANDONED = "abandoning the stage handler with nothing further done"
 # What a teardown does with one.
 _TEARDOWN_KEPT = "keeping the issue's checkout and branch for whoever disposes of the record"
 
+# What a close owner outside the ordinary stage guard says behind what it
+# withholds over one.
+LEFT_STANDING = "and leaving the issue, its thread, and its artifacts as they stand"
 
-def refuses(issue: Issue, state: PinnedState, outcome: str) -> bool:
-    """Whether admission refused this reading of the issue's own comment, said locally with `outcome` where it did.
 
-    A state that recorded nothing is admitted: an issue with no authenticated
-    pinned comment is fresh work.
+def refuses(state: PinnedState, outcome: str) -> bool:
+    """Whether admission refused this reading of an issue's own comment, said locally with `outcome` where it did.
+
+    `outcome` is what the caller does, or does not do, over it. A state that
+    recorded nothing is admitted: an issue with no authenticated pinned
+    comment is fresh work, and a comment that is not authenticated state at
+    all is no record.
     """
     if state.supported:
         return False
     log.warning(
         "repo=%s issue=#%s pinned comment #%s is %s (found schema_version %r, supported %s: %s); %s",
-        state.repo_slug, issue.number, state.comment_id, state.admission_status.value,
+        state.repo_slug, state.issue_number, state.comment_id, state.admission_status.value,
         state.found_version, state.supported_version, state.refusal_reason, outcome,
     )
     return True
@@ -94,7 +107,7 @@ def admitted_state(gh: GitHubClient, issue: Issue) -> PinnedState:
     dispatcher's per-issue isolation reports it.
     """
     state = gh.read_pinned_state(issue)
-    if refuses(issue, state, _HANDLER_ABANDONED):
+    if refuses(state, _HANDLER_ABANDONED):
         raise _pinned_refusal.RecordRefused(
             f"issue #{issue.number} pinned comment #{state.comment_id} refused admission",
         )
@@ -223,4 +236,4 @@ def teardown_admitted(gh: GitHubClient, issue: Issue) -> bool:
             issue.number, _TEARDOWN_KEPT, exc_info=True,
         )
         return False
-    return not refuses(issue, state, _TEARDOWN_KEPT)
+    return not refuses(state, _TEARDOWN_KEPT)

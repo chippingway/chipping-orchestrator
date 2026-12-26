@@ -155,8 +155,6 @@ _RESPELLED = MappingProxyType({
 _OTHER_PARENT = 999
 # The parent's record of which split its children's receipts name.
 KEY_SPLIT_ATTEMPT = "split_attempt"
-# What a pinned comment that would not parse reads back as.
-_UNPARSED = PinnedState(comment_id=1, parsed=False)
 # A fresh split whose second child waits on the first.
 _DEPENDENT_SPLIT = _manifest(
     '{"decision": "split", "children": ['
@@ -848,4 +846,5 @@ class RecordedSeedTest(_ReplacementRecoveryCase):
     def _reads_unparsed(self, child: int):
         """The client's pinned read, answering for `child` with a comment that would not parse."""
         read = self.github.read_pinned_state
-        return lambda issue: _UNPARSED if issue.number == child else read(issue)
+        unparsed = PinnedState(comment_id=1, parsed=False, issue_number=child)
+        return lambda issue: unparsed if issue.number == child else read(issue)

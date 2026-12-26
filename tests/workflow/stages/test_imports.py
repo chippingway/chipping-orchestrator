@@ -177,11 +177,12 @@ class DispatchTargetTest(unittest.TestCase):
 
     def test_decompose_off_start_names_its_owner(self) -> None:
         # `DECOMPOSE=off` runs the implementing handler inside the pickup tick,
-        # so the pickup start reads it off the owner the label routes to, for
-        # the same reason the dispatcher does.
-        module_name, handler_name = _HANDLER_TARGETS[WorkflowLabel.IMPLEMENTING]
-        source = Path(_pickup.__file__).read_text(encoding="utf-8")
-        self.assertIn(f"from {module_name} import {handler_name}", source)
+        # read off the owner the engine's table pairs with the label that start
+        # writes, for the same reason the dispatcher does.
+        self.assertEqual(
+            _stage_targets._STAGE_HANDLER_TARGETS[_pickup._STARTS[False].label],
+            _HANDLER_TARGETS[WorkflowLabel.IMPLEMENTING],
+        )
 
 
 if __name__ == "__main__":

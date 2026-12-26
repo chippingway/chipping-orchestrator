@@ -87,17 +87,17 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     report_publication_evidence as _publication,
+    verification_current as _current,
     verification_durable as _durable,
     verification_live_work as _live_work,
     verification_proof as _proof,
     verification_publishing as _publishing,
     verification_record_state as _record_state,
-    verification_records as _records,
     verification_settlement_state as _settlement,
 )
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence
 from orchestrator.workflow.engine.verification_carries import abandons_afresh, abandons_on_refusal
-from orchestrator.workflow.engine.verification_current import copied_source_verdict
+from orchestrator.workflow.engine.verification_records import PENDING_EVIDENCE, PendingEvidence
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -148,7 +148,7 @@ def _reconciles_pending_evidence(
     return answers(reading, pending)
 
 
-def answers(reading: _proof.ProofReading, pending: _records.PendingEvidence) -> bool:
+def answers(reading: _proof.ProofReading, pending: PendingEvidence) -> bool:
     """Answer one readable transaction: replayed, outdated, ended, unproved, or published; True holds the tick.
 
     The two pinned questions come first, since they cost nothing and neither
@@ -174,7 +174,9 @@ def answers(reading: _proof.ProofReading, pending: _records.PendingEvidence) -> 
             issue.number, pending.revision,
         )
         return _retires(reading, pending, indexed=True)
-    if _outdated(state, pending):
+    # Settling a record another revision outranks would put an older run over
+    # an artifact that may already be newer.
+    if _current.outranked(state, pending.revision):
         log.info(
             "issue=#%d recorded verification evidence past revision %d, or "
             "cannot say what it spent; abandoning it", issue.number, pending.revision,
@@ -189,7 +191,7 @@ def answers(reading: _proof.ProofReading, pending: _records.PendingEvidence) -> 
         return _retires(reading, pending)
     evidence = _proof.rest_verdict(reading, pending.binding, found)
     if evidence.proved:
-        evidence = copied_source_verdict(gh, state, pending, evidence.pull_request) or evidence
+        evidence = _current.copied_source_verdict(gh, state, pending, evidence.pull_request) or evidence
     if not evidence.proved:
         return _stands_down(reading, pending, evidence)
     return _publishing.publishes(reading, pending, evidence.pull_request)
@@ -197,7 +199,7 @@ def answers(reading: _proof.ProofReading, pending: _records.PendingEvidence) -> 
 
 def _stands_down(
     reading: _proof.ProofReading,
-    pending: _records.PendingEvidence,
+    pending: PendingEvidence,
     evidence: ReportEvidence,
 ) -> bool:
     """Answer a proof short of PROVED: hold an unread reading, abandon a refused carry, leave the rest owed.
@@ -219,7 +221,7 @@ def _stands_down(
     return _retires(reading, pending)
 
 
-def _already_recorded(state: PinnedState, pending: _records.PendingEvidence) -> bool:
+def _already_recorded(state: PinnedState, pending: PendingEvidence) -> bool:
     """Whether a settled or retired record already carries this transaction's revision."""
     recorded = (
         _settlement.read_current_evidence(state),
@@ -232,20 +234,9 @@ def _already_recorded(state: PinnedState, pending: _records.PendingEvidence) -> 
     )
 
 
-def _outdated(state: PinnedState, pending: _records.PendingEvidence) -> bool:
-    """Whether this issue spent a revision past this one, or nobody can say.
-
-    Read off the revision floor every record raises in its own write, so a
-    transaction recorded past this one and since dropped still counts: settling
-    this would put an older run over an artifact that may already be newer.
-    """
-    latest = _record_state._latest_revision(state)
-    return latest is None or latest > pending.revision
-
-
 def _retires(
     reading: _proof.ProofReading,
-    pending: _records.PendingEvidence | None,
+    pending: PendingEvidence | None,
     *,
     indexed: bool = False,
 ) -> bool:
@@ -280,8 +271,8 @@ def _retires(
         return abandons_afresh(reading, pending)
     durable, refused = _durable.durable_comment(gh, issue, reading.state, reading.rests_on)
     if refused is None:
-        guard = _durable.guarded(durable, (_records.PENDING_EVIDENCE,), reading.rests_on)
-        durable.set(_records.PENDING_EVIDENCE, None)
+        guard = _durable.guarded(durable, (PENDING_EVIDENCE,), reading.rests_on)
+        durable.set(PENDING_EVIDENCE, None)
         refused = _durable.lands(gh, issue, reading.state, guard, durable)
     if refused is None:
         return False

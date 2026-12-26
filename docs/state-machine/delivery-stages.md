@@ -38,9 +38,10 @@ forbids is in [`../workflow.md`](../workflow.md).
   `workflow:implementing` (`DECOMPOSE=off`) and run that stage's handler in the same tick, so an unlabeled issue's
   first tick ends inside its second stage.
 
-The allowlist, both routes, and the order they publish the comment, hash, label, and pinned state in all live in
-`workflow/engine/pickup.py`; the same-tick handler call is a call-time import of the chosen stage's owner under
-`workflow/stages/` — `decomposition/run.py` for one route, `implementing/handler.py` for the other.
+The allowlist, both routes, and the one start that publishes the comment, hash, label, and pinned state in that
+order all live in `workflow/engine/pickup.py`; the same-tick handler call resolves, when called, the owner the
+dispatcher pairs with the label just written — `decomposition/run.py` for one route, `implementing/handler.py` for the
+other.
 
 ## User-content drift detection
 
@@ -2737,18 +2738,26 @@ and handed off -- and this is what it guarantees and what stops it.
   pass's one read is taken under the issue's writer claim, and a refused record stops it there: nothing is marked,
   adopted, finished, relabelled, or reclaimed, the issue and its pull request are left open or closed as they stand,
   and the one trace is a local line naming the repository, the issue, and the version found
-  (`workflow/engine/close_admission.py`). The close observation around the pass answers that record the same way and
+  (`workflow/engine/record_admission.py`). The close observation around the pass answers that record the same way and
   writes nothing for it either — no receipt is posted or remembered, a contender ties the close to no cycle, and
   neither a retirement in flight nor a scope this process holds names one for it — but keeps the reading, as a read
   that established nothing keeps it, on every label and whether or not the issue is open again: the refused pass
   marked nothing, so a reopen leaves the dispatcher's guard no cancelled cycle to own and a swept label brings back
-  only another refusal. Kept, the reading is what ends the cycle once a record admission accepts is back on the issue
-  — the cleanup it routes the next pass to marks that cycle, under the same proof that ties any unscoped close to the
-  record's cycle — at the cost of a refused cleanup pass every tick until then, or until the process exits. A record
-  that turns refused under the pass, a human editing the comment after the pass read it, stops the pass at the next
-  checkpoint instead: the mark, the held pull request's outcome, each obligation's decision, and the retirement behind
-  the terminal each have to land before the step behind them acts, and one the comment does not take raises, so the
-  pull request is not closed, nothing is deleted or torn down, and no terminal is written behind it.
+  only another refusal. The receipt asks admission of its first reading only where that reading names no cycle, or the
+  one it already landed — where every refused first reading falls, since a refused record names none. A first reading
+  naming a live cycle is not asked again, but its receipt is still posted only where a confirmation read names that same
+  cycle, the close latched in this process ends it, and the thread does not already carry the receipt for it. A refused
+  confirmation read names no cycle, so it scopes and posts nothing and says no admission line, though the client's
+  pinned-state parser still logs its own warning about the comment it refused. The contender reads the record because
+  the issue's writer claim was refused, so its reads decide only what this process latches ([the
+  contender](labels-and-state.md#per-tick-flow-workflowengineticktick)). Kept, the reading is what ends the cycle once a
+  record admission accepts is back on the issue — the cleanup it routes the next pass to marks that cycle, under the
+  same proof that ties any unscoped close to the record's cycle — at the cost of a refused cleanup pass every tick until
+  then, or until the process exits. A record that turns refused under the pass, a human editing the comment after the
+  pass read it, stops the pass at the next checkpoint instead: the mark, the held pull request's outcome, each
+  obligation's decision, and the retirement behind the terminal each have to land before the step behind them acts, and
+  one the comment does not take raises, so the pull request is not closed, nothing is deleted or torn down, and no
+  terminal is written behind it.
 - **Why it is not the label's handler**: every one of the four names a stage handler that would resume the workflow
   the close ended — one spawns the decomposer, one walks the dependency graph and activates children, one hands the
   issue to a developer. The dispatcher
