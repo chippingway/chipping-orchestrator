@@ -31,7 +31,6 @@ from orchestrator.workflow.state import WorkflowLabel
 log = logging.getLogger("orchestrator.workflow")
 
 
-# The revision a checkout's own head is named by.
 _HEAD = "HEAD"
 
 # The state a GitHub issue has to report for a transfer to be granted.

@@ -152,14 +152,14 @@ class LateGeneration:
 
     @property
     def split_has_settled(self) -> bool:
-        """Whether this record's candidate has been made into children.
+        """Whether this record's candidate is committed to becoming children.
 
-        Two readings of one fact, because either can be the only one there.
-        The register is what the transaction writes down as it creates them
-        and what the retirement keeps -- it is what says which child owns
-        which slice of the manifest -- while the phase is what answers in the
-        window before the first of those writes lands, which is the window
-        `IN_FLIGHT_PHASES` exists for.
+        Two readings, because either can be the only one there. The register
+        is what the transaction writes down as it creates them and what the
+        retirement keeps -- it is what says which child owns which slice of
+        the manifest -- while the phase answers before the first of those
+        writes lands, a window that may hold an unrecorded child or none yet,
+        since `splitting` is persisted ahead of the first create.
         """
         return bool(self.split_children) or self.phase in _late_phases._PAST_THE_SNAPSHOT
 

@@ -4931,10 +4931,9 @@ rather than preserving.
   names the step THAT reading stopped at. A stream is read by somebody counting causes, so it reports every reading;
   the pinned field is read by the guard deciding whether to speak, so it reports what was said
   ([`../observability/event-streams.md`](../observability/event-streams.md#late-split-records-both-sinks)).
-  They are durable because nothing else remembers a miss — every tick is a fresh process, so a gate counting in memory
-  would either re-read a permanently broken pair forever or spend a human on the first reading a fetch happened to
-  interrupt — and the ceiling a bounded retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3),
-  spelled on
+  They are durable because each tick decides from the pinned comment it reads, and a count held only in memory is lost
+  to a restart or a crash, which would leave a permanently broken pair re-read without bound — and the ceiling a bounded
+  retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3), spelled on
   [`orchestrator/workflow/stages/implementing/state.py`](../../orchestrator/workflow/stages/implementing/state.py)
   beside the silent-park bound. Only the two steps that name the TRANSPORT are counted against it — `base_unreadable`
   and `base_absent`, a remote that would not answer for the base branch and a fetch that did not bring the object back

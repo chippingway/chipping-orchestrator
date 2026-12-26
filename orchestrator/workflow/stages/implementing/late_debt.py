@@ -33,7 +33,6 @@ from orchestrator.workflow.state import WorkflowLabel
 log = logging.getLogger("orchestrator.workflow")
 
 
-# The revision a checkout's own head is named by.
 _HEAD = "HEAD"
 
 

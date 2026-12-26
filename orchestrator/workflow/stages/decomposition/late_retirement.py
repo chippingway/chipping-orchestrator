@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Retire a superseded candidate onto its children and reclaim its recorded branch.
 
-The generation and umbrella label are written together before any child runs.
+The umbrella label and then the retired generation are written before any
+child runs.
 Activation preserves the shared walk's owner and publication barriers; cleanup
 runs afterwards and records failures for the umbrella's terminal to retry.
 The transaction calls these effects only after its fresh supersession checks.
@@ -56,11 +57,12 @@ def _handed_to_children(
 ) -> _LateDisposition | None:
     """Retire the generation onto `umbrella`, then let the children run.
 
-    One write for the label and the retirement, because the two are the same
-    statement: this issue has no candidate of its own any more. The branch it
-    still owes the remote is recorded in that write as well, so the obligation
-    is durable before the cleanup that reconciles it is attempted -- and the
-    activation that follows can therefore never be waiting on it.
+    The label goes first and the retirement write after it, both before any
+    child runs; what a crash between the two costs is in the docs the module
+    links. The branch the issue still owes the remote is recorded in the
+    retirement write, so the obligation is durable before the cleanup that
+    reconciles it is attempted -- and the activation that follows can
+    therefore never be waiting on it.
 
     Reports the disposition that ended the cycle, or None where the children
     were started. The retirement write is itself a request, and a close

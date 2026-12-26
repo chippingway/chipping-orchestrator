@@ -191,8 +191,8 @@ def _reached_base(
     """The record a base this host holds leaves, with any miss it owed dropped.
 
     Written where there is something to drop and only there. The reset has to
-    be durable -- every tick is a fresh process, and the reading right after
-    this one is the one a stale count would hand to a human early -- while a
+    be durable -- the reading right after this one is the one a stale count
+    on the comment would hand to a human early -- while a
     pair that never lost a reading would otherwise pay a pinned write on every
     tick for a field it does not carry.
     """

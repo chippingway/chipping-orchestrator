@@ -47,8 +47,10 @@ def read_late_generation(state: PinnedState) -> LateGeneration:
     `LateGeneration.is_present` answers False on -- the one reading that keeps
     a legacy issue out of every late decision without a migration.
 
-    A value its field's own reader refuses reads back absent, and an
-    unreadable lineage depth as unknown rather than as the root's 0.
+    A scalar its field's own reader refuses reads back absent, and an
+    unreadable lineage depth as unknown rather than as the root's 0. An
+    obligation ledger that cannot be read whole is kept verbatim beside its
+    typed projection (`ledgers`) rather than read as empty.
     """
     return LateGeneration(
         cycle_id=_pinned_values.as_identity(state.get(_keys.CYCLE_ID)) or 0,
@@ -137,8 +139,9 @@ def write_late_generation(
 ) -> None:
     """Record one late generation, replacing whatever late fields were there.
 
-    Every late key is dropped first, so a field a caller cleared leaves no
-    stale value behind for the next tick to reconcile against.
+    Every generation-owned key (`LATE_STATE_KEYS`) is dropped first, so a
+    field a caller cleared leaves no stale value behind for the next tick to
+    reconcile against.
 
     With one exception, and it is the retirement correlation's own rule: a
     generation with an IDENTITY supersedes it.

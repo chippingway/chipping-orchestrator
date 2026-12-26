@@ -45,9 +45,8 @@ def record_rewrite_authorization(
     The phase and the digest scheme are this build's own rather than the
     caller's. The first says the push this authorizes has not been receipted
     yet, which is what tells a reader the exemption has not moved and a
-    rollback may still drop the permission; the second says which scheme the
-    digest beside it was taken under, and only the owner that takes one can
-    answer that.
+    rollback may still drop the permission; the second is
+    `FINGERPRINT_FORMAT`.
     """
     refusal = _rewrite_fields._unusable_terms(rewrite, fingerprint)
     if refusal:

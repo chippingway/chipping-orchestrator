@@ -57,9 +57,8 @@ def record_semantic_identity(
     Every field is held to the shape it claims for the reason the exemption
     itself is.
 
-    The version is this build's own rather than the caller's. What it says is
-    which scheme the digest beside it was taken under, and only the owner that
-    takes one can answer that.
+    The version is this build's `FINGERPRINT_FORMAT` rather than the
+    caller's.
     """
     for given, lengths in (
         (base_sha, _formats.COMMIT_LENGTHS),

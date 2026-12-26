@@ -45,8 +45,9 @@ def _reports_the_transfer(
 
     Reported once the move is durable rather than beside it, because a record
     of a verdict that moved is worth nothing if the write carrying the move
-    was refused -- and a refused write ends this tick, so there is no road on
-    which the transfer stands unreported.
+    was refused. A tick that stops between the settlement and this record
+    leaves the proof on the comment, and `_reports_a_settled_transfer` makes
+    the record on a later poll.
 
     The pair the record carries is the pair the exemption moved ONTO, since
     that is what a later measurement of this same work would be joined on, and
@@ -127,11 +128,11 @@ def _forgets_the_reported_proof(
     something has already been said, and it costs a request on the rare tick a
     verdict actually moves.
 
-    A write GitHub refuses leaves the proof on the COMMENT, which is the safe
+    A write that raises can leave the proof on the COMMENT, which is the safe
     way round: the record has been made and a later tick reading that comment
     may make it again, rather than a settled transfer nobody ever announced.
-    So it is logged and the tick carries on -- this call is the last thing the
-    push tail does, so the staged drop it leaves behind reaches no reader.
+    So it is logged and the tick carries on; the drop stays staged, and a
+    later write this tick makes carries it.
     """
     _rewrites.forget_transfer_proof(gate.state)
     try:

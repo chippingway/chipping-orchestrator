@@ -127,10 +127,9 @@ def _decided(
     one, a fresh pair frozen and counted where there is not.
 
     Between them sits the one commit that is neither yet: a REWRITE of a
-    change a human already ruled on. It is asked second because every question
-    ahead of it is a record read off the pinned comment and this one spends
-    two fingerprints and a fresh owner read, and because a commit the record
-    already calls decided has nothing left to earn. Refused, the candidate
+    change a human already ruled on. It is asked second, because a commit the
+    record already calls decided has nothing left to earn; what its proof
+    costs is `late_transfer`'s. Refused, the candidate
     falls through to the measurement like any other candidate. A caller that
     may publish on the permit and on NOTHING else is answered by
     `_permitted_only` alone.

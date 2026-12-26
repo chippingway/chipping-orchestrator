@@ -148,10 +148,9 @@ def _records_the_notice(
 ) -> None:
     """Write the member a notice is about to name, before it is said.
 
-    That order is what makes the notice the only one: every tick is a fresh
-    process, so a member said and not written down is one the next poll says
-    again, once a poll, for as long as the transport or the checkout stays
-    where it is.
+    That order is what makes the notice the only one: a member said and not
+    written down is one the next poll says again, once a poll, for as long as
+    the transport or the checkout stays where it is.
 
     A record already naming it pays no write -- the road that spends the bound
     puts the member down with the count, in the one write that carries both --
@@ -173,9 +172,8 @@ def _lost_reading(
     """Count one reading the transport lost, and end the tick either way.
 
     The count goes down BEFORE anything is reported or said, and that order is
-    the bound itself: every tick is a fresh process, so a miss lost to a crash
-    in that window is a miss nothing remembers -- and a retry that cannot
-    remember is not bounded at all. What is written always names a candidate,
+    the bound itself: a miss lost to a crash in that window is a miss nothing
+    remembers. What is written always names a candidate,
     since both callers reach here holding the pair they froze.
     """
     if _late_measurement_state._stands_over(gate, generation):

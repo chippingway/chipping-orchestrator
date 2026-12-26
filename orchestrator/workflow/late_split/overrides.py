@@ -139,8 +139,7 @@ class LatePublicationOverride:
     Handed out whole or not at all, so nothing downstream has to decide what
     half of a bypass means. `fingerprint_format` sits beside the publication
     rather than inside it because it is this build's own answer rather than
-    the caller's: what it says is which scheme the digest was taken under, and
-    only the owner that takes one can say that.
+    the caller's.
     """
 
     publication: LateOversizedPublication

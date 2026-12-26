@@ -35,10 +35,10 @@ class LatePhase(StrEnum):
 
 
 # The boundaries a split TRANSACTION owns. A record standing at one of them
-# has begun creating children and may be mid-loop, and that is the only thing
-# saying so in the window where nothing is recorded yet -- a child is created
-# before the write that records it, so the ledger is empty and the phase is
-# the whole evidence.
+# is inside that transaction, which may have created a child it has not
+# recorded yet -- a child is created before the write that records it, so in
+# that window the ledger is empty and the phase is the only evidence the
+# transaction began.
 IN_FLIGHT_PHASES = frozenset((
     LatePhase.SNAPSHOTTING,
     LatePhase.SPLITTING,

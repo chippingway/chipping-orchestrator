@@ -3,8 +3,9 @@
 """Grant or refuse an exemption transfer and persist its permission with publication debt.
 
 Evidence, publication, checkout, owner, base, and authorization checks run
-in their fixed order before contribution proof. Failed writes restore the
-previous state; a proved rollback abandons only its outstanding permission.
+in their fixed order before contribution proof. A write that raises restores
+the in-memory state it started from and refuses the permit; a proved rollback
+abandons only its outstanding permission.
 The terms and the two phases are on `docs/state-machine.md#pinned-state`
 ("Exemption identity and rotation").
 """
@@ -133,8 +134,8 @@ def _authorized(
     verdict that follows this call finds the debt already down for the
     same commit and leaves it exactly as it is.
 
-    Answers whether that write landed. A comment GitHub refused records no
-    permission, so the caller may not report one either.
+    Answers whether that write was confirmed. One that was not refuses the
+    permit, so the caller reports none.
     """
     before = dict(gate.state.state_data)
     log.info(
@@ -153,18 +154,18 @@ def _authorized(
 def _persisted(gate: _late_gate_models._Gate, before: dict) -> bool:
     """Make the staged permission and debt durable, or restore the comment.
 
-    A write GitHub fails is a grant that did not happen, and the one thing
-    that must not survive it is the belief that it did. Everything above is
-    staged in memory on the pinned state the whole tick shares, so a failure
-    left as it stands would hand every owner behind this one a permission no
-    comment names -- and the first of them to write for its own reasons would
-    make it durable.
+    Everything above is staged in memory on the pinned state the whole tick
+    shares, so a failed write left as it stands would hand every owner behind
+    this one a permission the write never confirmed -- and the first of them
+    to write for its own reasons would make it durable.
 
-    So the payload is put back exactly as it was found and False refuses the
-    permit; the tick carries on rather than ending in an exception the caller
-    could not roll its rewrite back for. A record admission refuses
-    (`RecordRefused`) is the exception: it propagates, for the dispatcher to
-    answer.
+    So on an ordinary exception the in-memory payload is put back exactly as
+    it was found and False refuses the permit; the tick carries on rather than
+    ending in an exception the caller could not roll its rewrite back for.
+    What the remote holds after an unconfirmed write stays unknown, as for
+    every unconfirmed write (contract C-06), and a later tick reads it afresh.
+    A record admission refuses (`RecordRefused`) propagates, for the
+    dispatcher to answer.
 
     Restored by content rather than by re-reading GitHub, because the read
     that would supply one is the request that just failed -- and because what

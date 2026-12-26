@@ -13,9 +13,8 @@ because it is one fact -- the state and the head of one pull request -- taken
 with its lookup inside one guard, so a failure anywhere in it comes back as a
 refusal: an exception on the way to a park is a park nobody takes.
 
-The question a SETTLED split then keeps asking lives here too, and for the
-same reason the reading does: it is one fact about one pull request, and three
-owners need it, each asking it of the record every time.
+The question a SETTLED split then keeps asking lives here too, for the same
+reason: it is one fact about one pull request, asked of the record every time.
 
 What the proof checks is in
 `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`,
@@ -53,9 +52,8 @@ CLOSED = "closed"
 
 
 # Why a pull request this split superseded is no longer one anything may act
-# behind. Spelled here rather than beside a caller because all three owners
-# that ask -- the transaction, the umbrella, the reclamation -- put the same
-# sentence in front of a human.
+# behind. Spelled here rather than beside a caller because every owner that
+# asks puts the same sentence in front of a human.
 _REOPENED_PUBLICATION = (
     "PR #{number} is open again behind the supersession this split made"
 )

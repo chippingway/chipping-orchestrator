@@ -11,12 +11,9 @@ passes, and what the read owes are in
 can still change while a candidate is frozen" and "The owner read a finished
 run has to pass").
 
-Nothing here reaches back to the entry coordinator. The roads in -- the
-guidance that bought a developer run, the bare continue that re-reads a run
-which already finished, and the dispatcher's recovery of a run whose captured
-report a hold kept from this reconciliation (`captured_revision`) -- call in
-from there, and a reconciliation that had to ask what brought it would be
-deciding the caller's question again.
+Nothing here reaches back to the entry coordinator: every road in calls from
+there, and a reconciliation that had to ask what brought it would be deciding
+the caller's question again.
 """
 from __future__ import annotations
 

@@ -1664,12 +1664,12 @@ after it owes its humans. And it is stamped **only on an umbrella a post-publica
 the others past their sentence, so the initial decomposer's umbrellas and plan-PR splits keep the stamp as their
 sole gate, spend no comment listing per completion, and carry no receipt anything would read.
 
-**Then the label, the retirement, and the activation, in that order.** The generation is retired in the same write
-that hands the issue to `workflow:umbrella`: identity, both commits, both ledgers, and the publication group kept,
-the measurement dropped,
-and the recorded `pr_number` cleared. Dropping the measurement is what makes the label stick — a parent that has
-become an umbrella has no candidate to measure, and a record still answering "oversized" is exactly what pins
-`workflow:decomposing` and would have the relabel guard put the umbrella label back on every dispatch. Activation
+**Then the label, the retirement, and the activation, in that order.** The issue is handed to `workflow:umbrella`, and
+the pinned write after that retires the generation: identity, both commits, both ledgers, and the publication group
+kept, the measurement dropped, and the recorded `pr_number` cleared. Dropping the measurement is what makes the label
+stick — a parent that has become an umbrella has no candidate to measure, and a record still answering "oversized" is
+exactly what pins `workflow:decomposing` and would have the relabel guard put the umbrella label back on every dispatch.
+Activation
 runs after that write for the reason the initial split's does: a crash between them must not leave a runnable child
 under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the umbrella's own
 walk as the retry. What that write does *not* do is read the thread again. The issue-wide `user_content_hash` it
