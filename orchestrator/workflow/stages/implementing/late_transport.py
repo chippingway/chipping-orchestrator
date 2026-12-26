@@ -2,21 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The push a caller may hand a gated publication in place of the branch push.
 
-Every gated push onto a pull request the remote already carries is made by
-`late_push`, and every one but the base-sync auto rebase's and its crash
-recovery's -- the retry of a replay, and the leased no-op that settles a push
-already landed -- goes through the branch transport there. Those are the git
-owner's publication of the exact candidate it read
-(`git/base_sync/rewrite_transport.py`), which reads the
-checkout and the remote again before it pushes -- requests a pull request
-merged or closed in, or a poll latching a close, can overtake. So a transport
-is two steps (`Transport`): the reading, and the push. `late_push` asks
-whether the publication ended between them, whatever the reading answered, so
-the barrier is the last thing asked before anything is sent, as it is for the
-branch push, and an ending is held for its cleanup even where the reading
-refused the push; the measurement
-before the reading and the proof and settlement after the push stay
-`late_push`'s whichever transport carried it.
+A transport is two steps (`Transport`), the reading and the push, so
+`late_push` can ask whether the publication ended between them. Which callers
+hand one in is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 

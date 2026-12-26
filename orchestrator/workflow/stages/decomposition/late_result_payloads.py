@@ -4,7 +4,8 @@
 
 Child payloads retain declared estimates and only their persisted fields.
 A rationale is cut to its fixed bound before anything is measured, and the
-size check uses the actual pinned-state serialization.
+size check uses the actual pinned-state serialization. What a result records
+is in `docs/state-machine.md#pinned-state` ("The late run").
 """
 from __future__ import annotations
 
@@ -39,13 +40,7 @@ def _result_payload(adjudication: _LateAdjudication) -> dict:
     """The pinned fields one completed adjudication is written as.
 
     The children are rewritten from the fields a child issue is created out of
-    rather than copied, so nothing an agent put beside them travels into the
-    pinned comment a human reads and every other stage shares. The declared
-    budget is one of them: the child issue states the size its slice was
-    proposed at, so a manifest recorded without it would leave a tick that
-    crashed between the verdict and the transaction creating children that say
-    nothing about their own size -- and the only way back to the number would
-    be a second adjudication free to propose a different split entirely.
+    rather than copied, the declared budget among them.
 
     The explanation goes only where the reply gave one, and so does the
     budget. A stand-in written here would put this binary's own words or

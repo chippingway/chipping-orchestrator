@@ -5,6 +5,11 @@
 A recorded hold outranks publication context, which outranks the issue
 pointer. Only that last path requires discussion-plan provenance, and an
 unreadable pull request supplies no permission to edit its description.
+
+The hold protocol is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer"), and its record in
+`docs/state-machine.md#pinned-state` ("Held PR").
 """
 from __future__ import annotations
 
@@ -27,21 +32,12 @@ log = logging.getLogger("orchestrator.workflow")
 
 # Whichever pull request this issue currently records. Shared with every other
 # stage that reads it, and it names a plan only sometimes -- which is why the
-# provenance beside it decides whether the hold may touch the description. It
-# is the last place a target is looked for, since a record naming one of its
-# own names it better.
+# provenance beside it decides whether the hold may touch the description.
 _PR_NUMBER = "pr_number"
 
 
 def _refused(generation: LateGeneration) -> _HeldPrHold:
-    """The answer every refusal here gives: nothing marked, caller parks.
-
-    Spelled once because it is one decision read six ways -- a pull request
-    nobody could read, a hold nobody could move, a body nobody could preserve,
-    an edit GitHub declined. What follows any of them is an agent started
-    against work a human might be looking at through a pull request this
-    failed to mark, so all of them stop the tick in exactly the same place.
-    """
+    """The answer every refusal here gives: nothing marked, reported `failed`."""
     return _HeldPrHold(generation=generation, failed=True)
 
 
@@ -50,19 +46,9 @@ def _hold_subject(
 ) -> int | None:
     """Which pull request this generation's hold is taken on, if any.
 
-    Three sources, in the order each stops being answerable by the one after
-    it. A hold already recorded names its own pull request and outranks the
-    rest: the preserved body beside that identity is the only copy of a
-    description there is, so a tick that went looking for a target instead
-    could take a second hold and overwrite it -- which is exactly what an
-    issue re-pointed at another change would otherwise arrange. It outranks
-    them only because a hold the record has MOVED OFF has already been
-    released by the time this is asked, and the slot it held is free. A
-    publication entry names the pull request the work is already on, proved
-    open by the gate and frozen there because nothing here could re-derive it.
-    Failing both, the issue's own record is the only pull request there is,
-    and it is the one whose provenance has to be established before a word of
-    it is replaced.
+    Three sources, in order: a hold already recorded, the pull request a
+    publication entry names, and the issue's own record. A hold the record
+    has MOVED OFF has already been released by the time this is asked.
     """
     if generation.plan_pr_number is not None and (
         generation.plan_pr_body is not None
@@ -109,14 +95,7 @@ def _plan_provenance(
     """Whether THIS snapshot of the recorded pull request is the plan.
 
     The question only a target taken off `pr_number` has to answer. Read
-    through the implementing stage's own answer rather than re-derived, so
-    what counts as a plan is decided in one place: while the discussion's
-    plan path stands nothing has pushed, and past that handoff the recorded
-    plan commit is compared against the pull request's head.
-
-    Asked about the snapshot the hold is holding, which is what removes the
-    window between deciding and acting: that owner takes no reading of its
-    own, so the head it answers about is the head this hold is holding.
+    through the implementing stage's own answer, about this snapshot's head.
     """
     is_plan = _implementing._recorded_pr_is_the_plan(state, held_pr.head_sha)
     if not is_plan:
@@ -134,16 +113,7 @@ def _readable_held_pr(
     """Read the pull request to hold, or None if GitHub could not be asked.
 
     The fetch and every field the hold decides on are read together, inside
-    one guard, because a PyGithub pull request is lazy: `get_pr` asks GitHub
-    nothing and the request that can fail is the first attribute read. A guard
-    around the fetch alone would catch almost nothing -- the failure would
-    land on the head, the state, or the body instead, halfway through deciding
-    whether to replace a human's description, and escape as an exception no
-    tick could park on.
-
-    Fail closed: a pull request that cannot be read is one the hold cannot be
-    proven on, and the alternative to parking is spawning an agent while a
-    human still sees an unmarked, apparently-ready change.
+    one guard, so nothing the reading raises escapes the hold.
     """
     try:
         return _read_held_pr(gh, pr_number)
@@ -164,9 +134,7 @@ def _read_held_pr(gh: GitHubClient, pr_number: int) -> _HeldPr:
     is not the plan commit either way, and it is not one this domain would
     record, since the pinned write and both sinks take a commit or nothing.
     What must not happen is the read itself escaping, so the shape is answered
-    here and the refusal is made where the head is needed -- by the capture,
-    which will not take a hold it cannot record a head for, and not by the
-    release, which asks the body and never the head above it.
+    here and the refusal is made where the head is needed.
     """
     held_pr = gh.get_pr(pr_number)
     return _HeldPr(

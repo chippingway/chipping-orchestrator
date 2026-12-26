@@ -7,7 +7,9 @@ the close latch is checked again, so cancellation cannot strand an unnamed
 issue or seed one its owner stopped wanting. Each created child's drift
 baseline is hashed off the create's answer, ahead of its record and its seed,
 so nothing that lands on the child in between becomes what it was created
-saying.
+saying. Why the owner is asked around each step is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -35,21 +37,6 @@ def _create_late_children(
     child that could not be created, recorded, or seeded, or an owner the
     close-check below found closed or unreadable. Either way the caller
     creates nothing further; which of the two it was is on the record.
-
-    The owner is re-read before every child, the first included, because a
-    create, a record, and a seed stand between each child and the next -- and
-    the write that forces this issue to be an umbrella stands ahead of the
-    first -- so a human can close the issue in any of those gaps. A close
-    observed by the poll while this worker holds the issue reaches no other
-    pass -- the scheduler admits no second worker for it -- so this loop is
-    what stops the next child being opened against an issue somebody has
-    ended.
-
-    The read at the top of each turn is not the last word, either. Adopting
-    a slice that was created and never recorded means walking the whole
-    repository for its marker, which is minutes of remote work on a resumed
-    pass, so the latch is asked ONE more time immediately before the create
-    itself -- the one step here nothing takes back.
     """
     # Read before `_prepared` writes it: a count already there is the only
     # evidence a previous pass got as far as creating anything, and it is what
@@ -99,14 +86,6 @@ def _placed(
 
 def _stopped_seeding(context: _LateContext, created: Issue) -> bool:
     """Whether a close latched inside the create stops this child's seed.
-
-    The create is a request, so the close can land inside it -- and what it
-    leaves is a real issue on GitHub. Recording that issue is not optional
-    and is not touching it: the parent's own account is what makes the child
-    reclaimable at all, and a child nothing names is the one state no pass
-    can clean up. The SEED is a write to the child, and a cancelled cycle
-    owes its children nothing -- they are not closed, not relabelled, and not
-    written to, because what happens to them next is a human's decision.
 
     A child recorded and never seeded is a state the record already
     describes: the body carries the marker the create stamped into it, and

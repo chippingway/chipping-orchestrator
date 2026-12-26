@@ -2,77 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one oversized candidate an operator authorized to publish as it stands.
 
-An oversized candidate has two ways past the size gate, and both are a
-human's. The first is a settlement somebody authorized, whose commit the
-`exemption` owner beside this records; an adjudicator ruling the change one
-coherent whole is not itself one of them, since a `single` verdict parks for
-that decision rather than making it. The second is this record. An operator
-who has read the change can say,
-in a comment on the issue, that it publishes unsplit -- and that gesture has
-to outlive the process that read it, the generation it was made under, and the
-tick that would act on it, or the gate measures the same candidate past the
-same ceiling on the next poll and asks the same question again.
-
-This record is that authorization made durable, and every term of it follows
-from what it IS: a bypass of the one gate that stops unreviewed bulk reaching
-a pull request. A bypass may license exactly what a human looked at and
-nothing beside it, so the record is bound to the candidate rather than
-declared over the issue -- a flag would authorize whatever the worktree ends
-on next, and a commit alone would authorize whatever that commit turns out to
-contribute once a base moved under it.
-
-So it names the whole of what was authorized. The exact candidate SHA, which
-is the commit a human read. The frozen base it was read over, since the same
-commit contributes something else over another one. The canonical digest of
-the contribution between that pair and the scheme the digest was taken under,
-which together are what says the change on the branch is still the change that
-was authorized. And the measurement that made the candidate oversized in the
-first place: the additions counted, and the ceiling they were counted against.
-
-Those last two are recorded HERE rather than read off the generation beside
-them, and that is the point of them. The generation is cleared when the cycle
-that earned this record ends, and the ceiling is a knob an operator retunes --
-so a record that pointed at either would answer differently later, about a
-decision that was made once. What a human authorized is a change of THIS size
-against THAT ceiling, and a record carrying both is one a later reader can
-still hold the authorization to.
-
-The comment is what makes the authorization attributable. A bypass of the size
-gate is licensed by a gesture somebody made in a place anybody can go and
-read, so the record names that comment by its id: a caller offering an
-authorization it cannot locate is offering an unattributable field on a pinned
-comment, which is the one thing this record may not become. Whether the author
-was trusted is proved before the write rather than stored beside it -- the
-allowlist is an operator's own and moves, and the durable half of the evidence
-is which comment was acted on.
-
-Read fail-closed, whole or not at all, and more strictly than the exemption
-beside it. There, the exact-SHA field is a claim that stands alone and the
-identity is what a damaged member costs. Here every member IS the
-authorization: a field that is missing, one that is not the shape its field
-takes, a digest taken under a scheme this build does not compute, a comment id
-that is not an identity, and a measurement that is not one -- including a
-record whose additions are not strictly past its own threshold, which
-describes a candidate the gate would have published untouched -- each read
-back as no authorization at all. What that costs is a measurement, which is
-the answer a damaged bypass has to give.
-
-The write refuses the same values rather than recording them, for the reason
-every other late writer does: a caller handed a term it cannot vouch for has
-an authorization in hand and nowhere to put it, and recording one would move
-the failure onto a reader whose only move is to let unmeasured work publish.
-The whole group goes down in one statement and replaces whatever stood there,
-so a record is never half about one candidate and half about another.
-
-The keys sit outside `LATE_STATE_KEYS` for the reason the exemption's do: this
-is what a generation is cleared AGAINST, and a clear that took it would send
-the authorized candidate back into the adjudication a human already answered.
-Everything else on the pinned comment is left exactly as found -- the fields
-this owner names and no others -- so an unknown field, and the exemption
-group beside it, are preserved verbatim by both the write and the clear.
+It owns the `late_override_*` group, bound to the exact candidate SHA a human
+read: the frozen base it was read over, the digest of the contribution between
+them and the scheme it was taken under, the measurement that made the
+candidate oversized, and the comment the authorization was made in. The group
+is read whole or not at all and written whole in one statement.
 
 What the record does not do is publish anything. It is durable evidence, and
-what a candidate publishes under is decided where publications are.
+what a candidate publishes under is decided where publications are. Why every
+term is recorded, what a damaged member costs, and why the group outlives a
+cleared generation are in `docs/state-machine.md#pinned-state` ("Late
+generation state").
 """
 from __future__ import annotations
 
@@ -84,39 +24,28 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 
 # The commit an operator authorized and the base it was authorized over.
-# Spelled here because this is the record's owner, and deliberately not among
-# the keys `clear_late_generation` drops.
 LATE_OVERRIDE_CANDIDATE_SHA = "late_override_candidate_sha"
 
 LATE_OVERRIDE_BASE_SHA = "late_override_base_sha"
 
-# What that pair contributes, and the scheme the digest was taken under. The
-# version travels with the digest wherever one is recorded: two ids taken
-# under different rules are not comparable, and nothing about the ids
-# themselves would say so.
+# What that pair contributes, and the scheme the digest was taken under.
 LATE_OVERRIDE_FINGERPRINT = "late_override_fingerprint"
 
 LATE_OVERRIDE_FINGERPRINT_FORMAT = "late_override_fingerprint_format"
 
 # The reading that made the candidate oversized: what it adds, and the ceiling
-# it was counted against. Both are recorded rather than referred to, because
-# the generation carrying them is cleared and the ceiling is a knob -- and an
-# authorization neither of them can be read back from is one nothing could
-# hold to what a human actually decided.
+# it was counted against.
 LATE_OVERRIDE_ADDITIONS = "late_override_additions"
 
 LATE_OVERRIDE_THRESHOLD = "late_override_threshold"
 
 # The comment the authorization was made in, which is what makes it
-# attributable: a bypass of the size gate is licensed by one gesture, at one
-# address anybody can go and read.
+# attributable.
 LATE_OVERRIDE_COMMENT_ID = "late_override_comment_id"
 
 # What each recorded hex field has to be, at its exact length: both ends of the
 # authorized diff are whole git object ids, and the fingerprint is a whole
-# digest. An abbreviation is not a commit this domain froze and a truncated
-# digest is not a hash of anything, so neither is a value a comparison could be
-# made on.
+# digest.
 _HEX_SHAPES = MappingProxyType({
     LATE_OVERRIDE_CANDIDATE_SHA: _formats.COMMIT_LENGTHS,
     LATE_OVERRIDE_BASE_SHA: _formats.COMMIT_LENGTHS,
@@ -146,9 +75,7 @@ class LateOversizedPublication:
     on rather than one re-taken over a branch that has been writable since.
 
     `comment_id` is the trusted comment the authorization was made in. The
-    caller proves the author before it offers one -- an allowlist is an
-    operator's own and moves, so what belongs on the record is which comment
-    was acted on rather than a copy of a judgement made about its author.
+    caller proves the author before it offers one.
 
     Every field defaults to a value this domain refuses, so a caller that
     omitted one is told it has no authorization to record rather than
@@ -165,11 +92,6 @@ class LateOversizedPublication:
     @property
     def unusable_terms(self) -> str:
         """Why these are not terms an authorization may be written on, or "".
-
-        One answer for every term, because a caller that cannot name any of
-        them has the same problem: it is asking this domain to record evidence
-        a later reader could not check, and that reader's move on unreadable
-        evidence is to let unmeasured work reach a pull request.
 
         Asked of the terms themselves rather than beside the writer, since
         what makes a group unusable is a fact about the group: the same answer
@@ -195,10 +117,7 @@ class LateOversizedPublication:
         """Why the reading behind these terms is not one, or "".
 
         The half of the answer above that is about numbers rather than about
-        object ids, spelled apart because it is where the domain rule lives: a
-        record at or under its own threshold describes a candidate the gate
-        publishes untouched, which is a decision nobody had to make and so no
-        authorization to record.
+        object ids, spelled apart because it is where the domain rule lives.
         """
         for counted in (self.additions, self.threshold):
             if not _pinned_values.whole_number(counted) or counted < 0:
@@ -217,11 +136,9 @@ class LateOversizedPublication:
 class LatePublicationOverride:
     """One authorized oversized publication, once every field proved out.
 
-    Handed out whole or not at all, so nothing downstream has to decide what
-    half of a bypass means. `fingerprint_format` sits beside the publication
-    rather than inside it because it is this build's own answer rather than
-    the caller's: what it says is which scheme the digest was taken under, and
-    only the owner that takes one can say that.
+    Handed out whole or not at all. `fingerprint_format` sits beside the
+    publication rather than inside it because it is this build's own answer
+    rather than the caller's.
     """
 
     publication: LateOversizedPublication
@@ -239,16 +156,6 @@ def read_publication_override(
     a scheme this build does not compute, a comment id that names no comment,
     a count that is not a measurement, and a record whose additions are not
     strictly past the threshold recorded with them.
-
-    That last one is refused for the same reason as the rest rather than as a
-    curiosity. A candidate at or below its ceiling is one the gate publishes
-    untouched, so a record claiming to authorize one describes a decision
-    nobody had to make -- and a group that cannot describe a decision anybody
-    made is not evidence a bypass may be granted on.
-
-    What each of those costs is a measurement, and that is the whole of the
-    cost: the candidate goes to the gate the way any unauthorized one does,
-    and a human whose comment nothing could read is asked again.
     """
     recorded = {
         key: _formats.as_hex(state.get(key), lengths)
@@ -295,23 +202,12 @@ def record_publication_override(
     that is not a whole git object id, a digest that is not a whole one, a
     count nothing measured, a comment that is not one, and a measurement at or
     under its own ceiling, which is not an oversized publication to authorize.
-    Writing any of those would move the failure onto a reader that has a
-    candidate in hand and no sound grounds to let it publish.
 
     The whole group goes down in one statement and replaces whatever stood
     there, so a record is never half about one candidate and half about
-    another -- which is exactly what a member left behind by a narrower write
-    would make it, since these fields match by name and a later reader would
-    take the survivor for part of the record beside it.
+    another. The digest scheme is this build's own rather than the caller's.
 
-    The digest scheme is this build's own rather than the caller's, for the
-    reason it is everywhere else here: it says which rules the digest beside
-    it was taken under, and only the owner that takes one can answer that.
-
-    Staged rather than persisted, like every other writer in this domain. What
-    makes an authorization durable is the caller's own write, which is what
-    lets it land together with whatever else that caller is recording, or not
-    at all.
+    Staged rather than persisted, like every other writer in this domain.
     """
     refusal = publication.unusable_terms
     if refusal:
@@ -334,26 +230,11 @@ def carry_publication_override(
 ) -> None:
     """Move an authorization onto the commit a rewrite replaced its own with.
 
-    Written wherever the exemption beside it moves, and never on its own,
-    because the two are one claim in two halves: the exemption says which
-    commit may publish without a reading, and this says whose gesture licensed
-    it. Left behind, the rewritten commit would carry a verdict with no
-    authorization standing for it, and the gate would stop a publication an
-    operator has already decided.
-
-    What moves is the pair the digest was taken between and nothing else. The
-    additions, the ceiling they were counted against, and the comment the
-    authorization was made in are what a human decided rather than facts about
-    an object, and they are the same decision over either commit. The digest
-    moves unchanged for the same reason: the permit that licenses a rewrite is
-    granted only over contributions that fingerprint alike, so the digest
-    already describes the rewritten pair.
+    What moves is the pair the digest was taken between and nothing else.
 
     Silent where there is nothing to move -- a comment carrying no
     authorization this build can read whole, and one whose authorization is
-    about some other commit. Neither is a record this write may repair or
-    redirect: an authorization is bound to the candidate a human read, and one
-    pointed at a commit nobody granted it for is the shape it may never take.
+    about some other commit.
     """
     override = read_publication_override(state)
     if override is None or override.publication.candidate_sha != from_sha:
@@ -373,11 +254,7 @@ def is_authorized(state: PinnedState, candidate_sha: str) -> bool:
     """Whether THIS commit is the one an operator authorized to publish.
 
     The whole record has to read back and the recorded candidate has to BE the
-    commit in hand. Both halves matter and neither is the other's proxy: a
-    commit made on top of the authorized one is work nobody read, and a record
-    whose terms cannot be checked is a bypass nobody can show the grounds for.
-    Either way the answer is False, and what False costs is the measurement
-    the gate would have taken anyway.
+    commit in hand.
 
     Both sides are held to being a whole object id, so a candidate the caller
     could not name answers False rather than matching a field by accident.

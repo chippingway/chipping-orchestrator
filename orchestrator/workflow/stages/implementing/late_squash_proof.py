@@ -6,7 +6,9 @@ A changed checkout is held without resetting work this squash did not make.
 An approval, receipt, or live generation keeps its squash standing, and a
 receipt for that exact rewrite lets recovery lease the already-published tip --
 which, over a checkout standing on that tip with no other push owed, makes the
-recovery a leased no-op that publishes nothing new.
+recovery a leased no-op that publishes nothing new. Which holds keep the
+rewrite, and why, is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 
@@ -31,7 +33,6 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 
-# The revision a checkout's own head is named by.
 _HEAD = "HEAD"
 
 
@@ -57,39 +58,8 @@ _MOVED_SQUASH_PARK = (
 def _rewrite_stands(gate: _late_gate_models._Gate, squashed: str) -> bool:
     """Whether a HELD squash must be left on the branch it rewrote.
 
-    A hold is not one state. Three of its shapes leave the squashed commit
-    somebody's, and in each the reset the caller would otherwise take is the
-    destructive step:
-
-    * the push LANDED and only the handoff was held -- the receipt names the
-      squash, so the remote carries it and a reset would take the branch off
-      a commit the pull request has;
-    * a DEBT names it -- the approval says this commit is owed a push and no
-      other may be pushed in its place, so a reset would leave the
-      reconciliation ahead of every later handler asking for a checkout back
-      for work only the reflog still has;
-    * the RECORD names it -- any live generation whose candidate is the
-      squash, not merely an oversized one. Past the ceiling the adjudication
-      owns it and an authorized settlement publishes it from this branch;
-      short of a count the pair is one the reconciliation ahead of the next
-      handler owes a reading, and that reading can only be taken in the
-      checkout it was frozen on -- put back, the record names a commit the
-      branch no longer has, and every later tick refuses it as a candidate
-      that moved instead of measuring it again;
-    * the checkout is not the squash at all -- something committed over it --
-      and a reset would destroy work nobody here can account for.
-
-    Everything else is a reading that refused before it froze anything: a pull
-    request a human closed mid-rewrite, a head somebody moved under it, an
-    approval nothing could pin. Those persist no record -- an entry that could
-    not prove itself deliberately writes none -- so nothing names the squash,
-    and leaving it on the branch is what makes the retry find ONE commit, take
-    the nothing-to-squash road, and report success without measuring or
-    pushing anything -- so the approved work reaches the merge button neither
-    counted nor on the remote. Put back, the retry finds the commits it was
-    approved with and squashes, measures, and publishes them afresh.
-
-    The two questions are one rule read from its ends: the branch may go back
+    Left wherever a record names the squash (`_named_by`) or the checkout is
+    not the squash at all: the branch may go back
     only where nothing durable is left pointing at what is on it.
 
     The checkout is proved again here rather than taken from the reading
@@ -112,12 +82,6 @@ def _named_by(state, squashed: str) -> bool:
     is about it. Any one of them left naming a commit the branch no longer has
     is a record every later tick trips over -- so the reset is the destructive
     step wherever one of them answers.
-
-    Asked as a group rather than one at a time because they are written by
-    different owners in different orders, and a road that lost a write can
-    leave any subset of them down: a transfer whose grant landed and whose
-    push was refused has the approval naming the squash while the receipt
-    still names the head it replaced.
     """
     named = (
         _late_publication_state._published_commit(state),
@@ -186,18 +150,7 @@ def _leased_head(
 
     The SQUASH itself is the other, and only where a durable receipt says this
     issue's own push put it there -- the commit recorded as published, dated
-    to this attempt by the head it replaced. That is the window a tick that
-    pushed and died before its handoff leaves: the remote already carries the
-    rewrite, so entering on the head it moved off would refuse the very
-    publication this recovery exists to finish, and the retry would remeasure
-    a squash the pull request already has. Entered on the commit instead, the
-    publication is the leased no-op it should be and the handoff behind it
-    finishes with the count only the record still holds.
-
-    The receipt alone would not say it. It is never cleared, so it goes on
-    naming a commit this stage pushed rounds ago; what dates it to THIS
-    collapse is the head it was pinned to, which is the head the record says
-    was rewritten.
+    to this attempt by the head it replaced.
 
     A recovery handed the one commit it may publish as a no-op
     (`_Gate.no_op_of`) is entered on that commit and nothing else, whatever
@@ -219,22 +172,10 @@ def _already_published(
 ) -> bool:
     """Whether a durable receipt says this issue's push put the squash out.
 
-    The receipt, the head it was pinned to, and the pull request it went onto,
-    asked as one question, because none answers it alone: a receipt is never
-    cleared, so on its own it goes on naming a commit this stage pushed rounds
-    ago; a head with no receipt beside it names no push at all; and the two
-    together still say nothing about WHICH publication received the commit, so
-    a branch pushed from that head onto a pull request since closed and
-    REPLACED by another on the same ref answers for both. All three date one
+    The receipt, the head it was pinned to, and the pull request it went onto
+    date one
     push to one collapse -- the commit that went out, from the head this record
     says was rewritten, onto the publication the caller is proving against.
-
-    Two owners ask it and they are the two ends of the same window. The entry
-    a resume freezes is taken over the rewritten commit where this answers
-    yes, since the pull request is already standing there. And a push that
-    then does NOT go out may not put the branch back there: the remote carries
-    the commit, so a reset would take the checkout off it and the count the
-    handoff still owes a notice would go with the record.
     """
     return _late_publication_state._publication_from(
         state, replaced, pull_request,

@@ -917,8 +917,7 @@ is looked up and no provenance is derived. Failing both, there is only `pr_numbe
 currently records, which is an implementation as often as a plan — so the hold reads the discussion provenance through
 the implementing stage's own `_recorded_pr_is_the_plan`, about the one snapshot it read, since past the handoff a plan
 is told from an implementation by the commit its head is on and two reads would leave a window for a human push. That
-snapshot is read whole where the fetch is guarded, because a PyGithub pull request is lazy and the request that can
-fail is the first attribute access rather than the fetch itself; anything unreadable parks rather than escaping. An
+snapshot is read whole inside the guard around its fetch, so anything unreadable parks rather than escaping. An
 implementation PR that no entry says the candidate was measured against is left alone — rewriting its description
 would replace a human's account of a change under review with a notice about a different one. A provenance that could
 not be established is not the same answer and fails closed. Past that gate, the identity, the head the pull request is
@@ -1002,9 +1001,10 @@ Three answers, and each is a different obligation.
 
 That marker is the load-bearing half, because nothing else would bring a tick back to the read. A revision that came
 back under the ceiling is not adjudicable and an issue parked for a human is not adjudicating, so a retry hanging off
-either would never run — which is why reconciling a pending check is the **first** thing a tick does, ahead of the
-size gate, the hold, and any spawn. The retry costs no agent: the run has already been paid for and its
-result is already recorded, so the recorded answer is what settles the candidate once the read succeeds.
+either would never run — which is why reconciling a pending check is the **first** gate a tick asks, behind only
+the park-notice reconciliation against the thread, and ahead of the size gate, the hold, and any spawn. The retry
+costs no agent: the run has already been paid for and its result is already recorded, so the recorded answer is what
+settles the candidate once the read succeeds.
 
 It is written **before** the read rather than derived from its failure, because a read that fails is not the only one
 that does not come back: a process killed mid-read would leave nothing at all behind, on exactly the two routes above
@@ -1299,7 +1299,10 @@ candidate goes on to.
 
 The order is chosen so every window a crash can land in is one the next tick repairs. The hold is released first,
 while nothing else has moved; the exemption and the identity beside it are written next, with the generation still
-live behind them; only then is `workflow:implementing` handed back; and only after that is the generation retired
+live behind them; a verdict taken past a publication then makes its push, and records the report debt a taken-over
+auto-rebase replay leaves; only then is the label handed back (`workflow:implementing` for a candidate nothing had
+published, `workflow:validating` for a taken-over replay, and otherwise the stage the gate took the issue out of); and
+only after that is the generation retired
 (`late_handback.py` owns that half) — behind the one comment naming the accepted commit, the additions measured and
 the ceiling they were judged against, the human operator who authorized it, and the exemption's scope (that commit
 only; anything committed on top of it is measured again), with the decomposer's rationale quoted beneath under its
@@ -1364,8 +1367,9 @@ rather than a convention:
   otherwise pass every check here and fail the first child that tried to use it.
 - **The obligation is durable on both sides of the push.** The intended ref is written to `late_resources` as
   `pending` before anything is pushed (a push that landed and a process that died a statement later look identical
-  from the outside) and moved to `retained` once proved. Every failure writes `failed` and parks with the recorded
-  verdict standing, so the retry costs a GitHub read rather than an agent.
+  from the outside) and moved to `retained` once proved. A create or proof that fails behind that entry writes it
+  `failed`; a ref that cannot be named or recorded leaves no entry. Every failure parks with the recorded verdict
+  standing, so the retry costs a GitHub read rather than an agent.
 
 **The owner, again, before every step the remote keeps.** Past the snapshot the transaction re-reads the owner
 before each child it creates and before each step of the publication behind them — because a ref is an object a later
@@ -1660,21 +1664,20 @@ after it owes its humans. And it is stamped **only on an umbrella a post-publica
 the others past their sentence, so the initial decomposer's umbrellas and plan-PR splits keep the stamp as their
 sole gate, spend no comment listing per completion, and carry no receipt anything would read.
 
-**Then the label, the retirement, and the activation, in that order.** The generation is retired in the same write
-that hands the issue to `workflow:umbrella`: identity, both commits, both ledgers, and the publication group kept,
-the measurement dropped,
-and the recorded `pr_number` cleared. Dropping the measurement is what makes the label stick — a parent that has
-become an umbrella has no candidate to measure, and a record still answering "oversized" is exactly what pins
-`workflow:decomposing` and would have the relabel guard put the umbrella label back on every dispatch. Activation
-runs after that write for the reason the initial split's does: a crash between them must not leave a runnable child
-under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the umbrella's own
-walk as the retry. What that write does *not* do is read the thread again. The issue-wide `user_content_hash` it
-carries is the one the last reply this mode consumed already made durable, off the reading that reply came in on
-([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first drift check meets
-guidance a developer revision already answered as its baseline rather than as an edit, and does not orphan the children
-this split just made to decompose the same work again. A crash between the label and the write changes nothing about
-that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the recorded verdict and
-adopts the children it already made, and the baseline was durable before any of it.
+**Then the label, the retirement, and the activation, in that order.** The issue is handed to `workflow:umbrella`, and
+the pinned write after that retires the generation: identity, both commits, both ledgers, and the publication group
+kept, the measurement dropped, and the recorded `pr_number` cleared. Dropping the measurement is what makes the label
+stick — a parent that has become an umbrella has no candidate to measure, and a record still answering "oversized" is
+exactly what pins `workflow:decomposing`, which the relabel guard would put back in place of the umbrella label on every
+dispatch. Activation runs after that write for the reason the initial split's does: a crash between them must not leave
+a runnable child under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the
+umbrella's own walk as the retry. What that write does *not* do is read the thread again. The issue-wide
+`user_content_hash` it carries is the one the last reply this mode consumed already made durable, off the reading that
+reply came in on ([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first
+drift check meets guidance a developer revision already answered as its baseline rather than as an edit, and does not
+orphan the children this split just made to decompose the same work again. A crash between the label and the write
+changes nothing about that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the
+recorded verdict and adopts the children it already made, and the baseline was durable before any of it.
 
 It runs *through* that walk rather than through the initial split's one-shot flip, and the difference is the
 supersession above it: that step can park for as long as a human takes to settle a pull request, so by the time

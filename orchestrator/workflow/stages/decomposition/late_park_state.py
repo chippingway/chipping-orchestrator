@@ -3,20 +3,17 @@
 """The durable claim a late park and its generation make together.
 
 Park reasons and pinned keys belong beside the predicates that read them.
-Every late writer commits its generation through this owner, so a park and
-whatever the step staged reach GitHub in one write. Notice delivery may only
+`_persist` commits the generation a tick reached and whatever the step
+staged beside it, a park included, in one write. Notice delivery may only
 follow that write; its own recovery owner reads the same state predicates.
 
 The consumed-comment watermark is shared with later workflow stages. A reply
 spent here must never become fresh feedback when the issue advances, and a
 malformed or older reading must never lower the watermark.
 
-The requirements baseline is shared the same way. A content reading this mode
-consumes is recorded as `user_content_hash` beside the watermarks it moves,
-from the frozen reading itself, so the stage the issue reaches next -- the
-umbrella a split hands it to, or the one a publication hands it back to --
-does not meet guidance already answered here as a fresh edit and re-derive
-work over it.
+What each consumed baseline protects, and which parks a fresh attempt
+retires, are under "Late generation state" and "The late run" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -72,50 +69,13 @@ PARK_REVISION_UNANSWERED = "late_revision_unanswered"
 PARK_SINGLE_DECISION = "late_single_decision"
 
 # The shared spawn budget's own park, spelled by the engine that decides it
-# rather than again here. A late adjudication is charged to the same per-issue
-# day of tokens every other agent run is, so what stops it when that day is
-# spent is the same durable reason every other stage's gate takes -- and it has
-# to READ as that reason, because the tick that meets it next may be an initial
+# rather than again here: it has to READ as the reason every other stage's
+# gate takes, because the tick that meets it next may be an initial
 # decomposition rather than an adjudication.
 PARK_RETRY_CAP = _retry_values.PARK_RETRY_CAP
 
-# The parks a fresh attempt answers, and therefore retires before it runs. A
-# hold that failed has now been reconciled, a worktree that was gone is back, a
-# run that timed out or answered unusably is about to be re-run, and a pull
-# request lookup nobody could take is about to be taken again, and each of the
-# three transaction steps -- the snapshot, the children, the supersession -- is
-# about to be reconciled again from the same recorded verdict, at no agent's
-# cost. The eight left out are the ones no retry answers. `PARK_QUESTION` is the announcement
-# itself, and the four content
-# parks are the workflow waiting to be told what an edited scope, a worktree
-# the developer left changed, a candidate nobody could measure, or a developer
-# that changed nothing and vouched for nothing now means. Retiring one of those
-# would drop the very state the next tick reads to tell a human's answer from
-# the silence before it.
-#
-# `PARK_SINGLE_DECISION` is left out because the attempt that would supersede
-# it does not exist: the verdict is recorded, so every later tick reuses the
-# same answer and reaches the same park at no agent's cost. Retiring it would
-# clear the flag and re-take it one step later, saying the same sentence to
-# the same thread once a poll while the human it is addressed to reads it.
-# A record that no longer answers as a `single` is the exception, and so is a
-# `PARK_QUESTION` over one that no longer answers as a question: each comes
-# down where the run replacing that verdict is bought
-# (`late_parks._retire_outlived_park`) rather than here, since only that road
-# knows a run is about to start.
-#
-# `PARK_RETRY_CAP` is left out for the plainest reason of the eight: a retry is
-# exactly what it refuses. The attempt that would supersede it is the one the
-# budget has no room for, so retiring it here would clear the flag and then
-# meet the same spent budget one step later -- announcing the same sentence
-# once a poll, and taking the park a human has to answer down in between.
-#
-# `PARK_OWNER_UNREADABLE` is left out for a different reason: it IS answered by
-# a retry, but by one that runs before any of this -- the pending owner check
-# the generation records, which is what brings a tick back to the read at all.
-# That reconciliation reads the standing reason to decide whether it owes the
-# thread a follow-up, so retiring the park here would erase the only durable
-# evidence that this mode had said anything to retire.
+# The parks a fresh attempt answers, and therefore retires before it runs. Why
+# the eight left out stand is in `docs/state-machine.md#pinned-state`.
 _SUPERSEDED_PARKS = frozenset((
     PARK_HOLD_FAILED,
     PARK_EVIDENCE_MISSING,
@@ -135,29 +95,8 @@ _SUPERSEDED_PARKS = frozenset((
 def _stands_already(context: _LateContext, reason: str) -> bool:
     """Whether this issue is already parked for exactly this reason.
 
-    Asked of what the tick FOUND, not only of what it has staged. A park this
-    tick retired into memory and is now re-taking for the same reason is the
-    same park -- the step it named failed again, nothing about the issue moved
-    between them, and the human it mentioned has already been told.
-
-    "Nothing moved between them" is what the memory really claims, which is why
-    the run that could move something clears it. Past a spawn the reason is no
-    longer enough to call two parks the same: an agent answered, and a second
-    categorized question or a second unusable reply says something the first
-    notice did not. Suppressing those would leave an outcome recorded, durable,
-    and never announced -- so only the reconciliation retries that spawn
-    nothing keep the memory that quiets them.
-
-    A park somebody cleared is not standing, whatever reason it carried, so an
-    issue a human un-parked is announced to again rather than silently
-    re-parked.
-
-    And a park whose sentence was never said is not one the human has been
-    told about, whatever its flag claims. The flag goes down before the
-    comment goes out, so a refused post leaves one standing over a thread that
-    was told nothing -- and answering from the flag alone would call that a
-    repeat and suppress every later attempt to say it. What makes a park a
-    repeat is the sentence, so that is what is asked.
+    A park this tick retired into memory counts as standing, and one whose
+    sentence is still owed does not.
     """
     if context.retired_park == reason:
         return True
@@ -180,16 +119,6 @@ def _stands_for(context: _LateContext, reason: str) -> bool:
 
 def _stands_parked(context: _LateContext) -> bool:
     """Whether this issue is already stopped waiting on a human.
-
-    The flag alone, asked by the two steps that must not talk over a reason
-    somebody else's park already took. The owner guard is one: an issue that a
-    timeout, an unusable reply, or a stalled revision has already handed back
-    is one nobody is going to publish anyway, and replacing that reason with
-    "the owner could not be read" would swap the thing the human is being
-    asked about for one they cannot answer -- what brings the next tick back
-    to the read in that case is the generation's own pending marker, not the
-    park. The announcement a recorded question earns is the other: a question
-    the issue is already waiting on a human for is not asked twice.
     """
     return bool(context.state.get(_AWAITING_HUMAN))
 
@@ -199,47 +128,9 @@ def _consume_reading(
 ) -> None:
     """Record one content reading as consumed, on every baseline that reads it.
 
-    Three of them, because three readers walk the same issue. The generation's
-    own fingerprints stop the replies coming back here as fresh guidance -- or
-    an authorization as a standing permission; the shared watermark stops the
-    later validating -> in_review handoff replaying them as PR feedback; and
-    the requirements baseline stops the next stage's drift check reading them
-    as an edit. That last one is what hands a split over cleanly: without it
-    the first umbrella poll finds the guidance a developer revision already
-    answered, orphans the children the split just made, and decomposes the
-    same work again.
-
-    All three cover the whole reading rather than the replies alone, since
-    that is what was acted on, and all three come off the reading itself. The
-    requirements hash in particular is the one frozen on the signal, never
-    recomputed here: a comment or an edit that landed after the reading was
-    taken was acted on by nobody, and it has to stay drift for the stage that
-    reads the issue next.
-
-    Guidance the reading still WITHHOLDS is the one thing that stops the
-    whole of it. Those are a human's words no agent has been handed -- written
-    before a park's notice, so no reply to it -- and a consumer that could
-    hand them on says so by passing the reading `delivered`. One that cannot,
-    a control answered with no agent behind it, spends only the reply it
-    read: the shared watermark moves past it, so it is not read twice, while
-    the late fingerprints and `user_content_hash` stay where they were. The
-    withheld comments therefore stay withheld for the next reading, which is
-    where a developer is handed them, and stay an edit to the drift check of
-    whatever stage the issue reaches first.
-
-    In memory only. Each caller's own write is what makes the consumption
-    durable, so what it records lands together or not at all, and a road that
-    writes nothing consumes nothing -- a developer run that a pause, a
-    shutdown sweep, or a refused launch cut short among them -- and a
-    developer run a latched close ended, or whose CLI stopped before it
-    worked, is never handed here by `late_revision`, whatever its cancellation
-    or its park writes. A reading merely observed never
-    arrives here, and leaves `user_content_hash` where it was: the first
-    baseline a generation takes records the late fingerprints alone, and a
-    drift park nobody has answered records neither those nor this -- the only
-    watermark it moves is the shared one, past the notice it posted. Where no
-    baseline is recorded, a reading an adjudication carries on over is kept
-    as `observed_user_content_hash` beside it, which moves no baseline.
+    A reading that still WITHHOLDS guidance moves the shared watermark alone,
+    leaving the late fingerprints and `user_content_hash` where they were. In
+    memory only: each caller's own write is what makes the consumption durable.
     """
     _mark_replies_read(context, signal.fingerprint.comment_watermark_id)
     if signal.withheld:
@@ -253,26 +144,9 @@ def _consume_reading(
 def _mark_replies_read(context: _LateContext, through) -> None:
     """Record the trusted conversation this tick acted on as read, issue-wide.
 
-    The late fingerprints are this mode's own bookkeeping; the watermark moved
-    here is everybody's. A reply that resolved a park, certified a candidate,
-    or reopened a question has been ACTED on, and leaving the shared watermark
-    behind would let the validating -> in_review handoff read the same comment
-    as fresh PR feedback -- routing the pull request to `fixing` over an answer
-    this mode already spent, or resuming the developer on input it handled.
-
-    `through` is the highest TRUSTED comment folded in, so an untrusted comment
-    sitting above it stays unconsumed exactly as it does on every other resume:
-    nothing an outsider posts is marked read on their behalf. A one-way ratchet,
-    because a park notice or another stage may already have moved it further.
-
-    What moves is the reply boundary. Acted on is not delivered: a recovered
-    notice's id stands above whatever a human wrote before it, and a grant
-    leaves the guidance beside its command owed a whole quote. So the
-    delivered stretch follows only over what nobody is owed -- our own
-    posts, an outsider's comments, the bare controls this mode answered --
-    read off the thread (`thread_delivery.DeliveredThread.carry`); a reply a
-    developer revision quoted whole is recorded by that run
-    (`late_revision._read_by`).
+    A one-way ratchet to `through`, the highest TRUSTED comment folded in.
+    Acted on is not delivered: the delivered stretch follows only where
+    `thread_delivery.DeliveredThread.carry` finds nothing anybody is owed.
     """
     if not _pinned_values.whole_number(through):
         return

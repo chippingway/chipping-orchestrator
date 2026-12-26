@@ -4263,7 +4263,8 @@ request when an issue that has one is relabelled to `workflow:implementing`, and
 - and the final documentation pass `documenting/publication._push_docs_and_advance`.
 
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
-`decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:
+`decomposition/late_verdict_push`, through `implementing/late_accepted._publishes_approved`, ships a commit a
+human's adjudication already accepted:
 the checkout is re-proved — proven the issue's own last before the push, again before the handoff, and once more
 immediately before the label, behind the report debt a taken-over replay writes, since one switched onto the flat
 branch at the accepted commit stands on it cleanly — the push is named and leased from the record, and the debt is
@@ -4566,13 +4567,13 @@ after the freeze leaves a record about the wrong commit and one after the push l
 request.
 
 The approval a crash left owed a push names its commit too, off the record rather than off a read: a debt is a claim
-about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named,
-that proof and the gate's own reading are about the same approval — a commit landing between them is refused rather
-than published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams
-that genuinely read no commit (the reconciliation answering a recorded pair, the failed-push retry whose commit that
-approval already identifies), where the head this gate proves is the whole of the answer. A seam that publishes a
-checkout it did not just write is not one of those: nothing in that checkout is its own output, so the commit its
-reading placed is exactly the one a head moving under it would be measured and pushed in place of.
+about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named, that
+proof and the gate's own reading are about the same approval — a commit landing between them is refused rather than
+published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams that
+genuinely read no commit (the reconciliation answering a recorded pair), where the head this gate proves is the whole of
+the answer. A seam that publishes a checkout it did not just write is not one of those: nothing in that checkout is its
+own output, so the commit its reading placed is exactly the one a head moving under it would be measured and pushed in
+place of.
 
 **The head a round began at is named too, and it is the PUBLICATION's rather than the checkout's.** A fix or docs
 round opens with the branch in sync with its pull request — the reviewer just read that head — so the head the run
@@ -4932,13 +4933,13 @@ stage it was entered on would go back for that by itself. So the dispatcher asks
 beside its other late-domain guards and ahead of every handler: a generation carrying a whole publication group, no
 count, and a `late_source_stage` equal to the label the issue is wearing — and one of the five that publish onto an
 existing pull request, since a group naming any other state is no context to measure from — is measured *first*. Small
-retires the record PUBLISHES it -- named against the commit that was measured and pinned to the head the pair froze --
-and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler does not
-run; a refusal parks, durably, since nothing runs behind it to write the flags, and so does a push that was allowed
-and did not land. The publication is the reconciliation's own because nothing goes back for it: the reading is settled
-and the record is gone, so a handler run behind an unpublished candidate spawns a reviewer over a pull request that
-never received it — and an approval past that finds one commit on the branch, squashes nothing, and hands an unpushed
-head to the docs pass, which reads it as recovered work and skips the pass it was relabelled for.
+retires the record and PUBLISHES it -- named against the commit that was measured and pinned to the head the pair
+froze -- and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler
+does not run; a refusal parks, durably, since nothing runs behind it to write the flags, and so does a push that was
+allowed and did not land. The publication is the reconciliation's own because nothing goes back for it: the reading is
+settled and the record is gone, so a handler run behind an unpublished candidate spawns a reviewer over a pull request
+that never received it — and an approval past that finds one commit on the branch, squashes nothing, and hands an
+unpushed head to the docs pass, which reads it as recovered work and skips the pass it was relabelled for.
 
 **An approval with no generation behind it is the same window one step on.** The write that approves a candidate
 retires its generation in the same breath, deliberately and before the push, so a tick that dies past that write

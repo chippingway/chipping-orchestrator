@@ -4,7 +4,9 @@
 
 The recorded PR, frozen PR, and lease must name the same publication.
 A remote already on the rewrite is admitted only when an outstanding
-permission accounts for that exact rewritten commit.
+permission accounts for that exact rewritten commit. The permit these terms
+belong to is on `docs/state-machine.md#pinned-state` ("Exemption identity
+and rotation").
 """
 from __future__ import annotations
 
@@ -142,12 +144,7 @@ def _standing_where_the_permit_left_it(
     The REWRITTEN commit is the other, and only while the permission is still
     outstanding. A pull request standing there is this permit's own push
     having landed -- nothing else force-pushes that object under that lease --
-    and what is missing is the receipt behind it. Refused as a moved remote,
-    the recovery would remeasure a squash the pull request already carries and
-    route an oversized one straight back into adjudication with the work
-    already published. Admitted, the permit re-proves everything else and the
-    republication is the leased no-op it should be, which is what lets the
-    receipt behind it settle the debt the grant made durable.
+    and what is missing is the receipt behind it.
 
     Phase-aware, because that is the whole of what makes it safe: a spent
     permission accounts for no outstanding push, so past the receipt this head

@@ -9,39 +9,9 @@ owner built, so an operator analyzing the JSONL audit copy offline reaches the
 same answers as the database over the analytics sink -- which is the point of
 writing twice rather than choosing one.
 
-Neither write may change what the workflow does. The two sinks already
-swallow a filesystem refusal, and each call here additionally rides its own
-guard, so a bug or a client that raises costs the record and nothing else: a
-late generation is reconciled from its pinned state, never from what a sink
-accepted. For the same reason a failed first write does not skip the second --
-they are separate observability surfaces, and one being unavailable is not a
-reason to lose the other.
-
-Building the payload rides the same guard, and for the stricter reason. The
-`records` owner refuses to describe a generation or an event that cannot
-satisfy the contract, and that refusal has to end here: nothing is written,
-the refusal is logged where an operator will see it, and the tick that asked
-carries on. A record nobody should have written and a tick broken by the
-attempt to write it are both failures; only the first one is recoverable.
-
-What a refusal is allowed to say is bounded for the same reason the record
-is. The values it reports are exactly the ones that just failed to prove
-themselves, so an issue number that is not one and a family that is not a
-member are reported as a sentinel rather than as they arrived -- a log line is
-the same surface one step over, and the boundary would be worth nothing if
-prose refused from a sink were written into it instead. That is also why the
-failure is named rather than raised into the log: `log.exception` renders the
-exception's own text and traceback, and only this domain's refusals are built
-to be repeatable. One raised anywhere below is reported by its type alone.
-
-`stage` is bounded here rather than passed through, because it is the one
-field of the envelope this owner supplies and the sinks would carry anything.
-It is checked against the closed set of workflow states and written as the
-bare stage tag every other emitter on those sinks records, so a caller may
-name a state by that tag or by its exact canonical label and nothing else --
-a "stage" carrying a path or an adjudication's rationale is refused with the
-record it came with. The check is this boundary's own, so the GitHub label
-parser keeps resolving canonical labels alone.
+How each write and a refused build fail open, and what a refusal and `stage`
+may say, are in `docs/observability.md#audit-event-log-event_log_path`
+("Late-split records (both sinks)").
 """
 from __future__ import annotations
 
@@ -66,9 +36,7 @@ _STAGE_TAGS = MappingProxyType({
     for name in (str(member), _workflow_state.stage_name(member))
 })
 
-# What a refusal reports in place of a value that did not validate. An issue
-# number or a family this domain cannot vouch for is not written into a log
-# line either, so the line names the shape of the failure and nothing else.
+
 def emit_late_event(
     gh: GitHubClient,
     event: _events.LateEvent,
@@ -80,8 +48,7 @@ def emit_late_event(
 
     `stage` is the state the issue sits in, named as either its canonical
     workflow label or the bare tag under it; what reaches the sinks is always
-    the tag, which is what every other emitter on them records and what a
-    filter matches on.
+    the tag.
 
     Returns the payload both sinks were handed, or an empty one when the
     contract refused it and nothing was written.
@@ -105,17 +72,8 @@ def _report_refusal(
 ) -> None:
     """Log a refused record without quoting what it was refused for.
 
-    The refusal is reported for a generation and an event that just failed to
-    prove themselves, so nothing here may be interpolated as it arrived: an
-    issue number that is not one, and a family that is not a member, are
-    exactly the values the sinks were about to be protected from, and a log
-    line is the same surface one step over. Each is reported only if it
-    validates, and as a sentinel otherwise.
-
-    The failure itself is reported through `_reported` rather than by
-    `log.exception`, which would render the raised exception's own text and
-    traceback -- and an exception this domain did not build is free to carry
-    whatever it was handed in its message.
+    The issue and the family are reported only if they validate, as a
+    sentinel otherwise, and the failure only through `_reported`.
     """
     issue_number = _pinned_values.as_identity(
         getattr(generation, "current_issue", None),
@@ -134,9 +92,7 @@ def _reported(refused: Exception) -> str:
 
     This domain's own refusals are built from field names, vocabularies, and
     type names, so their message is safe to repeat and is the useful half of
-    the line. Anything else is named by its type alone: a `KeyError` raised
-    somewhere below carries whatever key it was handed, and that key can be
-    the value the record was refused for.
+    the line. Anything else is named by its type alone.
     """
     if isinstance(refused, _formats.InvalidLateValue):
         return str(refused)

@@ -10,7 +10,9 @@ an earlier pass made; a record already carrying a baseline keeps it
 (`child_baseline.seed`). A close seen inside the child read
 prevents its write, a record admission refuses parks the split as a refused
 claim does with nothing written to the child, and a resumed walk seals only
-after every possible unrecorded child has been accounted for.
+after every possible unrecorded child has been accounted for. Why is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -106,34 +108,8 @@ class _ChildWalk:
 def _sealed(context: _LateContext, walk: _ChildWalk) -> None:
     """Close the consumer ledger of a split a CANCELLATION stopped.
 
-    The count this transaction wrote before its first create is what tells a
-    partial split from a finished one, and a cancelled loop can never reach
-    it: the children it did not make are ones nothing is ever going to make.
-    Left unsealed, the ref those children were cut from is one no pass could
-    release -- every consumer could end and the proof would still be short of
-    the count -- so the owner would hold a snapshot and its terminal forever.
-
-    What makes the ledger final rather than short is the cancellation itself.
-    Every exit that reaches here with the mark down is one where the child in
-    hand was already RECORDED: the create, the record, and the seed are three
-    steps in that order, and each barrier between them is asked after the
-    write that names the child. So the register accounts for every child that
-    exists, and no further one will ever be opened.
-
-    Except where an EARLIER attempt could have created one this walk has not
-    reached: a create is a request and the write recording it is another, so a
-    pass that died between them left a child on GitHub with nothing naming it.
-    That is what the adoption lookup answers, and until this walk has passed
-    the first unrecorded index a resumed one cannot say it -- so it does not,
-    and the ref stays held on the count exactly as before.
-
-    Written as the CYCLE it is a fact about, not as a flag. Nothing that ends
-    a generation drops this key, so a seal left saying only "yes" would be
-    read by the next cycle on the same issue as proof about a register it
-    never wrote -- and a later split stopped mid-loop, on a resumed walk that
-    seals nothing of its own, would release the ref its unrecorded children
-    were cut from.
-
+    Only where the register names every child that exists, as the cycle the
+    seal is a fact about.
     Written once, and only over a record that does not already say it.
     """
     if not context.generation.cancelled:
@@ -163,18 +139,7 @@ def _sealed(context: _LateContext, walk: _ChildWalk) -> None:
 
 
 def _prepared(context: _LateContext, manifest: tuple) -> None:
-    """Force this issue to be an umbrella, before a single child exists.
-
-    Both fields are what a tick that died mid-loop is read back through: the
-    count tells a partial split from a finished one, and the umbrella flag
-    says the parent has no implementation of its own to return to. A split
-    that recorded neither would leave a parent nobody could finish.
-
-    The flag rather than the label. The label is the last thing this
-    transaction writes, because a live generation pins `workflow:decomposing`
-    and an issue relabelled ahead of its own retirement is one the guard puts
-    straight back.
-    """
+    """Force this issue to be an umbrella, before a single child exists."""
     context.state.set(_EXPECTED_CHILDREN, len(manifest))
     context.state.set(_state._UMBRELLA, True)
     context.generation = replace(
@@ -190,19 +155,7 @@ def _recorded(
     child_issue: Issue,
     child: dict,
 ) -> bool:
-    """Record this child as a child, a consumer, and an obligation, at once.
-
-    One write, because the three say the same thing to different readers: the
-    parent's walk drives the tree, the consumer ledger is what decides whether
-    the snapshot may ever be reclaimed, and the obligation entry is what a
-    cleanup asks GitHub about. A child recorded as one and not the others is a
-    child the snapshot would stop waiting for.
-
-    It is also the durable step that has to precede activation, which is why
-    it is here rather than folded into the final write: a runnable child whose
-    slot the ledger never took is one a reclamation could delete the snapshot
-    out from under.
-    """
+    """Record this child as a child, a consumer, and an obligation, at once."""
     walk.plan.record(index, child_issue.number, child)
     try:
         owed = context.generation.obligations.with_consumers(
@@ -241,12 +194,6 @@ def _seeded(
 ) -> bool:
     """Give this child its parent link, its stamp, its ancestry, and its creation baseline.
 
-    The child's own state is read and added to rather than written fresh, for
-    the case this step exists to repair: a retry reaches a child that was
-    already created, and by then it may be implementing. Writing a fresh
-    record over it would take its work with it -- and the drift baseline a
-    landed seed recorded with it, which a retry keeps rather than replaces.
-
     False is either of the two ways this child is the last one: a write that
     could not be made, which parks, and the cancellation a close latched
     inside the read earned, which is on the record already. Both stop the
@@ -255,17 +202,10 @@ def _seeded(
     would leave the barriers behind it marking a cancellation that is already
     marked.
 
-    The read and the write are both the child's record, so they are made
-    under the child's own writer claim. A child another poller on this host
-    is writing -- or any claim this transaction cannot take -- is one it
-    cannot seed, and that is answered as the seed that could not be made:
-    the same park, which the next attempt supersedes and resumes from the
-    same recorded verdict, adopting the children already recorded. A child
-    whose record, read under the claim, admission refuses -- an adopted one
-    included -- is answered the same way (`child_claims.ChildRefused`), with
-    nothing written to it and nothing said on it: the park is the parent's,
-    and the next attempt seeds the child once a record admission takes is
-    back on it.
+    The read and the write are made under the child's own writer claim. A
+    claim this transaction cannot take, or a record admission refuses
+    (`child_claims.ChildRefused`), is answered as the seed that could not be
+    made: the same park, with nothing written to the child.
     """
     described = f"child #{child_issue.number} ({child.get('title')!r})"
     try:
@@ -294,20 +234,8 @@ def _seed_child_state(
 ) -> bool:
     """Add the parent link, the stamp, the ancestry, and the baseline to a child's state.
 
-    The park an unattributed child took goes with the link that attributes it,
-    exactly as the initial mode's orphan repair does. A child created into a
-    crash is on GitHub with no parent recorded, and the poll order is the
-    repository's rather than this transaction's -- GitHub sorts by most
-    recently updated, so the child it just created can be dispatched before
-    the write that records it -- and a `blocked` issue nobody claims is parked
-    for a human. Leaving that park standing would hand the child an
-    `awaiting_human` it never earned: the parent activates it, the implementing
-    stage reads the flag, and it waits for a reply nobody owes it.
-
-    Cleared only where this write is the one that first attributes the child.
-    A child that already records a parent has been attributed, so any park on
-    it is its own -- something it hit while running -- and not this
-    transaction's to take back.
+    The park an unattributed child took is cleared only by the write that
+    first attributes it.
 
     The read is a request, so the poll can observe the close inside it -- and
     what stands immediately behind it is the one write this transaction makes
@@ -325,10 +253,7 @@ def _seed_child_state(
 
     The baseline is the one hashed off the create's answer before the record
     was written, never one read off the child here, so an edit landing
-    between the create and this reading is drift rather than the baseline. A
-    child this pass did not create has no such answer and is left with its
-    baseline missing, and one this reading shows already carrying a baseline
-    keeps it.
+    between the create and this reading is drift rather than the baseline.
     """
     reading = context.gh.read_pinned_state(child_issue)
     if _late_owner._latch_stops(context) is not None:

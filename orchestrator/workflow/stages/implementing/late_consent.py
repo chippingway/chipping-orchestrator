@@ -6,6 +6,8 @@ The command must name the frozen candidate in full. Its contribution is
 fingerprinted again before recording the measured terms and retiring the
 park together; unreadable content remains parked and its answer unread.
 Wrong-candidate refusals use the same scoped receipt and consumption rules.
+The park and its command are in `docs/state-machine.md#pinned-state` ("HITL
+park").
 """
 from __future__ import annotations
 
@@ -30,13 +32,7 @@ from orchestrator.workflow.stages.implementing import (
 log = logging.getLogger("orchestrator.workflow")
 
 # What every notice here ends on, worded on the side of publication the park
-# was taken on. Before there is a pull request the ordinary resume is still in
-# front of this issue, so prose reaches the developer and the sentence says so.
-# Past one it is not: the debt reconciliation that brings a parked issue back
-# to this gate stops the tick ahead of the stage handler on every poll, so
-# nothing on that road would ever carry a human's words to an agent -- and a
-# notice promising otherwise would have somebody writing into a thread nothing
-# reads.
+# was taken on.
 _HOW_TO_DECIDE = (
     "Post `/orchestrator authorize-oversized {candidate}` as the entire "
     "comment -- the whole comment and the commit spelled in full -- to "
@@ -82,11 +78,6 @@ def _authorizes_the_park(
     park taken or re-taken, or a reply answered and consumed -- and True is a
     candidate the caller publishes exactly as it publishes one the reading let
     through.
-
-    Reached from the verdict the ordinary reading settles, which is what makes
-    the terms this owner records the gate's own: an operator authorizes a
-    change of THIS size against THAT ceiling, and the pair, the additions and
-    the ceiling on the generation handed in are the ones that reading took.
     """
     answer = _command._read_the_park(gate.gh, gate.issue, gate.state)
     if answer is None:
@@ -101,47 +92,19 @@ def _parked_for_authorization(
 ) -> bool:
     """Hold an adjudicated candidate nobody has authorized, and say so once.
 
-    The answer an oversized reading gets where an exemption names the commit
-    and no authorization does. It is a hold rather than a route because the
-    question the adjudication answers has already been answered: the change
-    was ruled one change, and sending it back would pay for a second
-    adjudicator over that same question and risk a `split` cutting children
-    out of work somebody already decided ships whole. What is missing is a
-    person, so this asks for one.
+    The COUNT is deliberately not made durable: what stays on
+    the comment is the pair the freeze already recorded and nothing else.
 
-    The COUNT is deliberately not made durable, and that is the difference
-    between a park and an adjudication. A generation carrying a reading past
-    its ceiling is exactly what this workflow means by "an adjudication in
-    flight": the dispatcher restores `workflow:decomposing` over one, the
-    coordinator owns every later tick of it, and a fresh adjudicator is paid
-    for. A candidate waiting on an operator is none of those, so what stays on
-    the comment is the pair the freeze already recorded and nothing else --
-    the reading is re-taken on the tick that acts, which is the tick whose
-    terms an authorization has to be written from anyway.
-
-    Said ONCE per pair. The seams that publish onto a pull request the remote
-    already carries re-enter this gate on every poll behind the park, so
-    repeating the notice would mention the same people once a poll about a
-    decision they have already been asked for -- and worse than that, over a
-    watermark that has moved past the command one of them wrote in between,
-    which throws the decision away.
-
-    Which is why the park goes DOWN before the sentence goes out, carrying the
-    receipt that sentence is about to be stamped with. Past that write the
-    park alone answers "already said", and the receipt beside it is what says
-    a tick died somewhere in between -- which side of the post it died on
-    being the thread's question to answer, not the record's.
-
-    The order bounds the damage either way round. A notice said and never
-    recorded is suppressed by the park that went down first, and again by the
+    Said ONCE per pair. The park goes DOWN before the sentence goes out,
+    carrying its receipt, which bounds the damage either way round. A notice
+    said and never recorded is suppressed by the park that went down first,
+    and again by the
     thread carrying the receipt; a park recorded and never announced carries a
     receipt no comment does, so it is announced.
 
     Nothing is deleted. The exemption, the identity beside it, the approval
     that names the commit a push is owed for, and every other field stay
-    exactly as they were found -- the record is what an authorization would be
-    checked against, and a park that repaired the pinned comment on the way
-    would destroy the evidence it exists to ask about.
+    exactly as they were found.
     """
     receipt = _consent_state._receipt(gate, "parked", generation.candidate_sha)
     standing = _consent_state._stands_over(gate, generation)
@@ -182,12 +145,7 @@ def _decided_by(gate: _late_gate_models._Gate, candidate_sha: str) -> str:
 
     Before there is a pull request the ordinary resume is still in front of
     this issue: a reply that is not the command reaches the road that feeds
-    guidance to the developer, so the notice offers it. Past one it does not. A parked issue on the stages that publish
-    onto a pull request the remote already carries reaches this gate through
-    the debt reconciliation, which stops the tick ahead of the stage handler
-    on every poll -- so nothing there would carry a human's words to an agent,
-    and a notice offering it would have somebody writing into a thread nothing
-    reads.
+    guidance to the developer, so the notice offers it. Past one it does not.
 
     Read off the entry this call was taken on, which is the same fact the
     measurement park's own two wordings are chosen by.
@@ -203,23 +161,13 @@ def _recorded_authorization(
 
     The terms are this gate's OWN reading and nothing the record already
     carried: the pair it froze, the additions it counted, the ceiling they
-    were counted against, and the digest recomputed between that pair here --
-    so what goes down is a change of this size against this ceiling, which is
-    the claim an authorization has to be answerable as.
+    were counted against, and the digest recomputed between that pair here.
 
     A contribution this host cannot fingerprint records nothing and leaves the
-    park and the command exactly where they are. Nothing about that is the
-    operator's doing, so the next tick takes the same reading again rather
-    than asking somebody to authorize the same change twice.
+    park and the command exactly where they are.
 
     The record, the park coming down, the reply being consumed, and any
-    sentence this park still owed the thread ride ONE write, for the reason
-    every other authorization does: the record without the park cleared says a
-    human is owed a question they have answered, the park without the record
-    sends the candidate straight back to it, the record without the watermark
-    leaves the same comment able to authorize whatever is parked next -- and
-    an outstanding receipt left behind is a notice a later poll would say onto
-    an issue nobody is waiting on any more.
+    sentence this park still owed the thread ride ONE write.
     """
     contribution = _fingerprint._fingerprint_contribution(
         gate.worktree, generation.base_sha, generation.candidate_sha,
@@ -262,37 +210,10 @@ def _refused(
 ) -> bool:
     """Say why this command changed nothing, and leave the park standing.
 
-    A command naming a commit this issue is not holding is the ordinary way an
-    authorization fails: an id copied out of a notice about work a resumed
-    developer has since moved past. A bypass may license exactly what a human
-    looked at, so it authorizes nothing -- and the human is owed the reason
-    and the command that would have worked.
-
-    Consumed on the way out, and that consumption is the point rather than a
-    tidiness. The seams that publish onto a pull request the remote already
-    carries reach this gate through a debt reconciliation that stops before
-    their own handler, so nothing else on those issues ever moves the
-    watermark: a reply left unconsumed would stand in every later batch and
-    the correct command behind it would never be the last word.
-
-    Consumed past the SENTENCE rather than past the reply, since the sentence
-    is posted first and comment ids ascend. Left between the two, the answer
-    this tick just wrote is what the next tick's readers find past the
-    watermark -- and a resume reads whatever is there as a human's fresh word,
-    so the developer would be resumed against the orchestrator's own refusal.
-
-    The sentence and the write that consumes it are two operations, so the
-    sentence carries a receipt scoped to the reply it answers and the thread
-    is asked for that receipt before it is written a second time -- the same
-    at-most-once discipline every other answer in this repository has.
-
-    The receipt is RECORDED before the sentence carrying it goes out, so a
-    tick dying in between leaves the record saying which sentence it was in
-    the middle of. Read off a body or an author, that record could say
-    nothing: a reviewer answering the refusal quotes the receipt back, and
-    under a token shared with a human their reply carries our marker and our
-    login both. Recorded first, the receipt says something neither can -- a
-    comment carrying it exists only because we posted one. It is dropped by
+    Consumed on the way out, past the SENTENCE rather than past the reply.
+    The sentence carries a receipt scoped to the reply it answers, asked of
+    the thread before it is written a second time. The receipt is RECORDED
+    before the sentence carrying it goes out and dropped by
     the write that consumes, so it stands for exactly as long as this tick
     owes the record a sentence.
     """
@@ -313,10 +234,7 @@ def _refused(
         posted = _comments._post_issue_comment(
             gate.gh, gate.issue, gate.state, f"{sentence}\n\n{marker}",
         )
-        # The id the consumption below needs, and the only thing that can
-        # supply it: ids ascend, so this sentence lands above the reply it
-        # answers, and a watermark left below it hands our own words to the
-        # next poll as somebody's fresh guidance. Zero where the thread
+        # The id the consumption below needs. Zero where the thread
         # already carried our receipt -- there is no new comment, and the one
         # there was in the reading that found it.
         said = _pinned_values.as_identity(getattr(posted, "id", 0)) or 0

@@ -6,7 +6,10 @@ The command must name the parked candidate and answer its recorded single
 verdict. Refusals retain their comment marker and consume only the reading
 that supplied the decision. Either way the reading is consumed through
 `late_park_state`, so the stage an authorized publication hands the issue to
-inherits the requirements baseline of that reading and nothing newer.
+inherits the requirements baseline of that reading and nothing newer. What
+the command proves and licenses is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("Authorizing one
+oversized candidate to publish").
 """
 from __future__ import annotations
 
@@ -41,13 +44,7 @@ _HOW_TO_DECIDE = (
 )
 
 # Stamped on the answer one refused reply earns, and scoped to the reading it
-# was written for. The sentence and the write that consumes what it answers
-# cannot be made one operation, so a tick that says it and then fails to record
-# it reads the same reply again on the next poll -- and the receipt already on
-# the thread is what keeps that second reading from saying the same thing
-# twice. An HTML comment, so it is invisible in the rendered thread. A reply
-# written AFTER the failed write moves the scope, which is right: a second
-# request is a second decision and is owed its own answer.
+# was written for.
 _REFUSED_MARKER = (
     "<!--orchestrator-authorize-oversized-refused"
     ":issue={issue}:read={read}-->"
@@ -90,11 +87,7 @@ def _answered_single(
     own, which is the only shape it is ever read from anyway.
 
     Guidance the park's notice WITHHELD outranks an authorization the same
-    way, even though it never answers the park. The authorization would end
-    the park and hand the issue to publication, where the next agent sees the
-    thread only through a bounded excerpt -- so a human's words nobody has
-    read would be published past and could be lost to that excerpt. They are
-    quoted whole to the developer instead, and nothing publishes.
+    way.
 
     A reply that is none of the three leaves the park exactly where it is.
     """
@@ -119,19 +112,8 @@ def _authorized(
 ) -> _late_content_models._LateContentSettlement:
     """Record what an operator authorized this candidate to publish on.
 
-    Nothing is published here, which is the whole shape of it: what this
-    writes is evidence, and what a candidate publishes under is decided where
-    publications are. The tick carries straight on to the verdict it already
-    had, so the settlement happens on this same poll -- and a process that
-    dies in between comes back to a cleared park, a durable authorization, and
-    the same recorded `single`, which is exactly enough to finish.
-
-    The record, the park coming down, and the reply being consumed ride one
-    write. Any of them alone is a state the next tick would read wrong: the
-    record without the park cleared says a human is still owed a question they
-    have answered, the park without the record sends the candidate back into
-    the adjudication they just answered, and the record without the watermark
-    leaves the same comment able to authorize whatever is parked next.
+    Nothing is published here. The record, the park coming down, and the
+    reply being consumed ride one write.
     """
     generation = context.generation
     if not _names_the_candidate(authorization, generation):
@@ -188,9 +170,8 @@ def _names_the_candidate(
     resumed, the work was re-frozen, and the sentence they were replying to is
     about a commit no longer under adjudication.
 
-    Held to being a whole object id on the way in, so an abbreviation is
-    refused as the mismatch it is rather than compared as text. Nothing here
-    abbreviates, so nothing here reads one back.
+    Held to being a whole object id on the way in, so an abbreviation answers
+    False rather than being compared as a prefix.
     """
     return _formats.as_hex(
         authorization.candidate_sha, _formats.COMMIT_LENGTHS,
@@ -198,16 +179,7 @@ def _names_the_candidate(
 
 
 def _answered_by_the_record(context: _LateContext, generation) -> bool:
-    """Whether the answer this command would publish is still on the record.
-
-    Asked for the same reason the settlement asks for it: what the command
-    authorizes is the publication of an adjudication already taken, so an
-    issue whose record cannot show one has nothing for it to license. Reached
-    only where that record was hand-edited, lost, or never whole -- a `single`
-    with no explanation is no answer either -- and answered rather than
-    ignored, because the human is owed the reason -- and because the park has
-    to come down with that answer, which is what the refusal below does.
-    """
+    """Whether the answer this command would publish is still on the record."""
     recorded = _late_run_reading._read_late_run(context.state)
     return recorded.verdict == LateVerdict.SINGLE and recorded.answers(
         generation,
@@ -223,30 +195,15 @@ def _refused(
 ) -> _late_content_models._LateContentSettlement:
     """Say why this reply changed nothing, and leave the issue where it goes.
 
-    Consumed on the way out, which is what makes the sentence once per REPLY
-    rather than once per tick: the park is answered by a human, so it stands
-    until one arrives, and repeating the refusal every poll would bury the
-    notice explaining what they are actually being asked.
-
-    The consumption is a second operation, though, and a tick that says its
-    sentence and then fails to record it reads the same reply again. So the
-    sentence carries a receipt scoped to the reading it answers, and the
-    thread is asked for that receipt before it is written a second time --
-    the same at-most-once discipline every other answer in this repository
-    has, and the reason a duplicate costs a poll rather than a duplicate.
+    Said at most once per reply, under a receipt scoped to the reading it
+    answers, and the reply is consumed on the way out.
 
     `still_waiting` is whether the park this answered is still what the issue
     is stopped for. A command naming another commit and a bare continue both
     leave it standing: the same decision is owed, and the notice above this
     sentence still says what it is. An authorization over an adjudication the
-    record cannot show does NOT, and that difference is not cosmetic. There is
-    no decision to be owed until something adjudicates the candidate again,
-    and `awaiting_human` is exactly the flag that suppresses the announcement
-    a categorized question earns -- so a park left standing over the
-    replacement run would cost a human the one sentence nothing else will ever
-    say, and would leave a split creating children under a claim that the
-    issue is waiting. It comes down with the answer, and the tick carries on
-    to the adjudication this sentence promises.
+    record cannot show does NOT: the park comes down with the answer, and the
+    tick carries on to the adjudication this sentence promises.
     """
     marker = _REFUSED_MARKER.format(
         issue=context.issue.number,

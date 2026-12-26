@@ -7,26 +7,8 @@ question here is what each field BECOMES, and the answer has to be the same
 spelling the readers on the other side already know -- a vocabulary member as
 its wire string, an unset field as nothing at all.
 
-A record with no cycle identity records only what it owes: the two ledgers, if
-either holds anything. Everything else on such a record is a half-record
-nothing could correlate to an audit line or a child's lineage, while an
-obligation stays an obligation whatever happened to the identity that was
-written beside it.
-
-Past that gate each field says for itself what "unset" means. A field at its
-own empty value -- an absent identity, an empty SHA, a flag that is not set --
-names itself None here and is dropped, so the pinned comment carries what this
-generation actually knows. A lineage depth of 0 is not one of them: it is the
-root of a lineage, and it is written as itself. What is dropped there is an
-unknown depth, which is not the same thing and must not be recorded as if it
-were.
-
-The publication provenance is additive twice over, and this encoding is what
-makes the second half of that true: a generation entered before the work was
-published records none of the group, which is the same pinned comment a binary
-that never had the group writes. One state, one spelling -- so reading an
-absent flag as a pre-publication entry is right about a live issue without a
-migration having reached it.
+What each field is dropped at, and why, is in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -70,13 +52,7 @@ def written_fields(generation: LateGeneration) -> dict[str, Any]:
 
 
 def _wire(member: StrEnum | None) -> str | None:
-    """Return the wire string one vocabulary field is recorded under, or None.
-
-    Every field holding a member goes through it -- the boundary a generation
-    reached, the one it was cancelled from, the stage it was entered at, and
-    the step a reading that did not happen stopped at -- so each is written
-    exactly as the vocabulary that reads it back spells it.
-    """
+    """Return the wire string one vocabulary field is recorded under, or None."""
     return None if member is None else str(member)
 
 
@@ -89,9 +65,7 @@ def _evidence_fields(generation: LateGeneration) -> dict[str, Any]:
 
     The record of a reading that did not happen is here too, beside the
     measurement it is the absence of, and it is written only while there is
-    one: no misses and no failure is what every pinned comment written before
-    the pair says, so a generation that measured first time is the same
-    comment rather than a second spelling of one.
+    one.
     """
     return {
         _keys.CYCLE_ID: generation.cycle_id or None,
@@ -124,11 +98,7 @@ def _publication_fields(publication: PublicationContext) -> dict[str, Any]:
 
     A generation entered before anything was published records none of it, so
     the flag goes down only while it is set and the three fields beside it
-    only while they hold something. That is what keeps a pre-publication entry
-    and a record written without this group the same pinned comment, rather
-    than two spellings a later reader would have to tell apart. A taken-over
-    replay is written the same way, so a generation that took none over is the
-    comment a binary without the field writes.
+    only while they hold something, and a taken-over replay likewise.
     """
     return {
         _keys.POST_PUBLICATION: publication.post_publication or None,

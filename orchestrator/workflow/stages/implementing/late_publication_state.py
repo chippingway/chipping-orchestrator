@@ -4,7 +4,8 @@
 
 The issue pointer and published PR remain distinct. A receipt answers a
 recovery only when its lease and publication match the attempt, and its
-three recorded fields are written together.
+three recorded fields are written together. What each field answers is on
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -18,11 +19,6 @@ from orchestrator.workflow.stages.implementing import (
 def _published_commit(state: _pinned_state.PinnedState) -> str:
     """The commit this stage last pushed, or "" where none was.
 
-    Published beside the approval for the owner that has to tell a candidate
-    nobody has ruled on from one this stage already put on a pull request. The
-    two are the same window read from its two ends: the approval says a push
-    is owed, and this says one was made, so between the push and the relabel
-    the second is what says the size question has been answered AND acted on.
     Read fail-closed like every other late commit field, so a hand-edited
     value is no publication rather than an unmeasured one.
     """
@@ -33,12 +29,6 @@ def _published_commit(state: _pinned_state.PinnedState) -> str:
 
 def _published_lease(state: _pinned_state.PinnedState) -> str:
     """The head the recorded publication replaced, or "" where none is named.
-
-    What scopes the receipt beside it to one publication attempt. A receipt is
-    never cleared, so on its own it goes on naming a commit this stage pushed
-    rounds ago and answers "this tick's push landed" for any pull request
-    somebody rewound onto it. The head it REPLACED is the fact that dates it,
-    and a caller that froze its own head is what compares the two.
 
     Read fail-closed like every other late commit field, and empty is a
     receipt that vouches for no moved head at all -- an initial publication,
@@ -54,10 +44,7 @@ def _recorded_pull_request(state: _pinned_state.PinnedState) -> int:
 
     The publication a stage is working on, as against the one a receipt is
     about: the two agree on every ordinary tick and the receipt's own is what
-    a landed push is proved by. This is for the caller that has to say which
-    pull request it is PROVING against and holds no frozen entry to read one
-    off -- the squash resume, and the accepted settlement whose reconciliation
-    proved this very number on its way in.
+    a landed push is proved by.
 
     Read fail-closed like every other late identity.
     """
@@ -73,10 +60,7 @@ def _published_pull_request(state: _pinned_state.PinnedState) -> int:
     now carries it.
 
     Read fail-closed like every other late identity, so a hand-edited or
-    truncated value is no pull request rather than one nothing checked. What a
-    reader does with 0 is refuse -- there is no second place to look that is
-    not a search, and a search by branch answers with whatever is open on the
-    ref rather than with the publication this receipt is about.
+    truncated value is no pull request rather than one nothing checked.
     """
     return _pinned_values.as_identity(state.get(_state._PUBLISHED_PR)) or 0
 
@@ -103,16 +87,6 @@ def _publication_from(
 ) -> str:
     """The commit recorded as pushed FROM this head onto this pull request.
 
-    The whole receipt group asked as the one question every caller of it
-    actually has: is the publication this record names the one I am about to
-    act on? No member answers it alone. A receipt is never cleared, so by
-    itself it goes on naming a commit this stage pushed rounds ago and vouches
-    for any pull request somebody rewound onto it; a head with no receipt
-    beside it names no push at all; and the two together still say nothing
-    about WHICH publication received the commit -- so a branch that has been
-    pushed from this head before, onto a pull request since closed and
-    replaced, answers yes to both.
-
     All three date one push to one attempt, and the caller supplies both of
     the facts it is proving against: the head it froze, and the pull request
     it froze that head on. A receipt naming another number is an earlier
@@ -138,20 +112,9 @@ def _record_publication(
 ) -> None:
     """Record the commit a push put on the remote, and the head it replaced.
 
-    The pair is written together for the reason the approval's is, and the
-    danger is the mirror image: a receipt whose head was dropped is the one
-    that vouches for a publication somebody else moved, so the second half is
-    written on EVERY receipt -- cleared where there is no head to name rather
-    than left for the next receipt to inherit from the last.
-
-    The pull request travels with them for the same reason and answers the
-    question neither of them does: which publication now carries the commit.
-    Left to the relabel that records `pr_number`, it is missing for exactly
-    the window the receipt exists for -- a push that landed and a process that
-    died before that write -- and a reader with no identity there falls back
-    to a lookup by branch, which a replacement somebody opened over the same
-    ref satisfies. Cleared with the rest where a caller names none, never
-    inherited from the receipt before.
+    The pull request goes down with them. All three are written on every
+    receipt: a member the caller names none for is cleared, never inherited
+    from the receipt before.
     """
     state.set(_state._PUBLISHED_SHA, published)
     state.set(_state._PUBLISHED_PR, pull_request or None)

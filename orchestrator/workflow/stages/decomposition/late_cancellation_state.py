@@ -6,6 +6,9 @@ The cancelled phase and cleared owner claim are durable before telemetry, and
 every checkpoint an ending writes has to land before the step behind it acts:
 one the pinned comment did not take raises, with nothing depending on it done.
 Reconstruction keeps surviving obligations and derives ancestry for this issue.
+What the mark is and what the ending behind it settles are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a close
+mid-cycle ends, and what it still settles").
 """
 from __future__ import annotations
 
@@ -50,9 +53,8 @@ def _reconstructed(
     the root of its own lineage is one the domain refuses outright, so a
     reconstruction short of it would end the cycle and say nothing about it.
 
-    The root is read off the ancestry, which survives the clear because it is
-    a fact about the split this issue was CUT from rather than about the cycle
-    this issue ran -- and an owner with no ancestry is the root of its own
+    The root is read off the ancestry, which `late_split.lineage` keeps past
+    a retirement -- and an owner with no ancestry is the root of its own
     lineage, which is what the split writes for one. The depth comes with it,
     for the same reason and from the same place.
 
@@ -80,13 +82,9 @@ def _marked(
 ) -> _late_models.LateGeneration:
     """Record that this cycle is over, once, before anything acts on it.
 
-    A record that already carries the mark is handed straight back: the flag,
-    the stamp, and the boundary the cancellation interrupted are all decided
-    by the FIRST observation, and a human who reopened the issue and closed it
-    again has not started a new cleanup obligation. Skipping the write is also
-    what bounds the record of it -- one `late_cancellation` per cycle, emitted
-    by the visit that made the mark true rather than by every visit that reads
-    it back.
+    A record that already carries the mark is handed straight back, so the
+    first observation decides the stamp, the boundary, and the one
+    `late_cancellation` record.
 
     The pending owner read goes with it, for the reason the post-agent guard
     drops it: what that marker exists for is bringing a tick back to a fresh
@@ -125,16 +123,16 @@ def _persisted(
     Every step behind a checkpoint -- the held pull request closed, a branch
     or a ref deleted, a checkout torn down, the terminal written -- acts on
     the record saying what the checkpoint wrote, so a write the comment did
-    not take ends the pass rather than being a step of it. The writer answers
-    one it refused without saying so: over a record admission refuses, which a
-    human can edit the comment into after the pass read it, under the writer
-    claim the pass holds; over a withheld state; or with no account to
-    authenticate by. What it does leave is `synced`, which only a write that
-    lands sets -- so it is cleared first, and a write that leaves it clear
-    raises. Whatever holds the pass hands the failure back as it would any
-    other: the cleanup observation keeps its reading, a receipt scan's claim
-    is given back, and the tick's per-issue isolation logs it. The next pass
-    reads the record afresh.
+    not take ends the pass rather than being a step of it. The writer raises
+    `RecordRefused` over a comment admission refuses, which a human can edit
+    the comment into after the pass read it, and declines without saying so
+    over a withheld state, a payload admission refuses, or no account to
+    authenticate by. What a decline does leave is `synced`, which only a
+    write that lands sets -- so it is cleared first, and a write that leaves
+    it clear raises. Whatever holds the pass hands the failure back as it
+    would any other: the cleanup observation keeps its reading, a receipt
+    scan's claim is given back, and the tick's per-issue isolation logs it.
+    The next pass reads the record afresh.
     """
     _late_state.write_late_generation(state, generation)
     state.synced = None

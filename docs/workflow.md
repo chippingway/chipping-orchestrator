@@ -61,6 +61,27 @@ The defaults (`claude` decomposes, `claude` implements, `codex` reviews) require
 authenticated on the host before the orchestrator starts. Per-role detail:
 [`workflow/roles.md`](workflow/roles.md#the-three-roles).
 
+## The size gate and the late adjudication
+
+Every clean committed candidate the implementing stage publishes, and every one the shared publication pushes onto a
+pull request the remote already carries, passes the size gate first; the authorized settlement and the discussion
+stage's plan push go around it. A commit a record already decided about (an authorized exemption, the gate's own
+approval, a publication its pull request already carries, or a workflow rewrite granted a permit to carry the exemption
+over) publishes without a reading, and so does new work under `DECOMPOSE=off`. The crash recovery of a rewrite push its
+permit still licenses asks that permit alone and hands a refusal back unmeasured; an approval left beside an outstanding
+permission re-asks the permit, and a refusal there falls through to measurement. Any other candidate is measured: a
+count already recorded for it is acted on against the threshold recorded beside it, a pair already frozen and not yet
+counted is counted against its recorded threshold, and otherwise a fresh pair is frozen and its added lines counted
+against `MAX_ADDED_LINES` as read then. One strictly past the ceiling is held unpublished and routed to
+`workflow:decomposing`, where a read-only decomposer adjudicates it: a `split` cuts children from a snapshot of the
+candidate and supersedes its pull request, a `single` parks for a human, and a `question` asks one. An adjudicated
+candidate that stays oversized publishes unsplit only on an operator's `/orchestrator authorize-oversized <commit>`,
+under an exemption naming that commit alone, and an oversized commit an exemption names with no authorization behind it
+is parked for that command rather than adjudicated again. What the gate measures, what an adjudication is asked and may
+answer, the owner read a finished run passes, what each verdict earns, the order a cleared split runs in, and what a
+human can still change while the candidate is frozen:
+[`workflow/roles.md`](workflow/roles.md#the-size-gate-a-committed-candidate-passes).
+
 ## Question stage — read-only Q&A on the `question` label
 
 The `question` workflow label is operator-applied: there are no automatic transitions in or out. `_handle_question`

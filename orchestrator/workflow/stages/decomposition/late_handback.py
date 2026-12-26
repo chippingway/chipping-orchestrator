@@ -7,35 +7,15 @@ crash-ordered sequence rather than one long one: what is durable before this
 owner runs is the DECISION -- the exemption, and the commit a push is still
 owed for beside it -- and what runs here are the effects that decision buys.
 
-The push comes first, made where the verdict was measured. A candidate that is
-an auto-rebase replay the generation took over owes the report debt that push
-leaves (`late_replay_debt`), recorded before anything hands the head on. Then
-the checkout is proven the issue's own once more, behind that write, and then
-the label, handed to the stage the record names rather than to `implementing`,
-because a generation entered on the published side names the one stage whose
-completion the candidate still owes -- save that taken-over replay, which goes
-to `validating` as every rebase this orchestrator publishes does. Only after that is the generation cleared: a
-`decomposing` issue with no generation on it is one the INITIAL decomposer
-would pick up and re-decompose, and an issue back on its own stage with a live
-generation is one the relabel guard puts back and the settlement re-runs.
-
-The notice that says so quotes the decomposer's rationale off the RECORD
-rather than off a reply: this owner is reached on the tick an authorization
-is read and on the retry after a process died past it, and the record is the
-one thing both hold -- bounded exactly as it was kept.
-
-The window between the push and the label is the one the record alone cannot
-answer, and the head proof one owner over is what recognizes it: the retry
-comes back to a live generation whose pull request is standing on the accepted
-candidate, which is this settlement's own push rather than somebody else's
-movement, and the tick finishes the label and the retirement it never reached.
-
-The retirement is the last place a latched close can still be answered, since
-past it the record has no cycle identity at all and there is nothing left for a
-cancellation to end. So the answer behind that write is a REINSTATEMENT rather
-than a refusal -- the generation is still in this call's own memory -- and the
-write and the barrier are held inside the observations owner's window, so a
-poll reading the record between them is not told there is nothing to end.
+The order and its crash windows are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("Authorizing one
+oversized candidate to publish"); the push-to-label window the head proof
+recognizes on the published road, in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`
+("An authorized settlement publishes, then continues at the stage it came
+from"); and the close-latch barriers, the
+reinstatement behind the retirement among them, in
+`docs/state-machine.md#stage-handlers` ("Closed-owner cleanup sweep").
 """
 from __future__ import annotations
 
@@ -76,10 +56,7 @@ _ACCEPTED_NOTICE = (
 )
 
 # The decomposer's argument, named as its own and quoted LAST, through the
-# rendering a park notice quotes an explanation with (`late_notice`). It is
-# agent prose on a markdown thread: a fence line of its own would close the
-# block around it, and an HTML-comment opener outside one would hide the rest
-# of it from the page.
+# rendering a park notice quotes an explanation with (`late_notice`).
 _RECORDED_RATIONALE = "Decomposer rationale:\n\n{quoted}"
 
 # What the notice says where the record holds no rationale a reader can use.
@@ -90,12 +67,7 @@ _UNRECORDED_RATIONALE = "Decomposer rationale was not recorded."
 
 
 def _continued(context: _LateContext) -> _LateDisposition | None:
-    """Publish where the verdict was measured, then hand the label on.
-
-    Split from the exemption ahead of it so each half is one crash-ordered
-    sequence rather than one long one: what is durable before this call is the
-    decision, and what this call does is the effects the decision licenses.
-    """
+    """Publish where the verdict was measured, then hand the label on."""
     if not _late_verdict_push._pushed_where_it_was_measured(context):
         return _LateDisposition.PARKED
     if not _late_replay_debt._records_the_replay_debt(context):
@@ -114,27 +86,12 @@ def _continued(context: _LateContext) -> _LateDisposition | None:
 def _continues_at(context: _LateContext) -> WorkflowLabel:
     """The state a settled adjudication puts this issue back into.
 
-    The record's own answer where it has one. A generation entered on the
-    published side names the stage the gate took the issue out of, and that
-    stage is the only one whose completion the candidate still owes: a docs
-    commit owes the watermark, the notice, and the `in_review` handoff; a
-    conflict resolution owes its round; a fix owes the reviewer another look.
-    Sending every one of them to `implementing` instead publishes the commit
-    and then walks the issue back to a point in the pipeline it had already
-    passed, skipping the bookkeeping the stage it came from is the only owner
-    of.
+    The record's own answer where it has one: the stage the gate took the
+    issue out of, or `validating` for an auto-rebase replay the generation
+    took over.
 
     `implementing` is the answer for a candidate nothing had published, which
     is the only other kind: there is no other stage it could have come from.
-
-    An auto-rebase replay the generation took over is the one published
-    candidate whose completion its stage does not own. It is a head this
-    orchestrator rebased: it is owed a developer's report of it and a review
-    of it, which only `validating` pays and runs, and the merge roads past it
-    hold their handlers while that report is owed. So it goes where the
-    rewrite finish sends every rebase it publishes, whichever stage the rebase
-    was made under -- a relabel and nothing more, so every record that stage
-    keeps stands for the road back through it.
     """
     publication = context.generation.publication
     if not publication.is_complete:
@@ -147,39 +104,9 @@ def _continues_at(context: _LateContext) -> WorkflowLabel:
 def _published(context: _LateContext) -> _LateDisposition | None:
     """Say what was decided, and retire the generation that decided it.
 
-    The two ledgers are the only thing carried across. An obligation the
-    remote is owed does not stop being owed because the adjudication that
-    recorded it ended well, so the write that drops the rest keeps them -- a
-    record with no cycle identity writes exactly what the issue still owes and
-    nothing else.
-
-    The notice and the retirement land in one write, so the narrow window
-    between them costs at most a repeated comment. The window ahead of them --
-    a label already handed on with the generation still live -- costs a tick:
-    the relabel guard puts the issue back and this reconciliation runs again,
-    finding the hold already released and the exemption already recorded.
-
-    Both of those steps are requests, though, and this is the last place a
-    latched close can still be answered: past the retirement the record has no
-    cycle identity at all, which is the one state the ending cannot be entered
-    from. So the latch is asked between them, and asked again BEHIND the
-    retirement -- where the answer is not a refusal but a reinstatement, since
-    the generation it would have ended is still in memory.
-
-    The write and that last barrier are held inside `retiring_cycle`, because
-    "still in memory" is a claim about THIS thread and the poll runs beside
-    it. A poll that reads the record between the two finds no cycle, and
-    without the window it would answer "nothing to end", drop the observation,
-    and leave the barrier below asking a latch nobody is holding any more.
-    Inside it the record's silence proves nothing, the observation is kept,
-    and the receipt the poll leaves on the thread is scoped to the cycle this
-    window names.
-
-    The window is memory, though, and the barrier behind the write is this
-    process's. So the cycle being dropped is recorded in the same write that
-    drops it, outside the group that write clears: a process that dies before
-    the barrier runs leaves a receipt naming a cycle and a record that still
-    says which cycle that was, which is all a later one needs to adopt it.
+    The two ledgers are the only thing carried across. The latch is asked
+    between the notice and the retirement, and the retirement write is held
+    inside the `retiring_cycles` window with the cycle it drops recorded.
     """
     _comments._post_issue_comment(
         context.gh, context.issue, context.state, _accepted_notice(context),
@@ -204,15 +131,8 @@ def _accepted_notice(context: _LateContext) -> str:
     """The sentence a settled publication says, with the argument beside it.
 
     The rationale is read off the record rather than off the answer in hand.
-    The tick an authorization is read on and the retry after a process died
-    past it both reach this, and only the record holds the argument on both --
-    bounded as it was kept, so the two quote the same words and a cut one
-    still says where it was cut.
 
-    Where the record holds nothing a reader can use, the notice says so. Which
-    values those are is the reader's answer -- a missing key, a blank or
-    non-string value, one past the bound -- and the stand-in exists only in
-    this sentence, never on the record.
+    Where the record holds nothing a reader can use, the notice says so.
 
     The whole body fits one comment by construction: a quote is held to what
     a delivered notice may give one, which leaves the room this sentence and
@@ -242,31 +162,14 @@ def _reinstated(
 ) -> _LateDisposition | None:
     """Put back a cycle the retirement write dropped a moment too early.
 
-    That write is a request like every other, so a poll can observe the close
-    inside it -- and what it leaves behind is a record with no cycle identity.
-    Nothing can end that: the closed-owner sweep reads the cycle to decide
-    anything is owed, and a receipt adopted from the thread has no generation
-    to be adopted against, so the observation would be stranded for good.
-
     Asked OF the window rather than of the latch, and that is what makes it
     unmissable: the window decides what it observed as it closes, under the
     lock that closes it, so there is no interval between the answer and the
     exit for a poll to latch a close and post a receipt in. A barrier that
     read the latch itself would leave exactly one.
 
-    The window is also what makes the question answerable at all: without it
-    a poll racing the write would have read the retired record, called the
-    reading spent, and cleared the very latch this asks about.
-
-    The generation the publication was carrying is still in this call's own
-    memory, which is the whole reason the answer here is a reinstatement
-    rather than a refusal. It goes back exactly as it was and is cancelled
-    from there, so what the ending reads is the cycle that actually ran.
-
-    The published side of the tick is left standing: the exemption is
-    recorded, the notice is said, and the label is handed on. None of the
-    three is this owner's to take back, and what the ending does with the
-    issue where it stands is the cancellation's own business.
+    The generation goes back exactly as it was and is cancelled from there;
+    the exemption, the notice, and the label handed on are left standing.
     """
     if not retiring.observed:
         return None

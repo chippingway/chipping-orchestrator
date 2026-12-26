@@ -5,6 +5,11 @@
 Failure descriptions keep the exact operational guidance. A park emits
 the generation's failure before recording its wait, and publication-side
 events retain the stage the gate call was entered from.
+
+The measurement failures and their parks are in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`, and
+the events in `docs/observability.md#audit-event-log-event_log_path`
+("Late-split records (both sinks)").
 """
 from __future__ import annotations
 
@@ -122,22 +127,7 @@ def _parked(
     message: str,
     detail: str = "",
 ) -> bool:
-    """Record the typed failure on both sinks, then hand the issue back.
-
-    Every reading that did not happen is reported, which is why the generation
-    reaching here is one a caller has already made reportable: a candidate the
-    gate could not even name has no record of its own yet, and the identity
-    minted for it is what lets the failure be joined to the cycle a later
-    freeze writes under the same number.
-
-    `failure` is whatever the caller stopped at, and the roads in do not agree
-    about what that is: the ones a reading refused name a member, while the
-    ones a RECORD refused -- a pinned comment too damaged to act on, a debt no
-    push can pay -- name the repair in their own words, because the whole
-    point of those parks is telling a human which part to fix. The record
-    keeps the member where there is one and says nothing where there is not,
-    so a step nobody reached is never reported as one that was.
-    """
+    """Record the typed failure on both sinks, then hand the issue back."""
     log.error(
         "issue=#%d committed work could not be measured (%s); parking rather "
         "than publishing an unadjudicated candidate",
@@ -157,8 +147,7 @@ def _already_parked(gate: _late_gate_models._Gate) -> bool:
     """Whether the park `_parked` takes is already standing on this comment.
 
     What an announce-once refusal asks before taking it again: the notice that
-    park posted is already on the thread, and a fresh one every poll would be
-    a mention nobody can answer any faster.
+    park posted is already on the thread.
     """
     return gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED
 
@@ -168,15 +157,7 @@ def _emit(
     generation: _late_models.LateGeneration,
     event: _events.LateEvent,
 ) -> None:
-    """Report one late event from the stage the measurement happened in.
-
-    Which stage that is comes off the entry the call was taken on rather than
-    off this package's own name: the same gate runs at the seam that publishes
-    a pull request for the first time and at the one that pushes to a pull
-    request the remote already carries, and a record filed under
-    `implementing` for a reading taken in `fixing` would put a measurement in
-    a stage no developer of it ever ran under.
-    """
+    """Report one late event from the stage the gate entry was taken on."""
     stage = _state._IMPLEMENTING_STAGE
     if gate.entry is not None:
         stage = gate.entry.stage

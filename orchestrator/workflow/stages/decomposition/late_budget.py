@@ -6,6 +6,10 @@ The scalar reader accepts only a positive whole-line count. A fresh split
 reply requires one for every child and checks it strictly below the frozen
 threshold; the record that reply is kept as requires one for every child too,
 so a recorded slice with none is no manifest children are created from.
+
+What a split reply declares, and the ceiling it is held under, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer").
 """
 from __future__ import annotations
 
@@ -52,9 +56,7 @@ def _estimates_error(
 ) -> str | None:
     """Return the first child whose declared addition budget is not one.
 
-    What a budget IS is the shared owner's, since the record this reply
-    becomes and the child issue it creates both read one back. What an absent
-    one costs is this owner's alone: a fresh reply that declared no size for a
+    A fresh reply that declared no size for a
     slice is refused, because a proposal nobody sized can still be re-asked
     for the price of the run that is already over -- and a record holding one
     is read with no ceiling (`threshold` None) and refused the same way, since

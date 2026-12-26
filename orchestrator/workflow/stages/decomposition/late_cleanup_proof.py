@@ -7,7 +7,8 @@ phase proves completeness only when no child publication began. An ordinary
 replacement split still short of its own count, or one recording a replacement
 the ledger no longer names, proves nothing at any phase: that replacement may
 be on GitHub, told to reuse the ref, and not on the ledger. Every consumer in
-that complete ledger must be freshly known closed.
+that complete ledger must be freshly known closed. The proof and the windows
+it covers are in `docs/state-machine.md#_handle_umbrella-label-workflowumbrella`.
 """
 from __future__ import annotations
 
@@ -37,9 +38,10 @@ _EXPECTED_CHILDREN = "expected_children_count"
 #
 # That is a claim about the record as much as about the phase, and it is held
 # to the record rather than taken on the phase's word -- because a phase is
-# not only written forwards. The post-agent owner check writes `owner_check`
-# over whatever boundary it interrupts, so a transaction re-entered after a
-# crash reads as one of these with a half-filled ledger standing behind it,
+# not only written forwards. An earlier binary's post-agent owner check wrote
+# `owner_check` over whatever boundary it interrupted, so a transaction
+# re-entered after a crash can read as one of these with a half-filled ledger
+# standing behind it,
 # and believing the phase there would delete the ref out from under whichever
 # child the loop had already created. So a record naming any child at all is
 # not one of these however it is labelled.
@@ -65,11 +67,6 @@ def _reclaimable(
     state: PinnedState, generation: LateGeneration, scan: _ChildScan,
 ) -> bool:
     """Whether every direct consumer this snapshot records is terminal.
-
-    Asked of a scan taken this tick, and asked again from scratch on every
-    visit -- a consumer read as closed once is not a fact this ledger latches.
-    A human who reopens one before the delete lands has a live consumer again,
-    and the answer the next reading gives is the one that decides.
 
     Fail-closed: a consumer the scan does not carry, one whose read failed, or
     a consumer ledger this binary could not type is a consumer that may still
@@ -112,9 +109,10 @@ def _whole_ledger(state: PinnedState, generation: LateGeneration) -> bool:
     before the first child exists, so an owner a human closed in that interval
     has no consumers because there are none, and `all(())` settles it.
 
-    A loop the RECORD proves finished is whole at any boundary, which is
-    asked before the phase is consulted at all -- see `_every_child_recorded`.
-    Two writers make that necessary and neither is a bug: `splitting` is
+    Asked in this order: a boundary past the loop, then a ledger sealed for
+    the cycle it NAMES, then a loop the RECORD proves finished
+    (`_every_child_recorded`), which is whole at any boundary. Two writers
+    make that last reading necessary and neither is a bug: `splitting` is
     written before the first create and again beside every child recorded, so
     the phase alone cannot say which end of the loop a record sits at; and a
     retried transaction rewrites `snapshotting` over whatever it reached, so a
@@ -127,19 +125,6 @@ def _whole_ledger(state: PinnedState, generation: LateGeneration) -> bool:
     for one already in flight is evidence no phase write ever touched. Past
     the loop the phase needs no corroboration: the transaction reaches
     `superseding` only once every child is created and recorded.
-
-    A SEALED ledger answers ahead of all of it. The count can only ever be
-    reached by a loop that ran to the end of its manifest, and a cancelled one
-    never will: the children it did not make are ones nothing is going to
-    make. So the loop that stopped writes down that its register is final --
-    which it only does where every child that exists is already on it -- and
-    that is a stronger reading than the count, not a weaker one.
-
-    Believed only for the cycle it NAMES. The seal is a decomposition key
-    rather than a late one, so no write that ends a generation drops it, and
-    a later cycle on the same issue reads a seal its own split never wrote. A
-    partial register would then look final, and the delete below would take
-    the ref that cycle's unrecorded children were cut from.
 
     Which phase answers, for a cycle whose own `phase` field has been taken
     over by its cancellation, is `_accounted_at`'s question.
@@ -226,17 +211,9 @@ def _split_began(state: PinnedState, generation: LateGeneration) -> bool:
     the write that records it, so a loop that died between the two leaves an
     empty ledger and a real issue on GitHub -- and the count the transaction
     puts down BEFORE its first create, in the same write as `splitting`, is
-    then the only thing left. A binary that rewound the phase over it (which
-    is what every record already in flight was written by) left that count
-    exactly where it was, so this is what upgrades one rather than believing
-    the boundary it now wears.
-
-    A stale count from an ordinary decomposition of the same issue reads the
-    same way, and is meant to: an issue that split into children became an
-    umbrella with no implementation of its own, so reaching the late gate at
-    all takes a human moving its label -- and being wrong in that direction
-    keeps a ref, holds a terminal, and says so on every visit, where being
-    wrong in the other deletes the only copy of a child's work.
+    then the only thing left. An earlier binary that rewound the phase over it
+    left that count exactly where it was, so this is what upgrades such a
+    record rather than believing the boundary it now wears.
     """
     if state.get(_EXPECTED_CHILDREN) is not None:
         return True
@@ -267,20 +244,8 @@ def _accounted_at(generation: LateGeneration) -> LatePhase | None:
 def _ended(scan: _ChildScan, consumer: int) -> bool:
     """Whether a fresh read says this recorded consumer has ended.
 
-    The issue's own state, not its label. All three dispositions that end a
-    consumer -- reaching `done`, being `rejected`, and a human closing it --
-    close the issue, and none of them survives a reopen. A LABEL does:
-    reopening a child leaves `done` or `rejected` exactly where it was, so a
-    reading taken off the label would call a child that is live again terminal
-    and delete the only copy of the work it came back for.
-
-    `done` still covers a nested split, for the reason it always did: a child
-    that reached it has published, so its own descendants are past needing the
-    ancestor -- and it reached it by being finished and closed.
-
-    The close is asked through the shared predicate rather than by reading an
-    attribute here, because the only spelling a real issue carries it under is
-    `state`. A consumer the scan never fetched is `None`, which is not closed,
+    The issue's own state, not its label. A consumer the scan never fetched
+    is `None`, which is not closed,
     so an unknown or unreadable consumer keeps the ref.
     """
     return issue_is_closed(scan.issues.get(int(consumer)))

@@ -2630,11 +2630,10 @@ The keys that matter for the state machine fall into a few groups:
   prose, consumed past `last_action_comment_id`, and paid for — and the park goes on standing over a decision
   nothing can ever read again.
 
-  Which commit the park stands over is read **before** the pair in hand is frozen, and that ordering is the whole of
-  what makes the announce-once guard mean anything. The freeze persists the candidate being measured, so a record
-  read after it answers with that candidate and every park compares equal to itself: a park taken over one commit,
-  re-entered after a resumed developer committed another, would hold the new one in silence and the human waiting on
-  the issue would never be told about the candidate now in hand.
+  Which commit the park stands over is read off the durable record after the freeze has written the pair in hand onto
+  it, so what the announce-once guard compares is the commit the park is about. A park a resumed developer's fresh
+  commit has moved past never reaches that comparison: the road in is an exemption naming the candidate in hand, and a
+  hold routes the issue to the adjudication, which clears whatever park it supersedes on the way.
 
   What answers it is a trusted whole-comment `/orchestrator authorize-oversized <commit>` naming the parked
   candidate, read by `implementing/late_command.py` and acted on by `late_consent`. It is acted on where a READING
@@ -4914,9 +4913,11 @@ rather than preserving.
   `measuring`, `holding_plan_pr`, `adjudicating`, `owner_check`, `snapshotting`, `splitting`, `superseding`,
   `cleaning_up`, `cancelling`, `restarting` — so a tick that crashed mid-step reconciles that step rather than
   starting a new one. It is a boundary marker rather than a resume token: the owner-read claim every retry passes
-  through rewrites it to `owner_check`, so a step that has to know whether it already ran keys on its own durable
-  fact instead — the ledger entry for the snapshot and the branch, the recorded `children` for the children, and
-  `decomposed_at` for the one comment a split owes its parent.
+  through rewrites it to `owner_check` short of a transaction in flight, and a record an earlier binary wrote may carry
+  `owner_check` over one, so a step that has to know whether it already ran keys on its own durable
+  fact instead — the ledger entry for the snapshot and the branch, the generation's `late_split_children` register for
+  the children, and `late_links_announced` with the generation's own thread marker for the one comment a split owes its
+  parent.
 - **Measurement retries.** `late_measurement_miss_count` and `late_measurement_failure` are the record of a reading
   that did *not* happen: how many consecutive readings this CANDIDATE has lost — across generations, since a base the
   remote would not name records none and the next reading of that same commit freezes afresh under a new one — and the
@@ -4931,10 +4932,9 @@ rather than preserving.
   names the step THAT reading stopped at. A stream is read by somebody counting causes, so it reports every reading;
   the pinned field is read by the guard deciding whether to speak, so it reports what was said
   ([`../observability/event-streams.md`](../observability/event-streams.md#late-split-records-both-sinks)).
-  They are durable because nothing else remembers a miss — every tick is a fresh process, so a gate counting in memory
-  would either re-read a permanently broken pair forever or spend a human on the first reading a fetch happened to
-  interrupt — and the ceiling a bounded retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3),
-  spelled on
+  They are durable because each tick decides from the pinned comment it reads, and a count held only in memory is lost
+  to a restart or a crash, which would leave a permanently broken pair re-read without bound — and the ceiling a bounded
+  retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3), spelled on
   [`orchestrator/workflow/stages/implementing/state.py`](../../orchestrator/workflow/stages/implementing/state.py)
   beside the silent-park bound. Only the two steps that name the TRANSPORT are counted against it — `base_unreadable`
   and `base_absent`, a remote that would not answer for the base branch and a fetch that did not bring the object back
@@ -5044,7 +5044,8 @@ rather than preserving.
   The trusted continue that lifts a `retry_cap` park consumes its reading whole — the words beside the command are owed
   the adjudicator it buys (below), and a generation whose first late baseline is still to be taken takes it here, over
   what the issue-wide baseline covers — unless the reading shows drift under a baseline that exists, withholds guidance,
-  or is one the recorded hash no longer reproduces, where it moves the shared watermark alone. What counts as a *reply*
+  or is one the recorded hash no longer reproduces, where it moves the shared watermark alone, and for the last still
+  owes the adjudicator the words beside the command. What counts as a *reply*
   is a third reading again, taken against the higher of `late_comment_watermark_id` and the shared
   `last_action_comment_id` above — which every announced park advances past the notice it posted, making it the response
   boundary a park needs. A comment written before a park is not an answer to it, so a park that fires while somebody is
@@ -5542,8 +5543,9 @@ rather than preserving.
   Being unreadable is not being absent, and the difference is what a WRITER asks. A grant replaces the whole group
   rather than adding beside it, so a group that CLAIMS the commit currently exempt and cannot be read back is
   evidence a transfer may not overwrite to repair: the permit refuses, the exemption stays where the adjudication
-  put it, and the rewrite is measured by the ordinary gate until a human settles the comment. A group whose
-  `late_rewrite_to_sha` names some other commit is the one exception, and it is not a claim about anything a
+  put it, and the rewrite publishes on no permit until a human settles the comment. A group whose
+  phase-bound end (`late_rewrite_to_sha` once `published`, `late_rewrite_from_sha` before) names some other commit
+  is the one exception, and it is not a claim about anything a
   transfer is doing — the exemption moved on since, which dropped the identity and left this group describing a
   commit nothing exempts — so it is replaced without ceremony. Read as a claim it would refuse every transfer the
   issue could ever earn again.
@@ -5714,8 +5716,9 @@ rather than preserving.
   it standing — it is what a generation is cleared AGAINST, so a clear that took it would send an authorized
   candidate back into the adjudication a human already answered — and so does a crash, since the terms are on the
   pinned comment rather than in the tick that proved them. A **`late_restart`** is neither: its projection
-  (`late_restart._projected`) is a whitelist keeping only the orchestrator's own comment ids, the cumulative
-  spend and run-ledger counters, and the developer conversations retired as failed — beside a split child's own seed,
+  (`late_restart_state._projected`) is a whitelist keeping only the orchestrator's own comment ids, the cumulative
+  spend and run-ledger counters with the usage receipts they already cover, and the developer conversations retired
+  as failed — beside a split child's own seed,
   none of which is a claim about any candidate — so this group goes with `late_exempt_sha`, the generation, the
   parks, and everything else the cancelled cycle wrote. That is the right answer rather than an oversight — the fresh
   cycle has adjudicated nothing, so there is no verdict for an authorization to be half of, and a bypass carried
@@ -5761,11 +5764,12 @@ rather than preserving.
   what the handoff's `:package: squashed N commits` notice is worded from — the notice being owed only where history
   was replaced by less of it, so a recorded count of `1` announces nothing.
 
-  Read whole or not at all, like every other late record: a missing member, an end that is not a whole object id,
-  and a count no squash replaces (zero replaces nothing, so it describes no rewrite anybody made) each read back as
-  no pending collapse. Being unreadable is not being absent here either, and the caller asks both — a comment
-  CARRYING one of those members is claiming a rewrite it cannot produce, and the branch behind that claim is exactly
-  the one commit that reads as having nothing left to rewrite, so the squash refuses rather than reporting success.
+  Read whole or not at all, like every other late record, so no reader has to decide what half of one means: a missing
+  member, an end that is not a whole object id, and a count no squash replaces (zero replaces nothing, so it describes
+  no rewrite anybody made) each read back as no pending collapse. Being unreadable is not being absent here either, and
+  the caller asks both — a comment CARRYING one of those members is claiming a rewrite it cannot produce, and the branch
+  behind that claim is exactly the one commit that reads as having nothing left to rewrite, so the squash refuses rather
+  than reporting success.
 
   Shape is not enough to ACT on either. Before a resumed publication runs, four things the record claims are proved
   against the objects — both recorded ends, the base's place in the head's history, the count, and the tree and one

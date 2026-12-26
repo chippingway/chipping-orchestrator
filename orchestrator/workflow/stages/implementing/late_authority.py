@@ -2,66 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the human behind an adjudicated commit is one this issue can show.
 
-The size gate lets a handful of commits publish without a reading, and one of
-them is the commit an adjudication accepted. That is the exemption, and on its
-own it is a claim about a DECISION rather than about a decider: it says this
-change was ruled one coherent whole, and nothing in it says who agreed to put
-an oversized change on a pull request. An adjudicator is an agent, and an
-agent proposing to publish past the ceiling is the thing the ceiling is there
-for -- so the exemption is only ever half of a bypass. The other half is an
-operator's own authorization, recorded on the `overrides` owner from a comment
-somebody wrote at an address anybody can go and read.
+The exemption and the operator's authorization recorded on the `overrides`
+owner are asked together here, and the answer it gives is the one the gate
+acts on: a commit both of them name publishes without a reading only while
+the contribution between the pair the authorization records still
+fingerprints to its digest. A commit only the exemption names is measured,
+unless the pull request this call froze already stands on it.
+Both halves are held to naming ONE commit, and a publication debt is asked the
+same question off its own recorded basis. Nothing here deletes an
+unauthorized exemption, rewrites one, or reads one as consent.
 
-This owner is where the two are asked together, and the answer it gives is the
-one the gate acts on: a commit both of them name publishes without a reading,
-and a commit only the exemption names is measured like any other candidate.
-Both halves are held to naming ONE commit, which is the invalidation rule the
-exemption already had and the one this adds nothing to -- work committed on
-top of an accepted commit is work nobody adjudicated and nobody authorized,
-and it is measured as the fresh candidate it is.
-
-The publication DEBT such a commit leaves is the same question one field over,
-and it is asked off that debt's own recorded basis rather than inferred from
-the records around it. The settlement writes the exemption and the approval in
-one breath, so its approval is that adjudication wearing another field; every
-other approval is this gate's own answer brought back by a crash, and no human
-was ever owed a decision about one. Every writer records that basis, so an
-approval standing with none this build can read claims grounds it cannot show
-and is never taken for the gate's own.
-
-What that leaves is an exemption no authorization proves. The settlement
-writes one only behind an operator's authorization, but the exemption
-outlives it: an answer thrown away and re-earned takes its authorization with
-it and leaves the exemption standing (`late_session._drop_late_result`, the
-revision reconciliation), and an authorization still there can stop reading
-back whole -- a member hand-edited -- or stop proving on this host, where the
-contribution it was taken over no longer digests to what it records. Nothing
-here deletes such an exemption, rewrites one, or reads one as consent. A
-candidate it names goes to the ordinary cumulative gate, and the reading
-decides: at or below the ceiling it publishes exactly as any small candidate
-does -- the boundary is inclusive, so a change measuring exactly
-`MAX_ADDED_LINES` goes out -- and past the ceiling it parks, which
-`late_consent` beside this owns along with the command that ends one.
-
-One thing is never held back by any of it. A commit the pull request this call
-FROZE is already standing on publishes: a push of a commit the remote holds
-moves nothing, so what is left is the bookkeeping behind it -- the relabel, the
-receipt, the debt -- and holding that back would strand a published branch
-under a stage nobody is going to advance. The seam before the initial
-publication has no frozen entry and asks the same question of its receipt
-instead, which `late_delivery` owns.
-
-And nothing here rewrites work that is over: a merged or closed issue is
-finalized before any handler reaches this gate, so the question is asked at
-publication time and never as a pass over records nobody is publishing from.
-
-The rewrite TRANSFER asks this owner's first question before it grants a
-permit, since a transfer is the one road past the reading that no record names
-in advance: moving an exemption nothing authorizes would hand the rewritten
-commit a permission the accepted one never had. What DOES follow the exemption
-is the authorization: the write that rotates one carries the other onto the
-same pair, so a squash of an authorized candidate stays authorized and a
-squash of an unauthorized one gains nothing it did not have.
+Why an exemption alone is measured, what a debt's basis decides, and why a
+rewrite transfer asks this owner first are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The size gate a
+committed candidate passes" and "Authorizing one oversized candidate to
+publish").
 """
 from __future__ import annotations
 
@@ -90,28 +45,9 @@ def _publishes_on_an_exemption(
 ) -> bool:
     """Whether an adjudication AND an operator both vouch for this commit.
 
-    The claim the gate skips the reading on, and it is deliberately two
-    records rather than one. The exemption says the change was ruled one
-    coherent whole, which is an agent's answer; the authorization says a human
-    who read it agreed to publish past the ceiling, which is the only thing
-    that may ever waive a guard against agents publishing past the ceiling.
-    Either alone is half a bypass, and half a bypass is measured.
-
-    Both are exact-SHA claims and neither is widened here. A commit made on
-    top of an accepted one carries work nobody ruled on and nobody read, so it
-    matches neither and is measured as the fresh candidate it is.
-
-    And neither is BELIEVED on its own shape. Every term of an authorization
-    but one is the pinned comment agreeing with itself, which a hand edit and
-    a half-written crash can both arrange: a group naming this candidate over
-    a base nobody froze, with a digest of nothing and a comment id somebody
-    typed, reads back whole and licenses an unmeasured push of work no human
-    ever saw. The digest is the one term the OBJECTS answer, so it is re-taken
-    here between the pair the record names and held to what the record says --
-    the same proof the settlement that wrote it took, asked again because this
-    call happens on a later poll, on a later process, and on a host that never
-    held the content between that pair.
-
+    Both are exact-SHA claims and neither is widened here, and the
+    authorization counts only where the pair it records still contributes
+    the change its digest was taken over.
     A reading this host cannot take refuses on the same footing as one that
     disagrees, and what that costs is the measurement the gate would have
     taken anyway.
@@ -127,16 +63,9 @@ def _contributes_what_was_authorized(gate: _late_gate_models._Gate) -> bool:
     """Whether the pair a human authorized still contributes what they read.
 
     Taken over the pair the RECORD names rather than over anything the
-    checkout stands on or a base read now: the worktree is writable for the
-    whole of an adjudication and for every tick after it, so its head says
-    nothing about what was authorized, and a base read now names a change
-    nobody decided about.
-
-    Silent about every way it can fail, because they are one answer. A digest
-    that disagrees is a record somebody edited or one taken under rules this
-    build reads differently; a reading this host could not take is a store an
-    operator repairs rather than a decision anybody made. Neither is grounds
-    for a bypass, and both cost the candidate a measurement rather than the
+    checkout stands on or a base read now. A digest that disagrees and a
+    reading this host could not take are one answer, and both cost the
+    candidate a measurement rather than the
     decision behind it -- the authorization stays exactly where it is, and a
     host that comes back publishes what it says without asking anyone twice.
     """
@@ -165,10 +94,7 @@ def _unauthorized_exemption(
     authorization this build cannot read back whole -- a member missing, a
     field hand-edited, a digest taken under a scheme this build does not
     compute, a reading at or under its own ceiling, and a recorded pair that
-    no longer contributes the change the digest was taken over. Those are one
-    answer on purpose: a bypass nobody can show the terms of is worth exactly
-    what a bypass nobody granted is worth, and the cost of both is the
-    measurement the gate would have taken anyway.
+    no longer contributes the change the digest was taken over.
 
     False for every candidate no exemption names, which is the ordinary one.
     Nothing here is a claim about a commit this issue never adjudicated.
@@ -183,37 +109,14 @@ def _already_on_its_pull_request(
 ) -> str:
     """Why an adjudicated commit publishes untouched, or "" where it may not.
 
-    The one thing an unauthorized exemption still buys, and it buys it from
-    the REMOTE rather than from the record: a pull request this call itself
-    froze, standing on this exact commit, has already received the work. A
-    push of a commit the remote holds moves nothing, so what is being decided
-    here is not whether unmeasured bulk may reach a pull request -- it is
-    there -- but whether the bookkeeping behind it may finish. Held back, the
-    receipt is never written, the debt is never paid, and the relabel never
-    lands, which leaves published work under a stage no later tick will
-    advance.
-
-    Scoped to a commit an exemption names, and that is not decoration. A tip
-    that merely happens to be the candidate in hand says nothing about how it
-    got there, while an exemption is this workflow's own record that the
-    change was adjudicated -- so what this recognizes is adjudicated work
-    already delivered rather than any head a remote happens to agree with.
-
-    Read off the entry and nothing else, because the entry IS the reading: the
-    pull request the record names, the stage it was taken from, and the head
-    it was standing on, each frozen before any effect and each refused unless
-    it proved itself. An entry too damaged to name a publication is not
+    Scoped to a commit an exemption names, so what this recognizes is
+    adjudicated work already delivered rather than any head a remote happens
+    to agree with, and read off the frozen entry and nothing else: the pull
+    request this call froze has to be standing on this exact commit. An entry
+    too damaged to name a publication is not
     evidence a pull request stands anywhere and answers nothing.
 
     Empty for the seam that froze none, which is the initial publication.
-    There the push is what OPENS a pull request, so what says the work already
-    went out is this stage's own receipt held to the remote -- the proof
-    `late_delivery` takes, which reaches the same unmeasured road one answer
-    further down.
-
-    What the answer licenses is BOOKKEEPING and never a second publication:
-    the push behind it is leased against this very commit and the relabel is
-    handed the pull request the entry named.
     """
     if gate.entry is None:
         return ""
@@ -229,41 +132,11 @@ def _unauthorized_debt(gate: _late_gate_models._Gate, candidate_sha: str) -> boo
     """Whether the push this commit is owed rests on grounds no human is shown to stand behind.
 
     Asked of the approval's own recorded basis rather than of the records
-    standing around it, because provenance is a thing only the owner that
-    granted an approval knows. The settlement writes the exemption and the
-    debt in one breath, so its approval is that adjudication wearing another
-    field and is worth exactly what the exemption is worth; every other
-    approval on this issue is the gate's own answer brought back by a crash,
-    and no human was ever owed a decision about one.
-
-    Inferred from the exemption alone it is wrong in both directions, and both
-    are reachable. A candidate the gate measured at or below the ceiling on an
-    issue whose exemption no authorization proves earns a genuine gate
-    approval -- refusing it would re-judge a settled reading against a base
-    that has moved since, which is the one thing the approval bypass exists to
-    prevent. And a settlement's debt whose exemption somebody hand-edited
-    would read as the gate's own and publish unmeasured, which is the one
-    thing this rule exists to prevent.
-
-    An authorization covering the commit ends the question whichever way the
-    basis reads -- and it is the whole authorization that ends it, proved
-    against the objects rather than read off the record, since a group naming
-    this candidate over terms nobody froze is exactly the hand edit a bypass
-    turns on.
-
-    Two bases answer yes, and they are the two an operator's gesture is behind
-    -- the settlement's own debt, and the debt a candidate past the ceiling
-    earns when a human authorizes it at the gate. The second is the crash
-    window this would otherwise leave open: the count behind such an approval
-    really was this gate's, so recording it as an ordinary reading would let a
-    record damaged between the approval and the push publish an oversized
-    change nothing could show the grounds for.
-
-    So does an approval with no basis this build can read -- absent, `null`,
-    or spelled outside the vocabulary. Every writer records one, so such a
-    record claims a debt and cannot say what granted it, and grounds nobody
-    can show are worth what grounds nobody granted are worth: it is never read
-    as the gate's own, whatever the exemption beside it says or omits.
+    standing around it. A basis of the gate's own answers no. The two an
+    operator's gesture is behind, and a basis this build cannot read --
+    absent, `null`, or spelled outside the vocabulary -- answer yes unless the
+    exemption and its whole authorization prove out for this commit against
+    the objects, whatever the exemption beside it says or omits.
     """
     basis = _late_approval_reading._approved_basis(gate.state)
     if basis and basis not in _late_approval_reading.AUTHORIZED_BASES:

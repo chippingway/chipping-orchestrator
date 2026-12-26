@@ -11,6 +11,10 @@ straight into implementation, since the scope it kept belongs to the attempt
 that ended. A split's receipted child keeps the seed its receipt holds it to
 as well -- see `split_seeds.carried_seed` -- since that is a fact about where
 the issue sits in its tree rather than about the cycle that ended.
+
+What the fresh cycle inherits, and the identities repaired before anything is
+written, are under "Late generation state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -97,27 +101,8 @@ def _identified(
 ) -> LateGeneration:
     """This cycle carrying the identity every record of it is correlated by.
 
-    Two of the four identities a record is joined on are re-derived before
-    anything is written, and neither is the cycle: that one is the record's
-    own, it is what the marker is minted from, and it is the one thing a
-    restart may not invent.
-
-    The current issue is THIS issue, always. The pinned comment was read off
-    it, so a field naming another one is damage rather than a reading about
-    somebody else's issue -- and honoring it would carry that number into the
-    projection and into both sinks, filing a fresh cycle and its telemetry
-    under an issue this pass is not about.
-
-    The root is kept where the record is this issue's own and re-derived
-    otherwise, which is both repairs at once. A record that could not name its
-    own issue is one whose remaining lineage claims nothing vouches for; a
-    root of no issue at all is a record the telemetry contract refuses
-    outright, so the restart would run to completion and say nothing about
-    itself on either sink. What it is re-derived from is the ancestry beside
-    it -- a fact about the split this issue was CUT from rather than about the
-    cycle it ran -- and an owner with no ancestry is the root of its own
-    lineage. That is the same chain a cancellation rebuilds a dropped identity
-    from.
+    The current issue becomes THIS issue and the root is re-derived where the
+    record is not this issue's own; the cycle is the one thing never invented.
     """
     ancestry = _lineage.read_late_ancestry(state)
     own_root = (
@@ -144,11 +129,6 @@ def _retired(
     what takes the record out of every reading that brought the tick back
     here: the marker is gone, the cancellation is gone, and the issue is an
     ordinary one on an ordinary label from the next tick.
-
-    What it projects is the domain's own answer -- the cycle minted, the issue
-    and root it belongs to, and the cycle it succeeds -- laid over a pinned
-    comment stripped back to what is true about the issue rather than about
-    the attempt.
 
     Where the issue now IS comes off the marker rather than off the issue. The
     label was applied a moment ago, and an issue object reports it only when
@@ -186,14 +166,8 @@ def _projected(
 ) -> None:
     """Rewrite this pinned comment as the fresh cycle's whole durable state.
 
-    A whitelist rather than a list of drops. Every stage shares this comment
-    and each adds keys of its own, so a projection that named what to delete
-    would carry whatever the deleting was not written for -- a park nobody
-    set, a pull request nobody opened, a watermark over a thread the fresh
-    cycle has not read. What is kept is named instead, and the identity of the
-    comment itself is kept by rewriting the payload in place rather than by
-    minting a second one no reader would find. `seed` is the one group kept
-    beside that list, and only on an issue whose body says a split owed it.
+    `seed` is the one group kept beside the whitelist, and only on an issue
+    whose body says a split owed it.
 
     The developer session pin goes with the cycle through the clear every road
     that drops it takes, so a pin a fresh conversation was still owed over is

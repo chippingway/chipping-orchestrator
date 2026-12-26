@@ -8,47 +8,11 @@ ways it can be moved are the same move dressed differently, and both amount to
 publishing the candidate without adjudicating it -- which is the one outcome
 the whole size gate exists to prevent.
 
-The kill switch is the first. `DECOMPOSE=off` routes a `decomposing` issue
-into the legacy implementing flow, which is exactly right for an issue that
-was only ever waiting to be decomposed and exactly wrong for one whose
-implementation is already committed and measured past the ceiling: the switch
-would turn a live question into a `single` verdict nobody recorded. So the
-route is refused while a generation is live, for the same reason the
-half-finished recovery beside it keeps running -- a kill switch that strands
-or force-publishes existing work is not what off should mean. Turning it off
-still stops new candidates from ever entering the gate; it does not decide the
-ones already in it.
-
-A human relabelling by hand is the second, and it is caught a step later than
-the switch is, because there is nothing to refuse at the write: the
-orchestrator never sees a human move a label, and by the time anything reads
-one the old value is gone. So the refusal happens where a label becomes a
-handler call. The dispatcher asks this owner before it routes anything, the
-issue is put back to `workflow:decomposing` and told why, and it is left for
-the next tick rather than handed to the stage the new label named. Idempotent
-by construction -- a label already correct is left alone and says nothing -- so
-the notice appears once per relabel rather than once per tick, and the refusal
-stands even when the label write itself fails.
-
-Neither of these clears, cancels, or decides anything. A generation an
-operator really wants gone is cancelled through the late domain's own
-cancellation, which records what was owed; coercing it through a label or a
-switch would leave the hold, the frozen commit, and the external
-ledgers behind with nothing on the issue pointing at them.
-
-The third question this owner answers is the opposite one, and it is what
-keeps a settled generation from being decomposed a second time: a revision
-that came back at or below the ceiling has had its size question ANSWERED,
-so the label it is still wearing names no work left to do. That issue is
-handed back to publication rather than to the decomposer, which would
-otherwise re-plan an implementation that is already written.
-
-What counts as in-flight is deliberately wider than "oversized". A read this
-generation still owes is a question as open as the size one, and it is the
-one an undersized revision leaves behind: the candidate no longer trips the
-ceiling, so every gate keyed to size waves it through while nobody has
-established that the issue is still there. Both doors are shut on it until
-that read is reconciled or the cycle is cancelled.
+Why the kill switch and a hand relabel are refused while a generation is live,
+and why a revision measured back under the ceiling goes to publication
+instead, is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What the humans can still change while a candidate is frozen") and
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 
 The pinned comment every one of those questions is asked of is the
 dispatcher's own reading, taken here under the writer claim its dispatch seam
@@ -87,19 +51,10 @@ _RESTORED_NOTICE = (
 def _adjudication_is_live(generation: LateGeneration) -> bool:
     """Whether a generation is one nothing outside this mode may decide.
 
-    An issue that never entered the gate and a cancelled cycle are free to be
-    routed and relabelled like any other -- there is no open question about
-    either. Everything else turns on two answers, and a candidate measured at
-    or below its ceiling is only the first of them.
-
-    The second is an owner read this generation still owes. A revision that
-    came back UNDER the ceiling is exactly that case: it is no longer
-    oversized, so the size question is closed, and yet nobody has established
-    whether the issue it belongs to is still open. Routing it out of this mode
-    on the strength of the first answer alone hands another stage a candidate
-    the guard has not cleared -- which is the same publication the gate exists
-    to stop, reached by a different door. So the read outstanding keeps the
-    generation live until it is reconciled or the cycle is cancelled.
+    An absent generation, never recorded or already retired, and a cancelled
+    cycle are free to be routed and relabelled like any other -- there is no
+    open question about either. Any other generation is live while its candidate is oversized or
+    while an owner read it owes is still pending.
     """
     if not generation.is_present or generation.cancelled:
         return False
@@ -121,28 +76,12 @@ def _adjudicating(state: PinnedState) -> bool:
 
 def _refuses_disabled_route(state: PinnedState) -> bool:
     """Whether `DECOMPOSE=off` may not route this issue to implementation.
-
-    Asked of the pinned record rather than of the switch, because the switch
-    is about whether NEW candidates enter the gate and this is about one
-    already in it. A live generation means the issue is carrying a committed
-    candidate measured past the ceiling with no verdict on it -- or one whose
-    owner nobody has been able to read since the run that produced it -- and
-    the legacy route publishes exactly that.
     """
     return _adjudicating(state)
 
 
 def _settles_to_implementing(state: PinnedState) -> bool:
     """Whether this issue's size question is answered and small.
-
-    The one record that wears `workflow:decomposing` with nothing left to
-    decompose. A developer revision a human's guidance bought comes back
-    re-frozen and re-measured, and a candidate that now lands at or below the
-    ceiling has had its question ANSWERED -- there is no verdict to earn, no
-    children to create, and nothing for the late coordinator to do. Handing it
-    to the initial decomposer instead would decompose an implementation that
-    is already written, which is the one thing the whole gate exists to keep
-    from happening a second time.
 
     Read off the measurement rather than off the label or the phase, because
     that is the only field that says the question was asked and answered: a
@@ -171,15 +110,7 @@ def _restore_decomposing_label(
     live and already on `workflow:decomposing` is the normal case, on every
     tick, and it must cost neither a comment nor a label write.
 
-    The write goes out unguarded and BEFORE the notice, and both halves of
-    that are about the same failure. The transition graph describes the moves
-    this orchestrator makes, and a repair of a move a human made is not one of
-    them -- under `WORKFLOW_TRANSITION_GUARD=enforce` a `validating ->
-    decomposing` restoration would raise, leaving the generation stranded
-    under the wrong label for as long as the guard stayed on. And a notice
-    posted ahead of a write that then failed would be posted again on every
-    tick that retried it, so the comment follows the label it is announcing:
-    one notice per restoration that actually happened.
+    The write goes out unguarded and BEFORE the notice.
     """
     generation = _late_state.read_late_generation(state)
     if not _adjudication_is_live(generation):
@@ -207,24 +138,8 @@ def _restore_decomposing_label(
 def _dispatch_state(gh: GitHubClient, issue: Issue) -> PinnedState | None:
     """The pinned comment the dispatcher's guards read, or None if it could not or may not.
 
-    None is a refusal, not an absence, and every caller treats it as one. The
-    costs are not symmetric: dispatching on an unread comment risks publishing
-    an unadjudicated candidate or resuming a child against a ref that is gone,
-    while refusing costs one tick of one issue during an outage in which
-    nothing else was making progress either.
-
-    A record admission refused -- an unsupported version or a payload that
-    will not parse (`github.pinned_admission`) -- is refused the same way, and it
-    is the authoritative reading that decides: the dispatcher takes this under
-    the issue's writer claim, after whatever the poll or a scheduling
-    classification read. That reading comes back empty, which is exactly what
-    an issue the orchestrator never met reads as, so every road behind it --
-    the restart, the reconciliations, the greeting, the stage handler -- would
-    otherwise act on a record nobody read. Nothing is written for it: the
-    comment, the labels, and the issue's artifacts are left for a human to
-    dispose of, and the one trace is the local line `record_admission` says it
-    in. A comment that is not authenticated state at all is no record, so a
-    fresh issue still starts.
+    None is a refusal, not an absence, and every caller treats it as one --
+    for a comment it could not read and for a record admission refuses alike.
     """
     try:
         state = gh.read_pinned_state(issue)
@@ -245,14 +160,8 @@ def _holds_the_label(
 ) -> bool:
     """Whether a live adjudication forbids the label this issue now wears.
 
-    The one place a hand relabel is actually caught: by the time anything
-    reads the label it is already gone, so there is nothing to refuse at the
-    write and the repair has to happen where the label becomes a handler call.
-
     The repair rides with the refusal: the label is put back where the
-    adjudication left it, and a write that fails still refuses -- otherwise a
-    transition guard set to `enforce`, or a GitHub error, would hand the issue
-    to the very handler this exists to keep it away from.
+    adjudication left it, and a write that fails still refuses.
     """
     if not _adjudicating(state):
         return False

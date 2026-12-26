@@ -2,82 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Where a generation's first late baseline meets the issue-wide one.
 
-The first reading a generation takes is its baseline: what the frozen
-candidate is compared against from then on. Taken over the whole thread, it
-would fold in whatever the thread carried at that moment -- including a
-comment written while the developer's last run was out, or an edit made after
-the issue-wide `user_content_hash` was last settled. Nothing has read those.
-Folded into the late fingerprints they would never come back as guidance, and
-the first consumption after them would record `user_content_hash` over them
-too, so the next stage's drift check would not see them either.
-
-So the first baseline is taken over the part of the reading the issue-wide
+The first baseline is taken over the part of the reading the issue-wide
 baseline already covers, and no further: the longest prefix of the comment
 batch that, beside the title and body as they read now, reproduces the
-recorded hash. Comments are append-only and their ids ascend, so the part a
-settled baseline covered is a prefix of every later read; what lies past it is
-exactly what no stage has consumed, and it stays uncounted -- a fresh reply
-above the shared watermark, or withheld guidance below a park's notice -- so
-the late path hands it to the developer rather than absorbing it.
-
-When no prefix reproduces the recorded hash, the change is one a prefix cannot
-explain: the title or the body moved, a comment already covered was edited
-or deleted, or the recorded value is one the current fingerprint spells over
-no prefix at all, whichever producer wrote it. Either way nothing shows the
-requirements unmoved under the candidate, and the caller parks on it as
-drift. What it baselines on then is `_unreconciled`:
-no comment counted, since which of them the recorded hash covered can no
-longer be told, and the title and body held to that recorded hash itself --
-the only record there is of what the developer worked against, and one no
-fingerprint of the title and body as they now read can equal. So the reading
-goes on reading as drift until a human answers the park or the edit is taken
-back, and every trusted comment is uncounted meanwhile: whatever answers it
-hands them to the developer whole, a comment written under the drift park's
-own notice included, rather than folding them into a baseline.
-
-The revert is the one answer that fingerprint cannot see for itself. Where
-the recorded hash covered a comment, no title and body alone reproduce it, so
-the drift that reading reports is asked again here (`_reconciled`): a thread
-that once more has a prefix reproducing the recorded hash is one whose edit
-was taken back, and the generation is baselined on that prefix exactly as a
-first reading without the edit would have been. The park's own answer then
-reads it as the revert it is.
-
-An issue with no recorded hash has recorded nothing as read, so its first
-late baseline counts no comment at all: the title and body as they read now,
-and an empty conversation. Every trusted comment the thread carries is then
-uncounted -- a fresh reply, or withheld guidance below a park's notice -- and
-reaches an agent whole before anything records it read. Taking the whole
-reading instead would fold in whatever the thread said, a comment written
-under a park's notice and the words beside the continue that lifted it
-included, and the first consumption would record the hash over them.
+recorded hash.
 
 Nothing here records the issue-wide baseline itself: only a reading a late
 path consumed may move it, and a first baseline consumes nothing. What an
 issue with none needs instead is `_observed`, below.
 
-A generation baselined before its first reading was held to the issue-wide
-baseline was baselined over the whole thread, and it may count comments no
-stage has consumed -- ones the recorded hash leaves out, or any comment at
-all where no hash is recorded. It does not carry `baseline_bounded`, which
-every baseline taken here and every consumption since sets, and `_retaken`
-gives up what it counts before anything is compared against it, drifted or
-not -- a drifted reading being exactly the one where what the recorded hash
-covered can no longer be told. Those comments are then handed to an agent
-whole, by the reading itself or by whatever answers the drift park it takes.
-Left counted, they would never come back as guidance: a split's umbrella
-would meet them as an edit on its first poll and orphan the children it was
-just handed, a certificate answering a drift park would record them read,
-or, with nothing recorded, the umbrella would take them as its own baseline
-and hand them to nobody.
-
-`_observed` is what keeps that umbrella's poll honest where no hash is
-recorded and no reply was consumed. The reading an adjudication carries on
-over is recorded as `observed_user_content_hash` -- a snapshot beside the
-issue-wide baseline rather than a move of it -- and the drift check compares
-against it while no baseline is recorded, so a comment written while the
-adjudicator ran, or an edit made then, is the drift it is rather than the
-baseline that poll takes.
+The drift park a reading no prefix explains takes, the revert, an issue with
+no recorded hash, and a baseline taken before it was bounded are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 

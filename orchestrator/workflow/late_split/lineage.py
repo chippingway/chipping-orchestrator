@@ -6,9 +6,11 @@ An issue retains ancestry after its own generation is retired. Each pinned
 field is read fail-closed, and snapshot refs must belong to the snapshot
 namespace. Parent corroboration checks the cycle, generation, and recorded
 consumer before supplying the snapshot SHA. Wire keys and write omission
-rules live here beside the reader that interprets them. Which lineage an
-ordinary decomposition's children inherit is decided on `provenance`, which
-reads this record rather than a second spelling of it.
+rules live here beside the reader that interprets them.
+
+How a split seeds this record and a child's body claim is corroborated is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -99,22 +101,11 @@ def contradicted_lineage(
 ) -> str | None:
     """Why this generation's lineage disagrees with the ancestry, or None.
 
-    The one production reading of an ancestry, and it is a refusal rather than
-    a substitution. What a child's own generation is minted from is this
-    record; if the two ever disagree, the generation was minted without it --
-    and the failure that matters is the one that reads the child as shallower
-    or rooted elsewhere than it is, which is exactly how a lineage buys itself
-    another generation past the cap the bound exists to enforce.
-
     Refusing rather than correcting is deliberate. A generation whose depth
     was minted wrong has already been adjudicated under a prompt that told the
     agent how much room it had, so quietly deepening it here would act on a
     verdict nobody asked for at that depth. An issue with no recorded ancestry
     is a root and contradicts nothing.
-
-    The ordinary decomposition's provenance asks the same of a record that
-    split, since the replacement children it names a lineage for would be
-    born one past whichever of the two depths it believed.
     """
     ancestry = read_late_ancestry(state)
     if not ancestry.is_present:
@@ -138,13 +129,6 @@ def vouched_lineage(
 ) -> _ancestry.LateAncestry | None:
     """The lineage a body claims, as the owner's own generation vouches for it.
 
-    The body marker is the one lineage claim in this workflow that comes out
-    of a field the world can write, and every other claim it competes with is
-    authenticated: a pinned comment only this orchestrator writes, a receipt
-    checked against its author. So it is corroborated rather than believed,
-    and the record that corroborates it is the SPLIT's -- read from the owner
-    the marker names, where nothing but this orchestrator writes.
-
     Three things have to agree, because each is a different way for a claim to
     be about something else: the cycle, the generation inside it, and the
     consumer list carrying this issue's number. A marker from another
@@ -152,10 +136,7 @@ def vouched_lineage(
     or on an issue that owner never cut anything for fails one of them.
 
     What comes back is the whole pointer the failed seed never wrote -- the
-    ref the identity mints and the commit the owner recorded preserving -- so
-    a caller can ask whether THIS candidate is still obtainable rather than
-    whether some ref is occupied. A record that vouches for the consumer and
-    not for a commit answers None with the rest: half a pointer is not one.
+    ref the identity mints and the commit the owner recorded preserving.
 
     None is "this record does not vouch for that claim", which is not the same
     as "this record refutes it": a ledger nobody could read, or one whose
@@ -175,13 +156,7 @@ def vouched_lineage(
 
 
 def _snapshot_ref(raw: Any) -> str:
-    """Return a recorded snapshot ref, or "" unless it is one of ours.
-
-    Checked against the namespace rather than for being a string, because what
-    this field is FOR is telling a child which ref to fetch: a value outside
-    the namespace names a branch, a tag, or nothing, and handing one to a
-    child is worse than handing it none.
-    """
+    """Return a recorded snapshot ref, or "" unless it is one of ours."""
     return raw if _namespace.is_snapshot_ref(raw) else ""
 
 

@@ -6,6 +6,9 @@ The exemption and identity outlive the generation that earned them. Moving
 the exempt commit drops the prior identity; recording an identity requires
 the same commit and validates every frozen term. The read owner supplies
 the key groups and the exact-commit check used by these writes.
+
+What the two records mean and how the exemption rotates onto a rewrite
+are in `docs/state-machine.md#pinned-state` ("Exemption identity and rotation").
 """
 from __future__ import annotations
 
@@ -25,18 +28,8 @@ def record_exemption(state: PinnedState, candidate_sha: str) -> None:
     hand and nowhere to put it.
 
     Moving the field to ANOTHER commit drops the identity standing beside it,
-    and that is what keeps a stale one from becoming believable again. An
-    identity describes the commit the field named when it was written, and a
-    verdict that records only the commit -- every one whose fingerprint could
-    not be read -- writes nothing over it. Left there, it would go on matching
-    by name alone: an issue that accepts commit A with an identity, then B
-    with none, then A again with none would hand A's first digest back as what
-    the last adjudication decided, over a base that generation never measured.
-
-    Re-recording the SAME commit keeps it, which is what a retry needs. A
-    settlement that crashed between this write and its handoff comes back and
-    writes the exemption again, over an identity its own earlier pass derived
-    from the very pair this one is still frozen on.
+    and re-recording the SAME commit keeps it; why each holds is in
+    `docs/state-machine.md#pinned-state` ("Late generation state").
     """
     if not _formats.is_hex_of(candidate_sha, _formats.COMMIT_LENGTHS):
         raise _formats.InvalidLateValue(
@@ -62,13 +55,10 @@ def record_semantic_identity(
     about something else, so it refuses rather than recording one.
 
     Every field is held to the shape it claims for the reason the exemption
-    itself is -- a value that cannot name a commit or a digest is not one, and
-    writing it would move the failure onto a reader that has a comparison to
-    make and nothing sound to make it against.
+    itself is.
 
-    The version is this build's own rather than the caller's. What it says is
-    which scheme the digest beside it was taken under, and only the owner that
-    takes one can answer that.
+    The version is this build's `FINGERPRINT_FORMAT` rather than the
+    caller's.
     """
     for given, lengths in (
         (base_sha, _formats.COMMIT_LENGTHS),

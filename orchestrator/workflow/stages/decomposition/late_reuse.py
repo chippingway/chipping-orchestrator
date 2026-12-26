@@ -4,6 +4,10 @@
 
 Reclaimed and repointed snapshots have distinct notices and park reasons.
 Unrecorded children use the parent and reclamation evidence before starting.
+
+What the guard asks, in order, and what each answer does are in
+`docs/state-machine.md#stage-handlers` ("The reuse guard (every dispatch,
+ahead of every handler)").
 """
 from __future__ import annotations
 
@@ -106,10 +110,6 @@ def _refuses_reuse(
     An issue with no recorded ancestry at all is not automatically an issue of
     no lineage -- see `_refuses_unrecorded`, which is what the crash window
     between recording a child and seeding it leaves behind.
-
-    The write is this handler's own, on its own issue, so there is no second
-    writer to lose it to -- which is the whole reason the guard lives here
-    rather than on the owner that did the reclaiming.
     """
     ancestry = _lineage.read_late_ancestry(state)
     if not ancestry.is_present:
@@ -153,31 +153,15 @@ def _refuses_unrecorded(
 ) -> bool:
     """Whether an issue with no recorded ancestry is a child of a split anyway.
 
-    The split records a child on the parent's ledger BEFORE it seeds that
-    child's ancestry, because a child on GitHub the parent does not record is
-    a child nothing would ever come back to. The window between the two is
-    durable: a seed that failed leaves an issue whose BODY tells it to reuse a
-    snapshot and whose pinned comment says nothing at all -- and the
-    reclamation that later takes that ref still counts it as a consumer, and
-    still leaves its receipt.
-
-    So the body decides whether to look, and it costs nothing: the dispatcher
-    already has the issue, and the marker the transaction stamped into it
-    names the owner, the cycle, and the generation. Every issue no split
-    created stops right there, without a request.
+    The body's marker decides whether to look; every issue no split created
+    stops there, without a request.
 
     A body is a field the world can write, so nothing here acts on what it
     claims until the SPLIT's own record says the same thing -- see
     `_unrecorded_verdict`. What the marker buys is the right to ask, and the
     asking is what decides.
 
-    The park writes back the lineage the body claims, and only the lineage:
-    the pointer this tick worked from was assembled out of the owner's record
-    rather than out of anything this issue holds, and leaving half of it in
-    the pinned comment is leaving a ref every later reader would follow. It is
-    both the repair the failed seed owes -- an issue that now says which split
-    made it -- and what stops the question being asked again, since a lineage
-    with no snapshot on it returns above at once.
+    The park writes back the lineage the body claims, and only the lineage.
     """
     claimed = _ancestry.child_lineage(getattr(issue, "body", None))
     if claimed is None:
@@ -243,10 +227,7 @@ def _parked(
     """Record what is left of the lineage, park the issue, and say why.
 
     `park` is what the thread is told and what the audit record is filed
-    under, handed over as one value because they are one decision: a park an
-    operator filters as a reclamation has to be the park whose comment says
-    the ref was reclaimed, and a call site free to pair either message with
-    either reason is free to file one as the other.
+    under, handed over as one value because they are one decision.
 
     Always True: the caller has already decided, and returning the decision
     keeps every refusal one statement at its call site.

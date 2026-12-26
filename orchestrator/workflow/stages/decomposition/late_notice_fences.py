@@ -4,85 +4,35 @@
 
 Closing runs are measured for both fence characters. Candidate caps split
 the quote into safe blocks, and the shortest complete rendering wins. Line
-endings stay intact, including explanations without a final newline.
+endings stay intact, including explanations without a final newline. Why a
+quote is fenced, and how, is in `docs/state-machine.md#pinned-state`
+(`late_park_notice`).
 """
 from __future__ import annotations
 
 import re
 
 # What the shortest fence is, the two characters markdown builds one out of,
-# and how a run of each is found. A thread is markdown, so an explanation is
-# put in a fenced block: inside one, text opening an HTML comment is shown
-# rather than obeyed, which is the whole point -- an agent writing `<!--`
-# anywhere would otherwise swallow the rest of the sentence, and a human would
-# be told neither what it said nor what to do about it. Escaping the openers
-# instead grows the comment per occurrence, which an explanation the record
-# can hold is enough of to push past what GitHub accepts; a fence costs the
-# same handful of characters however long the quote is.
-#
-# A fence has to be longer than any LINE inside it that could close it, and a
-# line closes one only by being a run of the fence character and nothing else
-# -- a run in the middle of a line closes nothing. Which is why both
-# characters are kept rather than one: a line of backticks cannot close a
-# tilde fence at all, so the explanation that would cost a backtick fence a
-# copy of itself at each end costs a tilde fence three characters. The
-# backtick comes first, so a quote that leaves both cheap is blocked off by
-# the ordinary one.
+# and how a run of each is found.
 _SHORTEST_FENCE = 3
 
 _FENCE_CHARACTERS = ("`", "~")
 
 # What ends a line, for markdown and so for a fence. A quote is split on all
-# of them and rejoined by the ones it arrived with, because an explanation
-# written on a machine that ends its lines with a carriage return is still an
-# explanation whose fence lines close a block -- and reading only the newline
-# would block such a quote off at three characters it carries.
+# of them and rejoined by the ones it arrived with.
 _LINE_ENDINGS = ("\n", "\r")
 
 _FENCE_LINE = re.compile(r"\A[ \t]*(`+|~+)[ \t]*(?:\r\n|[\n\r])?\Z")
 
-# And what to do where neither character is cheap, which is the quote carrying
-# a long line of each: the quote is BLOCKED OFF IN PIECES rather than in one.
-# A fence costs two characters for every character of width and a further
-# block costs a fixed handful, so the two trade against each other -- a wide
-# fence buys one block for a quote whose lines are wide, and many narrow
-# blocks buy a narrow fence for a quote whose wide lines are few.
-#
-# Which way round is not something a rule of thumb gets right: a quote of
-# eight-character fence lines wants ONE block nine characters wide, and a
-# quote of two enormous ones wants three blocks three characters wide, and a
-# greedy that splits whenever a widening looks dear picks the first badly. So
-# every width from the shortest fence up to the widest line is tried by
-# doubling, and the smallest rendering wins. Each pass is one walk of the
-# lines and there are as many passes as the quote has doublings, which is
-# nothing beside what it costs to be wrong.
+# The factor widths are tried at. Each pass is one walk of the lines, and
+# there are as many passes as the quote has doublings.
 _CAP_STEP = 2
 
 
 def _quoted_block(quoted: str) -> str:
     """This text between fences no line inside one can close.
 
-    A fence is longer than any line in the block that could close it, because
-    markdown ends a fenced block on a line that is a run of the fence
-    character and nothing else -- so a quote carrying a fence of its own would
-    otherwise close this one early and let everything after it render as
-    markdown again, which is the failure the fence is here to prevent. A run
-    in the MIDDLE of a line closes nothing, which is what keeps the fence a
-    handful of characters around prose that merely mentions one.
-
-    Which character it is built out of follows from that: a line of backticks
-    cannot close a tilde fence, so the cheaper of the two is taken. That
-    answers the explanation that is a long run of ONE character; the one that
-    carries a long line of EACH is answered by blocking the quote off in
-    pieces, since a fence is two characters per character of width and a
-    further block is a fixed handful.
-
-    How wide to let a fence grow before paying for a block instead is the
-    whole of it, and it is answered by trying: every width from the shortest
-    fence up to the widest line the quote carries, doubling, and the smallest
-    rendering wins. A quote of narrow fence lines wants one wide block and a
-    quote of two enormous ones wants three narrow blocks, and nothing local to
-    a line tells them apart.
+    The shortest of the renderings at every width `_fence_caps` names.
     """
     lines = quoted.splitlines(keepends=True)
     closings = [_closing_lengths(line) for line in lines]

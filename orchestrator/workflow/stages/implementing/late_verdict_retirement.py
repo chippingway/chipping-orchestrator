@@ -5,6 +5,9 @@
 A close before the retirement marks the current generation cancelled. A
 close inside the pinned write reinstates that generation cancelled, leaving
 the cleanup path a durable cycle to end before any publication can proceed.
+This barrier and its window are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The size gate a
+committed candidate passes").
 """
 from __future__ import annotations
 
@@ -36,18 +39,8 @@ log = logging.getLogger("orchestrator.workflow")
 def _superseded(gate: _late_gate_models._Gate, recorded: LateGeneration) -> bool:
     """Drop a record this publication is going past, and publish without it.
 
-    Two roads reach it and they are the same fact. With the switch off a fresh
-    candidate does not enter the gate, so the record it supersedes describes a
-    commit nothing is going to publish. And an exemption is the same shape one
-    step over: the commit an authorized settlement accepted publishes without being
-    measured, so a generation recorded over some OTHER candidate is a record
-    about work this issue has moved past.
-
-    Leaving either would freeze the branch out of the ordinary base refresh
-    for as long as the issue lives, and carry a live-looking cycle into the
-    stages that close the issue -- where the guard that ends one on a close
-    reads it as still running. An issue that never entered the gate has
-    nothing to drop and is left exactly as it was.
+    An issue with no generation recorded now has nothing to drop and is left
+    exactly as it was.
 
     True is a close that ended the cycle instead, which the caller reads the
     same way `_accepted` does: nothing is published.
@@ -69,17 +62,12 @@ def _retired(
     """Drop this generation durably, BEFORE the publication it licenses.
 
     The write is the point, and it is one the caller cannot defer. What
-    follows a retirement is `_on_commits`, which pushes a branch, opens a pull
-    request, and moves the label to `workflow:validating` -- and the pinned
-    write that would have carried the retirement comes after all of it. A tick
-    that died in that window would leave a published pull request under
-    `validating` over a generation that still says `measuring`: the branch
-    frozen out of the base refresh for good, and a close on that issue read by
-    the cancellation guard as a live cycle to end.
-
-    So the record is dropped first and the effects follow it. The cost is one
-    pinned write per candidate that publishes; what it buys is that no window
-    exists in which the issue has moved on and its record has not.
+    follows a retirement is the publication it licenses, and the pinned write
+    that would have carried the retirement comes after all of it. A tick that
+    died in that window would leave a published pull request over a
+    generation that still says `measuring`: the branch frozen out of the base
+    refresh for good, and a close on that issue read by the cancellation
+    guard as a live cycle to end.
 
     True is the answer that stops the publication: a close ended this cycle
     instead, so nothing may be pushed, opened, or handed to review on an issue
@@ -89,16 +77,11 @@ def _retired(
     is the other and the subtler: it takes the cycle identity off the record,
     and everything that decides what a close is worth reads that identity, so
     a poll landing inside it finds an issue with nothing to end and drops the
-    observation. The window advertises the cycle for exactly as long as the
-    write runs, and what it saw is decided as it closes -- under the lock that
-    closes it, so no interval is left for a reading to arrive unreported.
+    observation.
 
-    A reading the window caught is answered by putting the generation BACK.
-    It is still in this call's own memory, which is what makes that possible:
-    it goes back exactly as it was and is cancelled from there, so what the
-    ending reads is the cycle that actually ran rather than a refusal with no
-    record under it. There is nothing to take back either -- the retirement
-    runs ahead of every effect it licenses, so nothing has been published.
+    A reading the window caught is answered by putting the generation BACK,
+    exactly as it was, and cancelling it from there. There is nothing to take
+    back -- the retirement runs ahead of every effect it licenses.
     """
     if _cancelled(gate, generation):
         return True
@@ -136,8 +119,7 @@ def _cancelled(gate: _late_gate_models._Gate, generation: LateGeneration) -> boo
     The mark is durable before it is reported, and it is the same mark the
     adjudication's own barriers write -- the cleanup that settles a cancelled
     cycle reads this record and cannot tell which barrier put it there. Only a
-    close that ends this cycle marks it: one scoped to a cycle another poller
-    on this host settled and restarted from is not this gate's to end.
+    close that ends this cycle (`observations.close_ends`) marks it.
     """
     if not generation.is_present or generation.cancelled:
         return False
@@ -160,9 +142,7 @@ def _marked(gate: _late_gate_models._Gate, generation: LateGeneration) -> None:
 
     Nothing is owed a publication on a cancelled cycle, so the commit an
     approval had recorded goes with it -- including one this very call is
-    reinstating a generation over. Left standing it would freeze the branch
-    out of the base refresh for as long as the issue lives and park a later
-    tick asking for a checkout back for work nobody is going to push.
+    reinstating a generation over.
     """
     cancelled = replace(
         generation.cancel(_usage._now_iso()),

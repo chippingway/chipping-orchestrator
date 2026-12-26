@@ -11,39 +11,9 @@ and a Postgres column would then carry it. So the gate runs at the one place a
 record is built, and a generation that cannot satisfy it produces no record at
 all.
 
-Four rules, and every one of them fails closed:
-
-- **Identity is required.** A record with no cycle, generation, root, or
-  current issue cannot be joined to a pinned generation, a lineage, or another
-  record of the same step, which is the whole reason the record exists. An
-  empty generation is therefore not a thing this domain can report on.
-- **A family gets what its own record is read for.** A measurement, and the
-  verdict answering it, both have to carry the commits that were frozen and
-  the measurement taken against them; a record of either that reported only an
-  identity would be a row no threshold study could use. A transfer is held to
-  the commits and to nothing else, since what it records is that a reading did
-  not have to be taken at all. The other five
-  describe reconciliation rather than size, and a restart's fresh cycle has
-  deliberately let its commits go, so none of them is held to it.
-- **Every other emitted field is checked for what it claims to be.** A commit
-  field must be spelled like a git object id, a phase and a source stage must
-  be members of their vocabularies rather than strings that resemble them, a
-  count must be a real non-negative integer, and a restart target must be one
-  of the two states a restart may put an issue back into.
-- **A marker may not claim what its record cannot say.** A generation entered
-  after publication is recorded as one only while it can still name the stage
-  it came from, the pull request the work already had, and the head that pull
-  request stood on. A hand-edited comment that leaves the marker over any of
-  the three gone would otherwise put a post-publication record with no
-  publication in it into both sinks. One family is held to the marker as well
-  as to what it carries: a transfer happens only where a pull request the
-  remote already carries has been pushed to, so a record of one that could
-  not name that publication describes a move nothing could be attributed to.
-
-The refusal never quotes the value it refused. A field rejected for carrying
-prose would put that prose in the log line reporting it, which is the same
-leak one level over; the field name and the type it arrived as are enough to
-find the emitter that built it.
+What each family's record is held to, and why a refusal never quotes the
+value it refused, is in `docs/observability.md#audit-event-log-event_log_path`
+("Late-split records (both sinks)").
 """
 from __future__ import annotations
 
@@ -71,12 +41,7 @@ _IDENTITY_FLOORS = MappingProxyType({
 # below reads it too.
 _FROZEN_PAIR = ("candidate_sha", "base_sha")
 
-# What a family's own record is read without. A measurement and the verdict
-# answering it are the two an analysis joins on: which commits were frozen,
-# what they were measured against, and what the measurement was. A record of
-# either that could not say is one no threshold study can use, so it is not
-# written. The rest describe reconciliation rather than size, and a restart's
-# fresh cycle has deliberately let its commits go.
+# The fields a family's own record cannot be read without, each required set.
 _FAMILY_CONTEXT = MappingProxyType({
     _events.LateEventFamily.MEASUREMENT: (
         *_FROZEN_PAIR, "threshold", "additions", "phase",
@@ -104,8 +69,8 @@ def check_record(event: _events.LateEvent, generation: LateGeneration) -> None:
 
     Three questions in the order they answer each other: whether the event
     describes its own family, whether the generation's fields are what they
-    claim to be, and whether the generation carries what THIS family's record
-    is supposed to be readable without.
+    claim to be, and whether the generation carries the fields THIS family's
+    record cannot be read without.
     """
     event.check()
     check_generation(generation)
@@ -124,9 +89,7 @@ def _check_family_context(family: Any, generation: LateGeneration) -> None:
 
     The fields first, and then the MARKER for the families that only ever
     happen past a publication -- because the marker is what puts the group on
-    a payload at all. A generation carrying a pull request and a head with the
-    flag unset records neither, so a transfer that could not say which pull
-    request it moved a verdict onto is a move nothing could be attributed to.
+    a payload at all.
     """
     for name in _FAMILY_CONTEXT.get(family, ()):
         given = getattr(generation, name)
@@ -148,13 +111,7 @@ def _check_identity(generation: LateGeneration) -> None:
 
 
 def _check_shape(generation: LateGeneration) -> None:
-    """Require the closed vocabularies, and the entry a marker claims.
-
-    The marker is the one field asked what it stands over as well as what it
-    is: a record saying a generation was entered on a publication it cannot
-    name is exactly the record the reader on the far side would report as a
-    post-publication entry with no publication in it.
-    """
+    """Require the closed vocabularies, and the entry a marker claims."""
     depth = generation.lineage_depth
     _require(
         depth is None

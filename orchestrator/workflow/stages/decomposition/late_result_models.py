@@ -7,6 +7,9 @@ A split carries its children, a question needs its category and text, and a
 single needs the explanation of what stopped a split; a record missing any of
 them is no answer. A single or a split also keeps the agent's rationale, cut
 to a fixed bound with a visible marker where it was cut.
+
+What each verdict records and why, and the identity a recorded answer is
+believed by, are in `docs/state-machine.md#pinned-state` ("The late run").
 """
 from __future__ import annotations
 
@@ -22,9 +25,8 @@ from orchestrator.workflow.late_split.models import LateGeneration, LateVerdict
 # developer revision a trusted answer earns, which records its own role.
 _DECOMPOSER_ROLE = "decomposer"
 
-# The verdicts a record keeps a rationale for. A `question` asks rather than
-# argues, and a split refused at the lineage bound is recorded as the question
-# it became -- so the argument for a split nobody may act on is not kept.
+# The verdicts a record keeps a rationale for; why a `question` is not one is
+# in `docs/state-machine.md#pinned-state` ("The late run").
 _RATIONALE_VERDICTS = frozenset((LateVerdict.SINGLE, LateVerdict.SPLIT))
 
 # How much of a rationale a record keeps, in characters of the value. It is
@@ -68,15 +70,8 @@ class _LateAdjudication:
     carrying the addition budget it was proposed at: the issue created from
     that slice states the size, so the number travels with the manifest.
 
-    `split_blocker` is the `single` verdict's own: what the agent said made
-    splitting unsafe or unavailable, verbatim. It is what a reader shows
-    somebody deciding what to do about an oversized candidate, and it is kept
-    apart from `rationale` -- the prose arguing for the verdict -- because
-    they answer different questions and are held to different rules. The
-    explanation is required of every `single`, fresh or recorded, and
-    recorded whole or not at all; the rationale is optional, is recorded only
-    beside a `single` or a `split`, and is cut to `MAX_RATIONALE` on its way
-    into the record.
+    `split_blocker` is the `single` verdict's own explanation, verbatim, kept
+    apart from `rationale`, the optional prose arguing for the verdict.
 
     A fresh answer carries the rationale as the agent wrote it, and one
     rebuilt from the record carries the bounded text the record kept -- so a
@@ -112,25 +107,6 @@ class _LateRun:
     for the reason every other role's pin is: a resume has to land on the CLI
     that issued the session id, and configured args are part of what a later
     run must reproduce.
-
-    The result is the whole of what the verdict decided, not a marker for it.
-    A `single` carries the explanation of what stopped a split, because that
-    is the one thing a human deciding about an oversized candidate cannot get
-    from anywhere else once the run is over; a `question` carries the category
-    it was asked under and the sentence it asked, because announcing it is the
-    outcome's own external effect and a crash between recording and posting
-    has to be able to finish it; a `split` carries the child manifest and the
-    budget each slice of it was proposed at, because that manifest IS what the
-    split decided and the issues it becomes state those sizes -- a record
-    without them would refuse the re-run while the answer it stands for was
-    gone.
-
-    A `single` or a `split` also carries the rationale it argued with, as the
-    record bounded it. That decides nothing: a record with none, or holding a
-    value no reader can use, is still this candidate's answer, so the field
-    reads empty rather than the verdict reading incomplete. It is written and
-    dropped with the result, which is what binds it to the same cycle,
-    generation, and commit.
     """
 
     role: str = _DECOMPOSER_ROLE
@@ -152,15 +128,7 @@ class _LateRun:
     def is_actionable(self) -> bool:
         """Whether the recorded outcome is one a caller could act on.
 
-        Asked per verdict, because what "complete" means differs by verdict
-        and a half-written one is worse than none: a `question` with no
-        sentence and no category suppresses the next spawn and then announces
-        nothing, a `split` with no children it may create -- none recorded,
-        or a manifest the reply's own rules refuse -- suppresses it and then
-        names no children to create, and a `single` with no explanation parks
-        a candidate on a decision a human is given nothing to decide on.
-        Each would leave the issue decided, silent, or acted on over grounds
-        nobody recorded -- so an incomplete record is not an answer, and
+        Asked per verdict: an incomplete record is not an answer, and
         nothing it names is acted on. Blank text is no text, as it is in a
         reply; the record keeps whatever it holds.
         """
@@ -176,20 +144,7 @@ class _LateRun:
         """Whether this record's run was the one spawned for THIS candidate.
 
         All three parts of the identity are required, because any of them
-        alone would let a stale record through. The generation counter is not
-        unique on its own: a restart mints a fresh CYCLE and puts the counter
-        back to where it started, so generation 1 of cycle 4 is a different
-        attempt from generation 1 of cycle 3 -- and these run fields survive a
-        late-generation clear, which is exactly the window a repeated counter
-        would be read in. The commit is required beside them because a
-        candidate replaced within one generation is a different question.
-
-        Asked of two things, which is why it is separate from the verdict. A
-        recorded ANSWER is this candidate's only when the run that produced it
-        was; and a pinned SESSION may be resumed only when the conversation it
-        holds is about this candidate, since resuming one opened against a
-        commit that has since been replaced would hand the agent a transcript
-        describing work nobody is adjudicating.
+        alone would let a stale record through.
         """
         if not self.source_sha:
             return False

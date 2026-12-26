@@ -6,7 +6,8 @@ Repair the authorship ledger and restore a held authorization park before
 reading replies. Measurement and restored-candidate recovery go through
 `late_candidate_recovery`; authorization commands and their held watermarks
 belong to `late_authorization_recovery`. The order prevents an unanswered
-park from reaching the ordinary agent resume.
+park from reaching the ordinary agent resume. The routing is in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -28,18 +29,8 @@ def _recovers_a_late_park(
 ) -> bool:
     """Every park the size gate takes, answered before anything is spawned.
 
-    A sentence of ours the write recording it never reached is repaired ahead
-    of all three, because everything below reads the authorship ledger to tell
-    our own prose from a human's: run after, the park's reading has already
-    handed the tick back and the resume has already spawned a developer
-    against our own notice.
-
-    None of them is a park a human can talk their way out of, which is what
-    puts them together and what puts them here. One is owed another READING,
-    one another LOOK at the checkout, and one a DECISION nothing but a named
-    command can be, and on all three the work in question is committed
-    already -- so what they must never reach is the spawn below, which would
-    buy a second developer run for an implementation the first one finished.
+    True where the ledger repair or one of those parks took the tick, so
+    nothing may be spawned behind it.
     """
     if _authorship._recovers_a_stranded_sentence(issue, state):
         gh.write_pinned_state(issue, state)

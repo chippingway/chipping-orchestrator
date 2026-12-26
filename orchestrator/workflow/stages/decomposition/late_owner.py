@@ -4,7 +4,11 @@
 
 Completion is claimed before reading the owner. Open, closed, and unreadable
 answers settle through their corresponding effects before a staged park
-is released or discarded.
+is released or discarded. What each answer costs, and why the claim precedes
+the read, is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("The owner read a finished run has to pass"); the barriers before each
+irreversible step are in `docs/state-machine.md#stage-handlers` ("Closed-owner
+cleanup sweep").
 """
 from __future__ import annotations
 
@@ -43,12 +47,6 @@ def _reconcile_pending_owner_check(
 ) -> _LateDisposition | None:
     """Take again the owner read an earlier tick could not, if one is owed.
 
-    The first thing a tick asks, ahead of the live-generation gate and the
-    hold, because the marker it reads is exactly the state those two
-    would route past: a revised candidate that came back under the ceiling is
-    not adjudicable and an issue parked for a human is not adjudicating, and
-    on either of them a pending read would otherwise stand for good.
-
     Answers None when there is nothing owed, and also when the read succeeded
     -- the tick carries on with the park cleared and its follow-up said. A
     closed owner and one that still cannot be read are the whole of what the
@@ -70,25 +68,8 @@ def _reconcile_pending_owner_check(
 def _still_wanted(context: _LateContext) -> _LateDisposition | None:
     """Whether the split may take its next irreversible step, or why not.
 
-    None is the only answer that lets one happen. Asked immediately before
-    each of them rather than once for all of them, because the steps are not
-    one moment: a push and a fetch stand between the verdict and the first
-    child, and a create, a record, and a seed stand between every child and
-    the next, so a human can close the issue inside any of those gaps.
-
-    What makes asking necessary at all is who else could see the close. A
-    poll that observes one while this worker holds the issue cannot hand it
-    anywhere -- the scheduler admits no second worker for an issue one is
-    already running -- so the observation is deferred to a later tick, and
-    until that tick comes THIS run is the only thing standing between a
-    closed issue and another real issue created against it.
-
-    The three answers are the guard's own, unchanged. A closed owner is
-    marked and the cycle ends where it stands, with everything already put on
-    the remote left on the ledger for the cleanup path. An unreadable one
-    parks: a read that established nothing is not "still open", and the read
-    stays owed on the record, which is what brings the next tick back to it
-    ahead of anything else it would do.
+    None is the only answer that lets one happen. A closed owner ends the
+    cycle where it stands; an unreadable one parks with the read left owed.
     """
     reading = _guarded_owner(context)
     if reading == _OwnerState.OPEN:
@@ -102,17 +83,8 @@ def _guarded_owner(context: _LateContext) -> _OwnerState:
     """Read this generation's owner fresh, and record what the answer costs.
 
     The one call every completed late run passes through before it is acted
-    on, and it is entered PAST a claim rather than making one. The obligation
-    is written by the completion itself, in the same write that recorded what
-    the run left, so a process that dies anywhere between the run and this
-    read -- inside it, or before a line of it has run -- leaves an issue that
-    still owes the read and a park a human can already see. Deriving the
-    obligation from the failure would mean a read that never came back left
-    nothing behind at all, and taking it here would mean a tick that died on
-    the way here left nothing either.
-
-    Asked rather than assumed all the same, because "claimed" is the one thing
-    the read may not be taken without: a caller whose own write did not carry
+    on, and it is entered PAST a claim rather than making one; a caller whose
+    own write did not carry
     it gets the claim here, which costs a write and is not the same as reading
     an owner nothing would bring a tick back to.
 
@@ -144,17 +116,12 @@ def _may_post(context: _LateContext) -> bool:
 
     A settlement whose write did not land, its state withheld, says nothing,
     and nor does one whose cycle a close already ended. A recovery's context
-    asks of its issue (`_LateContext.owner_holds`), and a comment its
-    settlement says -- a released park's notice, the unreadable owner's park,
-    a re-measured candidate's -- follows a write the recovery's question was
-    asked before: the settlement's own, the unreadable owner's park among
-    them, so a control applied, a relabel, or a close as that write
-    returned would otherwise be read by nothing ahead of the post. The owner
-    is read once more right before it, as the read itself is
+    asks of its issue (`_LateContext.owner_holds`), so the owner is read once
+    more right before the post
     (`late_owner_reading._read_owner`): a close it shows ends the cycle on
     the cancellation's own road, and any answer but an open, unheld issue
-    says nothing. Any other context's settlement says what it owes as it
-    always did, with no request more.
+    says nothing. Any other context's settlement says what it owes with no
+    further request.
     """
     if context.state.withheld or context.generation.cancelled:
         return False
@@ -170,23 +137,8 @@ def _already_claimed(generation: LateGeneration) -> bool:
     """Whether the read this guard is about to take is already owed durably.
 
     The precondition every caller is supposed to arrive having met, asked
-    rather than assumed. A completion writes its own result and this claim as
-    one thing -- that write is what a crash before the read leaves behind, and
-    what stops the next tick paying for an agent that already answered -- and
-    a reconciliation of an owed read is here BECAUSE the claim is standing.
-
-    So the answer is normally yes and the guard writes nothing. It is asked at
-    all because "claimed" is the thing the read may not be taken without, and
-    a caller whose own write did not carry it gets the claim here rather than
-    a read nobody would come back to. The phase is part of the question for
-    the same reason it is part of the claim: a generation that recorded the
-    obligation at an earlier boundary still owes this one its name.
-
-    Which phases those are is the completion's own answer, not a single one.
-    A claim never writes over a boundary the split transaction owns -- doing
-    so would tell the reclamation that nothing had been cut from the ref yet
-    -- so a transaction re-entered after a crash carries its claim under the
-    boundary it interrupted, and that is as standing a claim as `owner_check`.
+    rather than assumed. Which phases count is the completion's own answer
+    (`late_outcome._CLAIM_PHASES`).
     """
     return (
         generation.owner_check_pending
@@ -198,8 +150,7 @@ def _latch_stops(context: _LateContext) -> _LateDisposition | None:
     """Whether a latched close forbids the step that is about to happen.
 
     The barrier for every irreversible step whose own moment is too tight for
-    a request: the create at the bottom of the child loop, the spawn, the
-    write that erases a settled cycle. It is the LATCH alone rather than the
+    a request. It is the LATCH alone rather than the
     whole guard, because those steps sit where a claim would be wrong -- a
     claim names `owner_check`, and writing it over whatever boundary the tick
     actually reached is the rewind the record refuses -- and because it costs
@@ -219,10 +170,13 @@ def _latch_stops(context: _LateContext) -> _LateDisposition | None:
 def _still_activating(context: _LateContext) -> _LateDisposition | None:
     """Whether the children this transaction made may be started.
 
-    The last gap of all and the only one past the retirement, so it is asked
-    without the claim every earlier barrier takes: the generation now stands
-    at `cleaning_up`, and a claim writes `owner_check` over that -- the very
-    boundary the whole-ledger rule reads to decide whether a ref may go.
+    The last full owner read and the only one past the retirement, so it is
+    asked without the claim every earlier barrier takes: the generation now
+    stands at `cleaning_up`, and a claim writes `owner_check` over that -- the
+    very boundary the whole-ledger rule reads to decide whether a ref may go.
+    The closure checks after it ask the latch alone (`_latch_stops`); the
+    activation walk still reads the parent for a pause or backlog hold and
+    proves the supersession before a release.
 
     Three answers still, and the two that stop are not the same stop. A closed
     owner -- latched, or reported so by GitHub between the retirement write

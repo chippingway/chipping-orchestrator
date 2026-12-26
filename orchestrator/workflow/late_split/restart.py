@@ -9,32 +9,9 @@ that, kept apart from the round trip beside it because what it decides is an
 identity, not a field: which cycle a restart intends, and whether the one a
 crashed tick left behind may still be believed.
 
-`LateRestartTarget` is the whole of what a restart may apply, and it lives
-here because applying one is what this owner does. The two members are the
-workflow labels themselves, so a target read back out of a pinned comment is
-either one of them or nothing at all.
-
-Believed is the operative word, and it takes the whole marker rather than one
-field of it. A marker is this domain's own only when all four agree: the
-pending flag is set, the target is one of the two states a restart may put an
-issue back into, the predecessor is exactly the cycle the record is on, and
-the pending cycle is exactly the next one after it. Anything else is a damaged
-field rather than a restart in flight -- a cycle 500 predecessor under cycle 2
-is ancestry nothing wrote, and a pending cycle of 99 is a number an audit
-record has no line for. Both halves re-mint from the current cycle instead,
-which is the same answer a first entry gets, so a corrupted marker costs one
-notice rather than a fabricated lineage. What a *caller* asks for is checked
-before any of that: a target no restart may apply is refused whether or not a
-marker is already standing, because the argument is a bug either way.
-
-Retiring is the one operation here that refuses rather than re-deriving. The
-fresh cycle keeps no ledger -- a restarted issue owns nothing on the remote
-yet -- so retiring while an obligation is still pending, retained, failed, or
-of a shape this binary could not read would delete the only record that the
-remote is owed anything. Restart is reachable only from a cancellation whose
-cleanup completed, so a generation that cannot show that is one whose restart
-has not come due; `obligations_settled` is the same question a caller can ask
-before getting the refusal.
+What makes a marker believable, why retiring refuses while an obligation is
+owed, and what the fresh cycle keeps are in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -72,10 +49,10 @@ def obligations_settled(generation: LateGeneration) -> bool:
     """Whether every external obligation this generation recorded is discharged.
 
     A ledger this binary could not fully read counts as unsettled, because
-    what it could not type it also cannot see the state of. The consumer
-    ledger is not asked about: it is what retains a snapshot rather than an
-    obligation of its own, and a snapshot still being retained is a resource
-    entry that has not reconciled.
+    what it could not type it also cannot see the state of. Past being
+    readable, the consumer ledger is not asked about: it is what retains a
+    snapshot rather than an obligation of its own, and a snapshot still being
+    retained is a resource entry that has not reconciled.
     """
     if generation.obligations.is_opaque:
         return False
@@ -92,10 +69,7 @@ def begin_restart(
 ) -> LateGeneration:
     """Return the record that stands while a restart is half-applied.
 
-    The target is checked first and always: a caller asking for one of the two
-    a restart may apply is the whole contract, and a marker already standing
-    does not excuse the argument -- writing an unchecked one would put a label
-    nobody chose into the pinned comment for a later tick to obey.
+    The target is checked first and always, even over a standing marker.
 
     Then create-or-keep: a marker this domain could have written already IS
     this restart, so re-entering after a crash resumes it rather than minting
@@ -123,24 +97,12 @@ def retire_restart(generation: LateGeneration) -> LateGeneration:
 
     Only the identities that keep the new cycle joinable to the old one
     survive -- the cycle it is, the issue and root it belongs to, and the
-    cycle it succeeds. The generation counter, the frozen SHAs, the
-    measurement, the hold, both ledgers, and the cancellation are
-    gone, and the lineage depth is back to the root's 0 rather than unknown,
-    because a restarted issue is a fresh attempt with room to split -- not a
-    cancelled one wearing a new number, and not one whose depth nothing could
-    read.
+    cycle it succeeds, with the lineage depth back at the root's 0.
 
-    Raises `InvalidLateValue` while any obligation is still owed. The ledgers
-    do not survive the projection, so retiring over one that has not settled
-    would discharge it by forgetting it: a retained snapshot, a failed branch
-    deletion, and an entry of a shape this binary could not read would each
-    leave the remote holding something no later tick could reclaim.
+    Raises `InvalidLateValue` while any obligation is still owed.
 
     Which cycle it becomes is the marker's only while the whole marker is
-    believable. A pending identity that does not follow the current cycle, or
-    a predecessor that is not the cycle it is being retired from, would hand
-    the fresh attempt a number an audit record never issued and an ancestry
-    nothing wrote, so both are re-derived from the cycle in hand instead.
+    believable; otherwise it and its predecessor come from the cycle in hand.
     """
     if not obligations_settled(generation):
         raise _formats.InvalidLateValue(

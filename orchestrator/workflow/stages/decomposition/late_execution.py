@@ -4,11 +4,12 @@
 
 Only a fresh run spends the shared retry budget. The attempt owner persists
 its identity with that charge held back; pause and launch refusals remain
-free. The run's usage is accounted as it returns, at the tracked spawn; the
-completion owner proves the candidate unchanged, and guards the recorded
-answer before settlement. A split transaction that
+free. A split transaction that
 has begun over a recorded outcome no longer answering parks instead: no fresh
 run is bought over children and a snapshot already on the remote.
+
+The persisted run and the retry budget it spends are in `docs/state-machine.md#pinned-state`
+("The late run" and "The retry budget").
 """
 from __future__ import annotations
 
@@ -68,35 +69,10 @@ def _run_and_decide(context: _LateContext) -> _LateAdjudicationRun:
     owed go out on one write. Reached only with no such park standing, since
     the gate above holds that case before any of this runs.
 
-    A hold a human displaced stops this the way a failed one does. Their words
-    are left where they wrote them, but the pull request is now open with
-    nothing on it saying an adjudication is running -- so no agent is started
-    under it. This refusal is here rather than beside the hold because an
-    answer already recorded is still allowed to settle: settling releases a
-    hold that is already gone, and only a NEW run would leave a human free to
-    merge under one.
-
-    A close a poll observed stops it too, and that one is asked twice, the
-    second time right against the spawn. Everything between the tick's own
-    gates and here is a request -- a worktree probe, a thread read, a hold to
-    reconcile, and the write that records what this attempt IS -- and the
-    poll runs beside all of it, so the reading it took may not have
-    existed when this tick started nor when the first of those two asked. The
-    latch costs nothing, and what it is asked against is the one step that
-    puts an agent on somebody's repository. It is asked with the retry
-    accounting handed back, because the cancellation it takes is a write and
-    a run nobody started may not be one the issue paid for.
-
-    A split transaction already in flight stops it before any of that. Its
-    recorded outcome is what the transaction resumes from, and reaching here
-    means that outcome no longer answers (`_unanswered_in_flight`): a fresh
-    run would decide again beside whatever the transaction has put on the
-    remote, so nothing is paid for and nothing is created.
-
-    Ahead of all of it, a `single` or `question` park standing over a record
-    that no longer answers as that verdict comes down
-    (`late_parks._retire_outlived_park`): whatever the run this reaches decides
-    is what the issue stops for next.
+    A begun split transaction whose outcome no longer answers, a hold a human
+    displaced, and a close the latch observes each stop it before any agent
+    starts; an outlived `single` or `question` park comes down ahead of all of
+    it.
     """
     _late_parks._retire_outlived_park(context)
     if _stopped_before_spawn(context):
@@ -172,11 +148,7 @@ def _spawned(
 ) -> _LateAdjudicationRun:
     """Record what this attempt is, then start it -- latch permitting.
 
-    `_begin` is itself a pinned write, so the poll can observe the close
-    inside the very write that says this run is about to start. The latch is
-    asked again immediately against the spawn: what the record then claims is
-    an attempt nobody made, which the next tick reconciles for free, while an
-    agent that ran is what nothing takes back.
+    The latch is asked again between that pinned write and the spawn.
     """
     started = _late_run_reading._spawn_record_for(
         context.state, context.generation, resuming=context.answering,
