@@ -26,7 +26,7 @@ _CLOSED = "closed"
 
 
 def _read_owner(context: _LateContext) -> _OwnerState:
-    """Say which of the three answers this issue gives, latch read first.
+    """Say which answer this issue gives, latch read first.
 
     The latch is asked ahead of GitHub, since a close a poll latched is the
     one reading a reopen takes off the remote; asking costs no request, so

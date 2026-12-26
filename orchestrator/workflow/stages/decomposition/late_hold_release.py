@@ -6,6 +6,12 @@ Only an exact cycle-owned hold is restored. A failed restoration of an
 open pull request refuses the handoff to a different publication target, and
 so does an open one still held by a notice this cycle never wrote, which
 nothing here may take off and whose preserved description stays recorded.
+
+The hold and its restoration are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer" and "Authorizing one
+oversized candidate to publish"), and its record in
+`docs/state-machine.md#pinned-state` ("Held PR").
 """
 from __future__ import annotations
 

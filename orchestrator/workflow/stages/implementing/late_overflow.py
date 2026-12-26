@@ -245,14 +245,10 @@ class _PublicationReading:
 
     state: str = ""
     head: str | None = None
-    # The branch that head is the tip OF, which is the other half of naming a
-    # publication: a pull request standing on the commit in hand says nothing
-    # about where a push would land unless it is the branch that push names.
+    # The branch that head is the tip of, and the repository that branch
+    # lives in. Why a publication is named by both is in
+    # `docs/security.md#what-a-trusted-pinned-record-still-cannot-license`.
     head_branch: str | None = None
-    # The repository that branch lives in, which is what makes the two above
-    # identify anything at all: a fork carries the same ref names over the same
-    # commits, so a pull request from one satisfies every other term here while
-    # pointing at a branch no push of this issue's has ever touched.
     head_repo: str | None = None
     # The fetched pull request the three above were read off, for the one
     # caller that needs the OBJECT rather than a fact about it. Carried out of

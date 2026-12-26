@@ -5,6 +5,9 @@
 A new generation advances durable identities, carries inherited scope and
 lineage, and freezes the threshold read for this attempt. Post-publication
 provenance is applied only when the generation does not already carry it.
+
+The identity and frozen fields a generation is minted with are in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 

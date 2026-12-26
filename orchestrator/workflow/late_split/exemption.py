@@ -6,6 +6,9 @@ The exemption and identity outlive the generation that earned them. Moving
 the exempt commit drops the prior identity; recording an identity requires
 the same commit and validates every frozen term. The read owner supplies
 the key groups and the exact-commit check used by these writes.
+
+What the two records mean and how the exemption rotates onto a rewrite
+are in `docs/state-machine.md#pinned-state` ("Exemption identity and rotation").
 """
 from __future__ import annotations
 

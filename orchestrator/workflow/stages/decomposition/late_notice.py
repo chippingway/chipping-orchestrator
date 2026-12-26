@@ -5,7 +5,9 @@
 A notice is owed only while its reason still names the standing park. The
 recorded explanation is inserted at delivery time, fenced when it fits and
 escaped or visibly cut only when required by the comment budget. A receipt
-counts only on this bot's authenticated comment. The obligation's contract
+counts only on a comment `github.comments.authored_by_us` attributes to this
+orchestrator, which on a client with no authenticated login is any comment
+carrying the sentence. The obligation's contract
 is in `docs/state-machine.md#pinned-state` (`late_park_notice`).
 """
 from __future__ import annotations
@@ -262,11 +264,11 @@ def _delivered_id(context: _LateContext, owed: _StagedPark) -> int | None:
     The receipt a park notice has, since the post and the write that records
     it are two operations.
 
-    The whole comment is matched rather than a marker, because a park notice
-    carries none of its own: the sentence IS the identity, and it is one this
-    mode built rather than anything a reader can shorten. The mention prefixed
-    to it is not required to match, so the same reconciliation answers for a
-    notice however the shared park decorated it.
+    The rendered sentence is looked for inside each comment's body rather
+    than a marker, because a park notice carries none of its own: the
+    sentence IS the identity. Whatever the shared park put around it, the
+    mention included, is outside what is matched, so the same reconciliation
+    answers for a notice however it was decorated.
 
     Taken from the OBLIGATION as it is stored, and rendered here: what is on
     the thread is a sentence with whatever it names put back, and this is the

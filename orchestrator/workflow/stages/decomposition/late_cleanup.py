@@ -95,8 +95,7 @@ def _settled_for_terminal(
 ) -> bool:
     """Whether this umbrella may complete, settling what it still owes.
 
-    The caller is the umbrella's all-children-resolved branch, and the answer
-    is a decision rather than a report: False keeps the parent open on
+    The answer is a decision rather than a report: False keeps the parent open on
     `workflow:umbrella` for its next dependency poll to ask again, which is
     what makes an unreclaimed remote loud instead of silent. An issue with no
     recorded generation owes nothing and answers without a write.

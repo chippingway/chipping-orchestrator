@@ -4,7 +4,11 @@
 
 The wire values identify persisted steps. In-flight boundaries protect the
 window where a child exists before its ledger entry, and settled-split
-boundaries distinguish completed work from a candidate still awaiting a count."""
+boundaries distinguish completed work from a candidate still awaiting a count.
+
+What each boundary means on the record is in
+`docs/state-machine.md#pinned-state` ("Late generation state").
+"""
 from __future__ import annotations
 
 from enum import StrEnum

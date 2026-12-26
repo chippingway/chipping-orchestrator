@@ -22,6 +22,9 @@ and this owner stays free of the packages that import it.
 `tests/workflow/test_spend_vocabulary.py` proves the two lists agree, so a key
 added to a route without being added here fails there rather than silently at
 a retry.
+
+The spends' lifecycle is in `docs/state-machine.md#pinned-state`
+("A held pair's continuation").
 """
 from __future__ import annotations
 

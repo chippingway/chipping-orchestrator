@@ -33,9 +33,10 @@ def _release_staged_park(context: _LateContext) -> None:
 
     The obligation is dropped between the post and the write, which is the
     only order that fails the right way: a crash in that window leaves the
-    sentence owed by a thread that already has it, so the next tick repeats
-    one comment -- the same window every park in this repository has -- rather
-    than dropping one nobody ever said.
+    sentence owed by a thread that already has it, which the next tick's
+    `_reconcile_notice_delivery` finds and discharges -- repeating the comment
+    only where that read cannot be taken -- rather than dropping one nobody
+    ever said.
 
     A sentence for a park whose record no longer holds its verdict whole is
     not said at all: it stays owed, and goes with that park when the

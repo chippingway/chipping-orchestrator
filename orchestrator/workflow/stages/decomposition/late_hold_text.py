@@ -7,6 +7,11 @@ Restoration recognizes only complete descriptions this binary writes for this
 cycle, in either spelling; any other body under the hold marker is nobody's
 hold to replace or take back off, and one under a marker this cycle never
 stamped is told apart only so its preserved copy is kept.
+
+The hold protocol is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer"), and its record in
+`docs/state-machine.md#pinned-state` ("Held PR").
 """
 from __future__ import annotations
 

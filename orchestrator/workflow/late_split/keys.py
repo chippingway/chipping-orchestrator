@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The pinned keys one late generation owns, spelled once.
 
-The key spellings are the compatibility contract live issues would carry, so
-they are spelled here and named nowhere else -- `LATE_STATE_KEYS` is the
-whole of what one GENERATION owns inside the
+The key spellings are the compatibility contract live issues would carry.
+`LATE_STATE_KEYS` is the whole of what one GENERATION owns inside the
 pinned comment, and clearing late mode is defined as dropping exactly it.
 Why every late field is additive, and which late keys sit outside the group,
 is in `docs/state-machine.md#pinned-state` ("Late generation state").

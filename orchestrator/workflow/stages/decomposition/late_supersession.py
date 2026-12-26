@@ -117,8 +117,9 @@ def _proved_and_closed(
 ) -> bool:
     """Prove the publication is still the one, then supersede it.
 
-    A pull request already closed over this adjudication's own receipt writes
-    nothing at all. Every other way of being closed was refused a
+    A pull request already closed over this adjudication's own receipt gets
+    no notice and no close; only the reconciled resource is recorded. Every
+    other way of being closed was refused a
     statement earlier, so reaching this line closed means closed by us.
     """
     reading = _late_publication._read_publication(

@@ -2,13 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read frozen late-run records and recover their adjudication and resume identity.
 
-Stored children pass the rules a fresh split reply is held to -- the shared
-manifest validation, every child's stated `depends_on` list included, and a
-declared budget on every slice -- or read back as no manifest. Stored agent
+Stored children are held to the shared manifest validation, every child's
+stated `depends_on` list included, and a declared budget on every slice, or
+read back as no manifest; the ceiling a fresh reply's budgets are held under
+is not asked of them again. Stored agent
 specs stay locked, read through the reader every role's lock shares
 (`engine/locked_session.py`); a stored rationale reads back only where it is
 one a `single` or `split` could have recorded, and a session resumes only
 against the same candidate generation.
+
+The persisted run is in `docs/state-machine.md#pinned-state`
+("The late run").
 """
 from __future__ import annotations
 
@@ -54,8 +58,7 @@ def _read_late_run(state: _pinned_state.PinnedState) -> _LateRun:
     Every field but the agent command and the child manifest is read through
     the shared defensive pinned readers in the `typed_values` package: a
     hand-edited or older value that cannot be typed reads back absent, so a
-    damaged `late_result_verdict` leaves the run looking unanswered -- which
-    costs one more adjudication -- rather than publishing on a verdict nobody
+    damaged `late_result_verdict` reads as no verdict, never as one nobody
     recorded.
     """
     locked = _locked_spec(state)
@@ -169,11 +172,10 @@ def _spawn_record_for(
 ) -> _LateRun:
     """The record a run over this generation would be started under.
 
-    One definition, because two callers have to agree on it exactly: the hold
-    measures whether the comment could still hold this beside a preserved
-    pull-request body, and the spawn writes it. A locked spec is an operator's
-    command line and is not bounded by anything here, so measuring anything
-    other than the real one would be measuring the wrong write.
+    The recorded run restamped with this generation's cycle, generation, and
+    candidate, with the locked spec carried whole: it is an operator's command
+    line and is not bounded by anything here, so this is the write a spawn
+    makes, byte for byte.
 
     `resuming` keeps the pinned session only where the record says it ran
     against THIS cycle, generation, and commit; otherwise the session id goes

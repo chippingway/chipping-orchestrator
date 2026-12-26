@@ -5,6 +5,9 @@
 The attempt identity is durable before the process starts, while its retry
 charge stays in memory until a completion is recorded. Close-latch checks
 restore the unspent counters before cancellation can write them.
+
+The persisted run and its retry accounting are in `docs/state-machine.md#pinned-state`
+("The late run" and "The retry budget").
 """
 from __future__ import annotations
 

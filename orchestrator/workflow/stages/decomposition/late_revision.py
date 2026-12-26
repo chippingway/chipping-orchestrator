@@ -5,10 +5,12 @@
 The two entry points below -- the guidance that buys a developer run, and the
 reply to a revision that stalled -- are the whole of what the stage calls, and
 both ask `late_revision_obligations` first, ahead of the notice and the spawn.
-Nothing of the tick before the reconciliation is durable, save the capture
-of a run that finished on a report (`late_revision_road`). The guidance is
-consumed, the park is cleared, and the session is recorded in memory; the
-write that keeps any of it is the one the reconciliation itself makes.
+The guidance consumed, the park cleared, and the session recorded are staged
+in memory, and the write that keeps any of them is the one the
+reconciliation itself makes. A run that finished on a report is captured on
+its own (`late_revision_road`), and a launch the run circuit refuses leaves
+the park that circuit writes from a fresh read, with none of the staged
+changes.
 
 The `ACK:` contract the prompt shares with the reconciliation, and what a
 revision consumes and when, are in

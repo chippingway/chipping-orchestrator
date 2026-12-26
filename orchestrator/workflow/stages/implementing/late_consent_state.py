@@ -102,13 +102,9 @@ def _stands_over(
     tree, or a reading nobody could take; the recorded candidate says they are
     waiting behind THIS one.
 
-    Read off the durable record, which the freeze ahead of this call has
-    already written the pair onto -- so what is compared is the commit the
-    park is about rather than a count nothing persists. A park a resumed
-    developer's fresh commit has moved past never reaches this owner at all:
-    the road in is an exemption naming the candidate in hand, and a hold
-    routes the issue to the adjudication, which clears whatever park it
-    supersedes on the way.
+    Read off the durable record the freeze ahead of this call has written;
+    why that comparison is enough is in `docs/state-machine.md#pinned-state`
+    ("HITL park").
     """
     if gate.state.get(_state._PARK_REASON) != _command.PARK_UNAUTHORIZED_EXEMPTION:
         return False

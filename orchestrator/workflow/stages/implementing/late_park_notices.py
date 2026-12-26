@@ -5,6 +5,11 @@
 Failure descriptions keep the exact operational guidance. A park emits
 the generation's failure before recording its wait, and publication-side
 events retain the stage the gate call was entered from.
+
+The measurement failures and their parks are in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`, and
+the events in `docs/observability.md#audit-event-log-event_log_path`
+("Late-split records (both sinks)").
 """
 from __future__ import annotations
 

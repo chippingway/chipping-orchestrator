@@ -45,8 +45,9 @@ def _guarded(
 ) -> _LateAdjudicationRun:
     """Read the owner again now this run is over, then act on what it left.
 
-    A deferred run is returned untouched, so durable state stays as the prior
-    tick left it, save the accounting the tracked boundary landed. The
+    A deferred run is returned untouched and nothing is written for it here:
+    what is durable is what the attempt's start and the tracked boundary
+    already landed. The
     transaction that creates the children runs from
     here, past that read, on the settlement's guarded split and no other.
     """

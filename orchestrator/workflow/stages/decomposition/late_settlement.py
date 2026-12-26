@@ -107,8 +107,8 @@ def _reconcile_single(
 
     The hold comes off the pull request it marked and the recorded pull
     request is settled against the measured commit before anything else; a
-    failure in either parks. Everything durable goes out in one write ahead
-    of the label that hands it on.
+    failure in either parks. The decision goes out in one write ahead of the
+    effects it licenses and the label that hands it on.
 
     The owner is asked between every one of the steps that follow, and these
     are the barriers in this mode that protect the RECORD rather than an
@@ -138,14 +138,13 @@ def _reconcile_single(
 
 
 def _handed_back(context: _LateContext) -> _LateDisposition | None:
-    """Record the exemption, hand the label on, and retire the cycle.
+    """Record the exemption, then hand on to the effects, label, and retirement.
 
-    Three requests in the one order a crash in them is safe in, with the
-    latch asked between each, so none is reached over a close somebody
-    observed. The exemption goes down in one write with the identity of what
-    the commit contributes and the publication the handoff owes, since the
-    retirement behind them takes the frozen pair and the generation off the
-    record.
+    The exemption goes down in one write with the identity of what the commit
+    contributes and the publication the handoff owes, with the latch asked on
+    both sides of it, so none is reached over a close somebody observed. They
+    ride one write because the retirement `late_handback` makes after the push
+    and the label takes the frozen pair and the generation off the record.
     """
     stopped = _late_owner._latch_stops(context)
     if stopped is not None:
@@ -236,11 +235,11 @@ def _recorded_debt(context: _LateContext) -> None:
 def _settled_lease(context: _LateContext) -> str:
     """The head the publication this verdict was taken over is pinned to.
 
-    The retirement takes the generation, and the head it froze, off the
-    record before the push this handoff licenses runs in another stage, and
-    an unpinned force-push there would adopt whoever moved the pull request
-    since the proof as the lease. Empty for a pre-publication verdict, whose
-    push has no pull request to be pinned to and takes its own reading.
+    The push the approval licenses is leased against it rather than against
+    whatever the remote reads at the push, so a pull request somebody moved
+    since the proof is not adopted as the lease. Empty for a pre-publication
+    verdict, whose push has no pull request to be pinned to and takes its own
+    reading.
     """
     if not context.generation.publication.is_complete:
         return ""

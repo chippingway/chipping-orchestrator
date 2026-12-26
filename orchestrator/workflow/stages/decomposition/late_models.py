@@ -5,6 +5,9 @@
 The context carries the frozen generation through one tick while recording
 which park and publication effects are still owed. The values beside it
 keep unreadable owners, displaced holds, and staged notices distinct.
+
+The tick this context carries is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 

@@ -8,6 +8,10 @@ optional authorization names the exact candidate and comment that supplied it.
 Each reading also carries the issue-wide requirements hash of the same title,
 body, and comment batch, frozen beside the late-local fingerprints it is not,
 and the guidance a park's response boundary held back from being a reply.
+
+What these readings settle is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the
+humans can still change while a candidate is frozen").
 """
 from __future__ import annotations
 

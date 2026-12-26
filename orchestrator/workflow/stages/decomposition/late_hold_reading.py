@@ -5,6 +5,11 @@
 A recorded hold outranks publication context, which outranks the issue
 pointer. Only that last path requires discussion-plan provenance, and an
 unreadable pull request supplies no permission to edit its description.
+
+The hold protocol is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer"), and its record in
+`docs/state-machine.md#pinned-state` ("Held PR").
 """
 from __future__ import annotations
 

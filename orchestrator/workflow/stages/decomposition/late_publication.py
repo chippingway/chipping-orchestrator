@@ -84,18 +84,12 @@ class _PublicationReading:
 
     state: str = ""
     head: str | None = None
-    # The branch that head is the tip OF. The other half of naming a
-    # publication: a pull request standing on the commit a verdict was reached
-    # over says nothing about where a push would land unless it is open on the
-    # branch that push names, and the two are separate fields on one pinned
-    # comment. Read here because it comes off the same lazy object as the head
-    # and a caller that fetched again for it would have a second request to
-    # guard.
+    # The branch that head is the tip of, and the repository that branch
+    # lives in, read here because they come off the same lazy object as the
+    # head and a caller that fetched again for them would have a second
+    # request to guard. Why a publication is named by both is in
+    # `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
     head_branch: str | None = None
-    # The repository that branch lives in, which is what makes the two above
-    # identify anything at all: a fork carries this repository's ref names
-    # over its commits, so one satisfies every other term here while pointing
-    # at a branch no push of this issue's has ever touched.
     head_repo: str | None = None
     refused: bool = False
     # Whether the caller's own receipt is already on this pull request's

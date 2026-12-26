@@ -6,6 +6,9 @@ Each targeted retirement changes only the park whose condition has ended.
 A settled split cannot clear an unrelated reason, while supersession
 explicitly clears the current wait and its reason together -- save a park
 another owner left beside an auto-rebase anchor, which no hold answers.
+
+The parks and what answers each are in `docs/state-machine.md#pinned-state`
+("HITL park").
 """
 from __future__ import annotations
 

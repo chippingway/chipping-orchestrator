@@ -7,6 +7,9 @@ its identity with that charge held back; pause and launch refusals remain
 free. A split transaction that
 has begun over a recorded outcome no longer answering parks instead: no fresh
 run is bought over children and a snapshot already on the remote.
+
+The persisted run and the retry budget it spends are in `docs/state-machine.md#pinned-state`
+("The late run" and "The retry budget").
 """
 from __future__ import annotations
 

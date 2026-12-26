@@ -6,6 +6,10 @@ The scalar reader accepts only a positive whole-line count. A fresh split
 reply requires one for every child and checks it strictly below the frozen
 threshold; the record that reply is kept as requires one for every child too,
 so a recorded slice with none is no manifest children are created from.
+
+What a split reply declares, and the ceiling it is held under, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+late adjudication is asked, and what it may answer").
 """
 from __future__ import annotations
 

@@ -4,6 +4,10 @@
 
 Only this cycle's closed supersession may complete an interrupted split.
 A moved head or undone closure withholds child activation and reclamation.
+
+The supersession step is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+cleared split actually does").
 """
 from __future__ import annotations
 

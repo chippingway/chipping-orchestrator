@@ -5,6 +5,9 @@
 A changed candidate starts a fresh miss count. An inherited child keeps its
 recorded root and depth, and a generation must pass domain validation and
 name this issue before its identity can be reported.
+
+The identity, miss count, and lineage fields are in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 

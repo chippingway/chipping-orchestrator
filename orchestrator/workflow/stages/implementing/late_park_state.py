@@ -5,6 +5,9 @@
 A new candidate retires the old measurement park before its generation
 and route spends become durable. Spending a held authorization advances
 the command watermark monotonically.
+
+The parks and the measurement record are in `docs/state-machine.md#pinned-state`
+("HITL park" and "Late generation state").
 """
 from __future__ import annotations
 

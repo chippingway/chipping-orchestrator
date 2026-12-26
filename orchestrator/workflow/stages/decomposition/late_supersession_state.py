@@ -4,6 +4,11 @@
 
 Resource state is persisted before the failure park, retaining enough
 evidence for the next tick to resume the same split without another run.
+
+The supersession step is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+cleared split actually does"), and its ledger in `docs/state-machine.md#pinned-state`
+("Late generation state").
 """
 from __future__ import annotations
 

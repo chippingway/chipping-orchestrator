@@ -1300,8 +1300,10 @@ candidate goes on to.
 
 The order is chosen so every window a crash can land in is one the next tick repairs. The hold is released first,
 while nothing else has moved; the exemption and the identity beside it are written next, with the generation still
-live behind them; only then is the label handed back (`workflow:implementing`, or for a verdict taken past a
-publication the stage its record names); and only after that is the generation retired
+live behind them; a verdict taken past a publication then makes its push, and records the report debt a taken-over
+auto-rebase replay leaves; only then is the label handed back (`workflow:implementing` for a candidate nothing had
+published, `workflow:validating` for a taken-over replay, and otherwise the stage the gate took the issue out of); and
+only after that is the generation retired
 (`late_handback.py` owns that half) — behind the one comment naming the accepted commit, the additions measured and
 the ceiling they were judged against, the human operator who authorized it, and the exemption's scope (that commit
 only; anything committed on top of it is measured again), with the decomposer's rationale quoted beneath under its
