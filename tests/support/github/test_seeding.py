@@ -80,7 +80,9 @@ class SeededIssueTest(unittest.TestCase):
         # recorded and the issue as held still wears what it was seeded with.
         self.assertEqual(github.workflow_label(world.issue), _VALIDATING)
         self.assertEqual(_told(neighbour), ([], [], 0))
-        neighbour.assert_untouched(0)
+        # The one query that reads the whole client sees what was done to the other issue.
+        with self.assertRaises(AssertionError):
+            neighbour.assert_untouched(0)
 
     def test_untouched_fails_on_each_touch(self) -> None:
         for touch in (_says, _relabels, _writes):

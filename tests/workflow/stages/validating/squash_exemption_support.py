@@ -166,12 +166,8 @@ class _AdjudicatedSquashMixin:
             **run_options,
         )
 
-    def _pinned(self, gate) -> dict:
-        """The pinned comment as it durably stands."""
-        return gate.gh.pinned_data(gate.issue.number)
-
     def _assert_exempts(self, gate, commit: str) -> None:
         """The commit the comment durably exempts, whatever else moved."""
         self.assertEqual(
-            self._pinned(gate)[_exemption_reading.LATE_EXEMPT_SHA], commit,
+            self._world(gate).pinned()[_exemption_reading.LATE_EXEMPT_SHA], commit,
         )

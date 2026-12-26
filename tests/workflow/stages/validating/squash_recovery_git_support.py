@@ -47,6 +47,10 @@ class HalfMadeCollapseWorld(ApprovedCheckoutMixin):
         _verified.verifies_the_approval(self.github, self.issue)
         self._crashes_between_the_reset_and_the_commit()
 
+    def _parks_reported(self) -> int:
+        """How many parks awaiting a human the ticks reported."""
+        return sum(event["event"] == PARK_EVENT for event in self.github.recorded_events)
+
     def _staged_over_the_base(self) -> tuple[bool, int]:
         """Whether the checkout still stands on the base, and how many paths its index stages over it."""
         rewound = self.repo.head() == self.repo.base

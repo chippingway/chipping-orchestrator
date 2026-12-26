@@ -43,7 +43,7 @@ class BlankSubjectHistoryRealGitTest(
 
         self._crashes_after_the_commit(gate)
 
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertEqual(pinned[KEY_COLLAPSE_COUNT], APPROVED_COMMITS)
 
     def test_the_collapse_is_finished_on_that_count(self) -> None:

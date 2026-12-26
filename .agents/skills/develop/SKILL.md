@@ -188,7 +188,9 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
 - Start a workflow test from `seeded(number, label=..., comments=..., **state)` (`tests/support/github/seeding.py`,
   also on the bridge) rather than writing out the client, `make_issue`, `add_issue`, and `seed_state`. It returns an
   `IssueWorld` that unpacks as `github, issue`; read the issue back through its `pinned()`, `state()`, `said()`,
-  `events(name)`, `relabels()`, and `assert_untouched(since)` instead of a one-line reader of your own. A fixture
+  `events(name)`, `relabels()`, and `assert_untouched(since)` instead of a one-line reader of your own. `said()`,
+  `events()`, and `relabels()` read only that issue's share, so an assertion over the whole client — nothing
+  posted, or no event attributed anywhere else — reads the client itself or goes through `assert_untouched`. A fixture
   keeps its defaults and passes them as keyword state; a pull request, a body or title, and anything else beyond
   those four calls stays in the fixture, and `github=` hands in a client built with options or one already holding
   another issue. The pinned record is numbered above every comment the client can see, so a pull request whose

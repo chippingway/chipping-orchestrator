@@ -27,7 +27,7 @@ from tests.workflow.stages.validating import (
     approval_commit_test_support as _one,
     review_write_test_support as _roads,
 )
-from tests.workflow.stages.validating.squash_recovery_git_support import PARK_EVENT, HalfMadeCollapseWorld
+from tests.workflow.stages.validating.squash_recovery_git_support import HalfMadeCollapseWorld
 from tests.workflow.stages.validating.squash_tick_git_support import APPROVED_COMMITS, ISSUE_NUMBER, run_git
 
 LABEL_DOCUMENTING = "workflow:documenting"
@@ -97,7 +97,7 @@ class ParkCommitRealGitTest(HalfMadeCollapseWorld, unittest.TestCase):
 
         pinned = self.github.pinned_data(ISSUE_NUMBER)
         self.assertEqual(
-            (pinned[PARK_REASON], pinned[THEIR_NOTE], len(self.world.events(PARK_EVENT))),
+            (pinned[PARK_REASON], pinned[THEIR_NOTE], self._parks_reported()),
             (PARK_SQUASH_FAILED, "kept", 1),
         )
 
@@ -117,7 +117,7 @@ class ParkCommitRealGitTest(HalfMadeCollapseWorld, unittest.TestCase):
         self.assertEqual(
             (
                 (pinned[PARK_REASON], _collapses.LATE_COLLAPSE_HEAD in pinned),
-                (noticed, mentioned, len(self.world.events(PARK_EVENT))),
+                (noticed, mentioned, self._parks_reported()),
                 (agent.call_count, push.call_count),
                 self._staged_over_the_base(),
             ),

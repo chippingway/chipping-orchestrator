@@ -112,7 +112,7 @@ class RecordRaceRealGitTest(
 
         self.assertEqual(self._head_sha(), accepted)
         self._assert_branch_carries(APPROVED_COMMITS)
-        self.assertIn(KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def test_a_switch_mid_soft_reset_commits_nothing(self) -> None:
         # The soft reset lands on the issue's branch, and the tree is switched
@@ -129,7 +129,7 @@ class RecordRaceRealGitTest(
         staged = squash_support.run_git("diff", "--cached", "--name-only", cwd=self.work)
         self.assertEqual(self._head_sha(), self._switched_at)
         self.assertTrue(staged.strip())
-        self.assertIn(KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def _switched_reset(self, *args, **kwargs):
         """Run the hardened command, switching the checkout onto the flat branch behind the soft reset."""

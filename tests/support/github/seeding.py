@@ -22,10 +22,12 @@ _EVENT_ISSUE = "issue"
 
 
 class IssueWorld(NamedTuple):
-    """One issue on one in-memory client; every query reads this issue's share of the client alone.
+    """One issue on one in-memory client, and the queries a test reads it back through.
 
-    Immutable and unpacking as `github, issue`, so a fixture handing a world
-    back serves a caller that takes the pair apart as well as one that queries it.
+    Every query but `assert_untouched` reads this issue's share of the client
+    alone; that one reads the whole client. Immutable and unpacking as
+    `github, issue`, so a fixture handing a world back serves a caller that
+    takes the pair apart as well as one that queries it.
     """
 
     github: FakeGitHubClient
@@ -55,16 +57,16 @@ class IssueWorld(NamedTuple):
         return [label for number, label in self.github.label_history if number == self.issue.number]
 
     def assert_untouched(self, since: int) -> None:
-        """Fail unless nothing was said on the issue, it was never relabeled, and no pinned write followed `since`.
+        """Fail if the client posted a comment, wrote a workflow label, or took a pinned write after `since`.
 
-        `since` is the client's `write_state_calls` read before the step under
-        test. The count is the client's own, so a write to another issue on the
-        same client fails this too.
+        Read off the whole client rather than this issue's share, so a step
+        that touches another issue on the same client fails this too. `since`
+        is the client's `write_state_calls` read before the step under test.
         """
-        touched = (self.github.write_state_calls - since, self.said(), self.relabels())
+        github = self.github
+        touched = (github.write_state_calls - since, github.posted_comments, github.label_history)
         if touched != (0, [], []):
-            number = self.issue.number
-            raise AssertionError(f"issue #{number} was touched: (pinned writes, said, relabels) = {touched}")
+            raise AssertionError(f"the client was touched: (pinned writes, comments, labels) = {touched}")
 
 
 def seeded(

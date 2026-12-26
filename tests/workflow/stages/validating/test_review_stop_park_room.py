@@ -89,7 +89,7 @@ class StopParkRoomTest(unittest.TestCase):
         self.assertTrue(_provider_stops.parks_a_provider_stop(world.github, world.issue, state, _FLAGGED))
         pinned = world.pinned()
         return (
-            bool(world.said()),
+            bool(world.github.posted_comments),
             pinned.get("park_reason"),
             pinned.get("reviewer_cyber_policy_floor_comment_id") == world.issue.comments[-1].id,
         )

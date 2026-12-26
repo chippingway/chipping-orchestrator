@@ -221,6 +221,10 @@ class _SquashScenarioMixin:
     ):
         return _fakes.make_issue(number, title=title)
 
+    def _world(self, gate) -> _fakes.IssueWorld:
+        """The issue `gate` was entered on, on the client it reads and writes through."""
+        return _fakes.IssueWorld(gate.gh, gate.issue)
+
     def _rebuild_topic(
         self,
         messages: tuple[str, ...],
