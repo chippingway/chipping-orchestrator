@@ -71,9 +71,7 @@ _DISAGREEING_BRANCH = (
 )
 
 
-# What a pull request whose head lives somewhere else is refused as. A fork
-# can carry the same ref name at the same commit, so neither of the two below
-# tells it from this repository's own publication.
+# What a pull request whose head lives somewhere else is refused as.
 _FOREIGN_REPOSITORY = (
     "pull request #{number} has its head in `{read}` rather than in "
     "`{expected}`, so it is not a publication this issue could have made"
@@ -230,17 +228,13 @@ def _entered_on(
 class _PublicationReading:
     """One pull request as this tick found it, or the refusal that found none.
 
-    Both facts together because both are requests and both fail together: what
-    a caller may act on is a reading where every one of them came back, and a
-    reading where any did not is one refusal rather than a state with a head
-    missing from it.
+    Both facts together: what a caller may act on is a reading where every one
+    of them came back, and a reading where any did not is one refusal rather
+    than a state with a head missing from it.
 
     Taken through the constructor below rather than by a caller reading the
-    fields off a fetched object, because a fetched pull request is LAZY: the
-    lookup asks GitHub nothing and the requests that can fail are the
-    attribute accesses behind it. A `try` around the lookup alone leaves those
-    two to raise out of a gate whose whole contract is to fail closed, and an
-    exception on the road to a park is a park nobody takes.
+    fields off a fetched object, so the lookup and every read off it share one
+    guard: an exception on the road to a park is a park nobody takes.
     """
 
     state: str = ""
@@ -394,7 +388,7 @@ class _PublicationReading:
 
     @classmethod
     def _facts(cls, gh: GitHubClient, number: int) -> _PublicationReading:
-        """The lookup and the lazy reads behind it, as one reading."""
+        """The lookup and the reads off it, as one reading."""
         pull_request = gh.get_pr(number)
         head = getattr(pull_request, "head", None)
         return cls(

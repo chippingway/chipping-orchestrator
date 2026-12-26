@@ -161,10 +161,10 @@ def _unconfirmed_owner(
     would publish onto a pull request whose stage no longer owns the branch.
 
     Fails closed twice over, like every other owner read in this domain: an
-    exception is unreadable -- the fetch and every attribute behind it, since
-    a fetched issue is lazy -- and so is a state that is neither of the two
-    GitHub reports, which would otherwise default to open and grant a permit
-    on a read that established nothing.
+    exception is unreadable -- the fetch and every attribute behind it -- and
+    so is a state that is neither of the two GitHub reports, which would
+    otherwise default to open and grant a permit on a read that established
+    nothing.
     """
     if _observations.close_observed(gate.spec.slug, gate.issue.number):
         return _LATCHED_CLOSE
@@ -219,10 +219,10 @@ def _unproven_base(
     no reading of the base branch could add to.
 
     A tip this host cannot establish refuses like everything else here, and
-    what it costs is the transfer rather than the decision -- the exemption
-    stays where it is and the ordinary cumulative gate measures the rewritten
-    commit. So does a base this store cannot read, since a commit nothing can
-    walk has not been shown to be on the branch whatever it is really named.
+    what it costs is the transfer rather than the decision: the exemption
+    stays where it is. A base this store cannot read refuses the same way,
+    since a commit nothing can walk has not been shown to be on the branch
+    whatever it is really named.
 
     One authenticated read, on a tick that has an exemption to carry and a
     rewrite claiming to carry it. A caller that froze the same branch for

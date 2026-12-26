@@ -136,16 +136,10 @@ def _decided(
     may publish on the permit and on NOTHING else is answered by
     `_permitted_only` alone.
 
-    The delivery proof is taken ONCE, at the top and for every candidate,
-    because the road past the measurement that rests on it -- a commit this
-    stage's own receipt names -- may not take a second reading of its own: a
-    second answer is a second chance to disagree with a decision already made.
-    It costs no request unless the receipt names the candidate in hand, and
-    none at all on a call that froze a publication of its own.
-
-    A proof that FAILED holds the tick rather than falling through to the
-    measurement, and it is asked before anything else acts on the candidate.
-    `late_delivery` owns which candidates that covers and what the park says.
+    The delivery proof is taken once, at the top and for every candidate, and
+    a proof that FAILED holds the tick before anything else acts on the
+    candidate. Why once, which candidates that covers, and what the park says
+    are `late_delivery`'s.
     """
     delivered = _delivery._delivered_before_the_relabel(gate, candidate_sha)
     if _delivery._holds_an_unprovable_receipt(gate, candidate_sha, delivered):

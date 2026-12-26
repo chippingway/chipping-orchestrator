@@ -274,10 +274,8 @@ def _owed_by_the_route(state: PinnedState) -> _late_gate_models._Spends:
     """What the tick that approved this commit still owes, plus its park.
 
     The route bookkeeping comes off the record, where the write that granted
-    the approval left it: a reviewer round a fix spends, the bookmarks a
-    consumed batch clears, the head a finished docs pass produced. Restored
-    rather than re-derived, because no developer ran on this tick and nothing
-    else on the issue remembers what its caller was part-way through.
+    the approval left it (`docs/state-machine.md#pinned-state`, "A held pair's
+    continuation"), because no developer ran on this tick.
 
     The park is the other half of the same recovery and is spelled here rather
     than on the record, because it is not something a route DECLARED -- it is

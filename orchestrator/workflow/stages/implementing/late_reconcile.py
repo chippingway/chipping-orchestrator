@@ -176,14 +176,12 @@ def _settles_the_frozen_pair(
         _naming._resolve_branch_name(
             gate.state, gate.spec, gate.issue.number,
         ),
-        # What the tick that froze this pair said its hold owed. Restored
-        # rather than re-derived, because there is no run behind this one to
-        # derive it from: the reviewer round a fix spends, the bookmarks a
-        # consumed batch clears, the head a finished docs pass produced, the
-        # outcome a resolution earned. Without it an oversized retry routes to
-        # the adjudication having closed none of it, and the stage the
-        # settlement hands back to reruns a developer over feedback that was
-        # already answered.
+        # What the tick that froze this pair said its hold owed
+        # (`docs/state-machine.md#pinned-state`, "A held pair's
+        # continuation"), restored because there is no run behind this one to
+        # derive it from. Without it an oversized retry routes to the
+        # adjudication having closed none of it, and the stage the settlement
+        # hands back to reruns a developer over feedback already answered.
         _Entered(
             # The reading this call is answering is the one the pinned record
             # names, which is what the switch has nothing left to say about:

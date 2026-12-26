@@ -100,12 +100,11 @@ class _PublishedCandidate:
     `permitted_sha` is the fourth and is about the write PAST the push rather
     than the push itself: it is the commit a rewrite permit proved out for on
     this tick, and it is what licenses the receipt to carry a human's verdict
-    over. Empty on every other road, the ordinary measurement's included --
-    a permit that refused leaves the candidate to the cumulative gate, and a
-    count the ceiling lets through publishes on that count and earns no
-    exemption. Carried here rather than re-read from the comment, because a
-    permission standing there says a permit was once granted and not that it
-    still holds.
+    over. Empty on every other road, a refused permit's and the ordinary
+    measurement's included: a count the ceiling lets through publishes on
+    that count and earns no exemption. Carried here rather than re-read from
+    the comment, because a permission standing there says a permit was once
+    granted and not that it still holds.
 
     `refused` says a `permit_only` caller's permit declined and nothing was
     measured in its place. It is a hold like any other here -- nothing is

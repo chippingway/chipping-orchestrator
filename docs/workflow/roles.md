@@ -917,8 +917,7 @@ is looked up and no provenance is derived. Failing both, there is only `pr_numbe
 currently records, which is an implementation as often as a plan — so the hold reads the discussion provenance through
 the implementing stage's own `_recorded_pr_is_the_plan`, about the one snapshot it read, since past the handoff a plan
 is told from an implementation by the commit its head is on and two reads would leave a window for a human push. That
-snapshot is read whole where the fetch is guarded, because a PyGithub pull request is lazy and the request that can
-fail is the first attribute access rather than the fetch itself; anything unreadable parks rather than escaping. An
+snapshot is read whole inside the guard around its fetch, so anything unreadable parks rather than escaping. An
 implementation PR that no entry says the candidate was measured against is left alone — rewriting its description
 would replace a human's account of a change under review with a notice about a different one. A provenance that could
 not be established is not the same answer and fails closed. Past that gate, the identity, the head the pull request is
@@ -1368,8 +1367,9 @@ rather than a convention:
   otherwise pass every check here and fail the first child that tried to use it.
 - **The obligation is durable on both sides of the push.** The intended ref is written to `late_resources` as
   `pending` before anything is pushed (a push that landed and a process that died a statement later look identical
-  from the outside) and moved to `retained` once proved. Every failure writes `failed` and parks with the recorded
-  verdict standing, so the retry costs a GitHub read rather than an agent.
+  from the outside) and moved to `retained` once proved. A create or proof that fails behind that entry writes it
+  `failed`; a ref that cannot be named or recorded leaves no entry. Every failure parks with the recorded verdict
+  standing, so the retry costs a GitHub read rather than an agent.
 
 **The owner, again, before every step the remote keeps.** Past the snapshot the transaction re-reads the owner
 before each child it creates and before each step of the publication behind them — because a ref is an object a later

@@ -69,10 +69,8 @@ PARK_REVISION_UNANSWERED = "late_revision_unanswered"
 PARK_SINGLE_DECISION = "late_single_decision"
 
 # The shared spawn budget's own park, spelled by the engine that decides it
-# rather than again here. A late adjudication is charged to the same per-issue
-# day of tokens every other agent run is, so what stops it when that day is
-# spent is the same durable reason every other stage's gate takes -- and it has
-# to READ as that reason, because the tick that meets it next may be an initial
+# rather than again here: it has to READ as the reason every other stage's
+# gate takes, because the tick that meets it next may be an initial
 # decomposition rather than an adjudication.
 PARK_RETRY_CAP = _retry_values.PARK_RETRY_CAP
 

@@ -9,11 +9,9 @@ standing on, so what a settlement or a split owes is a PROOF that those two
 are still what they were rather than a search.
 
 So the reading lives here rather than on either of them. It is one owner
-because it is one fact -- the state and the head of one pull request -- and
-because a fetched pull request is LAZY: `get_pr` asks GitHub nothing, and the
-requests that can fail are the attribute reads behind it. A caller guarding
-only the lookup leaves those two to raise out of a road whose every other
-refusal parks, and an exception on the way to a park is a park nobody takes.
+because it is one fact -- the state and the head of one pull request -- taken
+with its lookup inside one guard, so a failure anywhere in it comes back as a
+refusal: an exception on the way to a park is a park nobody takes.
 
 The question a SETTLED split then keeps asking lives here too, and for the
 same reason the reading does: it is one fact about one pull request, and three
@@ -77,16 +75,15 @@ _MOVED_PUBLICATION = (
 class _PublicationReading:
     """One pull request as this tick found it, or the refusal it got.
 
-    Both facts together because both are requests, and a reading where either
-    did not come back is one refusal rather than a state with a head missing
-    from it.
+    Both facts together, since a reading where either did not come back is
+    one refusal rather than a state with a head missing from it.
     """
 
     state: str = ""
     head: str | None = None
     # The branch that head is the tip of, and the repository that branch
-    # lives in, read here because they come off the same lazy object as the
-    # head and a caller that fetched again for them would have a second
+    # lives in, read here because they come off the same object as the head
+    # and a caller that fetched again for them would have a second
     # request to guard. Why a publication is named by both is in
     # `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
     head_branch: str | None = None
@@ -94,7 +91,7 @@ class _PublicationReading:
     refused: bool = False
     # Whether the caller's own receipt is already on this pull request's
     # thread. Asked inside the same guarded read as the other two, because it
-    # is the same lazy object and a caller that fetched again to look would
+    # is the same object and a caller that fetched again to look would
     # have a second request to guard -- and taken only where a caller names a
     # receipt to look for, since nothing else pays a comment listing for it.
     superseded: bool = False
@@ -176,9 +173,8 @@ def _read_publication(
 ) -> _PublicationReading:
     """The state and head of the publication a verdict was taken over.
 
-    Both inside one refusal, for the reason the module says: the lookup asks
-    GitHub nothing and the two attribute reads behind it are what talk. What
-    comes back is a reading a caller may act on, or a refusal it must park on.
+    Both inside one refusal, for the reason the module says. What comes back
+    is a reading a caller may act on, or a refusal it must park on.
 
     `receipt` is a marker a caller has already stamped on this pull request if
     it acted on it before, and the answer rides the same refusal for the same
@@ -200,7 +196,7 @@ def _read_publication(
 def _publication_facts(
     gh: GitHubClient, number: int, receipt: str,
 ) -> _PublicationReading:
-    """The lookup and the lazy reads behind it, as one reading."""
+    """The lookup and the reads off it, as one reading."""
     pull_request = gh.get_pr(number)
     head = getattr(pull_request, "head", None)
     return _PublicationReading(

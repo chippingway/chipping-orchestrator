@@ -34,9 +34,7 @@ def _read_owner(context: _LateContext) -> _OwnerState:
 
     Otherwise re-fetched rather than read off the snapshot the tick opened
     with, which is the whole point: that snapshot is as old as the run that
-    has just finished. The fetch and the state read share one guard, because a
-    PyGithub issue is lazy and the request that can fail is as likely to be
-    the attribute as the fetch.
+    has just finished. The fetch and the state read share one guard.
 
     Fails closed twice over. An exception is unreadable, and so is a state
     that is neither of the two GitHub reports.

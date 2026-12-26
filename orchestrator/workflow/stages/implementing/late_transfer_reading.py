@@ -4,8 +4,9 @@
 
 Only an authorized outstanding permission names a recoverable rewrite.
 A damaged claim cannot be overwritten as a grant, and a standing grant
-must agree with the fingerprint taken by this reading. The permit these
-readings serve is on `docs/state-machine.md#pinned-state` ("Exemption
+must agree with the fingerprint taken by this reading. A refusal here
+moves nothing; what the candidate meets past it is `late_gate`'s. The permit
+these readings serve is on `docs/state-machine.md#pinned-state` ("Exemption
 identity and rotation").
 """
 from __future__ import annotations
@@ -42,8 +43,6 @@ def _outstanding_rewrite(
 
     None for anything else: a comment carrying no permission, one this build
     cannot read whole, one already spent, and one naming some other commit.
-    Each of those leaves the candidate to the ordinary cumulative gate, which
-    is the answer a rewrite nobody can revalidate has to get.
     """
     authorization = _rewrite_reading.read_rewrite_authorization(state)
     if authorization is None or authorization.rewrite.to_sha != candidate_sha:
@@ -72,9 +71,6 @@ def _unauthorized_exemption(
     all, or one this build cannot read back whole -- refuses. Asked through
     the owner the GATE asks it through (`late_authority`), so an authorization
     means the same thing on both roads past the measurement.
-
-    Refused, nothing moves and the rewritten commit is measured by the
-    ordinary cumulative gate exactly as every other refusal here leaves it.
     """
     if _authority._publishes_on_an_exemption(gate, rewrite.from_sha):
         return ""
@@ -94,8 +90,7 @@ def _unreadable_authorization(
     authority of a transfer this owner is in the middle of deciding.
 
     So it refuses, which costs the exemption nothing: the record stays exactly
-    as it stands and the rewritten commit is measured by the ordinary gate
-    until a human settles what is on the comment.
+    as it stands until a human settles what is on the comment.
 
     A group describing some OTHER commit is not that claim and is replaced
     without ceremony: the exemption moved on since, so what is left names a
@@ -124,8 +119,7 @@ def _disagreeing_authorization(gate: _late_gate_models._Gate, fingerprint: str) 
     record somebody edited or one taken under rules this build no longer
     reads the same way, and in both the honest answer is that nothing here
     knows which of the two digests the human ruled on. So the permit is
-    refused, the record is left exactly as it stands, and the rewritten commit
-    is measured by the ordinary cumulative gate.
+    refused and the record is left exactly as it stands.
 
     Asked only of a group claiming the commit this issue exempts, because that
     is the only one a grant would overwrite. One describing some other commit

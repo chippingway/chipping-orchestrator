@@ -212,10 +212,9 @@ def _split_began(state: PinnedState, generation: LateGeneration) -> bool:
     the write that records it, so a loop that died between the two leaves an
     empty ledger and a real issue on GitHub -- and the count the transaction
     puts down BEFORE its first create, in the same write as `splitting`, is
-    then the only thing left. A binary that rewound the phase over it (which
-    is what every record already in flight was written by) left that count
-    exactly where it was, so this is what upgrades one rather than believing
-    the boundary it now wears.
+    then the only thing left. An earlier binary that rewound the phase over it
+    left that count exactly where it was, so this is what upgrades such a
+    record rather than believing the boundary it now wears.
     """
     if state.get(_EXPECTED_CHILDREN) is not None:
         return True

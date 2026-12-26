@@ -2,9 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The push a human's adjudication already accepted, made from the settlement.
 
-No measurement, because there is nothing left to measure: a verdict read this
-exact diff and said it ships as one change. Where this seam sits among the
-pushes onto an open pull request is in
+Where this seam sits among the pushes onto an open pull request is in
 `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
@@ -60,12 +58,9 @@ def _publishes_approved(gate: _late_gate_models._Gate, branch: str) -> bool:
     The lease is required rather than defaulted: nothing measures this
     candidate again.
 
-    False is a refusal or a push that did not land, and the caller parks for
-    all of them: the approval and its lease are still on the record, so the
-    retry asks for the same commit against the same head once the checkout is
-    back where the verdict left it -- or, where what ended was the publication
-    itself, once a human has said what an accepted commit with no pull request
-    to join should do.
+    False is a refusal or a push that did not land, with the approval and its
+    lease left on the record; the park and the retry are the caller's
+    (`decomposition/late_verdict_push`).
 
     The settlement rides the same call the gated tail makes, so a permission
     a rewrite left standing is answered here too -- and it is answered with no

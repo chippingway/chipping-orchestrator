@@ -204,11 +204,9 @@ def _closed_over_notice(
 ) -> bool:
     """Fetch the held pull request and hand it its supersession.
 
-    The fetch is guarded here rather than left to the helper, because a
-    PyGithub pull request is lazy and the request that can fail is as likely
-    to be this one as the write behind it -- and by the time this runs the
-    children are already live, so an exception would strand them behind a
-    traceback instead of behind a retry.
+    The fetch is guarded here rather than left to the helper, because by the
+    time this runs the children are already live, so an exception would
+    strand them behind a traceback instead of behind a retry.
     """
     try:
         held = context.gh.get_pr(number)

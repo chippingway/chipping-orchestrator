@@ -41,7 +41,7 @@ _IDENTITY_FLOORS = MappingProxyType({
 # below reads it too.
 _FROZEN_PAIR = ("candidate_sha", "base_sha")
 
-# What a family's own record is read without.
+# The fields a family's own record cannot be read without, each required set.
 _FAMILY_CONTEXT = MappingProxyType({
     _events.LateEventFamily.MEASUREMENT: (
         *_FROZEN_PAIR, "threshold", "additions", "phase",
@@ -69,8 +69,8 @@ def check_record(event: _events.LateEvent, generation: LateGeneration) -> None:
 
     Three questions in the order they answer each other: whether the event
     describes its own family, whether the generation's fields are what they
-    claim to be, and whether the generation carries what THIS family's record
-    is supposed to be readable without.
+    claim to be, and whether the generation carries the fields THIS family's
+    record cannot be read without.
     """
     event.check()
     check_generation(generation)

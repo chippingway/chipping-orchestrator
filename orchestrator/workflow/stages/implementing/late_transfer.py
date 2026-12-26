@@ -36,17 +36,20 @@ _CARRIED_OVER = "carries an adjudicated change through a workflow rewrite"
 
 
 def _carried_over(gate: _late_gate_models._Gate, candidate_sha: str) -> str:
-    """Carry the exemption onto this rewritten commit, or "" if it may not.
+    """Grant this rewritten commit a transfer permit, or "" where it may not.
+
+    A grant records the permission and the publication debt it licenses; the
+    exemption itself stays on the accepted commit until the receipt of that
+    push rotates it (`late_rotation`).
 
     Answered before anything is measured and before anything is pushed, and
     answered in silence for every candidate that is not a rewrite of an
     accepted one: a squash of work nobody adjudicated is the ordinary case,
     and a line about it on every approval would say nothing.
 
-    Past that, a refusal IS worth a line. What it means is that a change a
-    human already ruled on is about to be measured again and may be routed
-    back into adjudication with the branch already approved, so the reason is
-    said out loud even though nothing is parked over it.
+    Past that, a refusal IS worth a line: a change a human already ruled on
+    will not publish on that ruling, so the reason is said out loud even
+    though nothing is parked over it.
     """
     rewrite = gate.rewrite or _late_transfer_reading._outstanding_rewrite(gate.state, candidate_sha)
     if rewrite is None or rewrite.to_sha != candidate_sha:

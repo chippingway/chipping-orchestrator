@@ -3,7 +3,7 @@
 """Read outstanding branches, held snapshots, consumer issues, and snapshot ownership.
 
 Opaque obligations remain blocking, unreadable consumers retain their refs --
-a lazy issue's state or labels failing past the lookup included -- and only
+a consumer whose state or labels fail past the lookup included -- and only
 the snapshot derived from this generation's identity belongs to it.
 Consumers are the ones the ledger records, never the manifest the caller
 tracks, so an umbrella whose edit replaced its children still reads the
@@ -175,13 +175,10 @@ class _ConsumerReading:
     def _fetched(self, consumer: int) -> tuple[Issue, str | None]:
         """Fetch one consumer and take every read the proof will ask of it.
 
-        The lookup is not the only request. The issue it hands back can be a
-        lazy one, whose first attribute read IS the fetch -- so a consumer
-        whose state or labels cannot be read fails past the lookup, and has
-        to fail here, inside the one guard, rather than raise out of the pass
-        and take the branch half down with it. The state is asked first for
-        that reason alone: it is what the proof reads, and asking it here is
-        what leaves the proof reading an issue that already answered.
+        Every read the proof asks of the consumer is taken here, inside the
+        one guard, so a consumer whose state or labels cannot be read fails
+        here rather than raising out of the pass and taking the branch half
+        down with it, and the proof reads an issue that already answered.
         """
         fetched = self.gh.get_issue(consumer)
         issue_is_closed(fetched)

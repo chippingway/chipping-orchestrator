@@ -65,15 +65,17 @@ authenticated on the host before the orchestrator starts. Per-role detail:
 
 Every clean committed candidate passes the size gate before it publishes, on the implementing stage's first push and on
 every push onto a pull request the remote already carries. A commit a record already decided about (an authorized
-exemption, the gate's own approval, a publication its pull request already carries, or a workflow rewrite the exemption
-was carried onto) publishes without a reading, and so does new work under `DECOMPOSE=off`. Any other candidate has its
-pair frozen and its added lines counted against `MAX_ADDED_LINES`; one strictly past the ceiling is held unpublished and
-routed to `workflow:decomposing`, where a read-only decomposer adjudicates it: a `split` cuts children from a snapshot
-of the candidate and supersedes its pull request, a `single` parks for a human, and a `question` asks one. An
-adjudicated candidate that stays oversized publishes unsplit only on an operator's
-`/orchestrator authorize-oversized <commit>`, under an exemption naming that commit alone. What the gate measures, what
-an adjudication is asked and may answer, the owner read a finished run passes, what each verdict earns, the order a
-cleared split runs in, and what a human can still change while the candidate is frozen:
+exemption, the gate's own approval, a publication its pull request already carries, or a workflow rewrite granted a
+permit to carry the exemption over) publishes without a reading, and so does new work under `DECOMPOSE=off`. A crash
+recovery holding a rewrite permit is asked that permit alone, and a refusal there is handed back unmeasured. Any other
+candidate has its pair frozen and its added lines counted against `MAX_ADDED_LINES`; one strictly past the ceiling is
+held unpublished and routed to `workflow:decomposing`, where a read-only decomposer adjudicates it: a `split` cuts
+children from a snapshot of the candidate and supersedes its pull request, a `single` parks for a human, and a
+`question` asks one. An adjudicated candidate that stays oversized publishes unsplit only on an operator's
+`/orchestrator authorize-oversized <commit>`, under an exemption naming that commit alone, and an oversized commit an
+exemption names with no authorization behind it is parked for that command rather than adjudicated again. What the gate
+measures, what an adjudication is asked and may answer, the owner read a finished run passes, what each verdict earns,
+the order a cleared split runs in, and what a human can still change while the candidate is frozen:
 [`workflow/roles.md`](workflow/roles.md#the-size-gate-a-committed-candidate-passes).
 
 ## Question stage — read-only Q&A on the `question` label

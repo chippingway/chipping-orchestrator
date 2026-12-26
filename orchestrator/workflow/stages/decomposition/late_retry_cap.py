@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The spent-budget park a late adjudication meets, and what lifts it.
 
-A late adjudication spends the same per-issue day of tokens every other agent
-run does, so the gate in front of its fresh spawn is the shared one on
-`workflow/engine/retry_budget.py`. What is here is the half that gate
-deliberately does not own: the park a refusal takes, the sentence it owes the
-thread, and the one reply that buys another attempt.
+A late adjudication's fresh spawn is charged to the per-issue retry budget
+the other stages' fresh spawns share, and decided by `_consume_retry_slot` on
+`workflow/engine/retry_ledger.py`; which attempts count is in
+`docs/state-machine.md#per-tick-flow-workflowengineticktick` ("The retry
+budget"). What is here is the half that decision deliberately does not own:
+the park a refusal takes, the sentence it owes the thread, and the one reply
+that buys another attempt.
 
 Why the park is staged through this mode's own park owner, why nothing
 supersedes it, and what a grant consumes are in

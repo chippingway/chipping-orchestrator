@@ -113,8 +113,7 @@ def _readable_held_pr(
     """Read the pull request to hold, or None if GitHub could not be asked.
 
     The fetch and every field the hold decides on are read together, inside
-    one guard, because a PyGithub pull request is lazy: `get_pr` asks GitHub
-    nothing and the request that can fail is the first attribute read.
+    one guard, so nothing the reading raises escapes the hold.
     """
     try:
         return _read_held_pr(gh, pr_number)

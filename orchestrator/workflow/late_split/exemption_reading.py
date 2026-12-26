@@ -34,9 +34,7 @@ LATE_EXEMPT_FINGERPRINT = "late_exempt_fingerprint"
 LATE_EXEMPT_FINGERPRINT_FORMAT = "late_exempt_fingerprint_format"
 
 # What each recorded hex field has to be, at its exact length: an end of the
-# diff is a whole git object id, and the fingerprint is a whole digest. An
-# abbreviation is not a commit this domain froze and a truncated digest is not
-# a hash of anything, so neither is a value a comparison could be made on.
+# diff is a whole git object id, and the fingerprint is a whole digest.
 _IDENTITY_SHAPES = MappingProxyType({
     LATE_EXEMPT_BASE_SHA: _formats.COMMIT_LENGTHS,
     LATE_EXEMPT_CANDIDATE_SHA: _formats.COMMIT_LENGTHS,

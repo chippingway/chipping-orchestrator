@@ -61,9 +61,7 @@ LATE_REWRITE_PROOF = "late_rewrite_proof"
 
 # What each recorded hex field has to be, at its exact length: every end of
 # either contribution is a whole git object id, the lease is the whole head a
-# push was pinned against, and the fingerprint is a whole digest. An
-# abbreviation is not a commit this domain froze, and a truncated digest is
-# not a hash of anything.
+# push was pinned against, and the fingerprint is a whole digest.
 _HEX_SHAPES = MappingProxyType({
     LATE_REWRITE_FROM_SHA: _formats.COMMIT_LENGTHS,
     LATE_REWRITE_FROM_BASE_SHA: _formats.COMMIT_LENGTHS,

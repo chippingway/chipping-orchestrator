@@ -13,8 +13,11 @@ push has it either way -- and the clone is the operator-owned one, which is
 where the verifying fetch has to land anyway and is there whether or not this
 host still has the developer's checkout.
 
-Every failure is the same shape: the ledger entry is written `failed`, a typed
-`snapshot_failed` is emitted, and the issue parks. Nothing is created,
+Every failure parks the issue and emits a typed `snapshot_failed` wherever
+telemetry accepts the generation as a late record. A create or a proof that
+fails behind a recorded obligation also writes its ledger entry `failed`; a
+ref that cannot be named, or an obligation that cannot be recorded, leaves no
+entry to write. Nothing is created,
 superseded, or activated on the strength of a snapshot nobody could prove, and
 the retry costs no agent -- the verdict is already recorded, so the next
 eligible tick reconciles this same step against the same frozen commit.
@@ -86,8 +89,8 @@ def _snapshot_for_split(context: _LateContext) -> str | None:
     """Preserve this generation's candidate, and name the ref that holds it.
 
     Answers the ref on success and None on every failure, having already
-    parked the issue and emitted the typed failure -- so a caller reads one
-    value and creates nothing when it is absent.
+    parked the issue -- so a caller reads one value and creates nothing when
+    it is absent.
     """
     ref = _intended_ref(context)
     if ref is None:

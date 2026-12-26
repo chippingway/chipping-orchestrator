@@ -3,9 +3,11 @@
 """Whether the human behind an adjudicated commit is one this issue can show.
 
 The exemption and the operator's authorization recorded on the `overrides`
-owner are asked together here, and the answer it gives is the
-one the gate acts on: a commit both of them name publishes without a reading,
-and a commit only the exemption names is measured like any other candidate.
+owner are asked together here, and the answer it gives is the one the gate
+acts on: a commit both of them name publishes without a reading only while
+the contribution between the pair the authorization records still
+fingerprints to its digest. A commit only the exemption names is measured,
+unless the pull request this call froze already stands on it.
 Both halves are held to naming ONE commit, and a publication debt is asked the
 same question off its own recorded basis. Nothing here deletes an
 unauthorized exemption, rewrites one, or reads one as consent.
