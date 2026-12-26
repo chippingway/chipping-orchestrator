@@ -65,7 +65,8 @@ Three non-workflow **control labels** modify behavior without occupying the work
   drift / awaiting-human / reviewer-change dev resumes, and the `documenting` initial and follow-up docs passes) and
   the stages whose agent is not a developer (the decomposer run in `decomposing`, fresh spawn and awaiting-human
   resume; the reviewer run in `validating`; and the question and discussion runs, opening round and awaiting-human
-  resume alike) all consult it. If the fresh label fetch fails, the guard allows processing to continue. A `paused`
+  resume alike) all consult it. The hold the run's return first read is the one honored, whatever a later fetch sees.
+  If the fresh label fetch fails, the guard allows processing to continue. A `paused`
   applied mid-run stops before a PR opens, the label flips, a HITL park or ACK comment posts, a docs push lands, child
   issues are created, watermarks advance, or pinned state advances past the run's own accounting -- which the tracked
   spawn landed as the run returned, before the pause is asked, and which buys the run no replay -- so a dev stage's
@@ -1125,7 +1126,8 @@ leaves the owner on `workflow:umbrella` with the resolution recorded, which the 
 ### Pinned state
 
 Per-issue durable state lives in a single **pinned comment** on the issue (`<!--orchestrator-state {...json...}-->`).
-`github.pinned_state` defines the model (`PinnedState`), `github.pinned_wire_format` the wire format
+`github.pinned_state` defines the model (`PinnedState`, which `orchestrator.github` publishes, built from keywords and
+carrying its payload as `state_data` alone), `github.pinned_wire_format` the wire format
 (`pinned_state_body`), and `github.pinned_admission` the admission rules (`admit_pinned_comment`).
 `GitHubStateMixin` in `github.pinned_comments` reads and writes the comment. Its reader trusts a comment as state
 only when it is authored by the account backing the orchestrator's token AND its whole body is the marker, so neither
@@ -1366,7 +1368,8 @@ The keys that matter for the state machine fall into a few groups:
   late split writes the count ahead of its first create too, so a
   `children` register standing beside no integer `expected_children_count` is no split the
   [half-finished recovery](delivery-stages.md#_handle_decomposing-label-workflowdecomposing) can finish: it parks the
-  parent with every recorded child kept rather than seeding or finalizing over it.
+  parent with every recorded child kept rather than seeding or finalizing over it. A parent carrying no split marker at
+  all is one whose split never started, a current answer rather than unsupported input.
   `split_rationale` is the decomposer's account of the split — on a parent that is no umbrella, the work it kept for the
   parent's own pass — as the manifest's optional `rationale` gave it, stripped and cut to `MAX_RATIONALE` with
   `RATIONALE_TRUNCATION_MARKER` as a late record is; a manifest whose `rationale` is missing, `null`, blank, or not a
@@ -1421,9 +1424,10 @@ The keys that matter for the state machine fall into a few groups:
   count the issue had reached as it resolved, held to the widest number a record holds: no invocation charged at or
   below it -- the source, the correction, a correction that may still have been running -- arms another attempt, so a
   correction's own rejected answer stays part of the attempt that bought it, while a later rejected run charged above it
-  may arm its own. Read only whole: a key too many or too few, a member out of its bound, or a correction not charged
-  after its source on the same comment and cycle is a damaged claim, never an absence, which nothing arms over,
-  resolves, or acts on, and no write sends a record that would not read back as itself. Whether a pending attempt's one
+  may arm its own. Read only whole: an absent field is an issue that armed nothing, while `null`, a key too many or too
+  few, a member out of its bound, or a correction not charged after its source on the same comment and cycle is a
+  damaged claim, never an absence, which nothing arms over, resolves, or acts on, and no write sends a record that
+  would not read back as itself. Whether a pending attempt's one
   launch has started is the ledgers' to say rather than this record's: that launch is owed exactly once at its source's
   charge (`OwedLaunch`, [The agent-run circuit](#the-agent-run-circuit)), so `agent_run_owed_started` at or past that
   count, or spelled as no count, is a start that may have reached a process. Its absence rules nothing out alone, since
@@ -1440,7 +1444,8 @@ The keys that matter for the state machine fall into a few groups:
   alone, as the circuit starts that charge rather than taking another -- and the receipt its accounting takes
   (`stages/decomposition/correction_room.py`); the circuit asks that of every reading it charges or starts the launch
   from (`stages/decomposition/correction_standing.py`). Its arming, exhaustion, and retirement
-  (`stages/decomposition/correction_checkpoint.py`) are guarded commits owning this field alone, so no pin, baseline,
+  (`stages/decomposition/correction_checkpoint.py`) are guarded commits that each read the attempt back over the
+  caller's comment first and own this field alone, so no pin, baseline,
   park, counter, run charge, or unknown field moves with them. An arming is decided on the field, the cycle, the
   baseline, both pins, the run ledger, the usage meter, and the usage receipts, and is refused for a source another
   charge or start followed, one whose requirements or saved conversation the record does not carry, another source's
@@ -2152,7 +2157,9 @@ The keys that matter for the state machine fall into a few groups:
   as `watermarks` and the round settlement as `spends` — both bounded by the report records' own vocabularies — the
   `frozen` handoff as `[[<pinned key>, <sha256 of its spelling>], ...]` (sorted, at most twenty), the issue-thread
   stretch its prompt `delivered` as `[<after>, <through>]` (`[]` for a road whose delivered input is its watermarks
-  alone), the full `command` the attempt ran under, the SHA-256 `prompt` revision, the `worktree`, `branch`, `before`
+  alone; a `requirements_drift` capture alone may add two more ends, the stretch of the pull request conversation its
+  prompt quoted beside the thread, and each stretch's two ends are in order), the full
+  `command` the attempt ran under, the SHA-256 `prompt` revision, the `worktree`, `branch`, `before`
   and `source` commits, the conversation the run `resumed` (`null` where it opened a fresh one, a continuation of that
   one included), the one the tick still `pinned` as it returned (`null` where the launch dropped the pin or none
   stood), the returned `session` (`null` where the CLI named none), the `outcome` — `ready` with its complete
@@ -4294,8 +4301,9 @@ The keys that matter for the state machine fall into a few groups:
   keeps two runs apart even where a hand-edited count hands them one ordinal. Every
   ordinal at or below `floor` is covered as well, and past sixteen pairs, taking another retires the lowest ordinals
   under it, so a retired receipt's replay still adds nothing; what retirement costs is that a run never accounted
-  while the floor passed it is not counted later, an undercount and never a second count. A ledger in any other
-  shape is damaged, never read as empty or written over. Its one writer is `engine/usage_checkpoint.py`, which lands
+  while the floor passed it is not counted later, an undercount and never a second count. An absent ledger is an issue
+  that accounted nothing; a ledger in any other shape, `null` included, is damaged, never read as empty, counted on, or
+  written over. Its one writer is `engine/usage_checkpoint.py`, which lands
   one invoked run's increment and receipt in one guarded commit owning the usage totals and the ledger and nothing
   else. It is bound to the repository and issue the invocation names, to the pinned comment its charge was written
   on, which the caller has to hold and which is read afresh and admitted -- a comment replacing it is refused, even
@@ -4479,7 +4487,7 @@ Its lifecycle, all on `stages/implementing/session_retirement.py`:
   `dev_session_id` holds, on the tick's state and on the reading its guarded commit lands over, so no pin is cleared
   unnamed -- marks recovery owed, and clears `dev_session_id` with both per-session counters zeroed, exactly as a
   rotation does: `dev_agent` keeps the full command, a plain backend included, and the worktree, branch, pull
-  request, issue thread, retry gates, park, and lifetime run ledger are not touched.
+  request, issue thread, retry gates, park, lifetime run ledger, and usage meter are not touched.
   Retiring a conversation the record already names changes nothing but a pin naming it again. The primitive stages
   the retirement on the tick's state; its guarded commit lands it alone over a fresh reading as well, owning only the
   record, the pin, `dev_agent`, and the two counters, so a tick whose own write is discarded leaves the

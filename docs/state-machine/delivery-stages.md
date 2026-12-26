@@ -4207,7 +4207,8 @@ describes: it answers `held` with nothing proved, measured, pushed, charged, or 
 else, no label included, so the caller's held road keeps whatever debt and park it already carries. Only a report
 written over the branch as it stands retires the flag, and every road that records one does so ahead of this seam, so a
 silent retry, or a stage a human relabelled the issue onto, publishes nothing and spends no round until that report
-exists; this seam writes an approval or freezes a pair only after that check has passed. Three pushes onto an
+exists; this seam writes an approval or freezes a pair only after that check has passed. The hold promises nothing
+about a leased approval or a frozen pair that already stands beside the flag. Three pushes onto an
 open pull request do not go through this seam and are not held by the flag: the authorized size settlement
 (`late_accepted`), the implementing stage's own publication (`implementing/publication`), which pushes onto an open pull
 request when an issue that has one is relabelled to `workflow:implementing`, and the discussion stage's plan publication
@@ -7012,7 +7013,10 @@ of those recoverable without telling a human twice
      through* to the reply rather than ending the tick, because the drift hash covers the thread as well as the body:
      **every reply moves it**, so on a parked issue a reply arrives looking like an edit, and ending the tick there
      would drop it into the recovered push with the pre-reply commit shipped and the reply neither fed to anybody nor
-     consumed. The one thing that does stop a reply on an ahead branch is a settled round still owed, since the
+     consumed. On an ordinary parked conflict, a reply that resumes the existing session while the edit is deferred
+     keeps that session's pinned requirements revision, and a fresh session in its place is handed the frozen issue and
+     stamped with its revision.
+     The one thing that does stop a reply on an ahead branch is a settled round still owed, since the
      recovered push is what pays it and they share the one receipt slot. The body edit is asked first, because it
      changes what
      "resolved" means and the reply may answer a question the edit has already overtaken; a pushed answer hands back
@@ -7024,7 +7028,8 @@ of those recoverable without telling a human twice
      continue` on it is intercepted like `validating`'s: a session-failure park (`agent_silent` / `agent_timeout` /
      `agent_execution_failed`) retries the dev on the neutral `_CONTINUE_RETRY_PROMPT` instead of the literal command
      -- and a retry that becomes a fresh spawn, as every retry after an account quota retired the conversation does,
-     is re-grounded on the thread less the commands it consumed --
+     is re-grounded on the thread less the commands it consumed, and an edit to one of them remains detectable as
+     drift --
      a park needing a real answer refuses, and an auto-rebase park is left to the refresh retry-unpark
      (`_continue_command_action` / `_refuse_parked_continue`). A park left by a *reading* rather than a question is
      not answered here at all — see the transient-park note below.

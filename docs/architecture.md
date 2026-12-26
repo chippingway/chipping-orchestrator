@@ -627,7 +627,8 @@ to resume, any extra environment, the deadline, and the role spec's extra argume
 unchanged; `_run_agent_tracked` builds it from its request (`run_requests._AgentRunRequest.run_options`). All runners
 return a unified
 `AgentResult(session_id, last_message, exit_code, timed_out, stdout, stderr,`
-`interrupted, usage, invoked, unfinished_steps, terminal_failure, invocation, unaccounted)`.
+`interrupted, usage, invoked, unfinished_steps, terminal_failure, invocation, unaccounted)`, which `orchestrator.agents`
+publishes under that name alone.
 `interrupted`
 (default `False`) flags a run the runner observed exiting on SIGTERM/SIGKILL, in either form: the negative
 returncode `Popen` reports when the child itself dies from the signal (`-15` / `-9`), or the shell-convention

@@ -843,7 +843,8 @@ bounded against. Either way one candidate's record is the whole cost: every cand
 A developer's own short description of its task, bound to the requirements revision its conversation was handed, and
 the reason a supplied attachment could not be read. A completed developer invocation
 that supplies attachment lines sends them to `observations/recorder.py`. A reply with no attachment produces no
-record. Two event kinds share one payload version, `observation_version` (currently `1`), which moves whenever a
+record, and a recovered capture records no second snapshot or diagnostic: its recovery uses the outcome the capture
+recorded. Two event kinds share one payload version, `observation_version` (currently `1`), which moves whenever a
 field here changes meaning. Nothing in the workflow reads either back
 ([C-12](../contracts.md#c-12-observation-and-the-audit-recovery-exception)). These records, the
 [review batch records](#review-batch-records), and the [finding assessment records](#finding-assessment-records)
@@ -948,7 +949,8 @@ telemetry copy is bounded: nothing shortens what an agent was handed or what the
 sink's own canonical encoding, so the sync replays it into `analytics_events` — `stage` in its column and every other
 field in `extras` — with no schema change. The credentials searched for are the redactor's own selection
 (`config.credentials.secret_values`): secret-shaped environment values and the configured GitHub tokens, not issue or
-repository content, so a description is a developer's words in cleartext.
+repository content, so a description is a developer's words in cleartext. That selection lists every replacement pass
+the redactor makes, in its order, a value held twice listed twice.
 
 **Best effort, behind one boundary.** Where the sink is is read first, behind a guard of its own: settings that will not
 read are one warning, and nothing is recorded. With the sink off — `ANALYTICS_LOG_PATH` empty or `off` / `disabled` /
@@ -961,7 +963,8 @@ cannot be written either each become one warning on `orchestrator.analytics`, na
 charge ordinal, and the failures' types — no field a refused line could have held a credential in — and nothing more
 is written or tried again. The warning is attempted once inside the recorder's guard: a logger that fails loses it
 with the observation, never the caller's run. A lost record owes no export queue, checkpoint, or agent
-run, and the recorder needs no usage parse, no trajectory sink, and no database.
+run, and the recorder needs no usage parse, no trajectory sink, and no database. With the sink disabled or a recorder
+step failing, the report settles and the run is counted as it would be without an attachment.
 
 ### Review batch records
 
@@ -1002,7 +1005,7 @@ review findings are displayed by -- a marker before a fence opening on its line 
 next item, to a heading or a divider (`---`, `- - -`) at the margin, or to a non-indented line below a blank line or a
 block. A line ends where Markdown ends one: at an LF, a CRLF, or a lone carriage return. Only the telemetry copy is
 bounded; the reviewer's reply, the post, and the developer's handoff are unchanged, and the sink's best-effort boundary
-is the task snapshot's.
+is the task snapshot's: with the sink disabled or the recorder failing, the verdict is handled as without it.
 
 ### Finding assessment records
 
@@ -1013,7 +1016,7 @@ placed, bounded (16,000 characters), and versioned as a snapshot is, except that
 lines are withheld from it is placed before the first report marker the public text is read with, even one in a
 Markdown fence, never one behind a lone carriage return that text keeps. Each valid entry of a completed, identified
 run's reply is one `finding_assessment` carrying the common observation fields, `attachment_version`,
-`rubric_version`, `review_ref`, `finding_ref` (`<review_ref>#<position>`), `position`, `score`, `explanation`
+`rubric_version` (`1`), `review_ref`, `finding_ref` (`<review_ref>#<position>`), `position`, `score`, `explanation`
 (redacted, bounded at 1,000 characters), and the `head` and `report` reviewed, which an `/orchestrator continue`
 replay reads off the subject the last returned reviewer recorded.
 Each other item the line writes, and the line's
