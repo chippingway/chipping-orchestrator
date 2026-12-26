@@ -8,13 +8,10 @@ ledger distinguishes stage prose while the watermark tracks all seen ids.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
-)
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
 )
 
 # The attribute a comment's own address is read off, spelled once because
@@ -37,7 +34,7 @@ def _furthest_read(examined: list, at_least: int) -> int:
     """
     read = [at_least]
     for seen in examined:
-        identified = _payloads.as_identity(getattr(seen, _COMMENT_ID, 0))
+        identified = _pinned_values.as_identity(getattr(seen, _COMMENT_ID, 0))
         if identified is not None:
             read.append(identified)
     return max(read)
@@ -87,7 +84,7 @@ def _ours(reply, state: PinnedState) -> bool:
     the ledger without having posted the comment itself, and what it rests on
     is spelled where it lives.
     """
-    identified = _payloads.as_identity(getattr(reply, _COMMENT_ID, 0))
+    identified = _pinned_values.as_identity(getattr(reply, _COMMENT_ID, 0))
     if identified is None:
         return False
     return identified in _comments._orchestrator_ids(state)
@@ -120,4 +117,4 @@ def _names(reply) -> str:
     written = _messages._authorized_oversized_candidate(reply)
     if written is None:
         return ""
-    return _payloads.as_hex(written, _formats.COMMIT_LENGTHS) or ""
+    return _formats.as_hex(written, _formats.COMMIT_LENGTHS) or ""

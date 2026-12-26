@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_text as _pinned_text, pinned_values as _pinned_values
 from orchestrator.workflow.late_split.obligations import (
     MAX_RESOURCE_TARGET,
     LateObligations,
@@ -90,7 +90,7 @@ def read_consumers(raw: Any) -> _Ledger:
     """
     if not isinstance(raw, list):
         return ((), _verbatim(raw))
-    numbers = tuple(_payloads.as_identity(entry) for entry in raw)
+    numbers = tuple(_pinned_values.as_identity(entry) for entry in raw)
     typed = tuple(number for number in numbers if number is not None)
     if len(typed) == len(numbers):
         return (typed, None)
@@ -119,12 +119,12 @@ def _as_resource(entry: Any) -> LateResource | None:
     """
     if not isinstance(entry, dict) or set(entry) != _ENTRY_KEYS:
         return None
-    kind = _payloads.as_member(LateResourceKind, entry[KIND_KEY])
-    recorded = _payloads.as_member(LateResourceState, entry[STATE_KEY])
+    kind = _pinned_values.as_member(LateResourceKind, entry[KIND_KEY])
+    recorded = _pinned_values.as_member(LateResourceState, entry[STATE_KEY])
     target = entry[TARGET_KEY]
     if kind is None or recorded is None:
         return None
-    if not _formats.is_bounded_text(target, MAX_RESOURCE_TARGET):
+    if not _pinned_text.is_bounded_text(target, MAX_RESOURCE_TARGET):
         return None
     return LateResource(kind=kind, target=target, resource_state=recorded)
 
@@ -147,7 +147,7 @@ def read_register(raw: Any) -> tuple[int, ...]:
     """
     if not isinstance(raw, list):
         return ()
-    numbers = tuple(_payloads.as_identity(entry) for entry in raw)
+    numbers = tuple(_pinned_values.as_identity(entry) for entry in raw)
     if any(number is None for number in numbers):
         return ()
     return numbers

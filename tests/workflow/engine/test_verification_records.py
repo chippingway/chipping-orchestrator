@@ -23,13 +23,13 @@ from dataclasses import replace
 from types import MappingProxyType
 
 from orchestrator.github import (
+    PinnedState,
     pinned_wire_format as _pinned_wire_format,
     verification_evidence as _verification_evidence,
 )
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    report_record_values as _record_values,
     verification_record_fields as _fields,
     verification_record_state as _record_state,
     verification_records as _records,
@@ -63,7 +63,7 @@ _SETTLEMENTS = 7
 
 _HISTORY_KEPT = 5
 
-_BEYOND_RECORDED = _record_values.MAX_RECORDED_NUMBER + 1
+_BEYOND_RECORDED = _pinned_values.MAX_RECORDED_NUMBER + 1
 
 # The revision floor an issue with damaged records has already raised.
 _SPENT = 3
@@ -72,7 +72,7 @@ _SPENT = 3
 # at the widest this domain records.
 _WIDEST_LABEL = max(WorkflowLabel, key=lambda label: len(str(label)))
 
-_WIDEST_COMMENT = _record_values.MAX_RECORDED_NUMBER
+_WIDEST_COMMENT = _pinned_values.MAX_RECORDED_NUMBER
 
 # The recorded review subject about another pull request, and under other
 # requirements.

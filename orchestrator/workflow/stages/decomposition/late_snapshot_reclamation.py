@@ -14,9 +14,7 @@ import logging
 from dataclasses import replace
 
 from orchestrator.git.snapshots import refs as _snapshot_refs
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-)
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceState
 from orchestrator.workflow.stages.decomposition import (

@@ -75,6 +75,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -85,7 +86,6 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
     verification_records as _records,
 )
-from orchestrator.workflow.late_split import payloads as _payloads
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -125,7 +125,7 @@ def subject_verdict(
 
 def _issue_refusal(state: PinnedState, binding: _records.EvidenceBinding) -> str:
     """Why this issue's own records leave the evidence nothing to answer for yet, or ""."""
-    if _payloads.as_identity(state.get(_PR_NUMBER)) != binding.target.publication.pr_number:
+    if _pinned_values.as_identity(state.get(_PR_NUMBER)) != binding.target.publication.pr_number:
         return "the evidence names another pull request than the one this issue records"
     if _report_delivery.owes_a_report(state):
         return "a developer report the review subject would describe is still owed"

@@ -199,12 +199,11 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.agents.models import is_shutdown_sweep_interrupted
 from orchestrator.git.worktrees import paths as _worktree_paths
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import PinnedState, client as _client
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
-    report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,
@@ -278,7 +277,7 @@ _NO_ROOM = "no room for the change request at its handoff"
 
 
 def hands_the_request_over(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
@@ -317,7 +316,7 @@ def hands_the_request_over(
 
 
 def hands_the_waiting_request_over(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
@@ -549,7 +548,7 @@ class HandedLaunch:
     @classmethod
     def of(
         cls,
-        gh: GitHubClient,
+        gh: _client.GitHubClient,
         spec: config.RepoSpec,
         issue: Issue,
         state: PinnedState,
@@ -651,7 +650,7 @@ class HandedLaunch:
         # over the same number is an anchor that replay refuses. A verdict handed
         # before handoffs anchored their post names none, and no pinned anchor --
         # not even none -- can be vouched for as its feedback.
-        anchor = _record_values.as_recorded_number(state.get(_ANCHOR))
+        anchor = _pinned_values.as_recorded_number(state.get(_ANCHOR))
         if not stood or (handed.anchor is not None and anchor == handed.anchor):
             return stood
         log.warning(

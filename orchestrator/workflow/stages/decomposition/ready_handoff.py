@@ -79,13 +79,13 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     pinned_commit_models as _commit_models,
     record_admission as _record_admission,
     report_commits as _commits,
-    report_record_values as _record_values,
     usage as _usage,
 )
 from orchestrator.workflow.engine.completion_recovery import capture_holds_the_tick
@@ -234,7 +234,7 @@ def _picks_up(
     compared = (issue, None)
     if found is None:
         reserved = commit.staging()
-        reserved.set(_PICKUP_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
+        reserved.set(_PICKUP_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
         if not _prepared(issue, commit, reserved):
             return None, None
         compared = _readings.compared(gh, issue, state, comments)

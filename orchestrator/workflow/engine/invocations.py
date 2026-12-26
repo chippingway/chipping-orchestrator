@@ -26,8 +26,9 @@ import secrets
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import run_ledger_values as _run_ledger_values
-from orchestrator.workflow.late_split import keys as _late_keys, payloads as _late_payloads
+from orchestrator.workflow.late_split import keys as _late_keys
 
 # The random half of an identity, in bytes; spelled as twice as many hex digits.
 NONCE_BYTES = 8
@@ -45,7 +46,7 @@ def cycle_of(state: PinnedState) -> int | None:
     """
     if not state.carries(_late_keys.CYCLE_ID):
         return 0
-    return _late_payloads.as_identity(state.get(_late_keys.CYCLE_ID))
+    return _pinned_values.as_identity(state.get(_late_keys.CYCLE_ID))
 
 
 def minted(started: PinnedState, issue_number: int) -> AgentInvocation:

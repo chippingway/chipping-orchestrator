@@ -42,6 +42,8 @@ from __future__ import annotations
 
 import re
 
+from orchestrator.typed_values import pinned_values as _pinned_values
+
 # The namespace one snapshot ref is written under. Everything about it is
 # deliberate: `refs/orchestrator/` is a root nothing else in this repository or
 # in GitHub's own layout writes, and `late-split/` says which of this
@@ -190,19 +192,18 @@ def is_snapshot_ref(ref: object) -> bool:
 def _number(given: object, *, name: str, kind: tuple[int, str]) -> int:
     """Return the number a ref component is built from, or refuse the ref.
 
-    The one place the numeric policy is spelled, and it is spelled as a check
-    rather than a conversion on purpose: `int(...)` accepts `True`, `2.9`, and
-    `"41"`, and these fields are read back out of a pinned comment a human can
-    edit -- so a converting builder would push a ref derived from whatever was
-    typed. `bool` is a subclass of `int`, so it is refused ahead of the class
-    check it would otherwise pass on its way to formatting as `issue-True`.
-
-    Spelled here rather than borrowed from the late domain because this
-    package is below the workflow and must not import it: a git owner that
-    reached up into `workflow/` for a predicate would make the transport
-    depend on the mode that happens to use it today.
+    The numeric policy is a check rather than a conversion on purpose:
+    `int(...)` accepts `True`, `2.9`, and `"41"`, and these fields are read
+    back out of a pinned comment a human can edit -- so a converting builder
+    would push a ref derived from whatever was typed. The check is the shared
+    `typed_values/pinned_values.whole_number`, which refuses a `bool` by name:
+    `bool` is a subclass of `int`, so `True` would otherwise pass on its way to
+    formatting as `issue-True`. Its owner loads nothing else from the package,
+    so this string policy the lineage reader consults on every pinned read
+    loads neither the git transports nor the configuration
+    (`tests/git/snapshots/test_imports.py`).
     """
     least, noun = kind
-    if isinstance(given, bool) or not isinstance(given, int) or given < least:
+    if not _pinned_values.whole_number(given) or given < least:
         raise InvalidSnapshotRef(f"{name} is not {noun}")
     return given

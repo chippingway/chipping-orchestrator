@@ -80,19 +80,14 @@ from orchestrator.git.base_sync import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     rewrite_replies as _rewrite_replies,
     rewrite_takeover_parks as _takeover_parks,
 )
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    keys as _late_keys,
-    payloads as _payloads,
-    state as _late_state,
-    validation as _late_validation,
-)
+from orchestrator.workflow.late_split import keys as _late_keys, state as _late_state, validation as _late_validation
 from orchestrator.workflow.late_split.models import LateGeneration
 
 log = logging.getLogger("orchestrator.workflow")
@@ -220,7 +215,7 @@ def _incomplete(state: PinnedState, generation: LateGeneration, issue_number: in
     recorded = _attempt_records._pending_rewrite(state)
     unadjudicable = _unadjudicable(generation, issue_number)
     refusals = (
-        (not _payloads.as_hex(state.get(_ANCHOR), _formats.COMMIT_LENGTHS), "its anchor is not a whole commit"),
+        (not _formats.as_hex(state.get(_ANCHOR), _formats.COMMIT_LENGTHS), "its anchor is not a whole commit"),
         (not recorded.is_recorded, "its record of the replay is not whole"),
         (bool(unadjudicable), unadjudicable),
         (not generation.publication.is_complete, "the late generation names no whole publication"),

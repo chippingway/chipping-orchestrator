@@ -118,8 +118,8 @@ from types import MappingProxyType
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import PinnedState, client as _client
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit as _pinned_commit,
@@ -320,17 +320,19 @@ class _Reread:
         # (`comments._track_orchestrator_comment`).
         own = state.get(_comments._ORCH_COMMENT_IDS)
         if isinstance(own, list):
-            state.set(_comments._ORCH_COMMENT_IDS, [entry for entry in own if _state._is_whole(entry)])
+            state.set(_comments._ORCH_COMMENT_IDS, [entry for entry in own if _pinned_values.whole_number(entry)])
         elif own is not None:
             state.state_data.pop(_comments._ORCH_COMMENT_IDS)
         ledger = self.read.get(_comments._ORCH_COMMENT_IDS)
         if not isinstance(ledger, list):
             ledger = []
         _comments._track_orchestrator_comment(state, *sorted(
-            entry for entry in ledger if _state._is_whole(entry)
+            entry for entry in ledger if _pinned_values.whole_number(entry)
         ))
 
-    def parks_anew(self, gh: GitHubClient, issue: Issue, since: dict, posted: set[int]) -> bool | None:
+    def parks_anew(
+        self, gh: _client.GitHubClient, issue: Issue, since: dict, posted: set[int],
+    ) -> bool | None:
         """Whether another road recorded a park on this reading since the comment read as `since`; None untold.
 
         `posted` is the orchestrator's comments this reading carries that the
@@ -384,7 +386,7 @@ class _Reread:
 
 
 def _resolved_over(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     issue: Issue,
     state: PinnedState,
     purpose: str = "bind the report its reviewer is handed",
@@ -415,7 +417,7 @@ def _resolved_over(
 
 
 def _records_in_hand(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     issue: Issue,
     state: PinnedState,
     purpose: str,
@@ -451,7 +453,7 @@ def _records_in_hand(
 
 
 def _records_stand(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     issue: Issue,
     state: PinnedState,
     resolved_over: dict,
@@ -499,7 +501,7 @@ def _records_stand(
 
 
 def _read(
-    gh: GitHubClient, issue: Issue, state: PinnedState, purpose: str,
+    gh: _client.GitHubClient, issue: Issue, state: PinnedState, purpose: str,
 ) -> PinnedState | None:
     """The comment `state` was read from, read afresh and admitted, or None logged.
 

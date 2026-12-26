@@ -49,7 +49,8 @@ from dataclasses import replace
 from types import MappingProxyType
 
 from orchestrator.git.snapshots import namespace as _namespace, refs as _snapshot_refs
-from orchestrator.workflow.late_split import events as _events, formats as _formats, telemetry as _telemetry
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import events as _events, telemetry as _telemetry
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceKind, LateResourceState
 from orchestrator.workflow.late_split.phases import LatePhase

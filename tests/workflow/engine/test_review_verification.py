@@ -115,6 +115,7 @@ _MALFORMED_MESSAGES = (
     f"{_RUN_LINE}\n{_RUN_LINE}\n{_PYTEST_STEP}\n{_END_LINE}",
     # A commit, revision, or exit status out of shape.
     _run(_PYTEST_STEP, commit=_HEAD[:-1]),
+    _run(_PYTEST_STEP, commit=f"{_HEAD}0"),
     _run(_PYTEST_STEP, commit=_HEAD.upper()),
     f"{_RUN_LINE}.\n{_PYTEST_STEP}\n{_END_LINE}",
     f"VERIFICATION: RUN\n{_PYTEST_STEP}\n{_END_LINE}",

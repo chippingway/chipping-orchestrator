@@ -31,6 +31,11 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.github import verification_evidence as _evidence
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
     report_record_fields as _report_fields,
     report_record_keys as _report_keys,
@@ -38,7 +43,6 @@ from orchestrator.workflow.engine import (
     verification_record_keys as _keys,
     verification_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # One command as it is recorded: the command line, its exit status, and the
 # transcript the artifact carries for it.
@@ -73,10 +77,10 @@ def binding_from(recorded: dict) -> _records.EvidenceBinding | None:
     a witness this format names.
     """
     run = tuple(
-        _payloads.as_hex(recorded.get(key), lengths) for key, lengths in _RUN_MEMBERS
+        _formats.as_hex(recorded.get(key), lengths) for key, lengths in _RUN_MEMBERS
     )
     target = _target_from(recorded)
-    source = _payloads.as_member(_evidence.EvidenceSource, recorded.get(_keys.SOURCE))
+    source = _pinned_values.as_member(_evidence.EvidenceSource, recorded.get(_keys.SOURCE))
     if target is None or source is None or not all(run):
         return None
     # The run half in the binding's own member order: tested commit, tree, context.
@@ -111,7 +115,7 @@ def pending_from(recorded: dict) -> _records.PendingEvidence | None:
     would skip the source it copied.
     """
     receipt = _record_values.as_receipt(recorded.get(_report_keys.RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_report_keys.REVISION))
+    revision = _pinned_values.as_recorded_number(recorded.get(_report_keys.REVISION))
     binding = binding_from(recorded)
     commands = _commands_from(recorded.get(_keys.COMMANDS))
     if not receipt or not revision or binding is None or commands is None:
@@ -176,7 +180,7 @@ def _command_from(entry: object) -> _evidence.VerifiedCommand | None:
     texts = (command, output)
     if not all(isinstance(text, str) for text in texts):
         return None
-    if not all(_record_values.carries_utf8(text) for text in texts):
+    if not all(_pinned_text.carries_utf8(text) for text in texts):
         return None
     return _evidence.VerifiedCommand(
         command=command, exit_status=exit_status, output=output,

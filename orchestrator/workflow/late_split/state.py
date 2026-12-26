@@ -6,7 +6,8 @@ The durable operations over the `late_*` group and nothing else: what a record
 reads back as, what a write leaves behind, and what a clear drops. Which keys
 that group is comes off the `keys` owner, what each field is spelled as on the
 way out comes off `encoding` and `ledger_encoding`, and what a raw value reads
-back as on the way in comes off `payloads` and `ledgers` -- so what is decided
+back as on the way in comes off the shared readers in the `typed_values`
+package, the depth reader on `models`, and `ledgers` -- so what is decided
 here is the ORDER those are applied in, which is the part a live issue's
 comment depends on.
 
@@ -32,17 +33,20 @@ from __future__ import annotations
 
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.late_split import (
     encoding as _encoding,
     endings as _endings,
-    formats as _formats,
     keys as _keys,
     ledgers as _ledgers,
-    payloads as _payloads,
     restart as _restart,
     spends as _spends,
 )
-from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.workflow.late_split.models import LateGeneration, as_depth
 from orchestrator.workflow.late_split.phases import LatePhase
 from orchestrator.workflow.late_split.publication import PublicationContext
 from orchestrator.workflow.state import WorkflowLabel
@@ -73,56 +77,56 @@ def read_late_generation(state: PinnedState) -> LateGeneration:
     away on the next pass.
     """
     return LateGeneration(
-        cycle_id=_payloads.as_identity(state.get(_keys.CYCLE_ID)) or 0,
-        generation=_payloads.as_count(state.get(_keys.GENERATION)) or 0,
-        root_issue=_payloads.as_identity(state.get(_keys.ROOT_ISSUE)) or 0,
-        current_issue=_payloads.as_identity(
+        cycle_id=_pinned_values.as_identity(state.get(_keys.CYCLE_ID)) or 0,
+        generation=_pinned_values.as_count(state.get(_keys.GENERATION)) or 0,
+        root_issue=_pinned_values.as_identity(state.get(_keys.ROOT_ISSUE)) or 0,
+        current_issue=_pinned_values.as_identity(
             state.get(_keys.CURRENT_ISSUE),
         ) or 0,
-        lineage_depth=_payloads.as_depth(state.get(_keys.LINEAGE_DEPTH)),
-        scope=_payloads.as_text(state.get(_keys.SCOPE)) or "",
-        candidate_sha=_payloads.as_hex(
+        lineage_depth=as_depth(state.get(_keys.LINEAGE_DEPTH)),
+        scope=_pinned_text.as_text(state.get(_keys.SCOPE)) or "",
+        candidate_sha=_formats.as_hex(
             state.get(_keys.CANDIDATE_SHA), _formats.COMMIT_LENGTHS,
         ) or "",
-        base_sha=_payloads.as_hex(
+        base_sha=_formats.as_hex(
             state.get(_keys.BASE_SHA), _formats.COMMIT_LENGTHS,
         ) or "",
-        threshold=_payloads.as_count(state.get(_keys.THRESHOLD)),
-        additions=_payloads.as_count(state.get(_keys.ADDITIONS)),
-        measurement_miss_count=_payloads.as_count(
+        threshold=_pinned_values.as_count(state.get(_keys.THRESHOLD)),
+        additions=_pinned_values.as_count(state.get(_keys.ADDITIONS)),
+        measurement_miss_count=_pinned_values.as_count(
             state.get(_keys.MEASUREMENT_MISS_COUNT),
         ) or 0,
-        measurement_failure=_payloads.as_member(
+        measurement_failure=_pinned_values.as_member(
             MeasurementFailure, state.get(_keys.MEASUREMENT_FAILURE),
         ),
-        phase=_payloads.as_member(LatePhase, state.get(_keys.PHASE)),
-        title_body_hash=_payloads.as_hex(
+        phase=_pinned_values.as_member(LatePhase, state.get(_keys.PHASE)),
+        title_body_hash=_formats.as_hex(
             state.get(_keys.TITLE_BODY_HASH), _formats.DIGEST_LENGTHS,
         ),
-        comment_hash=_payloads.as_hex(
+        comment_hash=_formats.as_hex(
             state.get(_keys.COMMENT_HASH), _formats.DIGEST_LENGTHS,
         ),
-        comment_watermark_id=_payloads.as_identity(
+        comment_watermark_id=_pinned_values.as_identity(
             state.get(_keys.COMMENT_WATERMARK_ID),
         ),
-        baseline_bounded=_payloads.as_flag(state.get(_keys.BASELINE_BOUNDED)),
-        plan_pr_number=_payloads.as_identity(state.get(_keys.PLAN_PR_NUMBER)),
-        plan_pr_head=_payloads.as_hex(
+        baseline_bounded=_pinned_values.as_flag(state.get(_keys.BASELINE_BOUNDED)),
+        plan_pr_number=_pinned_values.as_identity(state.get(_keys.PLAN_PR_NUMBER)),
+        plan_pr_head=_formats.as_hex(
             state.get(_keys.PLAN_PR_HEAD), _formats.COMMIT_LENGTHS,
         ) or "",
-        plan_pr_body=_payloads.as_text(state.get(_keys.PLAN_PR_BODY)),
+        plan_pr_body=_pinned_text.as_text(state.get(_keys.PLAN_PR_BODY)),
         publication=PublicationContext(
-            post_publication=_payloads.as_flag(state.get(_keys.POST_PUBLICATION)),
-            source_stage=_payloads.as_member(
+            post_publication=_pinned_values.as_flag(state.get(_keys.POST_PUBLICATION)),
+            source_stage=_pinned_values.as_member(
                 WorkflowLabel, state.get(_keys.SOURCE_STAGE),
             ),
-            published_pr_number=_payloads.as_identity(
+            published_pr_number=_pinned_values.as_identity(
                 state.get(_keys.PUBLISHED_PR_NUMBER),
             ),
-            published_sha=_payloads.as_hex(
+            published_sha=_formats.as_hex(
                 state.get(_keys.PUBLISHED_SHA), _formats.COMMIT_LENGTHS,
             ) or "",
-            replay_sha=_payloads.as_hex(
+            replay_sha=_formats.as_hex(
                 state.get(_keys.AUTO_REBASE_REPLAY_SHA), _formats.COMMIT_LENGTHS,
             ) or "",
         ),
@@ -130,24 +134,24 @@ def read_late_generation(state: PinnedState) -> LateGeneration:
             state.get(_keys.RESOURCES), state.get(_keys.CONSUMERS),
         ),
         split_children=_ledgers.read_register(state.get(_keys.SPLIT_CHILDREN)),
-        links_announced=_payloads.as_flag(state.get(_keys.LINKS_ANNOUNCED)),
+        links_announced=_pinned_values.as_flag(state.get(_keys.LINKS_ANNOUNCED)),
         owed_replies=_ledgers.read_register(state.get(_keys.OWED_REPLIES)),
-        owner_check_pending=_payloads.as_flag(
+        owner_check_pending=_pinned_values.as_flag(
             state.get(_keys.OWNER_CHECK_PENDING),
         ),
-        cancelled=_payloads.as_flag(state.get(_keys.CANCELLED)),
-        cancelled_at=_payloads.as_text(state.get(_keys.CANCELLED_AT)),
-        cancelled_phase=_payloads.as_member(
+        cancelled=_pinned_values.as_flag(state.get(_keys.CANCELLED)),
+        cancelled_at=_pinned_text.as_text(state.get(_keys.CANCELLED_AT)),
+        cancelled_phase=_pinned_values.as_member(
             LatePhase, state.get(_keys.CANCELLED_PHASE),
         ),
-        restart_pending=_payloads.as_flag(state.get(_keys.RESTART_PENDING)),
+        restart_pending=_pinned_values.as_flag(state.get(_keys.RESTART_PENDING)),
         restart_target=_restart.restart_target(
             state.get(_keys.RESTART_TARGET),
         ),
-        restart_cycle_id=_payloads.as_identity(
+        restart_cycle_id=_pinned_values.as_identity(
             state.get(_keys.RESTART_CYCLE_ID),
         ),
-        restart_predecessor=_payloads.as_identity(
+        restart_predecessor=_pinned_values.as_identity(
             state.get(_keys.RESTART_PREDECESSOR),
         ),
     )

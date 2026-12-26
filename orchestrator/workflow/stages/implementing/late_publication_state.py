@@ -8,13 +8,8 @@ three recorded fields are written together.
 """
 from __future__ import annotations
 
-from orchestrator.github import (
-    pinned_state as _pinned_state,
-)
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-)
+from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.stages.implementing import (
     state as _state,
 )
@@ -31,7 +26,7 @@ def _published_commit(state: _pinned_state.PinnedState) -> str:
     Read fail-closed like every other late commit field, so a hand-edited
     value is no publication rather than an unmeasured one.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(_state._PUBLISHED_SHA), _formats.COMMIT_LENGTHS,
     ) or ""
 
@@ -49,7 +44,7 @@ def _published_lease(state: _pinned_state.PinnedState) -> str:
     receipt that vouches for no moved head at all -- an initial publication,
     which froze no head, or one written before this pair was recorded.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(_state._PUBLISHED_LEASE), _formats.COMMIT_LENGTHS,
     ) or ""
 
@@ -66,7 +61,7 @@ def _recorded_pull_request(state: _pinned_state.PinnedState) -> int:
 
     Read fail-closed like every other late identity.
     """
-    return _payloads.as_identity(state.get(_state._PR_NUMBER)) or 0
+    return _pinned_values.as_identity(state.get(_state._PR_NUMBER)) or 0
 
 
 def _published_pull_request(state: _pinned_state.PinnedState) -> int:
@@ -83,7 +78,7 @@ def _published_pull_request(state: _pinned_state.PinnedState) -> int:
     not a search, and a search by branch answers with whatever is open on the
     ref rather than with the publication this receipt is about.
     """
-    return _payloads.as_identity(state.get(_state._PUBLISHED_PR)) or 0
+    return _pinned_values.as_identity(state.get(_state._PUBLISHED_PR)) or 0
 
 
 def _claims_a_value(state: _pinned_state.PinnedState, key: str) -> bool:

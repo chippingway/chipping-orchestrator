@@ -18,6 +18,7 @@ from typing import Any
 
 from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
@@ -109,13 +110,13 @@ _PARK_FLAGS = MappingProxyType({
 })
 
 _NOTICE_WRITES = MappingProxyType({
-    _LEDGER: [_record_values.MAX_RECORDED_NUMBER],
-    "last_action_comment_id": _record_values.MAX_RECORDED_NUMBER,
+    _LEDGER: [_pinned_values.MAX_RECORDED_NUMBER],
+    "last_action_comment_id": _pinned_values.MAX_RECORDED_NUMBER,
 })
 
 # The widest id a ledger records, which another road may already have recorded
 # by the time a park's notice is prepared: the id a reservation starts from.
-_WIDEST = _record_values.MAX_RECORDED_NUMBER
+_WIDEST = _pinned_values.MAX_RECORDED_NUMBER
 
 # Each comment a park is prepared over, at the brim: what renders beside its
 # flags to fill it exactly, the ledger another road recorded since the tick read

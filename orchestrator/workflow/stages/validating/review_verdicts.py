@@ -74,17 +74,20 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
-    report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
     run_ledger_values as _run_ledger_values,
     verification_record_state as _record_state,
     verification_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.validating import review_records as _review_records
 
 # The verdict a returned reviewer left and no disposition has dropped yet.
@@ -182,10 +185,10 @@ class EvidenceClaim:
         if not isinstance(recorded, dict) or set(recorded) != _CLAIM_MEMBERS:
             return None
         claim = cls(
-            use=_payloads.as_member(EvidenceUse, recorded[_USE]),
+            use=_pinned_values.as_member(EvidenceUse, recorded[_USE]),
             receipt=recorded[_RECEIPT],
-            revision=_record_values.as_recorded_number(recorded[_REVISION]),
-            digest=_payloads.as_hex(recorded[_DIGEST], _formats.DIGEST_LENGTHS),
+            revision=_pinned_values.as_recorded_number(recorded[_REVISION]),
+            digest=_formats.as_hex(recorded[_DIGEST], _formats.DIGEST_LENGTHS),
             passed=recorded[_PASSED],
             covers=recorded[_COVERS],
         )
@@ -241,20 +244,20 @@ class ReturnedVerdict:
             return None
         claimed = recorded[_EVIDENCE]
         evidence = None if claimed is None else EvidenceClaim.read(claimed)
-        handed = _payloads.as_count(recorded[_HANDED])
+        handed = _pinned_values.as_count(recorded[_HANDED])
         returned = cls(
-            round_n=_payloads.as_count(recorded[_ROUND]),
+            round_n=_pinned_values.as_count(recorded[_ROUND]),
             verdict=recorded[_VERDICT],
             subject=recorded[_SUBJECT],
             feedback=recorded[_FEEDBACK],
             evidence=evidence,
             handed=handed,
-            anchor=_record_values.as_recorded_number(recorded.get(_ANCHOR)),
+            anchor=_pinned_values.as_recorded_number(recorded.get(_ANCHOR)),
         )
         read_whole = (
             returned.round_n is not None,
             # Never wider than the count the handoff's room is reserved at.
-            recorded[_HANDED] is None or (handed is not None and handed <= _record_values.MAX_RECORDED_NUMBER),
+            recorded[_HANDED] is None or (handed is not None and handed <= _pinned_values.MAX_RECORDED_NUMBER),
             # An anchor only beside a handoff, naming a comment by an id no
             # wider than the one the handoff's room is reserved at. A handoff
             # beside none is one recorded before handoffs anchored their post.
@@ -268,7 +271,7 @@ class ReturnedVerdict:
             _review_subjects.ReviewSubject.identity_recorded_in(returned.subject) is not None,
             # The feedback is posted as a comment and hashed nowhere else, so
             # words UTF-8 cannot carry would raise on the post it is kept for.
-            isinstance(returned.feedback, str) and _record_values.carries_utf8(returned.feedback),
+            isinstance(returned.feedback, str) and _pinned_text.carries_utf8(returned.feedback),
             evidence is not None or claimed is None,
         )
         return returned if all(read_whole) else None
@@ -343,7 +346,7 @@ class ReturnedVerdict:
         reserved = PinnedState(comment_id=state.comment_id, state_data=dict(state.state_data))
         written = self
         if self.verdict == CHANGES_REQUESTED:
-            widest = _record_values.MAX_RECORDED_NUMBER
+            widest = _pinned_values.MAX_RECORDED_NUMBER
             written = replace(self, handed=widest, anchor=widest)
             reserved.set(_FEEDBACK_ANCHOR, widest)
             if self.anchor is None:

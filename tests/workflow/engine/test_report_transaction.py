@@ -17,10 +17,10 @@ from unittest.mock import patch
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.developer_reports import content_digest
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_publishing as _report_publishing,
     report_record_state as _record_state,
-    report_record_values as _record_values,
     report_records as _records,
     report_settlement_state as _settlement,
 )
@@ -47,7 +47,7 @@ _NEWER_REVISION = 2
 
 # A comment id past the range every recorded number is held to, which is
 # what a settled record's own reader refuses to hand back.
-_UNRECORDABLE_ID = _record_values.MAX_RECORDED_NUMBER + 1
+_UNRECORDABLE_ID = _pinned_values.MAX_RECORDED_NUMBER + 1
 
 
 class SettledTransactionTest(unittest.TestCase, support.ReportTransactionCase):

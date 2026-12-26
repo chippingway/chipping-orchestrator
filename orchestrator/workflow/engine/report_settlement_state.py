@@ -41,15 +41,14 @@ between the two named in this owner's row of it.
 from __future__ import annotations
 
 from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     handoff_fields as _handoffs,
     record_round_trips as _round_trips,
     report_record_fields as _fields,
     report_record_keys as _keys,
-    report_record_values as _record_values,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # What the handoff is written and read with where it differs from an evidence
 # handoff: the commit is written under the subject's key, and the receipt is
@@ -200,15 +199,15 @@ def _current_from(recorded: dict) -> _records.CurrentReport | None:
     """
     subject = _fields.subject_from(recorded)
     location = _fields.location_from(recorded)
-    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
-    digest = _payloads.as_hex(
+    revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
+    digest = _formats.as_hex(
         recorded.get(_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
     )
     if subject is None or location is None or not revision or not digest:
         return None
     if location.pr_number != subject.pr_number:
         return None
-    mode = _payloads.as_member(_records.ReportMode, recorded.get(_keys.MODE))
+    mode = _pinned_values.as_member(_records.ReportMode, recorded.get(_keys.MODE))
     if mode is None and _keys.MODE in recorded:
         return None
     return _records.CurrentReport(

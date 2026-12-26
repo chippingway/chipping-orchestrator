@@ -92,6 +92,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     delivery_fields as _delivery_fields,
     record_round_trips as _round_trips,
@@ -101,7 +102,6 @@ from orchestrator.workflow.engine import (
     report_records as _records,
     report_settlement_state as _settlement,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # The report debt a rewrite of the pull request's head left and no settled
 # report has paid yet.
@@ -141,10 +141,10 @@ class RewriteDebt:
         if not isinstance(recorded, dict) or set(recorded) != _MEMBERS:
             return None
         debt = cls(
-            pr_number=_record_values.as_recorded_number(recorded[_keys.PR]),
+            pr_number=_pinned_values.as_recorded_number(recorded[_keys.PR]),
             branch=_record_values.as_branch(recorded[_keys.BRANCH]),
-            previous_head=_payloads.as_hex(recorded[_keys.PREVIOUS_HEAD], _formats.COMMIT_LENGTHS),
-            rewritten_head=_payloads.as_hex(recorded[_keys.REWRITTEN_HEAD], _formats.COMMIT_LENGTHS),
+            previous_head=_formats.as_hex(recorded[_keys.PREVIOUS_HEAD], _formats.COMMIT_LENGTHS),
+            rewritten_head=_formats.as_hex(recorded[_keys.REWRITTEN_HEAD], _formats.COMMIT_LENGTHS),
         )
         read_whole = (
             debt.pr_number is not None,
@@ -284,7 +284,7 @@ def records_rewrite(state: PinnedState, rewrite: RewriteDebt) -> bool:
 
 def pinned_pull_request(state: PinnedState) -> int | None:
     """The pull request this issue pins, or None where it pins none readable."""
-    return _payloads.as_identity(state.get(_PINNED_PR))
+    return _pinned_values.as_identity(state.get(_PINNED_PR))
 
 
 def pays_the_debt(state: PinnedState, head: str) -> bool:

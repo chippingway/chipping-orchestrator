@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.workflow.late_split.formats import InvalidLateValue
+from orchestrator.typed_values.pinned_formats import InvalidLateValue
 from orchestrator.workflow.late_split.obligations import (
     LateObligations,
     LateResource,

@@ -35,11 +35,8 @@ from dataclasses import replace
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.measurement.models import MeasurementFailure
-from orchestrator.workflow.late_split import (
-    events as _events,
-    formats as _formats,
-    telemetry as _telemetry,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import events as _events, telemetry as _telemetry
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.late_split.phases import IN_FLIGHT_PHASES, LatePhase
 from orchestrator.workflow.stages.decomposition import (

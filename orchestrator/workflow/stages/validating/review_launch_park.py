@@ -57,11 +57,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from orchestrator.workflow.engine import (
-    pinned_commit_models as _commit_models,
-    report_commits as _commits,
-    report_record_values as _record_values,
-)
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import pinned_commit_models as _commit_models, report_commits as _commits
 from orchestrator.workflow.stages.implementing import state as _implementing_state
 from orchestrator.workflow.stages.validating import (
     review_claims as _claims,
@@ -206,7 +203,7 @@ def _vouches(handed: _verdicts.ReturnedVerdict, pinned: object) -> bool:
     """Whether the anchor `pinned` is the post `handed` records, or none: something cleared it."""
     if handed.anchor is None:
         return False
-    return pinned is None or _record_values.as_recorded_number(pinned) == handed.anchor
+    return pinned is None or _pinned_values.as_recorded_number(pinned) == handed.anchor
 
 
 def _prepares(launch: _handoffs.HandedLaunch) -> bool:

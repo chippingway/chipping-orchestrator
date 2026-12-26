@@ -29,7 +29,8 @@ import logging
 from collections.abc import Callable
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import report_record_values as _record_values, run_ledger as _run_ledger
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import run_ledger as _run_ledger
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
 from orchestrator.workflow.stages.implementing.state import _DEV_SESSION_ID
 from orchestrator.workflow.stages.validating import (
@@ -140,7 +141,7 @@ class _LaunchHold:
         and is what the next one is measured against.
         """
         handed = self._handed
-        anchor = _record_values.as_recorded_number(reading.get(_verdicts._FEEDBACK_ANCHOR))
+        anchor = _pinned_values.as_recorded_number(reading.get(_verdicts._FEEDBACK_ANCHOR))
         stands = reading.comment_id == self._context.state.comment_id
         stands = stands and self._allows_start(reading)
         stands = stands and handed.anchor is not None and anchor == handed.anchor

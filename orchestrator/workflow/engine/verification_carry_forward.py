@@ -86,6 +86,7 @@ from typing import Any
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github import verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     report_publication_evidence as _publication,
     review_subjects as _review_subjects,
@@ -97,7 +98,6 @@ from orchestrator.workflow.engine import (
     verification_world as _world,
 )
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence, ReportEvidenceVerdict
-from orchestrator.workflow.late_split import formats as _formats
 
 log = logging.getLogger("orchestrator.workflow")
 

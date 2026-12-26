@@ -45,8 +45,8 @@ silent validating recovery all drop them.
 """
 from __future__ import annotations
 
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.fixing import state as _state
-from orchestrator.workflow.stages.validating import state as _validating_state
 
 # The id lists the in_review route records, one per id space: the two
 # IssueComment surfaces' shared one, the inline review comments', and the
@@ -100,7 +100,7 @@ def _pending_fix_id_set(state, ids_key: str) -> set:
     """
     recorded = state.get(ids_key)
     if not isinstance(recorded, list) or not all(
-        _validating_state._is_whole(member) for member in recorded
+        _pinned_values.whole_number(member) for member in recorded
     ):
         return set()
     return set(recorded)
@@ -127,7 +127,7 @@ def _reviewer_anchor_comment(gh, pr, state):
     PR read that returned without it) -- the empty-batch refusal then holds.
     """
     anchor_id = state.get("pending_fix_reviewer_comment_id")
-    if not _validating_state._is_whole(anchor_id):
+    if not _pinned_values.whole_number(anchor_id):
         return None
     for pr_comment in gh.pr_conversation_comments_after(pr, None):
         if pr_comment.id == anchor_id:

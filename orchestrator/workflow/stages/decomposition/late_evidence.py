@@ -17,7 +17,8 @@ from pathlib import Path
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import paths as _worktree_paths
-from orchestrator.workflow.late_split import formats as _formats, validation as _late_validation
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import validation as _late_validation
 from orchestrator.workflow.late_split.models import (
     LateFailure,
     LateGeneration,

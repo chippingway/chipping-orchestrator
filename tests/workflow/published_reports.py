@@ -17,6 +17,7 @@ from functools import partial
 
 from orchestrator.github import developer_reports as _reports
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     report_delivery as _report_delivery,
@@ -24,7 +25,6 @@ from orchestrator.workflow.engine import (
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
 )
-from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.repo_values import _TEST_SPEC
@@ -77,7 +77,7 @@ def _reported(state) -> bool:
 
 def _publishes(github, issue, state, published: tuple[int, str]) -> None:
     """Post `published` -- a revision and its words -- and record it settled."""
-    pull = github.pulls.get(_payloads.as_identity(state.get("pr_number")))
+    pull = github.pulls.get(_pinned_values.as_identity(state.get("pr_number")))
     report = None if pull is None else _report_of(github, issue, state, pull, published)
     if report is None:
         return

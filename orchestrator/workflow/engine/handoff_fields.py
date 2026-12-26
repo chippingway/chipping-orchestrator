@@ -38,8 +38,8 @@ from collections.abc import Callable
 from dataclasses import astuple, dataclass
 from typing import Any
 
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import report_record_keys as _keys, report_record_values as _record_values
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.state import WorkflowLabel
 
 
@@ -73,10 +73,10 @@ class HandoffSpelling:
         if not isinstance(recorded, dict):
             return None
         receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
-        pr_number = _record_values.as_recorded_number(recorded.get(_keys.PR))
-        revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
-        head = _payloads.as_hex(recorded.get(self.head), _formats.COMMIT_LENGTHS)
-        under = _payloads.as_member(WorkflowLabel, recorded.get(_keys.SETTLED_UNDER))
+        pr_number = _pinned_values.as_recorded_number(recorded.get(_keys.PR))
+        revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
+        head = _formats.as_hex(recorded.get(self.head), _formats.COMMIT_LENGTHS)
+        under = _pinned_values.as_member(WorkflowLabel, recorded.get(_keys.SETTLED_UNDER))
         if not (receipt and pr_number and revision and head):
             return None
         if self.receipt_names is not None and not self.receipt_names(receipt, revision):

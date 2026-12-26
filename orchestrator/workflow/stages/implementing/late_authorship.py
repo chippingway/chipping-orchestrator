@@ -46,8 +46,8 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import comments as _comments
-from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.stages.implementing import state as _state
 
 log = logging.getLogger("orchestrator.workflow")
@@ -164,7 +164,7 @@ def _recovers_a_stranded_sentence(issue: Issue, state: PinnedState) -> bool:
                 for seen in thread
                 if _says(seen, owed)
                 for identified in (
-                    _payloads.as_identity(getattr(seen, _COMMENT_ID, 0)),
+                    _pinned_values.as_identity(getattr(seen, _COMMENT_ID, 0)),
                 )
                 if identified is not None
             ),
@@ -338,7 +338,7 @@ class _StampsWhatItPosts:
         for. One write, because either without the other is a record that
         disagrees with itself.
         """
-        identified = _payloads.as_identity(getattr(posted, _COMMENT_ID, 0))
+        identified = _pinned_values.as_identity(getattr(posted, _COMMENT_ID, 0))
         if identified is None:
             return
         _comments._track_orchestrator_comment(self._state, identified)

@@ -34,13 +34,13 @@ from unittest.mock import patch
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_record_state as _record_state,
     report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.implementing import (
     late_publication_state as _publication_state,
 )
@@ -57,7 +57,7 @@ _FILLER = "filler"
 # id of its own -- adds an entry anyway.
 _LEDGERS = (
     ("empty", ()),
-    ("holding the widest id", (_record_values.MAX_RECORDED_NUMBER,)),
+    ("holding the widest id", (_pinned_values.MAX_RECORDED_NUMBER,)),
 )
 
 # The id the published comment lands under while a ceiling is being measured:
@@ -72,7 +72,7 @@ _POSTED_ID = 9000000000000000001
 # measurement reserves a receipt's members at.
 _WIDEST_COMMIT = "f" * max(_formats.COMMIT_LENGTHS)
 
-_WIDEST_IDENTITY = _record_values.MAX_RECORDED_NUMBER
+_WIDEST_IDENTITY = _pinned_values.MAX_RECORDED_NUMBER
 
 _WIDEST_DIGEST = "f" * max(_formats.DIGEST_LENGTHS)
 

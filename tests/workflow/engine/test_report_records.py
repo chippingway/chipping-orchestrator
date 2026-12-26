@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from orchestrator.github import pinned_wire_format as _pinned_wire_format, pull_request_reports as _pull_request_reports
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     prompt_notes as _prompt_notes,
@@ -24,7 +25,6 @@ from orchestrator.workflow.engine import (
     report_records as _records,
     report_settlement_state as _settlement,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.implementing import (
     late_publication_state as _publication_state,
 )
@@ -58,7 +58,7 @@ _SETTLED_UNDER = "under"
 _UNCARRIABLE_RECEIPT = "issue 7 report 2"
 
 # A number past what any identity or revision may be recorded as.
-_BEYOND_RECORDED = _record_values.MAX_RECORDED_NUMBER + 1
+_BEYOND_RECORDED = _pinned_values.MAX_RECORDED_NUMBER + 1
 
 # Why a recorded report reads back as nothing.
 _REFUSAL = _record_values.RecordRefusal
@@ -97,10 +97,10 @@ def _reserved() -> int:
     would pass while the reservation drifted away from it.
     """
     entered = PinnedState()
-    _comments._reserve_comment_slot(entered, _record_values.MAX_RECORDED_NUMBER)
+    _comments._reserve_comment_slot(entered, _pinned_values.MAX_RECORDED_NUMBER)
     _review_records.reserves_the_round(entered)
     _publication_state._record_publication(
-        entered, _WIDEST_COMMIT, _WIDEST_COMMIT, _record_values.MAX_RECORDED_NUMBER,
+        entered, _WIDEST_COMMIT, _WIDEST_COMMIT, _pinned_values.MAX_RECORDED_NUMBER,
     )
     labelled, bare = PinnedState(), PinnedState()
     _settlement.record_handoff(labelled, _WIDEST_HANDOFF)

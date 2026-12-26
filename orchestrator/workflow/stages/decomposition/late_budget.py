@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_values as _pinned_values
 
 # The manifest key a proposed child declares its budget under. The prompt
 # spells it from here and so does the parser, so the number an agent is asked
@@ -33,7 +33,7 @@ def declared_budget(child: Any) -> int | None:
     if not isinstance(child, dict):
         return None
     estimated = child.get(ESTIMATE)
-    if not _formats.whole_number(estimated) or estimated < MIN_ESTIMATE:
+    if not _pinned_values.whole_number(estimated) or estimated < MIN_ESTIMATE:
         return None
     return estimated
 

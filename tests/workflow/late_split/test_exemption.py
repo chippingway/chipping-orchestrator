@@ -15,13 +15,13 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import FINGERPRINT_FORMAT
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values.pinned_formats import InvalidLateValue
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
     exemption_reading as _exemption_reading,
     keys as _late_keys,
     state as _late_state,
 )
-from orchestrator.workflow.late_split.formats import InvalidLateValue
 from tests.workflow.late_split import exemption_test_support as _exemption_support
 from tests.workflow.late_split.generation_test_support import (
     BASE_SHA,

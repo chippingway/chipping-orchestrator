@@ -13,14 +13,12 @@ import logging
 
 from orchestrator import config
 from orchestrator.git.measurement import fingerprint as _fingerprint
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
 )
-from orchestrator.workflow.late_split import (
-    overrides as _overrides,
-    payloads as _payloads,
-)
+from orchestrator.workflow.late_split import overrides as _overrides
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
@@ -321,7 +319,7 @@ def _refused(
         # next poll as somebody's fresh guidance. Zero where the thread
         # already carried our receipt -- there is no new comment, and the one
         # there was in the reading that found it.
-        said = _payloads.as_identity(getattr(posted, "id", 0)) or 0
+        said = _pinned_values.as_identity(getattr(posted, "id", 0)) or 0
     _consent_state._consumed(gate, answer, said)
     gate.state.set(_state._HELD_RECEIPT, None)
     gate.gh.write_pinned_state(gate.issue, gate.state)

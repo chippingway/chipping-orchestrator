@@ -70,13 +70,13 @@ from github.Issue import Issue
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
 )
-from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
     review_comment as _review_comment,
@@ -131,7 +131,7 @@ def _subject_still_stands(
     one pull request on another.
     """
     pr_number = (_review_subjects.ReviewSubject.identity_recorded_in(recorded) or (None,))[0]
-    pointed = _payloads.as_identity(state.get(_PR_NUMBER))
+    pointed = _pinned_values.as_identity(state.get(_PR_NUMBER))
     if pointed != pr_number:
         log.warning(
             "issue=#%d points at PR #%s now, not PR #%s its reviewer's verdict "
@@ -226,7 +226,7 @@ def _approval_stands(gh: GitHubClient, state: PinnedState) -> bool | None:
     if current is None:
         return True
     if _review_report._settled_refusal(
-        state, current, _payloads.as_identity(state.get(_PR_NUMBER)),
+        state, current, _pinned_values.as_identity(state.get(_PR_NUMBER)),
     ):
         return False
     presence = _settled_reading.still_carries(gh, state, current)
@@ -327,7 +327,7 @@ def _head_stands(
     The head is read inside the guard with the lookup, because a fetched pull
     request is lazy and the request that can fail is that attribute read.
     """
-    pr_number = _payloads.as_identity(state.get(_PR_NUMBER))
+    pr_number = _pinned_values.as_identity(state.get(_PR_NUMBER))
     if pr_number is None:
         return True
     if not head:

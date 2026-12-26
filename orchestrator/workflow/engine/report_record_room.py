@@ -36,11 +36,11 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     stage_targets as _stage_targets,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
 
 # The widest commit either member of the code-publication receipt is recorded
@@ -52,7 +52,7 @@ _WIDEST_COMMIT = "f" * max(_formats.COMMIT_LENGTHS)
 
 # The pull request the receipt names, at the ceiling every recorded number is
 # already held to.
-_WIDEST_IDENTITY = _record_values.MAX_RECORDED_NUMBER
+_WIDEST_IDENTITY = _pinned_values.MAX_RECORDED_NUMBER
 
 
 class MeasuredWrite(StrEnum):

@@ -53,8 +53,9 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import comments as _comments
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads, state as _late_state
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 
 log = logging.getLogger("orchestrator.workflow")
@@ -190,7 +191,7 @@ def _reading_undone(
         return _UNSUPERSEDED_PUBLICATION.format(
             number=number, state=reading.state,
         )
-    head = _payloads.as_hex(reading.head, _formats.COMMIT_LENGTHS)
+    head = _formats.as_hex(reading.head, _formats.COMMIT_LENGTHS)
     if head == frozen:
         return ""
     return _MOVED_PUBLICATION.format(

@@ -49,7 +49,7 @@ from pathlib import Path
 from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import creation as _worktree_creation, paths as _worktree_paths
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.stages.conflicts import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -107,7 +107,7 @@ def _makes_the_owed_move(
     recorded = ctx.state.get(_handed_claim._CONFLICT_HANDED_SHA)
     if recorded is None:
         return False
-    handed = _payloads.as_hex(recorded, _formats.COMMIT_LENGTHS)
+    handed = _formats.as_hex(recorded, _formats.COMMIT_LENGTHS)
     if not handed or sync.ahead or sync.behind:
         ctx.state.set(_handed_claim._CONFLICT_HANDED_SHA, None)
         return False

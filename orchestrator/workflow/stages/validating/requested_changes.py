@@ -70,19 +70,17 @@ from __future__ import annotations
 
 import logging
 
-from github.Issue import Issue
-
 from orchestrator import config
 from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
     guards as _guards,
     messages as _messages,
     prompts as _prompts,
-    report_record_values as _record_values,
     report_records as _records,
     usage as _usage,
 )
@@ -155,7 +153,7 @@ def _reviewer_no_verdict_park(review) -> tuple[str, str]:
 
 def _park_reviewer_no_verdict(
     gh: _client.GitHubClient,
-    issue: Issue,
+    issue,
     state: _pinned_state.PinnedState,
     reviewer_run: _models._ReviewerRun,
 ) -> None:
@@ -259,7 +257,7 @@ def _post_reviewer_feedback(
         return None
     # A whole, positive comment id and nothing else: a flag or a fraction
     # coerced to one would anchor a replay to some other comment.
-    return _record_values.as_recorded_number(getattr(reviewer_comment, "id", None))
+    return _pinned_values.as_recorded_number(getattr(reviewer_comment, "id", None))
 
 
 def _run_requested_fix(
@@ -438,7 +436,7 @@ def _answers(context: _models._RequestedChanges, handed: _verdicts.ReturnedVerdi
 
 def _park_review_cap(
     gh: _client.GitHubClient,
-    issue: Issue,
+    issue,
     state: _pinned_state.PinnedState,
     round_n: int,
 ) -> None:

@@ -70,6 +70,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -82,7 +83,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.delivery_fields import PINNED_PR_LAST_COMMENT_ID, SURFACE_PR_CONVERSATION
 from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
-from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -165,7 +165,7 @@ class DriftReading:
 
 def _read_above(state: PinnedState, lowest: int) -> int:
     """The mark the pull request's conversation was read above, as `state` records it; 0 with none below `lowest`."""
-    mark = _payloads.as_count(state.get(PINNED_PR_LAST_COMMENT_ID))
+    mark = _pinned_values.as_count(state.get(PINNED_PR_LAST_COMMENT_ID))
     return mark if mark is not None and mark < lowest else 0
 
 

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.git.publication import models as _publication
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
-from orchestrator.workflow.engine import report_record_values as _record_values
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.fixtures import _agent, approved_on
@@ -44,7 +44,7 @@ _LATER_FEEDBACK = "A later round's feedback. " * 100
 # measurement a park is taken under reserves: what decides room is then the
 # verdict the park keeps, not the slack a narrow id leaves.
 _WIDE_COMMENT = FakeComment(
-    id=_record_values.MAX_RECORDED_NUMBER - 1_000, body="picking this up", user=FakeUser("orchestrator"),
+    id=_pinned_values.MAX_RECORDED_NUMBER - 1_000, body="picking this up", user=FakeUser("orchestrator"),
 )
 
 

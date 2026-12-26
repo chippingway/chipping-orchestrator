@@ -16,7 +16,7 @@ from __future__ import annotations
 from unittest.mock import NonCallableMock
 
 from orchestrator.git.worktrees import paths as _worktree_paths
-from orchestrator.workflow.late_split import payloads as _payloads
+from orchestrator.typed_values import pinned_values as _pinned_values
 from tests.workflow import published_reports as _published_reports
 from tests.workflow.repo_values import EXISTING_CHECKOUT
 
@@ -28,7 +28,7 @@ def _seeds_the_review(github, issue, run_options, *, reported: bool) -> None:
     if not isinstance(_worktree_paths._worktree_path, NonCallableMock):
         run_options.setdefault("issue_checkout", EXISTING_CHECKOUT)
     pinned = github.pinned_data(issue.number).get("pr_number")
-    pull = github.pulls.get(_payloads.as_identity(pinned))
+    pull = github.pulls.get(_pinned_values.as_identity(pinned))
     try:
         head = None if pull is None else pull.head.sha
     except RuntimeError:

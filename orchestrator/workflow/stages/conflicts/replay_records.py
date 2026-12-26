@@ -9,11 +9,8 @@ and the publication identity; an unfinished record cannot prove an output.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    exemption_reading as _exemption_reading,
-    formats as _formats,
-    payloads as _payloads,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import exemption_reading as _exemption_reading
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
     state as _state,
@@ -48,7 +45,7 @@ def _records_the_replay(
     exist until the rebase has run. `_records_the_replayed_commit` stamps it,
     and until it does this group names no replay any reader may act on.
     """
-    number = _payloads.as_identity(pr_number)
+    number = _pinned_values.as_identity(pr_number)
     if not (number and replayed.head and replayed.base_sha):
         return
     if not _exemption_reading.is_exempt(ctx.state, replayed.head):
@@ -124,7 +121,7 @@ def _read_replay(state: PinnedState) -> _models._RecordedReplay | None:
     """
     from_sha = state.get(_state._REPLAY_FROM_SHA)
     from_base_sha = state.get(_state._REPLAY_FROM_BASE_SHA)
-    number = _payloads.as_identity(state.get(_state._REPLAY_PR_NUMBER))
+    number = _pinned_values.as_identity(state.get(_state._REPLAY_PR_NUMBER))
     if not (number and _commit(from_sha) and _commit(from_base_sha)):
         return None
     to_sha = state.get(_state._REPLAY_TO_SHA)

@@ -23,11 +23,9 @@ from orchestrator import config
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow import transitions as _transitions
-from orchestrator.workflow.late_split import (
-    payloads as _payloads,
-    state as _late_state,
-)
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_gate_models as _late_gate_models,
@@ -415,7 +413,7 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
             "issue=#%d still owes a push onto pull request #%s that will not "
             "land; holding the tick without a second notice",
             gate.issue.number,
-            _payloads.as_identity(gate.state.get(_state._PR_NUMBER)),
+            _pinned_values.as_identity(gate.state.get(_state._PR_NUMBER)),
         )
         return False
     _late_park_notices._parked(
@@ -423,7 +421,7 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
             gate.state,
         )),
         _UNPUBLISHED_DEBT.format(
-            number=_payloads.as_identity(gate.state.get(_state._PR_NUMBER)),
+            number=_pinned_values.as_identity(gate.state.get(_state._PR_NUMBER)),
         ),
         _UNPUBLISHED_DEBT_PARK.format(
             mentions=config.HITL_MENTIONS,

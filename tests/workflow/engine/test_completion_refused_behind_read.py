@@ -16,8 +16,9 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values.pinned_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.engine import completion_handoff as _handoff, report_delivery_state as _delivery_state
-from orchestrator.workflow.engine.report_record_values import MAX_RECORDED_NUMBER, RecordRefusal
+from orchestrator.workflow.engine.report_record_values import RecordRefusal
 from orchestrator.workflow.engine.report_records import DELIVERED_REPORT, DeliveredReport, ReportMode
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.engine import completion_test_support as support, report_commit_test_support as commit_support

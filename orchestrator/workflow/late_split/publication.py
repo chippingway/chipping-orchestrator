@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.state import WorkflowLabel
 from orchestrator.workflow.transitions import publishes_onto_a_pull_request
 
@@ -116,7 +116,7 @@ class PublicationContext:
                 "source stage is not one a publication is entered from "
                 f"({type(stage).__name__})",
             )
-        if not _formats.whole_number(pr_number) or pr_number <= 0:
+        if not _pinned_values.whole_number(pr_number) or pr_number <= 0:
             raise _formats.InvalidLateValue(
                 "published PR is not an identity "
                 f"({type(pr_number).__name__})",

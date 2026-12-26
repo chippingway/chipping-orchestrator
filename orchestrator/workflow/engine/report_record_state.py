@@ -58,6 +58,8 @@ import importlib
 
 from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values.pinned_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_consumed_values as _consumed,
@@ -69,8 +71,7 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.engine.record_round_trips import round_trips
-from orchestrator.workflow.engine.report_record_values import MAX_RECORDED_NUMBER, RecordRefusal
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.workflow.engine.report_record_values import RecordRefusal
 from orchestrator.workflow.state import WorkflowLabel
 
 # The two values a settlement will hold that this transaction cannot yet name:

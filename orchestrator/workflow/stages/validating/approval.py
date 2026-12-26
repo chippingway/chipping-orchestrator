@@ -154,21 +154,15 @@ from types import MappingProxyType
 from github.Issue import Issue
 
 from orchestrator.git.publication import models as _publication
-from orchestrator.github import (
-    client as _client,
-    pinned_state as _pinned_state,
-)
+from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_commits as _commits,
     review_subjects as _review_subjects,
     verification_proof as _proof,
     verify_failure_notices as _verify_failures,
 )
-from orchestrator.workflow.late_split import (
-    collapses as _collapses,
-    handoffs as _late_handoffs,
-    payloads as _payloads,
-)
+from orchestrator.workflow.late_split import collapses as _collapses, handoffs as _late_handoffs
 from orchestrator.workflow.stages.validating import (
     handoff as _handoff,
     review_comment as _review_comment,
@@ -179,7 +173,6 @@ from orchestrator.workflow.stages.validating import (
     squash_evidence as _squash_evidence,
     verify as _verify,
 )
-from orchestrator.workflow.stages.validating.models import _ReviewerRun
 from orchestrator.workflow.stages.validating.state import _PARK_REASON, _REASON_SQUASH_FAILED
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -373,7 +366,7 @@ def _squashed_and_handed_off(gate, branch: str, pr_number, held: _handoff._Held)
     # writes, so the reading behind it is measured from the last one -- or,
     # where it wrote nothing, from the comment as the tail read it before.
     squashed = _squash._squash_and_force_push(
-        held.follows(gate), branch, _payloads.as_identity(pr_number),
+        held.follows(gate), branch, _pinned_values.as_identity(pr_number),
     )
     if squashed.held:
         # The gate owns the issue from here, and it owns it in one of two
@@ -629,7 +622,7 @@ def _hands_to_documenting(
 
 
 def _finalize_validating_approval(
-    gate, reviewer_run: _ReviewerRun, branch: str,
+    gate, reviewer_run, branch: str,
 ) -> None:
     """Finalize an approved review: verify gate, the approved subject, approval
     comment, optional squash, in_review handoff watermarks, then relabel to
@@ -690,7 +683,7 @@ def _finalize_validating_approval(
     held.lands(gate.gh, gate.issue, state, _handoff.RETIRES)
 
 
-def _squashes_the_approval(gate, reviewer_run: _ReviewerRun, branch: str, held: _handoff._Held) -> None:
+def _squashes_the_approval(gate, reviewer_run, branch: str, held: _handoff._Held) -> None:
     """Record, announce, and squash an approval whose verify gate passed over the subject still standing.
 
     The approval comment is a request of its own, long enough for a push, an
@@ -735,7 +728,7 @@ def _squashes_the_approval(gate, reviewer_run: _ReviewerRun, branch: str, held: 
     _squashed_and_handed_off(gate, branch, reviewer_run.pr_number, held)
 
 
-def _stands_behind_the_gate(gate, reviewer_run: _ReviewerRun, held: _handoff._Held) -> bool | None:
+def _stands_behind_the_gate(gate, reviewer_run, held: _handoff._Held) -> bool | None:
     """Whether an approval's subject still stands once its verify gate has run; None where nothing may be written.
 
     The verification can outlast a report or evidence settling on the same

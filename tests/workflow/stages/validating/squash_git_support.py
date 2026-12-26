@@ -17,7 +17,7 @@ from unittest import mock
 
 from orchestrator import config
 from orchestrator.git import branch_transport
-from orchestrator.workflow.late_split import payloads as _payloads
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.validating import squash
 from tests.support import checkout_identity as _checkout_identity, fakes as _fakes
 from tests.workflow.stages.validating.squash_gate_support import (
@@ -302,7 +302,7 @@ class _SquashScenarioMixin:
         raw_result = squash._squash_and_force_push(
             gate,
             self.branch,
-            _payloads.as_identity(gate.state.get(PINNED_PR_NUMBER)),
+            _pinned_values.as_identity(gate.state.get(PINNED_PR_NUMBER)),
         )
         return SquashRun(outcome=raw_result, push_mock=push_mock)
 

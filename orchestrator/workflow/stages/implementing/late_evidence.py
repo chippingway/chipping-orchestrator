@@ -30,13 +30,9 @@ from orchestrator.git.measurement import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import guards as _guards
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-    state as _late_state,
-)
-from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_freeze as _freeze,
     late_park_notices as _late_park_notices,
@@ -137,7 +133,7 @@ def _holds_missing_candidate(
     )
 
 
-def _missing_candidate_park(recorded: LateGeneration) -> str:
+def _missing_candidate_park(recorded: _late_models.LateGeneration) -> str:
     """What a checkout that is gone is worth telling a human, either way."""
     if recorded.candidate_sha:
         return _MISSING_CANDIDATE_PARK.format(
@@ -198,7 +194,7 @@ def _holds_moved_candidate(
     )
 
 
-def _moved_head_park(recorded: LateGeneration) -> str:
+def _moved_head_park(recorded: _late_models.LateGeneration) -> str:
     """What a retry that cannot read its own pair is worth telling a human.
 
     Which sentence depends on whether a commit was ever named. A park that
@@ -330,7 +326,7 @@ def _holds_unpublished_commit(
     republication settles it -- while a human who wants the work changed
     instead replies with guidance, exactly as they would to that one.
     """
-    approved = _payloads.as_hex(
+    approved = _formats.as_hex(
         state.get(_state._APPROVED_SHA), _formats.COMMIT_LENGTHS,
     )
     if not approved:

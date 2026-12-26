@@ -39,12 +39,8 @@ from github.Issue import Issue
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    exemption_reading as _exemption_reading,
-    formats as _formats,
-    overrides as _overrides,
-    payloads as _payloads,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import exemption_reading as _exemption_reading, overrides as _overrides
 from orchestrator.workflow.stages.implementing import state as _state
 
 log = logging.getLogger("orchestrator.workflow")
@@ -71,7 +67,7 @@ def _restored_checkout(
     human asks it: the checkout coming back is enough on its own, and an
     operator who leaves it where it is is not told so once a poll.
     """
-    approved = _payloads.as_hex(
+    approved = _formats.as_hex(
         state.get(_state._APPROVED_SHA), _formats.COMMIT_LENGTHS,
     )
     if not approved:

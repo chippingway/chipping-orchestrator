@@ -112,11 +112,11 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
-    report_record_values as _record_values,
 )
 from orchestrator.workflow.late_split import handoffs as _late_handoffs
 from orchestrator.workflow.stages.documenting import (
@@ -400,7 +400,7 @@ def _completes(
     """
     commit = _commits.ReportCommit(ctx.gh, ctx.issue, ctx.state)
     reserved = commit.staging()
-    reserved.set(_PR_LAST_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
+    reserved.set(_PR_LAST_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
     if _stops(ctx, commit.prepares(reserved, write, ledger_entry=True), "announcing"):
         return
     try:

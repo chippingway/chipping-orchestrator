@@ -19,11 +19,9 @@ from pathlib import Path
 from orchestrator.config import models as _config_models
 from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.verification import probes as _verification_probes
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import report_delivery as _report_delivery
-from orchestrator.workflow.late_split import (
-    payloads as _payloads,
-    rewrite_values as _rewrite_values,
-)
+from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
     replay_records as _replay_records,
@@ -91,7 +89,7 @@ def _rewritten(
     known here -- and would hide the record a crashed grant left, which is
     what a caller with no evidence of its own is answered from instead.
     """
-    number = _payloads.as_identity(pr_number)
+    number = _pinned_values.as_identity(pr_number)
     if not (number and rebased and replayed.head and replayed.base_sha):
         return None
     base_sha = _publication_probes._fork_point(ctx.spec, worktree, rebased)
@@ -146,7 +144,7 @@ def _recovered(
         return None
     if recorded.from_sha != lease:
         return None
-    if recorded.pr_number != _payloads.as_identity(pr_number):
+    if recorded.pr_number != _pinned_values.as_identity(pr_number):
         return None
     return _rewritten(
         ctx, worktree,
@@ -189,7 +187,7 @@ def _replays_the_publication(
     head = getattr(getattr(pr, "head", None), "sha", None) or ""
     if not head or recorded.from_sha != head:
         return False
-    if recorded.pr_number != _payloads.as_identity(getattr(pr, "number", None)):
+    if recorded.pr_number != _pinned_values.as_identity(getattr(pr, "number", None)):
         return False
     return recorded.to_sha == _verification_probes._head_sha(worktree)
 
@@ -220,6 +218,6 @@ def _resumes_the_publication(
     head = getattr(getattr(pr, "head", None), "sha", None) or ""
     if lease != head:
         return False
-    if number != _payloads.as_identity(getattr(pr, "number", None)):
+    if number != _pinned_values.as_identity(getattr(pr, "number", None)):
         return False
     return candidate == _verification_probes._head_sha(worktree)

@@ -26,7 +26,6 @@ reader (`completion_state`) tells apart from an absent field.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterable, Mapping
 from functools import partial
 from operator import attrgetter
@@ -34,6 +33,7 @@ from types import MappingProxyType
 from typing import Any
 
 from orchestrator.agents.models import AgentInvocation
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -44,7 +44,7 @@ from orchestrator.workflow.engine import (
     report_outcome_models as _outcome_models,
     report_record_values as _record_values,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads, spends as _spends
+from orchestrator.workflow.late_split import spends as _spends
 from orchestrator.workflow.state import WorkflowLabel
 
 _STAGE = "stage"
@@ -77,12 +77,11 @@ _LOCATION_PR = "location_pr"
 _LOCATION_COMMENT = "location_comment"
 _CONTENT_DIGEST = "content"
 
-_NONCE_DIGITS = 2 * _invocations.NONCE_BYTES
-_NONCE_SHAPE = re.compile(f"[0-9a-f]{{{_NONCE_DIGITS}}}")
+_NONCE_LENGTHS = frozenset((2 * _invocations.NONCE_BYTES,))
 
-_RECORDED = _bounds.Member(_record_values.as_recorded_number)
-_DIGEST = _bounds.Member(partial(_payloads.as_hex, lengths=_formats.DIGEST_LENGTHS))
-_COMMIT = _bounds.Member(partial(_payloads.as_hex, lengths=_formats.COMMIT_LENGTHS))
+_RECORDED = _bounds.Member(_pinned_values.as_recorded_number)
+_DIGEST = _bounds.Member(partial(_formats.as_hex, lengths=_formats.DIGEST_LENGTHS))
+_COMMIT = _bounds.Member(partial(_formats.as_hex, lengths=_formats.COMMIT_LENGTHS))
 _BRANCH_NAME = _bounds.Member(_record_values.as_branch)
 _SESSION_ID = _bounds.Member(partial(_bounds.line, limit=_bounds.MAX_SESSION), optional=True)
 
@@ -95,12 +94,12 @@ _INVOCATION = MappingProxyType({
     "comment": _RECORDED,
     "cycle": _bounds.Member(_bounds.count),
     "ordinal": _RECORDED,
-    "nonce": _bounds.Member(partial(_bounds.shaped, shape=_NONCE_SHAPE)),
+    "nonce": _bounds.Member(partial(_formats.as_hex, lengths=_NONCE_LENGTHS)),
 })
 
 _PENDING = MappingProxyType({
-    _ROUTE: _bounds.Member(partial(_payloads.as_member, _routes.CompletionRoute)),
-    _ORIGIN: _bounds.Member(partial(_payloads.as_member, WorkflowLabel)),
+    _ROUTE: _bounds.Member(partial(_pinned_values.as_member, _routes.CompletionRoute)),
+    _ORIGIN: _bounds.Member(partial(_pinned_values.as_member, WorkflowLabel)),
     "requirements": _DIGEST,
     "watermarks": _bounds.Member(partial(_consumed.recorded_pairs, allowed=_consumed.consumable)),
     "spends": _bounds.Member(partial(_consumed.recorded_pairs, allowed=_spends.spendable)),
@@ -115,7 +114,7 @@ _PENDING = MappingProxyType({
     _SESSION: _SESSION_ID,
     _RESUMED: _SESSION_ID,
     _PINNED: _SESSION_ID,
-    _ACCOUNTING: _bounds.Member(partial(_payloads.as_member, _records.CaptureAccounting)),
+    _ACCOUNTING: _bounds.Member(partial(_pinned_values.as_member, _records.CaptureAccounting)),
 })
 
 # What each outcome adds: a READY report's text, or where a VERIFIED one was read and what it hashed to.
@@ -124,7 +123,7 @@ _OUTCOMES = MappingProxyType({
     _VERIFIED: MappingProxyType({
         _LOCATION_SLUG: _bounds.Member(_record_values.as_slug),
         _LOCATION_PR: _RECORDED,
-        _LOCATION_COMMENT: _bounds.Member(_record_values.as_recorded_number, optional=True),
+        _LOCATION_COMMENT: _bounds.Member(_pinned_values.as_recorded_number, optional=True),
         _CONTENT_DIGEST: _DIGEST,
     }),
 })
@@ -174,7 +173,7 @@ _RESOLVED = MappingProxyType({
         _SOURCE: _COMMIT,
     }),
     _records.CaptureStage.RETIRED: MappingProxyType({
-        _REASON: _bounds.Member(partial(_payloads.as_member, _records.RetirementReason)),
+        _REASON: _bounds.Member(partial(_pinned_values.as_member, _records.RetirementReason)),
     }),
 })
 
@@ -211,7 +210,7 @@ def read_record(
     """
     if not isinstance(raw, dict):
         return None
-    stage = _payloads.as_member(_records.CaptureStage, raw.get(_STAGE))
+    stage = _pinned_values.as_member(_records.CaptureStage, raw.get(_STAGE))
     carried = read_record(raw.get(_SUPERSEDES), handed_off=True)
     damaged = carried is None and raw.get(_SUPERSEDES) is not None
     if damaged or (handed_off and stage is not _records.CaptureStage.HANDED_OFF):

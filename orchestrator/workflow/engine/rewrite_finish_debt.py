@@ -41,9 +41,9 @@ import logging
 from orchestrator import config
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    report_record_values as _record_values,
     report_rewrite_debt as _rewrite_debt,
     report_rewrite_room as _rewrite_room,
 )
@@ -75,7 +75,7 @@ def announcement(state: PinnedState, head: str, *, announced: bool = False) -> P
     """
     written = PinnedState(state_data=copy.deepcopy(state.state_data))
     if not announced:
-        _comments._reserve_comment_slot(written, _record_values.MAX_RECORDED_NUMBER)
+        _comments._reserve_comment_slot(written, _pinned_values.MAX_RECORDED_NUMBER)
         written.set(_base_sync_state._PENDING_ANNOUNCED_EVENT, head)
         written.set(_base_sync_state._REVIEW_ROUND, 0)
         written.set(_base_sync_state._PENDING_ANNOUNCED_SHA, head)

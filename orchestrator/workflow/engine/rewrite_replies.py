@@ -50,13 +50,13 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     delivery_fields as _delivery_fields,
     messages as _messages,
 )
-from orchestrator.workflow.late_split import formats as _formats
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -89,7 +89,7 @@ class AttemptReplies:
     def past(cls, state: PinnedState) -> AttemptReplies:
         """Every reply past the shared watermark `state` carries -- all of them where none whole is recorded."""
         floor = state.get(_FLOOR)
-        return cls(after=floor if _formats.whole_number(floor) else None)
+        return cls(after=floor if _pinned_values.whole_number(floor) else None)
 
 
 def released_by(state: PinnedState, through: int | None) -> AttemptReplies | None:

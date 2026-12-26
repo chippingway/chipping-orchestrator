@@ -55,7 +55,9 @@ what the writer would post now.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from orchestrator.github import (
@@ -64,6 +66,7 @@ from orchestrator.github import (
     verification_evidence as _evidence,
 )
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
+from orchestrator.typed_values import pinned_formats as _formats
 
 # What a thread is searched for when a transaction asks whether its artifact
 # already landed. The delimiter after the receipt closes it, so a receipt that
@@ -89,23 +92,26 @@ _CLAIMED_HEADER = re.compile(
 
 # How each identity field has to be spelled for the header to carry it
 # verbatim: no delimiter, no comment terminator, and one spelling per value.
+# An object id is the shared whole-commit shape the pinned commit readers hold
+# a commit to, so the header carries exactly what they accept.
 _COUNT = re.compile("[1-9][0-9]*")
-_OBJECT_ID = re.compile("[0-9a-f]{40}|[0-9a-f]{64}")
+_OBJECT_ID = partial(_formats.is_hex_of, lengths=_formats.COMMIT_LENGTHS)
 _TOKEN = re.compile("[A-Za-z0-9_.-]{1,128}")
 _REPOSITORY = re.compile("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 
-# Every identity field, the type it is, and how it has to be spelled.
+# Every identity field, the type it is, and whether its text is spelled the one
+# way.
 _CARRIABLE = (
-    ("repository", "repository", str, _REPOSITORY),
-    ("pull request number", "pr_number", int, _COUNT),
-    ("artifact revision", "artifact_revision", int, _COUNT),
+    ("repository", "repository", str, _REPOSITORY.fullmatch),
+    ("pull request number", "pr_number", int, _COUNT.fullmatch),
+    ("artifact revision", "artifact_revision", int, _COUNT.fullmatch),
     ("tested commit", "tested_sha", str, _OBJECT_ID),
     ("tested tree", "tested_tree", str, _OBJECT_ID),
     ("target head", "target_head", str, _OBJECT_ID),
     ("review subject", "review_subject", str, _OBJECT_ID),
-    ("requirements revision", "requirements_revision", str, _TOKEN),
-    ("verification context revision", "context_revision", str, _TOKEN),
-    ("receipt", "receipt", str, _TOKEN),
+    ("requirements revision", "requirements_revision", str, _TOKEN.fullmatch),
+    ("verification context revision", "context_revision", str, _TOKEN.fullmatch),
+    ("receipt", "receipt", str, _TOKEN.fullmatch),
 )
 
 
@@ -312,7 +318,7 @@ def _refusal(artifact: VerificationArtifact) -> str | None:
     return None
 
 
-def _spelled(claimed: Any, expected: type, spelling: re.Pattern) -> bool:
+def _spelled(claimed: Any, expected: type, spelling: Callable[[str], object]) -> bool:
     """Whether one identity field is its own type and spelled the one way.
 
     `bool` is excluded from every count, since it is an `int` Python would
@@ -320,4 +326,4 @@ def _spelled(claimed: Any, expected: type, spelling: re.Pattern) -> bool:
     """
     if isinstance(claimed, bool) or not isinstance(claimed, expected):
         return False
-    return spelling.fullmatch(str(claimed)) is not None
+    return bool(spelling(str(claimed)))

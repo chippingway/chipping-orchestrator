@@ -58,16 +58,15 @@ from typing import Any
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_spelling as _spelling,
     completion_values as _bounds,
     content_hash as _content_hash,
     invocations as _invocations,
-    report_record_values as _record_values,
     run_ledger_values as _run_ledger_values,
     usage_receipts as _usage_receipts,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.decomposition import state as _state
 
 _STAGE = "stage"
@@ -82,7 +81,7 @@ MAX_DIAGNOSTIC = 1024
 
 # What every stage spells beside its stage and its source, each by its own reader.
 _CONTEXT = MappingProxyType({
-    "requirements": partial(_payloads.as_hex, lengths=_formats.DIGEST_LENGTHS),
+    "requirements": partial(_formats.as_hex, lengths=_formats.DIGEST_LENGTHS),
     "command": partial(_bounds.line, limit=_bounds.MAX_COMMAND),
     "session": partial(_bounds.line, limit=_bounds.MAX_SESSION),
     "diagnostic": partial(_bounds.line, limit=MAX_DIAGNOSTIC),
@@ -146,7 +145,7 @@ class CorrectionSource:
         """
         pins = [self._pin_moved(reading, pin) for pin in _PINS]
         recorded = reading.get(_content_hash.USER_CONTENT_HASH)
-        baseline = _payloads.as_hex(recorded, _formats.DIGEST_LENGTHS)
+        baseline = _formats.as_hex(recorded, _formats.DIGEST_LENGTHS)
         if True in pins or baseline not in {None, self.requirements}:
             return False
         if baseline is None or None in pins:
@@ -198,7 +197,7 @@ class CorrectionAttempt:
         if correction is not None:
             covered = max(covered, correction.ordinal)
         return dataclasses.replace(
-            self, stage=stage, correction=correction, floor=min(covered, _record_values.MAX_RECORDED_NUMBER),
+            self, stage=stage, correction=correction, floor=min(covered, _pinned_values.MAX_RECORDED_NUMBER),
         )
 
     def resolution(self, raw: dict) -> CorrectionAttempt | None:
@@ -207,7 +206,7 @@ class CorrectionAttempt:
         A correction is the attempt's own only where it ran on the source's
         record and cycle under a later charge, and a floor covers both.
         """
-        floor = _record_values.as_recorded_number(raw[_FLOOR])
+        floor = _pinned_values.as_recorded_number(raw[_FLOOR])
         spelled = raw.get(_CORRECTION)
         correction = None if spelled is None else _invocation(spelled)
         own = spelled is None or self.source.charged_after(correction)
@@ -270,7 +269,7 @@ def read(state: PinnedState) -> CorrectionAttempt | None:
     raw = state.get(_state._DECOMPOSER_CORRECTION)
     if not isinstance(raw, dict):
         return None
-    stage = _payloads.as_member(CorrectionStage, raw.get(_STAGE))
+    stage = _pinned_values.as_member(CorrectionStage, raw.get(_STAGE))
     if stage is None or set(raw) != _MEMBERS[stage]:
         return None
     source = _source(raw)

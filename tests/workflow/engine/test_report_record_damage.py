@@ -19,6 +19,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     delivery_fields as _delivery_fields,
@@ -46,7 +47,7 @@ _SPENDS = "spends"
 _LOCATION_PR = "location_pr"
 
 # A number past what any identity, revision, or watermark may be recorded as.
-_BEYOND_RECORDED = _record_values.MAX_RECORDED_NUMBER + 1
+_BEYOND_RECORDED = _pinned_values.MAX_RECORDED_NUMBER + 1
 
 # What every record below is refused as when asked why.
 _INVALID = _record_values.RecordRefusal.INVALID_RECORD

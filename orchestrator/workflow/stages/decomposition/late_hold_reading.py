@@ -14,7 +14,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition.late_models import (
     _HeldPr,
@@ -70,7 +70,7 @@ def _hold_subject(
         return generation.plan_pr_number
     if generation.publication.is_complete:
         return generation.publication.published_pr_number
-    return _payloads.as_identity(state.get(_PR_NUMBER))
+    return _pinned_values.as_identity(state.get(_PR_NUMBER))
 
 
 def _may_be_held(
@@ -173,7 +173,7 @@ def _read_held_pr(gh: GitHubClient, pr_number: int) -> _HeldPr:
         pull_request=held_pr,
         number=held_pr.number,
         body=held_pr.body or "",
-        head_sha=_payloads.as_hex(
+        head_sha=_formats.as_hex(
             getattr(held_pr.head, "sha", ""), _formats.COMMIT_LENGTHS,
         ) or "",
         pr_state=gh.pr_state(held_pr),

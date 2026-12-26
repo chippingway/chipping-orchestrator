@@ -43,16 +43,15 @@ import logging
 
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
-    report_record_values as _record_values,
     report_rewrite_debt as _rewrite_debt,
     report_rewrite_room as _rewrite_room,
 )
-from orchestrator.workflow.late_split import state as _late_state
-from orchestrator.workflow.late_split.models import LateFailure
+from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     late_notice as _late_notice,
     late_outcome as _late_outcome,
@@ -116,7 +115,7 @@ def _records_the_replay_debt(context: _LateContext) -> bool:
     return True
 
 
-def _recorded(state: PinnedState) -> tuple:
+def _recorded(state: _pinned_state.PinnedState) -> tuple:
     """What a published replay settles on the comment: the report debt standing, and the rounds the reviewer spent."""
     return state.get(_rewrite_debt.REWRITE_DEBT), state.get(_base_sync_state._REVIEW_ROUND)
 
@@ -157,7 +156,7 @@ def _parked_for_room(context: _LateContext, rewrite: _rewrite_debt.RewriteDebt) 
         "fit on the pinned state comment; holding the settlement",
         context.issue.number, rewrite.rewritten_head, rewrite.pr_number,
     )
-    _late_outcome._emit_failure(context, LateFailure.PR_RECONCILE_FAILED)
+    _late_outcome._emit_failure(context, _late_models.LateFailure.PR_RECONCILE_FAILED)
     if not _the_park_fits(context):
         log.error(
             "issue=#%d has no room on the pinned state comment for the park that would ask for room either; "
@@ -186,11 +185,11 @@ def _the_park_fits(context: _LateContext) -> bool:
     notice owner keeps that obligation only where it fits beside the flags
     (`late_notice._owe_notice`) and drops it once the sentence is posted.
     """
-    measured = PinnedState(state_data=copy.deepcopy(context.state.state_data))
+    measured = _pinned_state.PinnedState(state_data=copy.deepcopy(context.state.state_data))
     _late_state.write_late_generation(measured, context.generation)
     measured.state_data.pop(_late_notice.PARK_NOTICE, None)
     measured.set(_late_park_state._AWAITING_HUMAN, True)
     measured.set(_late_park_state._PARK_REASON, _late_park_state.PARK_PR_UNRECONCILED)
-    _comments._reserve_comment_slot(measured, _record_values.MAX_RECORDED_NUMBER)
-    measured.set(_late_park_state._LAST_ACTION_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
+    _comments._reserve_comment_slot(measured, _pinned_values.MAX_RECORDED_NUMBER)
+    measured.set(_late_park_state._LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
     return _report_record_state.fits_the_comment(measured.state_data)

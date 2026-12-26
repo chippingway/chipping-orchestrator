@@ -10,10 +10,10 @@ persist that staged group with their account of what the remote holds.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
     exemption_reading as _exemption_reading,
-    formats as _formats,
     overrides as _overrides,
     rewrite_fields as _rewrite_fields,
     rewrite_reading as _rewrite_reading,

@@ -10,9 +10,9 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, state as _late_state
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import phases as _late_phases, state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
-from orchestrator.workflow.late_split.phases import LatePhase
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.late_split import generation_test_support as _support
 
@@ -377,7 +377,7 @@ class LegacyCompatibilityTest(unittest.TestCase):
         # or a child's lineage, so the fields are cleared instead.
         state = _written(_support.full_generation())
         _late_state.write_late_generation(
-            state, LateGeneration(current_issue=9, phase=LatePhase.MEASURING),
+            state, LateGeneration(current_issue=9, phase=_late_phases.LatePhase.MEASURING),
         )
         self.assertEqual(state.state_data, _LEGACY_STATE)
 

@@ -18,10 +18,10 @@ from dataclasses import replace
 from orchestrator.github import verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
-    report_record_values as _record_values,
     run_ledger as _run_ledger,
     verification_record_state as _record_state,
     verification_records as _records,
@@ -95,7 +95,7 @@ LONE_SURROGATE = "1. Handle \ud800 too."
 POSTED_ID = 3_456_789_012
 
 # A count or an id one wider than the room the record's handoff is reserved at.
-_PAST_THE_ROOM = _record_values.MAX_RECORDED_NUMBER + 1
+_PAST_THE_ROOM = _pinned_values.MAX_RECORDED_NUMBER + 1
 
 RUNS_USED = 41
 
@@ -103,7 +103,7 @@ LAUNCH = "0123456789abcdef" * 4
 
 # The same, each at the widest the record's reader accepts: the count the
 # launch's charge lands on, and the post's id.
-_WIDEST = (_record_values.MAX_RECORDED_NUMBER - 1, _record_values.MAX_RECORDED_NUMBER)
+_WIDEST = (_pinned_values.MAX_RECORDED_NUMBER - 1, _pinned_values.MAX_RECORDED_NUMBER)
 
 # How far short of the comment's last character a sweep starts: past all the
 # handoff, the launch's charge, and a claimed transaction's settlement add

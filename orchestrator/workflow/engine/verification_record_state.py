@@ -67,11 +67,11 @@ import uuid
 
 from orchestrator.github import verification_artifacts as _artifacts, verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     record_round_trips as _round_trips,
     report_record_state as _report_record_state,
-    report_record_values as _record_values,
     verification_record_fields as _fields,
     verification_records as _records,
     verification_settlement_state as _settlement,
@@ -175,7 +175,7 @@ def settled_payload(
     within the comment: that entry is larger than the record it replaces, so
     a comment the settlement filled would strand the evidence as current.
     """
-    widest = _record_values.MAX_RECORDED_NUMBER
+    widest = _pinned_values.MAX_RECORDED_NUMBER
     composed = PinnedState(state_data=dict(state.state_data))
     _comments._reserve_comment_slot(composed, widest)
     settled = _settlement.settled_state(
@@ -228,7 +228,7 @@ def _latest_revision(state: PinnedState) -> int | None:
     claimed = any(state.carries(key) for key in _RECORDS)
     if not state.parsed or (claimed and not recorded):
         return None
-    floor = _record_values.as_recorded_number(state.get(_records.REVISION_FLOOR)) if recorded else 0
+    floor = _pinned_values.as_recorded_number(state.get(_records.REVISION_FLOOR)) if recorded else 0
     if floor is None:
         return None
     kept = (
