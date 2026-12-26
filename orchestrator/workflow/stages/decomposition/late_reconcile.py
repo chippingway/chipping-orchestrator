@@ -34,7 +34,7 @@ import logging
 
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import pull_request_reads as _pr_reads
-from orchestrator.workflow.late_split import payloads as _payloads
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition import (
     late_hold_release as _late_hold_release,
@@ -402,7 +402,7 @@ def _dropped_settled_pr(context: _LateContext) -> bool:
     A read that failed is neither answer, and it parks: publishing on the
     strength of it is the one thing this exists to prevent.
     """
-    pr_number = _payloads.as_identity(context.state.get(_PR_NUMBER))
+    pr_number = _pinned_values.as_identity(context.state.get(_PR_NUMBER))
     if pr_number is None:
         return True
     try:

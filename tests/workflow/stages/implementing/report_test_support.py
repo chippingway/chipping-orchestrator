@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from orchestrator.github import developer_reports as _reports
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
 from tests.workflow.engine import report_record_test_support as _record_support

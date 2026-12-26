@@ -84,7 +84,11 @@ from types import MappingProxyType
 from typing import Any
 
 from orchestrator.git.measurement.models import MeasurementFailure
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.late_split.models import LateFailure, LateVerdict
 from orchestrator.workflow.late_split.obligations import (
     MAX_RESOURCE_TARGET,
@@ -365,7 +369,7 @@ def measurement_failure_event(asked: Any, detail: Any = "") -> LateEvent:
         measurement_failure=step,
         detail=(
             None if step is None
-            else _formats.bounded_line(detail, MAX_FAILURE_DETAIL)
+            else _pinned_text.bounded_line(detail, MAX_FAILURE_DETAIL)
         ),
     )
 
@@ -415,9 +419,9 @@ def _is_typed(given: Any, wanted: Any) -> bool:
     refused with the record it arrived on.
     """
     if wanted is int:
-        return _formats.whole_number(given) and given >= 0
+        return _pinned_values.whole_number(given) and given >= 0
     if wanted is str:
-        return _formats.is_bounded_text(given, MAX_FAILURE_DETAIL)
+        return _pinned_text.is_bounded_text(given, MAX_FAILURE_DETAIL)
     if isinstance(wanted, frozenset):
         return _formats.is_hex_of(given, wanted)
     if not isinstance(given, wanted):
@@ -425,5 +429,5 @@ def _is_typed(given: Any, wanted: Any) -> bool:
     return wanted is not LateResource or (
         isinstance(given.kind, LateResourceKind)
         and isinstance(given.resource_state, LateResourceState)
-        and _formats.is_bounded_text(given.target, MAX_RESOURCE_TARGET)
+        and _pinned_text.is_bounded_text(given.target, MAX_RESOURCE_TARGET)
     )

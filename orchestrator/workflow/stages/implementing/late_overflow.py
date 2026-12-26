@@ -68,11 +68,8 @@ from dataclasses import dataclass, field
 from orchestrator import config
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.client import GitHubClient
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-    state as _late_state,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
@@ -247,7 +244,7 @@ def _frozen_entry(
     stage = entered.stage or gate.gh.workflow_label(gate.issue)
     if not publishes_onto_a_pull_request(stage):
         return _late_gate_models._PublicationEntry(refusal=_NO_SOURCE_STAGE)
-    number = _payloads.as_identity(gate.state.get(_state._PR_NUMBER))
+    number = _pinned_values.as_identity(gate.state.get(_state._PR_NUMBER))
     if not number:
         return _late_gate_models._PublicationEntry(refusal=_NO_PULL_REQUEST)
     return _entered_on(
@@ -460,12 +457,12 @@ class _PublicationReading:
                     expected=entered.branch,
                 ),
             )
-        observed = _payloads.as_hex(self.head, _formats.COMMIT_LENGTHS)
+        observed = _formats.as_hex(self.head, _formats.COMMIT_LENGTHS)
         if not observed:
             return _late_gate_models._PublicationEntry(
                 refusal=_UNREADABLE_HEAD.format(number=number),
             )
-        named = _payloads.as_hex(entered.head, _formats.COMMIT_LENGTHS)
+        named = _formats.as_hex(entered.head, _formats.COMMIT_LENGTHS)
         if entered.head and not named:
             return _late_gate_models._PublicationEntry(refusal=_UNNAMEABLE_HEAD)
         if named and named != observed and observed not in landed:
@@ -559,7 +556,7 @@ class _PublicationReading:
         reading = cls._of(gh, number)
         if reading is None:
             return None
-        observed = _payloads.as_hex(reading.head, _formats.COMMIT_LENGTHS)
+        observed = _formats.as_hex(reading.head, _formats.COMMIT_LENGTHS)
         stands = (
             reading.state == _OPEN
             and gh.is_own_repository(reading.head_repo)

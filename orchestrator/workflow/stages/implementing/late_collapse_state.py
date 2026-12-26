@@ -11,10 +11,8 @@ from __future__ import annotations
 import logging
 
 from orchestrator.github import pinned_refusal as _pinned_refusal
-from orchestrator.workflow.late_split import (
-    collapses as _collapses,
-    formats as _formats,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import collapses as _collapses
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
 )

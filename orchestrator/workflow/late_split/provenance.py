@@ -51,17 +51,17 @@ from types import MappingProxyType
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.late_split import (
     ancestry as _ancestry,
     entitlement as _entitlement,
     keys as _keys,
     ledgers as _ledgers,
     lineage as _lineage,
-    payloads as _payloads,
     phases as _late_phases,
     state as _late_state,
 )
-from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.workflow.late_split.models import LateGeneration, as_depth
 
 # Every field this decision reads off a late record, each with the test a value
 # the comment carries -- `null` included -- has to pass. The typed record reads
@@ -72,17 +72,17 @@ from orchestrator.workflow.late_split.models import LateGeneration
 # carried as anything else is kept verbatim by its reader, and the split
 # evidence answers for that one.
 _READABLE = MappingProxyType({
-    _keys.CYCLE_ID: lambda raw: _payloads.as_identity(raw) is not None,
-    _keys.GENERATION: lambda raw: _payloads.as_count(raw) is not None,
-    _keys.ROOT_ISSUE: lambda raw: _payloads.as_identity(raw) is not None,
-    _keys.CURRENT_ISSUE: lambda raw: _payloads.as_identity(raw) is not None,
-    _keys.LINEAGE_DEPTH: lambda raw: _payloads.as_depth(raw) is not None,
-    _keys.PHASE: lambda raw: _payloads.as_member(_late_phases.LatePhase, raw) is not None,
+    _keys.CYCLE_ID: lambda raw: _pinned_values.as_identity(raw) is not None,
+    _keys.GENERATION: lambda raw: _pinned_values.as_count(raw) is not None,
+    _keys.ROOT_ISSUE: lambda raw: _pinned_values.as_identity(raw) is not None,
+    _keys.CURRENT_ISSUE: lambda raw: _pinned_values.as_identity(raw) is not None,
+    _keys.LINEAGE_DEPTH: lambda raw: as_depth(raw) is not None,
+    _keys.PHASE: lambda raw: _pinned_values.as_member(_late_phases.LatePhase, raw) is not None,
     _keys.SPLIT_CHILDREN: lambda raw: bool(_ledgers.read_register(raw)),
     _keys.RESOURCES: lambda raw: raw is not None,
     _keys.CONSUMERS: lambda raw: raw is not None,
     _keys.LINKS_ANNOUNCED: lambda raw: raw is True,
-    _keys.CANCELLED_PHASE: lambda raw: _payloads.as_member(_late_phases.LatePhase, raw) is not None,
+    _keys.CANCELLED_PHASE: lambda raw: _pinned_values.as_member(_late_phases.LatePhase, raw) is not None,
 })
 
 # What every live cycle records, since each is what places it in a lineage. The

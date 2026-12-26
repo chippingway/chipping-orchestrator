@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 
 # A pinned resource target must be a bounded identifier. Telemetry carries
 # only its fingerprint, while reconciliation reads the target from the ledger.
@@ -139,7 +139,7 @@ class LateObligations:
         if self.opaque_consumers is not None:
             raise _formats.InvalidLateValue(_OPAQUE_LEDGER.format("consumers"))
         for number in numbers:
-            if not _formats.whole_number(number) or number <= 0:
+            if not _pinned_values.whole_number(number) or number <= 0:
                 raise _formats.InvalidLateValue(
                     f"consumer is not an issue ({type(number).__name__})",
                 )

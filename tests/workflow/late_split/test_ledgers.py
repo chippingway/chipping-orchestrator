@@ -6,7 +6,8 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, state as _late_state
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceKind
 from tests.workflow.late_split import generation_test_support as _support
 

@@ -66,11 +66,11 @@ from __future__ import annotations
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.conflicts import models as _models, state as _state
 from orchestrator.workflow.stages.implementing.captured_report import parks_beside_the_capture
 
@@ -98,7 +98,7 @@ def _stages_the_candidate(
     state: PinnedState, lease: str, candidate: str, pr_number,
 ) -> None:
     """Stage the publication a resume owes, for the first durable write behind it."""
-    number = _payloads.as_identity(pr_number)
+    number = _pinned_values.as_identity(pr_number)
     if not (number and _commit(lease) and _commit(candidate)) or lease == candidate:
         return
     state.set(_state._RESUME_FROM_SHA, lease)
@@ -123,7 +123,7 @@ def _saved_by_a_report_alone(
     """
     if not _commit(lease) or lease != candidate:
         return ()
-    number = _payloads.as_identity(pr_number)
+    number = _pinned_values.as_identity(pr_number)
     if number:
         return (
             (_state._RESUME_FROM_SHA, lease),
@@ -136,7 +136,7 @@ def _saved_by_a_report_alone(
 
 def _read_candidate(state: PinnedState) -> tuple[str, str, int] | None:
     """The head replaced, the commit sent, and the pull request, or None where any will not read."""
-    number = _payloads.as_identity(state.get(_state._RESUME_PR_NUMBER))
+    number = _pinned_values.as_identity(state.get(_state._RESUME_PR_NUMBER))
     lease = state.get(_state._RESUME_FROM_SHA)
     candidate = state.get(_state._RESUME_TO_SHA)
     if not (number and _commit(lease) and _commit(candidate)):

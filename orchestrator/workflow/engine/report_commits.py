@@ -104,7 +104,6 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
@@ -112,12 +111,12 @@ from typing import Any
 from github.Issue import Issue
 
 from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
     pinned_commit as _commit,
     pinned_commit_models as _models,
-    report_record_values as _record_values,
     report_records as _records,
 )
 from orchestrator.workflow.stages.implementing import state as _implementing_state
@@ -232,7 +231,7 @@ class ReportCommit:
             supported=staged.supported,
         )
         if notice:
-            reserved.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, _record_values.MAX_RECORDED_NUMBER)
+            reserved.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
         guard, kept = self._guarded(reserved, write, notice=notice or ledger_entry)
         prepared = _commit.prepare(self.gh, self.issue, guard, reserved.state_data, kept)
         self.withholds(prepared)
@@ -307,7 +306,7 @@ class ReportCommit:
 
     def _guarded(
         self, staged: PinnedState, write: ReportWrite, *, notice: bool = False,
-    ) -> tuple[_models.PinnedCommit, Mapping[str, _models.Transform]]:
+    ) -> tuple[_models.PinnedCommit, dict[str, _models.Transform]]:
         """The guard `staged` is committed under, and the fields whose two moves it keeps.
 
         A state nothing was read into stands for its own reading, so on it
@@ -348,7 +347,7 @@ class ReportCommit:
         return kept
 
     def _moved(
-        self, before: Mapping[str, Any], after: Mapping[str, Any],
+        self, before: dict[str, Any], after: dict[str, Any],
     ) -> set[str]:
         """Every field `after` spells otherwise than `before`, one that either lacks included."""
         fields = before.keys() | after.keys()
@@ -413,7 +412,7 @@ def _merged_ledger(fresh: Any, read: Any, staged: Any, *, reserving: bool = Fals
     if not reserving or ledger is _models.CONFLICT:
         return ledger
     reserved = PinnedState(state_data=_present(_comments._ORCH_COMMENT_IDS, ledger))
-    _comments._reserve_comment_slot(reserved, _record_values.MAX_RECORDED_NUMBER)
+    _comments._reserve_comment_slot(reserved, _pinned_values.MAX_RECORDED_NUMBER)
     return reserved.get(_comments._ORCH_COMMENT_IDS)
 
 
@@ -428,5 +427,4 @@ def _whole(ledger: Any) -> list[int]:
     """The entries of one ledger reading that name a comment, in its order."""
     if not isinstance(ledger, list):
         return []
-    is_whole = _validating_state._is_whole
-    return [entry for entry in ledger if is_whole(entry)]
+    return [entry for entry in ledger if _pinned_values.whole_number(entry)]

@@ -81,7 +81,7 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import FINGERPRINT_FORMAT
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 
 # The commit an operator authorized and the base it was authorized over.
 # Spelled here because this is the record's owner, and deliberately not among
@@ -201,11 +201,11 @@ class LateOversizedPublication:
         authorization to record.
         """
         for counted in (self.additions, self.threshold):
-            if not _formats.whole_number(counted) or counted < 0:
+            if not _pinned_values.whole_number(counted) or counted < 0:
                 return f"an authorized measurement is not one ({type(counted).__name__})"
         if self.additions <= self.threshold:
             return "an authorized publication is not one the gate would stop"
-        if not _formats.whole_number(self.comment_id) or self.comment_id <= 0:
+        if not _pinned_values.whole_number(self.comment_id) or self.comment_id <= 0:
             return (
                 "an authorizing comment is not an identity "
                 f"({type(self.comment_id).__name__})"
@@ -251,18 +251,18 @@ def read_publication_override(
     and a human whose comment nothing could read is asked again.
     """
     recorded = {
-        key: _payloads.as_hex(state.get(key), lengths)
+        key: _formats.as_hex(state.get(key), lengths)
         for key, lengths in _HEX_SHAPES.items()
     }
     counted = {
-        key: _payloads.as_count(state.get(key))
+        key: _pinned_values.as_count(state.get(key))
         for key in (LATE_OVERRIDE_ADDITIONS, LATE_OVERRIDE_THRESHOLD)
     }
     # Both are read as identities because both start at 1: a comment id names
     # no comment below that, and a digest scheme this build could compute is
     # never numbered there either.
     numbered = {
-        key: _payloads.as_identity(state.get(key))
+        key: _pinned_values.as_identity(state.get(key))
         for key in (LATE_OVERRIDE_COMMENT_ID, LATE_OVERRIDE_FINGERPRINT_FORMAT)
     }
     if not all(recorded.values()) or None in counted.values():
@@ -385,6 +385,6 @@ def is_authorized(state: PinnedState, candidate_sha: str) -> bool:
     override = read_publication_override(state)
     if override is None:
         return False
-    return override.publication.candidate_sha == _payloads.as_hex(
+    return override.publication.candidate_sha == _formats.as_hex(
         candidate_sha, _formats.COMMIT_LENGTHS,
     )

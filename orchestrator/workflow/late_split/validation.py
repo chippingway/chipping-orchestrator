@@ -50,7 +50,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Any
 
-from orchestrator.workflow.late_split import events as _events, formats as _formats, restart as _restart
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import events as _events, restart as _restart
 from orchestrator.workflow.late_split.models import MAX_LINEAGE_DEPTH, LateGeneration
 from orchestrator.workflow.late_split.phases import LatePhase
 from orchestrator.workflow.state import WorkflowLabel
@@ -143,7 +144,7 @@ def _check_identity(generation: LateGeneration) -> None:
     """Require the four identities every record is correlated by."""
     for name, floor in _IDENTITY_FLOORS.items():
         given = getattr(generation, name)
-        _require(_formats.whole_number(given) and given >= floor, name, given)
+        _require(_pinned_values.whole_number(given) and given >= floor, name, given)
 
 
 def _check_shape(generation: LateGeneration) -> None:
@@ -157,7 +158,7 @@ def _check_shape(generation: LateGeneration) -> None:
     depth = generation.lineage_depth
     _require(
         depth is None
-        or (_formats.whole_number(depth) and 0 <= depth <= MAX_LINEAGE_DEPTH),
+        or (_pinned_values.whole_number(depth) and 0 <= depth <= MAX_LINEAGE_DEPTH),
         "lineage_depth",
         depth,
     )
@@ -206,7 +207,7 @@ def _check_fields(generation: LateGeneration) -> None:
         "restart_predecessor": generation.restart_predecessor,
     }
     for name, given in counts.items():
-        _require(_formats.optional_count(given), name, given)
+        _require(_pinned_values.optional_count(given), name, given)
 
 
 def _require(allowed: bool, name: str, given: Any) -> None:

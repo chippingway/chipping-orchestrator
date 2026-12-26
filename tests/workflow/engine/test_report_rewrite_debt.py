@@ -28,12 +28,12 @@ from dataclasses import replace
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     report_records as _records,
     report_rewrite_debt as _rewrite_debt,
     report_settlement_state as _settlement,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from tests.workflow.fixtures import SHA_LENGTH
 
 PR = 21

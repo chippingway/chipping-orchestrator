@@ -66,11 +66,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    handoffs as _handoffs,
-    payloads as _payloads,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import handoffs as _handoffs
 
 # The head the squash is replacing and the base it is rewritten over, spelled
 # here because this is the record's owner and deliberately outside the keys
@@ -163,10 +160,10 @@ def read_pending_collapse(state: PinnedState) -> LateCollapse | None:
     branch different things: nothing at all, and a refusal.
     """
     recorded = {
-        key: _payloads.as_hex(state.get(key), lengths)
+        key: _formats.as_hex(state.get(key), lengths)
         for key, lengths in _HEX_SHAPES.items()
     }
-    collapsed = _payloads.as_identity(state.get(LATE_COLLAPSE_COUNT))
+    collapsed = _pinned_values.as_identity(state.get(LATE_COLLAPSE_COUNT))
     if not all(recorded.values()) or collapsed is None:
         return None
     if collapsed < _REWRITTEN_AT_LEAST:
@@ -199,7 +196,7 @@ def record_pending_collapse(
             raise _formats.InvalidLateValue(
                 f"a pending collapse is not one ({type(given).__name__})",
             )
-    if not _formats.whole_number(count) or count < _REWRITTEN_AT_LEAST:
+    if not _pinned_values.whole_number(count) or count < _REWRITTEN_AT_LEAST:
         raise _formats.InvalidLateValue(
             f"a squash does not replace {count!r} commits",
         )

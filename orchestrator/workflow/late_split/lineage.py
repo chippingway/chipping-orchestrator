@@ -17,8 +17,13 @@ from typing import Any
 
 from orchestrator.git.snapshots import namespace as _namespace
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import ancestry as _ancestry, formats as _formats, payloads as _payloads
-from orchestrator.workflow.late_split.models import LateGeneration
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
+from orchestrator.workflow.late_split import ancestry as _ancestry
+from orchestrator.workflow.late_split.models import LateGeneration, as_depth
 
 _ROOT_ISSUE = "late_ancestry_root_issue"
 _DEPTH = "late_ancestry_depth"
@@ -54,18 +59,18 @@ def read_late_ancestry(state: PinnedState) -> _ancestry.LateAncestry:
     without a migration.
     """
     return _ancestry.LateAncestry(
-        root_issue=_payloads.as_identity(state.get(_ROOT_ISSUE)) or 0,
-        lineage_depth=_payloads.as_depth(state.get(_DEPTH)),
-        parent_issue=_payloads.as_identity(state.get(_PARENT_ISSUE)) or 0,
-        cycle_id=_payloads.as_identity(state.get(_CYCLE_ID)) or 0,
-        generation=_payloads.as_count(state.get(_GENERATION)) or 0,
+        root_issue=_pinned_values.as_identity(state.get(_ROOT_ISSUE)) or 0,
+        lineage_depth=as_depth(state.get(_DEPTH)),
+        parent_issue=_pinned_values.as_identity(state.get(_PARENT_ISSUE)) or 0,
+        cycle_id=_pinned_values.as_identity(state.get(_CYCLE_ID)) or 0,
+        generation=_pinned_values.as_count(state.get(_GENERATION)) or 0,
         snapshot_ref=_snapshot_ref(state.get(_SNAPSHOT_REF)),
-        snapshot_sha=_payloads.as_hex(
+        snapshot_sha=_formats.as_hex(
             state.get(_SNAPSHOT_SHA), _formats.COMMIT_LENGTHS,
         ) or "",
-        mirror_first=_payloads.as_flag(state.get(_MIRROR_FIRST)),
-        base_branch=_payloads.as_text(state.get(_BASE_BRANCH)) or "",
-        scope=_payloads.as_text(state.get(_SCOPE)) or "",
+        mirror_first=_pinned_values.as_flag(state.get(_MIRROR_FIRST)),
+        base_branch=_pinned_text.as_text(state.get(_BASE_BRANCH)) or "",
+        scope=_pinned_text.as_text(state.get(_SCOPE)) or "",
     )
 
 

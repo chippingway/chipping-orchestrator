@@ -39,11 +39,11 @@ from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_artifacts import VerificationArtifact
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit as _commit,
     pinned_commit_models as _commit_models,
-    report_record_values as _record_values,
     verification_durable as _durable,
 )
 
@@ -130,7 +130,7 @@ def _reserved_ledger(fresh: Any, captured: Any, _staged: Any) -> Any:
     would reserve nothing (`comments._reserve_comment_slot`).
     """
     ledger = _tracked(fresh, captured)
-    _comments._reserve_comment_slot(ledger, _record_values.MAX_RECORDED_NUMBER)
+    _comments._reserve_comment_slot(ledger, _pinned_values.MAX_RECORDED_NUMBER)
     return ledger.get(_comments._ORCH_COMMENT_IDS)
 
 
@@ -144,7 +144,7 @@ def _tracked(fresh: Any, offered: Any) -> PinnedState:
         merged.set(_comments._ORCH_COMMENT_IDS, fresh)
     entries = offered if isinstance(offered, list) else []
     _comments._track_orchestrator_comment(merged, *(
-        entry for entry in entries if isinstance(entry, int) and not isinstance(entry, bool)
+        entry for entry in entries if _pinned_values.whole_number(entry)
     ))
     return merged
 

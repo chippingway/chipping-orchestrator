@@ -52,6 +52,7 @@ orchestrator/py
 !orchestrator/service
 !orchestrator/settings
 !orchestrator/skills
+!orchestrator/typed_values
 !orchestrator/workflow
 
 # Level 2: what is no module, then the tracked directories.

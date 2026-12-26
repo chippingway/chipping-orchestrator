@@ -72,6 +72,7 @@ from types import MappingProxyType
 
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -84,12 +85,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.completion_frozen_reads import READS as _ROAD_READS
 from orchestrator.workflow.engine.final_docs_records import FINAL_DOCS, read_final_docs
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    keys as _late_keys,
-    ledgers as _ledgers,
-    payloads as _payloads,
-)
+from orchestrator.workflow.late_split import keys as _late_keys, ledgers as _ledgers
 from orchestrator.workflow.state import WorkflowLabel
 
 _PR_NUMBER = "pr_number"
@@ -140,7 +136,7 @@ _READS = MappingProxyType({
     ),
     _late_keys.COMMENT_WATERMARK_ID: lambda state: (
         state.get(_late_keys.COMMENT_WATERMARK_ID) is None
-        or _payloads.as_identity(state.get(_late_keys.COMMENT_WATERMARK_ID)) is not None
+        or _pinned_values.as_identity(state.get(_late_keys.COMMENT_WATERMARK_ID)) is not None
     ),
     _late_keys.OWED_REPLIES: lambda state: _ledgers.register_reads(
         state.get(_late_keys.OWED_REPLIES),
@@ -226,7 +222,7 @@ def anchor_refusal(state: PinnedState) -> _models.Decision | None:
     anchor = state.get(_ANCHOR)
     if anchor is None:
         return None
-    if _payloads.as_hex(anchor, _formats.COMMIT_LENGTHS) is None:
+    if _formats.as_hex(anchor, _formats.COMMIT_LENGTHS) is None:
         return _models.Decision(_models.Standing.UNCERTAIN, _models.Reason.ANCHOR_UNREAD)
     return _models.Decision(_models.Standing.INVALID, _models.Reason.ANCHORED)
 

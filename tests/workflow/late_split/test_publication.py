@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.workflow.late_split.formats import InvalidLateValue
+from orchestrator.typed_values.pinned_formats import InvalidLateValue
 from orchestrator.workflow.late_split.publication import PublicationContext
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.late_split import generation_test_support as _support

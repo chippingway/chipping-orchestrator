@@ -227,8 +227,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the PENDING transaction, the CURRENT report, and the HANDOFF receipt -- and `HandedRun`,
                             what a caller tells the recording about the run
     report_record_values.py
-                            what each recorded field may be, the widths two of them are bounded by, and `RecordRefusal`:
-                            a report quoting a receipt marker, one past `MAX_REPORT_TEXT`, or any other invalid record
+                            what each recorded transaction field may be -- receipt, slug, branch, report text -- the
+                            widths two of them are bounded by, and `RecordRefusal`: a report quoting a receipt marker,
+                            one past `MAX_REPORT_TEXT`, or any other invalid record
     report_consumed_values.py
                             the bookkeeping a recovered record may write, per key and per shape: the delivery watermarks
                             and requirements baseline a completion advances, and the round and bookmark fields it closes
@@ -572,19 +573,16 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     usage.py                the tracked agent invocation: charge the issue budget, call the runner, record its exit and
                             skills, account its usage through the checkpoint, and return the result to the stage
   late_split/               the late size gate's own domain: what one generation IS, apart from anything that drives one
-    formats.py              what any late value has to look like -- a real integer, a git object id, a bounded
-                            single-line value -- the diagnostic reducer, and the one refusal every owner raises
     phases.py               durable phase vocabulary and the in-flight, settled-split, and pre-transaction boundaries
-    models.py               verdict and failure vocabularies, and the frozen generation's measurement, bounded lineage,
-                            ordered child register, and lifecycle
+    models.py               verdict and failure vocabularies, the frozen generation's measurement, bounded lineage,
+                            ordered child register, and lifecycle, and the lineage depth a pinned field reads back as
+                            (`as_depth`)
     obligations.py          resource kinds, states, and entries, with frozen resource and consumer ledgers; keyed
                             updates are idempotent, and opaque ledgers refuse updates that a write would discard
     publication.py          frozen publication context with validated entry and a fail-closed completeness predicate,
                             with the auto-rebase replay a generation took over beside it as provenance (`replayed_as`)
     identity.py             the monotonic cycle and generation identities, the child depth the bound still allows, the
                             two local content fingerprints, and the bounded name-free print of a ledger entry
-    payloads.py             what one hand-edited or older pinned late field reads back as: one reader per field contract
-                            -- identity, count, depth, object id, literal flag, member, free text
     ledgers.py              what the two external ledgers read back as, the verbatim copy anything else is preserved
                             through, and the all-or-nothing reading of the ordered child register
     keys.py                 the `late_*` pinned keys one GENERATION owns, spelled once, as the tuple a clear is defined

@@ -58,6 +58,9 @@ _FAILING = make_verification_artifact(
 # The same evidence on the very head it ran on, and witnessed by a reviewer.
 _RAN_THERE_ARTIFACT = make_verification_artifact(_PR_NUMBER, target_head=_ARTIFACT.tested_sha)
 _REPORTED = make_verification_artifact(_PR_NUMBER, source=_REVIEWED)
+# A whole SHA-256 object id, the longer of the two hashes git writes.
+_SHA256_COMMIT = "fedcba9876543210" * 4
+_SHA256_ARTIFACT = make_verification_artifact(_PR_NUMBER, tested_sha=_SHA256_COMMIT)
 _BODY = _artifacts.render_verification_artifact(_ARTIFACT)
 _HEADER_AT = _BODY.index(_HEADER_PREFIX)
 _PAYLOAD = _payloads.encode_evidence(_ARTIFACT.commands)
@@ -234,6 +237,7 @@ class ArtifactRefusalTest(unittest.TestCase):
             (_PR_NUMBER, {"repository": "orchestrator"}),
             (_PR_NUMBER, {"repository": "chippingway/chipping-orchestrator/extra"}),
             (_PR_NUMBER, {"tested_sha": "3f78685"}),
+            (_PR_NUMBER, {"tested_sha": f"{_ARTIFACT.tested_sha}0"}),
             (_PR_NUMBER, {"tested_tree": _ARTIFACT.tested_tree.upper()}),
             (_PR_NUMBER, {"target_head": ""}),
             (_PR_NUMBER, {"review_subject": "the latest round"}),
@@ -307,6 +311,7 @@ class CompactReadBackTest(unittest.TestCase):
             ("failing", _FAILING),
             ("reviewer-reported", _REPORTED),
             ("run on its head", _RAN_THERE_ARTIFACT),
+            ("tested on a SHA-256 commit", _SHA256_ARTIFACT),
         ):
             body = _artifacts.render_verification_artifact(artifact)
             for bot_login in (_BOT_LOGIN, None):

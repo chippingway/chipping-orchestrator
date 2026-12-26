@@ -65,13 +65,13 @@ from types import MappingProxyType
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     guards as _guards,
     report_commits as _commits,
     verify_failure_notices as _verify_failures,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.documenting import (
     final_verification as _final_verification,
     handoff as _handoff,
@@ -211,7 +211,7 @@ def _entry_head(ctx: _models._DocumentingContext, checked_sha: str) -> str | Non
     in its place.
     """
     state = ctx.state
-    lease = _payloads.as_hex(state.get(_state._SETTLED_DOCS_LEASE), _formats.COMMIT_LENGTHS)
+    lease = _formats.as_hex(state.get(_state._SETTLED_DOCS_LEASE), _formats.COMMIT_LENGTHS)
     if state.get(_state._SETTLED_DOCS_SHA) == checked_sha and lease:
         return lease
     state.withheld = True

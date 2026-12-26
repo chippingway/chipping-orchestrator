@@ -45,11 +45,8 @@ from dataclasses import dataclass
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportLocation
-from orchestrator.workflow.engine import (
-    report_record_values as _record_values,
-    report_settlement_state as _settlement,
-)
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.engine import report_settlement_state as _settlement
 
 # The subject the latest reviewer was handed.
 REVIEW_SUBJECT = "review_subject"
@@ -143,14 +140,14 @@ class ReviewSubject:
     def is_on_pull_request(self, pr_number: object) -> bool:
         """Whether `pr_number` names, as a whole number, the very pull request this subject is on.
 
-        Each is read as a recorded pull request is (`payloads.as_identity`)
+        Each is read as a recorded pull request is (`pinned_values.as_identity`)
         before they are compared: Python's `==` calls `True` the pull request
         `1` and a float the whole number it equals, and a verdict carried out
         on a pull request named either way would post and push where no record
         says anything was reviewed.
         """
-        named = _payloads.as_identity(pr_number)
-        return named is not None and named == _payloads.as_identity(self.pr_number)
+        named = _pinned_values.as_identity(pr_number)
+        return named is not None and named == _pinned_values.as_identity(self.pr_number)
 
     @classmethod
     def widest(cls) -> ReviewSubject:
@@ -163,16 +160,16 @@ class ReviewSubject:
         there moves it.
         """
         return cls(
-            pr_number=_record_values.MAX_RECORDED_NUMBER,
+            pr_number=_pinned_values.MAX_RECORDED_NUMBER,
             commit=_WIDEST_HEX,
             requirements_revision=_WIDEST_HEX,
             report=ReviewReport(
                 text="",
-                report_revision=_record_values.MAX_RECORDED_NUMBER,
+                report_revision=_pinned_values.MAX_RECORDED_NUMBER,
                 content_revision=_WIDEST_HEX,
                 source_sha=_WIDEST_HEX,
                 requirements_revision=_WIDEST_HEX,
-                location=ReportLocation(pr_number=_record_values.MAX_RECORDED_NUMBER),
+                location=ReportLocation(pr_number=_pinned_values.MAX_RECORDED_NUMBER),
             ),
         )
 
@@ -250,17 +247,17 @@ class _RecordedSubject:
         if not isinstance(recorded, dict) or set(recorded) != _MEMBERS:
             return None
         whole = cls(
-            pr_number=_payloads.as_identity(recorded[_PR]),
+            pr_number=_pinned_values.as_identity(recorded[_PR]),
             commit=recorded[_SHA],
             requirements_revision=recorded[_REQUIREMENTS],
-            report_revision=_record_values.as_recorded_number(recorded[_REPORT_REVISION]),
-            content_revision=_payloads.as_hex(
+            report_revision=_pinned_values.as_recorded_number(recorded[_REPORT_REVISION]),
+            content_revision=_formats.as_hex(
                 recorded[_REPORT_CONTENT], _formats.DIGEST_LENGTHS,
             ),
         )
         read_whole = (
             whole.pr_number is not None or recorded[_PR] is None,
-            whole.requirements_revision == "" or _payloads.as_hex(
+            whole.requirements_revision == "" or _formats.as_hex(
                 whole.requirements_revision, _formats.DIGEST_LENGTHS,
             ),
             # Both report members read, or both are `null`.
@@ -270,7 +267,7 @@ class _RecordedSubject:
             # one, its whole head.
             whole.commit == "" and whole.report_revision is None
             if whole.pr_number is None
-            else _payloads.as_hex(whole.commit, _formats.COMMIT_LENGTHS),
+            else _formats.as_hex(whole.commit, _formats.COMMIT_LENGTHS),
         )
         return whole if all(read_whole) else None
 
@@ -324,7 +321,7 @@ def _current_identity(state: PinnedState) -> tuple | None:
     and read as one it would match an approval that saw none. A current report
     about another pull request than the one pinned is no report of this one.
     """
-    pr_number = _payloads.as_identity(state.get(_PR_NUMBER))
+    pr_number = _pinned_values.as_identity(state.get(_PR_NUMBER))
     if not _settlement.carries_settled_record(state):
         return (pr_number, None, None)
     current = _settlement.read_current_report(state)

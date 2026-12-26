@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.workflow.late_split import events as _events, formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import events as _events
 from orchestrator.workflow.late_split.models import LateFailure, LateVerdict
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceKind, LateResourceState
 from orchestrator.workflow.late_split.rewrite_values import LateRewriteProof

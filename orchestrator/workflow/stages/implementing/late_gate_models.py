@@ -15,10 +15,8 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import observations as _observations
-from orchestrator.workflow.late_split import (
-    payloads as _payloads,
-)
 from orchestrator.workflow.late_split.rewrite_values import (
     LateRewrite,
 )
@@ -60,7 +58,7 @@ class _RecordedPublication:
         """
         if raw is None:
             return cls()
-        number = _payloads.as_identity(raw)
+        number = _pinned_values.as_identity(raw)
         return cls(number=number) if number else cls(damaged=True)
 
 

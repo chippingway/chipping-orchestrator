@@ -82,12 +82,12 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
-    report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger_values as _run_ledger_values,
     verification_records as _evidence_records,
@@ -445,7 +445,7 @@ def _prepares_the_park(
     staged.set(_AWAITING_HUMAN, True)
     staged.set(_state._PARK_REASON, reason)
     if reason == _state._REASON_REVIEWER_CYBER_POLICY:
-        staged.set(_state._CYBER_POLICY_FLOOR, _record_values.MAX_RECORDED_NUMBER)
+        staged.set(_state._CYBER_POLICY_FLOOR, _pinned_values.MAX_RECORDED_NUMBER)
     prepared = commit.prepares(staged, write, notice=True)
     if prepared.refusal in _commits._ROOM and staged.get(_state._CYBER_POLICY_NOTICE):
         log.warning(

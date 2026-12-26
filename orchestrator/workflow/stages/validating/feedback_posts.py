@@ -52,13 +52,12 @@ import re
 from functools import partial
 
 from orchestrator import config
-from orchestrator.github import comments as _github_comments
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import client as _client, comments as _github_comments
 from orchestrator.observability.analytics.observations import findings
 from orchestrator.observability.analytics.observations.assessments import DeliveredFindings
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    report_record_values as _record_values,
     review_findings_fences as _fences,
     review_subjects as _review_subjects,
 )
@@ -151,7 +150,7 @@ def receipted(words: str, held: _verdicts.ReturnedVerdict) -> str:
     return f"{words}\n\n{_RECEIPT.format(digest=receipt_digest(held))}"
 
 
-def finds(gh: GitHubClient, pr_number: int, held: _verdicts.ReturnedVerdict) -> int | None:
+def finds(gh: _client.GitHubClient, pr_number: int, held: _verdicts.ReturnedVerdict) -> int | None:
     """The newest comment this orchestrator posted on the pull request for `held`; None for none.
 
     Only a body this orchestrator posts for `held` -- the line naming its round's review, the
@@ -181,7 +180,7 @@ def _stands(said: object, round_n: int, accepted: str) -> int | None:
     0, whichever reviewer and round cap that line names, and `accepted` is
     the rest of it.
     """
-    identified = _record_values.as_recorded_number(getattr(said, "id", None))
+    identified = _pinned_values.as_recorded_number(getattr(said, "id", None))
     head = _HEAD_RE.match(getattr(said, "body", None) or "")
     stands = None
     if head is not None and head["round"] == str(round_n + 1):

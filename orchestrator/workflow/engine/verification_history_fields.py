@@ -17,15 +17,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_record_keys as _report_keys,
-    report_record_values as _record_values,
     verification_record_fields as _fields,
     verification_record_keys as _keys,
     verification_records as _records,
     verification_settled_fields as _settled_fields,
 )
-from orchestrator.workflow.late_split import payloads as _payloads
 
 
 def historical_object(entry: _records.HistoricalEvidence) -> dict[str, Any]:
@@ -55,13 +54,13 @@ def historical_from(recorded: object) -> _records.HistoricalEvidence | None:
         return None
     members = _settled_fields.record_members(recorded)
     binding = _fields.binding_from(recorded)
-    retired = _payloads.as_member(_records.Retirement, recorded.get(_keys.RETIRED))
+    retired = _pinned_values.as_member(_records.Retirement, recorded.get(_keys.RETIRED))
     raw_comment = recorded.get(_keys.COMMENT, False)
     if members is None or binding is None or retired is None:
         return None
     if (raw_comment is None) != (retired is _records.Retirement.ABANDONED):
         return None
-    comment_id = _record_values.as_recorded_number(raw_comment)
+    comment_id = _pinned_values.as_recorded_number(raw_comment)
     if raw_comment is not None and comment_id is None:
         return None
     return _records.HistoricalEvidence(

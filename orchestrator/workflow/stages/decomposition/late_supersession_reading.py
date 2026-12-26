@@ -9,10 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-)
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.stages.decomposition import (
     late_publication as _late_publication,
 )
@@ -100,7 +97,7 @@ def _publication_moved(
     verdict was taken over is a named commit, and text that is not one cannot
     be shown to be it.
     """
-    head = _payloads.as_hex(reading.head, _formats.COMMIT_LENGTHS)
+    head = _formats.as_hex(reading.head, _formats.COMMIT_LENGTHS)
     frozen = context.generation.publication.published_sha
     if head == frozen:
         return ""

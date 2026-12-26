@@ -73,18 +73,14 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     drift as _engine_drift,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
 )
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    keys as _keys,
-    ledger_encoding as _ledger_encoding,
-    state as _late_state,
-)
+from orchestrator.workflow.late_split import keys as _keys, ledger_encoding as _ledger_encoding, state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     ready_notice as _ready_notice,
     ready_readings as _ready_readings,
@@ -255,7 +251,7 @@ def _unrecorded_children(gh: GitHubClient, issue: Issue, state: PinnedState, rec
     expected = state.get("expected_children_count")
     if not isinstance(attempt, str) or _split_receipts._ATTEMPT.fullmatch(attempt) is None:
         return []
-    if _formats.whole_number(expected) and recorded >= expected:
+    if _pinned_values.whole_number(expected) and recorded >= expected:
         return []
     lookup = _split_receipts._LOOKUP.format(issue=issue.number, attempt=attempt, index=recorded)
     return [candidate.number for candidate in gh.find_issues_carrying(lookup)]

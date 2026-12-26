@@ -1,9 +1,9 @@
 # Platform modules
 
 This page maps the packages the workflow layer runs on: the package root and its two launch forms, the polling
-`runtime/`, the `service/` package an installed orchestrator sets itself up and manages its service from, the `config/`
-and `settings/` packages at the bottom layer, and the `github/`, `agents/`, `scheduler/`, `git/`, and `skills/`
-domains. It is split out of
+`runtime/`, the `service/` package an installed orchestrator sets itself up and manages its service from, the `config/`,
+`settings/`, and `typed_values/` packages at the bottom layer, and the `github/`, `agents/`, `scheduler/`, `git/`, and
+`skills/` domains. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The `workflow/` package is in
 [`workflow-modules.md`](workflow-modules.md).
@@ -20,9 +20,11 @@ last is held by the loader itself rather than by a check.
 - **Layer position.** `config/` is the bottom layer and names nothing above itself but the service's two install
   facts. `settings/` sits beside it and names nothing else in the package at all, so every layer, `service/` included,
   can read the agent backend names off it without resolving a setting — `tests/settings/test_imports.py` holds each of
-  its owners to the settings package alone. `github/`, `git/`, `agents/`, `scheduler/`, and `skills/` sit above them and
-  below `workflow/`; `runtime/` and
-  the two launch forms compose the lot, and `service/` sits beside them at the top, where no domain reaches it but
+  its owners to the settings package alone. `typed_values/` sits beside them and names nothing else in the package
+  either, so `git/`, `github/`, and `workflow/` type a recorded field with one reader —
+  `tests/typed_values/test_imports.py` holds each of its owners to itself and the package marker. `github/`, `git/`,
+  `agents/`, `scheduler/`, and `skills/` sit above them and below `workflow/`; `runtime/` and the two launch forms
+  compose the lot, and `service/` sits beside them at the top, where no domain reaches it but
   for those two facts.
   `tests/repository/test_layering.py` reads that direction twice, because deferring an import weakens where it
   lands but not whether it belongs.
@@ -46,11 +48,10 @@ last is held by the loader itself rather than by a check.
   recovery's clear, abandonment, and record of a gate's hold, through the tick-state guarded commit, decided on the
   attempt and the evidence it guards, and to ask the comment for those records before a park's reset;
   `base_sync/terminal_handoff.py` ends an attempt a closed pull request strands;
-  `base_sync/attempt_records.py` reaches `workflow/late_split/formats.py`, for the
-  shape a recorded commit is held to, which spelled twice would let a pinned comment accept what every other reader
-  refuses, and `base_sync/frozen.py` reaches `workflow/engine/completion_state.py` for the same reason, reading a
-  captured completion whole before the refresh releases a checkout over it, and `final_docs_keys.py` and
-  `report_record_keys.py` for the keys of the final-documentation evidence member and its receipt;
+  `base_sync/frozen.py` reaches `workflow/engine/completion_state.py`, reading a captured completion whole before the
+  refresh releases a checkout over it, since a capture released on a second spelling would be one every other reader
+  refuses, and `final_docs_keys.py` and `report_record_keys.py` for the keys of the final-documentation evidence
+  member and its receipt;
   `replay_publication_parks.py` reads `workflow/stages/decomposition/late_relabel.py`'s answer for whether
   a live adjudication holds the label, so its stranded park never asks for a label back that guard restores; the
   base-sync transfer owners read the higher-layer records only inside their calls:
@@ -272,6 +273,16 @@ orchestrator/
   settings/             the settings formats every layer reads without resolving a setting, `service/` included
     agent_backends.py   the agent backend names and `UnknownAgentBackendError`, the refusal the runner and the usage
                         dispatchers give any other name
+  typed_values/         the generic readers a recorded field is typed with; no owner loads anything else in the package
+    pinned_formats.py   what a hex pinned value has to look like and reads back as: a whole git object id or digest
+                        (`is_hex_of`, `COMMIT_LENGTHS`, `DIGEST_LENGTHS`, `as_hex`, `optional_commit_id`), the
+                        late split's refusal (`InvalidLateValue`), and its placeholder name (`UNNAMED`)
+    pinned_text.py      what a free-text pinned value has to be and reads back as: one bounded line and the diagnostic
+                        reducer to it, text UTF-8 can carry, a string whole-matching a pattern (`shaped`), and the
+                        fail-closed free-text reader (`as_text`)
+    pinned_values.py    what a numeric or enumerated pinned field reads back as, one fail-closed reader per field
+                        contract -- a real integer (`whole_number`), count, identity, literal flag, member -- and the
+                        recorded-number ceiling its own reader holds (`as_recorded_number`)
   github/               publishes `GitHubClient` and `PinnedState` from their defining owners
     client.py           authenticated PyGithub setup, the read-only `bot_login` authorship is compared against,
                         worker-thread clones, paired stage-entry records, and canonical repository identity, with

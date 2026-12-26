@@ -50,8 +50,8 @@ from uuid import UUID
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
-    report_record_values as _record_values,
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
     run_ledger_values as _run_ledger_values,
@@ -143,7 +143,7 @@ def beside_a_park(state: PinnedState) -> PinnedState:
     _reserves_the_run(reserved)
     reserved.set("awaiting_human", True)
     reserved.set(_state._PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)
-    reserved.set(_state._CYBER_POLICY_FLOOR, _record_values.MAX_RECORDED_NUMBER)
+    reserved.set(_state._CYBER_POLICY_FLOOR, _pinned_values.MAX_RECORDED_NUMBER)
     for dropped in (_state._CYBER_POLICY_NOTICE, _state._REVIEWER_OWES_A_ROUND, _state._ROUND_BOUGHT_THROUGH):
         reserved.set(dropped, None)
     return reserved
@@ -154,7 +154,7 @@ def _reserves_the_run(state: PinnedState) -> None:
     # The charge adds one to the count it finds, so it is left one short of
     # the widest and charged through the ledger's own writer.
     state.set(
-        _run_ledger_values.AGENT_RUNS_USED, _record_values.MAX_RECORDED_NUMBER - 1,
+        _run_ledger_values.AGENT_RUNS_USED, _pinned_values.MAX_RECORDED_NUMBER - 1,
     )
     _run_ledger._reserve_run(state, _WIDEST_FINGERPRINT)
     _records_the_return(state, _WIDEST_SESSION_ID, _review_subjects.ReviewSubject.widest())

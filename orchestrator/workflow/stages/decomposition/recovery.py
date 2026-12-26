@@ -80,8 +80,9 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import guards as _guards
-from orchestrator.workflow.late_split import formats as _formats, state as _late_state
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     child_claims as _child_claims,
     drift as _drift,
@@ -133,7 +134,7 @@ def _parked_uncounted(gh: GitHubClient, issue: Issue, state: PinnedState, expect
     would seed children nothing proves complete, so neither happens: the
     recorded children stay recorded and untouched for a human to dispose of.
     """
-    if _formats.whole_number(expected):
+    if _pinned_values.whole_number(expected):
         return False
     recorded = _state._issue_ref_list(children) if isinstance(children, list) and children else "none"
     _guards._park_awaiting_human(
@@ -264,7 +265,7 @@ def _release_an_empty_split(gh: GitHubClient, issue: Issue, state: PinnedState) 
     attempt = state.get(_state._SPLIT_ATTEMPT)
     counted = (
         not state.get(_state._CHILDREN)
-        and _formats.whole_number(state.get("expected_children_count"))
+        and _pinned_values.whole_number(state.get("expected_children_count"))
     )
     minted = isinstance(attempt, str) and _split_receipts._ATTEMPT.fullmatch(attempt) is not None
     if not (counted and minted) or _late_relabel._adjudication_is_live(_late_state.read_late_generation(state)):

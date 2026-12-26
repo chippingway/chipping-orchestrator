@@ -46,6 +46,7 @@ from types import MappingProxyType
 
 from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     completion_verdicts as _completion_verdicts,
     report_fences as _fences,
@@ -67,10 +68,12 @@ _LINE_RE = re.compile(r"^[^\r\n]*", re.MULTILINE)
 _MARKER_INDENT = " {0,3}"
 
 # Git names an object with a full SHA-1 or SHA-256 hex digest; an abbreviated
-# one names no commit for certain.
+# one names no commit for certain. The line is matched for its hex run, and the
+# run is held to the shared whole object-id shape the pinned commit readers
+# hold a commit to, so a RUN line names exactly the commits they accept.
 _RUN_LINE_RE = re.compile(
     rf"{_MARKER_INDENT}{re.escape(_models._VERIFICATION_RUN_MARKER)}[ \t]+"
-    r"(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})[ \t]*",
+    r"(?P<commit>[0-9a-f]+)[ \t]*",
 )
 
 _END_LINE_RE = re.compile(
@@ -205,7 +208,9 @@ def _fresh_verification(
 
     The block is the lines strictly between the marker lines. One listing no
     command is no verification: a closing line with nothing above it proves
-    only that the markers were written.
+    only that the markers were written. One naming no whole object id is none
+    either, and is refused beside it: every refusal ahead of that one is
+    malformed too, so where it is asked changes no answer.
     """
     opening, closing = markers
     run = _RUN_LINE_RE.fullmatch(opening.group())
@@ -215,7 +220,7 @@ def _fresh_verification(
         return _models._VerificationRefusal.MALFORMED
     lines = tuple(_LINE_RE.finditer(text, opening.end(), closing.start()))
     commands = _reported_commands(text, lines, fenced)
-    if not commands:
+    if not commands or not _formats.is_hex_of(run.group("commit"), _formats.COMMIT_LENGTHS):
         return _models._VerificationRefusal.MALFORMED
     if run.group("commit") != source.commit:
         return _models._VerificationRefusal.STALE

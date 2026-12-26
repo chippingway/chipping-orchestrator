@@ -12,11 +12,8 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import FINGERPRINT_FORMAT
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-    rewrite_values as _rewrite_values,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.state import (
     WorkflowLabel,
 )
@@ -117,7 +114,7 @@ def _bound_end(state: PinnedState) -> str | None:
     cannot say which end it is on has not been shown to be about anything
     else, and every caller here treats that as a claim rather than as a gap.
     """
-    phase = _payloads.as_member(
+    phase = _pinned_values.as_member(
         _rewrite_values.LateRewritePhase, state.get(LATE_REWRITE_PHASE),
     )
     if phase is None:
@@ -126,7 +123,7 @@ def _bound_end(state: PinnedState) -> str | None:
         LATE_REWRITE_TO_SHA if phase == _rewrite_values.LateRewritePhase.PUBLISHED
         else LATE_REWRITE_FROM_SHA
     )
-    return _payloads.as_hex(state.get(bound), _formats.COMMIT_LENGTHS)
+    return _formats.as_hex(state.get(bound), _formats.COMMIT_LENGTHS)
 
 
 def _bounded_terms(state: PinnedState) -> dict | None:
@@ -144,13 +141,13 @@ def _bounded_terms(state: PinnedState) -> dict | None:
     against and admits nothing it would not, so a record this reads whole
     still describes a publication the remote already carries.
     """
-    kind = _payloads.as_member(_rewrite_values.LateRewriteKind, state.get(LATE_REWRITE_KIND))
-    phase = _payloads.as_member(
+    kind = _pinned_values.as_member(_rewrite_values.LateRewriteKind, state.get(LATE_REWRITE_KIND))
+    phase = _pinned_values.as_member(
         _rewrite_values.LateRewritePhase, state.get(LATE_REWRITE_PHASE),
     )
-    written = _payloads.as_identity(state.get(LATE_REWRITE_FINGERPRINT_FORMAT))
-    pr_number = _payloads.as_identity(state.get(LATE_REWRITE_PR_NUMBER))
-    stage = _payloads.as_member(
+    written = _pinned_values.as_identity(state.get(LATE_REWRITE_FINGERPRINT_FORMAT))
+    pr_number = _pinned_values.as_identity(state.get(LATE_REWRITE_PR_NUMBER))
+    stage = _pinned_values.as_member(
         WorkflowLabel, state.get(LATE_REWRITE_SOURCE_STAGE),
     )
     if kind is None or phase is None or pr_number is None:
@@ -200,7 +197,7 @@ def _unusable_terms(rewrite: _rewrite_values.LateRewrite, fingerprint: str) -> s
     """
     if rewrite.kind not in _rewrite_values.LateRewriteKind:
         return f"a rewrite kind is not one this build authorizes ({rewrite.kind!r})"
-    if not _formats.whole_number(rewrite.pr_number) or rewrite.pr_number <= 0:
+    if not _pinned_values.whole_number(rewrite.pr_number) or rewrite.pr_number <= 0:
         return (
             "a rewritten publication is not an identity "
             f"({type(rewrite.pr_number).__name__})"

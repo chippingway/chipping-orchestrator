@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     handoff_fields as _handoffs,
     report_record_keys as _report_keys,
@@ -33,7 +34,6 @@ from orchestrator.workflow.engine import (
     verification_record_keys as _keys,
     verification_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # What a handoff is written and read with where it differs from a report's: the
 # head is written under its own key, and the receipt has to spell the revision.
@@ -62,7 +62,7 @@ def current_from(recorded: object) -> _records.CurrentEvidence | None:
         return None
     members = record_members(recorded)
     binding = _fields.binding_from(recorded)
-    comment_id = _record_values.as_recorded_number(recorded.get(_keys.COMMENT))
+    comment_id = _pinned_values.as_recorded_number(recorded.get(_keys.COMMENT))
     if members is None or binding is None or not comment_id:
         return None
     return _records.CurrentEvidence(**members, binding=binding, comment_id=comment_id)
@@ -77,8 +77,8 @@ def record_members(recorded: dict) -> dict[str, Any] | None:
     another revision than the record's included.
     """
     receipt = _record_values.as_receipt(recorded.get(_report_keys.RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_report_keys.REVISION))
-    digest = _payloads.as_hex(recorded.get(_report_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS)
+    revision = _pinned_values.as_recorded_number(recorded.get(_report_keys.REVISION))
+    digest = _formats.as_hex(recorded.get(_report_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS)
     passed = recorded.get(_keys.PASSED)
     if not (receipt and revision and digest) or not isinstance(passed, bool):
         return None

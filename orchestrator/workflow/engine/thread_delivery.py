@@ -55,6 +55,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import is_trusted_author
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
@@ -81,9 +82,7 @@ _NOTHING_QUOTED: frozenset = frozenset()
 
 def _whole(recorded) -> int | None:
     """`recorded` where it is a comment id as its writers spell it, else None."""
-    if isinstance(recorded, int) and not isinstance(recorded, bool):
-        return recorded
-    return None
+    return recorded if _pinned_values.whole_number(recorded) else None
 
 
 def _answered(seen, ours: set) -> bool:

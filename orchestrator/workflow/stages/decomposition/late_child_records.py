@@ -19,12 +19,9 @@ from dataclasses import dataclass, field, replace
 
 from github.Issue import Issue
 
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import usage as _usage
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    lineage as _lineage,
-    phases as _late_phases,
-)
+from orchestrator.workflow.late_split import lineage as _lineage, phases as _late_phases
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceKind, LateResourceState
 from orchestrator.workflow.stages.decomposition import (

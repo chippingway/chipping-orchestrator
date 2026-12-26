@@ -26,7 +26,7 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.decomposition import late_result_payloads as _late_result_payloads
 
 _AWAITING_HUMAN = "awaiting_human"
@@ -135,7 +135,7 @@ def _ledger_is_sealed(sealed: Any, cycle_id: int) -> bool:
     hand-edited field, a number that is not an identity -- names no cycle at
     all and is read as no seal, which holds the ref rather than releasing it.
     """
-    if not _formats.whole_number(sealed) or sealed <= 0:
+    if not _pinned_values.whole_number(sealed) or sealed <= 0:
         return False
     return sealed == cycle_id
 
@@ -149,7 +149,7 @@ def _names_an_issue(linked: Any) -> bool:
     Python compares equal to 41 and 1, and neither is one any writer here
     produced, so each names no parent at all.
     """
-    return _formats.whole_number(linked) and linked > 0
+    return _pinned_values.whole_number(linked) and linked > 0
 
 
 def _links_to(linked: Any, parent: int) -> bool:

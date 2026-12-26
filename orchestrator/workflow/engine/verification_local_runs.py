@@ -53,13 +53,14 @@ import uuid
 
 from orchestrator.git.verification import models as _verify_models
 from orchestrator.github import verification_artifacts as _artifacts, verification_evidence as _evidence
-from orchestrator.workflow.engine import report_record_values as _record_values, verification_records as _records
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import verification_records as _records
 
 LocalRunEvidence = tuple[_records.EvidenceBinding, tuple[_evidence.VerifiedCommand, ...]]
 
 # The widest identity a record carries: an issue and a revision at the widest
 # either is recorded at, and a nonce of the one length it is minted at.
-_WIDEST_REVISION = _record_values.MAX_RECORDED_NUMBER
+_WIDEST_REVISION = _pinned_values.MAX_RECORDED_NUMBER
 
 _WIDEST_RECEIPT = _records.RECEIPT.format(
     issue=_WIDEST_REVISION, revision=_WIDEST_REVISION, nonce=uuid.UUID(int=0).hex,

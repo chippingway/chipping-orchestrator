@@ -84,6 +84,7 @@ from github.Issue import Issue
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     report_records as _records,
@@ -91,7 +92,6 @@ from orchestrator.workflow.engine import (
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
 )
-from orchestrator.workflow.late_split import payloads as _payloads
 from orchestrator.workflow.stages.validating import (
     report_settlement as _report_settlement,
     review_comment as _review_comment,
@@ -216,7 +216,7 @@ def _reads_the_subject(
     taken. The pull request's head is read first, since a subject names the
     commit the pull request carries and a head nobody could read is none.
     """
-    number = _payloads.as_identity(pr_number)
+    number = _pinned_values.as_identity(pr_number)
     commit = _pull_request_head(gh, issue, number)
     if commit is None:
         return None, ""

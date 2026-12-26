@@ -61,14 +61,13 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import evidence as _evidence, naming as _naming, paths as _paths
 from orchestrator.git.worktrees.models import ProbeAnswer
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_recovery_models as _models,
     completion_routes as _routes,
-    report_record_values as _record_values,
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.state import WorkflowLabel
@@ -94,7 +93,7 @@ _UNREAD = _models.Decision(_models.Standing.UNCERTAIN, _models.Reason.PULL_REQUE
 def checkout_refusal(
     spec: _config_models.RepoSpec,
     issue_number: int,
-    state: PinnedState,
+    state: _pinned_state.PinnedState,
     capture: _records.CompletionCapture,
 ) -> _models.Decision | None:
     """Why the branch and checkout `capture` reported from are no longer the issue's to hand on, or None."""
@@ -112,7 +111,7 @@ def checkout_refusal(
 
 
 def pull_request_head(
-    gh: GitHubClient, state: PinnedState, capture: _records.CompletionCapture,
+    gh: _client.GitHubClient, state: _pinned_state.PinnedState, capture: _records.CompletionCapture,
 ) -> _models.Decision | str | None:
     """The head the recorded pull request stands on, None where none is recorded, or why it refuses the capture."""
     if state.get(_PR_NUMBER) is None:
@@ -134,7 +133,10 @@ class _PullRequestReading:
 
 
 def _reading_refusal(
-    gh: GitHubClient, state: PinnedState, capture: _records.CompletionCapture, reading: _PullRequestReading,
+    gh: _client.GitHubClient,
+    state: _pinned_state.PinnedState,
+    capture: _records.CompletionCapture,
+    reading: _PullRequestReading,
 ) -> _models.Decision | None:
     """Why the pull request `reading` read refuses `capture`, or None where it is the run's or the discussion's plan."""
     if capture.handoff.origin in _PLANNED_ROADS:
@@ -173,7 +175,7 @@ def _own_head(spec: _config_models.RepoSpec, issue_number: int, capture: _record
     return head if head and _probes._commit_present(worktree, head, peeled=False) else ""
 
 
-def _pull_request_reading(gh: GitHubClient, recorded: object) -> _PullRequestReading | None:
+def _pull_request_reading(gh: _client.GitHubClient, recorded: object) -> _PullRequestReading | None:
     """One whole read of the pull request `recorded` names, or None where it names none, or none was read whole.
 
     Every member is read inside the one request a failure answers for -- the
@@ -181,7 +183,7 @@ def _pull_request_reading(gh: GitHubClient, recorded: object) -> _PullRequestRea
     head's branch, commit, or repository is no reading: what it cannot say is
     exactly what would tell a pull request that moved from one that did not.
     """
-    number = _record_values.as_recorded_number(recorded)
+    number = _pinned_values.as_recorded_number(recorded)
     if number is None:
         return None
     try:
@@ -193,7 +195,7 @@ def _pull_request_reading(gh: GitHubClient, recorded: object) -> _PullRequestRea
     return reading if whole else None
 
 
-def _read_whole(gh: GitHubClient, number: int) -> _PullRequestReading:
+def _read_whole(gh: _client.GitHubClient, number: int) -> _PullRequestReading:
     """The pull request `number`, its state, and its head's branch, commit, and repository, as read now."""
     pull_request = gh.get_pr(number)
     head = getattr(pull_request, "head", None)

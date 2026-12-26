@@ -51,13 +51,14 @@ pending where the comment has no room for that commit, withdrawn behind a park
 from __future__ import annotations
 
 from orchestrator.git.worktrees import paths as _worktree_paths
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
     delivery_fields as _delivery_fields,
 )
-from orchestrator.workflow.late_split import formats as _formats, keys as _late_keys
+from orchestrator.workflow.late_split import keys as _late_keys
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import completion_roads as _completion_roads, drift_road as _drift_road
@@ -118,13 +119,13 @@ def road(context: _LateContext, signal: _LateContentSignal) -> _completion_roads
 def read_through(capture: _records.CompletionCapture) -> int | None:
     """The newest trusted comment the reading `capture`'s revision was handed counted; None where it froze none."""
     through = dict(capture.handoff.watermarks).get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
-    return through if _formats.whole_number(through) else None
+    return through if _pinned_values.whole_number(through) else None
 
 
 def _consumed(signal: _LateContentSignal) -> tuple:
     """The reading's consumption, as pairs: the newest trusted comment it counted, and the requirements it hashed to."""
     hashed = ((_delivery_fields.PINNED_USER_CONTENT_HASH, signal.requirements_hash),)
     through = signal.fingerprint.comment_watermark_id
-    if not _formats.whole_number(through):
+    if not _pinned_values.whole_number(through):
         return hashed
     return ((_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, through), *hashed)

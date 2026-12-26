@@ -4,10 +4,11 @@
 
 The pinned comment is JSON a human can edit and an older binary may have
 written, so nothing here trusts the type it finds. Every reader answers with an
-absence rather than raising, for the reason the late readers do: a transaction
-is recorded on an issue that already has committed work, and a `TypeError` out
-of a state read would strand that work behind a crash on every poll instead of
-behind something somebody can act on.
+absence rather than raising, for the reason the shared pinned readers do
+(`typed_values/pinned_values`): a transaction is recorded on an issue that already
+has committed work, and a `TypeError` out of a state read would strand that
+work behind a crash on every poll instead of behind something somebody can act
+on.
 
 Fail-closed is the rule, and each field is read for what it IS rather than for
 its Python type. A receipt has to be spelled the way the report header carries
@@ -18,18 +19,14 @@ comment -- a record holding more than a comment can hold describes a
 publication that could never be made, and acting on it would mean publishing an
 excerpt under a header that claims to be the whole report.
 
-Text is held to what UTF-8 can carry, which is not the same as what `str` can
-hold: the pinned comment is JSON, and JSON spells a lone surrogate as an escape
-any decoder reads back into a string Python will not encode. Recorded, that
-value survives every read here and raises at the far end -- where the report is
-hashed for its content revision, or handed to a request -- so it is refused at
-the point it is read instead.
-
-Every number is bounded too, and for a reason the text fields do not have: the
-identities and the revision a transaction records are COPIED into the records
-its settlement adds, so a number wider than anything the far side ever issued
-is a record that fits the comment now and settles into one GitHub refuses --
-after the report is already on the thread, where nothing can still be repaired.
+Text is held to what UTF-8 can carry (`typed_values/pinned_text.carries_utf8`), so
+a lone surrogate a JSON escape spelled is refused where it is read rather than
+at the digest that hashes the report or the request that carries it. Every
+identity and revision a transaction records is held to the recorded-number
+ceiling (`typed_values/pinned_values.as_recorded_number`), since its settlement
+copies them into the records it adds. Those two rules live with the generic
+typed-value readers, where any field whose reader asks them is held to the
+same answer; what stays here is the half that is about a report transaction.
 
 The report bound reserves headroom below what a comment holds, because the
 record shares the pinned comment with everything else the issue has recorded.
@@ -50,7 +47,7 @@ from enum import StrEnum
 
 from orchestrator.github import comments as _trust
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
-from orchestrator.workflow.late_split import payloads as _payloads
+from orchestrator.typed_values import pinned_text as _pinned_text
 
 # What the rest of a pinned comment is left when a report is recorded in it.
 # The record shares the comment with the late generation, the watermarks, the
@@ -78,15 +75,6 @@ MAX_BRANCH = 256
 
 # How long each half of one repository slug may be.
 MAX_SLUG_HALF = 100
-
-# The range GitHub issues its identities out of, which the revision counted
-# beside them is a small ordinal inside.
-_RECORDED_NUMBER_BITS = 63
-
-# The widest number this domain will record. Anything past this ceiling is a
-# value nothing on the far side ever wrote -- and, unbounded, one the
-# settlement's own write could not be measured against.
-MAX_RECORDED_NUMBER = 2 ** _RECORDED_NUMBER_BITS - 1
 
 # How a receipt has to be spelled for the report header to carry it verbatim,
 # which is the same spelling `github/developer_reports.py` holds one to: a
@@ -133,23 +121,6 @@ def as_slug(raw: object) -> str | None:
     return raw
 
 
-def carries_utf8(written: str) -> bool:
-    """Whether recorded text is text UTF-8 can carry.
-
-    The pinned comment is JSON, and JSON spells a lone surrogate as an escape
-    every decoder reads back into a `str` Python refuses to encode. Nothing
-    between here and the far end notices: it round trips through the comment,
-    matches every pattern below, and raises at the digest that hashes a report
-    or the request that carries it -- on a tick nobody is watching, with the
-    transaction already recorded.
-    """
-    try:
-        written.encode()
-    except UnicodeEncodeError:
-        return False
-    return True
-
-
 def as_branch(raw: object) -> str | None:
     """Return the branch a transaction is bound to, or None unless it is one.
 
@@ -161,25 +132,9 @@ def as_branch(raw: object) -> str | None:
     """
     if not isinstance(raw, str) or len(raw) > MAX_BRANCH:
         return None
-    if not carries_utf8(raw):
+    if not _pinned_text.carries_utf8(raw):
         return None
     return raw if _BRANCH.fullmatch(raw) else None
-
-
-def as_recorded_number(raw: object) -> int | None:
-    """Return one recorded identity or revision, or None unless it is one.
-
-    Positive, whole, and inside the ceiling above. The bound is what the
-    settlement depends on rather than anything the pull request or the comment
-    itself needs: every number here is written again into the records a
-    settlement adds, so a reader that accepted an arbitrarily wide one would
-    accept a transaction whose settling write is larger than any measurement
-    taken before it.
-    """
-    number = _payloads.as_identity(raw)
-    if number is None or number > MAX_RECORDED_NUMBER:
-        return None
-    return number
 
 
 class RecordRefusal(StrEnum):
@@ -230,7 +185,7 @@ def report_text_refusal(raw: object) -> RecordRefusal | None:
     """
     if not isinstance(raw, str) or not raw.strip():
         return RecordRefusal.INVALID_RECORD
-    if not carries_utf8(raw):
+    if not _pinned_text.carries_utf8(raw):
         return RecordRefusal.INVALID_RECORD
     if _trust.carries_reserved_marker(raw):
         return RecordRefusal.RESERVED_RECEIPT

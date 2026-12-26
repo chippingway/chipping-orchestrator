@@ -39,7 +39,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import MAX_LINEAGE_DEPTH
 from orchestrator.workflow.late_split.obligations import LateResource
 
@@ -65,7 +65,7 @@ def next_identity(current: int | None) -> int:
     it starts the sequence rather than being converted into a number nothing
     wrote -- `True` is not cycle 1, and 2.9 is not cycle 2.
     """
-    previous = current if _formats.whole_number(current) else 0
+    previous = current if _pinned_values.whole_number(current) else 0
     return max(previous, 0) + 1
 
 
@@ -79,7 +79,7 @@ def child_lineage_depth(depth: int | None) -> int:
     same reason -- a lineage that cannot say how deep it is cannot show it
     has room, and 2.5 is not a depth that may become 3.5.
     """
-    if not _formats.whole_number(depth) or not 0 <= depth < MAX_LINEAGE_DEPTH:
+    if not _pinned_values.whole_number(depth) or not 0 <= depth < MAX_LINEAGE_DEPTH:
         raise LineageDepthExceeded(
             f"lineage depth {depth} may not split; "
             f"the bound is {MAX_LINEAGE_DEPTH}",

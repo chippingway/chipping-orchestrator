@@ -13,9 +13,7 @@ from __future__ import annotations
 
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-)
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import (
     LateGeneration,
 )
@@ -178,7 +176,7 @@ def _replacements_unaccounted(state: PinnedState, generation: LateGeneration) ->
     recorded = state.get(_state._CHILDREN)
     if not isinstance(recorded, list):
         return True
-    if not _formats.whole_number(expected) or expected <= 0:
+    if not _pinned_values.whole_number(expected) or expected <= 0:
         return True
     unlisted = set(recorded) - set(generation.obligations.consumers)
     return len(recorded) < expected or bool(unlisted)
@@ -211,7 +209,7 @@ def _every_child_recorded(
     window this whole question exists for.
     """
     expected = state.get(_EXPECTED_CHILDREN)
-    if not _formats.whole_number(expected) or expected <= 0:
+    if not _pinned_values.whole_number(expected) or expected <= 0:
         return False
     return len(generation.split_children) >= expected
 

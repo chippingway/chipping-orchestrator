@@ -24,6 +24,8 @@ _CUT = 10
 _DIGITS = 5000
 _UNCONVERTIBLE = "1" * _DIGITS
 _REPORT = make_developer_report(_PR_NUMBER)
+# A whole SHA-256 object id, the longer of the two hashes git writes.
+_SHA256_COMMIT = "fedcba9876543210" * 4
 
 
 def _comment(body: str | None, *, login: str = _BOT_LOGIN) -> FakeComment:
@@ -88,6 +90,7 @@ class ReportRefusalTest(unittest.TestCase):
             (True, {}),
             (_PR_NUMBER, {"report_revision": "1"}),
             (_PR_NUMBER, {"source_sha": "3f78685"}),
+            (_PR_NUMBER, {"source_sha": f"{_REPORT.source_sha}0"}),
             (_PR_NUMBER, {"source_sha": _REPORT.source_sha.upper()}),
             (_PR_NUMBER, {"requirements_revision": "two words"}),
             (_PR_NUMBER, {"receipt": "run:1"}),
@@ -135,15 +138,19 @@ class ReportOwnershipTest(unittest.TestCase):
 
     def test_our_exact_rendering_reads_back(self) -> None:
         # Verbatim, surrounding whitespace included, because the digest is
-        # taken over exactly the text that was posted.
-        report = make_developer_report(_PR_NUMBER, text="\n  indented summary\n\n")
-        posted = _comment(_reports.render_developer_report(report))
-        for bot_login in (_BOT_LOGIN, None):
-            with self.subTest(bot_login=bot_login):
-                self.assertEqual(
-                    _reports.developer_report_from_comment(posted, bot_login=bot_login),
-                    report,
-                )
+        # taken over exactly the text that was posted -- and on a commit in
+        # either hash git writes.
+        for report in (
+            make_developer_report(_PR_NUMBER, text="\n  indented summary\n\n"),
+            make_developer_report(_PR_NUMBER, source_sha=_SHA256_COMMIT),
+        ):
+            posted = _comment(_reports.render_developer_report(report))
+            for bot_login in (_BOT_LOGIN, None):
+                with self.subTest(source_sha=report.source_sha, bot_login=bot_login):
+                    self.assertEqual(
+                        _reports.developer_report_from_comment(posted, bot_login=bot_login),
+                        report,
+                    )
 
     def test_anything_else_is_not_a_report(self) -> None:
         body = _reports.render_developer_report(_REPORT)

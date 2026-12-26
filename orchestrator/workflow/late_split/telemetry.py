@@ -51,13 +51,9 @@ from typing import Any
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.observability.analytics.recording import events as _recording_events
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow import state as _workflow_state
-from orchestrator.workflow.late_split import (
-    events as _events,
-    formats as _formats,
-    payloads as _payloads,
-    records as _records,
-)
+from orchestrator.workflow.late_split import events as _events, records as _records
 from orchestrator.workflow.late_split.models import LateGeneration
 
 log = logging.getLogger("orchestrator.workflow")
@@ -121,7 +117,7 @@ def _report_refusal(
     traceback -- and an exception this domain did not build is free to carry
     whatever it was handed in its message.
     """
-    issue_number = _payloads.as_identity(
+    issue_number = _pinned_values.as_identity(
         getattr(generation, "current_issue", None),
     )
     family = getattr(event, "family", None)

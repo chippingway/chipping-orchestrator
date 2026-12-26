@@ -34,11 +34,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import (
-    pinned_commit_models as _commit_models,
-    report_record_values as _record_values,
-)
-from orchestrator.workflow.late_split import keys as _late_keys, payloads as _payloads, state as _late_state
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import pinned_commit_models as _commit_models
+from orchestrator.workflow.late_split import keys as _late_keys, state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_publication_state as _late_publication_state,
     state as _implementing_state,
@@ -122,7 +120,7 @@ def late_published_over(state: PinnedState, frozen: tuple) -> tuple[str, ...]:
     if _late_keys.PUBLISHED_SHA not in dict(frozen):
         return ()
     publication = _late_state.read_late_generation(state).publication
-    recorded = _record_values.as_recorded_number(state.get(_PR_NUMBER))
+    recorded = _pinned_values.as_recorded_number(state.get(_PR_NUMBER))
     named = publication.is_complete and publication.published_pr_number == recorded
     return (publication.published_sha,) if named else ()
 
@@ -140,8 +138,8 @@ def delivered_stretch(raw: Any) -> tuple | None:
     """
     if not isinstance(raw, list) or len(raw) not in _SHAPES:
         return None
-    ends = [_payloads.as_count(end) for end in raw]
-    if None in ends or any(end > _record_values.MAX_RECORDED_NUMBER for end in ends):
+    ends = [_pinned_values.as_count(end) for end in raw]
+    if None in ends or any(end > _pinned_values.MAX_RECORDED_NUMBER for end in ends):
         return None
     lower, upper = ends[::_ENDS], ends[1::_ENDS]
     return tuple(ends) if all(map(operator.le, lower, upper)) else None

@@ -77,8 +77,8 @@ from orchestrator.git.verification import (
     probes as _probes,
     status as _worktree_status,
 )
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import PinnedState, client as _client
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
@@ -238,7 +238,7 @@ class _Held:
         return cls(waiting, subject, gate_run=gate_run)
 
     def lands(
-        self, gh: GitHubClient, issue: Issue, state: PinnedState, write: _commits.ReportWrite,
+        self, gh: _client.GitHubClient, issue: Issue, state: PinnedState, write: _commits.ReportWrite,
     ) -> bool | None:
         """Commit what `state` staged as `write` over `issue`'s pinned comment, guarded; whether it landed.
 
@@ -272,7 +272,9 @@ class _Held:
             _records_what_it_posted(gh, issue, state, durable, kept)
         return False
 
-    def settles(self, gh: GitHubClient, issue: Issue, state: PinnedState, carried, write: _commits.ReportWrite) -> bool:
+    def settles(
+        self, gh: _client.GitHubClient, issue: Issue, state: PinnedState, carried, write: _commits.ReportWrite,
+    ) -> bool:
         """Land `write` with what `carried` owes the head staged beside it; whether it landed.
 
         `carried` is the decision on the evidence the approval rests on
@@ -377,7 +379,7 @@ class _Held:
 
 
 def _post_approval_comment(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     issue: Issue,
     state: PinnedState,
     reviewer_run: _models._ReviewerRun,
@@ -400,7 +402,7 @@ def _post_approval_comment(
 
 
 def _squash_notice_posted(
-    gh: GitHubClient,
+    gh: _client.GitHubClient,
     issue: Issue,
     state: PinnedState,
     pr_number,
@@ -438,7 +440,7 @@ def _squash_notice_posted(
 
 
 def _holds_its_records(
-    gh: GitHubClient, issue: Issue, state: PinnedState, purpose: str, held: _Held,
+    gh: _client.GitHubClient, issue: Issue, state: PinnedState, purpose: str, held: _Held,
 ) -> bool:
     """Whether the comment still carries the report, pull-request, verdict, evidence, and approval records `state` does.
 
@@ -500,7 +502,7 @@ def _holds_its_records(
 
 
 def _records_what_it_posted(
-    gh: GitHubClient, issue: Issue, state: PinnedState, durable: PinnedState, held: _Held,
+    gh: _client.GitHubClient, issue: Issue, state: PinnedState, durable: PinnedState, held: _Held,
 ) -> None:
     """Write over `durable` only the comments `state` records as posted, and the end of the verdict `held` holds.
 
@@ -518,7 +520,7 @@ def _records_what_it_posted(
     posted = state.get(_comments._ORCH_COMMENT_IDS)
     if not isinstance(posted, list):
         posted = []
-    ours = sorted(entry for entry in posted if _state._is_whole(entry))
+    ours = sorted(entry for entry in posted if _pinned_values.whole_number(entry))
     _comments._track_orchestrator_comment(durable, *ours)
     retired = _verdicts.drops_the_verdict(durable, only=held.verdict)
     if durable.get(_comments._ORCH_COMMENT_IDS) != ledger or retired:
@@ -526,7 +528,7 @@ def _records_what_it_posted(
 
 
 def _seed_in_review_handoff_watermarks(
-    gh: GitHubClient, issue: Issue, state: PinnedState, pr_number,
+    gh: _client.GitHubClient, issue: Issue, state: PinnedState, pr_number,
 ) -> None:
     """Take the snapshot the seed below is read off, or leave it unseeded.
 

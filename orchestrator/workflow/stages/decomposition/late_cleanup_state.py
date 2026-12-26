@@ -15,13 +15,10 @@ from dataclasses import dataclass, replace
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import observations as _observations
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    obligations as _obligations,
-)
+from orchestrator.workflow.late_split import obligations as _obligations
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition import (
     late_cancellation_state as _late_cancellation_state,
@@ -48,10 +45,10 @@ class _Pass:
     reads every recorded consumer that scan was not asked about.
     """
 
-    gh: GitHubClient
+    gh: _client.GitHubClient
     spec: _config_models.RepoSpec
     issue: Issue
-    state: PinnedState
+    state: _pinned_state.PinnedState
     scan: _ChildScan
 
     def persist(self, generation: LateGeneration) -> None:

@@ -15,13 +15,13 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.github import pinned_state as _pinned_state
-from orchestrator.workflow.engine import locked_session as _locked_session
-from orchestrator.workflow.late_split import (
-    events as _events,
-    formats as _formats,
-    models as _late_models,
-    payloads as _payloads,
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
 )
+from orchestrator.workflow.engine import locked_session as _locked_session
+from orchestrator.workflow.late_split import events as _events, models as _late_models
 from orchestrator.workflow.stages.decomposition import (
     late_budget as _budget,
     validation as _split_validation,
@@ -51,32 +51,34 @@ _LATE_RESULT_RATIONALE = "late_result_rationale"
 def _read_late_run(state: _pinned_state.PinnedState) -> _LateRun:
     """Return the late run this issue is locked to, defaults where unset.
 
-    Every field but the agent command is read through the late domain's own
-    defensive readers: a hand-edited or older value that cannot be typed reads
-    back absent, so a damaged `late_result_verdict` leaves the run looking
-    unanswered -- which costs one more adjudication -- rather than publishing
-    on a verdict nobody recorded. The command is read by `_locked_spec`.
+    Every field but the agent command and the child manifest is read through
+    the shared defensive pinned readers in the `typed_values` package: a
+    hand-edited or older value that cannot be typed reads back absent, so a
+    damaged `late_result_verdict` leaves the run looking unanswered -- which
+    costs one more adjudication -- rather than publishing on a verdict nobody
+    recorded. The command is read by `_locked_spec`, and the manifest by
+    `_recorded_children`, which holds it to the rules the reply was held to.
     """
     locked = _locked_spec(state)
-    verdict = _payloads.as_member(
+    verdict = _pinned_values.as_member(
         _late_models.LateVerdict, state.get(_LATE_RESULT_VERDICT),
     )
     return _LateRun(
-        role=_payloads.as_text(
+        role=_pinned_text.as_text(
             state.get(_LATE_AGENT_ROLE),
         ) or _DECOMPOSER_ROLE,
-        session_id=_payloads.as_text(state.get(_LATE_SESSION_ID)),
-        cycle_id=_payloads.as_identity(state.get(_LATE_RUN_CYCLE_ID)) or 0,
-        source_sha=_payloads.as_hex(
+        session_id=_pinned_text.as_text(state.get(_LATE_SESSION_ID)),
+        cycle_id=_pinned_values.as_identity(state.get(_LATE_RUN_CYCLE_ID)) or 0,
+        source_sha=_formats.as_hex(
             state.get(_LATE_SOURCE_SHA), _formats.COMMIT_LENGTHS,
         ) or "",
-        generation=_payloads.as_count(state.get(_LATE_RUN_GENERATION)) or 0,
+        generation=_pinned_values.as_count(state.get(_LATE_RUN_GENERATION)) or 0,
         verdict=verdict,
-        category=_payloads.as_member(
+        category=_pinned_values.as_member(
             _events.LateVerdictCategory, state.get(_LATE_RESULT_CATEGORY),
         ),
-        question=_payloads.as_text(state.get(_LATE_RESULT_QUESTION)) or "",
-        split_blocker=_payloads.as_text(
+        question=_pinned_text.as_text(state.get(_LATE_RESULT_QUESTION)) or "",
+        split_blocker=_pinned_text.as_text(
             state.get(_LATE_RESULT_SPLIT_BLOCKER),
         ) or "",
         children=_recorded_children(state),
@@ -108,7 +110,7 @@ def _recorded_rationale(
     """
     if verdict not in _RATIONALE_VERDICTS:
         return ""
-    recorded = _payloads.as_text(state.get(_LATE_RESULT_RATIONALE)) or ""
+    recorded = _pinned_text.as_text(state.get(_LATE_RESULT_RATIONALE)) or ""
     if not recorded.strip() or len(recorded) > MAX_RATIONALE:
         return ""
     return recorded

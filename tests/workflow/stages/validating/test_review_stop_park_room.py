@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.workflow.engine import report_record_values as _record_values, review_subjects as _review_subjects
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import review_subjects as _review_subjects
 from orchestrator.workflow.stages.validating import models as _models, provider_stops as _provider_stops
 from tests.agents import codex_stream_cases as _streams
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
@@ -31,7 +32,7 @@ PR = 1_823
 # An earlier notice of this orchestrator's, the thread read through it, its id
 # as wide as one is recorded -- so the park's notice is numbered as wide, and
 # the mark the park stamps through it is too.
-_EARLIER_NOTICE = _record_values.MAX_RECORDED_NUMBER - 10
+_EARLIER_NOTICE = _pinned_values.MAX_RECORDED_NUMBER - 10
 
 # How far short of its ceiling the comment is filled: from no room at all to
 # room for the park, the notice it owes, and its record, in steps narrower

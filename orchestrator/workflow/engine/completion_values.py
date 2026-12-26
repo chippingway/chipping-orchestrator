@@ -15,7 +15,8 @@ checkout path one line each and no longer than a path or a spec ever is, a
 session id far shorter, and a frozen handoff no more than twenty records,
 each named as this workflow names its own pinned keys and held as one digest.
 Text is held to what UTF-8 can carry, as every recorded report field is
-(`report_record_values.carries_utf8`).
+(`typed_values/pinned_text.carries_utf8`), and a frozen record's name, whose whole
+spelling a pattern decides, is read by the shared `pinned_text.shaped`.
 """
 from __future__ import annotations
 
@@ -24,8 +25,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import report_record_values as _record_values
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # How long a command, a checkout path, and a session id may be.
 MAX_COMMAND = 4096
@@ -66,22 +71,15 @@ class Member:
 
 def line(raw: Any, limit: int) -> str | None:
     """One single line UTF-8 carries, no longer than `limit`, or None."""
-    if not _formats.is_bounded_text(raw, limit) or not _record_values.carries_utf8(raw):
-        return None
-    return raw
-
-
-def shaped(raw: Any, shape: re.Pattern[str]) -> str | None:
-    """A string whole-matching `shape`, or None."""
-    if not isinstance(raw, str) or shape.fullmatch(raw) is None:
+    if not _pinned_text.is_bounded_text(raw, limit) or not _pinned_text.carries_utf8(raw):
         return None
     return raw
 
 
 def count(raw: Any) -> int | None:
     """A non-negative whole number inside the recorded bound, or None."""
-    counted = _payloads.as_count(raw)
-    if counted is None or counted > _record_values.MAX_RECORDED_NUMBER:
+    counted = _pinned_values.as_count(raw)
+    if counted is None or counted > _pinned_values.MAX_RECORDED_NUMBER:
         return None
     return counted
 
@@ -103,9 +101,9 @@ def _frozen_pair(raw: Any) -> bool:
     if not isinstance(raw, list) or len(raw) != _FROZEN_PAIR:
         return False
     name, digest = raw
-    if shaped(name, FIELD_SHAPE) is None:
+    if _pinned_text.shaped(name, FIELD_SHAPE) is None:
         return False
-    return _payloads.as_hex(digest, _formats.DIGEST_LENGTHS) is not None
+    return _formats.as_hex(digest, _formats.DIGEST_LENGTHS) is not None
 
 
 def report(raw: Any) -> str | None:

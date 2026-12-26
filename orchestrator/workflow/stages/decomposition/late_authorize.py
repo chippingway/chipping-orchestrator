@@ -13,12 +13,9 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import comments as _comments
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    overrides as _overrides,
-    payloads as _payloads,
-)
+from orchestrator.workflow.late_split import overrides as _overrides
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
     late_authorization_proof as _late_authorization_proof,
@@ -195,7 +192,7 @@ def _names_the_candidate(
     refused as the mismatch it is rather than compared as text. Nothing here
     abbreviates, so nothing here reads one back.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         authorization.candidate_sha, _formats.COMMIT_LENGTHS,
     ) == generation.candidate_sha
 

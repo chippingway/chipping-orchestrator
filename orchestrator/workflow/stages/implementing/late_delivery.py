@@ -86,11 +86,8 @@ from dataclasses import dataclass
 
 from orchestrator import config
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-    state as _late_state,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_overflow as _overflow,
@@ -354,7 +351,7 @@ def _standing_where_the_push_lands(
         return _Delivered(refusal=_FOREIGN_BRANCH.format(
             number=number, read=reading.head_branch, expected=branch,
         ))
-    observed = _payloads.as_hex(reading.head, _formats.COMMIT_LENGTHS)
+    observed = _formats.as_hex(reading.head, _formats.COMMIT_LENGTHS)
     if observed != candidate_sha:
         return _Delivered(refusal=_MOVED_HEAD.format(
             number=number, read=observed or reading.head,

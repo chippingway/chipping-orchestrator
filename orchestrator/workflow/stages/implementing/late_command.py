@@ -14,10 +14,8 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import comments as _comments
-from orchestrator.workflow.late_split import (
-    payloads as _payloads,
-)
 from orchestrator.workflow.stages.implementing import (
     late_authorship as _authorship,
     late_command_reading as _late_command_reading,
@@ -112,7 +110,7 @@ class _Answer:
             self.watermark,
             state_comment_id=gate.state.comment_id,
         ):
-            identified = _payloads.as_identity(getattr(landed, _late_command_reading._COMMENT_ID, 0))
+            identified = _pinned_values.as_identity(getattr(landed, _late_command_reading._COMMENT_ID, 0))
             if identified is None or identified > said:
                 break
             if not _late_command_reading._ours(landed, gate.state):
@@ -226,14 +224,14 @@ def _reads_the_thread(
         reply for reply in filter_trusted(examined) if not _late_command_reading._ours(reply, state)
     )
     furthest = _late_command_reading._furthest_read(
-        examined, _payloads.as_identity(
+        examined, _pinned_values.as_identity(
             state.get(_state._LAST_ACTION_COMMENT_ID),
         ) or 0,
     )
     if not replies:
         return _Reading(answer=None, spoke=False, furthest=furthest)
     last = replies[-1]
-    identified = _payloads.as_identity(getattr(last, _late_command_reading._COMMENT_ID, 0))
+    identified = _pinned_values.as_identity(getattr(last, _late_command_reading._COMMENT_ID, 0))
     if not _late_command_reading._is_the_command(last) or identified is None:
         return _Reading(answer=None, spoke=True, furthest=furthest)
     return _Reading(

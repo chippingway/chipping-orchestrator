@@ -17,8 +17,8 @@ from __future__ import annotations
 import unittest
 from types import MappingProxyType
 
+from orchestrator.typed_values.pinned_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.engine.pinned_commit_models import CommitRefusal
-from orchestrator.workflow.engine.report_record_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.stages.decomposition import (
     correction_checkpoint as _checkpoint,
     correction_records as _records,

@@ -35,12 +35,12 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.github.pull_request_reports import ReportLocation
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_record_keys as _keys,
     report_record_values as _record_values,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 
 def subject_from(recorded: dict) -> _records.ReportSubject | None:
@@ -53,9 +53,9 @@ def subject_from(recorded: dict) -> _records.ReportSubject | None:
     """
     repo_slug = _record_values.as_slug(recorded.get(_keys.REPO))
     branch = _record_values.as_branch(recorded.get(_keys.BRANCH))
-    pr_number = _record_values.as_recorded_number(recorded.get(_keys.PR))
-    source_sha = _payloads.as_hex(recorded.get(_keys.SHA), _formats.COMMIT_LENGTHS)
-    requirements = _payloads.as_hex(
+    pr_number = _pinned_values.as_recorded_number(recorded.get(_keys.PR))
+    source_sha = _formats.as_hex(recorded.get(_keys.SHA), _formats.COMMIT_LENGTHS)
+    requirements = _formats.as_hex(
         recorded.get(_keys.REQUIREMENTS), _formats.DIGEST_LENGTHS,
     )
     if not repo_slug or not branch or not pr_number:
@@ -96,12 +96,12 @@ def location_from(recorded: dict) -> ReportLocation | None:
     description, a verification would reread the pull request's own body
     instead of the comment whose content it hashed.
     """
-    pr_number = _record_values.as_recorded_number(recorded.get(_keys.LOCATION_PR))
+    pr_number = _pinned_values.as_recorded_number(recorded.get(_keys.LOCATION_PR))
     if not pr_number or _keys.LOCATION_COMMENT not in recorded:
         return None
     if recorded[_keys.LOCATION_COMMENT] is None:
         return ReportLocation(pr_number=pr_number)
-    comment_id = _record_values.as_recorded_number(recorded[_keys.LOCATION_COMMENT])
+    comment_id = _pinned_values.as_recorded_number(recorded[_keys.LOCATION_COMMENT])
     if not comment_id:
         return None
     return ReportLocation(pr_number=pr_number, comment_id=comment_id)

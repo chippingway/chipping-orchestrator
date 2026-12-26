@@ -79,6 +79,7 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
     pinned_wire_format as _pinned_wire_format,
 )
+from orchestrator.typed_values.pinned_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_records as _records,
@@ -98,7 +99,6 @@ from orchestrator.workflow.engine.report_record_room import (
     RecordingRefusal,
 )
 from orchestrator.workflow.engine.report_record_state import carries_pending_report
-from orchestrator.workflow.engine.report_record_values import MAX_RECORDED_NUMBER
 from orchestrator.workflow.engine.report_records import (
     CURRENT_REPORT,
     REPORT_HANDOFF,

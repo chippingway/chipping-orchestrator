@@ -8,11 +8,8 @@ name this issue before its identity can be reported.
 """
 from __future__ import annotations
 
-from orchestrator.workflow.late_split import (
-    ancestry as _ancestry,
-    formats as _formats,
-    validation as _late_validation,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import ancestry as _ancestry, validation as _late_validation
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import late_gate_models as _late_gate_models
 

@@ -58,6 +58,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     record_round_trips as _round_trips,
     report_record_fields as _fields,
@@ -68,7 +69,6 @@ from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.state import WorkflowLabel
 
 _INVALID = _record_values.RecordRefusal.INVALID_RECORD
@@ -109,7 +109,7 @@ _BRANCH_FILLER = "\U0001f600"
 
 _WIDEST_SUBJECT = _records.ReportSubject(
     repo_slug="/".join((_FILLER * _record_values.MAX_SLUG_HALF,) * 2),
-    pr_number=_record_values.MAX_RECORDED_NUMBER,
+    pr_number=_pinned_values.MAX_RECORDED_NUMBER,
     branch=_BRANCH_FILLER * _record_values.MAX_BRANCH,
     source_sha=_FILLER * max(_formats.COMMIT_LENGTHS),
     requirements_revision=_FILLER * max(_formats.DIGEST_LENGTHS),

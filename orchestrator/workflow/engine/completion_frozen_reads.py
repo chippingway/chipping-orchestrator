@@ -45,9 +45,9 @@ from functools import partial
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
-    report_record_values as _record_values,
     report_records as _report_records,
     report_settlement_state as _settlement,
     verification_record_state as _evidence_state,
@@ -62,7 +62,6 @@ from orchestrator.workflow.engine.delivery_fields import (
 from orchestrator.workflow.engine.report_consumed_values import consumable
 from orchestrator.workflow.engine.report_replay_guards import companions_disagree
 from orchestrator.workflow.engine.verification_current import handoff_describes
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.implementing import late_receipt_damage as _late_receipt_damage
 
 _FEEDBACK_ANCHOR = "pending_fix_reviewer_comment_id"
@@ -167,7 +166,7 @@ def _batch_reads(field: str, state: PinnedState) -> bool:
         return True
     if not isinstance(recorded, list):
         return False
-    return all(_formats.whole_number(member) for member in recorded)
+    return all(_pinned_values.whole_number(member) for member in recorded)
 
 
 def _drift_reads(field: str, state: PinnedState) -> bool:
@@ -182,7 +181,7 @@ def _drift_reads(field: str, state: PinnedState) -> bool:
     if recorded is None:
         return True
     if field in _ROUNDS:
-        return _formats.whole_number(recorded) and recorded >= 0
+        return _pinned_values.whole_number(recorded) and recorded >= 0
     return isinstance(recorded, bool) or (field == _STOOD_DOWN_FOR and recorded == _BOUGHT_BY_A_REPLY)
 
 
@@ -218,7 +217,7 @@ def _reader_reads(field: str, state: PinnedState) -> bool:
 READS = MappingProxyType({
     _FEEDBACK_ANCHOR: lambda state: (
         state.get(_FEEDBACK_ANCHOR) is None
-        or _record_values.as_recorded_number(state.get(_FEEDBACK_ANCHOR)) is not None
+        or _pinned_values.as_recorded_number(state.get(_FEEDBACK_ANCHOR)) is not None
     ),
     _PENDING_FIX_AT: lambda state: isinstance(state.get(_PENDING_FIX_AT), str | None),
     **dict.fromkeys(
@@ -233,7 +232,7 @@ READS = MappingProxyType({
     **dict.fromkeys((_CURRENT_EVIDENCE, _EVIDENCE_HANDOFF), _settled_evidence_reads),
     _REVISION_FLOOR: lambda state: (
         not state.carries(_REVISION_FLOOR)
-        or _record_values.as_recorded_number(state.get(_REVISION_FLOOR)) is not None
+        or _pinned_values.as_recorded_number(state.get(_REVISION_FLOOR)) is not None
     ),
     **{field: partial(_batch_reads, field) for field in _BATCH_IDS},
     **{field: partial(_reader_reads, field) for field in _PR_READERS},

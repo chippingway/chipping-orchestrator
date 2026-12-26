@@ -28,7 +28,11 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Any
 
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_text as _pinned_text,
+    pinned_values as _pinned_values,
+)
 
 # How many members a recorded spend pair has: the field and what it is set to.
 _PAIR = 2
@@ -46,12 +50,12 @@ def _cleared(spent: Any) -> bool:
 
 def _counted(spent: Any) -> bool:
     """Whether a counter was recorded as a real, non-negative count."""
-    return _formats.whole_number(spent) and spent >= 0
+    return _pinned_values.whole_number(spent) and spent >= 0
 
 
 def _named_outcome(spent: Any) -> bool:
     """Whether an outcome was recorded as one bounded, single-line name."""
-    return _formats.is_bounded_text(spent, _OUTCOME_LIMIT)
+    return _pinned_text.is_bounded_text(spent, _OUTCOME_LIMIT)
 
 
 def _settled_commit(spent: Any) -> bool:

@@ -30,10 +30,12 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from orchestrator.github import comments as _comments
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
+from orchestrator.typed_values import pinned_formats as _formats
 
 # What a thread is searched for when a transaction asks whether its report
 # already landed. The delimiter after the receipt closes it, so a receipt that
@@ -53,8 +55,10 @@ _CLAIMED_HEADER = re.compile(
 
 # How each identity field has to be spelled for the header to carry it
 # verbatim: no delimiter, no comment terminator, and one spelling per value.
+# A commit is the shared whole-commit shape the pinned commit readers hold a
+# commit to, so the header carries exactly what they accept.
 _COUNT = re.compile("[1-9][0-9]*")
-_COMMIT = re.compile("[0-9a-f]{40}|[0-9a-f]{64}")
+_COMMIT = partial(_formats.is_hex_of, lengths=_formats.COMMIT_LENGTHS)
 _TOKEN = re.compile("[A-Za-z0-9_.-]{1,128}")
 
 _PREAMBLE = (
@@ -193,15 +197,15 @@ def _refusal(report: DeveloperReport) -> str | None:
     uncarriable = [
         field_name
         for field_name, claimed, expected, spelling in (
-            ("pull request number", report.pr_number, int, _COUNT),
-            ("report revision", report.report_revision, int, _COUNT),
+            ("pull request number", report.pr_number, int, _COUNT.fullmatch),
+            ("report revision", report.report_revision, int, _COUNT.fullmatch),
             ("source commit", report.source_sha, str, _COMMIT),
-            ("requirements revision", report.requirements_revision, str, _TOKEN),
-            ("receipt", report.receipt, str, _TOKEN),
+            ("requirements revision", report.requirements_revision, str, _TOKEN.fullmatch),
+            ("receipt", report.receipt, str, _TOKEN.fullmatch),
         )
         if isinstance(claimed, bool)
         or not isinstance(claimed, expected)
-        or spelling.fullmatch(str(claimed)) is None
+        or not spelling(str(claimed))
     ]
     if uncarriable:
         return f"the {uncarriable[0]} cannot be carried in a report header"

@@ -6,7 +6,8 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.workflow.late_split import events as _events, formats as _formats, records as _records
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import events as _events, records as _records
 from orchestrator.workflow.late_split.models import LateGeneration, LateVerdict
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.late_split import event_test_support as _event_support, generation_test_support as _support

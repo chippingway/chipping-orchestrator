@@ -11,10 +11,8 @@ from __future__ import annotations
 
 from orchestrator.git.measurement.models import FINGERPRINT_FORMAT
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import (
-    exemption_reading as _exemption_reading,
-    formats as _formats,
-)
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import exemption_reading as _exemption_reading
 
 
 def record_exemption(state: PinnedState, candidate_sha: str) -> None:

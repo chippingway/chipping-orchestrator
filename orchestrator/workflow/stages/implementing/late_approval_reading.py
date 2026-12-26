@@ -11,13 +11,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from orchestrator.github import (
-    pinned_state as _pinned_state,
-)
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-)
+from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.stages.implementing import (
     state as _state,
 )
@@ -91,7 +86,7 @@ def _approved_commit(state: _pinned_state.PinnedState) -> str:
     every other late commit field: only a whole object id is one, so a
     hand-edited value is no approval rather than an unmeasured publication.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(_state._APPROVED_SHA), _formats.COMMIT_LENGTHS,
     ) or ""
 
@@ -109,7 +104,7 @@ def _approved_lease(state: _pinned_state.PinnedState) -> str:
     every implementing-seam approval is -- whose push correctly takes its own
     reading of the remote.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(_state._APPROVED_LEASE), _formats.COMMIT_LENGTHS,
     ) or ""
 

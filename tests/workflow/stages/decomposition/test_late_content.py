@@ -12,11 +12,11 @@ from unittest.mock import MagicMock, PropertyMock, patch
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     comments as _engine_comments,
     content_hash as _content_hash,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.decomposition import (
     late_content as _late_content,
 )

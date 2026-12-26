@@ -35,6 +35,7 @@ will not read is invalid whatever its report says.
 """
 from __future__ import annotations
 
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_consumed_values as _consumed,
     report_record_fields as _fields,
@@ -42,11 +43,7 @@ from orchestrator.workflow.engine import (
     report_record_values as _record_values,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-    spends as _spends,
-)
+from orchestrator.workflow.late_split import spends as _spends
 from orchestrator.workflow.state import WorkflowLabel
 
 _INVALID = _record_values.RecordRefusal.INVALID_RECORD
@@ -100,8 +97,8 @@ def delivered_or_refusal(
     its code.
     """
     receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
-    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
-    requirements = _payloads.as_hex(
+    revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
+    requirements = _formats.as_hex(
         recorded.get(_keys.REQUIREMENTS), _formats.DIGEST_LENGTHS,
     )
     routing = _routing_of(recorded)
@@ -135,7 +132,7 @@ def _identity_of(recorded: dict) -> dict | None:
     """
     receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
     subject = _fields.subject_from(recorded)
-    revision = _record_values.as_recorded_number(recorded.get(_keys.REVISION))
+    revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
     if not receipt or subject is None or not revision:
         return None
     return {
@@ -151,8 +148,8 @@ def _routing_of(recorded: dict) -> dict | None:
     The two pair groups are bounded by the tables that own them, which is what
     keeps a recovered record from writing into any field the workflow has.
     """
-    mode = _payloads.as_member(_records.ReportMode, recorded.get(_keys.MODE))
-    route = _payloads.as_member(WorkflowLabel, recorded.get(_keys.ROUTE))
+    mode = _pinned_values.as_member(_records.ReportMode, recorded.get(_keys.MODE))
+    route = _pinned_values.as_member(WorkflowLabel, recorded.get(_keys.ROUTE))
     watermarks = _consumed.recorded_pairs(
         recorded.get(_keys.WATERMARKS), _consumed.consumable,
     )
@@ -182,7 +179,7 @@ def _carried_by_mode(
         refused = _record_values.report_text_refusal(report)
         return {"report": report} if refused is None else refused
     location = _fields.location_from(recorded)
-    digest = _payloads.as_hex(
+    digest = _formats.as_hex(
         recorded.get(_keys.CONTENT_DIGEST), _formats.DIGEST_LENGTHS,
     )
     if location is None or not digest:

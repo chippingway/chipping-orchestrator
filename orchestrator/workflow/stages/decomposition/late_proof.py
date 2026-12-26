@@ -27,10 +27,7 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-)
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition import (
     late_outcome as _late_outcome,
@@ -84,7 +81,7 @@ def _reconciled_head(
     settlement would publish and hand on a candidate the adjudication was
     never allowed to release. It refuses with every other moved head instead.
     """
-    head = _payloads.as_hex(observed, _formats.COMMIT_LENGTHS)
+    head = _formats.as_hex(observed, _formats.COMMIT_LENGTHS)
     if head and head == _this_settlements_own_push(context):
         log.info(
             "issue=#%d finds PR #%d already standing on the accepted "

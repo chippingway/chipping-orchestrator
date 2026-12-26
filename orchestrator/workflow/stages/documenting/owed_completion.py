@@ -42,8 +42,8 @@ import logging
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import final_docs_records as _final_docs
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.documenting import (
     final_completion as _final_completion,
     handoff as _handoff,
@@ -75,7 +75,7 @@ def _finishes_an_owed_completion(ctx: _models._DocumentingContext) -> bool:
     is relabelled to `in_review` and nothing else (`_established`). Anything
     else is left to the ordinary road.
     """
-    settled = _payloads.as_hex(ctx.state.get(_state._SETTLED_DOCS_SHA), _formats.COMMIT_LENGTHS)
+    settled = _formats.as_hex(ctx.state.get(_state._SETTLED_DOCS_SHA), _formats.COMMIT_LENGTHS)
     unparked = not ctx.state.get(_state._AWAITING_HUMAN)
     if settled and unparked and _publication_proved(ctx.state, settled):
         wt = _worktree_creation._ensure_pr_worktree(ctx.spec, ctx.issue.number, branch=ctx.branch)
@@ -128,7 +128,7 @@ def _finished_settled_docs(ctx: _models._DocumentingContext, wt, ahead: int) -> 
     landed: the tick is handled either way, and a write that did not land
     leaves the receipt standing for the next tick to read.
     """
-    settled = _payloads.as_hex(ctx.state.get(_state._SETTLED_DOCS_SHA), _formats.COMMIT_LENGTHS)
+    settled = _formats.as_hex(ctx.state.get(_state._SETTLED_DOCS_SHA), _formats.COMMIT_LENGTHS)
     if not settled or ahead > 0 or _final_completion._reruns_the_pass(ctx.state):
         return False
     if not _standing_on(wt, settled):

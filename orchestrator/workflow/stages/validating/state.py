@@ -108,6 +108,7 @@ from types import MappingProxyType
 from typing import Any, NamedTuple
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 
 _ReviewRoundsCommand = tuple[Any, int, str | None]
 
@@ -308,11 +309,6 @@ _REVIEWER_SIDE_PARK_REASONS = frozenset((
 ))
 
 
-def _is_whole(written: Any) -> bool:
-    """Whether `written` is a count or a comment id as its writers spell it: a whole number, and no flag."""
-    return not isinstance(written, bool) and isinstance(written, int)
-
-
 class _BothMoves(NamedTuple):
     """How a pinned field keeps this tick's move beside another road's, and the shape it keeps them in."""
 
@@ -332,10 +328,11 @@ class _BothMoves(NamedTuple):
 # Each pinned field a write keeps both moves of. A comment-id watermark keeps
 # whichever reading went further: moved back past what the other road read, it
 # would hand a comment already answered to the next reader as new, and neither
-# reading went past a comment it had not read.
+# reading went past a comment it had not read. A watermark is spelled as its
+# writers spell a comment id: a whole number, and no flag.
 _BOTH_MOVES = MappingProxyType(dict.fromkeys(
     ("last_action_comment_id", "pr_last_comment_id", "pr_last_review_comment_id", "pr_last_review_summary_id"),
-    _BothMoves(_is_whole, lambda ours, theirs, _since: max(ours, theirs)),
+    _BothMoves(_pinned_values.whole_number, lambda ours, theirs, _since: max(ours, theirs)),
 ))
 
 

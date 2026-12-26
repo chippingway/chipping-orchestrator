@@ -62,7 +62,7 @@ from tests.repository.layout_test_support import (
 
 # Bottom to top. A module may name its own layer and any layer below it.
 _LAYERS = (
-    ("config", "settings"),
+    ("config", "settings", "typed_values"),
     ("agents", "git", "github", "observability", "scheduler", "skills"),
     ("workflow",),
     ("__main__", "apps", "cli", "runtime", "service"),
@@ -147,12 +147,9 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # asked over is frozen through the same owner every other publication freezes
 # one through.
 #
-# The record one attempt leaves of its own replay reaches the late domain for
-# one thing only: the shape a recorded commit is held to. Spelled twice, a
-# comment would come to accept what every other reader in the tree refuses.
-# The refresh's freeze reaches the captured completion's own reader for the
-# same reason: a capture it released on a second spelling would be one every
-# other reader refuses, and so one whose recovery may still need the commit.
+# The refresh's freeze reaches the captured completion's own reader: a capture
+# it released on a second spelling would be one every other reader refuses,
+# and so one whose recovery may still need the commit.
 # It reads the final-documentation completion's evidence member and the
 # receipt beside it, on that record and on the pending evidence transaction,
 # under the keys their writers take from the workflow's key owners, for the
@@ -175,9 +172,6 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # one holds the label rather than spelling what makes an adjudication live a
 # second time.
 _CALL_TIME_HOPS = MappingProxyType({
-    f"{_BASE_SYNC}.attempt_records": (
-        f"{PACKAGE}.workflow.late_split.formats",
-    ),
     f"{_BASE_SYNC}.checkpoints": (
         f"{PACKAGE}.workflow.engine.pinned_commit",
         f"{PACKAGE}.workflow.engine.pinned_commit_models",

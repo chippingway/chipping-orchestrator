@@ -78,16 +78,15 @@ from enum import StrEnum
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     final_docs_keys as _keys,
     record_round_trips as _round_trips,
     report_record_keys as _report_keys,
-    report_record_values as _record_values,
     report_settlement_state as _report_settlement,
     verification_records as _records,
 )
 from orchestrator.workflow.engine.review_subjects import APPROVED_SUBJECT, ReviewSubject
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 
 # The final-documentation completion this issue recorded, absent for none.
 FINAL_DOCS = "docs_final_provenance"
@@ -128,7 +127,7 @@ class FinalEvidence:
         if not isinstance(recorded, dict) or set(recorded) != _EVIDENCE_MEMBERS:
             return None
         receipt = recorded[_report_keys.RECEIPT]
-        revision = _record_values.as_recorded_number(recorded[_report_keys.REVISION])
+        revision = _pinned_values.as_recorded_number(recorded[_report_keys.REVISION])
         if not isinstance(receipt, str) or revision is None:
             return None
         if not _records.PendingEvidence.receipt_names(receipt, revision):
@@ -164,7 +163,7 @@ class FinalDocs:
         """
         if self.approved != _approval_in(state):
             return False
-        pinned = _payloads.as_identity(state.get(_PR_NUMBER))
+        pinned = _pinned_values.as_identity(state.get(_PR_NUMBER))
         identity = ReviewSubject.identity_recorded_in(self.approved) or (None,)
         return pinned is not None and pinned == identity[0]
 
@@ -225,8 +224,8 @@ class FinalDocs:
             return None
         final = cls(
             approved=dict(approved),
-            entry_head=_payloads.as_hex(recorded[_keys.ENTRY_HEAD], _formats.COMMIT_LENGTHS) or "",
-            final_head=_payloads.as_hex(recorded[_keys.FINAL_HEAD], _formats.COMMIT_LENGTHS) or "",
+            entry_head=_formats.as_hex(recorded[_keys.ENTRY_HEAD], _formats.COMMIT_LENGTHS) or "",
+            final_head=_formats.as_hex(recorded[_keys.FINAL_HEAD], _formats.COMMIT_LENGTHS) or "",
             verification=FinalVerification(verification),
             evidence=FinalEvidence.read(recorded[_keys.EVIDENCE]),
         )

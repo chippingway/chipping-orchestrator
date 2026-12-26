@@ -47,11 +47,11 @@ from __future__ import annotations
 import logging
 
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     report_rewrite_debt as _rewrite_debt,
     report_rewrite_room as _rewrite_room,
 )
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
     parks as _conflict_parks,
@@ -88,7 +88,7 @@ def _records_the_owed_preamble(ctx: _models._ConflictContext, tip: str) -> bool:
     head and the field dropped with it -- or dropped alone where somebody has
     since moved the pull request off it, since that head is owed nothing.
     """
-    owed = _payloads.as_hex(ctx.state.get(_state._PREAMBLE_SHA), _formats.COMMIT_LENGTHS)
+    owed = _formats.as_hex(ctx.state.get(_state._PREAMBLE_SHA), _formats.COMMIT_LENGTHS)
     if not owed or _late_publication_state._published_commit(ctx.state) != owed:
         return True
     if tip == owed:

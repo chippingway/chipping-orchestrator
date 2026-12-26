@@ -21,7 +21,8 @@ from types import MappingProxyType
 
 from orchestrator import config
 from orchestrator.git.base_sync import attempts as _attempts
-from orchestrator.workflow.engine import report_record_values as _record_values, rewrite_finish_debt as _debt
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.engine import rewrite_finish_debt as _debt
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome
 from tests.workflow.engine import (
     rewrite_finish_effects_support as effects,
@@ -88,7 +89,7 @@ _ANNOUNCED = MappingProxyType({
 
 # The widest id a comment is recorded at, which a reservation over the tick's
 # ledger takes and another road can record first.
-_WIDEST_ID = _record_values.MAX_RECORDED_NUMBER
+_WIDEST_ID = _pinned_values.MAX_RECORDED_NUMBER
 
 # The checkpoint with its notice's entry reserved at the widest id, on a
 # comment carrying no ledger: the announcement short of the record of its event.

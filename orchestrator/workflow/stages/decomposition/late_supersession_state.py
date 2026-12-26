@@ -10,9 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-)
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.late_split.obligations import LateResource, LateResourceKind, LateResourceState
 from orchestrator.workflow.stages.decomposition import (

@@ -16,6 +16,11 @@ unreadable tip is simply no tip. The
 publication's replay record carries it on (`workflow/engine/rewrite_publication.py`),
 and the evidence proof of a landed head holds the base to it
 (`workflow/engine/rewrite_evidence_proof.py`).
+
+The head and the base tip are both held to the shared object-id shape
+(`typed_values/pinned_formats.py`), the one the pinned commit readers hold a commit
+to: spelled twice, a comment would come to accept here what those readers
+refuse.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from orchestrator.git.base_sync.state import (
     _PENDING_REWRITE_STAGE,
 )
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.state import WorkflowLabel
 from orchestrator.workflow.transitions import publishes_onto_a_pull_request
 
@@ -66,14 +72,10 @@ def _pending_rewrite(state: PinnedState) -> _PendingRewrite:
     answer: one nobody ever wrote, one still in flight, or one something took
     apart.
     """
-    # Lazy for the reason every upward reach in this package is: the shape a
-    # recorded commit is held to is the late domain's own, and spelling it
-    # twice is how a comment comes to accept what every other reader refuses.
-    from orchestrator.workflow.late_split import formats as _formats
     recorded = state.get(_PENDING_REWRITE_SHA)
     number = state.get(_PENDING_REWRITE_PR)
     stage = _recorded_stage(state.get(_PENDING_REWRITE_STAGE))
-    if not _formats.whole_number(number) or number <= 0 or stage is None:
+    if not _pinned_values.whole_number(number) or number <= 0 or stage is None:
         return _PendingRewrite(damaged=_claims_a_record(state))
     if recorded is None:
         return _PendingRewrite(pr_number=number, stage=stage)
@@ -91,9 +93,6 @@ def _recorded_onto(state: PinnedState) -> str:
     one has nothing to prove with. A value that is not a whole commit id is
     read the same way.
     """
-    # Lazy for the reason `_pending_rewrite` spells out: one shape for a
-    # recorded commit, owned by the late domain.
-    from orchestrator.workflow.late_split import formats as _formats
     recorded = state.get(_PENDING_REWRITE_BASE)
     return recorded if _formats.is_hex_of(recorded, _formats.COMMIT_LENGTHS) else ""
 

@@ -33,7 +33,7 @@ that clears a generation may take none of it.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats
 
 # What is left of a collapse once the rewrite itself is over: the commit the
 # push put on the pull request, kept until the label behind it has moved.
@@ -50,7 +50,7 @@ def read_settled_handoff(state: PinnedState) -> str:
     road where there is no pull request to compare against at all, is a label
     moved past the reviewer on the strength of a string somebody typed.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(LATE_COLLAPSE_HANDOFF), _formats.COMMIT_LENGTHS,
     ) or ""
 

@@ -46,6 +46,7 @@ _ROOT_PACKAGES = (
     "service",
     "settings",
     "skills",
+    "typed_values",
     "workflow",
 )
 

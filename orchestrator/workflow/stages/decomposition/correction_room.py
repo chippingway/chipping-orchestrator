@@ -42,18 +42,17 @@ import dataclasses
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
-    report_record_values as _record_values,
     run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,
     run_ledger_values as _run_ledger_values,
     usage_receipts as _usage_receipts,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.decomposition import correction_records as _records, state as _state
 
 # The widest number a record holds, which every widest spelling is measured at.
-_CEILING = _record_values.MAX_RECORDED_NUMBER
+_CEILING = _pinned_values.MAX_RECORDED_NUMBER
 
 # A launch fingerprint as wide as any: every one is one digest's hex digits.
 _WIDEST_FINGERPRINT = "f" * max(_formats.DIGEST_LENGTHS)

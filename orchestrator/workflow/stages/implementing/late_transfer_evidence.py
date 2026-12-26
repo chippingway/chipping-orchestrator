@@ -8,10 +8,8 @@ permission accounts for that exact rewritten commit.
 """
 from __future__ import annotations
 
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    rewrite_values as _rewrite_values,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_transfer_reading as _late_transfer_reading,
@@ -87,7 +85,7 @@ def _unusable_evidence(
     ):
         return _UNNAMEABLE_REWRITE
     pinned = (
-        _formats.whole_number(rewrite.pr_number) and rewrite.pr_number > 0
+        _pinned_values.whole_number(rewrite.pr_number) and rewrite.pr_number > 0
         and _formats.is_hex_of(rewrite.lease, _formats.COMMIT_LENGTHS)
     )
     return "" if pinned else _UNNAMEABLE_PUBLICATION

@@ -10,9 +10,9 @@ receipts it. Every read checks the phase-dependent exempt end.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
-    payloads as _payloads,
     rewrite_fields as _rewrite_fields,
     rewrite_values as _rewrite_values,
 )
@@ -115,7 +115,7 @@ def read_rewrite_authorization(
     onto whatever the damaged field happened to say.
     """
     recorded = {
-        key: _payloads.as_hex(state.get(key), lengths)
+        key: _formats.as_hex(state.get(key), lengths)
         for key, lengths in _rewrite_fields._HEX_SHAPES.items()
     }
     if not all(recorded.values()):
@@ -162,7 +162,7 @@ def unreported_transfer(state: PinnedState) -> _rewrite_values.LateRewriteProof 
     caller that has to know the difference asks `stranded_transfer_proof`
     beside this.
     """
-    proof = _payloads.as_member(_rewrite_values.LateRewriteProof, state.get(_rewrite_fields.LATE_REWRITE_PROOF))
+    proof = _pinned_values.as_member(_rewrite_values.LateRewriteProof, state.get(_rewrite_fields.LATE_REWRITE_PROOF))
     if proof is None:
         return None
     authorization = read_rewrite_authorization(state)

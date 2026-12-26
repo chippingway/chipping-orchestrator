@@ -25,6 +25,7 @@ from github.PullRequest import PullRequest
 from orchestrator.github import comments as _trust
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import delivery_receipts as _receipts
 
 _ORCH_COMMENT_ID_CAP = 500
@@ -82,11 +83,7 @@ def _track_orchestrator_comment(state: PinnedState, *comment_ids: int) -> None:
     # naming no comment -- a hand edit -- keys only itself, so it is neither
     # merged into an id it compares equal to nor taken for one.
     held = {
-        (
-            entry
-            if isinstance(entry, int) and not isinstance(entry, bool)
-            else object()
-        ): entry
+        (entry if _pinned_values.whole_number(entry) else object()): entry
         for entry in entries
     }
     held.update(

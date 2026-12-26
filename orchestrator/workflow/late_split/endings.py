@@ -46,7 +46,7 @@ a restart rather than authorizing one on a value anybody could have typed.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import payloads as _payloads
+from orchestrator.typed_values import pinned_values as _pinned_values
 
 LATE_RETIRED_CYCLE_ID = "late_retired_cycle_id"
 
@@ -62,7 +62,7 @@ def read_retired_cycle(state: PinnedState) -> int | None:
     reads back as no retirement at all rather than as a cycle nothing can be
     correlated with.
     """
-    return _payloads.as_identity(state.get(LATE_RETIRED_CYCLE_ID))
+    return _pinned_values.as_identity(state.get(LATE_RETIRED_CYCLE_ID))
 
 
 def record_retired_cycle(state: PinnedState, cycle_id: int) -> None:
@@ -110,9 +110,9 @@ def terminal_confirmed(state: PinnedState, cycle_id: int) -> bool:
     attempted from one an older one wrote, and neither is proof -- so nothing
     reads the decision on its own.
     """
-    if _payloads.as_identity(state.get(LATE_TERMINAL_CYCLE_ID)) != cycle_id:
+    if _pinned_values.as_identity(state.get(LATE_TERMINAL_CYCLE_ID)) != cycle_id:
         return False
-    return _payloads.as_flag(state.get(LATE_TERMINAL_CONFIRMED))
+    return _pinned_values.as_flag(state.get(LATE_TERMINAL_CONFIRMED))
 
 
 def record_terminal(

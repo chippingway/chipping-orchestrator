@@ -17,7 +17,7 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import FINGERPRINT_FORMAT
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.late_split import formats as _formats, payloads as _payloads
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 
 # The commit an authorized settlement published under. Spelled here because
 # this is the field's owner, and it is deliberately not one of the keys
@@ -90,7 +90,7 @@ def read_exemption(state: PinnedState) -> str | None:
     or a value in any other shape reads back as no exemption at all rather
     than as one nothing can be compared against.
     """
-    return _payloads.as_hex(
+    return _formats.as_hex(
         state.get(LATE_EXEMPT_SHA), _formats.COMMIT_LENGTHS,
     )
 
@@ -116,14 +116,14 @@ def read_semantic_identity(state: PinnedState) -> LateSemanticIdentity | None:
     """
     exempt = read_exemption(state)
     recorded = {
-        key: _payloads.as_hex(state.get(key), lengths)
+        key: _formats.as_hex(state.get(key), lengths)
         for key, lengths in _IDENTITY_SHAPES.items()
     }
     if exempt is None or not all(recorded.values()):
         return None
     if recorded[LATE_EXEMPT_CANDIDATE_SHA] != exempt:
         return None
-    written = _payloads.as_identity(state.get(LATE_EXEMPT_FINGERPRINT_FORMAT))
+    written = _pinned_values.as_identity(state.get(LATE_EXEMPT_FINGERPRINT_FORMAT))
     if written != FINGERPRINT_FORMAT:
         return None
     return LateSemanticIdentity(
@@ -188,4 +188,4 @@ def is_exempt(state: PinnedState, candidate_sha: str) -> bool:
     exempt = read_exemption(state)
     if exempt is None:
         return False
-    return exempt == _payloads.as_hex(candidate_sha, _formats.COMMIT_LENGTHS)
+    return exempt == _formats.as_hex(candidate_sha, _formats.COMMIT_LENGTHS)

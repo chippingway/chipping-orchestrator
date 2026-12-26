@@ -6,7 +6,8 @@ from __future__ import annotations
 import unittest
 from unittest.mock import Mock, patch
 
-from orchestrator.workflow.late_split import events as _events, formats as _formats, telemetry as _telemetry
+from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.late_split import events as _events, telemetry as _telemetry
 from orchestrator.workflow.late_split.models import LateVerdict
 from tests.support.fakes import FakeGitHubClient
 from tests.workflow.late_split import event_test_support as _event_support, generation_test_support as _support

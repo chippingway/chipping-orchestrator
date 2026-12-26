@@ -44,11 +44,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from types import MappingProxyType
 
-from orchestrator.workflow.engine import (
-    delivery_fields as _delivery_fields,
-    report_record_values as _record_values,
-)
-from orchestrator.workflow.late_split import formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.engine import delivery_fields as _delivery_fields
 
 # How many members a recorded pair has: the field, and what it is set to.
 _PAIR = 2
@@ -69,9 +66,9 @@ def _counted(consumed: object) -> bool:
     every human reply read as already answered, with nothing on the thread to
     say why.
     """
-    if not _formats.whole_number(consumed) or consumed < 0:
+    if not _pinned_values.whole_number(consumed) or consumed < 0:
         return False
-    return consumed <= _record_values.MAX_RECORDED_NUMBER
+    return consumed <= _pinned_values.MAX_RECORDED_NUMBER
 
 
 def _digest(consumed: object) -> bool:

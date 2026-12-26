@@ -7,18 +7,20 @@ Publication context and external obligations are frozen component records
 with their own validation and updates. The generation owns the ordered child
 register and transaction boundaries, including the first cancellation stamp
 and the phase at which that cancellation was observed. The state reader and
-encoders map these records onto the flat pinned-state contract.
+encoders map these records onto the flat pinned-state contract, and a depth
+read back off it is held to the lineage bound here (`as_depth`), beside the
+bound itself, since it is the one typed-value reader that is about the late
+split rather than shared with every layer.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from typing import Any
 
 from orchestrator.git.measurement.models import MeasurementFailure
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    phases as _late_phases,
-)
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import phases as _late_phases
 from orchestrator.workflow.late_split.obligations import LateObligations
 from orchestrator.workflow.late_split.publication import PublicationContext
 
@@ -28,6 +30,19 @@ from orchestrator.workflow.late_split.publication import PublicationContext
 # resolve as one change or ask a human. It is a safety invariant, not a knob,
 # which is why no configuration reads it.
 MAX_LINEAGE_DEPTH = 5
+
+
+def as_depth(raw: Any) -> int | None:
+    """Return a lineage depth, or None unless it is one inside the bound.
+
+    Unknown rather than clamped: a depth outside the lineage is a field this
+    binary cannot act on, and answering with the root's 0 is exactly how a
+    damaged field would buy a generation past the cap.
+    """
+    number = _pinned_values.as_count(raw)
+    if number is None or number > MAX_LINEAGE_DEPTH:
+        return None
+    return number
 
 
 class LateVerdict(StrEnum):
@@ -226,7 +241,7 @@ class LateGeneration:
         a damaged or missing field on a recorded cycle reads back as -- all
         answer False.
         """
-        if not _formats.whole_number(self.lineage_depth):
+        if not _pinned_values.whole_number(self.lineage_depth):
             return False
         return 0 <= self.lineage_depth < MAX_LINEAGE_DEPTH
 
@@ -262,7 +277,7 @@ class LateGeneration:
         a value nobody can ask GitHub about is not one to adopt by index.
         """
         for number in numbers:
-            if not _formats.whole_number(number) or number <= 0:
+            if not _pinned_values.whole_number(number) or number <= 0:
                 raise _formats.InvalidLateValue(
                     f"child is not an issue ({type(number).__name__})",
                 )

@@ -8,8 +8,8 @@ import contextlib
 from unittest.mock import MagicMock, patch
 
 from orchestrator.github.labels import PAUSED_LABEL
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import content_hash as _content_hash
-from orchestrator.workflow.late_split import formats as _formats
 from tests.support import fakes
 from tests.workflow import fixtures
 from tests.workflow.stages import implementing_fixing_test_cases

@@ -42,7 +42,8 @@ import dataclasses
 from enum import StrEnum
 from typing import Any
 
-from orchestrator.workflow.late_split import formats as _formats, identity as _identity
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.late_split import identity as _identity
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.late_split.obligations import LateResourceState
 from orchestrator.workflow.state import WorkflowLabel
@@ -166,7 +167,7 @@ def _is_believable(generation: LateGeneration) -> bool:
         return False
     if restart_target(generation.restart_target) is None:
         return False
-    if not _formats.whole_number(generation.restart_predecessor):
+    if not _pinned_values.whole_number(generation.restart_predecessor):
         return False
     if generation.restart_predecessor != generation.cycle_id:
         return False

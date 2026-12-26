@@ -10,14 +10,9 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.github import (
-    pinned_state as _pinned_state,
-)
-from orchestrator.workflow.late_split import (
-    models as _late_models,
-    payloads as _payloads,
-    state as _late_state,
-)
+from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_measurement_state as _late_measurement_state,
@@ -68,11 +63,11 @@ def _spends_a_held_reading(state: _pinned_state.PinnedState) -> None:
     thread, and one left standing would be applied to whatever this issue
     parks over next.
     """
-    boundary = _payloads.as_identity(state.get(_state._HELD_COMMAND))
+    boundary = _pinned_values.as_identity(state.get(_state._HELD_COMMAND))
     state.set(_state._HELD_COMMAND, None)
     if boundary is None:
         return
-    reached = _payloads.as_identity(
+    reached = _pinned_values.as_identity(
         state.get(_state._LAST_ACTION_COMMENT_ID),
     ) or 0
     if boundary <= reached:

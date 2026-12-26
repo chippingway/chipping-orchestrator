@@ -13,11 +13,8 @@ made by the next tick without the round being counted twice.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import usage as _usage
-from orchestrator.workflow.late_split import (
-    formats as _formats,
-    payloads as _payloads,
-)
 from orchestrator.workflow.stages.conflicts import (
     handoff as _handoff,
     models as _models,
@@ -165,7 +162,7 @@ def _settled_round_owed(state: PinnedState) -> tuple[str, str]:
     round, not two: pushed, the owed round is cleared without ever being
     counted; held, the gate writes over it.
     """
-    settled = _payloads.as_hex(
+    settled = _formats.as_hex(
         state.get(_state._SETTLED_SHA), _formats.COMMIT_LENGTHS,
     )
     outcome = state.get(_state._SETTLED_OUTCOME)

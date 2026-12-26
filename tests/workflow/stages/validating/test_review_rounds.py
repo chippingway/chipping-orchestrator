@@ -31,12 +31,12 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_record_state as _record_state,
     report_records as _records,
 )
-from orchestrator.workflow.late_split import formats as _formats
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
 )
