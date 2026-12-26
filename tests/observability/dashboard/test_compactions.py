@@ -18,7 +18,7 @@ from functools import partial
 from typing import Any
 from unittest.mock import patch
 
-from orchestrator.observability.analytics.query import connection_cache
+from orchestrator.observability.analytics.query import connection_cache, filters as query_filters
 from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
 from orchestrator.observability.dashboard import compactions, read_plan, windows
 from tests.observability.analytics.query.query_fake_driver import FakeConnection
@@ -34,20 +34,22 @@ _STAGE = "implementing"
 _ISSUE = 42
 
 # What one run narrowed by every filter stores its reads under, and the same selection leaving `agent_exit` out.
-_KEY, _ = read_plan.build_read_keys(
-    window=_WINDOW,
-    repo_filter=_REPO,
-    event_filter=("agent_exit", "stage_enter"),
-    stage_filter=(_STAGE,),
-    issue_filter=_ISSUE,
+_KEY = query_filters.WindowFilters(
+    start=_WINDOW.start,
+    end=_WINDOW.end,
+    repo=_REPO,
+    events=("agent_exit", "stage_enter"),
+    stages=(_STAGE,),
+    issue=_ISSUE,
 )
 
-_NO_RUNS_KEY, _ = read_plan.build_read_keys(
-    window=_WINDOW,
-    repo_filter=_REPO,
-    event_filter=("stage_enter",),
-    stage_filter=(_STAGE,),
-    issue_filter=_ISSUE,
+_NO_RUNS_KEY = query_filters.WindowFilters(
+    start=_WINDOW.start,
+    end=_WINDOW.end,
+    repo=_REPO,
+    events=("stage_enter",),
+    stages=(_STAGE,),
+    issue=_ISSUE,
 )
 
 # The filters the key carries, in the order the query binds them, then the coverage each class is read under.

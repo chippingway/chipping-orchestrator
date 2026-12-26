@@ -30,7 +30,6 @@ from orchestrator.observability.dashboard import (
     page_models,
     scoped_reads,
     spend_text,
-    windows,
 )
 from tests.observability.analytics import analytics_usage_cases as cases
 
@@ -170,11 +169,15 @@ def _render(
         theme=None,
     )
     filters = page_models.DashboardFilters(
-        window=windows.DateWindow(start=_WINDOW_START, end=_WINDOW_END),
-        repo=repo,
+        selection=WindowFilters(
+            start=_WINDOW_START,
+            end=_WINDOW_END,
+            repo=repo,
+            events=events,
+            stages=stages,
+            issue=None if repo is None else issue_input,
+        ),
         issue_input=issue_input,
-        events=events,
-        stages=stages,
     )
     with patch.object(scoped_reads, _SCOPED_READ_ATTRIBUTE, scope):
         drilldown.render_drilldown_view(modules, filters)
@@ -185,12 +188,11 @@ class IssueTraceReadTest(unittest.TestCase):
     """The one page read issued outside the cached read table, still scoped."""
 
     def test_the_read_carries_the_window_and_issue(self) -> None:
-        # A cache key is hashed per window and filter set, so the issue this
-        # trace is narrowed to has to travel with the read rather than in that
-        # key -- and it still enters the shared scope, sharing the socket the
-        # waves above it opened. A selection reaches the read as it was made
-        # while an unnarrowed one stays `None`, which is the difference between
-        # no clause and a selection that must match nothing.
+        # The trace is read under the page's own selection, issue included,
+        # and it still enters the shared scope, sharing the socket the waves
+        # above it opened. A selection reaches the read as it was made while
+        # an unnarrowed one stays `None`, which is the difference between no
+        # clause and a selection that must match nothing.
         for events, stages in ((_EVENTS, _STAGES), (None, None)):
             with self.subTest(events=events):
                 scope = _RecordingScope()

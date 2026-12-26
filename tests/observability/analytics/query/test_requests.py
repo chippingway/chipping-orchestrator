@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import inspect
 import unittest
+from types import MappingProxyType
 from typing import Any
 
 from orchestrator.observability.analytics.query import (
@@ -12,10 +13,13 @@ from orchestrator.observability.analytics.query import (
     raw_reads,
     requests as _support,
     rollup_reads,
+    skill_adoption,
+    skill_matrices,
     skill_reads,
     usefulness_reads,
 )
 from orchestrator.observability.analytics.query.execution import ReadQuery
+from orchestrator.observability.analytics.query.filters import UNFILTERED, WindowFilters
 from tests.observability.analytics.query.query_fake_driver import (
     FakeConnect,
     FakeConnection,
@@ -37,6 +41,27 @@ _MAX_ARGUMENTS = 5
 
 # How many public reads the five read modules declare.
 _READ_COUNT = 22
+
+# The one read whose filters a caller must name: a trace needs its issue.
+_REQUIRED_FILTERS = "get_issue_events"
+
+_RECENT_RUN_LIMIT = 50
+
+_ISSUE_LIMIT = 100
+
+_LIMIT = "limit"
+
+# Each read's options beyond its filters and connection: the type each is
+# annotated in and the value an omitted one takes. A read not listed has none.
+_OPTIONS = MappingProxyType({
+    "get_recent_agent_exits": {_LIMIT: (int, _RECENT_RUN_LIMIT)},
+    "get_issues": {_LIMIT: (int, _ISSUE_LIMIT), "sort_by": (str, "last_seen")},
+    "get_hourly_heatmap": {"tz_offset_hours": (int, 0)},
+    "get_skill_trigger_matrix": {_LIMIT: (int, skill_matrices.SKILL_MATRIX_ROW_LIMIT)},
+    "get_skill_adoption": {_LIMIT: (int, skill_adoption.SKILL_ADOPTION_ROW_LIMIT)},
+})
+
+_READ_PARAMETERS = frozenset(("filters", "connection"))
 
 
 def _project(query: ReadQuery, argument: str) -> tuple[ReadQuery, str]:
@@ -117,15 +142,34 @@ class CallFormTest(unittest.TestCase):
         self.assertEqual(len(reads), _READ_COUNT)
         for read in reads:
             with self.subTest(read=read.__name__):
-                signature = inspect.signature(read)
-                connection = signature.parameters["connection"]
-                self.assertLessEqual(len(signature.parameters), _MAX_ARGUMENTS)
+                declared = inspect.signature(read, eval_str=True).parameters
+                connection = declared["connection"]
+                self.assertLessEqual(len(declared), _MAX_ARGUMENTS)
                 self.assertEqual(
-                    (connection.kind, connection.default),
-                    (inspect.Parameter.KEYWORD_ONLY, _support.CONFIGURED),
+                    (connection.kind, connection.annotation, connection.default),
+                    (inspect.Parameter.KEYWORD_ONLY, _support.ReadConnection, _support.CONFIGURED),
                 )
                 expected = [] if read.__name__ in _SOURCE_READS else ["filters"]
                 self.assertEqual(_positional(read), expected)
+
+    def test_filters_are_typed_and_default_to_none(self) -> None:
+        for read in _public_reads():
+            if read.__name__ in _SOURCE_READS:
+                continue
+            with self.subTest(read=read.__name__):
+                filters = inspect.signature(read, eval_str=True).parameters["filters"]
+                default = inspect.Parameter.empty if read.__name__ == _REQUIRED_FILTERS else UNFILTERED
+                self.assertEqual((filters.annotation, filters.default), (WindowFilters, default))
+
+    def test_each_option_is_typed_with_its_default(self) -> None:
+        for read in _public_reads():
+            with self.subTest(read=read.__name__):
+                options = {
+                    name: (parameter.annotation, parameter.default)
+                    for name, parameter in inspect.signature(read, eval_str=True).parameters.items()
+                    if name not in _READ_PARAMETERS
+                }
+                self.assertEqual(options, _OPTIONS.get(read.__name__, {}))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ the two ways it is entered are what settle whose values answer:
 indirections point at the `settings` owner beside this one for as long as
 patching a knob on it is the interception a caller makes; what they answer for
 is which holder is the caller's. `resolve_db_url` is the one policy above
-them, so a read helper's `db_url=` argument beats the knob in one place rather
-than at each call site. One read goes around them: the sync's request
+them, so a read's explicit `db_url` beats the knob in one place rather than at
+each call site. One read goes around them: the sync's request
 resolution, given both its source and its destination as arguments,
 exported variables, or settings in the orchestrator's `.env`, uses the
 arguments as given and the `environment` owner's parses for the others
@@ -100,9 +100,9 @@ def live_settings() -> Settings:
 def resolve_db_url(db_url: str | None) -> str | None:
     """Resolve one read's database URL: the explicit argument, else the knob.
 
-    Every read helper accepts a caller-supplied `db_url=` and falls back to
-    `ANALYTICS_DB_URL` when it is `None`, so the URL-source policy is decided
-    here once instead of at each call site.
+    A read's connection record may name a `db_url`; one left `None` falls back
+    to `ANALYTICS_DB_URL`, so the URL-source policy is decided here once
+    instead of at each call site.
     """
     if db_url is None:
         return live_settings().db_url

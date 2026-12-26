@@ -35,7 +35,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
-from orchestrator.observability.analytics.query.overview_models import Summary
+from orchestrator.observability.analytics.query import filters as query_filters, overview_models
 from orchestrator.observability.analytics.query.run_models import (
     AgentExitRow,
     IssueEventRow,
@@ -211,11 +211,15 @@ def frames() -> SimpleNamespace:
 def traced_filters() -> page_models.DashboardFilters:
     """What the sidebar resolved: a repo, an issue, and two narrowings."""
     return page_models.DashboardFilters(
-        window=WINDOW,
-        repo=RUN_REPO,
+        selection=query_filters.WindowFilters(
+            start=WINDOW.start,
+            end=WINDOW.end,
+            repo=RUN_REPO,
+            events=TRACE_EVENTS,
+            stages=TRACE_STAGES,
+            issue=ISSUE_NUMBER,
+        ),
         issue_input=ISSUE_NUMBER,
-        events=TRACE_EVENTS,
-        stages=TRACE_STAGES,
     )
 
 
@@ -256,5 +260,5 @@ def section_rows() -> dict[str, Any]:
         "skill_adoption_rows": [_ADOPTION_CELL],
         "skill_matrix_rows": [_MATRIX_CELL],
         "skill_rows": [_TRIGGER_COHORT],
-        "summary": Summary(total_agent_runs=AGENT_RUNS),
+        "summary": overview_models.Summary(total_agent_runs=AGENT_RUNS),
     }

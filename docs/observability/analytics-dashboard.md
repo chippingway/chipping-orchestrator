@@ -411,10 +411,10 @@ subsequent `with` blocks on the same thread reuse it; a broken-connection error 
 inside the scope close-and-replaces the cached socket before re-raise. `close_thread_local_connection()` drains it
 explicitly for shutdown hooks or test teardown. The thread-local cache is keyed on the resolved URL: a later `with`
 block on the same thread requesting a different `db_url=` closes the stale socket first. The connection is not part of
-any Streamlit cache key, which is the `WindowFilters` record alone (a raw `psycopg.Connection` is not hashable).
-Close-time exceptions are logged and swallowed, through the `orchestrator.analytics.connection` logger. That name is
-spelled out literally in `observability/analytics/query/connections.py` rather than derived from the module path, so an
-operator log filter selects on it regardless of which module the close lives in.
+the dashboard's cache key -- the read's name, its `WindowFilters`, and its options -- since a raw `psycopg.Connection`
+is not hashable. Close-time exceptions are logged and swallowed, through the `orchestrator.analytics.connection` logger.
+That name is spelled out literally in `observability/analytics/query/connections.py` rather than derived from the module
+path, so an operator log filter selects on it regardless of which module the close lives in.
 
 The read model is deliberately separate from the sync: `observability/analytics/sync/` owns the JSONL → Postgres write
 path, while reads have a different error story and injection shape.
@@ -706,9 +706,10 @@ the configuration its figures are handed:
   theme handles, the selections every read is narrowed by, the controls and page they open on, what one load answers
   with, and the rows, totals, and counts the paired repository-spend and run-health section is drawn from. Streamlit
   reruns the whole script on every interaction, so a render is one pass and freezing those shapes is what keeps a
-  section from narrowing the window the sections beside it were handed. Two readings are derived off the filters rather
-  than stored: the issue scope answers nothing until a repository is picked, and the window span is measured in whole
-  days and floored at one, since it is the divisor of every per-day rate.
+  section from narrowing the window the sections beside it were handed. The filters hold the one `WindowFilters` every
+  read and the issue trace are narrowed by, beside the issue number as typed, which narrows that selection only once a
+  repository is picked; the window span is derived off it rather than stored, measured in whole days and floored at
+  one, since it is the divisor of every per-day rate.
 - `render_config.py` — the Plotly configuration each figure is handed: the hover toolbar switched off once for the whole
   page rather than per call site, published as a read-only proxy every call site copies before handing it to Plotly.
 

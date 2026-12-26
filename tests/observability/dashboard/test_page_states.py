@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import (
     DataExtent,
     Summary,
@@ -28,7 +29,6 @@ from orchestrator.observability.dashboard import (
     drilldown,
     page_models,
     page_states,
-    windows,
 )
 
 _YEAR = 2026
@@ -133,13 +133,8 @@ def _page(*, parallel: bool = True) -> page_models.DashboardPage:
         extent=DataExtent(min_ts=_WINDOW_START, max_ts=_WINDOW_END),
         controls=page_models.DashboardControls(
             filters=page_models.DashboardFilters(
-                window=windows.DateWindow(
-                    start=_WINDOW_START, end=_WINDOW_END,
-                ),
-                repo=None,
+                selection=WindowFilters(start=_WINDOW_START, end=_WINDOW_END),
                 issue_input=None,
-                events=None,
-                stages=None,
             ),
             topbar_slot=None,
             meta_slot=None,

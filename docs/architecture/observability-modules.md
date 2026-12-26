@@ -92,7 +92,7 @@ orchestrator/
       recording/        the append side, publishing the seven recorders a producer appends through (`__all__`): the
                         envelope and the append beneath them, and the token, cost, skill, and catalog steps a
                         finished agent run is summarized by before one of them writes
-      query/            the read side of the Postgres target: the keyword vocabulary a read is called by, the
+      query/            the read side of the Postgres target: the connection record a read runs on, the one
                         selection it narrows to, what it dials with, and the five families it is answered by — the
                         events table, the day-bucketed rollup above it, the per-run breakdowns whose grouping key
                         that rollup threw away, the skill facts recorded in an `agent_exit` row's `extras`, and the

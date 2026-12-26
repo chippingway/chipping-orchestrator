@@ -212,8 +212,20 @@ class ResolvedFiltersTest(unittest.TestCase):
         # repository is picked, since those numbers repeat across them.
         picked = _REPOS[0]
 
-        self.assertIsNone(self._resolved().repo)
-        self.assertEqual(self._resolved(repo=picked).repo, picked)
+        self.assertIsNone(self._resolved().selection.repo)
+        self.assertEqual(self._resolved(repo=picked).selection.repo, picked)
+
+    def test_a_number_narrows_once_a_repo_is_picked(self) -> None:
+        # GitHub issue numbers repeat across repositories, so a number typed
+        # with no repository picked narrows no read, while the drill-down still
+        # names the number it was typed as.
+        typed, number = _TYPED_ISSUES[0]
+        across_repos = self._resolved(issue=typed)
+        scoped = self._resolved(repo=_REPOS[0], issue=typed)
+
+        self.assertEqual((across_repos.selection.issue, across_repos.issue_input), (None, number))
+        self.assertEqual((scoped.selection.issue, scoped.issue_input), (number, number))
+        self.assertIsNone(self._resolved(repo=_REPOS[0]).selection.issue)
 
     def test_only_the_stages_collapse_to_none(self) -> None:
         # A stage is optional -- a repository-level record is filed under none
@@ -221,18 +233,18 @@ class ResolvedFiltersTest(unittest.TestCase):
         # naming every one of them would drop exactly the rows carrying no
         # stage. An event is on every row, so naming all of those narrows
         # nothing and the selection is carried as it was picked.
-        self.assertIsNone(self._resolved().stages)
+        self.assertIsNone(self._resolved().selection.stages)
         self.assertEqual(
-            self._resolved(stages=_STAGES[:1]).stages, [_STAGES[0]],
+            self._resolved(stages=_STAGES[:1]).selection.stages, _STAGES[:1],
         )
-        self.assertEqual(self._resolved().events, list(_EVENTS))
+        self.assertEqual(self._resolved().selection.events, _EVENTS)
 
     def test_either_cleared_box_shows_nothing(self) -> None:
         # An operator who unticked every value is asking for nothing, which is
         # a clause matching no row rather than the absence of a clause -- so
         # the box that otherwise collapses to no clause keeps this one.
-        self.assertEqual(self._resolved(stages=()).stages, [])
-        self.assertEqual(self._resolved(events=()).events, [])
+        self.assertEqual(self._resolved(stages=()).selection.stages, ())
+        self.assertEqual(self._resolved(events=()).selection.events, ())
 
     def test_the_issue_box_is_read_as_a_number(self) -> None:
         # The box is free text, so the hash an operator copies out of a title
@@ -309,7 +321,7 @@ class RenderedControlsTest(unittest.TestCase):
         # zone read out of the session travels beside it.
         _, _, controls = self._render()
 
-        self.assertIs(controls.filters.window, _WINDOW)
+        self.assertEqual(controls.filters.window, _WINDOW)
         self.assertEqual(
             controls.timezone_offset, filters.DEFAULT_TZ_OFFSET_HOURS,
         )
@@ -379,7 +391,7 @@ class PreparedPageTest(unittest.TestCase):
         prepared = self._prepare()
 
         self.assertIs(prepared.extent, _EXTENT)
-        self.assertIs(prepared.controls.filters.window, _WINDOW)
+        self.assertEqual(prepared.controls.filters.window, _WINDOW)
 
     def _prepare(self, *, parallel: bool = False) -> page_models.DashboardPage:
         page = fakes.FakeStreamlit()

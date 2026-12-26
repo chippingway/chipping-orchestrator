@@ -551,10 +551,10 @@ existing database through this service. To schedule it in production:
 `get_review_usefulness`, defined on `orchestrator/observability/analytics/query/usefulness_reads.py`, links the
 [task snapshot](event-streams.md#task-snapshot-records), [review batch](event-streams.md#review-batch-records), and
 [finding assessment](event-streams.md#finding-assessment-records) records the sync replayed, their diagnostics, and the
-`agent_exit` row of every process they name. Like every read, it takes a `WindowFilters` and, as a keyword, the
-`ReadConnection` it runs on, which defaults to the configured database. It narrows by the filters' `start`, `end`,
-`repo`, and `issue`, refuses an event or stage selection with `ValueError`, since it pins the events it scans, and
-answers the empty model without dialing when no database is configured:
+`agent_exit` row of every process they name. Like every read but the two whole-database ones, it takes a
+`WindowFilters` and, as a keyword, the `ReadConnection` it runs on, which defaults to the configured database. It
+narrows by the filters' `start`, `end`, `repo`, and `issue`, refuses an event or stage selection with `ValueError`,
+since it pins the events it scans, and answers the empty model without dialing when no database is configured:
 
 ```python
 from orchestrator.observability.analytics.query.filters import WindowFilters

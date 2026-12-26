@@ -4,9 +4,9 @@
 
 Every read behind a page load enters the thread's analytics connection, and
 this owner is the one place that entry is spelled. The reads are cached on
-their filters alone, so the connection cannot be an argument any of them is
-cached on: a `psycopg.Connection` is unhashable, and a stringified one would
-make every refreshed socket look like a cache miss. Checking it out here and
+their name, filters, and options, so the connection cannot be an argument any
+of them is cached on: a `psycopg.Connection` is unhashable, and a stringified
+one would make every refreshed socket look like a cache miss. Checking it out here and
 handing it to the read as its `ReadConnection` is what keeps those keys
 connection-free while the reads still share one open socket.
 

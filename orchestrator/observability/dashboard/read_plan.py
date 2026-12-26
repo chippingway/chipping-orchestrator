@@ -18,8 +18,8 @@ it feeds, so the column sits here rather than beside the sections.
 Nothing is read while a wave is built. Each task is a name and the cached
 issue with its arguments already bound, because a parallel load runs those
 callables on worker threads, and a thread that is not the one Streamlit renders
-on may not write to the page. The heatmap is the one row whose options are not
-fixed: a display offset changes which cell a row is counted into rather than
+on may not write to the page. The heatmap's display offset is the one option
+an operator picks: it changes which cell a row is counted into rather than
 which rows the window holds, so it travels beside the key instead of inside it.
 
 Every task goes through one cached function, `issue_page_read`, and its read's
@@ -66,8 +66,6 @@ RECENT_AGENT_EXIT_LIMIT = 100
 
 TZ_OFFSET_OPTION = "tz_offset_hours"
 
-_NO_OPTIONS: Mapping[str, Any] = MappingProxyType({})
-
 
 class PageRead(StrEnum):
     """The name each of a page's reads is issued and looked up under."""
@@ -94,13 +92,17 @@ class PageRead(StrEnum):
 
 @dataclass(frozen=True)
 class TableRow:
-    """One read of the page: the query read, its wave, its window, and its fixed options."""
+    """One read of the page: the query read, its wave, its window, and its options.
+
+    `options` is called each time the read is prepared, so an option read off
+    another owner is the value that owner holds then.
+    """
 
     read: Callable[..., Any]
     first_wave: bool = False
     previous_window: bool = False
     display_offset: bool = False
-    options: Mapping[str, Any] = _NO_OPTIONS
+    options: Callable[[], Mapping[str, Any]] = dict
 
 
 # The page's reads in the order each wave issues them. The previous window is
@@ -119,15 +121,12 @@ PAGE_READS: Mapping[PageRead, TableRow] = MappingProxyType({
     PageRead.STAGE_ROWS: TableRow(rollup_reads.get_stage_breakdown),
     PageRead.AGENT_EXITS: TableRow(
         raw_reads.get_recent_agent_exits,
-        options=MappingProxyType({"limit": RECENT_AGENT_EXIT_LIMIT}),
+        options=lambda: {"limit": RECENT_AGENT_EXIT_LIMIT},
     ),
     PageRead.COMPACTION_TOTALS: TableRow(breakdown_reads.get_compaction_totals),
     PageRead.ISSUES_ROWS: TableRow(
         raw_reads.get_issues,
-        options=MappingProxyType({
-            "limit": kpis.DEFAULT_EXPENSIVE_LIMIT,
-            "sort_by": issue_summaries.SORT_BY_COST,
-        }),
+        options=lambda: {"limit": kpis.DEFAULT_EXPENSIVE_LIMIT, "sort_by": issue_summaries.SORT_BY_COST},
     ),
     PageRead.BACKEND_ROWS: TableRow(rollup_reads.get_backend_efficiency),
     PageRead.REPO_ROWS: TableRow(rollup_reads.get_repo_breakdown),
@@ -168,7 +167,7 @@ def page_task(
 ) -> fanout.NamedReader:
     """Name one table read and bind the key and options it is issued under, without issuing it."""
     row = PAGE_READS[name]
-    options = dict(row.options)
+    options = dict(row.options())
     if row.display_offset:
         options[TZ_OFFSET_OPTION] = int(tz_offset_hours)
     key = keys[1] if row.previous_window else keys[0]
@@ -192,22 +191,7 @@ def widget_readers(
     )
 
 
-def build_read_keys(
-    *,
-    window: windows.DateWindow,
-    repo_filter: str | None,
-    event_filter: Sequence[str] | None,
-    stage_filter: Sequence[str] | None,
-    issue_filter: int | None,
-) -> tuple[WindowFilters, WindowFilters]:
-    """Build the current and previous-window keys, narrowed by the same selections."""
-    key = WindowFilters(
-        start=window.start,
-        end=window.end,
-        repo=repo_filter,
-        events=event_filter,
-        stages=stage_filter,
-        issue=issue_filter,
-    )
-    earlier = windows.previous_window(window)
-    return key, replace(key, start=earlier.start, end=earlier.end)
+def build_read_keys(current: WindowFilters) -> tuple[WindowFilters, WindowFilters]:
+    """Return `current` and the window before it, narrowed by the same selections."""
+    earlier = windows.previous_window(windows.DateWindow(start=current.start, end=current.end))
+    return current, replace(current, start=earlier.start, end=earlier.end)

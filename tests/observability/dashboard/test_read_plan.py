@@ -69,11 +69,7 @@ _SCOPED_READ_ATTRIBUTE = "scoped_read"
 _WINDOW = windows.to_window(MAY22, MAY28)
 
 _KEY, _PREV_KEY = read_plan.build_read_keys(
-    window=_WINDOW,
-    repo_filter=_REPO,
-    event_filter=list(_EVENTS),
-    stage_filter=None,
-    issue_filter=_ISSUE,
+    WindowFilters(start=_WINDOW.start, end=_WINDOW.end, repo=_REPO, events=_EVENTS, issue=_ISSUE),
 )
 
 _NO_OPTIONS = MappingProxyType({})
@@ -170,6 +166,16 @@ class _RecordingScope:
         return read
 
 
+def _queries(conn: FakeConnection, tasks: dict[Any, Any]) -> dict[Any, int]:
+    """Run each task once, in order, and count the statements each sent over `conn`."""
+    counts = {}
+    for name, task in tasks.items():
+        before = len(conn.executed)
+        task()
+        counts[name] = len(conn.executed) - before
+    return counts
+
+
 class _PlanCase(unittest.TestCase):
     """Builds one page load's waves against the recording stand-ins."""
 
@@ -224,6 +230,21 @@ class ReadTableTest(_PlanCase):
         self.assertIsInstance(offset, int)
         self.assertEqual(offset, _TZ_OFFSET)
 
+    def test_the_ranking_depth_is_read_at_call_time(self) -> None:
+        # The spend table is cut to the depth the KPI owner draws as the page
+        # is prepared, so the query binds the depth that owner holds then.
+        conn = FakeConnection()
+        depth = kpis.DEFAULT_EXPENSIVE_LIMIT + 1
+
+        with (
+            patch.object(kpis, "DEFAULT_EXPENSIVE_LIMIT", depth),
+            patch.object(connection_cache, _SCOPE_ATTRIBUTE, lambda: nullcontext(conn)),
+        ):
+            self.all_tasks()[PageRead.ISSUES_ROWS]()
+
+        _sql, bindings = conn.executed[-1]
+        self.assertEqual(bindings[-1], depth)
+
 
 class CachedIssueTest(_PlanCase):
     """Every task is cached for a minute, one entry per read."""
@@ -240,13 +261,20 @@ class CachedIssueTest(_PlanCase):
 
     def test_reads_under_one_key_never_share_an_entry(self) -> None:
         # Seventeen of the reads share one key, so the read's name is what
-        # keeps their cache entries apart: each answers with its own read.
-        with patch.object(scoped_reads, _SCOPED_READ_ATTRIBUTE, self.scope):
-            answers = {name: task() for name, task in self.all_tasks().items()}
+        # keeps their cache entries apart. The connection never enters the
+        # key: it is checked out of the thread's scope when a read runs, so
+        # each read's first run queries the one socket that scope yielded, and
+        # a second run of the same task is answered out of its own entry.
+        conn = FakeConnection()
+        tasks = self.all_tasks()
 
+        with patch.object(connection_cache, _SCOPE_ATTRIBUTE, lambda: nullcontext(conn)):
+            first_run = _queries(conn, tasks)
+            second_run = _queries(conn, tasks)
+
+        self.assertNotIn(0, first_run.values(), first_run)
+        self.assertEqual(set(second_run.values()), {0}, second_run)
         self.assertEqual(len(self.st.entries), _TOTAL_READS)
-        for name, answer in answers.items():
-            self.assertIs(answer, read_plan.PAGE_READS[name].read)
 
     def test_building_a_wave_issues_nothing(self) -> None:
         # The caller hands the tasks to the fan-out, which decides whether they
@@ -255,19 +283,6 @@ class CachedIssueTest(_PlanCase):
         self.waves()
 
         self.assertEqual(self.st.entries, {})
-
-    def test_each_read_runs_on_the_thread_socket(self) -> None:
-        # The connection never enters the key: it is checked out of the
-        # thread's scope when a read runs and handed to it as its connection
-        # record, so every read here runs on the one socket that scope yielded.
-        conn = FakeConnection()
-
-        with patch.object(connection_cache, _SCOPE_ATTRIBUTE, lambda: nullcontext(conn)):
-            for name, task in self.all_tasks().items():
-                with self.subTest(read=name):
-                    executed = len(conn.executed)
-                    task()
-                    self.assertGreater(len(conn.executed), executed)
 
 
 class ReadPlanTest(_PlanCase):

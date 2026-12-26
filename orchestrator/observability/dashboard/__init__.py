@@ -191,10 +191,10 @@ order across both halves stays readable from one place.
 ``page_models`` is what a render carries between all of those: the seven frozen
 shapes threaded from the controls at the top of the page to the last panel on
 it -- the caller's own Streamlit, pandas, and theme handles, the
-selections every read is narrowed by together with the issue scope and window
-span read off them, the controls and page they open on, what one load answers
-with, and the rows, totals, and counts the paired repository-spend and
-run-health section is drawn from.
+one selection every read is narrowed by together with the issue number as
+typed and the window span read off it, the controls and page they open on,
+what one load answers with, and the rows, totals, and counts the paired
+repository-spend and run-health section is drawn from.
 ``render_config`` is the one thing every figure below is handed
 beside itself: the hover toolbar switched off once for the whole page rather
 than at each call site.

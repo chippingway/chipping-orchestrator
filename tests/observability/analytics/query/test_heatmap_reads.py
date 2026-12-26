@@ -65,11 +65,13 @@ class HourlyHeatmapReadTest(unittest.TestCase):
         # rides beside the count so a page can render intensity by spend rather
         # than by the many cheap rows that dwarf the agent runs: the runs'
         # stored non-overlapping totals, with an unknown total counted only on
-        # an `agent_exit` row, since every other event states none.
+        # an `agent_exit` row, since every other event states none. A caller
+        # naming no offset is bucketed in UTC.
         conn = FakeConnection(rows=(_CELL,))
         with configured_db_url():
             get_hourly_heatmap(connection=conn.as_read_connection)
-        scan_sql, _ = conn.executed[0]
+        scan_sql, bindings = conn.executed[0]
+        self.assertEqual(bindings, (0, 0))
         assert_sql_fragments(
             self,
             scan_sql,

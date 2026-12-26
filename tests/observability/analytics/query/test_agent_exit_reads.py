@@ -47,6 +47,9 @@ _AGENT_ROLE_DEV = "dev"
 
 _LIMIT = 10
 
+# How many of the newest runs a caller naming no cap is handed.
+_OMITTED_LIMIT = 50
+
 _DURATION_S = 33.0
 
 _REVIEW_ROUND = 1
@@ -234,13 +237,15 @@ class RecentAgentExitsTest(unittest.TestCase):
     def test_the_scan_stays_on_the_events_table(self) -> None:
         # Per-row `ts` precision, `review_round`, and `retry_count` are what
         # the day bucket threw away, so a read moved onto the rollup would be
-        # asking it for columns it does not carry.
+        # asking it for columns it does not carry. A caller naming no cap is
+        # handed the newest fifty.
         conn = FakeConnection()
         with configured_db_url():
             get_recent_agent_exits(connection=conn.as_read_connection)
-        scan_sql, _ = conn.executed[0]
+        scan_sql, bindings = conn.executed[0]
         self.assertIn(_BASE_SCAN, scan_sql)
         self.assertNotIn(_ROLLUP_SCAN, scan_sql)
+        self.assertEqual(bindings, (_AGENT_EXIT, _OMITTED_LIMIT))
 
     def test_a_kept_agent_exit_still_queries(self) -> None:
         conn = FakeConnection()
