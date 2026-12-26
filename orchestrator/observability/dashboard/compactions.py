@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""How many times the selection's runs had their context compacted: the read, and the fold-out it is worded in.
+"""How many times the selection's runs had their context compacted: the fold-out the total is worded in.
 
 The recorder states on a run's `agent_exit` how many compaction markers the run's own log carried and how much of that
 log the count covers (``usage.request_compactions``), and only while the trajectory sink is on; the sync keeps both
@@ -11,16 +11,14 @@ run, whose stream writes none, or a run whose log could not be read -- adds noth
 record states no count, or one the recorder never writes, is unknown rather than zero; that is every run an earlier
 build recorded and every run recorded while the trajectory sink was off.
 
-The read is the key alone, like every panel read beside it: what narrows the total is the window and the selections
-every other read shares. Streamlit is the caller's, handed in as a parameter, so this owner imports none.
+The total is read under the page's key alone, like every panel read beside it: what narrows it is the window and the
+selections every other read shares. Streamlit is the caller's, handed in as a parameter, so this owner imports none.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from orchestrator.observability.analytics.query import breakdown_reads
 from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
-from orchestrator.observability.dashboard import filter_binding
 
 COMPACTIONS_LABEL = "Context compactions"
 
@@ -46,14 +44,6 @@ COMPACTIONS_NOTE = (
     " recorded without a count -- while the trajectory sink was off, or by an earlier version -- is unknown, never"
     " zero."
 )
-
-
-def read_compaction_totals(key: tuple):
-    """Read the selection's runs counted by compaction coverage, with the compactions each class observed."""
-    return filter_binding.read_filtered(
-        breakdown_reads.get_compaction_totals,
-        key,
-    )
 
 
 def compactions_label(totals: CompactionTotals) -> str:

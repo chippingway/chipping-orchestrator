@@ -68,11 +68,13 @@ class _FakeStreamlit:
         self.stops += 1
 
 
-def _answer_read(getter: Callable[..., Any], **read_filters: Any) -> Any:
-    return _ANSWERS[getter]
+def _answer_read(read: Callable[..., Any], *read_args: Any, **options: Any) -> Any:
+    if read_args or options:
+        raise AssertionError(f"a whole-database read was narrowed by {read_args!r} {options!r}")
+    return _ANSWERS[read]
 
 
-def _fail_read(getter: Callable[..., Any], **read_filters: Any) -> Any:
+def _fail_read(read: Callable[..., Any], *read_args: Any, **options: Any) -> Any:
     raise AnalyticsReadError(_READ_FAILED)
 
 

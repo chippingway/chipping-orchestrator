@@ -79,7 +79,7 @@ def reliability_tile_data(
     The wiring stays testable without a live Streamlit run: every tile
     sources its number from a full-window aggregate on `Summary`
     (`total_agent_runs`, `failed_agent_runs`, `timed_out_agent_runs`)
-    so a long window with more than `DEFAULT_RECENT_AGENT_EXITS` rows
+    so a long window with more than `read_plan.RECENT_AGENT_EXIT_LIMIT` rows
     never silently undercounts the tile.
 
     `resolved` / `rejected` are the per-day rollups summed by the

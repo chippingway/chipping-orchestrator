@@ -15,8 +15,8 @@ reads as no runs rather than as a spend of zero, and the script is
 stopped where it stands. A window that merely matched nothing still has a page around it, so
 that one keeps the chrome already rendered above it and hands the page on to
 the trace at the foot of it -- an operator narrowing to one issue is exactly
-who lands on an empty window, and that trace is scoped by the issue rather than
-by the window's cache key, so it can still have something to show.
+who lands on an empty window, and that trace is read under the same selection,
+so the section still says what it found for that issue.
 
 Emitting the load line is the other half of that hand-off. The dispatch owner
 times a load off the line ``run_read_waves`` ends on, and a window that skips

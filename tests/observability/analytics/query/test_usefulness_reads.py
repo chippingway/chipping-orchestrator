@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 from orchestrator.observability.analytics.observations import bounds, findings, records
 from orchestrator.observability.analytics.query import observation_scans
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.usefulness_models import ReviewUsefulness
 from orchestrator.observability.analytics.query.usefulness_reads import get_review_usefulness
 from tests.observability.analytics.observations.observation_test_support import SinkCase
@@ -28,7 +29,7 @@ from tests.observability.analytics.query import (
     usefulness_scenario as scenario,
     usefulness_test_support as expected,
 )
-from tests.observability.analytics.query.query_test_support import DB_URL, configured_db_url
+from tests.observability.analytics.query.query_test_support import configured_db_url
 from tests.observability.analytics.sync import sync_fake_driver, sync_test_support
 
 _START = produced.START
@@ -83,7 +84,8 @@ _PARSE_FAILED = (2, "review_batch", "parse_failed", _REVIEW)
 def _read(table: sync_fake_driver.FakeConnection) -> ReviewUsefulness:
     """The read over the rows the sync inserted into `table`."""
     stored = expected.StoredEvents.inserted(table.inserts)
-    return get_review_usefulness(db_url=DB_URL, connect=stored.connection().as_connect)
+    with configured_db_url():
+        return get_review_usefulness(connection=stored.connection().as_read_connection)
 
 
 def _replayed(lines: list[str]) -> ReviewUsefulness:
@@ -200,25 +202,37 @@ class ReadScopeTest(unittest.TestCase):
 
     def test_an_unconfigured_database_reads_nothing(self) -> None:
         with configured_db_url(None):
-            self.assertEqual(get_review_usefulness(connect=fakes.FakeConnect()), ReviewUsefulness())
+            read = get_review_usefulness(connection=fakes.FakeConnect().as_read_connection)
+        self.assertEqual(read, ReviewUsefulness())
 
     def test_no_observation_skips_the_run_scan(self) -> None:
         conn = fakes.FakeConnection()
-        self.assertEqual(get_review_usefulness(db_url=DB_URL, connect=conn.as_connect), ReviewUsefulness())
+        with configured_db_url():
+            read = get_review_usefulness(connection=conn.as_read_connection)
+        self.assertEqual(read, ReviewUsefulness())
         self.assertEqual(len(conn.executed), 1)
 
     def test_both_scans_bind_the_selection(self) -> None:
         conn = fakes.FakeConnection(rows_for={expected.OBSERVATION_SCAN: _ONE_SNAPSHOT})
-        get_review_usefulness(
-            db_url=DB_URL, connect=conn.as_connect,
-            start=_START, end=_END, repo=produced.REPO, issue=produced.ISSUE,
-        )
+        with configured_db_url():
+            get_review_usefulness(
+                WindowFilters(start=_START, end=_END, repo=produced.REPO, issue=produced.ISSUE),
+                connection=conn.as_read_connection,
+            )
         observed, joined = conn.executed
         self.assertIn(expected.RUN_SCAN, joined[0])
         self.assertEqual(joined[1], observed[1], "the run scan joins the records the observation scan reads")
         bound = (_START, _END, produced.REPO, produced.ISSUE, *observation_scans.OBSERVATION_EVENTS)
         self.assertCountEqual(observed[1], bound)
         self.assertNotIn("stage", observed[0])
+
+    def test_an_event_or_stage_selection_is_refused(self) -> None:
+        # The read pins the observation events it scans, so a selection of
+        # events or stages names nothing it could honour; it is refused before
+        # any connection is dialed.
+        for filters in (WindowFilters(events=["agent_exit"]), WindowFilters(stages=[])):
+            with self.subTest(filters=filters), self.assertRaises(ValueError):
+                get_review_usefulness(filters, connection=fakes.FakeConnect().as_read_connection)
 
     def test_the_read_version_is_the_writers(self) -> None:
         self.assertEqual(observation_scans.READ_VERSION, records.OBSERVATION_VERSION)

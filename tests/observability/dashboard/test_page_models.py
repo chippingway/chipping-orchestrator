@@ -8,11 +8,10 @@ from dataclasses import FrozenInstanceError, fields
 from datetime import UTC, datetime
 from typing import Any, get_type_hints
 
-from orchestrator.observability.dashboard import page_models, windows
+from orchestrator.observability.analytics.query.filters import WindowFilters
+from orchestrator.observability.dashboard import page_models
 
 _REPO = "chippingway/chipping-orchestrator"
-
-_ISSUE = 1174
 
 _YEAR = 2026
 
@@ -36,41 +35,17 @@ _PAGE_STATE = (
 )
 
 
-def _filters(
-    *,
-    repo: str | None = None,
-    issue_input: int | None = None,
-    end: datetime = _WINDOW_END,
-) -> page_models.DashboardFilters:
+def _filters(*, end: datetime = _WINDOW_END) -> page_models.DashboardFilters:
     """One run's selections, over a window ending where the caller says."""
     return page_models.DashboardFilters(
-        window=windows.DateWindow(start=_WINDOW_START, end=end),
-        repo=repo,
-        issue_input=issue_input,
-        events=None,
-        stages=None,
+        selection=WindowFilters(start=_WINDOW_START, end=end),
+        issue_input=None,
     )
 
 
 def _blank(shape: Any) -> Any:
     """One instance of `shape` with every field left unanswered."""
     return shape(**{field.name: None for field in fields(shape)})
-
-
-class IssueScopeTest(unittest.TestCase):
-    """A typed issue number narrows a read only once a repo names one."""
-
-    def test_a_number_scopes_nothing_across_repos(self) -> None:
-        # GitHub issue numbers repeat across repositories, so #1174 with no
-        # repo picked names as many issues as the extent holds.
-        self.assertIsNone(_filters(issue_input=_ISSUE).issue)
-
-    def test_a_number_scopes_to_the_repo_picked(self) -> None:
-        scoped = _filters(repo=_REPO, issue_input=_ISSUE)
-        self.assertEqual(scoped.issue, _ISSUE)
-
-    def test_a_repo_with_no_number_scopes_nothing(self) -> None:
-        self.assertIsNone(_filters(repo=_REPO).issue)
 
 
 class WindowSpanTest(unittest.TestCase):
