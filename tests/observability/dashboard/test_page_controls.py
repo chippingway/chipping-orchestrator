@@ -21,6 +21,7 @@ import unittest
 from time import perf_counter
 from unittest.mock import patch
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import (
     FilterOptions,
 )
@@ -32,6 +33,7 @@ from orchestrator.observability.dashboard import (
     read_mode,
     windows,
 )
+from orchestrator.observability.dashboard.read_plan import TZ_OFFSET_OPTION, PageRead
 from tests.observability.dashboard import dashboard_test_support as fixtures, page_controls_test_support as fakes
 
 _REPOS = ("owner/one", "owner/two")
@@ -52,13 +54,16 @@ _WINDOW = windows.to_window(fixtures.MAY02, fixtures.MAY06)
 
 _META_SLOT = object()
 
-# The pair of keys an untouched sidebar over that window hashes to. Both are
-# built through the filter and window owners here rather than read off the
-# plan, so a key that stopped covering a selection is visible as a difference.
-_EXPECTED_KEY = filters.cache_key(_WINDOW, None, list(_EVENTS), None, None)
+# The pair of keys an untouched sidebar over that window narrows its reads by.
+# Both are built out of the window owner's arithmetic here rather than read off
+# the plan, so a key that stopped covering a selection is visible as a
+# difference.
+_EXPECTED_KEY = WindowFilters(start=_WINDOW.start, end=_WINDOW.end, events=_EVENTS)
 
-_PREVIOUS_KEY = filters.cache_key(
-    windows.previous_window(_WINDOW), None, list(_EVENTS), None, None,
+_PREVIOUS_KEY = WindowFilters(
+    start=windows.previous_window(_WINDOW).start,
+    end=windows.previous_window(_WINDOW).end,
+    events=_EVENTS,
 )
 
 # An offset no default would produce, so a session already carrying one can be
@@ -78,9 +83,9 @@ _BAR_ATTRIBUTE = "render_date_filter_bar"
 
 _PARALLEL_FLAG = "DASHBOARD_PARALLEL_READS"
 
-_PREVIOUS_READ = "prev_summary"
+_PREVIOUS_READ = PageRead.PREV_SUMMARY
 
-_ZONED_READ = "heatmap_rows"
+_ZONED_READ = PageRead.HEATMAP_ROWS
 
 
 def _modules(page: fakes.FakeStreamlit) -> page_models.DashboardModules:
@@ -207,8 +212,20 @@ class ResolvedFiltersTest(unittest.TestCase):
         # repository is picked, since those numbers repeat across them.
         picked = _REPOS[0]
 
-        self.assertIsNone(self._resolved().repo)
-        self.assertEqual(self._resolved(repo=picked).repo, picked)
+        self.assertIsNone(self._resolved().selection.repo)
+        self.assertEqual(self._resolved(repo=picked).selection.repo, picked)
+
+    def test_a_number_narrows_once_a_repo_is_picked(self) -> None:
+        # GitHub issue numbers repeat across repositories, so a number typed
+        # with no repository picked narrows no read, while the drill-down still
+        # names the number it was typed as.
+        typed, number = _TYPED_ISSUES[0]
+        across_repos = self._resolved(issue=typed)
+        scoped = self._resolved(repo=_REPOS[0], issue=typed)
+
+        self.assertEqual((across_repos.selection.issue, across_repos.issue_input), (None, number))
+        self.assertEqual((scoped.selection.issue, scoped.issue_input), (number, number))
+        self.assertIsNone(self._resolved(repo=_REPOS[0]).selection.issue)
 
     def test_only_the_stages_collapse_to_none(self) -> None:
         # A stage is optional -- a repository-level record is filed under none
@@ -216,18 +233,18 @@ class ResolvedFiltersTest(unittest.TestCase):
         # naming every one of them would drop exactly the rows carrying no
         # stage. An event is on every row, so naming all of those narrows
         # nothing and the selection is carried as it was picked.
-        self.assertIsNone(self._resolved().stages)
+        self.assertIsNone(self._resolved().selection.stages)
         self.assertEqual(
-            self._resolved(stages=_STAGES[:1]).stages, [_STAGES[0]],
+            self._resolved(stages=_STAGES[:1]).selection.stages, _STAGES[:1],
         )
-        self.assertEqual(self._resolved().events, list(_EVENTS))
+        self.assertEqual(self._resolved().selection.events, _EVENTS)
 
     def test_either_cleared_box_shows_nothing(self) -> None:
         # An operator who unticked every value is asking for nothing, which is
         # a clause matching no row rather than the absence of a clause -- so
         # the box that otherwise collapses to no clause keeps this one.
-        self.assertEqual(self._resolved(stages=()).stages, [])
-        self.assertEqual(self._resolved(events=()).events, [])
+        self.assertEqual(self._resolved(stages=()).selection.stages, ())
+        self.assertEqual(self._resolved(events=()).selection.events, ())
 
     def test_the_issue_box_is_read_as_a_number(self) -> None:
         # The box is free text, so the hash an operator copies out of a title
@@ -304,7 +321,7 @@ class RenderedControlsTest(unittest.TestCase):
         # zone read out of the session travels beside it.
         _, _, controls = self._render()
 
-        self.assertIs(controls.filters.window, _WINDOW)
+        self.assertEqual(controls.filters.window, _WINDOW)
         self.assertEqual(
             controls.timezone_offset, filters.DEFAULT_TZ_OFFSET_HOURS,
         )
@@ -336,16 +353,16 @@ class PreparedPageTest(unittest.TestCase):
         zoned = bound.pop(_ZONED_READ)
         bound.pop(_PREVIOUS_READ)
 
-        self.assertEqual(set(bound.values()), {(_EXPECTED_KEY,)})
+        self.assertEqual({key for key, _ in bound.values()}, {_EXPECTED_KEY})
         self.assertEqual(
-            zoned, (_EXPECTED_KEY, filters.DEFAULT_TZ_OFFSET_HOURS),
+            zoned, (_EXPECTED_KEY, {TZ_OFFSET_OPTION: filters.DEFAULT_TZ_OFFSET_HOURS}),
         )
 
     def test_the_window_before_it_is_hashed_too(self) -> None:
         # The delta pills and the cost-trend banner report this window against
         # the one before it, narrowed by the same selections and measured back
         # by the window owner's own arithmetic.
-        self.assertEqual(self._bound_reads()[_PREVIOUS_READ], (_PREVIOUS_KEY,))
+        self.assertEqual(self._bound_reads()[_PREVIOUS_READ], (_PREVIOUS_KEY, {}))
 
     def test_the_flag_decides_how_reads_issue(self) -> None:
         # The knob is parsed once, while the read-mode owner imports, and the
@@ -374,7 +391,7 @@ class PreparedPageTest(unittest.TestCase):
         prepared = self._prepare()
 
         self.assertIs(prepared.extent, _EXTENT)
-        self.assertIs(prepared.controls.filters.window, _WINDOW)
+        self.assertEqual(prepared.controls.filters.window, _WINDOW)
 
     def _prepare(self, *, parallel: bool = False) -> page_models.DashboardPage:
         page = fakes.FakeStreamlit()
@@ -392,8 +409,10 @@ class PreparedPageTest(unittest.TestCase):
 
     def _bound_reads(self) -> dict:
         reads = self._prepare().reads
+        # Each task binds its read's name, then the key; the options follow
+        # as keywords.
         return {
-            name: reader.args
+            name: (reader.args[1], reader.keywords)
             for name, reader in (*reads.first_wave, *reads.second_wave)
         }
 

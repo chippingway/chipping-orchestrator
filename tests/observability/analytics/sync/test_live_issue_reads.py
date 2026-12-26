@@ -20,7 +20,7 @@ import unittest
 from operator import itemgetter
 
 from orchestrator.observability.analytics.invocation_identity import RecordedInvocation
-from orchestrator.observability.analytics.query import issue_summaries, raw_reads
+from orchestrator.observability.analytics.query import filters as query_filters, issue_summaries, raw_reads
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.dashboard import kpis
 from orchestrator.observability.usage import cost_evidence as usage_cost, token_evidence as usage_tokens
@@ -184,14 +184,16 @@ class LiveIssueReadsTest(unittest.TestCase):
         # a ranking applied after a recency-bounded cap would have dropped.
         cut = self._issues(limit=1)
         self.assertEqual([row.issue for row in cut], [_COSTLIEST])
-        newest = raw_reads.get_issues(db_url=self.database.db_url, limit=1)
+        newest = raw_reads.get_issues(connection=self.database.read_connection, limit=1)
         self.assertEqual([row.issue for row in newest], [_UNPRICED])
 
     def test_a_collated_tie_is_drawn_as_ranked(self) -> None:
         with jsonl_log(list(_COLLATED_RECORDS)) as path:
             run.sync_jsonl_to_postgres(log_path=path, db_url=self.database.db_url)
         ranked = raw_reads.get_issues(
-            db_url=self.database.db_url, issue=_COLLATED_TIE, sort_by=issue_summaries.SORT_BY_COST,
+            query_filters.WindowFilters(issue=_COLLATED_TIE),
+            connection=self.database.read_connection,
+            sort_by=issue_summaries.SORT_BY_COST,
         )
         self.assertEqual(len(ranked), len(_COLLATED_RECORDS))
         drawn = kpis.top_expensive_issues(ranked)
@@ -206,10 +208,16 @@ class LiveIssueReadsTest(unittest.TestCase):
                 self.assertEqual(_answer(by_issue[pair]), folded)
 
     def test_a_run_keeps_the_cost_its_record_stated(self) -> None:
-        runs = raw_reads.get_recent_agent_exits(db_url=self.database.db_url, issue=_LATER_TIE, repo=cases.REPO)
+        runs = raw_reads.get_recent_agent_exits(
+            query_filters.WindowFilters(repo=cases.REPO, issue=_LATER_TIE),
+            connection=self.database.read_connection,
+        )
         self.assertEqual(tuple(run_row.cost for run_row in runs), _LATER_TIE_COSTS)
         self.assertEqual(tuple(run_row.total_tokens for run_row in runs), _LATER_TIE_TOKENS)
-        trace = raw_reads.get_issue_events(db_url=self.database.db_url, issue=_LATER_TIE, repo=cases.REPO)
+        trace = raw_reads.get_issue_events(
+            query_filters.WindowFilters(repo=cases.REPO, issue=_LATER_TIE),
+            connection=self.database.read_connection,
+        )
         self.assertEqual(
             [(event.event, event.cost) for event in trace],
             [
@@ -218,11 +226,18 @@ class LiveIssueReadsTest(unittest.TestCase):
                 ("stage_enter", None),
             ],
         )
-        legacy = raw_reads.get_recent_agent_exits(db_url=self.database.db_url, issue=_MISSING_BASIS, repo=cases.REPO)
+        legacy = raw_reads.get_recent_agent_exits(
+            query_filters.WindowFilters(repo=cases.REPO, issue=_MISSING_BASIS),
+            connection=self.database.read_connection,
+        )
         self.assertEqual([run_row.cost for run_row in legacy], [cases.ABSENT_BASIS])
 
     def _issues(self, *, limit: int) -> list:
-        return raw_reads.get_issues(db_url=self.database.db_url, limit=limit, sort_by=issue_summaries.SORT_BY_COST)
+        return raw_reads.get_issues(
+            connection=self.database.read_connection,
+            limit=limit,
+            sort_by=issue_summaries.SORT_BY_COST,
+        )
 
 
 class LiveRunIdentityTest(unittest.TestCase):
@@ -236,7 +251,10 @@ class LiveRunIdentityTest(unittest.TestCase):
         self.database.reset()
         with jsonl_log(list(_IDENTITY_RECORDS)) as path:
             run.sync_jsonl_to_postgres(log_path=path, db_url=self.database.db_url)
-        runs = raw_reads.get_recent_agent_exits(db_url=self.database.db_url, repo=cases.REPO)
+        runs = raw_reads.get_recent_agent_exits(
+            query_filters.WindowFilters(repo=cases.REPO),
+            connection=self.database.read_connection,
+        )
         self.assertEqual(
             {run_row.issue: run_row.invocation for run_row in runs},
             {

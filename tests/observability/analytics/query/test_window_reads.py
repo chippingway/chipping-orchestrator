@@ -6,6 +6,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import (
     DataExtent,
     FilterOptions,
@@ -51,7 +52,7 @@ class FilterOptionsTest(unittest.TestCase):
 
     def test_an_unconfigured_database_offers_nothing(self) -> None:
         with configured_db_url(None):
-            options = get_filter_options(connect=FakeConnect())
+            options = get_filter_options(connection=FakeConnect().as_read_connection)
         self.assertEqual(options, FilterOptions())
 
     def test_one_query_fills_every_dropdown(self) -> None:
@@ -67,7 +68,7 @@ class FilterOptionsTest(unittest.TestCase):
             ("agent_role", "review"), ("agent_role", "dev"),
         ))
         with configured_db_url():
-            options = get_filter_options(connect=conn.as_connect)
+            options = get_filter_options(connection=conn.as_read_connection)
         self.assertEqual(
             options,
             FilterOptions(
@@ -96,15 +97,24 @@ class FilterOptionsTest(unittest.TestCase):
             (_DIM_REPO, _REPO_B),
         ))
         with configured_db_url():
-            options = get_filter_options(connect=conn.as_connect)
+            options = get_filter_options(connection=conn.as_read_connection)
         self.assertEqual(options.repos, (_REPO_A, _REPO_B))
 
     def test_an_empty_table_still_answers(self) -> None:
         conn = FakeConnection()
         with configured_db_url():
-            options = get_filter_options(connect=conn.as_connect)
+            options = get_filter_options(connection=conn.as_read_connection)
         self.assertEqual(options, FilterOptions())
         self.assertEqual(len(conn.executed), 1)
+
+
+class SourceReadTest(unittest.TestCase):
+    """The two reads that describe the whole database take no filters."""
+
+    def test_a_filter_is_refused(self) -> None:
+        for read in (get_filter_options, get_data_extent):
+            with self.subTest(read=read.__name__), self.assertRaises(TypeError):
+                read(WindowFilters(repo=_REPO_A))
 
 
 class DataExtentTest(unittest.TestCase):
@@ -112,13 +122,13 @@ class DataExtentTest(unittest.TestCase):
 
     def test_an_unconfigured_database_reaches_nowhere(self) -> None:
         with configured_db_url(None):
-            extent = get_data_extent(connect=FakeConnect())
+            extent = get_data_extent(connection=FakeConnect().as_read_connection)
         self.assertEqual(extent, DataExtent())
 
     def test_the_bounds_come_back_as_the_min_and_max(self) -> None:
         conn = FakeConnection(rows=((_EXTENT_MIN, _EXTENT_MAX),))
         with configured_db_url():
-            extent = get_data_extent(connect=conn.as_connect)
+            extent = get_data_extent(connection=conn.as_read_connection)
         self.assertEqual(extent, DataExtent(min_ts=_EXTENT_MIN, max_ts=_EXTENT_MAX))
         scan_sql, _ = conn.executed[0]
         self.assertIn("MIN(ts)", scan_sql)
@@ -129,7 +139,7 @@ class DataExtentTest(unittest.TestCase):
         # "nothing recorded yet" answer an unconfigured database gives.
         conn = FakeConnection(rows=((None, None),))
         with configured_db_url():
-            extent = get_data_extent(connect=conn.as_connect)
+            extent = get_data_extent(connection=conn.as_read_connection)
         self.assertEqual(extent, DataExtent())
 
 

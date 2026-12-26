@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.rollup_reads import (
     get_backend_efficiency,
     get_kpi_prev,
@@ -79,7 +80,7 @@ class RollupScanTargetTest(unittest.TestCase):
             with self.subTest(read=read.__name__):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(connect=conn.as_connect)
+                    read(connection=conn.as_read_connection)
                 self.assertEqual(len(conn.executed), 1)
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_ROLLUP_SCAN, scan_sql)
@@ -98,7 +99,10 @@ class RollupWindowBindingTest(unittest.TestCase):
             with self.subTest(read=read.__name__):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(start=_WINDOW_START, end=_WINDOW_END, connect=conn.as_connect)
+                    read(
+                        WindowFilters(start=_WINDOW_START, end=_WINDOW_END),
+                        connection=conn.as_read_connection,
+                    )
                 scan_sql, bindings = conn.executed[0]
                 assert_sql_fragments(self, scan_sql, ("day >= %s", "day < %s"))
                 self.assertIn(_WINDOW_START.date(), bindings)
@@ -111,7 +115,7 @@ class RollupWindowBindingTest(unittest.TestCase):
             with self.subTest(read=read.__name__):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(repo=_REPO, issue=_ISSUE, connect=conn.as_connect)
+                    read(WindowFilters(repo=_REPO, issue=_ISSUE), connection=conn.as_read_connection)
                 scan_sql, bindings = conn.executed[0]
                 self.assertIn("issue = %s", scan_sql)
                 self.assertIn(_ISSUE, bindings)
@@ -125,7 +129,7 @@ class ClearedSelectionTest(unittest.TestCase):
             with self.subTest(read=read.__name__):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(events=[], connect=conn.as_connect)
+                    read(WindowFilters(events=[]), connection=conn.as_read_connection)
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_FALSE_PREDICATE, scan_sql)
 
@@ -134,7 +138,7 @@ class ClearedSelectionTest(unittest.TestCase):
             with self.subTest(read=read.__name__):
                 conn = FakeConnection()
                 with configured_db_url():
-                    read(stages=[], connect=conn.as_connect)
+                    read(WindowFilters(stages=[]), connection=conn.as_read_connection)
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_FALSE_PREDICATE, scan_sql)
 

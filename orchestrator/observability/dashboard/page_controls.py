@@ -33,7 +33,7 @@ page holds a placeholder for it here and writes it once those reads come back.
 The zone is the one selection this owner does not draw. The card that offers it
 sits at the foot of the page while the read it changes is bound at the top, so
 it travels through the session: seeded on the first render, read back on every
-one after, and passed beside the cache key rather than inside it, since an
+one after, and passed beside the filters rather than inside them, since an
 offset moves which cell a row is counted into rather than which rows the window
 holds.
 
@@ -53,6 +53,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Any
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.dashboard import (
     date_filter,
     filters,
@@ -142,19 +143,25 @@ def resolve_dashboard_filters(
     selections: SidebarSelections,
     options: Any,
 ) -> page_models.DashboardFilters:
-    """Normalize one sidebar pass into what every read is narrowed by."""
+    """Normalize one sidebar pass into what every read is narrowed by.
+
+    The typed issue number narrows the selection only once a repository is
+    picked; it is kept beside the selection either way.
+    """
     repo = None
     if selections.repo != ALL_REPOS:
         repo = selections.repo
+    issue_input = filters.parse_issue_number(selections.issue_input)
     return page_models.DashboardFilters(
-        window=window,
-        repo=repo,
-        issue_input=filters.parse_issue_number(selections.issue_input),
-        events=list(selections.events),
-        stages=filters.resolve_stage_filter(
-            selections.stages,
-            options.stages,
+        selection=WindowFilters(
+            start=window.start,
+            end=window.end,
+            repo=repo,
+            events=selections.events,
+            stages=filters.resolve_stage_filter(selections.stages, options.stages),
+            issue=None if repo is None else issue_input,
         ),
+        issue_input=issue_input,
     )
 
 
@@ -188,17 +195,9 @@ def prepare_dashboard_page(
 ) -> page_models.DashboardPage:
     """Draw those controls, then stage the load the choices narrow."""
     controls = render_dashboard_controls(modules, extent, options)
-    keys = read_plan.build_read_keys(
-        window=controls.filters.window,
-        repo_filter=controls.filters.repo,
-        event_filter=controls.filters.events,
-        stage_filter=controls.filters.stages,
-        issue_filter=controls.filters.issue,
-    )
     readers = read_plan.widget_readers(
         st=modules.st,
-        key=keys[0],
-        prev_key=keys[1],
+        keys=read_plan.build_read_keys(controls.filters.selection),
         tz_offset_choice=controls.timezone_offset,
     )
     return page_models.DashboardPage(

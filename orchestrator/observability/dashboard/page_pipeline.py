@@ -49,6 +49,7 @@ from orchestrator.observability.dashboard import (
     page_states,
     summary_html,
 )
+from orchestrator.observability.dashboard.read_plan import PageRead
 
 
 def render_topbar_and_meta(
@@ -99,13 +100,13 @@ def render_first_wave(
     read_results: dict[str, Any],
 ) -> page_models.DashboardKpis | None:
     """Draw the chrome and the strip, or leave through the empty window."""
-    summary = read_results["summary"]
+    summary = read_results[PageRead.SUMMARY]
     render_topbar_and_meta(modules, page, summary)
     cost_details.render_cost_details(
         modules,
         summary.cost,
-        read_results["cost_coverage_rows"],
-        read_results["unpriced_reason_rows"],
+        read_results[PageRead.COST_COVERAGE_ROWS],
+        read_results[PageRead.UNPRICED_REASON_ROWS],
     )
     if summary.total_events == 0:
         page_states.render_empty_window(modules, page)
@@ -115,10 +116,10 @@ def render_first_wave(
         kpi_strip.KpiInputs(
             theme=modules.theme,
             summary=summary,
-            prev_summary=read_results["prev_summary"],
-            ts_points=read_results["ts_points"],
-            throughput_rows=read_results["throughput_rows"],
-            review_round_rows=read_results["review_round_rows"],
+            prev_summary=read_results[PageRead.PREV_SUMMARY],
+            ts_points=read_results[PageRead.TS_POINTS],
+            throughput_rows=read_results[PageRead.THROUGHPUT_ROWS],
+            review_round_rows=read_results[PageRead.REVIEW_ROUND_ROWS],
             days_in_window=page.controls.filters.days,
         )
     )

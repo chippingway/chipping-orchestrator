@@ -92,7 +92,7 @@ orchestrator/
       recording/        the append side, publishing the seven recorders a producer appends through (`__all__`): the
                         envelope and the append beneath them, and the token, cost, skill, and catalog steps a
                         finished agent run is summarized by before one of them writes
-      query/            the read side of the Postgres target: the keyword vocabulary a read is called by, the
+      query/            the read side of the Postgres target: the connection record a read runs on, the one
                         selection it narrows to, what it dials with, and the five families it is answered by — the
                         events table, the day-bucketed rollup above it, the per-run breakdowns whose grouping key
                         that rollup threw away, the skill facts recorded in an `agent_exit` row's `extras`, and the
@@ -115,9 +115,9 @@ orchestrator/
                         bounded scan, and the Antigravity, Claude, and Codex request collectors dispatched through
                         them -- the Codex one reading native session log lines it is handed, with no I/O of its own
     dashboard/          the Streamlit analytics page: the visual theme both pages are drawn in, the window and
-                        filters one run of it carries, the two waves a load is staged into with the read adapters
-                        they are made of, the cost details, banner, and headline numbers drawn between them, and the
-                        panels, tables, and inline markup the rest of the page is
+                        filters one run of it carries, the two waves a load is staged into from the one table of
+                        reads they are made of, the cost details, banner, and headline numbers drawn between
+                        them, and the panels, tables, and inline markup the rest of the page is
       charts/           the Plotly figures those reads are drawn as: what every family is built out of, the frame
                         the horizontal cost families share, the weekday-by-hour grid and the per-day throughput
                         strip, and the usage hero figure

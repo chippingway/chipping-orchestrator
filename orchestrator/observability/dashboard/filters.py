@@ -2,37 +2,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a run of the page narrows and displays its window by.
 
-One owner for the four selections a page carries beside the window -- the
-display offset a timestamp is rendered in, the issue number typed into a free
-text box, the stage multiselect, and the key every cached read is stored
-under -- because the key is built from the other three. A selection normalized
-one way here and hashed another way there would let two different filter sets
-share a cache entry, so the normalization and the key it feeds sit together.
-The stage filter keeps three states apart: `None` is "no clause", `[]` is the
-cleared multiselect that must show nothing, and a proper subset is the clause
-itself.
+One owner for the three selections a page carries beside the window that need
+normalizing before a read is keyed by them -- the display offset a timestamp is
+rendered in, the issue number typed into a free text box, and the stage
+multiselect. The stage filter keeps three states apart: `None` is "no clause",
+`[]` is the cleared multiselect that must show nothing, and a proper subset is
+the clause itself.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
-from typing import Any, NamedTuple
-
-from orchestrator.observability.dashboard.windows import DateWindow
+from typing import Any
 
 MIN_UTC_OFFSET = -12
 MAX_UTC_OFFSET = 14
 TZ_OFFSET_OPTIONS = tuple(range(MIN_UTC_OFFSET, MAX_UTC_OFFSET + 1))
 DEFAULT_TZ_OFFSET_HOURS = 7
-
-
-class DashboardCacheKey(NamedTuple):
-    start: datetime
-    end: datetime
-    repo: str | None
-    events: tuple[str, ...] | None
-    stages: tuple[str, ...] | None
-    issue: int | None
 
 
 def format_tz_offset(hours: int) -> str:
@@ -72,22 +58,3 @@ def resolve_stage_filter(
     if not available or set(selected) == set(available):
         return None
     return list(selected)
-
-
-def cache_key(
-    window: DateWindow,
-    repo: str | None,
-    events: Sequence[str] | None,
-    stages: Sequence[str] | None,
-    issue: int | None,
-) -> DashboardCacheKey:
-    event_names = None if events is None else tuple(events)
-    stage_names = None if stages is None else tuple(stages)
-    return DashboardCacheKey(
-        start=window.start,
-        end=window.end,
-        repo=repo,
-        events=event_names,
-        stages=stage_names,
-        issue=issue,
-    )

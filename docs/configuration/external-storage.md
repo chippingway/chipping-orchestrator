@@ -287,7 +287,8 @@ cd / && "$PYTHON" -m orchestrator.observability.analytics.sync.cli --log-path "$
 "$PYTHON" -c '
 import sys
 from orchestrator.observability.analytics.query import rollup_reads
-source, copy = (rollup_reads.get_summary(db_url=url) for url in sys.argv[1:])
+from orchestrator.observability.analytics.query.requests import ReadConnection
+source, copy = (rollup_reads.get_summary(connection=ReadConnection(db_url=url)) for url in sys.argv[1:])
 print(source, copy, sep="\n")
 sys.exit(source != copy)' \
   postgresql://orchestrator@127.0.0.1:5432/orchestrator_analytics \

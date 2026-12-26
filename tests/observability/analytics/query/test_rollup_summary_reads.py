@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.query import cost_cohorts, token_totals
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import Summary
 from orchestrator.observability.analytics.query.rollup_reads import (
     get_kpi_prev,
@@ -137,7 +138,7 @@ def _summary_of(costs: tuple) -> Summary:
     """The summary a window whose runs state `costs` reads back as."""
     conn = FakeConnection(rows=(_totals_row(costs),))
     with configured_db_url():
-        return get_summary(connect=conn.as_connect)
+        return get_summary(connection=conn.as_read_connection)
 
 
 class SummaryReadTest(unittest.TestCase):
@@ -145,12 +146,12 @@ class SummaryReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_totals_nothing(self) -> None:
         with configured_db_url(None):
-            summary = get_summary(connect=FakeConnect())
+            summary = get_summary(connection=FakeConnect().as_read_connection)
         self.assertEqual(summary, Summary())
 
     def test_a_window_with_no_rows_totals_nothing(self) -> None:
         with configured_db_url():
-            summary = get_summary(connect=FakeConnection().as_connect)
+            summary = get_summary(connection=FakeConnection().as_read_connection)
         self.assertEqual(summary, Summary())
 
     def test_one_round_trip_answers_all_three(self) -> None:
@@ -159,7 +160,7 @@ class SummaryReadTest(unittest.TestCase):
         # whichever plan PostgreSQL picked for the union.
         conn = FakeConnection(rows=(_totals_row(), *map(_padded, _BREAKDOWNS)))
         with configured_db_url():
-            summary = get_summary(connect=conn.as_connect)
+            summary = get_summary(connection=conn.as_read_connection)
         assert_row_fields(self, summary, _EXPECTED_COUNTS)
         self.assertEqual((summary.total_tokens, summary.unknown_token_runs), (_KNOWN_TOKENS, _UNKNOWN_TOKEN_RUNS))
         self.assertEqual(summary.cost, cohort_cases.cohort(*_MIXED_COSTS))
@@ -180,7 +181,7 @@ class SummaryReadTest(unittest.TestCase):
         for name, costs in _COHORTS.items():
             conn = FakeConnection(rows=(_totals_row(costs),))
             with self.subTest(cohort=name), configured_db_url():
-                summary = get_summary(connect=conn.as_connect)
+                summary = get_summary(connection=conn.as_read_connection)
                 self.assertEqual(summary.cost, cohort_cases.cohort(*costs))
         self.assertEqual(_summary_of(()).cost, cost_cohorts.EMPTY_COST_COHORT)
         zero = _summary_of(_COHORTS["zero"]).cost
@@ -195,7 +196,7 @@ class SummaryReadTest(unittest.TestCase):
         # and tokens are the shared rollup reductions, never a raw sum.
         conn = FakeConnection(rows=(_totals_row(),))
         with configured_db_url():
-            get_summary(connect=conn.as_connect)
+            get_summary(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         assert_sql_fragments(
             self,
@@ -225,7 +226,7 @@ class SummaryReadTest(unittest.TestCase):
         # row missing some is a broken query rather than totals left at zero.
         conn = FakeConnection(rows=(_totals_row()[:-1],))
         with configured_db_url(), self.assertRaises(ValueError):
-            get_summary(connect=conn.as_connect)
+            get_summary(connection=conn.as_read_connection)
 
     def test_the_window_binds_as_days_once(self) -> None:
         # The predicate lives in the CTE, so the totals and both breakdown
@@ -233,10 +234,8 @@ class SummaryReadTest(unittest.TestCase):
         conn = FakeConnection()
         with configured_db_url():
             get_summary(
-                start=_WINDOW_START,
-                end=_WINDOW_END,
-                repo=_REPO,
-                connect=conn.as_connect,
+                WindowFilters(start=_WINDOW_START, end=_WINDOW_END, repo=_REPO),
+                connection=conn.as_read_connection,
             )
         self.assertEqual(len(conn.executed), 1)
         scan_sql, bindings = conn.executed[0]
@@ -252,12 +251,12 @@ class KpiPreviousReadTest(unittest.TestCase):
 
     def test_an_unconfigured_database_compares_none(self) -> None:
         with configured_db_url(None):
-            summary = get_kpi_prev(connect=FakeConnect())
+            summary = get_kpi_prev(connection=FakeConnect().as_read_connection)
         self.assertEqual(summary, Summary())
 
     def test_an_empty_window_compares_against_nothing(self) -> None:
         with configured_db_url():
-            summary = get_kpi_prev(connect=FakeConnection().as_connect)
+            summary = get_kpi_prev(connection=FakeConnection().as_read_connection)
         self.assertEqual(summary, Summary())
 
     def test_scalars_round_trip_and_rest_default(self) -> None:
@@ -266,7 +265,7 @@ class KpiPreviousReadTest(unittest.TestCase):
         for name, costs in _COHORTS.items():
             conn = FakeConnection(rows=(_previous_row(costs),))
             with self.subTest(cohort=name), configured_db_url():
-                summary = get_kpi_prev(connect=conn.as_connect)
+                summary = get_kpi_prev(connection=conn.as_read_connection)
                 self.assertEqual(summary.cost, cohort_cases.cohort(*costs))
                 self.assertEqual(
                     (summary.total_agent_runs, summary.total_tokens, summary.unknown_token_runs),
@@ -281,7 +280,7 @@ class KpiPreviousReadTest(unittest.TestCase):
         # are the same reductions the current window's are.
         conn = FakeConnection()
         with configured_db_url():
-            get_kpi_prev(connect=conn.as_connect)
+            get_kpi_prev(connection=conn.as_read_connection)
         scan_sql, _ = conn.executed[0]
         assert_sql_fragments(
             self,
@@ -297,18 +296,20 @@ class KpiPreviousReadTest(unittest.TestCase):
     def test_a_narrower_row_raises(self) -> None:
         conn = FakeConnection(rows=(_previous_row()[:-1],))
         with configured_db_url(), self.assertRaises(ValueError):
-            get_kpi_prev(connect=conn.as_connect)
+            get_kpi_prev(connection=conn.as_read_connection)
 
     def test_the_window_and_filters_bind_as_days(self) -> None:
         conn = FakeConnection()
         with configured_db_url():
             get_kpi_prev(
-                start=_PREVIOUS_START,
-                end=_WINDOW_START,
-                repo=_REPO,
-                events=[_AGENT_EXIT],
-                stages=[_STAGE_IMPLEMENTING],
-                connect=conn.as_connect,
+                WindowFilters(
+                    start=_PREVIOUS_START,
+                    end=_WINDOW_START,
+                    repo=_REPO,
+                    events=[_AGENT_EXIT],
+                    stages=[_STAGE_IMPLEMENTING],
+                ),
+                connection=conn.as_read_connection,
             )
         self.assertEqual(len(conn.executed), 1)
         scan_sql, bindings = conn.executed[0]

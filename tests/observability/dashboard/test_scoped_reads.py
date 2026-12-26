@@ -17,6 +17,8 @@ from typing import Any
 from unittest.mock import patch
 
 from orchestrator.observability.analytics.query import connection_cache
+from orchestrator.observability.analytics.query.filters import WindowFilters
+from orchestrator.observability.analytics.query.requests import ReadConnection
 from orchestrator.observability.dashboard import scoped_reads
 
 _CONNECTION = "socket"
@@ -32,11 +34,16 @@ _ONE_SCOPED_READ = (_ENTERED, _READ, _EXITED)
 
 _ROWS = ("row",)
 
-_REPO = "owner/repo"
-
 _ISSUE = 42
 
+_FILTERS = WindowFilters(repo="owner/repo", issue=_ISSUE)
+
+_LIMIT = 100
+
 _SCOPE_ATTRIBUTE = "analytics_connection"
+
+# One read as it was issued: its positional arguments, then its keywords.
+_Call = tuple[tuple, dict[str, Any]]
 
 
 @contextmanager
@@ -50,14 +57,15 @@ def _recording_scope(conn: Any, events: list[str]) -> Iterator[Any]:
 
 
 def _record_read(
-    calls: list[dict[str, Any]],
-    **read_filters: Any,
+    calls: list[_Call],
+    *read_args: Any,
+    **keywords: Any,
 ) -> tuple[str, ...]:
-    calls.append(read_filters)
+    calls.append((read_args, keywords))
     return _ROWS
 
 
-def _record_scoped_read(events: list[str], **read_filters: Any) -> None:
+def _record_scoped_read(events: list[str], **keywords: Any) -> None:
     events.append(_READ)
 
 
@@ -65,23 +73,23 @@ class ScopedReadTest(unittest.TestCase):
     """One read, one checkout of this thread's analytics connection."""
 
     def test_the_read_is_handed_the_scoped_connection(self) -> None:
-        # The connection reaches the read as a keyword and the filters travel
-        # beside it untouched: a cached wrapper hashes only what it was
-        # narrowed by, so the socket has to be added here rather than carried
-        # in by the caller.
-        calls: list[dict[str, Any]] = []
+        # The connection reaches the read as its connection record and the
+        # filters and options travel beside it untouched: a cached wrapper
+        # hashes only what it was narrowed by, so the socket has to be added
+        # here rather than carried in by the caller.
+        calls: list[_Call] = []
 
         read_rows = self._scoped_read(
             _CONNECTION,
             partial(_record_read, calls),
-            repo=_REPO,
-            issue=_ISSUE,
+            _FILTERS,
+            limit=_LIMIT,
         )
 
         self.assertEqual(read_rows, _ROWS)
         self.assertEqual(
             calls,
-            [{"conn": _CONNECTION, "repo": _REPO, "issue": _ISSUE}],
+            [((_FILTERS,), {"connection": ReadConnection(conn=_CONNECTION), "limit": _LIMIT})],
         )
 
     def test_each_read_runs_inside_its_own_scope(self) -> None:
@@ -106,20 +114,20 @@ class ScopedReadTest(unittest.TestCase):
         # read short-circuits on it into an empty result. Skipping the call
         # here instead would hand the page nothing to render its "no data"
         # state from.
-        calls: list[dict[str, Any]] = []
+        calls: list[_Call] = []
 
         self._scoped_read(None, partial(_record_read, calls))
 
-        self.assertEqual(calls, [{"conn": None}])
+        self.assertEqual(calls, [((), {"connection": ReadConnection(conn=None)})])
 
-    def _scoped_read(self, conn: Any, getter: Any, **read_filters: Any) -> Any:
-        """Run `getter` against a scope yielding `conn`."""
+    def _scoped_read(self, conn: Any, read: Any, *read_args: Any, **options: Any) -> Any:
+        """Run `read` against a scope yielding `conn`."""
         with patch.object(
             connection_cache,
             _SCOPE_ATTRIBUTE,
             partial(_recording_scope, conn, []),
         ):
-            return scoped_reads.scoped_read(getter, **read_filters)
+            return scoped_reads.scoped_read(read, *read_args, **options)
 
 
 if __name__ == "__main__":

@@ -17,11 +17,13 @@ so a render is handed the caller's own handles instead, and carrying the three
 together is what keeps that true through a pipeline several calls deep rather
 than re-threading three parameters at each hop.
 
-``DashboardFilters`` is the one with readings derived rather than stored.
-``issue`` answers nothing until a repository is picked, because GitHub issue
-numbers repeat across repositories: a number typed while every repo is selected
-names no single issue, so the drill-down it would open is a trace of unrelated
-runs. ``days`` is the half-open window measured in whole days and floored at
+``DashboardFilters`` carries the one ``WindowFilters`` every read of the
+window and the issue trace are narrowed by, beside the issue number as typed.
+The two differ until a repository is picked, because GitHub issue numbers
+repeat across repositories: a number typed while every repo is selected names
+no single issue, so it narrows no read, yet the drill-down still names it to
+ask for a repository. ``window`` and ``days`` are readings derived rather than
+stored; ``days`` is the half-open window measured in whole days and floored at
 one, since it is what per-day rates are divided by and a window opened and
 closed on the same date would otherwise divide by zero.
 
@@ -49,6 +51,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.query.overview_models import (
     DataExtent,
     Summary,
@@ -65,18 +68,13 @@ class DashboardModules:
 
 @dataclass(frozen=True)
 class DashboardFilters:
-    window: windows.DateWindow
-    repo: str | None
+    selection: WindowFilters
     issue_input: int | None
-    events: Sequence[str] | None
-    stages: Sequence[str] | None
 
     @property
-    def issue(self) -> int | None:
-        """Report the issue a read may be scoped to, once a repo names one."""
-        if self.repo is None:
-            return None
-        return self.issue_input
+    def window(self) -> windows.DateWindow:
+        """Report the half-open window the selection spans."""
+        return windows.DateWindow(start=self.selection.start, end=self.selection.end)
 
     @property
     def days(self) -> int:

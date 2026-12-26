@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How the page words the context compactions its selection observed, and which read that total comes from.
 
-The total is drawn from one uncapped read of the whole filtered selection, so the read is issued against a database
-stood in for on the connection owner: the page's own cache key goes in, the filters it was hashed from reach the
+The total is drawn from one uncapped read of the whole filtered selection, so the page's read of it is issued against
+a database stood in for on the connection owner: the page's own cache key goes in, the filters it carries reach the
 query as its bindings, and the one row the stand-in answers comes back as the totals. What an operator sees is then
 read off the recording page: the fold-out's label, the runs listed under each coverage, and the note explaining them.
 A measured zero reads as a count, a run measured in part turns the total into a lower bound, and a selection holding
@@ -18,9 +18,9 @@ from functools import partial
 from typing import Any
 from unittest.mock import patch
 
-from orchestrator.observability.analytics.query import connection_cache
+from orchestrator.observability.analytics.query import connection_cache, filters as query_filters
 from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
-from orchestrator.observability.dashboard import compactions, filters, windows
+from orchestrator.observability.dashboard import compactions, read_plan, windows
 from tests.observability.analytics.query.query_fake_driver import FakeConnection
 from tests.observability.dashboard.dashboard_test_support import MAY01, MAY07, utc_midnight
 from tests.observability.dashboard.section_render_test_support import RecordingPage
@@ -34,11 +34,25 @@ _STAGE = "implementing"
 _ISSUE = 42
 
 # What one run narrowed by every filter stores its reads under, and the same selection leaving `agent_exit` out.
-_KEY = filters.cache_key(_WINDOW, _REPO, ("agent_exit", "stage_enter"), (_STAGE,), _ISSUE)
+_KEY = query_filters.WindowFilters(
+    start=_WINDOW.start,
+    end=_WINDOW.end,
+    repo=_REPO,
+    events=("agent_exit", "stage_enter"),
+    stages=(_STAGE,),
+    issue=_ISSUE,
+)
 
-_NO_RUNS_KEY = filters.cache_key(_WINDOW, _REPO, ("stage_enter",), (_STAGE,), _ISSUE)
+_NO_RUNS_KEY = query_filters.WindowFilters(
+    start=_WINDOW.start,
+    end=_WINDOW.end,
+    repo=_REPO,
+    events=("stage_enter",),
+    stages=(_STAGE,),
+    issue=_ISSUE,
+)
 
-# The filters the key was hashed from, in the order the query binds them, then the coverage each class is read under.
+# The filters the key carries, in the order the query binds them, then the coverage each class is read under.
 _BOUND = (
     _WINDOW.start,
     _WINDOW.end,
@@ -100,10 +114,10 @@ _WORDED = (
 )
 
 
-def _read(key: filters.DashboardCacheKey, database: FakeConnection) -> Any:
-    """Issue the adapter's read under `key`, on a connection scope yielding `database`."""
+def _read(key: Any, database: FakeConnection) -> Any:
+    """Issue the page's compaction read under `key`, on a connection scope yielding `database`."""
     with patch.object(connection_cache, "analytics_connection", partial(nullcontext, database)):
-        return compactions.read_compaction_totals(key)
+        return read_plan.issue_page_read(read_plan.PageRead.COMPACTION_TOTALS, key)
 
 
 def _drawn(totals: CompactionTotals) -> list[Any]:

@@ -15,6 +15,7 @@ from typing import Any
 
 from orchestrator.observability.analytics.query import breakdown_reads
 from orchestrator.observability.analytics.query.compaction_totals import CompactionTotals
+from orchestrator.observability.analytics.query.filters import WindowFilters
 from orchestrator.observability.analytics.sync import run
 from orchestrator.observability.usage import request_compactions as compactions
 from tests.observability.analytics import analytics_usage_cases as cases
@@ -115,10 +116,13 @@ class LiveCompactionTotalsTest(unittest.TestCase):
             second = run.sync_jsonl_to_postgres(log_path=path, db_url=db_url)
         self.assertEqual((first.inserted, second.inserted), (len(_RECORDS), 0))
         self.assertEqual(second.skipped_duplicate, len(_RECORDS))
-        totals = breakdown_reads.get_compaction_totals(db_url=db_url, issue=_ISSUE)
+        totals = breakdown_reads.get_compaction_totals(
+            WindowFilters(issue=_ISSUE),
+            connection=self.database.read_connection,
+        )
         self.assertEqual(totals, _ISSUE_TOTALS)
         self.assertEqual(_derived(totals), (5, 6, 8))
-        self.assertEqual(breakdown_reads.get_compaction_totals(db_url=db_url), _ALL_TOTALS)
+        self.assertEqual(breakdown_reads.get_compaction_totals(connection=self.database.read_connection), _ALL_TOTALS)
 
 
 if __name__ == "__main__":
