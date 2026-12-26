@@ -14,7 +14,7 @@ import unittest
 
 from orchestrator.git.worktrees import naming
 from orchestrator.workflow.stages.validating import handler
-from tests.support.fakes import FakeGitHubClient, FakePR, make_issue
+from tests.support.fakes import FakePR, seeded
 from tests.workflow.approval_records import STALE_REQUIREMENTS
 from tests.workflow.fixtures import _TEST_SPEC
 
@@ -29,14 +29,13 @@ class BranchlessDriftTest(unittest.TestCase):
     """An edited body under review, over a pull request recorded with no branch beside it."""
 
     def test_every_tick_refuses_in_silence(self) -> None:
-        github = FakeGitHubClient()
-        issue = make_issue(ISSUE, label="workflow:validating", body="Updated requirements")
-        github.add_issue(issue)
-        github.add_pr(FakePR(number=PR_NUMBER, head_branch=naming._branch_name(_TEST_SPEC, ISSUE)))
-        github.seed_state(
-            ISSUE, pr_number=PR_NUMBER, user_content_hash=STALE_REQUIREMENTS,
+        world = seeded(
+            ISSUE, label="workflow:validating", pr_number=PR_NUMBER, user_content_hash=STALE_REQUIREMENTS,
             dev_agent="claude", dev_session_id="dev-session",
         )
+        github, issue = world
+        issue.body = "Updated requirements"
+        github.add_pr(FakePR(number=PR_NUMBER, head_branch=naming._branch_name(_TEST_SPEC, ISSUE)))
         writes = github.write_state_calls
 
         refusals = [
@@ -45,9 +44,7 @@ class BranchlessDriftTest(unittest.TestCase):
         ]
 
         self.assertEqual(len(refusals), _TICKS)
-        self.assertEqual(github.posted_comments, [])
-        self.assertEqual(github.write_state_calls, writes)
-        self.assertEqual(github.label_history, [])
+        world.assert_untouched(writes)
 
 
 if __name__ == "__main__":

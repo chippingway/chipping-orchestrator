@@ -13,6 +13,7 @@ from tests.support.github import (
     lazy as _lazy,
     models as _models,
     pull_request_models as _pull_request_models,
+    seeding as _seeding,
 )
 
 FakeGitHubClient = _client.FakeGitHubClient
@@ -33,3 +34,5 @@ LazyPullRequest = _lazy.LazyPullRequest
 make_developer_report = _factories.make_developer_report
 make_issue = _factories.make_issue
 make_verification_artifact = _factories.make_verification_artifact
+IssueWorld = _seeding.IssueWorld
+seeded = _seeding.seeded

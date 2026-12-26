@@ -185,6 +185,15 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
 - Prefer extending the in-memory fakes in `tests/support/github/` (reached through the
   `tests/support/fakes.py` bridge) over mocking PyGithub directly. New behavior should land with tests in
   the matching stage file.
+- Start a workflow test from `seeded(number, label=..., comments=..., **state)` (`tests/support/github/seeding.py`,
+  also on the bridge) rather than writing out the client, `make_issue`, `add_issue`, and `seed_state`. It returns an
+  `IssueWorld` that unpacks as `github, issue`; read the issue back through its `pinned()`, `state()`, `said()`,
+  `events(name)`, `relabels()`, and `assert_untouched(since)` instead of a one-line reader of your own. A fixture
+  keeps its defaults and passes them as keyword state; a pull request, a body or title, and anything else beyond
+  those four calls stays in the fixture, and `github=` hands in a client built with options or one already holding
+  another issue. The pinned record is numbered above every comment the client can see, so a pull request whose
+  comments must sit below it goes on the client first. Seeding goes through `seed_state`, which posts no comment and
+  bypasses admission: a case about real comment bytes or real admission builds its issue itself.
 - Assert what a change does, not which helper ran. Drive a stage handler through the in-memory GitHub client —
   or through a whole `tick()` — and read back the workflow label, `pinned_data`, posted comments, the PR, and
   what the next tick does; drive a dashboard section against the recording page doubles beside it in

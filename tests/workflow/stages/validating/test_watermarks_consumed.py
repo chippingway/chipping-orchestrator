@@ -25,12 +25,12 @@ from orchestrator.workflow.stages.implementing import (
 )
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakePRRef,
     FakeUser,
     make_issue,
+    seeded,
 )
 from tests.workflow import verified_approvals as _verified
 from tests.workflow.fixtures import (
@@ -135,14 +135,15 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
     """
 
     def test_consumed_reply_not_replayed(self) -> None:
-        gh = FakeGitHubClient()
         # Lifecycle: pickup (900) -> implementing dev asks question, parks
         # at 910 -> human replies "use sqlite" at 920 -> next tick resumes
         # the dev with that comment -> dev commits, _on_commits posts
         # PR-opened at 930 -> validating reviewer approves and posts
         # approval comment at 940. The reply at 920 was already fed to
         # the dev; in_review must NOT replay it.
-        issue = make_issue(
+        # `last_action_comment_id=920` reflects the post-resume bump --
+        # the resume ate comments after the park (910) up through 920.
+        gh, issue = seeded(
             CONSUMED_REPLY_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -171,20 +172,6 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
                     created_at=LONG_AGO,
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=CONSUMED_REPLY_PR,
-            head_branch=CONSUMED_REPLY_BRANCH,
-            head=FakePRRef(sha=REVIEWED_SHA),
-            mergeable=True,
-            check_state=CHECKS_SUCCESS,
-        )
-        gh.add_pr(pr)
-        # `last_action_comment_id=920` reflects the post-resume bump --
-        # the resume ate comments after the park (910) up through 920.
-        gh.seed_state(
-            CONSUMED_REPLY_ISSUE,
             pr_number=CONSUMED_REPLY_PR,
             branch=CONSUMED_REPLY_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -202,6 +189,14 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
             delivered_after_comment_id=0,
             delivered_through_comment_id=CONSUMED_REPLY_ID,
         )
+        pr = FakePR(
+            number=CONSUMED_REPLY_PR,
+            head_branch=CONSUMED_REPLY_BRANCH,
+            head=FakePRRef(sha=REVIEWED_SHA),
+            mergeable=True,
+            check_state=CHECKS_SUCCESS,
+        )
+        gh.add_pr(pr)
 
         # Step 1: validating approves. The handoff seed must walk PAST
         # comment 920 (already consumed) instead of stopping at it.
@@ -245,8 +240,7 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
         # after the resume runs, `last_action_comment_id` must reflect
         # the highest consumed id, not the prior park id.
 
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        gh, issue = seeded(
             RESUME_WATERMARK_ISSUE,
             label="workflow:implementing",
             comments=[
@@ -254,10 +248,6 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
                 FakeComment(id=CONSUMED_REPLY_ID, body="use sqlite", user=FakeUser(HUMAN_LOGIN)),
                 FakeComment(id=LATEST_REPLY_ID, body="and add a test", user=FakeUser(HUMAN_LOGIN)),
             ],
-        )
-        gh.add_issue(issue)
-        gh.seed_state(
-            RESUME_WATERMARK_ISSUE,
             dev_agent=BACKEND_CLAUDE,
             dev_session_id=DEV_SESSION,
             last_action_comment_id=PARK_COMMENT_ID,
@@ -314,7 +304,6 @@ class HandoffConsumedThroughIssueThreadOnlyTest(unittest.TestCase, _PatchedWorkf
     """
 
     def test_pr_comment_below_consumed_max_is_kept(self) -> None:
-        gh = FakeGitHubClient()
         # Lifecycle: pickup (900) -> park asking question (910) -> human
         # leaves a PR-conv comment at 915 (the one that MUST surface) ->
         # human also replies on the issue thread at 920 -> resume consumes
@@ -324,7 +313,7 @@ class HandoffConsumedThroughIssueThreadOnlyTest(unittest.TestCase, _PatchedWorkf
         # to the dev (validating only watches the issue thread); without
         # the fix the seed walks past it because 915 <= consumed_through
         # (920) and the next tick pings HITL over it.
-        issue = make_issue(
+        gh, issue = seeded(
             ISSUE_THREAD_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -353,26 +342,6 @@ class HandoffConsumedThroughIssueThreadOnlyTest(unittest.TestCase, _PatchedWorkf
                     created_at=LONG_AGO,
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=ISSUE_THREAD_PR,
-            head_branch=ISSUE_THREAD_BRANCH,
-            head=FakePRRef(sha=REVIEWED_SHA),
-            mergeable=True,
-            check_state=CHECKS_SUCCESS,
-            issue_comments=[
-                FakeComment(
-                    id=UNREAD_PR_COMMENT_ID,
-                    body="please add a docstring to the public class",
-                    user=FakeUser(HUMAN_LOGIN),
-                    created_at=LONG_AGO,
-                ),
-            ],
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
-            ISSUE_THREAD_ISSUE,
             pr_number=ISSUE_THREAD_PR,
             branch=ISSUE_THREAD_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -390,6 +359,21 @@ class HandoffConsumedThroughIssueThreadOnlyTest(unittest.TestCase, _PatchedWorkf
             delivered_after_comment_id=0,
             delivered_through_comment_id=CONSUMED_REPLY_ID,
         )
+        gh.add_pr(FakePR(
+            number=ISSUE_THREAD_PR,
+            head_branch=ISSUE_THREAD_BRANCH,
+            head=FakePRRef(sha=REVIEWED_SHA),
+            mergeable=True,
+            check_state=CHECKS_SUCCESS,
+            issue_comments=[
+                FakeComment(
+                    id=UNREAD_PR_COMMENT_ID,
+                    body="please add a docstring to the public class",
+                    user=FakeUser(HUMAN_LOGIN),
+                    created_at=LONG_AGO,
+                ),
+            ],
+        ))
 
         # Step 1: validating approves and seeds in_review watermarks. The
         # seed must stop before 915 so the next in_review tick scans the
@@ -491,29 +475,18 @@ class _FrozenBatchPark(_PatchedWorkflowMixin):
     """
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(
+        parked = [
+            FakeComment(
+                id=PARK_COMMENT_ID,
+                body=PARKED_QUESTION,
+                user=BOT_USER,
+                created_at=LONG_AGO,
+            ),
+        ]
+        self.world = seeded(
             FROZEN_BATCH_ISSUE,
             label=LABEL_VALIDATING,
-            comments=[
-                FakeComment(
-                    id=PARK_COMMENT_ID,
-                    body=PARKED_QUESTION,
-                    user=BOT_USER,
-                    created_at=LONG_AGO,
-                ),
-            ],
-        )
-        self.github.add_issue(self.issue)
-        self.github.add_pr(
-            FakePR(
-                number=FROZEN_BATCH_PR,
-                head_branch=FROZEN_BATCH_BRANCH,
-                head=FakePRRef(sha=REVIEWED_SHA),
-            ),
-        )
-        self.github.seed_state(
-            FROZEN_BATCH_ISSUE,
+            comments=parked,
             pr_number=FROZEN_BATCH_PR,
             branch=FROZEN_BATCH_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -527,9 +500,18 @@ class _FrozenBatchPark(_PatchedWorkflowMixin):
                 # The baseline a real park carries, so a reply moves the hash
                 # and the drift check is asked about it as in production.
                 USER_CONTENT_HASH: _content_hash._compute_user_content_hash(
-                    self.issue, {PARK_COMMENT_ID},
+                    make_issue(FROZEN_BATCH_ISSUE, comments=parked), {PARK_COMMENT_ID},
                 ),
             },
+        )
+        self.github = self.world.github
+        self.issue = self.world.issue
+        self.github.add_pr(
+            FakePR(
+                number=FROZEN_BATCH_PR,
+                head_branch=FROZEN_BATCH_BRANCH,
+                head=FakePRRef(sha=REVIEWED_SHA),
+            ),
         )
 
     def _they_say(self, body: str) -> int:
@@ -539,9 +521,6 @@ class _FrozenBatchPark(_PatchedWorkflowMixin):
             FakeComment(identified, body, user=FakeUser(HUMAN_LOGIN)),
         )
         return identified
-
-    def _pinned(self) -> dict:
-        return self.github.pinned_data(FROZEN_BATCH_ISSUE)
 
 
 class AwaitingHumanFrozenBatchTest(_FrozenBatchPark, unittest.TestCase):
@@ -565,8 +544,8 @@ class AwaitingHumanFrozenBatchTest(_FrozenBatchPark, unittest.TestCase):
         mocks = self._runs()
 
         mocks[RUN_AGENT].assert_not_called()
-        self.assertEqual(self._pinned()[LAST_ACTION_COMMENT_ID], PARK_COMMENT_ID)
-        self.assertTrue(self._pinned()[AWAITING_HUMAN])
+        self.assertEqual(self.world.pinned()[LAST_ACTION_COMMENT_ID], PARK_COMMENT_ID)
+        self.assertTrue(self.world.pinned()[AWAITING_HUMAN])
 
     def test_a_reply_landing_mid_run_stays_unread(self) -> None:
         # The developer answers the reply it was handed and asks a follow-up,
@@ -581,9 +560,9 @@ class AwaitingHumanFrozenBatchTest(_FrozenBatchPark, unittest.TestCase):
         prompt = mocks[RUN_AGENT].call_args[0][1]
         self.assertIn(HUMAN_REPLY, prompt)
         self.assertNotIn(LANDED_MID_RUN, prompt)
-        self.assertEqual(self._pinned()[LAST_ACTION_COMMENT_ID], spoke)
+        self.assertEqual(self.world.pinned()[LAST_ACTION_COMMENT_ID], spoke)
         self.assertLess(spoke, landing.landed)
-        self.assertTrue(self._pinned()[AWAITING_HUMAN])
+        self.assertTrue(self.world.pinned()[AWAITING_HUMAN])
 
     def test_a_timed_out_run_keeps_what_landed(self) -> None:
         # The timeout park this route takes ends a run the same way, so it
@@ -595,8 +574,8 @@ class AwaitingHumanFrozenBatchTest(_FrozenBatchPark, unittest.TestCase):
         landing = _ReplyLandsDuringTheRun(self, LANDED_MID_RUN, timed_out=True)
         self._runs(run_agent=MagicMock(side_effect=landing))
 
-        self.assertEqual(self._pinned()[LAST_ACTION_COMMENT_ID], spoke)
-        self.assertEqual(self._pinned()[PARK_REASON], AGENT_TIMEOUT_REASON)
+        self.assertEqual(self.world.pinned()[LAST_ACTION_COMMENT_ID], spoke)
+        self.assertEqual(self.world.pinned()[PARK_REASON], AGENT_TIMEOUT_REASON)
         self.assertLess(spoke, landing.landed)
 
     def test_a_reply_reaches_the_dev_not_the_drift(self) -> None:
@@ -678,14 +657,14 @@ class ContinueRetryRegroundingTest(_FrozenBatchPark, unittest.TestCase):
             with self.subTest(session=described):
                 self.setUp()
                 self._retried_over(session)
-                read_to = self._pinned()[LAST_ACTION_COMMENT_ID]
+                read_to = self.world.pinned()[LAST_ACTION_COMMENT_ID]
 
                 followed = self._prompt_of_one_tick()
 
                 self.assertEqual(read_to, self._commanded)
                 self.assertIn(LANDED_MID_RUN, followed)
                 self.assertGreaterEqual(
-                    self._pinned()[LAST_ACTION_COMMENT_ID], self._landed,
+                    self.world.pinned()[LAST_ACTION_COMMENT_ID], self._landed,
                 )
 
     def _retried_over(self, session: dict) -> str:
@@ -750,7 +729,7 @@ class RunLimitCycleTest(_FrozenBatchPark, unittest.TestCase):
         granted = self._refused_then_granted()
         after = self._polls()
         prompt = granted[RUN_AGENT].call_args[0][1]
-        read_to = self._pinned()[LAST_ACTION_COMMENT_ID]
+        read_to = self.world.pinned()[LAST_ACTION_COMMENT_ID]
 
         self.assertIn(HUMAN_REPLY, prompt)
         self.assertNotIn(ADD_RUNS, prompt)
@@ -762,7 +741,7 @@ class RunLimitCycleTest(_FrozenBatchPark, unittest.TestCase):
             [ROLE_DEVELOPER],
         )
         self.assertEqual(
-            self._pinned()[_run_ledger_values.AGENT_RUN_ALLOWANCE],
+            self.world.pinned()[_run_ledger_values.AGENT_RUN_ALLOWANCE],
             SPENT_RUNS + SPENT_RUNS,
         )
         self.assertGreaterEqual(read_to, self._spoke)

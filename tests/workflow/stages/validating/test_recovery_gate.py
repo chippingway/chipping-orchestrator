@@ -147,7 +147,7 @@ class DeferredPushRecoveryTest(
 
         self._recover(scenario)
 
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertIsNone(pinned[KEY_APPROVED_SHA])
         self.assertIsNone(pinned[KEY_APPROVED_LEASE])
         self.assertEqual(pinned[KEY_RECEIPT_SHA], STRANDED_CANDIDATE)
@@ -162,7 +162,7 @@ class DeferredPushRecoveryTest(
 
         self._recover(scenario)
 
-        self.assertEqual(self._pinned(scenario)[REVIEW_ROUND], SPENT_ROUND)
+        self.assertEqual(scenario.pinned()[REVIEW_ROUND], SPENT_ROUND)
         self._assert_park_cleared(scenario)
         self._assert_recovery_followup(scenario.github, PUSH_RETRIED_DETAIL)
 
@@ -178,7 +178,7 @@ class DeferredPushRecoveryTest(
         mocks = self._recover(scenario, push_branch=False)
 
         self._assert_pushed_once(mocks)
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertEqual(pinned[KEY_APPROVED_SHA], STRANDED_CANDIDATE)
         self.assertEqual(pinned[KEY_APPROVED_LEASE], PUBLICATION_HEAD)
         self.assertEqual(pinned[REVIEW_ROUND], PARKED_ROUND)
@@ -230,7 +230,7 @@ class CrashedPublicationRecoveryTest(
         pushed = self._assert_pushed_once(mocks)
         self.assertEqual(pushed.kwargs[REVISION], STRANDED_CANDIDATE)
         self.assertEqual(pushed.kwargs[LEASE], STRANDED_CANDIDATE)
-        self.assertEqual(self._pinned(scenario)[REVIEW_ROUND], SPENT_ROUND)
+        self.assertEqual(scenario.pinned()[REVIEW_ROUND], SPENT_ROUND)
         self._assert_park_cleared(scenario)
 
     def test_a_foreign_receipt_is_measured(self) -> None:
@@ -271,7 +271,7 @@ class CrashedPublicationRecoveryTest(
 
                 self._assert_unmeasured(mocks)
                 mocks[PUSH_BRANCH].assert_not_called()
-                pinned = self._pinned(scenario)
+                pinned = scenario.pinned()
                 self.assertEqual(pinned[KEY_RECEIPT_PR], identity)
                 self.assertEqual(pinned[KEY_RECEIPT_SHA], STRANDED_CANDIDATE)
                 self.assertEqual(
@@ -351,7 +351,7 @@ class TimedOutFixRecoveryTest(
         pushed = self._assert_pushed_once(mocks)
         self.assertEqual(pushed.kwargs[REVISION], STRANDED_CANDIDATE)
         self.assertEqual(pushed.kwargs[LEASE], PUBLICATION_HEAD)
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertIsNone(pinned[PRE_DEV_FIX_SHA])
         self.assertEqual(pinned[KEY_RECEIPT_SHA], STRANDED_CANDIDATE)
         self.assertEqual(pinned[KEY_RECEIPT_LEASE], PUBLICATION_HEAD)
@@ -379,7 +379,7 @@ class TimedOutFixRecoveryTest(
 
         self._recover(scenario, added_lines=UNDER_THE_CEILING)
 
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertIsNone(pinned[PRE_DEV_FIX_SHA])
         self.assertEqual(pinned[KEY_RECEIPT_SHA], STRANDED_CANDIDATE)
         self.assertEqual(pinned[REVIEW_ROUND], SPENT_ROUND)
@@ -412,7 +412,7 @@ class EmptyTimeoutRecoveryTest(
 
         self._assert_unmeasured(mocks)
         mocks[PUSH_BRANCH].assert_not_called()
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertIsNone(pinned[PRE_DEV_FIX_SHA])
         self.assertEqual(pinned[REVIEW_ROUND], PARKED_ROUND)
         self._assert_park_cleared(scenario)
@@ -442,7 +442,7 @@ class EmptyTimeoutRecoveryTest(
         pushed = self._assert_pushed_once(mocks)
         self.assertEqual(pushed.kwargs[REVISION], STRANDED_CANDIDATE)
         self.assertEqual(pushed.kwargs[LEASE], PUBLICATION_HEAD)
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertIsNone(pinned[PRE_DEV_FIX_SHA])
         self.assertEqual(pinned[REVIEW_ROUND], SPENT_ROUND)
         self._assert_park_cleared(scenario)
@@ -468,7 +468,7 @@ class EmptyTimeoutRecoveryTest(
                 self._assert_unmeasured(mocks)
                 mocks[PUSH_BRANCH].assert_not_called()
                 self.assertEqual(
-                    self._pinned(scenario)[PRE_DEV_FIX_SHA],
+                    scenario.pinned()[PRE_DEV_FIX_SHA],
                     STRANDED_CANDIDATE,
                 )
                 self._assert_park_stands(scenario, PARK_AGENT_TIMEOUT)
@@ -487,7 +487,7 @@ class EmptyTimeoutRecoveryTest(
 
         self._assert_unmeasured(mocks)
         mocks[PUSH_BRANCH].assert_not_called()
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertEqual(pinned[PRE_DEV_FIX_SHA], PUBLICATION_HEAD)
         self.assertEqual(pinned[REVIEW_ROUND], PARKED_ROUND)
         self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
@@ -507,7 +507,7 @@ class EmptyTimeoutRecoveryTest(
 
         self._assert_unmeasured(mocks)
         mocks[PUSH_BRANCH].assert_not_called()
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertEqual(pinned[PRE_DEV_FIX_SHA], PUBLICATION_HEAD)
         self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
 
@@ -521,14 +521,14 @@ class EmptyTimeoutRecoveryTest(
         missed = self._recover(
             scenario, added_lines=UNDER_THE_CEILING, push_branch=False,
         )
-        self.assertEqual(self._pinned(scenario)[REVIEW_ROUND], PARKED_ROUND)
+        self.assertEqual(scenario.pinned()[REVIEW_ROUND], PARKED_ROUND)
         self._assert_park_stands(scenario, PARK_AGENT_TIMEOUT)
 
         landed = self._recover(scenario, added_lines=UNDER_THE_CEILING)
 
         missed[COUNT_ADDED_LINES].assert_called_once()
         landed[COUNT_ADDED_LINES].assert_not_called()
-        self.assertEqual(self._pinned(scenario)[REVIEW_ROUND], SPENT_ROUND)
+        self.assertEqual(scenario.pinned()[REVIEW_ROUND], SPENT_ROUND)
         self._assert_park_cleared(scenario)
 
     def test_an_oversized_accumulation_is_held(self) -> None:
@@ -545,7 +545,7 @@ class EmptyTimeoutRecoveryTest(
             mocks = self._recover(scenario, added_lines=PAST_THE_CEILING)
 
         mocks[PUSH_BRANCH].assert_not_called()
-        pinned = self._pinned(scenario)
+        pinned = scenario.pinned()
         self.assertEqual(pinned[KEY_ADDITIONS], PAST_THE_CEILING)
         self.assertEqual(pinned[KEY_BASE_SHA], MEASURED_BASE_SHA)
         self.assertEqual(pinned[KEY_CANDIDATE_SHA], STRANDED_CANDIDATE)

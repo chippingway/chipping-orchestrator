@@ -16,7 +16,7 @@ from tests.support.fakes import (
     FakePR,
     FakePRRef,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow import agent_failure_values as _agent_failures, verified_approvals as _verified
 from tests.workflow.fixtures import (
@@ -73,14 +73,6 @@ class _ValidatingHandoffFixtureMixin(_PatchedWorkflowMixin):
         body: str = "issue body",
         **state,
     ):
-        gh = FakeGitHubClient()
-        issue = make_issue(
-            issue_number,
-            label="workflow:validating",
-            body=body,
-            comments=list(comments),
-        )
-        gh.add_issue(issue)
         defaults = {
             "pr_number": PR_NUMBER_OFFSET + issue_number,
             "branch": f"orchestrator/chippingway__chipping-orchestrator/issue-{issue_number}",
@@ -89,14 +81,15 @@ class _ValidatingHandoffFixtureMixin(_PatchedWorkflowMixin):
             "review_round": 0,
         }
         defaults.update(state)
-        gh.seed_state(issue_number, **defaults)
-        if not gh.pulls.get(defaults["pr_number"]):
+        world = seeded(issue_number, label="workflow:validating", comments=comments, **defaults)
+        world.issue.body = body
+        if not world.github.pulls.get(defaults["pr_number"]):
             _open_pr_for(
-                gh,
+                world.github,
                 issue_number=issue_number,
                 pr_number=defaults["pr_number"],
             )
-        return gh, issue
+        return world
 
 
 class ValidatingPushedFixesStayOnValidatingTest(
@@ -372,8 +365,7 @@ class ValidatingRecoveryStaysOnValidatingTest(
 
 class _ValidatingToInReviewFixtureMixin(_PatchedWorkflowMixin):
     def _setup(self):
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        gh, issue = seeded(
             HANDOFF_ISSUE,
             label="workflow:validating",
             comments=[
@@ -388,16 +380,6 @@ class _ValidatingToInReviewFixtureMixin(_PatchedWorkflowMixin):
                     user=FakeUser(BOT_LOGIN),
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=HANDOFF_PR,
-            head_branch=HANDOFF_BRANCH,
-            head=FakePRRef(sha="0e1ead42" * 5),
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
-            HANDOFF_ISSUE,
             pr_number=HANDOFF_PR,
             branch=HANDOFF_BRANCH,
             dev_agent="claude",
@@ -409,6 +391,12 @@ class _ValidatingToInReviewFixtureMixin(_PatchedWorkflowMixin):
             orchestrator_comment_ids=[PICKUP_COMMENT_ID, PR_OPEN_COMMENT_ID],
             pickup_comment_id=PICKUP_COMMENT_ID,
         )
+        pr = FakePR(
+            number=HANDOFF_PR,
+            head_branch=HANDOFF_BRANCH,
+            head=FakePRRef(sha="0e1ead42" * 5),
+        )
+        gh.add_pr(pr)
         return gh, issue, pr
 
     def _backdate_comments(self, issue, pr) -> None:
@@ -503,7 +491,21 @@ class ValidatingToInReviewHandoffTest(
         # would regress and the next in_review tick would replay the same
         # already-fixed feedback as "new", looping forever.
         gh = FakeGitHubClient()
-        issue = make_issue(
+        # On the client before the record is seeded, which is numbered above
+        # the feedback comment the pull request carries.
+        gh.add_pr(FakePR(
+            number=SECOND_HANDOFF_PR,
+            head_branch=SECOND_HANDOFF_BRANCH,
+            head=FakePRRef(sha=SECOND_HANDOFF_HEAD),
+            issue_comments=[
+                FakeComment(
+                    id=CONSUMED_FEEDBACK_ID,
+                    body="rename foo to bar",
+                    user=FakeUser("alice"),
+                ),
+            ],
+        ))
+        world = seeded(
             SECOND_HANDOFF_ISSUE,
             label="workflow:validating",
             comments=[
@@ -518,23 +520,7 @@ class ValidatingToInReviewHandoffTest(
                     user=FakeUser(BOT_LOGIN),
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=SECOND_HANDOFF_PR,
-            head_branch=SECOND_HANDOFF_BRANCH,
-            head=FakePRRef(sha=SECOND_HANDOFF_HEAD),
-            issue_comments=[
-                FakeComment(
-                    id=CONSUMED_FEEDBACK_ID,
-                    body="rename foo to bar",
-                    user=FakeUser("alice"),
-                ),
-            ],
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
-            SECOND_HANDOFF_ISSUE,
+            github=gh,
             pr_number=SECOND_HANDOFF_PR,
             branch=SECOND_HANDOFF_BRANCH,
             dev_agent="claude",
@@ -548,7 +534,7 @@ class ValidatingToInReviewHandoffTest(
 
         self._run_validating(
             gh,
-            issue,
+            world.issue,
             run_agent=_agent(last_message=approved_on("cafe9999" * 5)),
             head_shas=(SECOND_HANDOFF_HEAD,),
         )
@@ -556,7 +542,7 @@ class ValidatingToInReviewHandoffTest(
         # Approval relabels to `documenting` (the final-docs hop); the
         # ratcheted watermark must persist across the hop.
         self.assertIn((SECOND_HANDOFF_ISSUE, LABEL_DOCUMENTING), gh.label_history)
-        state = gh.pinned_data(SECOND_HANDOFF_ISSUE)
+        state = world.pinned()
         watermark = state.get("pr_last_comment_id")
         self.assertGreaterEqual(
             watermark,

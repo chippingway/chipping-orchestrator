@@ -38,7 +38,7 @@ from orchestrator.workflow.stages.implementing import (
     late_squash_proof as _late_squash_proof,
 )
 from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
-from tests.workflow.stages.validating.squash_recovery_git_support import HalfMadeCollapseWorld
+from tests.workflow.stages.validating.squash_recovery_git_support import PARK_EVENT, HalfMadeCollapseWorld
 from tests.workflow.stages.validating.squash_tick_git_support import ISSUE_NUMBER, PR_NUMBER, run_git
 
 PARK_REASON = "park_reason"
@@ -77,7 +77,7 @@ class _UnpushedSquashWorld(HalfMadeCollapseWorld):
         return (
             pinned.get(PARK_REASON),
             pinned.get(_collapses.LATE_COLLAPSE_HEAD),
-            self._parks_reported(),
+            len(self.world.events(PARK_EVENT)),
             any(NOT_RESUMED in body for body in bodies),
         )
 

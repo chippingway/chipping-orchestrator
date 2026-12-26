@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.workflow.stages.validating import recovery as _recovery
-from tests.support.fakes import FakeComment, FakeGitHubClient, make_issue
+from tests.support.fakes import FakeComment, seeded
 from tests.workflow import fixtures as _fixtures
 
 AGENT_TIMEOUT = _fixtures.AGENT_TIMEOUT_PARK
@@ -32,12 +32,13 @@ class RecoveryFollowupCommentTest(unittest.TestCase):
     """Word the follow-up from the park reason and the recovery outcome."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(FOLLOWUP_ISSUE, label="workflow:validating")
-        self.github.add_issue(self.issue)
-        self.github.seed_state(
-            FOLLOWUP_ISSUE, **{LAST_ACTION_COMMENT_ID: MENTION_COMMENT_ID},
+        world = seeded(
+            FOLLOWUP_ISSUE,
+            label="workflow:validating",
+            **{LAST_ACTION_COMMENT_ID: MENTION_COMMENT_ID},
         )
+        self.github = world.github
+        self.issue = world.issue
 
     def test_wording_names_what_healed(self) -> None:
         healed = (
