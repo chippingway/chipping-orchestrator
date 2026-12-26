@@ -25,11 +25,10 @@ from tests.workflow.fixtures import LABEL_BLOCKED, LABEL_DECOMPOSING, LABEL_DONE
 from tests.workflow.observation_support import ObservedCloseCase
 
 # Each way a tick can execute its issues, as (name, `parallel_limit`, whether
-# the scheduler takes the dispatch over): the sequential loop, the bounded
-# in-tick pool, and the scheduler's fan-out submits and family bucket.
+# the scheduler takes the dispatch over): the sequential loop a direct call
+# runs, and the scheduler's fan-out submits and family bucket.
 DISPATCH_MODES = (
     ("sequential", 1, False),
-    ("pool", 2, False),
     ("scheduler", 4, True),
 )
 

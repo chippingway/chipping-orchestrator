@@ -52,7 +52,8 @@ _FAMILY_WORK = (LABEL_READY, False, LABEL_DECOMPOSING)
 _WALKED_OUT = (LABEL_BLOCKED, False, LABEL_READY)
 
 # The first two, with each dispatch mode whose admission they outgrow: every
-# mode's for the reopen, and the two running fan-out beside the family bucket.
+# mode's for the reopen, and the scheduler's, which runs fan-out beside the
+# family bucket, for the move into family work.
 _OUTGROWN = tuple(
     (admitted, mode)
     for admitted, modes in ((_REOPENED_WORK, DISPATCH_MODES), (_FAMILY_WORK, DISPATCH_MODES[1:]))

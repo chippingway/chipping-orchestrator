@@ -21,6 +21,9 @@ _TICK = "tick"
 
 _TICK_OWNER = f"orchestrator.workflow.engine.{_TICK}"
 
+# A cross-repo bound beside the scheduler, which neither tick takes.
+_GLOBAL_SEMAPHORE = "global_semaphore"
+
 # What importing the package must leave out of `sys.modules`: the dispatcher,
 # the tick loop, the stage-handler tree, the git and GitHub subsystems those
 # reach, the analytics recorders under them, and the config package behind those.
@@ -167,9 +170,15 @@ class PublicSurfaceTest(unittest.TestCase):
         self.assertIsNot(_workflow.tick, engine_tick.tick)
         with patch.object(engine_tick, _TICK) as driven:
             _workflow.tick("gh", "spec", scheduler="scheduler")
-            driven.assert_called_once_with(
-                "gh", "spec", global_semaphore=None, scheduler="scheduler",
-            )
+            driven.assert_called_once_with("gh", "spec", scheduler="scheduler")
+
+    def test_tick_takes_no_bound_beside_the_scheduler(self) -> None:
+        # The exported call shape, held on the shim and the engine both: the
+        # scheduler is the one way a tick's issues run at once, so neither
+        # takes a cross-repo bound of its own.
+        for tick in (_workflow.tick, importlib.import_module(_TICK_OWNER).tick):
+            with self.subTest(owner=tick.__module__), self.assertRaisesRegex(TypeError, _GLOBAL_SEMAPHORE):
+                tick("gh", "spec", **{_GLOBAL_SEMAPHORE: None})
 
 
 class LoggerChannelTest(unittest.TestCase):

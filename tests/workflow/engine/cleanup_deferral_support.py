@@ -172,13 +172,12 @@ def tick_with_refused_receipt(case, scheduler) -> None:
 
 
 def ticked_directly(case, limit: int, *, failing: bool = False) -> None:
-    """One tick with NO scheduler, on the path `parallel_limit` chooses.
+    """One tick with NO scheduler, configured at `limit`.
 
-    The two supported direct modes, which are the same cleanup route reached
-    without the scheduler's own submit: `limit == 1` streams the enumeration
-    on the polling thread, and anything above it fans out across a bounded
-    pool. Both have to hold a cleanup's observation the way the scheduler's
-    wrapper does, because neither has that wrapper.
+    The sequential loop, which reaches the same cleanup route without the
+    scheduler's own submit by streaming the enumeration on the polling thread.
+    It has to hold a cleanup's observation the way the scheduler's wrapper
+    does, because it has no such wrapper.
 
     `failing` refuses the refetch a cleanup opens with, which is the first
     thing such a pass spends and the likeliest thing to break.

@@ -34,8 +34,6 @@ from orchestrator.workflow.transition_guard import (
 )
 
 if TYPE_CHECKING:
-    import threading
-
     from orchestrator import config
     from orchestrator.github.client import GitHubClient
     from orchestrator.scheduler import IssueScheduler
@@ -54,20 +52,17 @@ def tick(
     gh: GitHubClient,
     spec: config.RepoSpec,
     *,
-    global_semaphore: threading.BoundedSemaphore | None = None,
     scheduler: IssueScheduler | None = None,
 ) -> None:
     """Drive a single polling tick for one repo.
 
-    The pass order, the scheduler / in-tick split, and the sequential width
-    behind it -- per-issue isolation included -- are
-    `workflow/engine/tick.py`; the bounded pool the other width runs on, and
-    the isolation inside that one, are `workflow/engine/parallel.py` beside
-    it. A test that has to intercept any of them patches the owner it is
+    The pass order, the scheduler / direct split, and the sequential driver
+    a call without a scheduler runs -- per-issue isolation included -- are
+    `workflow/engine/tick.py`. Only the scheduler runs a tick's issues
+    concurrently; a direct call gets none, whatever `spec.parallel_limit`
+    says. A test that has to intercept any of them patches the owner it is
     defined on.
     """
     from orchestrator.workflow.engine import tick as _engine_tick
 
-    _engine_tick.tick(
-        gh, spec, global_semaphore=global_semaphore, scheduler=scheduler,
-    )
+    _engine_tick.tick(gh, spec, scheduler=scheduler)

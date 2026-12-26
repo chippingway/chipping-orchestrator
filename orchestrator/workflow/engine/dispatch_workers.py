@@ -5,11 +5,10 @@
 Each worker entry takes the issue's writer claim before anything else, so its
 refetch and observation scopes run under it and a contender leaves every
 reading as it found it; the sequential loop's pass refetches under the claim
-its own entry took. Workers retain their thread-local GitHub client and
-optional semaphore. Closed readings and cleanup passes finish through their
-observation contexts so a race or failed pass cannot discard the owed ending,
-and an ordinary pass that finds a close latched since it was submitted runs as
-that close's cleanup.
+its own entry took. Workers retain their thread-local GitHub client. Closed
+readings and cleanup passes finish through their observation contexts so a
+race or failed pass cannot discard the owed ending, and an ordinary pass that
+finds a close latched since it was submitted runs as that close's cleanup.
 """
 from __future__ import annotations
 
@@ -63,7 +62,6 @@ def _refetch_and_process(
     spec: _config_models.RepoSpec,
     issue_number: int,
     *,
-    semaphore_cm: contextlib.AbstractContextManager | None = None,
     reading: _poll_models._PollReading = _poll_models._POLLED_OPEN,
 ) -> None:
     """Mint a per-worker client, refetch the Issue, and run its handler.
@@ -74,11 +72,6 @@ def _refetch_and_process(
     worker calls ``gh._for_worker_thread()`` to mint a fresh client and
     refetches its Issue against THAT client -- every in-flight HTTP call is
     then the sole consumer of its requester's state.
-
-    ``semaphore_cm`` wraps the ``_process_issue`` call so the in-tick parallel
-    path can thread the cross-repo ``global_semaphore`` through here; the
-    scheduler path leaves it ``None`` (a no-op) because the scheduler owns
-    the cross-repo cap itself.
 
     ``cleanup_only`` rides along because the refetch is exactly where a
     classification can go stale. A closed cleanup owner is submitted on its
@@ -105,12 +98,9 @@ def _refetch_and_process(
         if not held:
             return
         if not (reading.closed or reading.cleanup_only) and observations.close_observed(spec.slug, issue_number):
-            _swept_pass(gh, spec, issue_number, semaphore_cm=semaphore_cm)
+            _swept_pass(gh, spec, issue_number)
             return
-        _refetched_pass(
-            gh, spec, issue_number,
-            semaphore_cm=semaphore_cm, reading=reading,
-        )
+        _refetched_pass(gh, spec, issue_number, reading=reading)
 
 
 def _refetched_pass(
@@ -118,7 +108,6 @@ def _refetched_pass(
     spec: _config_models.RepoSpec,
     issue_number: int,
     *,
-    semaphore_cm: contextlib.AbstractContextManager | None,
     reading: _poll_models._PollReading,
 ) -> None:
     """The refetch and dispatch a worker runs once it holds the issue.
@@ -129,8 +118,7 @@ def _refetched_pass(
     """
     worker_gh = gh._for_worker_thread()
     worker_issue = worker_gh.get_issue(issue_number)
-    cm = contextlib.nullcontext() if semaphore_cm is None else semaphore_cm
-    with cm, _dispatch_closure._refetched_close(worker_gh, spec, worker_issue, reading):
+    with _dispatch_closure._refetched_close(worker_gh, spec, worker_issue, reading):
         _issue_processing._process_issue(worker_gh, spec, worker_issue, reading=reading)
 
 
@@ -140,7 +128,6 @@ def _fanout_task(
     issue_number: int,
     *,
     reading: _poll_models._PollReading,
-    semaphore_cm: contextlib.AbstractContextManager | None = None,
 ) -> Callable[[], None]:
     """The callable one fan-out submit hands the scheduler, and the pass a family drain runs per issue.
 
@@ -156,18 +143,13 @@ def _fanout_task(
     worker can decide, since only the worker knows whether the pass ran.
     """
     if reading.cleanup_only:
-        return functools.partial(
-            _swept_for_cleanup, gh, spec, issue_number,
-            semaphore_cm=semaphore_cm,
-        )
+        return functools.partial(_swept_for_cleanup, gh, spec, issue_number)
     if reading.closed:
         return functools.partial(
-            _closed_ordinary_pass, gh, spec, issue_number,
-            reading=reading, semaphore_cm=semaphore_cm,
+            _closed_ordinary_pass, gh, spec, issue_number, reading=reading,
         )
     return functools.partial(
-        _refetch_and_process, gh, spec, issue_number,
-        semaphore_cm=semaphore_cm, reading=reading,
+        _refetch_and_process, gh, spec, issue_number, reading=reading,
     )
 
 
@@ -177,7 +159,6 @@ def _closed_ordinary_pass(
     issue_number: int,
     *,
     reading: _poll_models._PollReading,
-    semaphore_cm: contextlib.AbstractContextManager | None = None,
 ) -> None:
     """Run a closed issue's ordinary pass, keeping the reading if it fails.
 
@@ -210,22 +191,16 @@ def _closed_ordinary_pass(
         if not held:
             return
         if not observations.close_observed(spec.slug, issue_number):
-            _refetched_pass(
-                gh, spec, issue_number, semaphore_cm=semaphore_cm, reading=reading,
-            )
+            _refetched_pass(gh, spec, issue_number, reading=reading)
             return
         with _dispatch_closure._closed_reading(gh, spec, issue_number, reading.read_at):
-            _refetched_pass(
-                gh, spec, issue_number, semaphore_cm=semaphore_cm, reading=reading,
-            )
+            _refetched_pass(gh, spec, issue_number, reading=reading)
 
 
 def _swept_for_cleanup(
     gh: GitHubClient,
     spec: _config_models.RepoSpec,
     issue_number: int,
-    *,
-    semaphore_cm: contextlib.AbstractContextManager | None = None,
 ) -> None:
     """Take one latched close, and settle it only if the pass lands.
 
@@ -250,19 +225,17 @@ def _swept_for_cleanup(
     """
     with _issue_processing._writer_claim(gh, spec, issue_number) as held:
         if held:
-            _swept_pass(gh, spec, issue_number, semaphore_cm=semaphore_cm)
+            _swept_pass(gh, spec, issue_number)
 
 
 def _swept_pass(
     gh: GitHubClient,
     spec: _config_models.RepoSpec,
     issue_number: int,
-    *,
-    semaphore_cm: contextlib.AbstractContextManager | None,
 ) -> None:
     """The cleanup a worker runs once it holds the issue, inside the hold its latch is owed."""
     with _cleanup_observation._cleanup_observation(gh, spec, issue_number):
         _refetched_pass(
-            gh, spec, issue_number, semaphore_cm=semaphore_cm,
+            gh, spec, issue_number,
             reading=_poll_models._PollReading(cleanup_only=True, closed=True),
         )

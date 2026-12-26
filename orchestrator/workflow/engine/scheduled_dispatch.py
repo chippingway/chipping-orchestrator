@@ -28,8 +28,8 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 # Every isolated per-issue failure reports through one line so an operator
-# grepping a tick's log sees the same shape whether the issue was dispatched
-# sequentially, refetched on a worker, or drained from the family bucket.
+# grepping a tick's log sees the same shape whether the direct driver
+# dispatched the issue on the caller's thread or the family bucket drained it.
 _PROCESSING_FAILED_LOG = "repo=%s issue=#%s processing failed"
 
 _FAMILY_BUCKET_ISSUE: int = 0

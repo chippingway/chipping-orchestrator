@@ -43,12 +43,13 @@ _OWED = frozenset((_deferral.OWNER_NUMBER,))
 _IMPLEMENTING_TARGET = _stage_targets._STAGE_HANDLER_TARGETS[LABEL_IMPLEMENTING]
 
 # Where the poll's reading can go stale: after classification, on every mode;
-# and after the partition wrote it down, on the two modes that partition.
+# and after the partition wrote it down, on the scheduler, the one mode that
+# partitions.
 _CLASSIFIED = (_poll_reading, "_classify_pollable_issue")
 _PARTITIONED = (_dispatch_partition, "_partition_pollable_issues")
 _STALE_READINGS = tuple(
     (mode, step) for mode in DISPATCH_MODES for step in (_CLASSIFIED, _PARTITIONED)
-    if step is _CLASSIFIED or mode[2] or mode[1] > 1
+    if step is _CLASSIFIED or mode[2]
 )
 
 # Each, with the restart's hold found first by the worker's claim or another thread's.

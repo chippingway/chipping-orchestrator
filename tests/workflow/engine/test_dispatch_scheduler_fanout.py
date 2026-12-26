@@ -16,6 +16,7 @@ from tests.workflow.engine.dispatch_scheduler_workers import (
 )
 from tests.workflow.fixtures import (
     LABEL_IMPLEMENTING,
+    LABEL_READY,
 )
 
 REPO_SLUG = "acme/widget"
@@ -28,6 +29,9 @@ WORKER_TIMEOUT_SECONDS = 5.0
 DEFERRED_ISSUE_NUMBERS = (10, 11, 12)
 FAMILY_ISSUE_NUMBER = 42
 RELABELLED_FANOUT_ISSUE_NUMBER = 50
+# Three issues that meet at a barrier, once under each fan-out label checked.
+FANOUT_ISSUE_NUMBERS = (1, 2, 3)
+FANOUT_LABELS = (LABEL_IMPLEMENTING, LABEL_READY)
 
 
 @dataclass(frozen=True)
@@ -84,24 +88,21 @@ class TickFanoutRoutingTest(_SchedulerWorkflowTest):
         # per-repo cap set wide enough to admit all three. The dispatch
         # loop must submit each one and the scheduler must let all three
         # workers run concurrently -- the per-repo cap is the only gate
-        # that could keep them apart.
-        sched = self._scheduler(global_cap=8, per_repo_cap=3)
-        gh = FakeGitHubClient()
-        for issue_number in (1, 2, 3):
-            gh.add_issue(make_issue(issue_number, label=LABEL_IMPLEMENTING))
+        # that could keep them apart. `ready` is among those labels:
+        # `_handle_ready` writes only its own pinned state and then runs
+        # the implementing stage, and folded into the family bucket every
+        # ready->implementing run would wait on the one before it.
+        for label in FANOUT_LABELS:
+            with self.subTest(label=label):
+                sched = self._scheduler(global_cap=8, per_repo_cap=len(FANOUT_ISSUE_NUMBERS))
+                gh = FakeGitHubClient([make_issue(number, label=label) for number in FANOUT_ISSUE_NUMBERS])
+                process = _BarrierIssueProcessor(parties=len(FANOUT_ISSUE_NUMBERS))
 
-        process = _BarrierIssueProcessor(parties=3)
+                with self._route_through(process):
+                    _tick.tick(gh, self._spec(), scheduler=sched)
+                    self._wait_idle(sched)
 
-        with self._route_through(process):
-            _tick.tick(gh, self._spec(), scheduler=sched)
-            deadline = time.monotonic() + WORKER_TIMEOUT_SECONDS
-            while time.monotonic() < deadline:
-                if len(process.processed_snapshot()) == 3:
-                    break
-                time.sleep(POLL_INTERVAL_SECONDS)
-        self._wait_idle(sched)
-
-        self.assertEqual(sorted(process.processed_snapshot()), [1, 2, 3])
+                self.assertEqual(sorted(process.processed_snapshot()), list(FANOUT_ISSUE_NUMBERS))
 
     def test_repo_cap_defers_until_slot_frees(self) -> None:
         # With `parallel_limit=2` and three eligible non-family issues,

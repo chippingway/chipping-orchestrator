@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import itertools
 import logging
 import time
 from pathlib import Path
@@ -23,6 +24,7 @@ from tests.workflow.fixtures import (
     LABEL_BLOCKED,
     LABEL_DECOMPOSING,
     LABEL_IMPLEMENTING,
+    LABEL_UMBRELLA,
 )
 
 REPO_SLUG = "acme/widget"
@@ -34,6 +36,12 @@ WORKER_TIMEOUT_SECONDS = 5.0
 DEFERRED_ISSUE_NUMBERS = (10, 11, 12)
 FAMILY_ISSUE_NUMBER = 42
 RELABELLED_FANOUT_ISSUE_NUMBER = 50
+# Every family-aware label, the unlabeled pickup last, and the fan-out issue
+# running beside the bucket they fold into.
+MIXED_FAMILY_LABELS = (LABEL_DECOMPOSING, LABEL_BLOCKED, LABEL_UMBRELLA, None)
+MIXED_FAMILY_NUMBERS = tuple(range(1, len(MIXED_FAMILY_LABELS) + 1))
+BESIDE_FANOUT_ISSUE_NUMBER = 99
+OVERLAP_WINDOW_SECONDS = 0.1
 
 
 def _assert_drain_stalls(test_case, client, scheduler, process) -> None:
@@ -111,6 +119,26 @@ class FamilyBucketRoutingTest(_SchedulerWorkflowTest):
             _assert_drain_stalls(self, gh, sched, process)
             _release_ordered_drain(self, process)
         _assert_drain_complete(self, sched, process)
+
+    def test_family_bucket_runs_beside_fanout(self) -> None:
+        # The bucket is cap-counted -- `decomposing` and the unlabeled pickup
+        # do real work -- and the caps leave room for it and the fan-out issue
+        # both. The fan-out issue runs while the drain holds its first family
+        # issue, and the drain enters no family issue until the one before it
+        # has returned, so a slow family handler serializes only its bucket.
+        sched = self._scheduler()
+        gh = _family_client(*MIXED_FAMILY_LABELS)
+        gh.add_issue(make_issue(BESIDE_FANOUT_ISSUE_NUMBER, label=LABEL_IMPLEMENTING))
+
+        process = self._processor(*MIXED_FAMILY_NUMBERS, BESIDE_FANOUT_ISSUE_NUMBER)
+        with self._route_through(process):
+            _tick.tick(gh, self._spec(), scheduler=sched)
+            self._assert_drained_beside_fanout(process)
+        self._wait_idle(sched)
+        self.assertEqual(
+            sorted(process.processed_snapshot()),
+            [*MIXED_FAMILY_NUMBERS, BESIDE_FANOUT_ISSUE_NUMBER],
+        )
 
     def test_family_bucket_skip_is_logged(self) -> None:
         # The dispatch layer logs a "family bucket (...) not submitted
@@ -240,3 +268,25 @@ class FamilyBucketRoutingTest(_SchedulerWorkflowTest):
             started_first = _start_sequential_pair(self, gh, sched, process)
             _release_sequential_pair(self, process, started_first)
         _assert_drain_complete(self, sched, process)
+
+    def _assert_drained_beside_fanout(self, process) -> None:
+        """Hold each family issue in turn, with the fan-out issue running beside the first."""
+        self.assertTrue(
+            process.starts[MIXED_FAMILY_NUMBERS[0]].wait(timeout=EVENT_TIMEOUT_SECONDS),
+            "drain did not enter the first family-aware issue",
+        )
+        self.assertTrue(
+            process.starts[BESIDE_FANOUT_ISSUE_NUMBER].wait(timeout=EVENT_TIMEOUT_SECONDS),
+            "the fan-out issue did not run while the family drain was held",
+        )
+        for held, waiting in itertools.pairwise(MIXED_FAMILY_NUMBERS):
+            time.sleep(OVERLAP_WINDOW_SECONDS)
+            self.assertFalse(
+                process.starts[waiting].is_set(), f"family #{waiting} entered while #{held} ran",
+            )
+            process.releases[held].set()
+            self.assertTrue(
+                process.starts[waiting].wait(timeout=EVENT_TIMEOUT_SECONDS),
+                f"drain did not advance past family #{held}",
+            )
+        process.release_all()

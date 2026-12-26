@@ -357,8 +357,8 @@ client's `repo_id`, never a name, so a rename leaves the key alone) and the issu
 the issue: the refetch, the pinned-state guards, the close recovery wrapped around the pass (the closed reading an
 ordinary pass keeps, the close a refetch establishes, the cleanup observation a sweep is held under), and the handler.
 The sequential loop takes it once an issue survives the hard-skip classification, which a closed or latched reading
-always does, as it does the partition's; the scheduler's fan-out task, its family-bucket iteration (inside
-`track_active`), and the in-tick pool's tasks take it as their worker starts, so a queued submit holds no claim. Every
+always does, as it does the partition's; the scheduler's fan-out task and its family-bucket iteration (inside
+`track_active`) take it as their worker starts, so a queued submit holds no claim. Every
 one of them then reads the issue again under it, the sequential loop included: the poll is older than the claim, and a
 poller that advanced the issue and let go in between would otherwise have its stage resumed from the label the poll
 read. The handler is the one the fresh label names; what the poll read is carried over that read only where it is a

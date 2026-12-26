@@ -31,9 +31,9 @@ def _cleanup_observation(
 ):
     """Hold one cleanup's observation until the pass has actually run it.
 
-    Every path that runs a cleanup wraps it in this, and they all have to:
-    the scheduler's fan-out submit, the in-tick parallel one, and the
-    sequential loop that dispatches on its own thread. A pass that raises
+    Every path that runs a cleanup wraps it in this, and both have to: the
+    scheduler's fan-out submit, and the sequential loop that dispatches on
+    its own thread. A pass that raises
     anywhere -- the refetch, the route, the sweep -- marked nothing, so the
     reading it was carrying is still the only one there is, and dropping it
     there would let a reopen before the next tick resume the very cycle the

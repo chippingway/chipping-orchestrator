@@ -2989,8 +2989,8 @@ and handed off -- and this is what it guarantees and what stops it.
   fresh cycle an operator authorized by removing `rejected`. A retirement's correlation is adopted from the latch as
   well as from the thread, where this process holds a close scoped to the very cycle the record says was retired — one
   it read while another poller on the host was retiring that cycle and had noted so on the issue's writer claim.
-- **Every path that runs a cleanup holds its observation the same way.** The scheduler's fan-out submit, the
-  in-tick parallel one, and the sequential stream all wrap the pass in
+- **Every path that runs a cleanup holds its observation the same way.** The scheduler's fan-out submit and the
+  sequential stream a direct call runs both wrap the pass in
   `cleanup_observation._cleanup_observation`, with the refetch *inside* the wrapper — that read is the first
   thing a cleanup spends and the likeliest to fail, and a pass that raised marked nothing. Without the wrapper
   the exception is merely logged and a reopen before the next tick resumes the uncancelled cycle.
@@ -3009,8 +3009,8 @@ and handed off -- and this is what it guarantees and what stops it.
   reading across the pass, latching it again on the way out unless the pass actually spent it. Spending it is not the
   same as finishing: the pinned read the guard is built on answers a refusal of its own, so a tick that could not read
   the record refuses the issue and marks nothing. A **refused** submit leaves the reading as the enumeration left it,
-  which latched it **first** and dropped it again only where the record positively says there is nothing to end. All
-  three tick paths do this. The order is the whole of it — the probe is a request, and a request can fail or can land
+  which latched it **first** and dropped it again only where the record positively says there is nothing to end. Both
+  tick paths do this. The order is the whole of it — the probe is a request, and a request can fail or can land
   after the very retirement it was asking about, so a reading conditioned on it would be lost to either. A latch held
   over an issue with no cycle costs the next tick one cleanup pass that settles it; a reading dropped costs the close
   itself. It is taken on the refusal rather than ahead of admission, because an admitted submit runs the label's own
@@ -3048,8 +3048,8 @@ and handed off -- and this is what it guarantees and what stops it.
   — the sweep it routes to defers every external step anyway, which is exactly what the park asks for, and never the
   mark. And an issue the enumeration does not yield at all, because a human moved its label off the four the closed
   sweep queries, is added by NUMBER on the strength of the observation alone; the worker's own refetch decides the
-  rest. All three tick paths do this: the partition for the scheduler and parallel modes, and the sequential stream
-  sweeps whatever its enumeration never reached.
+  rest. Both tick paths do this: the partition for the scheduler, and the sequential stream a direct call runs sweeps
+  whatever its enumeration never reached.
 - **Why it fans out rather than joining the family bucket**: that bucket's cap exemption is all-or-nothing
   ([what that would cost a closed owner](labels-and-state.md#pollable-issues-and-finalization)). Partitioned as fan-out,
   the owner carries its own `cap_exempt=True` submit, for the same reason every other closed issue does: nothing on this

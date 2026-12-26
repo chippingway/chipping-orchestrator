@@ -163,8 +163,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     record_admission.py     the admission every reading a dispatch acts on past its gate is held to, the one local line
                             a refusal is said in, and `admitted_state`, `written`, `strictly_written`,
                             `teardown_admitted`
-    dispatch_workers.py     take the writer claim at each worker entry, then refetch on the worker's own client and
-                            semaphore, keeping ordinary and cleanup observation scopes
+    dispatch_workers.py     take the writer claim at each worker entry, then refetch on the worker's own client,
+                            keeping ordinary and cleanup observation scopes
     scheduled_dispatch.py   drain the family bucket under active tracking, enforce capacity rules, and submit fanout
                             with claims released after execution or refusal
     dispatch.py             drive the sequential poll's closure classification under the issue's writer claim, or submit
@@ -525,7 +525,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     terminals.py            select merged, rejected, and human-closed endings from their fresh readings; failed reads
                             leave the decision for a later tick, and the merged-PR path precedes closed-issue rejection
     tick.py                 one repo's polling pass and the order it drives: base refresh, community-contribution sweep,
-                            skill-catalog emission, and scheduler handoff or in-tick execution (sequential mode here)
+                            skill-catalog emission, and scheduler handoff or, called directly, the sequential loop
     base_refresh.py         the per-tick base refresh: the fetch of `<remote>/<base>`, the worktree walk under the
                             issue's writer claim, and the route to the `pre_pr` rebase or the base-rewrite coordinator
     base_rewrite.py         the base-rewrite coordinator for a PR-having worktree: the order the git `base_sync` gates,
@@ -551,8 +551,6 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             everybody else's -- and the hold on a taken-over adjudication (`holds_the_adjudication`)
     rewrite_replies.py      which replies to an auto-rebase attempt's park are the attempt's: a bare retry phrase or
                             `/orchestrator continue` is the retry the park asked for, anything more is guidance
-    parallel.py             the other in-tick mode: the bounded pool a `parallel_limit` above 1 runs the pass across,
-                            its submission plan, the family bucket folded into one task, and the completion drain
     locked_session.py       the agent session a role's conversation is locked to (`LockedSession`), read off the role's
                             own pinned keys (`SessionPins`) with its configured agent as the fallback; the developer,
                             decomposer, question, discussion, and late adjudication reads all go through it

@@ -40,9 +40,9 @@ def _process_polled_issue(
     `read_at` is the moment the loop read before it listed anything
     (`claim_notes.moment`), so no later than the read `issue` is.
 
-    The sequential path's own entry: it takes the classification the other two
-    paths take on their way to a worker, dropping hard-skipped issues as the
-    partition does, then runs under the issue's writer claim -- a contender
+    The sequential driver's own entry: it takes the classification the
+    scheduler's submits take on their way to a worker, dropping hard-skipped
+    issues as the partition does, then runs under the issue's writer claim -- a contender
     writes nothing and keeps only a closed reading in its latch, tied to a
     cycle only where a read proves it. The closed reading is taken off the
     enumeration's object before the classification, as the partition's is.
@@ -51,7 +51,7 @@ def _process_polled_issue(
     another poller may have advanced, closed, or reopened it since the poll;
     the poll's reading carries over only where it is a close, one-way as the
     workers' does. A latched close, or a closed reading on a cleanup label,
-    goes to the sweep inside the observation hold the worker paths use --
+    goes to the sweep inside the observation hold the scheduler's workers use --
     past the hard-skip filter too, since an operator's park defers the
     ending's external half and never the mark.
     """
@@ -123,9 +123,7 @@ def _dispatch_via_scheduler(
     Family-aware work (unlabeled pickup + decomposing / blocked /
     umbrella -- the cross-issue writers) is folded into ONE bucket
     submit per repo that drains its issues sequentially on a single
-    worker thread; non-family issues are submitted individually. The
-    in-tick parallel path in ``tick()`` partitions the same way (one
-    drain task for the family bucket, per-issue futures for fanout).
+    worker thread; non-family issues are submitted individually.
 
     One bucket per repo is what keeps the family mutex from starving
     itself. The scheduler grants the family slot to the first accepted
@@ -144,10 +142,10 @@ def _dispatch_via_scheduler(
     only the bucket's sentinel key would appear in the in-flight set
     and a concurrent refresh would race the agent.
 
-    Each per-issue callable mirrors the in-tick parallel path: mint a
-    fresh ``GitHubClient`` via ``gh._for_worker_thread()`` and refetch
-    the Issue against that client so the worker drives its own
-    Requester chain (PyGithub is not documented thread-safe).
+    Each per-issue callable mints a fresh ``GitHubClient`` via
+    ``gh._for_worker_thread()`` and refetches the Issue against that client
+    so the worker drives its own Requester chain (PyGithub is not documented
+    thread-safe).
 
     Completion reaping is the polling loop's job, not this function's.
     ``runtime.ticks.run_tick`` calls ``scheduler.reap()`` exactly once
@@ -159,9 +157,8 @@ def _dispatch_via_scheduler(
     ``spec.parallel_limit`` is forwarded as the scheduler's per-call cap
     override so a per-repo configuration tighter than the scheduler
     default still binds. Label-read failures route the offending issue
-    into the family bucket so ``_process_issue``'s own exception
-    isolation picks up any sustained failure -- the same recovery the
-    in-tick parallel path uses.
+    into the family bucket so the drain's per-issue exception isolation
+    picks up any sustained failure.
 
     When every family-aware issue this tick runs a no-agent handler
     (label in ``_CAP_EXEMPT_FAMILY_LABELS`` -- ``blocked`` or
