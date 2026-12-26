@@ -709,13 +709,13 @@ the configuration its figures are handed:
 - `page_sections.py` — the five panels beneath those cards, together with the single call the whole second wave is drawn
   by.
 - `page_models.py` — the seven frozen shapes a render carries between all of that: the caller's Streamlit, pandas, and
-  theme handles, the selections every read is narrowed by, the controls and page they open on, what one load answers
-  with, and the rows, totals, and counts the paired repository-spend and run-health section is drawn from. Streamlit
-  reruns the whole script on every interaction, so a render is one pass and freezing those shapes is what keeps a
-  section from narrowing the window the sections beside it were handed. The filters hold the one `WindowFilters` every
-  read and the issue trace are narrowed by, beside the issue number as typed, which narrows that selection only once a
-  repository is picked; the window span is derived off it rather than stored, measured in whole days and floored at
-  one, since it is the divisor of every per-day rate.
+  theme handles, the selections a window is narrowed by, the controls and page they open on, what one load answers with,
+  and the rows, totals, and counts the paired repository-spend and run-health section is drawn from. Streamlit reruns
+  the whole script on every interaction, so a render is one pass and freezing those shapes is what keeps a section from
+  narrowing the window the sections beside it were handed. The filters hold the one `WindowFilters` the widget reads'
+  pair of keys is built from and the issue trace is narrowed by, beside the issue number as typed, which narrows that
+  selection only once a repository is picked; the window span is derived off it rather than stored, measured in whole
+  days and floored at one, since it is the divisor of every per-day rate.
 - `render_config.py` — the Plotly configuration each figure is handed: the hover toolbar switched off once for the whole
   page rather than per call site, published as a read-only proxy every call site copies before handing it to Plotly.
 
