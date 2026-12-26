@@ -13,10 +13,10 @@ from orchestrator.workflow.engine import content_hash as _content_hash
 from tests.support.fakes import (
     DEFAULT_PR_HEAD_SHA,
     FakeComment,
-    FakeGitHubClient,
     FakePR,
     FakeUser,
     make_issue,
+    seeded,
 )
 from tests.support.publication import LandingPush
 from tests.workflow import fixtures as _fixtures
@@ -136,21 +136,14 @@ class _TransientParkFixtureMixin(
     _PatchedWorkflowMixin,
     _fixtures._RecoveryFollowupAssertions,
 ):
-    def _pinned(self, github) -> dict:
-        """What this issue's pinned comment says once the tick has finished."""
-        return github.pinned_data(VALIDATING_ISSUE)
-
     def _pushes(self, mocks):
         """The seam a recovery's size question is decided at."""
         return mocks[PUSH_BRANCH]
 
     def _parked_issue(self, *, park_reason: str, **extra_state):
-        gh = FakeGitHubClient()
         # `last_action_comment_id` is well above any existing comment id, so
         # `comments_after` returns []. This mirrors the post-park watermark
         # set by `_park_awaiting_human` (it bumps to the latest comment id).
-        issue = make_issue(VALIDATING_ISSUE, label="workflow:validating")
-        gh.add_issue(issue)
         seed = {
             "pr_number": VALIDATING_PR,
             "branch": VALIDATING_BRANCH,
@@ -162,11 +155,11 @@ class _TransientParkFixtureMixin(
             "last_action_comment_id": ACTION_WATERMARK,
         }
         seed.update(extra_state)
-        gh.seed_state(VALIDATING_ISSUE, **seed)
+        world = seeded(VALIDATING_ISSUE, label="workflow:validating", **seed)
         _open_pr_for(
-            gh, issue_number=VALIDATING_ISSUE, pr_number=VALIDATING_PR,
+            world.github, issue_number=VALIDATING_ISSUE, pr_number=VALIDATING_PR,
         )
-        return gh, issue
+        return world
 
     def _run_parked_validating(self, github, issue, **kwargs):
         with patch.object(
@@ -195,7 +188,8 @@ class ValidatingTransientParkRecoveryTest(
     """Recover safe push failures while retaining ambiguous parks."""
 
     def test_push_failure_recovers_on_success(self) -> None:
-        gh, issue = self._parked_issue(park_reason=PUSH_FAILED)
+        world = self._parked_issue(park_reason=PUSH_FAILED)
+        gh, issue = world
 
         # Force the worktree-existence check to pass; "/tmp" always exists
         # on Linux. The recovery only retries the push when the worktree
@@ -217,7 +211,7 @@ class ValidatingTransientParkRecoveryTest(
         # Push retried and succeeded: park flags cleared, review_round
         # incremented so the next reviewer run starts a fresh round.
         mocks[PUSH_BRANCH].assert_called_once()
-        state = self._pinned(gh)
+        state = world.pinned()
         self.assertFalse(state.get(AWAITING_HUMAN))
         self.assertIsNone(state.get(PARK_REASON))
         self.assertEqual(state.get(REVIEW_ROUND), 2)
@@ -235,7 +229,7 @@ class ValidatingTransientParkRecoveryTest(
         # park standing. The next tick recovers again and must neither read
         # its own follow-up as the human reply the park is waiting for nor
         # post a second one.
-        gh, issue = self._parked_issue(
+        world = self._parked_issue(
             park_reason=PUSH_FAILED,
             # Below the ids the fake hands out, so the follow-up lands ABOVE
             # the park's mention -- where the next tick looks for it.
@@ -249,6 +243,7 @@ class ValidatingTransientParkRecoveryTest(
             late_approved_lease=PR_HEAD_SHA,
             late_approved_basis="reading",
         )
+        gh, issue = world
 
         with patch.object(
             gh, WRITE_PINNED_STATE,
@@ -273,7 +268,7 @@ class ValidatingTransientParkRecoveryTest(
         # The dev was NOT resumed on the orchestrator's own comment.
         mocks[RUN_AGENT].assert_not_called()
         self._assert_recovery_followup(gh, PUSH_RETRIED_DETAIL)
-        state = self._pinned(gh)
+        state = world.pinned()
         self.assertFalse(state.get(AWAITING_HUMAN))
         self.assertIsNone(state.get(PARK_REASON))
         # The round rode the write the receipt did, so the discarded one took
@@ -303,7 +298,7 @@ class ValidatingTransientParkRecoveryTest(
         )
 
         mocks[PUSH_BRANCH].assert_not_called()
-        state = self._pinned(gh)
+        state = refused.pinned()
         self.assertTrue(state.get(AWAITING_HUMAN))
         self.assertEqual(state.get(PARK_REASON), PARK_MEASUREMENT_FAILED)
         self.assertGreater(
@@ -316,7 +311,8 @@ class ValidatingTransientParkRecoveryTest(
     def test_repeat_push_failure_stays_parked(self) -> None:
         # Recovery must not re-post the park message when the push still
         # fails -- otherwise every poll would spam the issue.
-        gh, issue = self._parked_issue(park_reason=PUSH_FAILED)
+        world = self._parked_issue(park_reason=PUSH_FAILED)
+        gh, issue = world
 
         mocks = self._run_parked_validating(
             gh,
@@ -330,7 +326,7 @@ class ValidatingTransientParkRecoveryTest(
         # No new park comment posted on this tick.
         self.assertEqual(gh.posted_comments, [])
         # Park flags preserved for the next recovery attempt.
-        state = self._pinned(gh)
+        state = world.pinned()
         self.assertTrue(state.get(AWAITING_HUMAN))
         self.assertEqual(state.get(PARK_REASON), PUSH_FAILED)
         # review_round NOT bumped while still stuck.
@@ -340,21 +336,21 @@ class ValidatingTransientParkRecoveryTest(
         # If the worktree was reaped between the original park and the
         # recovery tick, the dev's local commits are gone and there is
         # nothing to push. Stay parked so a human can intervene.
-        gh, issue = self._parked_issue(park_reason=PUSH_FAILED)
+        world = self._parked_issue(park_reason=PUSH_FAILED)
 
         # Path that will not exist on the test host.
         gone = Path("/tmp/orchestrator-test-recovery-no-such-worktree-xyz")
         with patch.object(_worktree_paths, WORKTREE_PATH, return_value=gone):
             mocks = self._run_validating(
-                gh,
-                issue,
+                world.github,
+                world.issue,
                 run_agent=_agent(),
                 push_branch=True,
             )
 
         mocks[RUN_AGENT].assert_not_called()
         mocks[PUSH_BRANCH].assert_not_called()
-        state = self._pinned(gh)
+        state = world.pinned()
         self.assertTrue(state.get(AWAITING_HUMAN))
         self.assertEqual(state.get(PARK_REASON), PUSH_FAILED)
 
@@ -364,7 +360,8 @@ class ValidatingTransientParkRecoveryTest(
         # _resume_developer_on_human_reply path (no new comments) returns
         # without doing anything; recovery is the only other path and it
         # bails on park_reason.
-        gh, issue = self._parked_issue(park_reason=None)
+        world = self._parked_issue(park_reason=None)
+        gh, issue = world
 
         mocks = self._run_parked_validating(
             gh,
@@ -375,7 +372,7 @@ class ValidatingTransientParkRecoveryTest(
 
         mocks[RUN_AGENT].assert_not_called()
         mocks[PUSH_BRANCH].assert_not_called()
-        state = self._pinned(gh)
+        state = world.pinned()
         self.assertTrue(state.get(AWAITING_HUMAN))
         self.assertEqual(state.get(REVIEW_ROUND), 1)
 
@@ -592,10 +589,11 @@ class ValidatingDevParkRecoveryTest(
         # bump the round (no fix landed); next tick re-runs the reviewer.
         # `head_shas[0] == pre_dev_fix_sha` models "agent did nothing"
         # (worktree HEAD unchanged from the pre-agent watermark).
-        developer_gh, issue = self._parked_issue(
+        world = self._parked_issue(
             park_reason=AGENT_TIMEOUT,
             pre_dev_fix_sha=PRE_FIX_SHA,
         )
+        developer_gh, issue = world
 
         developer_mocks = self._run_parked_validating(
             developer_gh,
@@ -609,7 +607,7 @@ class ValidatingDevParkRecoveryTest(
         developer_mocks[RUN_AGENT].assert_not_called()
         developer_mocks[PUSH_BRANCH].assert_not_called()
         self._assert_recovery_followup(developer_gh, TIMEOUT_EMPTY_DETAIL)
-        developer_state = self._pinned(developer_gh)
+        developer_state = world.pinned()
         self.assertFalse(developer_state.get(AWAITING_HUMAN))
         self.assertIsNone(developer_state.get(PARK_REASON))
         self.assertEqual(developer_state.get(REVIEW_ROUND), 1)
@@ -624,10 +622,11 @@ class ValidatingDevParkRecoveryTest(
         # the live remote head with a stale local HEAD) and bump the
         # round on every tick. The pre/now SHA comparison must guard
         # against that.
-        developer_gh, issue = self._parked_issue(
+        world = self._parked_issue(
             park_reason=AGENT_TIMEOUT,
             pre_dev_fix_sha=PRE_FIX_SHA,
         )
+        developer_gh, issue = world
 
         developer_mocks = self._run_parked_validating(
             developer_gh,
@@ -645,7 +644,7 @@ class ValidatingDevParkRecoveryTest(
         developer_mocks[RUN_AGENT].assert_not_called()
         developer_mocks[PUSH_BRANCH].assert_not_called()
         self._assert_recovery_followup(developer_gh, TIMEOUT_EMPTY_DETAIL)
-        developer_state = self._pinned(developer_gh)
+        developer_state = world.pinned()
         self.assertFalse(developer_state.get(AWAITING_HUMAN))
         self.assertIsNone(developer_state.get(PARK_REASON))
         # MUST NOT bump: nothing landed.
@@ -657,10 +656,11 @@ class ValidatingDevParkRecoveryTest(
         # the next tick's reviewer would inspect a SHA that is not on
         # the PR. `head_shas[0] != pre_dev_fix_sha` models "agent
         # produced a new commit before timing out."
-        developer_gh, issue = self._parked_issue(
+        world = self._parked_issue(
             park_reason=AGENT_TIMEOUT,
             pre_dev_fix_sha=PRE_FIX_SHA,
         )
+        developer_gh, issue = world
 
         developer_mocks = self._run_parked_validating(
             developer_gh,
@@ -675,7 +675,7 @@ class ValidatingDevParkRecoveryTest(
         developer_mocks[RUN_AGENT].assert_not_called()
         developer_mocks[PUSH_BRANCH].assert_called_once()
         self._assert_recovery_followup(developer_gh, TIMEOUT_PUSHED_DETAIL)
-        developer_state = self._pinned(developer_gh)
+        developer_state = world.pinned()
         self.assertFalse(developer_state.get(AWAITING_HUMAN))
         self.assertIsNone(developer_state.get(PARK_REASON))
         # Bumped: a real fix landed.
@@ -694,7 +694,6 @@ class ValidatingDevParkRecoveryTest(
             park_reason=AGENT_TIMEOUT,
             pre_dev_fix_sha=PRE_FIX_SHA,
         )
-        gh = measured[0]
 
         mocks = self._run_parked_validating(
             *measured,
@@ -708,7 +707,7 @@ class ValidatingDevParkRecoveryTest(
         mocks[COUNT_ADDED_LINES].assert_called_once()
         pushed = self._pushes(mocks).call_args
         self.assertEqual(pushed.kwargs["revision"], MEASURED_CANDIDATE_SHA)
-        self.assertIsNone(self._pinned(gh).get(LATE_APPROVED_SHA))
+        self.assertIsNone(measured.pinned().get(LATE_APPROVED_SHA))
 
     def test_the_switch_publishes_oversized_work(self) -> None:
         # The same commit on an install that turned the gate off. No developer
@@ -773,7 +772,7 @@ class ValidatingDevParkRecoveryTest(
         # goes back for it -- the settlement pushes the accepted commit itself
         # and the resumed recovery finds nothing to publish -- so
         # `MAX_REVIEW_ROUNDS` stops meaning what it says on this issue.
-        self.assertEqual(self._pinned(gh).get(REVIEW_ROUND), 2)
+        self.assertEqual(oversized.pinned().get(REVIEW_ROUND), 2)
 
 class ValidatingDevParkSafetyTest(
     unittest.TestCase,
@@ -784,10 +783,11 @@ class ValidatingDevParkSafetyTest(
     def test_timeout_push_error_stays_parked(
         self,
     ) -> None:
-        developer_gh, issue = self._parked_issue(
+        world = self._parked_issue(
             park_reason=AGENT_TIMEOUT,
             pre_dev_fix_sha=PRE_FIX_SHA,
         )
+        developer_gh, issue = world
 
         developer_mocks = self._run_parked_validating(
             developer_gh,
@@ -801,7 +801,7 @@ class ValidatingDevParkSafetyTest(
 
         developer_mocks[PUSH_BRANCH].assert_called_once()
         self.assertEqual(developer_gh.posted_comments, [])
-        developer_state = self._pinned(developer_gh)
+        developer_state = world.pinned()
         self.assertTrue(developer_state.get(AWAITING_HUMAN))
         self.assertEqual(developer_state.get(PARK_REASON), AGENT_TIMEOUT)
         # NOT bumped while still stuck; watermark preserved for next try.
@@ -832,7 +832,7 @@ class ValidatingDevParkSafetyTest(
 
         moved_mocks[COUNT_ADDED_LINES].assert_not_called()
         moved_mocks[PUSH_BRANCH].assert_not_called()
-        moved_state = self._pinned(moved[0])
+        moved_state = moved.pinned()
         self.assertTrue(moved_state.get(AWAITING_HUMAN))
         self.assertEqual(moved_state.get(PARK_REASON), PARK_MEASUREMENT_FAILED)
         self.assertEqual(moved_state.get(PRE_DEV_FIX_SHA), PRE_FIX_SHA)
@@ -931,19 +931,19 @@ class HandleValidatingResumeOnHashChangeTest(
         # pushed fix, stay on `validating` so the reviewer re-evaluates
         # the new diff next tick. The docs pass only runs as the
         # final-docs handoff after a fresh approval.
-        body_drift_gh = FakeGitHubClient()
-        issue = make_issue(BODY_DRIFT_ISSUE, label="workflow:validating", body="updated criteria")
-        body_drift_gh.add_issue(issue)
-        pr = FakePR(number=BODY_DRIFT_PR, head_branch="orchestrator/chippingway__chipping-orchestrator/issue-70")
-        body_drift_gh.add_pr(pr)
-        body_drift_gh.seed_state(
+        body_drift_gh, issue = seeded(
             BODY_DRIFT_ISSUE,
+            label="workflow:validating",
             user_content_hash="stale-hash",
             dev_agent="claude",
             dev_session_id=DEV_SESSION,
-            pr_number=pr.number,
+            pr_number=BODY_DRIFT_PR,
             review_round=0,
             branch="orchestrator/chippingway__chipping-orchestrator/issue-70",
+        )
+        issue.body = "updated criteria"
+        body_drift_gh.add_pr(
+            FakePR(number=BODY_DRIFT_PR, head_branch="orchestrator/chippingway__chipping-orchestrator/issue-70"),
         )
 
         self._run_validating(
@@ -1176,33 +1176,21 @@ class ValidatingDriftDefersToReviewerRecoveryTest(
         and `edited` moves the body instead, which is the shape that leaves
         the edit outstanding once the park clears itself.
         """
-        reviewer_drift_gh = FakeGitHubClient()
-        issue = make_issue(
-            REVIEWER_DRIFT_ISSUE,
-            label="workflow:validating",
-            body=EDITED_UNDER_PARK if edited else "initial body",
-        )
-        if said is not None:
-            issue.comments.append(
-                FakeComment(
-                    id=REVIEWER_RETRY_COMMENT_ID,
-                    body=said,
-                    user=FakeUser(HUMAN_LOGIN),
-                ),
-            )
-        reviewer_drift_gh.add_issue(issue)
-        reviewer_drift_gh.add_pr(
-            FakePR(
-                number=REVIEWER_DRIFT_PR,
-                head_branch="orchestrator/chippingway__chipping-orchestrator/issue-1000",
+        replies = () if said is None else [
+            FakeComment(
+                id=REVIEWER_RETRY_COMMENT_ID,
+                body=said,
+                user=FakeUser(HUMAN_LOGIN),
             ),
-        )
+        ]
         seed_hash = _content_hash._compute_user_content_hash(
             make_issue(REVIEWER_DRIFT_ISSUE, body="initial body"),
             set(),
         )
-        reviewer_drift_gh.seed_state(
+        world = seeded(
             REVIEWER_DRIFT_ISSUE,
+            label="workflow:validating",
+            comments=replies,
             pr_number=REVIEWER_DRIFT_PR,
             dev_agent="claude",
             dev_session_id=DEV_SESSION,
@@ -1213,5 +1201,12 @@ class ValidatingDriftDefersToReviewerRecoveryTest(
             last_action_comment_id=100,
             user_content_hash=seed_hash,
         )
+        world.issue.body = EDITED_UNDER_PARK if edited else "initial body"
+        world.github.add_pr(
+            FakePR(
+                number=REVIEWER_DRIFT_PR,
+                head_branch="orchestrator/chippingway__chipping-orchestrator/issue-1000",
+            ),
+        )
         self.seeded_hash = seed_hash
-        return reviewer_drift_gh, issue
+        return world

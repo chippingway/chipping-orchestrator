@@ -12,12 +12,11 @@ from orchestrator import config
 from orchestrator.workflow.engine import comments as _comments
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakePRRef,
     FakeUser,
-    make_issue,
+    seeded,
 )
 from tests.workflow.fixtures import (
     _agent,
@@ -71,8 +70,7 @@ class HandoffWithoutDeliveryRecordTest(unittest.TestCase, _PatchedWorkflowMixin)
     """
 
     def test_no_human_comment_is_crossed_for_its_age(self) -> None:
-        gh = FakeGitHubClient()
-        issue = make_issue(
+        gh, issue = seeded(
             UNDELIVERED_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -101,18 +99,6 @@ class HandoffWithoutDeliveryRecordTest(unittest.TestCase, _PatchedWorkflowMixin)
                     created_at=LONG_AGO,
                 ),
             ],
-        )
-        gh.add_issue(issue)
-        pr = FakePR(
-            number=UNDELIVERED_PR,
-            head_branch=UNDELIVERED_BRANCH,
-            head=FakePRRef(sha=REVIEWED_SHA),
-            mergeable=True,
-            check_state=CHECKS_SUCCESS,
-        )
-        gh.add_pr(pr)
-        gh.seed_state(
-            UNDELIVERED_ISSUE,
             pr_number=UNDELIVERED_PR,
             branch=UNDELIVERED_BRANCH,
             dev_agent=BACKEND_CLAUDE,
@@ -121,6 +107,13 @@ class HandoffWithoutDeliveryRecordTest(unittest.TestCase, _PatchedWorkflowMixin)
             orchestrator_comment_ids=[LATER_PR_OPEN_COMMENT_ID],
             pickup_comment_id=PICKUP_COMMENT_ID,
         )
+        gh.add_pr(FakePR(
+            number=UNDELIVERED_PR,
+            head_branch=UNDELIVERED_BRANCH,
+            head=FakePRRef(sha=REVIEWED_SHA),
+            mergeable=True,
+            check_state=CHECKS_SUCCESS,
+        ))
 
         # Step 1: validating approves. The oldest comment on the thread is a
         # human's nothing records delivering, so the seed crosses nothing.
@@ -175,7 +168,6 @@ class HandoffWalkerHonorsOrchestratorMarkerTest(unittest.TestCase, _PatchedWorkf
     def test_marker_only_comment_does_not_stop_walk(
         self,
     ) -> None:
-        gh = FakeGitHubClient()
         # Lifecycle: pickup (900) -> PR-opened (901) -> orchestrator
         # reviewer-requested-changes comment whose id was never tracked
         # (902, marker present, MISSING from orchestrator_comment_ids) ->
@@ -183,7 +175,10 @@ class HandoffWalkerHonorsOrchestratorMarkerTest(unittest.TestCase, _PatchedWorkf
         # PR #433 incident where 3 review-request comments were posted
         # but their ids never made it into `orchestrator_comment_ids` -- a
         # state-write race window.
-        issue = make_issue(
+        # Crucially: id 902 is NOT in orchestrator_comment_ids. Without
+        # the marker check the walker would stop at 902 and leave the
+        # watermark at 901.
+        gh, issue = seeded(
             WATERMARK_ISSUE,
             label=LABEL_VALIDATING,
             comments=[
@@ -203,9 +198,19 @@ class HandoffWalkerHonorsOrchestratorMarkerTest(unittest.TestCase, _PatchedWorkf
                     created_at=LONG_AGO,
                 ),
             ],
+            pr_number=MARKER_WALK_PR,
+            branch=WATERMARK_BRANCH,
+            dev_agent=BACKEND_CLAUDE,
+            dev_session_id=DEV_SESSION,
+            review_round=0,
+            orchestrator_comment_ids=[
+                PICKUP_COMMENT_ID,
+                PR_OPEN_COMMENT_ID,
+                APPROVAL_COMMENT_ID,
+            ],
+            pickup_comment_id=PICKUP_COMMENT_ID,
         )
-        gh.add_issue(issue)
-        pr = FakePR(
+        gh.add_pr(FakePR(
             number=MARKER_WALK_PR,
             head_branch=WATERMARK_BRANCH,
             head=FakePRRef(sha=REVIEWED_SHA),
@@ -231,25 +236,7 @@ class HandoffWalkerHonorsOrchestratorMarkerTest(unittest.TestCase, _PatchedWorkf
                     created_at=LONG_AGO,
                 ),
             ],
-        )
-        gh.add_pr(pr)
-        # Crucially: id 902 is NOT in orchestrator_comment_ids. Without
-        # the marker check the walker would stop at 902 and leave the
-        # watermark at 901.
-        gh.seed_state(
-            WATERMARK_ISSUE,
-            pr_number=MARKER_WALK_PR,
-            branch=WATERMARK_BRANCH,
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            review_round=0,
-            orchestrator_comment_ids=[
-                PICKUP_COMMENT_ID,
-                PR_OPEN_COMMENT_ID,
-                APPROVAL_COMMENT_ID,
-            ],
-            pickup_comment_id=PICKUP_COMMENT_ID,
-        )
+        ))
 
         self._run_validating(
             gh,

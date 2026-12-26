@@ -52,7 +52,7 @@ from orchestrator.workflow.stages.validating import (
     review_verdicts as _verdicts,
     review_writes as _review_writes,
 )
-from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
+from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue, seeded
 from tests.workflow.stages.validating import (
     review_park_test_support as _parked,
     review_write_test_support as _roads,
@@ -430,9 +430,9 @@ class BindingTest(unittest.TestCase):
     """What the reading a subject is bound to lays over the state in hand, measured from the tick's own read."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        self.world = seeded(RACED_ISSUE, **_RESOLVED)
+        self.github = self.world.github
+        self.issue = self.world.issue
 
     def test_each_move_is_kept_once(self) -> None:
         # This tick wrote a total and the pull-request thread mark earlier in
@@ -455,8 +455,7 @@ class BindingTest(unittest.TestCase):
 
     def _written_earlier(self) -> tuple[PinnedState, dict]:
         """The state this tick holds once it wrote `_WRITTEN_EARLIER` and staged `_STAGED`; and the comment it read."""
-        self.github.seed_state(self.issue, **_RESOLVED)
-        state = self.github.read_pinned_state(self.issue)
+        state = self.world.state()
         read = dict(state.state_data)
         _moves(state, _WRITTEN_EARLIER, None)
         self.github.write_pinned_state(self.issue, state)
@@ -530,9 +529,9 @@ class ReturnCommitTest(unittest.TestCase):
     """What the return's commit lands where another road wrote behind the reread it was decided on."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(RACED_ISSUE)
-        self.github.add_issue(self.issue)
+        self.world = seeded(RACED_ISSUE, **_RETURNED_OVER)
+        self.github = self.world.github
+        self.issue = self.world.issue
 
     def test_independent_moves_are_kept(self) -> None:
         # Another road counts a run on the totals, reads the issue thread
@@ -546,7 +545,7 @@ class ReturnCommitTest(unittest.TestCase):
 
         landed = _review_writes.lands(self.github, self.issue, state, _review_writes.RETURN)
 
-        pinned = self.github.pinned_data(RACED_ISSUE)
+        pinned = self.world.pinned()
         self.assertTrue(landed)
         self.assertEqual(
             {field: pinned.get(field) for field in _COMMITTED}, dict(_COMMITTED),
@@ -604,12 +603,11 @@ class ReturnCommitTest(unittest.TestCase):
 
     def _written(self) -> tuple:
         """What the pinned comment carries, and how many writes it has taken."""
-        return self.github.pinned_data(RACED_ISSUE), self.github.write_state_calls
+        return self.world.pinned(), self.github.write_state_calls
 
     def _reread(self) -> PinnedState:
         """The state this tick holds once it staged the return's moves and read the comment again behind them."""
-        self.github.seed_state(self.issue, **_RETURNED_OVER)
-        state = self.github.read_pinned_state(issue=self.issue)
+        state = self.world.state()
         resolved_over = dict(state.state_data)
         _moves(state, *_RETURN_MOVES)
         _review_comment._records_stand(self.github, self.issue, state, resolved_over, persisted=True)

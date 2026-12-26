@@ -102,7 +102,7 @@ class RefusedResumeRealGitTest(
         self.assertIsNotNone(squash_run.error)
         squash_run.push_mock.assert_not_called()
         self._assert_branch_carries(_support.COLLAPSED_COMMITS)
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
 
 class MovedBranchRealGitTest(
@@ -140,7 +140,7 @@ class MovedBranchRealGitTest(
         self.assertFalse(squash_run.success)
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), buried)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertIn(_support.KEY_COLLAPSE_HEAD, pinned)
         self.assertEqual(pinned[_support.KEY_COLLAPSE_COUNT], _support.APPROVED_COMMITS)
         # The approved commits are under the stray work, and both halves of
@@ -168,7 +168,7 @@ class MovedBranchRealGitTest(
         self.assertFalse(squash_run.success)
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), over)
-        pinned = self._pinned(gate)
+        pinned = self._world(gate).pinned()
         self.assertIn(_support.KEY_COLLAPSE_HEAD, pinned)
         self.assertEqual(pinned[_support.KEY_COLLAPSE_COUNT], _support.APPROVED_COMMITS)
         # And here they are only in the reflog, which is the other notice --
@@ -264,7 +264,7 @@ class UnprovableCollapseRealGitTest(
         self.assertIsNotNone(squash_run.error)
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), buried)
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def test_a_missing_base_is_never_called_stale(self) -> None:
         gate = self._gate_subject()
@@ -322,7 +322,7 @@ class UnprovableCollapseRealGitTest(
         self._assert_branch_carries(_support.APPROVED_COMMITS)
         # And the claim is left standing rather than dropped on the way past,
         # which is what says the refusal came from the classification itself.
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
 
 class ForgedCollapseRealGitTest(
@@ -353,7 +353,7 @@ class ForgedCollapseRealGitTest(
         self.assertIsNotNone(squash_run.error)
         squash_run.push_mock.assert_not_called()
         self.assertEqual(self._head_sha(), forged)
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def test_an_unrelated_base_is_never_published(self) -> None:
         # A walk between two histories that never met reports a number like
@@ -395,7 +395,7 @@ class ForgedCollapseRealGitTest(
         self.assertEqual(self._head_sha(), squashed)
         self._assert_branch_carries(_support.COLLAPSED_COMMITS)
         # And the claim is left standing rather than dropped on the way past.
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def _records_an_unrelated_base(self, resumed, head: str) -> None:
         """Swap the recorded base for one this head never grew from.
@@ -434,7 +434,7 @@ class DiscardedCollapseRealGitTest(
         self.assertFalse(squash_run.success)
         self.assertIsNotNone(squash_run.error)
         squash_run.push_mock.assert_not_called()
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
     def test_a_half_made_collapse_refuses(self) -> None:
         # The seam between the reset and the commit: HEAD is the base and
@@ -451,7 +451,7 @@ class DiscardedCollapseRealGitTest(
         self.assertIsNotNone(squash_run.error)
         self.assertEqual(squash_run.standing, _support.BRANCH_COLLAPSED)
         squash_run.push_mock.assert_not_called()
-        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._pinned(gate))
+        self.assertIn(_support.KEY_COLLAPSE_HEAD, self._world(gate).pinned())
 
 
 class UnusableCollapseRealGitTest(

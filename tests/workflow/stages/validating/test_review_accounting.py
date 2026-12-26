@@ -28,7 +28,7 @@ from orchestrator.workflow.engine import (
     usage_checkpoint as _usage_checkpoint,
 )
 from orchestrator.workflow.stages.validating import review_comment as _review_comment, review_writes as _review_writes
-from tests.support.fakes import FakeGitHubClient, make_issue
+from tests.support.fakes import seeded
 from tests.workflow.fixtures import accounted
 
 ISSUE = 1_821
@@ -74,9 +74,9 @@ class ReviewerAccountingTest(unittest.TestCase):
     """The reviewer's own accounting, and a hand edit beside it, each kept once through the round's merges."""
 
     def setUp(self) -> None:
-        self.github = FakeGitHubClient()
-        self.issue = make_issue(ISSUE)
-        self.github.add_issue(self.issue)
+        self.world = seeded(ISSUE, **_RESOLVED)
+        self.github = self.world.github
+        self.issue = self.world.issue
 
     def test_a_reread_carries_the_comments_totals(self) -> None:
         # Measured from the reading the subject was resolved over, both the
@@ -109,15 +109,14 @@ class ReviewerAccountingTest(unittest.TestCase):
 
         landed = _review_writes.lands(self.github, self.issue, state, _review_writes.RETURN)
 
-        pinned = self.github.pinned_data(ISSUE)
+        pinned = self.world.pinned()
         self.assertEqual((landed, pinned[_SESSION]), (True, _REVIEWER_SESSION))
         self.assertEqual(_totals(pinned), _totals(_CORRECTED))
         self.assertEqual(state.state_data, pinned)
 
     def _accounted_round(self) -> tuple[PinnedState, dict]:
         """The round's state once its reviewer is accounted, and the reading its subject was resolved over."""
-        self.github.seed_state(self.issue, **_RESOLVED)
-        state = self.github.read_pinned_state(self.issue)
+        state = self.world.state()
         resolved_over = dict(state.state_data)
         returned = AgentResult(
             session_id=_REVIEWER_SESSION,
@@ -136,7 +135,7 @@ class ReviewerAccountingTest(unittest.TestCase):
 
     def _carried(self, state: PinnedState) -> tuple:
         """The totals `state` carries, and the ones the comment does."""
-        return _totals(state.state_data), _totals(self.github.pinned_data(ISSUE))
+        return _totals(state.state_data), _totals(self.world.pinned())
 
     def _hand_edit(self, fields) -> None:
         """An operator's hand edit of `fields` over the comment as it stands, made with the orchestrator's own login."""

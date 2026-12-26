@@ -30,11 +30,11 @@ from orchestrator.github.labels import PAUSED_LABEL
 from orchestrator.workflow.engine import content_hash as _content_hash
 from tests.support.fakes import (
     FakeComment,
-    FakeGitHubClient,
     FakeLabel,
     FakePR,
     FakeUser,
     make_issue,
+    seeded,
 )
 from tests.workflow.fixtures import (
     AGENT_RUN_WRITES,
@@ -95,23 +95,12 @@ class _PauseCase:
 
 class _ValidatingPauseFixtureMixin(_PatchedWorkflowMixin):
     def _pause_fixture(self, case: _PauseCase):
-        github = FakeGitHubClient()
-        issue = make_issue(
-            case.issue_number,
-            label=LABEL_VALIDATING,
-            body=case.body,
-            comments=list(case.comments),
-        )
-        github.add_issue(issue)
-        github.add_pr(
-            FakePR(
-                number=case.pr_number,
-                head_branch=_branch(case.issue_number),
-            ),
-        )
+        # The requirements as the issue carries them, hashed before it is
+        # registered because the hash is part of what it is seeded with.
+        requirements = make_issue(case.issue_number, body=case.body, comments=case.comments)
         state = {
             "user_content_hash": _content_hash._compute_user_content_hash(
-                issue,
+                requirements,
                 set(),
             ),
             "dev_agent": "claude",
@@ -121,7 +110,16 @@ class _ValidatingPauseFixtureMixin(_PatchedWorkflowMixin):
             "branch": _branch(case.issue_number),
         }
         state.update(case.state or {})
-        github.seed_state(case.issue_number, **state)
+        github, issue = seeded(
+            case.issue_number, label=LABEL_VALIDATING, comments=case.comments, **state,
+        )
+        issue.body = case.body
+        github.add_pr(
+            FakePR(
+                number=case.pr_number,
+                head_branch=_branch(case.issue_number),
+            ),
+        )
         return github, issue, github.write_state_calls
 
     def _run_paused(
