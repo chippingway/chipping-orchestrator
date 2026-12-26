@@ -1036,7 +1036,8 @@ deletes the snapshot it was cut from
   them, included -- is no artifact whatever its header or its visible commands say: it supplies no current
   verification, reviewer reuse, approval, ready ping, or recovered settlement, a transaction whose receipt it carries
   settles nothing over it and posts nothing beside it, and nothing rewrites or deletes it
-  ([C-03](contracts.md#c-03-persisted-and-externally-consumed-formats)).
+  ([C-09](contracts.md#c-09-reports-review-subjects-and-verification),
+  [C-03](contracts.md#c-03-persisted-and-externally-consumed-formats)).
 
 ## Cross-repo awareness disclosure (`EXPOSE_TRACKED_REPOS`)
 
