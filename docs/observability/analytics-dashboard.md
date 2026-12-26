@@ -156,8 +156,8 @@ the scores naming it, `review_responses.py` scores and diagnostics into one answ
 version, the collection gaps, and each named run folded once. `review_models.py` and `usefulness_models.py` are its
 result owners, plain frozen dataclasses like the five above. What it links, counts, and leaves unknown, and how to
 compare a sample of its scores with human ratings, is on
-[`analytics-database.md`](analytics-database.md#review-usefulness-read). No workflow or recording module imports it,
-which `tests/repository/test_layering.py` checks.
+[`analytics-database.md`](analytics-database.md#review-usefulness-read). Only the analytics read side and the
+dashboard may name it; no workflow or recording module imports it, which `tests/repository/test_layering.py` checks.
 
 Beneath the rollup and breakdown families, `cache_shares.py` owns the token-share split a group's stated amount is
 cut into. Nothing the sink holds says what a run's cached tokens cost, so the split is an allocation rather than a

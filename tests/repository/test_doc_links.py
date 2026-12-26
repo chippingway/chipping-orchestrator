@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 
 from tests.repository import (
     contract_register_test_support as _register_support,
+    contract_size_test_support as _size_support,
     doc_link_target_support as _target_support,
     doc_link_test_support as _link_support,
     docs_nav_test_support as _nav_support,
@@ -179,6 +180,26 @@ A second paragraph of limits.
 _SECOND_ROW = "| [C-02] | Keep another. |\n"
 _LISTING_DRIFT = "checklist and sections list different IDs"
 _FIRST_PARTS_DRIFT = "C-01: parts are missing or out of order"
+# The sample's first Limits, Specs, and Checks, and replacements at and past
+# their caps. A link counts by its text: two words here, however long its target.
+_FIRST_LIMITS = "**Limits:** None."
+_FIRST_LISTS = "**Specs:** [spec](spec.md).\n\n**Checks:** [test](test.py)."
+_WORD = "word "
+_LINKED_TEXT = "[linked text](a/target/of/many/words.md)."
+_CAPPED_WORDS = _WORD * (_size_support.LIMITS_WORDS - 2)
+_CAPPED_LIMITS = f"**Limits:** {_CAPPED_WORDS}{_LINKED_TEXT}"
+_LONG_LIMITS = f"**Limits:** {_CAPPED_WORDS}{_WORD}{_LINKED_TEXT}"
+_LINK_INDEXES = range(_size_support.LIST_LINKS + 1)
+_SPEC_LINKS = tuple(f"[spec {index}](spec.md#s{index})" for index in _LINK_INDEXES)
+_CHECK_LINKS = tuple(f"[test {index}](test_{index}.py)" for index in _LINK_INDEXES)
+_LIST_SEPARATOR = ", "
+_CAPPED_SPECS = _LIST_SEPARATOR.join(_SPEC_LINKS[:-1])
+_CAPPED_CHECKS = _LIST_SEPARATOR.join(_CHECK_LINKS[:-1])
+_CAPPED_LISTS = f"**Specs:** {_CAPPED_SPECS}.\n\n**Checks:** {_CAPPED_CHECKS}."
+_ALL_SPECS = _LIST_SEPARATOR.join(_SPEC_LINKS)
+_ALL_CHECKS = _LIST_SEPARATOR.join(_CHECK_LINKS)
+_LONG_SPECS = f"**Specs:** {_ALL_SPECS}."
+_LONG_CHECKS = f"**Checks:** {_ALL_CHECKS}."
 # One edit to the sample per case, with the problems the check must report.
 _REGISTER_CASES = (
     ("agreeing register", ("", ""), ()),
@@ -198,6 +219,20 @@ _REGISTER_CASES = (
     )),
     ("renamed title", ("## C-01: First contract", "## C-01: First rule"), (
         "C-01: reference link misses #c-01-first-rule",
+    )),
+    ("limits at its cap", (_FIRST_LIMITS, _CAPPED_LIMITS), ()),
+    ("lists at their caps", (_FIRST_LISTS, _CAPPED_LISTS), ()),
+    ("long limits", (_FIRST_LIMITS, _LONG_LIMITS), ("C-01: Limits runs past 200 words",)),
+    ("long specs", ("**Specs:** [spec](spec.md).", _LONG_SPECS), ("C-01: Specs lists more than 8 links",)),
+    ("long checks", ("**Checks:** [test](test.py).", _LONG_CHECKS), ("C-01: Checks lists more than 8 links",)),
+    ("reference link past the cap", ("**Specs:** [spec](spec.md).", f"**Specs:** {_CAPPED_SPECS}, [C-02]."), (
+        "C-01: Specs lists more than 8 links",
+    )),
+    ("repeated check file", ("[test](test.py)", "[test](test.py), [again](test.py)"), (
+        "C-01: Checks links one file twice",
+    )),
+    ("repeated spec label", ("[spec](spec.md)", "[spec](spec.md), [spec](more.md)"), (
+        "C-01: Specs repeats a label",
     )),
 )
 _GROUPING_CASES = (

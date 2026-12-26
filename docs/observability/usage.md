@@ -264,7 +264,9 @@ falls inside.
 **Antigravity usage span.** Gemini 4 Argon and the Flash models change rates on a scheduled date, and the pricing
 page names that date and no time zone. `parse_agent_usage` takes the run's `span` — a `price_catalogue.UsageSpan`
 of the instants it started and ended — and `record_agent_exit` hands it the `duration_s` seconds that end as the
-record is built, right after the run exits. A dated row prices the run only where the same row is in effect on every
+record is built, right after the run exits. That span ends before the run's request usage is collected, so however
+long the collection takes, no run's dated rates depend on which sinks are on. A dated row prices the run only where the
+same row is in effect on every
 calendar date the span touches in any time zone, UTC-12 through UTC+14 (`price_catalogue.active_row_throughout`): a
 run ending by 09:59:59 UTC on 2026-11-30 pays Argon's first rates, one starting at or after 12:00 UTC on 2026-12-01
 its second, and one touching both dates is `unknown-price`. A row's end is read alike: Argon's ends on 2026-12-14 and
@@ -450,8 +452,9 @@ left out only where it sits `within-input` of an input count that was itself obs
 observed input to hold it is counted on its own. Beside an observed input, a nonzero cache counter of `unknown` overlap
 leaves the total `None`, never guessed either way, and so does an observed counter holding no count `is_count` accepts
 (a non-negative integer) — null, negative, a bool, or a number spelled as a string. `recorded_tokens(record)` is the
-evidence a record is read with: the `token_evidence` it states, or, for a record without it, the counters it holds and
-an unknown overlap, so such a record totals only when none of its cache counters is nonzero. The trajectory viewer
+evidence a record is read with: the `token_evidence` it states, or, for a record without it or with one in a shape no
+current producer writes, the counters it holds and an unknown overlap, so such a record totals only when none of its
+cache counters is nonzero. The trajectory viewer
 reads each `run_usage` and turn through `recorded_cost` and `recorded_tokens` alike, and each counter through
 `is_count`, so the totals it shows are the ones this reader gives. The analytics sync reads each `agent_exit` record
 through the same two readers and stores what they answer — the amount per basis, the completeness, the estimate dates,

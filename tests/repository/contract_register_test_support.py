@@ -4,15 +4,16 @@
 
 `docs/contracts.md` is required reading before any change, and every other page
 reaches a contract through its section heading's anchor. The checks over it
-hold the register's shape rather than its wording -- which anchors exist, that
-each checklist row still says what its section's Rule says, and that each
-section keeps its parts in order -- so what a rule states stays free to change
-with the contract it records.
+hold the register's shape and size rather than its wording -- which anchors
+exist, that each checklist row still says what its section's Rule says, that
+each section keeps its parts in order, and that no part outgrows its cap -- so
+what a rule states stays free to change with the contract it records.
 """
 from __future__ import annotations
 
 import re
 
+from tests.repository.contract_size_test_support import size_problems
 from tests.repository.doc_link_test_support import heading_anchor
 
 CONTRACTS_PAGE = "docs/contracts.md"
@@ -35,12 +36,14 @@ def contract_sections(text: str) -> list[tuple[str, str, str]]:
 
 
 def register_problems(text: str) -> list[str]:
-    """Every place the checklist, the reference links, and the sections disagree."""
+    """Every place the checklist, the reference links, and the sections disagree,
+    and every cap a section runs past."""
     sections = contract_sections(text)
     section_ids = [section[0] for section in sections]
     problems = [] if _checklist_ids(text) == section_ids else [_LISTING_DRIFT]
     for section in sections:
         problems.extend(_section_problems(section, text))
+        problems.extend(size_problems(section))
     return problems
 
 

@@ -20,10 +20,12 @@ see, and is called out as such.
 
 - **Callers name the state and tick owners directly.** `workflow/state.py` defines the label vocabulary,
   `label_reading.py` resolves its canonical labels, `transitions.py` declares the graph, and `transition_guard.py`
-  guards writes. The public `workflow.tick` shim resolves `workflow.engine.tick.tick` inside the call. The initializer
-  re-exports labels and guards but imports no engine or stage, so `github/` and `git/` can import the vocabulary
-  without loading the engine or pointing back into their own initialization. `tests/workflow/test_imports.py` probes
-  the import paths in a clean interpreter, and `tests/repository/test_layering.py` holds the direction under them.
+  guards writes. The public `workflow.tick` shim resolves `workflow.engine.tick.tick` inside the call. Both take a
+  client, a repository spec, and an optional `scheduler` alone: the scheduler is the only concurrency a tick has, and a
+  call without one runs its issues one at a time. The initializer re-exports labels and guards but imports no engine or
+  stage, so `github/` and `git/` can import the vocabulary without loading the engine or pointing back into their own
+  initialization. `tests/workflow/test_imports.py` probes the import paths in a clean interpreter, and
+  `tests/repository/test_layering.py` holds the direction under them.
 - **The stage handlers are resolved at call time.** `engine/stage_targets.py` pairs each label with the module
   its handler lives on and imports it when it dispatches, for the stage `engine/pickup.py` starts an issue on
   too: the stage tree imports `engine/`, so a module-scope bind would point that edge back at itself.

@@ -312,7 +312,7 @@ any code fence and with nothing after it:
 Each report marker occupies a whole line. In a reply the workflow withholds a task snapshot from, LF, CRLF, and a
 lone carriage return each end a line, as Markdown reads them. Withheld finding-assessments lines before the final
 marker change nothing about how a reply is read, and any agent's reply nothing is withheld from is read, published,
-and quoted exactly as before.
+quoted, acknowledged, and settled exactly as before.
 No other line may open on `REPORT:`, and an outcome never shares a message with an `ACK:` line, which stays the one
 finished reply without a report on the prompts that offer it. A question, a disagreement, or work that could not
 finish ends on the question with neither outcome.
@@ -413,7 +413,9 @@ Where the contract is carried:
 `report_outcomes._report_outcome_of_run` reads an outcome only out of a run that completed. Every tracked developer
 return is framed once (`report_outcomes.public_run`), a failed one included, so its notices quote the public text; a
 run never invoked, interrupted, timed out, refused by its provider, or exited nonzero then answers with that refusal,
-which takes precedence over whatever its message parses as. On a completed run's message, `_parse_report_outcome`
+which takes precedence over whatever its message parses as. That one framing of the original lines determines both
+what is withheld and the attachment spans the recorder is handed, in either collection setting.
+On a completed run's message, `_parse_report_outcome`
 answers `NO_MARKER` for a reply that never used the contract — a
 question, a disagreement, an `ACK:`, no-change prose — and `MALFORMED` for one that reached for it and missed: an
 unclosed or empty block, text after the outcome, a location or revision out of shape, a stray or second marker line,
@@ -424,6 +426,7 @@ withheld from is read by `workflow/engine/report_markers.py`, where a possible f
 column. In a reply a snapshot is withheld from, top-level fences can close at a different indentation from their
 opener, and when an indented opener might belong to a list item, the reader still requires a closing run at the
 opening column before it accepts a marker; a marker the reply's Markdown reading puts in a fence reads as code too.
+An `ACK:` line is read in the text the stage receives.
 A `REPORT: VERIFIED` location and revision are parsed for shape only; completing on one is owed a fresh read of
 that location whose text still hashes to the revision.
 

@@ -46,7 +46,8 @@ session id the run returned and the launch the tracked spawn observed for it: ju
 whatever this sink's setting, `_run_agent_tracked` records the `CODEX_HOME` its effective environment names, for a
 resume the whole lines the session's log already holds, read once within the lookup and read bounds, and then the launch
 moment (`codex_launch.observed_launch`), and hands them to `record_agent_exit` as `launch_observation`, changing nothing
-the CLI is launched with; the run's own lines are the ones past that count. A stream the usage parser refuses -- a line
+the CLI is launched with; the run's own lines are the ones past that count. No other backend's launch is observed.
+A stream the usage parser refuses -- a line
 the JSON decoder refuses although it parses -- still writes no `agent_exit` record and publishes no total, and nothing
 is reconstructed from it; the block then writes a
 record carrying only the run's context -- its `invocation` included, so the process is named even where no baseline
