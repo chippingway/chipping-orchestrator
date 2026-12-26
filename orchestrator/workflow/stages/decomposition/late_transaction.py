@@ -165,10 +165,8 @@ def _stopped_publishing(
 ) -> _LateAdjudicationRun | None:
     """Ask the owner whether the next publication step may happen at all.
 
-    None is the only answer that lets one run, and it is the same guard the
-    child loop takes between two creates -- a closed owner ends the cycle
-    where it stands, an unreadable one parks with the read owed on the
-    record, and neither is a state anything below may publish over.
+    None lets it run; a stopping disposition from `late_owner._still_wanted`
+    comes back as the finished run that disposition ends.
     """
     still_wanted = _late_owner._still_wanted(context)
     if still_wanted is None:

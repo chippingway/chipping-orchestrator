@@ -168,8 +168,8 @@ def _persisted(gate: _late_gate_models._Gate, before: dict) -> bool:
     every unconfirmed write (contract C-06), and a later tick reads it afresh.
     A record admission refuses (`RecordRefused`) propagates, for the
     dispatcher to answer, with the payload still staged. A write the pinned
-    writer declines without raising leaves `synced` unset, which this does
-    not read, so it answers True.
+    writer declines without raising may leave `synced` as it was, and this
+    answers True without checking whether the writer refreshed it.
 
     Restored by content rather than by re-reading GitHub, because the read
     that would supply one is the request that just failed -- and because what

@@ -37,7 +37,7 @@ _PR_NUMBER = "pr_number"
 
 
 def _refused(generation: LateGeneration) -> _HeldPrHold:
-    """The answer every refusal here gives: nothing marked, caller parks."""
+    """The answer every refusal here gives: nothing marked, reported `failed`."""
     return _HeldPrHold(generation=generation, failed=True)
 
 

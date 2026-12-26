@@ -4,9 +4,8 @@
 
 The candidate must still be the commit its caller named. Publication
 receipts and existing permissions answer before a fresh or resumed count.
-A verdict that skipped the count carries the basis that admitted it; a
-measured success carries only its commit, because the measurement's owner
-records the approval's basis itself. What each answer earns is in
+What a verdict carries, and when, is `_GateVerdict`'s. What each answer
+earns is in
 `docs/workflow.md#the-size-gate-and-the-late-adjudication`
 ("The size gate a committed candidate passes").
 """

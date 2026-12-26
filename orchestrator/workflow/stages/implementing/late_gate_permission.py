@@ -34,12 +34,10 @@ _SWITCHED_OFF = "is new work the size gate is switched off for"
 def _admitted_by(decided: str) -> str:
     """The basis the debt a candidate admitted without a reading rests on.
 
-    One road past the measurement is a human's -- the exemption an operator
-    authorized -- and the debt it leaves may be spent only while that
-    authorization can still be read. Every other road is a record this
-    workflow made for itself and re-derives on the next tick, so the debt
-    behind one answers for its own bypass and the tick after a crash spends it
-    without asking anybody.
+    `ADJUDICATION` where an operator-authorized exemption admitted it, and
+    `UNMEASURED` for every other road. When a debt on either basis may be
+    spent is decided where the approval is read back
+    (`_approved_on_a_reading`).
     """
     if decided != _ADJUDICATED:
         return str(_late_approval_reading.LateApprovalBasis.UNMEASURED)

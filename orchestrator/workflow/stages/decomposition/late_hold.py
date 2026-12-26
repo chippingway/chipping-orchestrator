@@ -1,11 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Reconcile and apply late-candidate pull-request holds with durable original bodies.
+"""Reconcile and apply the holds a late candidate puts on its pull request.
 
-The issue preserves the pull-request identity, head, and description before
-editing it. Unknown holds and displaced descriptions are never overwritten;
-a moved head is reported while the recorded hold remains anchored. Which
-pull request is held, and why each refusal below holds, is in
+The pinned write recording the pull-request identity, head, and description
+is attempted before the edit. Unknown holds and displaced descriptions are
+never overwritten; a moved head is reported while the recorded hold remains
+anchored. Which pull request is held, and why each refusal below holds, is in
 `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a late
 adjudication is asked, and what it may answer").
 """
@@ -43,13 +43,15 @@ def _reconcile_hold(
 ) -> _HeldPrHold:
     """Bring this generation's hold on any reusable pull request up to date.
 
-    Answers three ways. Nothing to hold -- no pull request this generation can
+    Four answers. Nothing to hold -- no pull request this generation can
     name, one it may not mark, or one that is no longer open -- leaves the
-    generation exactly as it arrived and lets the caller spawn. A reconciled
-    hold reports `held`. A pull request that could not be read, whose
-    provenance could not be established, that already wears a hold nothing
-    preserved a body for, or that refused the edit reports `failed`, and the
-    caller parks without spawning.
+    generation exactly as it arrived with no flag set. A reconciled hold
+    reports `held`. A refusal reports `failed`: among them a pull request that
+    could not be read or whose provenance could not be established, one
+    already wearing a hold nothing preserved a body for, and an edit or
+    preserving write that raised. An open pull request wearing a description
+    that is neither this cycle's hold nor the body this issue recorded is
+    left alone and reports `displaced`.
 
     The pull request is fetched ONCE and everything is decided about that one
     snapshot -- what it may be, its state, the head it stands on, and the body
@@ -156,10 +158,12 @@ def _taken_hold(
 ) -> _HeldPrHold:
     """Record the identity, the head, and the body, then apply the hold.
 
-    All three go down in one write before the edit. A head this reading
-    could not name, a description too long to preserve beside the run record
-    the next write has to make, and a write that does not land each refuse
-    the hold with nothing edited.
+    All three are staged into one pinned write attempted before the edit. A
+    head this reading could not name, a description too long to preserve
+    beside the run record the next write has to make, and a write raising an
+    ordinary exception each refuse the hold with nothing edited.
+    `RecordRefused` propagates, and a write the pinned writer declines without
+    raising goes on to the edit.
     """
     if not held_pr.head_sha:
         log.error(

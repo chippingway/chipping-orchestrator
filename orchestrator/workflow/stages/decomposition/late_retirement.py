@@ -70,9 +70,10 @@ def _handed_to_children(
     that landed during that write; past it only the close latch is asked.
 
     Activation is last and is best-effort: a child this pass could not flip,
-    or every child where their labels could not be read, reads as
-    deps-satisfied on the umbrella's own next walk, which is the retry. None
-    therefore does not mean a child started.
+    or every child where their labels could not be read, is left to the
+    umbrella's next dependency poll, which checks each child's eligibility
+    again and releases those whose dependencies are done. None therefore
+    does not mean a child started.
     """
     context.generation = _settled_generation(context.generation, branch)
     # The pull request this issue recorded is closed and carries superseded

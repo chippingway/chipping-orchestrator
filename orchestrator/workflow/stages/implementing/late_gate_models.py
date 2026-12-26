@@ -265,13 +265,13 @@ class _GateVerdict:
     through publishes on the count rather than on the exemption.
 
     `basis` is what admitted a candidate past the measurement without a
-    reading, carried as the wire value the approval group records. It travels for the reason the commit does: the
-    caller's next step records a debt, and only the answer that let the
-    candidate past can say what that debt rests on. Re-derived at the write
-    instead, a proof that succeeded here and fails a moment later -- a store
-    that stopped answering between the two readings -- would record an
-    operator's bypass as ordinary unmeasured debt, which the tick after a
-    crash then spends without asking anyone.
+    reading, carried as the wire value the approval group records. It travels
+    for the reason the commit does: the caller's next step records a debt, and
+    only the answer that let the candidate past can say what that debt rests
+    on. Re-derived at the write instead, a proof that succeeded here and fails
+    a moment later -- a store that stopped answering between the two readings
+    -- would record an operator's bypass as ordinary unmeasured debt, which
+    the tick after a crash may then spend without asking anyone.
 
     A measured success carries none: the measurement's owner records its
     approval with its own basis as it retires the generation

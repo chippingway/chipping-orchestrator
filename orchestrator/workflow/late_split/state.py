@@ -181,7 +181,7 @@ def read_late_spends(state: PinnedState) -> tuple:
     """The route bookkeeping a hold on this frozen pair still owes.
 
     All of it or none of it: one member the comment cannot vouch for refuses
-    the whole group, and `late_claims` parks on the raw key still being there.
+    the whole group.
 
     Empty for every generation frozen by a seam with no bookkeeping behind it,
     which is the whole implementing side: there is no reviewer to have spent a

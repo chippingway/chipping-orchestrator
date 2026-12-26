@@ -98,8 +98,7 @@ def _observed_close(
 
     Cancellation state is persisted by its independent owner; reclamation
     keeps the same generation and outstanding obligations through that write.
-    Only a close that ends this cycle marks it: one scoped to a cycle another
-    poller on this host settled and restarted from is not this pass's to end.
+    Only a close that ends this cycle (`observations.close_ends`) marks it.
     """
     if generation.cancelled:
         return generation

@@ -238,12 +238,8 @@ def _claims_a_reading(state: PinnedState) -> bool:
 def _claims_a_spend(state: PinnedState) -> bool:
     """Whether recorded route bookkeeping cannot be restored as one group.
 
-    The reader hands back all of it or none of it, because the caller that
-    restores a hold cannot tell which half it got: a round advanced without
-    the bookmark it was spent for leaves the next re-entry rerunning a
-    developer over feedback that was already answered. So an empty read
-    against a key the comment still carries is the damage, and it parks here
-    rather than the reconciliation quietly closing nothing.
+    The reader hands back all of it or none of it, so an empty read against
+    a key the comment still carries is the damage.
     """
     if state.get(_late_keys.SPENDS) is None:
         return False

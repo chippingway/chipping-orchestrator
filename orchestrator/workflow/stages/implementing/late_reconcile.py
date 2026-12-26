@@ -4,12 +4,13 @@
 
 The reading a tick died over between the freeze and the count is taken here,
 ahead of every handler, with the gate's own answers; a missing checkout and a
-record entered on a stage the issue has left stop the tick instead. Ahead of
-that reading it asks, in order, whether the work has ended (`late_terminal`),
-whether the record is damaged (`late_claims`), and whether an approval still
-owes a push (`late_debt`). This is
-also where the record a settled transfer never got to report is made. The
-protocol is in
+record entered on a stage the issue has left stop the tick instead. Only
+where the record is damaged (`late_claims`), an approval still owes a push
+(`late_debt`), or a frozen pair awaits its count is anything answered, and
+then work that has ended (`late_terminal`) takes precedence over the damage,
+the damage over the debt, and the debt over the reading. This is also where
+the record a settled transfer never got to report is made. The protocol is
+in
 `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
@@ -179,9 +180,7 @@ def _settles_the_frozen_pair(
         # What the tick that froze this pair said its hold owed
         # (`docs/state-machine.md#pinned-state`, "A held pair's
         # continuation"), restored because there is no run behind this one to
-        # derive it from. Without it an oversized retry routes to the
-        # adjudication having closed none of it, and the stage the settlement
-        # hands back to reruns a developer over feedback already answered.
+        # derive it from.
         _Entered(
             # The reading this call is answering is the one the pinned record
             # names, which is what the switch has nothing left to say about:
