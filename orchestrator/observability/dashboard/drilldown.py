@@ -9,10 +9,10 @@ operator opens once a run in that listing raised a question only the sequence
 answers -- what ran before it, how long each step took, and where the cost
 went.
 
-It is the one read on the page issued outside the cached read table, under
-the same selection the window's reads are narrowed by. It still enters the
-shared connection scope, so it runs on the socket the waves above it opened
-rather than dialing one of its own.
+It is read outside the cached read table and is not cached at all, under the
+same selection the window's reads are narrowed by. It still enters the shared
+connection scope, so it runs on the socket the waves above it opened rather
+than dialing one of its own.
 
 A repository has to be picked before a number narrows anything. GitHub issue
 numbers repeat across repositories, so a trace opened while every repo is

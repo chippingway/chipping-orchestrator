@@ -24,8 +24,9 @@ The raw, rollup, breakdown, and skill reads are owned by `raw_reads.py`, `rollup
 `skill_reads.py`, with one projection owner per read beside them and the frozen result models every family returns by
 the five result-family owners there, except the compaction total's `CompactionTotals`, defined beside its projection in
 `compaction_totals.py`; the review usefulness read, which no page draws, is owned by
-`usefulness_reads.py`, with two result-family owners of its own. The page names each read it draws on the owner that
-defines it, in the one read table `observability/dashboard/read_plan.py` declares.
+`usefulness_reads.py`, with two result-family owners of its own. The page names each of its 18 widget reads on the
+owner that defines it, in the one read table `observability/dashboard/read_plan.py` declares; the extent and filter
+vocabulary it opens on and the per-issue trace are read outside that table.
 
 Every public read is a plain function with one call form: the `WindowFilters` it narrows by, positionally, then as
 keywords the `ReadConnection` it runs on and any option of its own — `limit` on the recent runs (50), the issue ranking
@@ -38,9 +39,11 @@ else a fresh connection from `connect` (or the default factory) on `db_url` (or 
 the skeleton every read shares: it returns the read's empty answer without dialing when the read marks its selection
 excluded — an event filter leaving no finished run for a read that pins them, a cleared multiselect on the issue trace,
 a row cap of zero on a capped listing — or no database is configured, and otherwise runs the read's projection, its own
-inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark still runs its query; on the
-rollup reads, for one, a cleared multiselect becomes a predicate matching nothing. Both connection paths resolve an
-omitted `db_url` through `observability/analytics/config.py`'s `resolve_db_url`, so the URL-source policy has one home.
+inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark reaches its projection, which
+decides for itself: the throughput and recent-run projections return nothing for a cleared stage selection before any
+SQL runs, while the summary, time-series, stage, and repository rollups run a query whose predicate matches nothing for
+a cleared multiselect. Both connection paths resolve an omitted `db_url` through `observability/analytics/config.py`'s
+`resolve_db_url`, so the URL-source policy has one home.
 
 **Input owners.** `filters.py` owns `WindowFilters` — the one selection a read narrows by, hashable so the dashboard
 caches a read under it, with each multiselect held as a tuple (`None` for no clause, `()` for the cleared selection),
@@ -498,10 +501,10 @@ The state a run carries lives under `orchestrator/observability/dashboard/`, spl
   in and the selections it answers with, the offset its timestamps are displayed against, the filters those raw
   selections normalize into, the controls the band is read back as, and the staged plan beneath it.
 - `read_mode.py` — the parallel-read knob, the flag its import binds, and the unconfigured-database message.
-- `read_plan.py` — the read table: every read a page draws on, declared once under the `PageRead` name its result is
-  looked up by, with the query read it issues, the options it passes, and its wave; the one cached function every read
-  is issued through, the minute each cached entry is held for, and the current / previous filter pair the waves are
-  issued under.
+- `read_plan.py` — the read table: each of the 18 widget reads the two waves issue, declared once under the `PageRead`
+  name its result is looked up by, with the query read it issues, the options it passes, and its wave; the one cached
+  function each of them is issued through, the minute each cached entry is held for, and the current / previous filter
+  pair the waves are issued under.
 - `fanout.py` — running one wave of named readers the way that flag said.
 - `dispatch.py` — driving both waves around the render between them: one spinner over the pair, one banner and a stop
   when a read cannot reach the database, and one `dashboard.load:` line when the load comes back.
@@ -674,9 +677,9 @@ The cards, sections, and listings around those tables:
   `agent_exit` row renders the notice rather than an empty frame.
 - `drilldown.py` — that per-issue drill-down: one issue's events in the order they happened, in the columns one event is
   traced in, which is where an operator lands once a run in the listing raised a question the row cannot answer, each
-  run's cost worded as the listing words it and every other event's left empty. It is the one page read issued outside
-  the cached read table, under the same selection the window's reads are cached under, and it still goes through the
-  scope owner so it runs on the socket the waves above it opened. A repository has to be
+  run's cost worded as the listing words it and every other event's left empty. It is read outside the cached read
+  table and is not cached at all, under the same selection the window's reads are cached under, and it still goes
+  through the scope owner so it runs on the socket the waves above it opened. A repository has to be
   picked before a number narrows anything, since GitHub issue numbers repeat across repositories, and the section names
   the control that answers it; an empty window names the repository, issue, and filters it found nothing under; and a
   failed read banners itself and returns rather than stopping a page whose panels already rendered.
@@ -727,15 +730,15 @@ the data extent's max timestamp and clamped to its min) plus two date inputs for
 The sidebar surfaces a `Custom` preset fallback, a repo selector, event / stage multi-selects, and a `#123` / `123`
 issue-number input.
 
-**Caching.** Every per-filter read is issued through one `st.cache_data` function keyed by the read's `PageRead` name,
-the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, and the read's options — the recent-run
-limit, the issue ranking's limit and order, and the heatmap's display offset — so a filter change invalidates every
-cached query in lockstep and two reads under the same filters never share an entry.
-`dashboard/read_plan.py` builds that function under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes
-goes back to Postgres on the first rerun after that minute rather than on every widget interaction. `get_data_extent`
-and `get_filter_options` carry no filter inputs and live in argument-less wrappers under the longer
-`STATIC_METADATA_TTL_SECONDS = 300` (5 min) TTL so the sidebar / topbar only re-hit Postgres when a sync run ingests new
-events.
+**Caching.** Each of the 18 widget reads is issued through one `st.cache_data` function keyed by the read's `PageRead`
+name, the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, and the read's options — the
+recent-run limit, the issue ranking's limit and order, and the heatmap's display offset — so a filter change invalidates
+every cached query in lockstep and two reads under the same filters never share an entry. `dashboard/read_plan.py`
+builds that function under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes goes back to Postgres on
+the first rerun after that minute rather than on every widget interaction. `get_data_extent` and `get_filter_options`
+carry no filter inputs and live in argument-less wrappers under the longer `STATIC_METADATA_TTL_SECONDS = 300` (5 min)
+TTL so the sidebar / topbar only re-hit Postgres when a sync run ingests new events. The per-issue trace is read
+uncached.
 
 **Two-wave loading.** The 18 widget reads are staged into two waves by the table in `dashboard/read_plan.py`:
 

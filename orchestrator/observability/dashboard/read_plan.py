@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one page load reads: the table of reads, the two waves it is drawn in, and their keys.
 
-`PageRead` names every read once, and a panel looks its result up by that
-name. `PAGE_READS` is the table those names key: the query read each one
+`PageRead` names each read the two waves issue once, and a panel looks its
+result up by that name. `PAGE_READS` is the table those names key: the query read each one
 issues, the wave it belongs to, the window it is keyed by, and the options it
 passes beside the key. Adding a read to the page is one name, one row, and the
 panel that looks it up.

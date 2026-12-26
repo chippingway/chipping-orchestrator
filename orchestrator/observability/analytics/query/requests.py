@@ -16,10 +16,12 @@ decided here rather than in SQL. A selection the read marks excluded -- an
 event filter leaving no finished run for a read that pins them, a cleared
 multiselect on the issue trace, a row cap of zero on a capped listing --
 returns the empty answer without dialing. A selection a read does not mark
-still runs its query; on the rollup reads, for one, a cleared multiselect
-becomes a predicate matching nothing. A database that is not configured, with
-no caller-owned connection to fall back on, also returns the empty answer,
-because "not wired up yet" is a page state and not a failure.
+reaches its projection, which decides for itself: the throughput and
+recent-run projections return nothing for a cleared stage selection before
+any SQL runs, while the summary, time-series, stage, and repository rollups
+run a query whose predicate matches nothing. A database that is not
+configured, with no caller-owned connection to fall back on, also returns the
+empty answer, because "not wired up yet" is a page state and not a failure.
 """
 
 from __future__ import annotations
