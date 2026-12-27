@@ -29,7 +29,7 @@ from tests.git.base_sync.real_git_test_support import (
     PUSH_COMMAND,
     WORKTREES_DIR_NAME,
 )
-from tests.git.base_sync.recovery_git_support import _local_fetch
+from tests.support.git import run_git
 from tests.workflow.approved_squash import dispatcher_tick
 from tests.workflow.fixtures import LABEL_VALIDATING, _agent, approved_on, publishes_the_report
 
@@ -63,7 +63,7 @@ class OversizedJourneyRealGitFixture(AdjudicatedRebaseRealGitFixture):
         # the adjudicator fingerprints the pair in the checkout the configured
         # root names, and this journey's is the real one.
         for owner, name, replacement in (
-            (_branch_transport, "_authed_fetch", _local_fetch),
+            (_branch_transport, "_authed_fetch", self._transport.fetch_refspec),
             (_additions, "_count_added_lines", _REAL_ADDITION_COUNT),
             (config, "MAX_ADDED_LINES", JOURNEY_CEILING),
             (config, "MAX_REVIEW_ROUNDS", REVIEW_ROUNDS),
@@ -77,12 +77,12 @@ class OversizedJourneyRealGitFixture(AdjudicatedRebaseRealGitFixture):
         (self._wt / JOURNEY_FILE).write_text(
             "".join(f"value_{line} = {line}\n" for line in range(JOURNEY_LINES)),
         )
-        self._git(ADD_COMMAND, ".", cwd=self._wt)
-        self._git(
+        run_git(ADD_COMMAND, ".", cwd=self._wt)
+        run_git(
             "commit", "-m", "feat: add the oversized change",
-            cwd=self._wt, env_extra=self._author_env,
+            cwd=self._wt,
         )
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
         self._open_pull_request(label=LABEL_VALIDATING)
         return self._wt_head()
 

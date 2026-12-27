@@ -12,7 +12,7 @@ from tests.git.worktrees import candidate_refs as _candidate_refs
 from tests.git.worktrees.artifact_git import BASE_BRANCH
 from tests.git.worktrees.artifact_test_support import _ArtifactWorld
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 REMOTE_DIR = "remote.git"
@@ -85,7 +85,7 @@ class _CandidateRemotes(_ArtifactWorld):
         different hosts under names that are otherwise identical.
         """
         pushed = _candidate_refs._revision(root, revision)
-        _run_git(
+        run_git(
             "push", _candidate_refs.QUIET, str(remote or self.remote),
             f"{pushed}:refs/heads/{branch}",
             cwd=root,
@@ -94,7 +94,7 @@ class _CandidateRemotes(_ArtifactWorld):
 
     def unpublish(self, root: Path, branch: str) -> None:
         """Delete `branch` on the remote, as merging a pull request does."""
-        _run_git(
+        run_git(
             "push", _candidate_refs.QUIET, str(self.remote), "--delete",
             f"refs/heads/{branch}",
             cwd=root,
@@ -104,7 +104,7 @@ class _CandidateRemotes(_ArtifactWorld):
         """One bare repository, wired to this repository's authenticated calls."""
         remote = self.path(name)
         remote.mkdir()
-        _run_git("init", "--bare", _candidate_refs.QUIET, "-b", BASE_BRANCH, cwd=remote)
+        run_git("init", "--bare", _candidate_refs.QUIET, "-b", BASE_BRANCH, cwd=remote)
         self._serving.enter_context(
             _SESSIONS.registered(spec.slug, str(remote)),
         )

@@ -30,12 +30,10 @@ from orchestrator.workflow.engine import (
     usage as _usage,
 )
 from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
-from tests.git.base_sync.recovery_git_support import (
-    _local_fetch,
-    _LocalLeasePush,
-)
 from tests.git.worktrees import real_git_test_support as _real_git
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport
 from tests.workflow.fixtures import LABEL_VALIDATING, publishes_the_report
 
 ISSUE = 7
@@ -56,11 +54,8 @@ WIDEN_THE_CAP = "/orchestrator add-review-rounds 1"
 def _committed(repo, where, filename: str) -> str:
     """Commit one new file where asked, and name the commit it made."""
     (where / filename).write_text(f"{filename}\n")
-    _real_git._run_git("add", filename, cwd=where)
-    _real_git._run_git(
-        "commit", "-m", filename,
-        cwd=where, env_extra=_real_git._author_env(),
-    )
+    run_git("add", filename, cwd=where)
+    run_git("commit", "-m", filename, cwd=where)
     return repo.head_of(where)
 
 
@@ -76,11 +71,11 @@ class _LostCheckoutCase(unittest.TestCase):
         self._rebases_and_loses_the_checkout()
         self.gh = self._interrupted_issue()
         self.agent = MagicMock()
-        self.push = _LocalLeasePush()
+        self.push = LocalTransport()
         for owner, name, replacement in (
             (_usage, "_run_agent_tracked", self.agent),
-            (branch_transport, "_authed_fetch", _local_fetch),
-            (branch_transport, "_push_branch", self.push),
+            (branch_transport, "_authed_fetch", self.push.fetch_refspec),
+            (branch_transport, "_push_branch", self.push.push),
         ):
             patcher = patch.object(owner, name, replacement)
             patcher.start()
@@ -99,21 +94,21 @@ class _LostCheckoutCase(unittest.TestCase):
         """
         target = self.spec.target_root
         self.checkout.parent.mkdir(parents=True, exist_ok=True)
-        _real_git._run_git(
+        run_git(
             "worktree", "add", "-b", self._branch, str(self.checkout),
             f"origin/{_real_git.BASE_BRANCH}", cwd=target,
         )
         self._anchor = _committed(self._repo, self.checkout, "feature.py")
-        _real_git._run_git("push", "origin", self._branch, cwd=self.checkout)
+        run_git("push", "origin", self._branch, cwd=self.checkout)
         _committed(self._repo, target, "sibling.py")
-        _real_git._run_git("push", "origin", _real_git.BASE_BRANCH, cwd=target)
-        _real_git._run_git("fetch", "origin", cwd=self.checkout)
-        _real_git._run_git(
+        run_git("push", "origin", _real_git.BASE_BRANCH, cwd=target)
+        run_git("fetch", "origin", cwd=self.checkout)
+        run_git(
             "rebase", f"origin/{_real_git.BASE_BRANCH}",
-            cwd=self.checkout, env_extra=_real_git._author_env(),
+            cwd=self.checkout,
         )
         self._replay = self._repo.head_of(self.checkout)
-        _real_git._run_git(
+        run_git(
             "worktree", "remove", "--force", str(self.checkout), cwd=target,
         )
 
@@ -139,7 +134,7 @@ class _LostCheckoutCase(unittest.TestCase):
         return gh
 
     def _remote_head(self) -> str:
-        return _real_git._run_git(
+        return run_git(
             "rev-parse", f"refs/heads/{self._branch}",
             cwd=self.spec.target_root.parent / "remote.git",
         ).strip()

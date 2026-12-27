@@ -22,7 +22,7 @@ from orchestrator.git.worktrees import naming, paths
 from orchestrator.workflow.engine import content_hash
 from orchestrator.workflow.stages.implementing import handler
 from tests.support.fakes import FakeGitHubClient, make_issue
-from tests.support.git import _run_git, _seed_target_root
+from tests.support.git import _seed_target_root, run_git
 
 ISSUE = 7
 _FOREIGN_FILE = "foreign.txt"
@@ -34,11 +34,11 @@ def _commits_on_the_flat_branch(spec) -> str:
     checkout = paths._worktree_path(spec, ISSUE)
     checkout.parent.mkdir(parents=True)
     added = ("worktree", "add", "-q", "-b", _FLAT_BRANCH)
-    _run_git(*added, str(checkout), spec.base_branch, cwd=spec.target_root)
+    run_git(*added, str(checkout), spec.base_branch, cwd=spec.target_root)
     (checkout / _FOREIGN_FILE).write_text("foreign work\n" * 5)
-    _run_git("add", _FOREIGN_FILE, cwd=checkout)
-    _run_git("commit", "-q", "-m", "foreign work", cwd=checkout)
-    return _run_git("rev-parse", "HEAD", cwd=checkout).stdout.strip()
+    run_git("add", _FOREIGN_FILE, cwd=checkout)
+    run_git("commit", "-q", "-m", "foreign work", cwd=checkout)
+    return run_git("rev-parse", "HEAD", cwd=checkout).strip()
 
 
 class FlatCommitWorld:

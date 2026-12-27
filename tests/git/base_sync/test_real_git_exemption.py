@@ -36,7 +36,7 @@ from tests.git.base_sync.exemption_git_support import (
     events_of,
     forged_base,
 )
-from tests.git.base_sync.real_git_test_support import _LocalBranchPusher
+from tests.support.git_sandbox import LocalTransport
 from tests.workflow.fixtures import (
     LABEL_DECOMPOSING,
     LABEL_VALIDATING,
@@ -78,7 +78,7 @@ class _AdjudicatedRebaseCase(AdjudicatedRebaseRealGitFixture):
         """
         self._advance_base(conflicting=False)
         accepted = self._wt_head()
-        self._refresh_with_push(_LocalBranchPusher())
+        self._refresh_with_push(LocalTransport().push)
         return accepted
 
 
@@ -141,7 +141,7 @@ class MeasuredRebaseRealGitTest(_AdjudicatedRebaseCase, unittest.TestCase):
         accepted = self._wt_head()
         self._commit_to_base(SHARED_FILE, _shared_body(first=BASE_EDIT))
 
-        self._refresh_with_push(_LocalBranchPusher())
+        self._refresh_with_push(LocalTransport().push)
 
         self.assertNotEqual(self._wt_head(), accepted)
         self._assert_verdict_put(accepted)
@@ -161,7 +161,7 @@ class MeasuredRebaseRealGitTest(_AdjudicatedRebaseCase, unittest.TestCase):
         self._advance_base(conflicting=False)
 
         self._refresh_with_push(
-            _LocalBranchPusher(), forging=forged_base(self),
+            LocalTransport().push, forging=forged_base(self),
         )
 
         self.assertTrue((self._wt / FORGED_FILE).exists())

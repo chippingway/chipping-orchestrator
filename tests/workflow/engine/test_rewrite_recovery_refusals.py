@@ -27,6 +27,7 @@ from orchestrator.git.base_sync import replay_evidence, rewrite_facts
 from orchestrator.git.base_sync.rewrite_handoffs import _BaseStanding
 from orchestrator.workflow.engine import dispatch_guards, verification_records
 from tests.support.fakes import FakeLabel
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_moves as moves,
@@ -77,7 +78,7 @@ def _behind_the_classification(move):
 
 def _moves_off_the_landing(case: support.CapturedRunCase, moved: list) -> None:
     """Put `case`'s remote branch on the anchor and raise its comment's evidence floor, kept on `moved` as it reads."""
-    case._git("update-ref", f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
+    run_git("update-ref", f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
     state = case.gh.read_pinned_state(case.issue)
     state.set(verification_records.REVISION_FLOOR, _MOVED_FLOOR)
     case.gh.write_pinned_state(case.issue, state)
@@ -152,12 +153,12 @@ class SurvivingRefusalTest(support.CapturedRunCase, unittest.TestCase):
         # announced again.
         head, captured = self.captures()
         branch = f"refs/heads/{git_support.BRANCH}"
-        with _behind_the_classification(partial(self._git, "update-ref", branch, self.anchor, cwd=self._remote)):
+        with _behind_the_classification(partial(run_git, "update-ref", branch, self.anchor, cwd=self._remote)):
             self.recovers()
 
         self.assert_held(None)
         self.assert_abandoned(captured)
-        self._git("update-ref", branch, head, cwd=self._remote)
+        run_git("update-ref", branch, head, cwd=self._remote)
         self.recovers()
         self.assert_abandoned(captured)
         self.assert_recovered(head)
@@ -204,11 +205,11 @@ class SurvivingRefusalTest(support.CapturedRunCase, unittest.TestCase):
         the run. The head and the run.
         """
         head, captured = self.captures()
-        with _behind_the_classification(partial(self._git, *support.STRAY_COMMIT, cwd=self._wt)):
+        with _behind_the_classification(partial(run_git, *support.STRAY_COMMIT, cwd=self._wt)):
             self.recovers()
         self.assert_held(None)
         self.assert_abandoned(captured)
-        self._git("reset", "--quiet", "--hard", head, cwd=self._wt)
+        run_git("reset", "--quiet", "--hard", head, cwd=self._wt)
         return head, captured
 
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from unittest import mock
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import (
     squash_crash_doubles as _squash_crashes,
-    squash_git_support as squash_support,
 )
 from tests.workflow.stages.validating.squash_gate_support import (
     SQUASH_PR_NUMBER,
@@ -37,12 +37,11 @@ class _RacesTheRecord:
     def __call__(self, issue, state):
         written = self._writes(issue, state)
         (self._fixture.work / RACED_FILE).write_text("staged mid-write\n")
-        squash_support.run_git("add", ".", cwd=self._fixture.work)
+        run_git("add", ".", cwd=self._fixture.work)
         if self._commits:
-            squash_support.run_git(
+            run_git(
                 "commit", "-m", "stray: not the plan",
                 cwd=self._fixture.work,
-                env_extra=squash_support.author_env(),
             )
         return written
 

@@ -32,9 +32,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from orchestrator.git import commands
-from orchestrator.git.measurement import additions, fingerprint
-from orchestrator.git.measurement.models import FingerprintFailure
+from orchestrator.git.measurement import additions, fingerprint, models
 from tests.git.measurement import measurement_test_support as _support
+from tests.support.git import run_git
 
 _FEATURE_PATH = "feature.py"
 _OTHER_PATH = "other.py"
@@ -220,7 +220,7 @@ class _FingerprintWorld(unittest.TestCase):
 
     def _remove(self, path: str) -> str:
         """Delete a committed path in the checkout, and commit that alone."""
-        _support.run_git(
+        run_git(
             "rm", _support.QUIET_FLAG, path, cwd=self._repo.worktree,
         )
         return _support.commit_all(self._repo.worktree, "remove")
@@ -392,7 +392,7 @@ class PinnedListingTest(_FingerprintWorld):
         order_file.write_text(f"{_MOVED_PATH}\n")
         for key, setting in (*_PLANTED_CONFIG, (_ORDER_KEY, str(order_file))):
             with self.subTest(planted=key):
-                _support.run_git(
+                run_git(
                     "config", key, setting, cwd=self._repo.worktree,
                 )
 
@@ -458,18 +458,18 @@ class PinnedListingTest(_FingerprintWorld):
         ))
         origin, base, candidate = self._filtered_origin(scratch)
         clone = scratch / _CLONE_DIR
-        _support.run_git(
+        run_git(
             "clone", _QUIET, _BLOBLESS, _NO_CHECKOUT, _NO_LOCAL,
             f"file://{origin}", str(clone), cwd=scratch,
         )
-        _support.run_git(
+        run_git(
             "commit", _QUIET, _EMPTY_COMMIT, _support.MESSAGE_FLAG, "later",
-            cwd=origin, env_extra=_support.AUTHOR_ENV,
+            cwd=origin,
         )
         return clone, len(list((clone / _PACK_DIR).glob(_PACK_GLOB))), (
-            (FingerprintFailure.CONTENT_ABSENT, (base, candidate)),
+            (models.FingerprintFailure.CONTENT_ABSENT, (base, candidate)),
             (
-                FingerprintFailure.CANDIDATE_ABSENT,
+                models.FingerprintFailure.CANDIDATE_ABSENT,
                 (candidate, _support.head_of(origin)),
             ),
         )
@@ -478,10 +478,10 @@ class PinnedListingTest(_FingerprintWorld):
         """A repository that serves filtered clones, and the pair in it."""
         origin = scratch / _ORIGIN_DIR
         origin.mkdir()
-        _support.run_git(
+        run_git(
             "init", _QUIET, "-b", _support.BASE_BRANCH, ".", cwd=origin,
         )
-        _support.run_git(
+        run_git(
             "config", "uploadpack.allowFilter", "true", cwd=origin,
         )
         (origin / _support.SEED_FILE).write_text(_support.SEED_TEXT)
@@ -510,7 +510,7 @@ class StoredContentTest(_FingerprintWorld):
                 fingerprinted = self._fingerprint(candidate)
 
                 self.assertEqual(
-                    fingerprinted.failure, FingerprintFailure.CONTENT_ABSENT,
+                    fingerprinted.failure, models.FingerprintFailure.CONTENT_ABSENT,
                 )
                 self.assertEqual(fingerprinted.digest, "")
                 self.assertFalse(fingerprinted.is_fingerprinted)
@@ -530,7 +530,7 @@ class StoredContentTest(_FingerprintWorld):
             fingerprinted = self._fingerprint(self._vanishing)
 
         self.assertEqual(
-            fingerprinted.failure, FingerprintFailure.CONTENT_ABSENT,
+            fingerprinted.failure, models.FingerprintFailure.CONTENT_ABSENT,
         )
         self.assertEqual(fingerprinted.digest, "")
         self.assertFalse(fingerprinted.is_fingerprinted)
@@ -556,7 +556,7 @@ class StoredContentTest(_FingerprintWorld):
 
         self.assertEqual(
             self._fingerprint(candidate).failure,
-            FingerprintFailure.CONTENT_ABSENT,
+            models.FingerprintFailure.CONTENT_ABSENT,
         )
 
     def test_a_gitlink_is_not_required_here(self) -> None:
@@ -564,14 +564,14 @@ class StoredContentTest(_FingerprintWorld):
         # one, so requiring it would refuse a fingerprint to every candidate
         # that moves a gitlink -- which is every candidate that touches a
         # submodule at all.
-        _support.run_git(
+        run_git(
             "update-index", "--add", "--cacheinfo",
             f"160000,{_support.ABSENT_SHA},{_SUBMODULE_PATH}",
             cwd=self._repo.worktree,
         )
-        _support.run_git(
+        run_git(
             "commit", _support.QUIET_FLAG, _support.MESSAGE_FLAG, "gitlink",
-            cwd=self._repo.worktree, env_extra=_support.AUTHOR_ENV,
+            cwd=self._repo.worktree,
         )
 
         self.assertTrue(self._digest(_support.head_of(self._repo.worktree)))
@@ -597,7 +597,7 @@ class StoredContentTest(_FingerprintWorld):
         about the read that goes past it. The substituting case writes a whole
         valid object, which is the case nothing but `fsck` objects to.
         """
-        named = _support.run_git(
+        named = run_git(
             "rev-parse", f"{commit}:{path}", cwd=self._repo.worktree,
         ).strip()
         loose = (
@@ -650,7 +650,7 @@ class FingerprintFailureTest(_FingerprintWorld):
         fingerprinted = self._fingerprint(unrelated)
 
         self.assertEqual(
-            fingerprinted.failure, FingerprintFailure.DIFF_FAILED,
+            fingerprinted.failure, models.FingerprintFailure.DIFF_FAILED,
         )
         self.assertEqual(fingerprinted.digest, "")
         self.assertTrue(fingerprinted.detail)
@@ -668,7 +668,7 @@ class FingerprintFailureTest(_FingerprintWorld):
             fingerprinted = self._fingerprint(candidate)
 
         self.assertEqual(
-            fingerprinted.failure, FingerprintFailure.DIFF_FAILED,
+            fingerprinted.failure, models.FingerprintFailure.DIFF_FAILED,
         )
         self.assertEqual(fingerprinted.digest, "")
         self.assertEqual(fingerprinted.detail, _LISTING_DETAIL)
@@ -715,7 +715,7 @@ class FingerprintFailureTest(_FingerprintWorld):
 
                 self.assertEqual(
                     fingerprinted.failure,
-                    FingerprintFailure.DIFF_UNREADABLE,
+                    models.FingerprintFailure.DIFF_UNREADABLE,
                 )
                 self.assertEqual(fingerprinted.digest, "")
 
@@ -724,9 +724,9 @@ class FingerprintFailureTest(_FingerprintWorld):
         absent = _support.ABSENT_SHA
         candidate = self._opening_work()
         return (
-            ((absent, candidate), FingerprintFailure.BASE_ABSENT),
-            ((self._base, absent), FingerprintFailure.CANDIDATE_ABSENT),
-            ((absent, absent), FingerprintFailure.BASE_ABSENT),
+            ((absent, candidate), models.FingerprintFailure.BASE_ABSENT),
+            ((self._base, absent), models.FingerprintFailure.CANDIDATE_ABSENT),
+            ((absent, absent), models.FingerprintFailure.BASE_ABSENT),
         )
 
     def _commit_unrelated_history(self) -> str:
@@ -736,7 +736,7 @@ class FingerprintFailureTest(_FingerprintWorld):
         commits is a root commit: a candidate this clone holds, over content
         the base also has, with no commit in common to diff from.
         """
-        _support.run_git(
+        run_git(
             "checkout", _support.QUIET_FLAG, "--orphan", "unrelated",
             cwd=self._repo.worktree,
         )

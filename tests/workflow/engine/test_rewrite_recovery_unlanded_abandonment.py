@@ -34,6 +34,7 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport
 from orchestrator.github.pinned_state import PinnedEdit
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -59,12 +60,12 @@ def _unnames_the_replay(case: support.VerificationRecoveryCase) -> None:
 
 def _puts_the_remote_on(case: support.VerificationRecoveryCase, head: str) -> None:
     """Point `case`'s remote branch at `head`."""
-    case._git("update-ref", f"refs/heads/{git_support.BRANCH}", head, cwd=case._remote)
+    run_git("update-ref", f"refs/heads/{git_support.BRANCH}", head, cwd=case._remote)
 
 
 def _puts_the_checkout_on(case: support.VerificationRecoveryCase, head: str) -> None:
     """Reset `case`'s checkout onto `head`."""
-    case._git("reset", "--quiet", "--hard", head, cwd=case._wt)
+    run_git("reset", "--quiet", "--hard", head, cwd=case._wt)
 
 
 def _unread_behind_the_fetch(case: support.VerificationRecoveryCase):

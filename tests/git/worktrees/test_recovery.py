@@ -20,9 +20,9 @@ from tests.git.worktrees.recovery_test_support import (
     _temp_root,
 )
 from tests.support.git import (
-    _run_git,
     _seed_target_root,
     _spec_for,
+    run_git,
 )
 from tests.workflow.stages.question.question_test_support import _issue_branch
 
@@ -58,7 +58,7 @@ class BranchHasUnpushedCommitsRealGitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="bhpc-atBase-") as td:
             issue_number = 701
             target, base_sha = _seed_target_root(Path(td))
-            _run_git(
+            run_git(
                 GIT_BRANCH,
                 _issue_branch(issue_number, slug=REAL_GIT_SLUG),
                 base_sha,
@@ -101,13 +101,13 @@ class BranchHasUnpushedCommitsRealGitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="bhpc-noBase-") as td:
             issue_number = 703
             target, base_sha = _seed_target_root(Path(td))
-            _run_git(
+            run_git(
                 GIT_BRANCH,
                 _issue_branch(issue_number, slug=REAL_GIT_SLUG),
                 base_sha,
                 cwd=target,
             )
-            _run_git(
+            run_git(
                 GIT_UPDATE_REF,
                 "-d",
                 "refs/remotes/origin/main",
@@ -179,9 +179,9 @@ class BranchTipShaRealGitTest(unittest.TestCase):
                 _issue_branch(AHEAD_BRANCH_ISSUE_NUMBER, slug=REAL_GIT_SLUG),
             )
             fixture.commit("agent commit")
-            tip = _run_git(
+            tip = run_git(
                 GIT_REV_PARSE, fixture.branch, cwd=fixture.target,
-            ).stdout.strip()
+            ).strip()
             self.assertEqual(
                 recovery._branch_tip_sha(fixture.spec, fixture.branch),
                 tip,
@@ -202,7 +202,7 @@ class BranchTipShaRealGitTest(unittest.TestCase):
                 DUAL_BRANCH_ISSUE_NUMBER,
                 _flat_branch(DUAL_BRANCH_ISSUE_NUMBER),
             )
-            _run_git(GIT_BRANCH, namespaced, anchored.base_sha, cwd=anchored.target)
+            run_git(GIT_BRANCH, namespaced, anchored.base_sha, cwd=anchored.target)
             anchored.commit("discussion agent commit")
 
             self.assertEqual(

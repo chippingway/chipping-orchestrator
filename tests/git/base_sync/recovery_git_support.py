@@ -19,11 +19,8 @@ the attempt left.
 
 from __future__ import annotations
 
-import os
-import subprocess
 import tempfile
 from pathlib import Path
-from types import MappingProxyType
 from unittest import mock
 
 from orchestrator.config import models as _config_models
@@ -36,6 +33,8 @@ from tests.support.fakes import (
     FakePRRef,
     make_issue,
 )
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport, seeded_remote
 
 ISSUE = 7
 
@@ -52,8 +51,6 @@ REMOTE_NAME = "origin"
 LABEL = "in_review"
 
 VALIDATING = "workflow:validating"
-
-GIT = "git"
 
 PUSH = "push"
 
@@ -97,84 +94,18 @@ REBASED_EVENT = "base_rebased"
 # workflow takes of the checkout by path goes through.
 _WORKTREE_PATH = "orchestrator.git.worktrees.paths._worktree_path"
 
-_AUTHOR_ENV = MappingProxyType(
-    {
-        "GIT_AUTHOR_NAME": "Dev",
-        "GIT_AUTHOR_EMAIL": "dev@example.com",
-        "GIT_COMMITTER_NAME": "Dev",
-        "GIT_COMMITTER_EMAIL": "dev@example.com",
-    },
-)
-
-
-def run_git(*args: str, cwd: Path, authored: bool = False) -> str:
-    """Run one real `git` command in `cwd` and return its stdout."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    if authored:
-        env.update(_AUTHOR_ENV)
-    completed = subprocess.run(
-        [GIT, *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        env=env,
-        check=True,
-    )
-    return completed.stdout
-
 
 def commit(worktree: Path, filename: str, body: str, message: str) -> str:
     """Commit `body` into `filename` and return the resulting HEAD SHA."""
     (worktree / filename).write_text(body)
     run_git("add", ".", cwd=worktree)
-    run_git("commit", "-m", message, cwd=worktree, authored=True)
+    run_git("commit", "-m", message, cwd=worktree)
     return head_sha(worktree)
 
 
 def head_sha(cwd: Path, ref: str = HEAD_REF) -> str:
     """Resolve `ref` in `cwd` -- a worktree or the bare remote itself."""
     return run_git(REV_PARSE, ref, cwd=cwd).strip()
-
-
-def _local_fetch(_spec, refspec: str, *, cwd: Path):
-    """Stand in for the authenticated fetch against the local bare remote."""
-    return subprocess.run(
-        [GIT, "fetch", "--quiet", REMOTE_NAME, refspec],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        check=False,
-    )
-
-
-class _LocalLeasePush:
-    """Run the leased force-push the recovery reissues against the remote."""
-
-    def __init__(self) -> None:
-        self.leases: list[str] = []
-
-    def __call__(
-        self, _spec, worktree, branch, *,
-        force_with_lease=None, revision=None,
-    ):
-        self.leases.append(force_with_lease or "")
-        source = revision or HEAD_REF
-        pushed = subprocess.run(
-            [
-                GIT,
-                PUSH,
-                f"--force-with-lease=refs/heads/{branch}:{force_with_lease}",
-                REMOTE_NAME,
-                f"{source}:refs/heads/{branch}",
-            ],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-            check=False,
-        )
-        return pushed.returncode == 0
 
 
 class _RecoveryRepositoryBuilder:
@@ -185,30 +116,16 @@ class _RecoveryRepositoryBuilder:
         self._replays = replays
 
     def prepare(self) -> None:
-        self._init_remote()
+        fixture = self._fixture
+        remote, work = seeded_remote(fixture.tmpdir)
+        fixture.remote = remote
+        fixture.work = work
         self._seed_branch()
         self._rewrite_head()
         self._seed_issue()
 
-    def _init_remote(self) -> None:
-        fixture = self._fixture
-        fixture.remote = fixture.tmpdir / "remote.git"
-        subprocess.run(
-            [GIT, "init", "--bare", "-b", BASE_BRANCH, str(fixture.remote)],
-            check=True,
-            capture_output=True,
-        )
-        fixture.work = fixture.tmpdir / "work"
-        subprocess.run(
-            [GIT, "clone", str(fixture.remote), str(fixture.work)],
-            check=True,
-            capture_output=True,
-        )
-
     def _seed_branch(self) -> None:
         fixture = self._fixture
-        commit(fixture.work, "README.md", "hello\n", "initial")
-        run_git(PUSH, REMOTE_NAME, BASE_BRANCH, cwd=fixture.work)
         # The base the anchor's own contribution is read over, which is what
         # an adjudication of that commit would have been measured against.
         fixture.accepted_base = head_sha(fixture.work)
@@ -239,10 +156,7 @@ class _RecoveryRepositoryBuilder:
             )
             return
         self._advance_base()
-        run_git(
-            "rebase", f"{REMOTE_NAME}/{BASE_BRANCH}",
-            cwd=fixture.work, authored=True,
-        )
+        run_git("rebase", f"{REMOTE_NAME}/{BASE_BRANCH}", cwd=fixture.work)
         fixture.recovered = head_sha(fixture.work)
 
     def _advance_base(self) -> None:
@@ -312,12 +226,12 @@ class RecoveryGitFixtureMixin:
             ),
         )
         _RecoveryRepositoryBuilder(self, replays=self.replays).prepare()
-        self.push = _LocalLeasePush()
+        self.push = LocalTransport()
         self.enterContext(
-            mock.patch.object(branch_transport, AUTHED_FETCH, _local_fetch),
+            mock.patch.object(branch_transport, AUTHED_FETCH, self.push.fetch_refspec),
         )
         self.enterContext(
-            mock.patch.object(branch_transport, PUSH_BRANCH, self.push),
+            mock.patch.object(branch_transport, PUSH_BRANCH, self.push.push),
         )
         # A retry publishes the candidate read against the remote's own answer
         # for its branch, so that reading goes to the bare remote as well.
@@ -353,10 +267,9 @@ class RecoveryGitFixtureMixin:
     def advance_remote_out_of_band(self) -> str:
         """Land a commit on the PR branch from outside this worktree."""
         other = self.tmpdir / "other"
-        subprocess.run(
-            [GIT, "clone", "--branch", BRANCH, str(self.remote), str(other)],
-            check=True,
-            capture_output=True,
+        run_git(
+            "clone", "--branch", BRANCH, str(self.remote), str(other),
+            cwd=self.tmpdir,
         )
         pushed = commit(other, "hotfix.py", "hotfix\n", "fix: out of band")
         run_git(PUSH, REMOTE_NAME, BRANCH, cwd=other)

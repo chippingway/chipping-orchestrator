@@ -9,16 +9,14 @@ only be exercised against a repository with a commit in it.
 from __future__ import annotations
 
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
 from orchestrator.agents import processes
+from tests.support.git import run_git
 from tests.workflow.fixtures import TEST_BASE_BRANCH
 
-GIT_COMMAND = "git"
 QUIET_FLAG = "-q"
-WORKTREE_FLAG = "-C"
 GIT_CONFIG = "config"
 SEED_FILE = "seed"
 
@@ -37,29 +35,14 @@ class RegisteredCommunicate:
 class VerifyCommandsFixtureMixin:
     def setUp(self) -> None:
         self.worktree = Path(tempfile.mkdtemp())
-        worktree = str(self.worktree)
+        worktree = self.worktree
         # Initialize a git repo so the dirty-detection branch works.
-        subprocess.run(
-            [GIT_COMMAND, "init", QUIET_FLAG, "-b", TEST_BASE_BRANCH, worktree],
-            check=True,
-        )
-        subprocess.run(
-            [GIT_COMMAND, WORKTREE_FLAG, worktree, GIT_CONFIG, "user.email", "t@t"],
-            check=True,
-        )
-        subprocess.run(
-            [GIT_COMMAND, WORKTREE_FLAG, worktree, GIT_CONFIG, "user.name", "t"],
-            check=True,
-        )
-        (self.worktree / SEED_FILE).write_text("x")
-        subprocess.run(
-            [GIT_COMMAND, WORKTREE_FLAG, worktree, "add", "."],
-            check=True,
-        )
-        subprocess.run(
-            [GIT_COMMAND, WORKTREE_FLAG, worktree, "commit", QUIET_FLAG, "-m", SEED_FILE],
-            check=True,
-        )
+        run_git("init", QUIET_FLAG, "-b", TEST_BASE_BRANCH, cwd=worktree)
+        run_git(GIT_CONFIG, "user.email", "t@t", cwd=worktree)
+        run_git(GIT_CONFIG, "user.name", "t", cwd=worktree)
+        (worktree / SEED_FILE).write_text("x")
+        run_git("add", ".", cwd=worktree)
+        run_git("commit", QUIET_FLAG, "-m", SEED_FILE, cwd=worktree)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.worktree, ignore_errors=True)

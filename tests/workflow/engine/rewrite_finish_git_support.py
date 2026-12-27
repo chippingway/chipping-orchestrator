@@ -24,8 +24,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts
-from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _PushOutcome, _RewriteAttempt
+from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts, rewrite_handoffs as _handoffs
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource, VerifiedCommand
 from orchestrator.workflow.engine import (
@@ -39,6 +38,7 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome, FinishRoad, LandedFinish
 from tests.git.base_sync.real_git_test_support import PR_BRANCH, _RefreshBaseRealGitFixture
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_evidence_test_support as finish_support,
     rewrite_finish_readings as _readings,
@@ -63,12 +63,12 @@ _ORIGIN = "origin"
 
 def tree(case, revision: str) -> str:
     """The full tree `revision` carries in `case`'s checkout."""
-    return case._git("rev-parse", f"{revision}^{{tree}}", cwd=case._wt).strip()
+    return run_git("rev-parse", f"{revision}^{{tree}}", cwd=case._wt).strip()
 
 
 def remote_head(case) -> str:
     """Where `case`'s bare remote has the pull request's branch."""
-    return case._git("rev-parse", f"refs/heads/{BRANCH}", cwd=case._remote).strip()
+    return run_git("rev-parse", f"refs/heads/{BRANCH}", cwd=case._remote).strip()
 
 
 def invalidated(case) -> tuple:
@@ -92,15 +92,15 @@ def advances_the_base(case, *, net: bool = True) -> None:
     if net:
         return
     work = case._work
-    case._git("rm", _QUIET, "extra.txt", cwd=work)
-    case._git("commit", _QUIET, "-m", "base retreat", cwd=work, env_extra=case._author_env)
-    case._git("push", _QUIET, _ORIGIN, "main", cwd=work)
+    run_git("rm", _QUIET, "extra.txt", cwd=work)
+    run_git("commit", _QUIET, "-m", "base retreat", cwd=work)
+    run_git("push", _QUIET, _ORIGIN, "main", cwd=work)
 
 
 def pins_the_attempt(case, head: str) -> None:
     """Pin the attempt `case`'s rebase onto `head` made, the base tip read off the ref that rebase used."""
     case.state = case.gh.read_pinned_state(case.issue)
-    onto = case._git("rev-parse", f"refs/remotes/{_ORIGIN}/main", cwd=case._wt).strip()
+    onto = run_git("rev-parse", f"refs/remotes/{_ORIGIN}/main", cwd=case._wt).strip()
     attempted = finish_support.attempt_record(case.anchor, head, PR_NUMBER, REVIEWING, onto)
     for key, recorded in attempted.items():
         case.state.set(key, recorded)
@@ -116,7 +116,7 @@ class RealGitFinishCase(_RefreshBaseRealGitFixture):
         worktrees = self._tmpdir / "worktrees"
         self.enterContext(patch.object(config, "WORKTREES_DIR", worktrees))
         self.configures(f"test -f feature.py && echo '{CHECKED}'")
-        self._git("push", _QUIET, _ORIGIN, BRANCH, cwd=self._wt)
+        run_git("push", _QUIET, _ORIGIN, BRANCH, cwd=self._wt)
         self.anchor = self._wt_head()
         self.issue = make_issue(ISSUE, label=REVIEWING)
         self.gh = FakeGitHubClient([self.issue])
@@ -141,13 +141,13 @@ class RealGitFinishCase(_RefreshBaseRealGitFixture):
 
     def rebases_by_hand(self) -> str:
         """Rebase the checkout onto the moved base and push it over the anchor, as a refresh would; the new head."""
-        self._git("fetch", _QUIET, _ORIGIN, cwd=self._wt)
-        self._git(
-            "rebase", _QUIET, f"{_ORIGIN}/main", cwd=self._wt, env_extra=self._author_env,
+        run_git("fetch", _QUIET, _ORIGIN, cwd=self._wt)
+        run_git(
+            "rebase", _QUIET, f"{_ORIGIN}/main", cwd=self._wt,
         )
         head = self._wt_head()
         lease = f"--force-with-lease=refs/heads/{BRANCH}:{self.anchor}"
-        self._git("push", _QUIET, lease, _ORIGIN, f"HEAD:refs/heads/{BRANCH}", cwd=self._wt)
+        run_git("push", _QUIET, lease, _ORIGIN, f"HEAD:refs/heads/{BRANCH}", cwd=self._wt)
         self.pull_request.head.sha = head
         return head
 
@@ -170,15 +170,15 @@ class RealGitFinishCase(_RefreshBaseRealGitFixture):
         """
         if road is FinishRoad.PUBLICATION:
             pins_the_attempt(self, head)
-        attempt = _RewriteAttempt(anchor=self.anchor, pr_number=PR_NUMBER, stage=REVIEWING)
+        attempt = _handoffs._RewriteAttempt(anchor=self.anchor, pr_number=PR_NUMBER, stage=REVIEWING)
         candidate = _rewrite_facts._prepares_the_candidate(self._spec, self._wt, attempt, BRANCH)
-        outcome = _PushOutcome.ACCEPTED if road is FinishRoad.PUBLICATION else _PushOutcome.OBSERVED
+        outcome = _handoffs._PushOutcome.ACCEPTED if road is FinishRoad.PUBLICATION else _handoffs._PushOutcome.OBSERVED
         return (asks or _finish.finalizes)(LandedFinish(
             gh=self.gh,
             spec=self._spec,
             issue=self.issue,
             state=self.gh.read_pinned_state(self.issue),
-            landed=_LandedRewrite(candidate=candidate, outcome=outcome, remote=candidate.remote),
+            landed=_handoffs._LandedRewrite(candidate=candidate, outcome=outcome, remote=candidate.remote),
             label=self.gh.workflow_label(self.issue),
             road=road,
         ))

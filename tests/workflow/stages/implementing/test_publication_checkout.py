@@ -22,11 +22,11 @@ from orchestrator import config
 from orchestrator.git import branch_transport, push_questions, ref_transport
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import naming
-from orchestrator.workflow.stages.implementing import late_publication_state, late_push
+from orchestrator.workflow.stages.implementing import late_publication, late_publication_state, late_push
 from orchestrator.workflow.stages.implementing.late_gate_models import _Entered, _Gate
-from orchestrator.workflow.stages.implementing.late_publication import _PublishedCandidate
-from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo, _run_git
+from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 
 ISSUE = 300
 PR_NUMBER = 42
@@ -46,19 +46,16 @@ _HEAD_READ_WINDOW = "the post-push head read"
 # Each of those windows beside the park it leaves: none, save the head read's.
 _PAST_THE_PUSH = ((_PUSH_WINDOW, None), (_RECEIPT_WINDOW, None), (_HEAD_READ_WINDOW, "late_candidate_moved"))
 
-# Who commits on a switched checkout, named so no ambient git identity is needed.
-_OPERATOR = ("-c", "user.name=Operator", "-c", "user.email=operator@example.invalid")
-
 # An object id no repository here has, which no proof of a candidate can name.
 _MISSING = "0000000000000000000000000000000000000000"
 
 
 def _switch(worktree, *, commits: bool = False) -> None:
     """Switch `worktree` onto the flat branch at the commit it stands on -- an operator's commit on top -- once."""
-    if not _run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip():
-        _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
+    if not run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip():
+        run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
         if commits:
-            _run_git(*_OPERATOR, "commit", "-q", "--allow-empty", "-m", "operator work", cwd=worktree)
+            run_git("commit", "-q", "--allow-empty", "-m", "operator work", cwd=worktree)
 
 
 def _switching(worktree, through, *, behind: str = ""):
@@ -277,7 +274,7 @@ class UnpinnedPushCheckoutTest(unittest.TestCase):
 
     def _pushed(self) -> bool:
         """The seam's push of the planted commit, with no head frozen to lease it against."""
-        unpinned = _PublishedCandidate(held=False, revision=self.repo.published)
+        unpinned = late_publication._PublishedCandidate(held=False, revision=self.repo.published)
         return late_push._pushed(self.gate, self.branch, unpinned)
 
     def _read_remote(self, *_args):

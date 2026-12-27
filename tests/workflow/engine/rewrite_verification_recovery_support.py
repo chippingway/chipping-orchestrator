@@ -33,7 +33,7 @@ from orchestrator.agents import runner as _agent_runner
 from orchestrator.git import branch_transport
 from orchestrator.git.verification import runner as _verify_runner
 from orchestrator.workflow.engine import verification_settlement_state, verification_transaction
-from tests.git.base_sync.real_git_test_support import _LocalBranchPusher
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_evidence_test_support as _finish_support,
     rewrite_finish_git_support as git_support,
@@ -49,10 +49,7 @@ _MAIN = "main"
 _QUIET = "--quiet"
 
 # A commit another hand makes in the checkout, past whatever head it stands on.
-STRAY_COMMIT = (
-    "-c", "user.name=stray", "-c", "user.email=stray@example.invalid",
-    "commit", _QUIET, "--allow-empty", "-m", "stray",
-)
+STRAY_COMMIT = ("commit", _QUIET, "--allow-empty", "-m", "stray")
 
 # The client's steps a finish or a recovery dies at: the relabel, and the post
 # of the evidence artifact.
@@ -89,7 +86,7 @@ class VerificationRecoveryCase(git_support.RealGitFinishCase):
 
     def setUp(self) -> None:
         git_support.RealGitFinishCase.setUp(self)
-        self.pushes = Mock(side_effect=_LocalBranchPusher())
+        self.pushes = Mock(side_effect=self._transport.push)
         self.developer = Mock()
 
     def lands_a_reviewed_rebase(self) -> str:
@@ -230,8 +227,8 @@ def announced(case: VerificationRecoveryCase) -> list[str]:
 def advances_the_base_again(case: VerificationRecoveryCase) -> None:
     """Move `case`'s base once more, by a file of its own, past whatever the branch was rebased onto."""
     work = case._work
-    case._git("checkout", _QUIET, _MAIN, cwd=work)
+    run_git("checkout", _QUIET, _MAIN, cwd=work)
     (work / "later.txt").write_text("later base\n")
-    case._git("add", "later.txt", cwd=work)
-    case._git("commit", _QUIET, "-m", "later base advance", cwd=work, env_extra=case._author_env)
-    case._git("push", _QUIET, "origin", _MAIN, cwd=work)
+    run_git("add", "later.txt", cwd=work)
+    run_git("commit", _QUIET, "-m", "later base advance", cwd=work)
+    run_git("push", _QUIET, "origin", _MAIN, cwd=work)

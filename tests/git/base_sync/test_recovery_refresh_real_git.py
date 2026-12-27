@@ -223,7 +223,7 @@ class _ContendedPush:
         self.met.extend((refreshing.said(), dispatching.said()))
         self._case.assertEqual(refreshing.exited(), 0)
         self._case.assertEqual(dispatching.let_go(), 0)
-        return self._case.push(*args, **kwargs)
+        return self._case.push.push(*args, **kwargs)
 
 
 def _elsewhere(case: ContendedRecoveryRealGitTest, program: str) -> _processes.OtherProcess:

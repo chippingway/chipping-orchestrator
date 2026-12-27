@@ -25,8 +25,9 @@ from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import naming
 from orchestrator.workflow.stages.conflicts import handoff, publication
 from orchestrator.workflow.stages.conflicts.models import _ConflictContext, _Replayed, _WorktreeSync
-from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo, _run_git
+from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 
 ISSUE = 300
 PR_NUMBER = 42
@@ -43,8 +44,8 @@ def _switching_ahead_of(worktree, through):
     """`through`, with `worktree` switched onto the flat branch ahead of its first call."""
 
     def wrapper(*args, **kwargs):
-        if not _run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip():
-            _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
+        if not run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip():
+            run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
         return through(*args, **kwargs)
     return wrapper
 
@@ -110,9 +111,9 @@ class ConflictHandoffCheckoutTest(_HandoffCheckoutCase):
         """Land the write, switching the checkout onto the flat branch behind the one carrying the round's claim."""
         written = self._write(issue, state)
         worktree = self.repo.worktree
-        switched = _run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip()
+        switched = run_git("branch", "--list", _FLAT_BRANCH, cwd=worktree).strip()
         if state.get(_CLAIM) and not switched:
-            _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
+            run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=worktree)
         return written
 
 
@@ -157,7 +158,7 @@ class NoOpFlipCheckoutTest(_HandoffCheckoutCase):
         """Send the event, switching the checkout onto the flat branch behind the one counting the round."""
         sent = self._emit(event, **payload)
         if event == _ROUND:
-            _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=self.repo.worktree)
+            run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=self.repo.worktree)
         return sent
 
 

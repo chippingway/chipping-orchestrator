@@ -23,6 +23,7 @@ from orchestrator.workflow.engine import (
     verification_record_state as _record_state,
     verification_settlement_state as _settlement,
 )
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -84,7 +85,7 @@ class EvictedHistoryRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         # replay's push landed, so the rollback parks with nothing pushed
         # over it, the successor kept as that road wrote it.
         successor = self._evicts()[2]
-        self._git("update-ref", f"refs/heads/{git_support.BRANCH}", self.anchor, cwd=self._remote)
+        run_git("update-ref", f"refs/heads/{git_support.BRANCH}", self.anchor, cwd=self._remote)
         self.pull_request.head.sha = self.anchor
 
         self.recovers()

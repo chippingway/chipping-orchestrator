@@ -27,7 +27,7 @@ from orchestrator.git.worktrees import paths
 from tests.git.worktrees import candidate_refs as _candidate_refs, candidate_remotes as _candidate_remotes
 from tests.git.worktrees.artifact_git import BASE_BRANCH
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 CLONE_NAME = "target"
@@ -61,14 +61,14 @@ class _CandidateWorld(_candidate_remotes._CandidateRemotes):
         names. A case that needs two branches to disagree would then be
         asserting that they agree.
         """
-        made = _run_git(
+        made = run_git(
             "commit-tree",
             _candidate_refs._revision(root, f"{start}^{{tree}}"),
             "-p", _candidate_refs._revision(root, start),
             "-m", f"{COMMIT_MESSAGE} on {branch}",
             cwd=root,
         )
-        tip = (made.stdout or "").strip()
+        tip = made.strip()
         _candidate_refs._branch_at(root, branch, tip)
         return tip
 
@@ -91,7 +91,7 @@ class _CandidateWorld(_candidate_remotes._CandidateRemotes):
         running then can still be holding it.
         """
         worktree.parent.mkdir(parents=True, exist_ok=True)
-        _run_git(
+        run_git(
             "worktree", "add", _candidate_refs.QUIET, str(worktree), branch,
             cwd=spec.target_root,
         )
@@ -105,8 +105,8 @@ def _checkout_git_dir(worktree: Path) -> Path:
     own under the parent's `worktrees/` and the `.git` at its root is a file
     pointing there.
     """
-    located = _run_git("rev-parse", "--absolute-git-dir", cwd=worktree)
-    return Path((located.stdout or "").strip())
+    located = run_git("rev-parse", "--absolute-git-dir", cwd=worktree)
+    return Path(located.strip())
 
 
 def _index_path(worktree: Path) -> Path:
@@ -145,5 +145,5 @@ def _foreign_checkout(spec: _config_models.RepoSpec, issue_number: int) -> Path:
     """Put a repository of somebody else's where the checkout belongs."""
     worktree = paths._worktree_path(spec, issue_number)
     worktree.mkdir(parents=True)
-    _run_git("init", _candidate_refs.QUIET, "-b", BASE_BRANCH, cwd=worktree)
+    run_git("init", _candidate_refs.QUIET, "-b", BASE_BRANCH, cwd=worktree)
     return worktree

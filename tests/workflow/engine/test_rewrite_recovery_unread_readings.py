@@ -22,7 +22,6 @@ runs, pushes, or announces again, and no developer is launched.
 """
 from __future__ import annotations
 
-import hashlib
 import unittest
 from dataclasses import replace
 from functools import partial
@@ -37,6 +36,7 @@ from orchestrator.workflow.engine import (
     report_records,
     review_subjects,
 )
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_verification_recovery_support as support,
 )
@@ -52,10 +52,10 @@ _UNREAD_PULL_REQUEST = report_evidence_models.ReportEvidence(
 )
 
 # A requirements revision no reviewer was handed, for a review subject moved on the comment.
-_ELSEWHERE = hashlib.sha256(b"requirements nobody was handed").hexdigest()
+_ELSEWHERE = "d61f0687013bccf948d98ba0ceb6bf494f61aedd1749bf35f298ab91e6022ce6"
 
 # A source head no reviewer was handed, for a settled report moved on the comment.
-_ELSEWHERE_HEAD = hashlib.sha1(b"a head nobody reviewed").hexdigest()
+_ELSEWHERE_HEAD = "6a600ff2ae69f9e18feb18589aa2fbd4fc02ab6a"
 
 # Which of a recovery's checkout readings proves no head, numbered in the order
 # the recovery takes them: the one its candidate is read with, and the last
@@ -186,13 +186,13 @@ class UnreadCheckoutRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         # same, so the run is abandoned and the route held. With the base
         # put back, the head is routed with nothing run or recorded.
         head, captured = self.captures()
-        onto = self._git("rev-parse", "refs/heads/main", cwd=self._remote).strip()
+        onto = run_git("rev-parse", "refs/heads/main", cwd=self._remote).strip()
 
         self._recovers_over_an_unread_local_base(head)
 
         self.assert_held(None)
         self.assert_abandoned(captured)
-        self._git("update-ref", "refs/heads/main", onto, cwd=self._remote)
+        run_git("update-ref", "refs/heads/main", onto, cwd=self._remote)
         self.recovers()
         self.assert_abandoned(captured)
         self.assert_recovered(head)

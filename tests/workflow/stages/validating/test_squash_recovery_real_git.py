@@ -23,12 +23,13 @@ import unittest
 
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.workflow.late_split import collapses as _collapses
+from tests.support.git import run_git
 from tests.workflow.stages.validating import (
     approval_commit_test_support as _one,
     review_write_test_support as _roads,
 )
 from tests.workflow.stages.validating.squash_recovery_git_support import HalfMadeCollapseWorld
-from tests.workflow.stages.validating.squash_tick_git_support import APPROVED_COMMITS, ISSUE_NUMBER, run_git
+from tests.workflow.stages.validating.squash_tick_git_support import APPROVED_COMMITS, ISSUE_NUMBER
 
 LABEL_DOCUMENTING = "workflow:documenting"
 

@@ -22,8 +22,9 @@ from orchestrator.git import branch_transport
 from orchestrator.git.worktrees import naming
 from orchestrator.workflow.engine import content_hash
 from orchestrator.workflow.stages.implementing import handler
-from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo, _run_git
+from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 
 ISSUE = 300
 PR_NUMBER = 42
@@ -87,7 +88,7 @@ class PlanHandoffCheckoutTest(unittest.TestCase):
 
     def _switch(self) -> None:
         """Switch the checkout onto the flat branch at its head, with an operator's edit beside it."""
-        _run_git("checkout", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.repo.worktree)
+        run_git("checkout", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.repo.worktree)
         (self.repo.worktree / _README).write_text(OPERATOR_EDIT)
         self.switched = True
 
@@ -116,8 +117,8 @@ class ReadOnlyRelabelCheckoutTest(unittest.TestCase):
         branch = naming._branch_name(self.repo.spec, ISSUE)
         self.repo.plant(self, ISSUE, branch)
         # Nobody amended the plan: the remote head is the one the round published.
-        _run_git("push", "-q", "--force", "origin", branch, cwd=self.repo.spec.target_root)
-        _run_git("checkout", "-q", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.repo.worktree)
+        run_git("push", "-q", "--force", "origin", branch, cwd=self.repo.spec.target_root)
+        run_git("checkout", "-q", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.repo.worktree)
         self.gh = FakeGitHubClient()
         self.issue = make_issue(ISSUE, label="workflow:implementing")
         self.gh.add_issue(self.issue)

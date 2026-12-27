@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 import shlex
-import subprocess
 import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.git.verification import models, output, process, runner
 from tests.git.verification import command_helpers
+from tests.support.git import run_git
 
 VERIFY_FAILED = "failed"
 VERIFY_OK = "ok"
@@ -38,12 +38,7 @@ _MULTIBYTE_CASES = MappingProxyType({
 
 
 def _rev_parse(worktree, revision: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(worktree), "rev-parse", revision],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    return run_git("rev-parse", revision, cwd=worktree).strip()
 
 
 class RunVerifyCommandsTest(

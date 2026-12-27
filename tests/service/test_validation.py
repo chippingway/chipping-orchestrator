@@ -20,7 +20,7 @@ from orchestrator.service.validation import (
 )
 from tests.service.service_test_support import refusal
 from tests.support.checkouts import committed_checkout
-from tests.support.git import _run_git
+from tests.support.git import _git_env, run_git
 
 _CLONE_ADVICE = "give the top of a local clone or linked worktree"
 _NOT_TOP = "has no .git of its own, so it is not the top of a git checkout"
@@ -70,7 +70,7 @@ class _ClonesCase(unittest.TestCase):
         self._scratch = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self._clone = committed_checkout(self._scratch / "clone")
         self._linked = self._scratch / _LINKED
-        _run_git("worktree", "add", "-q", str(self._linked), cwd=self._clone)
+        run_git("worktree", "add", "-q", str(self._linked), cwd=self._clone)
 
 
 class CloneValidatorTest(_ClonesCase):
@@ -118,7 +118,7 @@ class CloneValidatorTest(_ClonesCase):
         (self._scratch / "plain").mkdir()
         (self._clone / "nested").mkdir()
         bare = self._scratch / "bare.git"
-        _run_git("init", "-q", "--bare", str(bare), cwd=self._scratch)
+        run_git("init", "-q", "--bare", str(bare), cwd=self._scratch)
         for path, reason in (
             (self._scratch / "missing", "does not exist"),
             (self._scratch / "file", "is not a directory"),
@@ -238,7 +238,7 @@ class EntryFieldValidatorTest(unittest.TestCase):
         checked = subprocess.run(
             ("git", "check-ref-format", "--branch", branch),
             cwd=outside,
-            env={**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(outside).parent)},
+            env={**_git_env(), "GIT_CEILING_DIRECTORIES": str(Path(outside).parent)},
             capture_output=True,
             check=False,
         )

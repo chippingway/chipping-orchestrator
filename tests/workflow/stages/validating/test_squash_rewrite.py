@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 
 EXECUTABLE_MODE = 0o755
@@ -46,7 +47,7 @@ class SquashRewriteRealGitTest(
         self.assertEqual(self._commits_on_branch(), original_subjects)
         # The mixed reset restores the index, and the working tree already
         # matched the original HEAD, so the checkout should be clean.
-        status = squash_support.run_git("status", "--porcelain", cwd=self.work)
+        status = run_git("status", "--porcelain", cwd=self.work)
         self.assertEqual(status.strip(), "")
 
     def test_never_executes_planted_fsmonitor(self) -> None:
@@ -99,7 +100,7 @@ class SquashRewriteRealGitTest(
 
         for pretty in (AUTHOR_FORMAT, COMMITTER_FORMAT):
             with self.subTest(pretty=pretty):
-                stamped = squash_support.run_git(
+                stamped = run_git(
                     GIT_LOG,
                     LAST_COMMIT,
                     pretty,
@@ -118,13 +119,13 @@ class SquashRewriteRealGitTest(
         )
         hook.write_text("\n".join((*hook_lines, "")))
         hook.chmod(EXECUTABLE_MODE)
-        squash_support.run_git(
+        run_git(
             "config",
             "core.fsmonitor",
             str(hook),
             cwd=self.work,
         )
-        squash_support.run_git("status", "--porcelain", cwd=self.work)
+        run_git("status", "--porcelain", cwd=self.work)
         self.assertTrue(
             marker.exists() and marker.read_text().strip(),
             "planted fsmonitor did not run for a plain git status",

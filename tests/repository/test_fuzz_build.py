@@ -32,6 +32,8 @@ from tempfile import TemporaryDirectory
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
+from tests.support.git import run_git
+
 _ROOT = Path(__file__).resolve().parents[2]
 _FUZZ = _ROOT / "fuzz"
 _ENCODING = "utf-8"
@@ -92,10 +94,7 @@ def _docker_builds() -> bool:
 
 def _tracked() -> list[str]:
     """The files the index tracks, read without walking the working tree."""
-    listed = subprocess.run(
-        ("git", "ls-files", "-z", "--cached"),
-        cwd=_ROOT, capture_output=True, text=True, check=True, timeout=_TIMEOUT_SECONDS,
-    ).stdout.split("\0")
+    listed = run_git("ls-files", "-z", "--cached", cwd=_ROOT, timeout=_TIMEOUT_SECONDS).split("\0")
     return [
         relative for relative in listed
         if relative and (_ROOT / relative).is_file()

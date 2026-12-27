@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_gate_support import (
     SQUASH_PR_NUMBER,
@@ -277,7 +278,7 @@ class SquashUnreferencedRealGitTest(
         self.assertTrue(squash_run.success, squash_run.error)
         self.assertGreater(squash_run.count, 1)
         self.assertEqual(
-            squash_support.run_git(
+            run_git(
                 "log", "-1", "--pretty=%B", cwd=self.work,
             ).strip(),
             subject,

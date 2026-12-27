@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
-import subprocess
 import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator.agents import processes
 from orchestrator.git.verification import probes, process, runner
 from tests.git.verification import command_helpers
+from tests.support.git import run_git
 
 VERIFY_HEAD_CHANGED = "head_changed"
 VERIFY_TREE_CHANGED = "tree_changed"
@@ -18,19 +18,12 @@ VERIFY_DIRTY = "dirty"
 VERIFY_OK = "ok"
 PASSING_COMMAND = "true"
 LEFTOVER_FILE = "leftover.txt"
-GIT_COMMAND = "git"
-WORKTREE_FLAG = "-C"
 HEAD = "HEAD"
 TREE_OF_HEAD = "HEAD^{tree}"
 
 
 def _git(worktree, *args: str) -> str:
-    return subprocess.run(
-        [GIT_COMMAND, WORKTREE_FLAG, str(worktree), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    return run_git(*args, cwd=worktree).strip()
 
 
 def _rev_parse(worktree, revision: str) -> str:

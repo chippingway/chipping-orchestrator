@@ -44,6 +44,7 @@ from functools import partial
 from unittest.mock import patch
 
 from orchestrator.workflow.engine import verification_record_state as _record_state
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -82,9 +83,9 @@ def _publishes_a_newer_head(case: support.CapturedRunCase, replay: str, recorded
     bound to the newer head, its tree, and the review subject settled for it.
     The checkout is put back on `replay`, the head the attempt's record names.
     """
-    case._git(*support.STRAY_COMMIT, cwd=case._wt)
+    run_git(*support.STRAY_COMMIT, cwd=case._wt)
     newer = case._wt_head()
-    case._git("push", "--quiet", "origin", git_support.BRANCH, cwd=case._wt)
+    run_git("push", "--quiet", "origin", git_support.BRANCH, cwd=case._wt)
     case.pull_request.head.sha = newer
     case.state = case.gh.read_pinned_state(case.issue)
     report.settles_report(case, 3, report.LATER_REPORT_TEXT, head=newer)
@@ -94,7 +95,7 @@ def _publishes_a_newer_head(case: support.CapturedRunCase, replay: str, recorded
     binding = replace(
         recorded.binding, target=target, tested_sha=newer, tested_tree=git_support.tree(case, newer),
     )
-    case._git("reset", "--quiet", "--hard", replay, cwd=case._wt)
+    run_git("reset", "--quiet", "--hard", replay, cwd=case._wt)
     return _records_newer(case, binding, recorded.commands)
 
 

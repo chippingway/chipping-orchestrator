@@ -14,7 +14,6 @@ from orchestrator.git import branch_transport, commands
 from orchestrator.git.worktrees import anchoring as _anchoring, cleanup, creation, naming as _naming, paths
 from orchestrator.git.worktrees.models import ProbeAnswer
 from tests.git.worktrees import lifecycle_test_support as _support
-from tests.git.worktrees.lifecycle_test_support import _GitRecorder
 from tests.git.worktrees.real_git_test_support import (
     AMENDED_PLAN_TEXT,
     PLAN_PATH,
@@ -22,8 +21,8 @@ from tests.git.worktrees.real_git_test_support import (
     _AmendedPlanRepo,
     _MergedPlanRepo,
     _RealGitWorktreeRepo,
-    _run_git,
 )
+from tests.support.git import run_git
 
 FAKE_WORKTREE = Path("/tmp/wt-not-real")
 PRIVATE_REMOTE = "private"
@@ -295,7 +294,7 @@ class StaleWorktreeTest(unittest.TestCase):
         # tree's root, so every road refuses it with its files in place.
         repo = _RealGitWorktreeRepo()
         repo.prepare(self)
-        _run_git("checkout", "-q", "-b", _support.ISSUE_BRANCH, cwd=repo.spec.target_root)
+        run_git("checkout", "-q", "-b", _support.ISSUE_BRANCH, cwd=repo.spec.target_root)
         self.enterContext(patch.object(config, "WORKTREES_DIR", repo.spec.target_root / SHADOW_DIR))
         directory = paths._worktree_path(repo.spec, _support.ISSUE_NUMBER)
         directory.mkdir(parents=True)
@@ -343,7 +342,7 @@ class HasNewCommitsTest(unittest.TestCase):
     def test_rev_list_references_per_spec_remote(self) -> None:
         # With REPOS driving a non-default remote, a hardcoded `origin`
         # would read the wrong upstream and report stale commits.
-        recorder = _GitRecorder()
+        recorder = _support._GitRecorder()
         with patch.object(commands, "_git", recorder):
             creation._has_new_commits(_support._spec(PRIVATE_REMOTE), FAKE_WORKTREE)
         args, cwd = recorder.calls[0]
@@ -354,7 +353,7 @@ class HasNewCommitsTest(unittest.TestCase):
     def test_count_decides_the_verdict(self) -> None:
         # Empty output is what a worktree sitting exactly at base reports.
         for stdout, expected in (("3\n", True), ("0\n", False), ("", False)):
-            recorder = _GitRecorder(commit_probe=_support._git_result(stdout=stdout))
+            recorder = _support._GitRecorder(commit_probe=_support._git_result(stdout=stdout))
             with (
                 self.subTest(stdout=stdout),
                 patch.object(commands, "_git", recorder),
@@ -367,7 +366,7 @@ class HasNewCommitsTest(unittest.TestCase):
     def test_probe_failure_reports_no_commits(self) -> None:
         # A transient rev-list failure must not read as unpushed work, or
         # the creators would reuse a stale worktree indefinitely.
-        recorder = _GitRecorder(commit_probe=_support._git_result(returncode=1))
+        recorder = _support._GitRecorder(commit_probe=_support._git_result(returncode=1))
         with patch.object(commands, "_git", recorder):
             self.assertFalse(
                 creation._has_new_commits(_support._spec(), FAKE_WORKTREE),
@@ -621,11 +620,11 @@ class MergedPlanHandoffTest(unittest.TestCase):
         # no checkout of the issue's own, with nothing reset anywhere.
         shadow = self._repo.worktree.parent / SHADOW_DIR
         shadow.mkdir()
-        _run_git(
+        run_git(
             GIT_CONFIG, WORKTREE_CONFIG_EXTENSION, "true",
             cwd=self._repo.worktree,
         )
-        _run_git(
+        run_git(
             GIT_CONFIG, WORKTREE_SCOPE, CORE_WORKTREE, str(shadow),
             cwd=self._repo.worktree,
         )

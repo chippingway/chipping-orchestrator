@@ -26,6 +26,7 @@ from unittest.mock import patch
 
 from orchestrator.git.base_sync import rewrite_facts
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -44,7 +45,7 @@ def _hangs(case: support.CapturedRunCase, owner, step: str, nth: int, raced) -> 
 
 def _moves_the_branch(case: support.CapturedRunCase) -> None:
     """Point the pull request's branch, on the remote and on GitHub, back at the head the rebase replaced."""
-    case._git("update-ref", f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
+    run_git("update-ref", f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
     case.pull_request.head.sha = case.anchor
 
 

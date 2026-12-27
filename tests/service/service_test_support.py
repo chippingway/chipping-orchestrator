@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from orchestrator.service import token_probe
 from orchestrator.service.validation import FieldError
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 # What a fake GitHub answers a path with: a status and the JSON document it
 # carries -- or, as bytes, a body that is not JSON -- or the error the
@@ -34,11 +34,11 @@ def refusal(validator: Callable[..., object], *answer: object, **chosen: object)
 
 def add_remote(clone: Path, name: str, url: str, default_branch: str | None = None) -> None:
     """Add a remote to ``clone``, recording ``default_branch`` as its HEAD the way a clone does."""
-    _run_git("remote", "add", name, url, cwd=clone)
+    run_git("remote", "add", name, url, cwd=clone)
     if default_branch is not None:
         branch = f"refs/remotes/{name}/{default_branch}"
-        _run_git("update-ref", branch, "HEAD", cwd=clone)
-        _run_git("symbolic-ref", f"refs/remotes/{name}/HEAD", branch, cwd=clone)
+        run_git("update-ref", branch, "HEAD", cwd=clone)
+        run_git("symbolic-ref", f"refs/remotes/{name}/HEAD", branch, cwd=clone)
 
 
 class FakeGitHub:

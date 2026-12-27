@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
@@ -25,11 +26,25 @@ _FOREIGN_OWNER_ENV = MappingProxyType({
 def _git_env() -> dict:
     """Hermetic git env: detached from the operator's global / system
     config and with a deterministic author/committer so the test does
-    not depend on the host's `~/.gitconfig`."""
+    not depend on the host's `~/.gitconfig`.
+
+    Every `GIT_*` variable the suite was started with is dropped first: an
+    exported identity, editor, config parameter, or repository location
+    (`GIT_DIR`, as a hook sets it) would otherwise reach each repository a
+    test builds. `XDG_CONFIG_HOME` names a directory that cannot exist, so
+    the per-user ignore and attributes files git reads by default -- under
+    it, or under `$HOME/.config` when it is unset -- are never found.
+    """
+    inherited = {
+        name: setting
+        for name, setting in os.environ.items()
+        if not name.startswith("GIT_")
+    }
     return {
-        **os.environ,
+        **inherited,
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_SYSTEM": os.devnull,
+        "XDG_CONFIG_HOME": os.devnull,
         "GIT_AUTHOR_NAME": "orchestrator-test",
         "GIT_AUTHOR_EMAIL": "orchestrator-test@example.invalid",
         "GIT_COMMITTER_NAME": "orchestrator-test",
@@ -38,15 +53,28 @@ def _git_env() -> dict:
     }
 
 
-def _run_git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
+def run_git(
+    *args: str,
+    cwd: Path,
+    env_extra: Mapping[str, str] | None = None,
+    timeout: float | None = None,
+) -> str:
+    """Run one git command in `cwd` under `_git_env()` and return its stdout.
+
+    `env_extra` is laid over the hermetic environment, never under it. A
+    command git refuses raises `CalledProcessError`, which keeps its exit
+    status, stdout, and stderr for a caller that answers the refusal; one
+    running past `timeout` seconds raises `TimeoutExpired`.
+    """
     return subprocess.run(
         ["git", *args],
         cwd=str(cwd),
         check=True,
         capture_output=True,
         text=True,
-        env=_git_env(),
-    )
+        env={**_git_env(), **(env_extra or {})},
+        timeout=timeout,
+    ).stdout
 
 
 def _seed_target_root(td: Path) -> tuple[Path, str]:
@@ -59,8 +87,8 @@ def _seed_target_root(td: Path) -> tuple[Path, str]:
     """
     target = td / "target"
     target.mkdir()
-    _run_git(_INIT, "-q", "-b", "main", cwd=target)
-    _run_git(
+    run_git(_INIT, "-q", "-b", "main", cwd=target)
+    run_git(
         "commit",
         "--allow-empty",
         "-q",
@@ -68,12 +96,12 @@ def _seed_target_root(td: Path) -> tuple[Path, str]:
         "init",
         cwd=target,
     )
-    base_sha = _run_git(
+    base_sha = run_git(
         "rev-parse",
         "HEAD",
         cwd=target,
-    ).stdout.strip()
-    _run_git(
+    ).strip()
+    run_git(
         "update-ref",
         "refs/remotes/origin/main",
         base_sha,
@@ -106,8 +134,8 @@ def _claim_work_tree(enclosing: Path, name: str) -> Path:
     directory's own `.git` from one that lets git look around it. The
     directory itself is left for the caller to create.
     """
-    _run_git(_INIT, str(enclosing), cwd=enclosing.parent)
-    _run_git("config", "core.worktree", str(enclosing / name), cwd=enclosing)
+    run_git(_INIT, str(enclosing), cwd=enclosing.parent)
+    run_git("config", "core.worktree", str(enclosing / name), cwd=enclosing)
     return enclosing / name
 
 
@@ -119,7 +147,7 @@ def _foreign_owner_settings(scratch: Path) -> dict[str, str] | None:
     nothing a test could prove with them.
     """
     probe_repository = scratch / "foreign-owner-probe"
-    _run_git(_INIT, str(probe_repository), cwd=scratch)
+    run_git(_INIT, str(probe_repository), cwd=scratch)
     opened = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
         cwd=str(probe_repository),

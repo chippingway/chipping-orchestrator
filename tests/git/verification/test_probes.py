@@ -11,7 +11,6 @@ is the whole question.
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import tempfile
@@ -21,9 +20,9 @@ from unittest.mock import patch
 
 from orchestrator.git import commands
 from orchestrator.git.verification import probes, status as _worktree_status
+from tests.support.git import run_git
 from tests.workflow.fixtures import TEST_BASE_BRANCH
 
-GIT_COMMAND = "git"
 QUIET_FLAG = "-q"
 GIT_CONFIG = "config"
 HARDENED_GIT = "_git_hardened"
@@ -71,17 +70,6 @@ PORCELAIN_CASES = (
 def _completed(returncode: int, stdout: str) -> subprocess.CompletedProcess:
     """Return a git result carrying the given exit status and stdout."""
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout)
-
-
-def _run_git(*args: str, cwd: Path) -> None:
-    subprocess.run(
-        [GIT_COMMAND, *args],
-        cwd=str(cwd),
-        check=True,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
 
 
 class IdentityShaProbeTest(unittest.TestCase):
@@ -230,12 +218,12 @@ class WorktreeDirtyFilesHardeningTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, str(self.tmpdir), ignore_errors=True)
         self.work = self.tmpdir / "work"
         self.work.mkdir()
-        _run_git("init", QUIET_FLAG, "-b", TEST_BASE_BRANCH, cwd=self.work)
-        _run_git(GIT_CONFIG, "user.email", "t@t", cwd=self.work)
-        _run_git(GIT_CONFIG, "user.name", "t", cwd=self.work)
+        run_git("init", QUIET_FLAG, "-b", TEST_BASE_BRANCH, cwd=self.work)
+        run_git(GIT_CONFIG, "user.email", "t@t", cwd=self.work)
+        run_git(GIT_CONFIG, "user.name", "t", cwd=self.work)
         (self.work / SEED_FILE).write_text("x\n")
-        _run_git("add", ".", cwd=self.work)
-        _run_git("commit", QUIET_FLAG, "-m", SEED_FILE, cwd=self.work)
+        run_git("add", ".", cwd=self.work)
+        run_git("commit", QUIET_FLAG, "-m", SEED_FILE, cwd=self.work)
 
     def test_blocks_planted_fsmonitor_reports_dirty(self) -> None:
         # Hook + marker live outside the worktree so they are not themselves
@@ -247,13 +235,13 @@ class WorktreeDirtyFilesHardeningTest(unittest.TestCase):
             f"#!/bin/sh\nprintf ran >> '{marker}'\nprintf '/\\000'\n"
         )
         hook.chmod(EXECUTABLE_MODE)
-        _run_git(GIT_CONFIG, "core.fsmonitor", str(hook), cwd=self.work)
+        run_git(GIT_CONFIG, "core.fsmonitor", str(hook), cwd=self.work)
 
         (self.work / LEFTOVER_FILE).write_text("leak\n")
         # Prove the planted hook is genuinely honored: a plain, unhardened
         # index refresh fires it. Without this the empty-marker assertion
         # below could pass simply because the hook was never wired.
-        _run_git("status", "--porcelain", cwd=self.work)
+        run_git("status", "--porcelain", cwd=self.work)
         self.assertTrue(
             marker.exists() and marker.read_text(),
             "planted fsmonitor never fired for a plain git status; the test cannot detect a regression",
@@ -275,12 +263,12 @@ class WorktreeDirtyFilesHardeningTest(unittest.TestCase):
         head1 = probes._head_sha(self.work)
         tree1 = probes._tree_sha(self.work, head1)
         (self.work / "file2.txt").write_text("mutation\n")
-        _run_git("add", ".", cwd=self.work)
-        _run_git("commit", QUIET_FLAG, "-m", "second commit", cwd=self.work)
+        run_git("add", ".", cwd=self.work)
+        run_git("commit", QUIET_FLAG, "-m", "second commit", cwd=self.work)
         head2 = probes._head_sha(self.work)
         tree2 = probes._tree_sha(self.work, head2)
         self.assertNotEqual(tree1, tree2)
-        _run_git("replace", head1, head2, cwd=self.work)
+        run_git("replace", head1, head2, cwd=self.work)
 
         # Prove the planted replacement is honored by a plain read, so the
         # hardened answer below is the envelope refusing it.
@@ -304,7 +292,7 @@ class WorktreeDirtyFilesHardeningTest(unittest.TestCase):
 
     def _tags_head(self) -> str:
         """Tag HEAD with an annotated tag, and hand back the tag object's own id."""
-        _run_git("-c", "tag.gpgsign=false", "tag", "-a", "-m", SEED_FILE, SEED_FILE, cwd=self.work)
+        run_git("-c", "tag.gpgsign=false", "tag", "-a", "-m", SEED_FILE, SEED_FILE, cwd=self.work)
         listed = commands._git("for-each-ref", "--format=%(objectname)", "refs/tags", cwd=self.work)
         return listed.stdout.strip()
 

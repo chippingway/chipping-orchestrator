@@ -20,8 +20,9 @@ from orchestrator.git import commands
 from orchestrator.git.worktrees import creation, naming
 from orchestrator.workflow.stages.documenting import subject
 from orchestrator.workflow.stages.documenting.models import _DocumentingContext
-from tests.git.worktrees.real_git_test_support import _RealGitWorktreeRepo, _run_git
+from tests.git.worktrees.real_git_test_support import _RealGitWorktreeRepo
 from tests.support.fakes import FakeGitHubClient, make_issue
+from tests.support.git import run_git
 
 ISSUE = 7
 PR_NUMBER = 42
@@ -95,11 +96,11 @@ class SubjectCheckoutTest(unittest.TestCase):
 
     def _switch(self) -> None:
         """Switch the checkout onto the flat branch at the docs commit."""
-        _run_git("checkout", "-q", "-b", _FLAT_REF.removeprefix("refs/heads/"), cwd=self.worktree)
+        run_git("checkout", "-q", "-b", _FLAT_REF.removeprefix("refs/heads/"), cwd=self.worktree)
 
     def _tip(self, ref: str) -> str:
         """The commit `ref` names."""
-        return _run_git("rev-parse", ref, cwd=self.worktree).strip()
+        return run_git("rev-parse", ref, cwd=self.worktree).strip()
 
 
 if __name__ == "__main__":

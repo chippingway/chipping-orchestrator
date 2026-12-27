@@ -17,10 +17,11 @@ the one the ceiling is applied to.
 
 from __future__ import annotations
 
-import subprocess
 import tempfile
 from pathlib import Path
 from types import MappingProxyType
+
+from tests.support.git import run_git
 
 _BASE_BRANCH = "main"
 
@@ -49,13 +50,6 @@ SLICE_COMMITS = (
     MappingProxyType({IMPLEMENTATION_PATHS[1]: 9, TEST_PATHS[0]: 31}),
     MappingProxyType({TEST_PATHS[0]: 6, DOCUMENTATION_PATHS[0]: 18}),
 )
-
-# Who every commit this fixture writes is authored by, stated on the command
-# line rather than configured or left to the environment: a repository created
-# in a temporary directory inherits no identity, and a commit without one fails
-# outright on a host whose ambient environment supplies none either.
-_IDENTITY = ("-c", "user.name=Dev", "-c", "user.email=dev@example.com")
-
 
 def _added_over(commits, paths) -> int:
     """The lines the named commits add to the named paths."""
@@ -93,17 +87,6 @@ LARGEST_NARROWER_READING = max(
 )
 
 
-def _git(*args: str, cwd: Path) -> str:
-    """Run one git command in `cwd`, failing the test if git does."""
-    return subprocess.run(
-        ["git", *_IDENTITY, *args],
-        cwd=str(cwd),
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-
-
 class SliceCheckout:
     """A real repository whose branch carries one child slice's commits.
 
@@ -122,7 +105,7 @@ class SliceCheckout:
         """Raise the base commit and the slice over it, and hand over teardown."""
         test_case.addCleanup(self._root.cleanup)
         self.worktree.mkdir(parents=True)
-        _git("init", "--quiet", "-b", _BASE_BRANCH, cwd=self.worktree)
+        run_git("init", "--quiet", "-b", _BASE_BRANCH, cwd=self.worktree)
         (self.worktree / _BASE_FILE).write_text(_BASE_TEXT)
         self.base = self._commit("the base this slice was cut from")
         self.commits = tuple(
@@ -160,6 +143,6 @@ class SliceCheckout:
         return self._commit(f"write {named}")
 
     def _commit(self, message: str) -> str:
-        _git("add", "-A", cwd=self.worktree)
-        _git("commit", "--quiet", "-m", message, cwd=self.worktree)
-        return _git("rev-parse", "HEAD", cwd=self.worktree).strip()
+        run_git("add", "-A", cwd=self.worktree)
+        run_git("commit", "--quiet", "-m", message, cwd=self.worktree)
+        return run_git("rev-parse", "HEAD", cwd=self.worktree).strip()

@@ -14,18 +14,17 @@ handed the owner some other directory would answer a question nobody asks.
 """
 from __future__ import annotations
 
-import os
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
 from orchestrator.observability.analytics import settings as _analytics_settings
+from tests.support.git import run_git
+from tests.support.git_sandbox import seeded_remote
 
 ISSUE_NUMBER = 9
 
@@ -44,25 +43,6 @@ APPROVED_COMMITS = ("fix: the first", "feat: the second", "chore: the third")
 # The two surfaces a tick writes its events to, which a fixture points at its
 # own directory so a test leaves nothing on the host's.
 _EVENT_SURFACES = ("ANALYTICS_LOG_PATH", "TRAJECTORY_LOG_PATH")
-
-# Who every object this fixture writes is authored by: a checkout with no
-# identity configured has none to inherit, and git will not invent one.
-_AUTHOR = MappingProxyType({
-    "GIT_AUTHOR_NAME": "Dev",
-    "GIT_AUTHOR_EMAIL": "dev@example.com",
-    "GIT_COMMITTER_NAME": "Dev",
-    "GIT_COMMITTER_EMAIL": "dev@example.com",
-})
-
-
-def run_git(*args: str, cwd: Path, env_extra: dict | None = None) -> str:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    if env_extra:
-        env.update(env_extra)
-    return subprocess.run(
-        ["git", *args],
-        cwd=str(cwd), capture_output=True, text=True, env=env, check=True,
-    ).stdout
 
 
 @dataclass(frozen=True)
@@ -137,18 +117,7 @@ class ApprovedCheckoutMixin:
 
     def _seeds_the_base(self, spec: _config_models.RepoSpec, tmpdir: Path) -> None:
         """A bare remote and the parent clone every worktree is added from."""
-        remote = tmpdir / "remote.git"
-        subprocess.run(
-            ["git", "init", "--bare", "-b", BASE_BRANCH, str(remote)],
-            check=True, capture_output=True,
-        )
-        subprocess.run(
-            ["git", "clone", str(remote), str(spec.target_root)],
-            check=True, capture_output=True,
-        )
-        (spec.target_root / "README.md").write_text("hello\n")
-        self._commits(spec.target_root, "initial", "README.md")
-        run_git("push", REMOTE_NAME, BASE_BRANCH, cwd=spec.target_root)
+        seeded_remote(tmpdir, clone=spec.target_root.name)
 
     def _seeds_the_branch(self, spec: _config_models.RepoSpec, branch: str) -> None:
         """The commits a reviewer approved, published and then stepped off.
@@ -177,4 +146,4 @@ class ApprovedCheckoutMixin:
 
     def _commits(self, worktree: Path, message: str, path: str) -> None:
         run_git("add", path, cwd=worktree)
-        run_git("commit", "-m", message, cwd=worktree, env_extra=_AUTHOR)
+        run_git("commit", "-m", message, cwd=worktree)

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.runtime import self_update
 from tests.support.checkouts import make_checkout
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 _GIT_ATTR = "git"
 _REPO_ROOT_ATTR = "REPO_ROOT"
@@ -118,8 +118,8 @@ class InstalledPackageTest(unittest.TestCase):
     def test_enclosing_repository_lends_no_head(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             enclosing = Path(td)
-            _run_git("init", "-q", "-b", _BASE_BRANCH, cwd=enclosing)
-            _run_git("commit", "-q", "--allow-empty", "-m", "init", cwd=enclosing)
+            run_git("init", "-q", "-b", _BASE_BRANCH, cwd=enclosing)
+            run_git("commit", "-q", "--allow-empty", "-m", "init", cwd=enclosing)
             site_packages = enclosing / "venv" / "lib" / "python3.12" / "site-packages"
             site_packages.mkdir(parents=True)
             with (

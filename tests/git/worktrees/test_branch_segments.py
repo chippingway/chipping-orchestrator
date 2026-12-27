@@ -15,6 +15,7 @@ from tests.git.worktrees.path_test_support import (
     MIGRATION_REPO_SLUG,
     _branch,
 )
+from tests.support.git import _git_env
 
 GIT = "git"
 
@@ -137,6 +138,7 @@ class BranchRefFormatTest(unittest.TestCase):
                 [GIT, "check-ref-format", "--branch", branch],
                 capture_output=True,
                 text=True,
+                env=_git_env(),
                 check=False,
             )
             self.assertEqual(

@@ -39,7 +39,7 @@ from tests.git.worktrees.candidate_host_test_support import (
 )
 from tests.git.worktrees.eligibility_test_support import ISSUE_NUMBER
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 ANOTHER_BRANCH = "orchestrator/acme__widget/issue-99"
@@ -202,8 +202,8 @@ class WorktreeCleanlinessTest(_evidence_support._HostTestCase):
         # the status read goes on confirming a tree that is carrying it --
         # which is the reading a removal would otherwise be run on.
         (self.worktree / IGNORE_FILE).write_text(f"{HIDDEN_FILE}\n")
-        _run_git("add", IGNORE_FILE, cwd=self.worktree)
-        _run_git("commit", "-q", "-m", "ignore it", cwd=self.worktree)
+        run_git("add", IGNORE_FILE, cwd=self.worktree)
+        run_git("commit", "-q", "-m", "ignore it", cwd=self.worktree)
         (self.worktree / HIDDEN_FILE).write_text(HIDDEN_CONTENT)
 
         self.assertIs(
@@ -281,10 +281,10 @@ class QuietCheckoutTest(_evidence_support._QuietCheckoutCase):
         # What says somebody was here a moment ago is the checkout's own index
         # and reflog, which the commit rewrote.
         _candidate_refs._track_file(self.clone, TRACKED_FILE, TRACKED_CONTENT)
-        _run_git("merge", "-q", _artifact_git.BASE_BRANCH, cwd=self.worktree)
+        run_git("merge", "-q", _artifact_git.BASE_BRANCH, cwd=self.worktree)
         self.settle()
         (self.worktree / TRACKED_FILE).write_text(LOOSE_CONTENT)
-        _run_git("commit", "-q", "-am", "an agent's own round", cwd=self.worktree)
+        run_git("commit", "-q", "-am", "an agent's own round", cwd=self.worktree)
 
         self.assertIs(
             evidence._clean_worktree(self.worktree), ProbeAnswer.CONFIRMED,

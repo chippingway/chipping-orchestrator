@@ -29,6 +29,7 @@ from unittest.mock import patch
 from orchestrator.git.base_sync import pre_pr
 from orchestrator.github.pinned_state import PinnedEdit
 from orchestrator.workflow.engine import verification_durable
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -61,12 +62,12 @@ def _settles_once_read(case: support.VerificationRecoveryCase, head: str, reread
 
 def _rewinds_the_base(case: support.VerificationRecoveryCase) -> None:
     """Force the remote's base back onto the commit the anchor was made over, dropping what it advanced by."""
-    case._git(_UPDATE_REF, "refs/heads/main", f"{case.anchor}^", cwd=case._remote)
+    run_git(_UPDATE_REF, "refs/heads/main", f"{case.anchor}^", cwd=case._remote)
 
 
 def _puts_the_remote_back(case: support.VerificationRecoveryCase) -> None:
     """Move the pull request's remote branch back onto the head the rebase replaced."""
-    case._git(_UPDATE_REF, f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
+    run_git(_UPDATE_REF, f"refs/heads/{git_support.BRANCH}", case.anchor, cwd=case._remote)
 
 
 # What moves a captured run was bound to before the recovery reads it.
@@ -80,7 +81,7 @@ _MOVED_BEFORE = (
 # Beside each, whether the head still routes once the run is refused: a landing
 # that moved holds it for the next tick instead.
 _MOVED_DURING = (
-    ("the checkout committed past the remote", lambda case: case._git(*support.STRAY_COMMIT, cwd=case._wt), False),
+    ("the checkout committed past the remote", lambda case: run_git(*support.STRAY_COMMIT, cwd=case._wt), False),
     ("the remote branch was put back on the anchor", _puts_the_remote_back, False),
     ("the issue body was edited", lambda case: setattr(case.issue, "body", _EDITED_BODY), True),
     ("another command was configured", lambda case: case.configures("echo another"), True),
@@ -132,7 +133,7 @@ class MissingRecordRecoveryTest(support.VerificationRecoveryCase, unittest.TestC
         # The attempt names no tip the rewind could stand in for, so once a
         # reviewer is handed the published head and its finish is recovered,
         # nothing runs or is recorded and the head goes to the fresh reviewer.
-        rewound = self._git("rev-parse", "refs/heads/main", cwd=self._remote).strip()
+        rewound = run_git("rev-parse", "refs/heads/main", cwd=self._remote).strip()
         git_support.advances_the_base(self)
         rebases = partial(self._rebases_then_rewinds, pre_pr._rebase_base_into_worktree, rewound)
         with patch.object(pre_pr, "_rebase_base_into_worktree", side_effect=rebases):
@@ -154,8 +155,8 @@ class MissingRecordRecoveryTest(support.VerificationRecoveryCase, unittest.TestC
     def _rebases_then_rewinds(self, rebase, rewound: str, spec, worktree) -> tuple:
         """Run `rebase` as the refresh asked, then rewind the base -- the local ref and the remote's -- to `rewound`."""
         rebased = rebase(spec, worktree)
-        self._git(_UPDATE_REF, "refs/remotes/origin/main", rewound, cwd=self._wt)
-        self._git(_UPDATE_REF, "refs/heads/main", rewound, cwd=self._remote)
+        run_git(_UPDATE_REF, "refs/remotes/origin/main", rewound, cwd=self._wt)
+        run_git(_UPDATE_REF, "refs/heads/main", rewound, cwd=self._remote)
         return rebased
 
     def _assert_recorded_a_run_of(self, head: str) -> None:

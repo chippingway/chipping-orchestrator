@@ -27,7 +27,7 @@ from tests.support.git import (
     _append_git_config,
     _claim_work_tree,
     _foreign_owner_settings,
-    _run_git,
+    run_git,
 )
 from tests.support.installed_package import installed_copy
 
@@ -99,7 +99,7 @@ class _Refused(NamedTuple):
 def _unusable_checkouts(scratch: Path) -> dict[Path, str]:
     """Clones git will not open as a checkout, each beside what it is refused for."""
     for name in _PROBLEMS:
-        _run_git("init", str(scratch / name), cwd=scratch)
+        run_git("init", str(scratch / name), cwd=scratch)
     (scratch / "corrupt" / ".git" / "HEAD").write_text("not a ref\n")
     for broken, config_text in _UNOPENABLE_CONFIGS.items():
         _append_git_config(scratch / broken, config_text)

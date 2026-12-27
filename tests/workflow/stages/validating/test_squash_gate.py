@@ -24,6 +24,7 @@ from unittest.mock import patch
 from orchestrator.git import commands as _git_commands
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.verification import probes as _verification_probes
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_gate_support import (
     SQUASH_PR_NUMBER,
@@ -201,7 +202,7 @@ class SquashGateRealGitTest(
         self.assertIsNotNone(squash_run.error)
         squash_run.push_mock.assert_not_called()
         self.assertEqual(len(self._commits_on_branch()), 3)
-        status = squash_support.run_git("status", "--porcelain", cwd=self.work)
+        status = run_git("status", "--porcelain", cwd=self.work)
         self.assertEqual(status.strip(), "")
 
 

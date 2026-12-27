@@ -21,7 +21,7 @@ from typing import Any
 from unittest.mock import patch
 
 from orchestrator.config import environment
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 # Settings the process environment must not carry while a host is in force,
 # so only the per-repository token files and `REPOS` can answer.
@@ -78,7 +78,7 @@ def _lay_out_repository(root: Path, slug: str, token: str) -> str:
     token_file.write_text(f"{token}\n")
     target = root / _CLONES / slug.replace("/", "__")
     target.mkdir(parents=True)
-    _run_git("init", "-q", cwd=target)
+    run_git("init", "-q", cwd=target)
     return f"{slug}|{target}|main"
 
 

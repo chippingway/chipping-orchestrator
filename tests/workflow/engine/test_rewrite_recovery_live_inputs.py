@@ -28,6 +28,7 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport
 from orchestrator.git.base_sync import rewrite_facts
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -52,10 +53,10 @@ _UPDATE_REF = "update-ref"
 _MID_PROOF_MOVES = (
     ("the issue body was edited", lambda case: setattr(case.issue, "body", _EDITED_BODY), True),
     ("another command was configured", lambda case: case.configures("echo another"), True),
-    ("the checkout committed past the head", lambda case: case._git(*support.STRAY_COMMIT, cwd=case._wt), False),
+    ("the checkout committed past the head", lambda case: run_git(*support.STRAY_COMMIT, cwd=case._wt), False),
     (
         "the local base ref was rewound under the head",
-        lambda case: case._git(
+        lambda case: run_git(
             _UPDATE_REF, f"refs/remotes/origin/{_MAIN}", f"{case.anchor}^", cwd=case._wt,
         ),
         True,
@@ -91,9 +92,9 @@ def _snapshot(case: support.VerificationRecoveryCase, _number: int):
 def _commits(case: support.VerificationRecoveryCase, cwd, name: str, text: str) -> None:
     """Write `name` with `text` in `cwd` and commit it there."""
     (cwd / name).write_text(text)
-    case._git("add", name, cwd=cwd)
-    case._git(
-        "commit", _QUIET, "-m", f"add {name}", cwd=cwd, env_extra=case._author_env,
+    run_git("add", name, cwd=cwd)
+    run_git(
+        "commit", _QUIET, "-m", f"add {name}", cwd=cwd,
     )
 
 
@@ -108,14 +109,14 @@ class LiveInputsRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         # onto: the next recovery finds the abandoned run, runs nothing again,
         # and routes the head with nothing recorded, pushed, or announced.
         head, captured = self.captures()
-        onto = self._git("rev-parse", f"refs/heads/{_MAIN}", cwd=self._remote).strip()
+        onto = run_git("rev-parse", f"refs/heads/{_MAIN}", cwd=self._remote).strip()
         _races(self.gh, _REREAD, partial(support.advances_the_base_again, self))
 
         self.recovers()
 
         self.assert_held(None)
         self.assert_abandoned(captured)
-        self._git(_UPDATE_REF, f"refs/heads/{_MAIN}", onto, cwd=self._remote)
+        run_git(_UPDATE_REF, f"refs/heads/{_MAIN}", onto, cwd=self._remote)
         self.recovers()
         self.assert_abandoned(captured)
         self.assert_recovered(head)
@@ -149,11 +150,11 @@ class LiveInputsRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         rewound = f"{self.anchor}^"
         self._carries_two_upstream_commits()
         head, captured = self.captures()
-        carried = self._git(
+        carried = run_git(
             "rev-list", "--count", f"origin/{_MAIN}..{head}", cwd=self._wt,
         )
         self.assertEqual(int(carried), 1)
-        self._git(_UPDATE_REF, f"refs/heads/{_MAIN}", rewound, cwd=self._remote)
+        run_git(_UPDATE_REF, f"refs/heads/{_MAIN}", rewound, cwd=self._remote)
 
         self.recovers()
 
@@ -190,12 +191,12 @@ class LiveInputsRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         _commits(self, self._wt, "survives.py", "survives\n")
         self.anchor = self._wt_head()
         self.pull_request.head.sha = self.anchor
-        self._git("push", _QUIET, "origin", git_support.BRANCH, cwd=self._wt)
-        self._git("checkout", _QUIET, _MAIN, cwd=self._work)
+        run_git("push", _QUIET, "origin", git_support.BRANCH, cwd=self._wt)
+        run_git("checkout", _QUIET, _MAIN, cwd=self._work)
         (self._work / "feature.py").write_text("feature\n")
-        self._git("add", "feature.py", cwd=self._work)
+        run_git("add", "feature.py", cwd=self._work)
         _commits(self, self._work, "already.py", "already\n")
-        self._git("push", _QUIET, "origin", _MAIN, cwd=self._work)
+        run_git("push", _QUIET, "origin", _MAIN, cwd=self._work)
 
 
 class RecordedDecisionBaseTest(support.CapturedRunCase, unittest.TestCase):
@@ -250,7 +251,7 @@ class RecordedDecisionBaseTest(support.CapturedRunCase, unittest.TestCase):
         head = self.lands_a_reviewed_rebase()
         self.dies_at(support.RELABEL, partial(self.finishes, head))
         failed = readings.failure(readings.pinned(self))
-        commits = partial(self._git, *support.STRAY_COMMIT, cwd=self._wt)
+        commits = partial(run_git, *support.STRAY_COMMIT, cwd=self._wt)
         _races(self.gh, "pr_conversation_thread", commits)
 
         self.recovers()

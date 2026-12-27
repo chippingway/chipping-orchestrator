@@ -3,11 +3,12 @@
 """Line scanning helpers for tracked non-Python text files."""
 from __future__ import annotations
 
-import subprocess
 import tomllib
 from collections.abc import Iterator
 from fnmatch import fnmatchcase
 from pathlib import Path
+
+from tests.support.git import run_git
 
 # The scan walks every tracked file, so it resolves the repository root off
 # this module's own location: `tests/support/` is two levels beneath it.
@@ -32,13 +33,7 @@ LIMIT = _load_limit()
 
 
 def _tracked_text_files() -> list[tuple[str, Path]]:
-    tracked_output = subprocess.run(
-        ["git", "ls-files", "-z"],
-        cwd=_REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    tracked_output = run_git("ls-files", "-z", cwd=_REPO_ROOT)
     tracked_paths = (
         (relative_path, _REPO_ROOT / relative_path)
         for relative_path in filter(None, tracked_output.split("\0"))

@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -13,6 +12,7 @@ from unittest.mock import MagicMock, patch
 from orchestrator import config
 from orchestrator.git import commands
 from tests.git.transport_helpers import _temp_git_repo_with_local_config
+from tests.support.git import run_git
 
 GIT = "git"
 DIFF = "diff"
@@ -138,9 +138,7 @@ class HardenedByteCaptureTest(unittest.TestCase):
         # hashing a listing of paths would hash two different names alike.
         with _temp_git_repo_with_local_config([]) as repo:
             (repo / CARRIAGE_RETURN_NAME).write_text("x\n")
-            subprocess.run(
-                [GIT, "add", "-A"], cwd=repo, check=True, capture_output=True,
-            )
+            run_git("add", "-A", cwd=repo)
 
             listed = commands._git_hardened_bytes("ls-files", "-z", cwd=repo)
 
@@ -200,12 +198,7 @@ class TransportConfigProbeTest(unittest.TestCase):
         with _temp_git_repo_with_local_config([]) as repo:
             evil = repo / "evil.conf"
             evil.write_text(f"[http]\n\tproxy = {PROXY_URL}\n")
-            subprocess.run(
-                [GIT, "config", "--local", "include.path", str(evil)],
-                cwd=repo,
-                check=True,
-                capture_output=True,
-            )
+            run_git("config", "--local", "include.path", str(evil), cwd=repo)
             self.assertIn(
                 HTTP_PROXY_KEY,
                 commands._unsafe_local_transport_config(repo),
@@ -213,12 +206,7 @@ class TransportConfigProbeTest(unittest.TestCase):
 
     def test_probe_reads_per_worktree_config(self) -> None:
         with _temp_git_repo_with_local_config([("extensions.worktreeConfig", "true")]) as repo:
-            subprocess.run(
-                [GIT, "config", "--worktree", HTTP_PROXY_KEY, PROXY_URL],
-                cwd=repo,
-                check=True,
-                capture_output=True,
-            )
+            run_git("config", "--worktree", HTTP_PROXY_KEY, PROXY_URL, cwd=repo)
             self.assertIn(
                 HTTP_PROXY_KEY,
                 commands._unsafe_local_transport_config(repo),

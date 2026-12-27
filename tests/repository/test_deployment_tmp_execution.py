@@ -15,12 +15,12 @@ run only with `IMAGE_BUILD_TESTS=1`.
 """
 from __future__ import annotations
 
-import subprocess
 import unittest
 from pathlib import Path
 from types import MappingProxyType
 
 from tests.repository import deployment_test_support as support
+from tests.support.git import run_git
 
 _GIT_FATAL = 128
 _MAKE_FAILED = 2
@@ -98,8 +98,7 @@ class ExecutableTmpTest(unittest.TestCase):
     def checkout(self) -> Path:
         """A Git checkout under the project directory for the orchestrator's settings to name; returns it."""
         checkout = self.deployment.project / "api"
-        initialized = ("git", "init", "-q", str(checkout))
-        subprocess.run(initialized, check=True, capture_output=True)
+        run_git("init", "-q", str(checkout), cwd=checkout.parent)
         return checkout
 
     def compiled_project(self) -> Path:

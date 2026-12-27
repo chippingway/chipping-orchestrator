@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_recovery_support import (
     APPROVED_COMMITS,
@@ -63,7 +64,7 @@ class BlankSubjectHistoryRealGitTest(
         # commit is the nothing-to-squash road reporting success without
         # pushing anything.
         self._rebuilds_with_a_blank_subject()
-        squash_support.run_git("reset", "--hard", "HEAD~1", cwd=self.work)
+        run_git("reset", "--hard", "HEAD~1", cwd=self.work)
 
         squash_run = self._squashes(self._gate_subject())
 

@@ -25,6 +25,8 @@ from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tests.support.git import run_git
+
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = shutil.which("docker")
 ENCODING = "utf-8"
@@ -110,10 +112,7 @@ def docker_builds() -> bool:
 
 def tracked() -> list[str]:
     """The files the index tracks, read without walking the working tree."""
-    listed = subprocess.run(
-        ("git", "ls-files", "-z", "--cached"),
-        cwd=ROOT, capture_output=True, text=True, check=True, timeout=_PROBE_TIMEOUT_SECONDS,
-    ).stdout.split("\0")
+    listed = run_git("ls-files", "-z", "--cached", cwd=ROOT, timeout=_PROBE_TIMEOUT_SECONDS).split("\0")
     return [relative for relative in listed if relative and (ROOT / relative).is_file()]
 
 
