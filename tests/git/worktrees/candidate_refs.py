@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tests.support.git import (
     _git_env,
-    _run_git,
+    run_git,
 )
 
 QUIET = "-q"
@@ -16,8 +16,8 @@ QUIET = "-q"
 
 def _revision(root: Path, revision: str) -> str:
     """The object id one revision in this clone names."""
-    resolved = _run_git("rev-parse", "--verify", revision, cwd=root)
-    return (resolved.stdout or "").strip()
+    resolved = run_git("rev-parse", "--verify", revision, cwd=root)
+    return resolved.strip()
 
 
 def _branch_at(root: Path, branch: str, revision: str | None = None) -> str:
@@ -29,10 +29,10 @@ def _branch_at(root: Path, branch: str, revision: str | None = None) -> str:
     building: a live checkout left standing on a ref nothing resolves.
     """
     if revision is None:
-        _run_git("update-ref", "-d", f"refs/heads/{branch}", cwd=root)
+        run_git("update-ref", "-d", f"refs/heads/{branch}", cwd=root)
         return ""
     tip = _revision(root, revision)
-    _run_git("update-ref", f"refs/heads/{branch}", tip, cwd=root)
+    run_git("update-ref", f"refs/heads/{branch}", tip, cwd=root)
     return tip
 
 
@@ -43,7 +43,7 @@ def _symbolic_ref(root: Path, name: str, target: str) -> None:
     handed resolves to somebody else's branch, and deleting what it resolves to
     takes that branch instead.
     """
-    _run_git(
+    run_git(
         "symbolic-ref", f"refs/heads/{name}", f"refs/heads/{target}", cwd=root,
     )
 
@@ -56,7 +56,7 @@ def _tracking_ref(root: Path, branch: str, revision: str) -> str:
     and a classification must not believe.
     """
     mirrored = _revision(root, revision)
-    _run_git(
+    run_git(
         "update-ref", f"refs/remotes/origin/{branch}", mirrored, cwd=root,
     )
     return mirrored
@@ -71,8 +71,8 @@ def _track_file(root: Path, name: str, written: str) -> str:
     behind.
     """
     (root / name).write_text(written)
-    _run_git("add", name, cwd=root)
-    _run_git("commit", QUIET, "-m", f"track {name}", cwd=root)
+    run_git("add", name, cwd=root)
+    run_git("commit", QUIET, "-m", f"track {name}", cwd=root)
     return _revision(root, "HEAD")
 
 

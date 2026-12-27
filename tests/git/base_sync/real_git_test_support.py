@@ -2,9 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -23,16 +21,16 @@ from tests.git.base_sync.refresh_test_support import (
     FakePR,
     make_issue,
 )
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport, seeded_remote
 
 REPO_SLUG = "acme/widget"
 BASE_BRANCH = "main"
 PR_BRANCH = "orchestrator/acme__widget/issue-7"
 KEY_CONFLICT_ROUND = "conflict_round"
 KEY_REVIEW_ROUND = "review_round"
-GIT_COMMAND = "git"
 ADD_COMMAND = "add"
 PUSH_COMMAND = "push"
-HEAD_REVISION = "HEAD"
 ORIGIN_REMOTE = "origin"
 WORKTREES_DIR_NAME = "worktrees"
 WORKTREES_DIR_ATTR = "WORKTREES_DIR"
@@ -44,116 +42,24 @@ def _branch(issue_number: int) -> str:
     return f"orchestrator/acme__widget/issue-{issue_number}"
 
 
-def _local_fetch(spec, branch):
-    return subprocess.run(
-        [GIT_COMMAND, "fetch", "--quiet", spec.remote_name, branch],
-        cwd=str(spec.target_root),
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        check=False,
-    )
-
-
-class _LocalBranchPusher:
-    def __init__(self) -> None:
-        self.branch = ""
-        self.force_with_lease = ""
-        self.revision = ""
-
-    def __call__(
-        self,
-        _spec,
-        worktree,
-        branch,
-        *,
-        force_with_lease=None,
-        revision=None,
-    ) -> bool:
-        self.branch = branch
-        self.force_with_lease = force_with_lease or ""
-        self.revision = revision or ""
-        expected_lease = self.force_with_lease
-        source = revision or HEAD_REVISION
-        push_result = subprocess.run(
-            [
-                GIT_COMMAND,
-                PUSH_COMMAND,
-                f"--force-with-lease=refs/heads/{branch}:{expected_lease}",
-                ORIGIN_REMOTE,
-                f"{source}:refs/heads/{branch}",
-            ],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-            check=False,
-        )
-        return push_result.returncode == 0
-
-
 class _FixtureBuilder:
     def __init__(self, fixture) -> None:
         self._fixture = fixture
 
     def prepare(self) -> None:
-        self._initialize_clone()
-        self._seed_repository()
+        fixture = self._fixture
+        remote, work = seeded_remote(fixture._tmpdir)
+        fixture._remote = remote
+        fixture._work = work
         self._initialize_worktree()
         self._configure_runtime()
-
-    def _initialize_clone(self) -> None:
-        fixture = self._fixture
-        fixture._remote = fixture._tmpdir / "remote.git"
-        subprocess.run(
-            [
-                GIT_COMMAND,
-                "init",
-                "--bare",
-                "-b",
-                BASE_BRANCH,
-                str(fixture._remote),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        fixture._work = fixture._tmpdir / "work"
-        subprocess.run(
-            [GIT_COMMAND, "clone", str(fixture._remote), str(fixture._work)],
-            check=True,
-            capture_output=True,
-        )
-
-    def _seed_repository(self) -> None:
-        fixture = self._fixture
-        fixture._author_env = {
-            "GIT_AUTHOR_NAME": "Dev",
-            "GIT_AUTHOR_EMAIL": "dev@example.com",
-            "GIT_COMMITTER_NAME": "Dev",
-            "GIT_COMMITTER_EMAIL": "dev@example.com",
-        }
-        (fixture._work / "README.md").write_text("hello\n")
-        fixture._git(ADD_COMMAND, ".", cwd=fixture._work)
-        fixture._git(
-            "commit",
-            "-m",
-            "initial",
-            cwd=fixture._work,
-            env_extra=fixture._author_env,
-        )
-        fixture._git(
-            PUSH_COMMAND,
-            ORIGIN_REMOTE,
-            BASE_BRANCH,
-            cwd=fixture._work,
-        )
 
     def _initialize_worktree(self) -> None:
         fixture = self._fixture
         fixture._wt_root = fixture._tmpdir / WORKTREES_DIR_NAME / "acme__widget"
         fixture._wt_root.mkdir(parents=True)
         fixture._wt = fixture._wt_root / "issue-7"
-        fixture._git(
+        run_git(
             "worktree",
             ADD_COMMAND,
             "-b",
@@ -163,14 +69,8 @@ class _FixtureBuilder:
             cwd=fixture._work,
         )
         (fixture._wt / "feature.py").write_text("feature\n")
-        fixture._git(ADD_COMMAND, ".", cwd=fixture._wt)
-        fixture._git(
-            "commit",
-            "-m",
-            "feat: add feature",
-            cwd=fixture._wt,
-            env_extra=fixture._author_env,
-        )
+        run_git(ADD_COMMAND, ".", cwd=fixture._wt)
+        run_git("commit", "-m", "feat: add feature", cwd=fixture._wt)
 
     def _configure_runtime(self) -> None:
         fixture = self._fixture
@@ -186,10 +86,11 @@ class _FixtureBuilder:
         # about the git side of the refresh; the branch reading the candidate
         # is published on goes to the bare remote below.
         _gate_base_reads(fixture)
+        fixture._transport = LocalTransport()
         fixture._fetch_patch = patch.object(
             branch_transport,
             "_authed_target_fetch",
-            side_effect=_local_fetch,
+            side_effect=fixture._transport.fetch,
         )
         fixture._fetch_patch.start()
         fixture.addCleanup(fixture._fetch_patch.stop)
@@ -211,20 +112,6 @@ class _RefreshBaseRealGitFixture:
             ignore_errors=True,
         )
         _FixtureBuilder(self).prepare()
-
-    def _git(self, *args: str, cwd: Path, env_extra: dict | None = None) -> str:
-        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-        if env_extra:
-            env.update(env_extra)
-        git_result = subprocess.run(
-            [GIT_COMMAND, *args],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            env=env,
-            check=True,
-        )
-        return git_result.stdout
 
     def _seed_pr_state(
         self,
@@ -253,25 +140,19 @@ class _RefreshBaseRealGitFixture:
         commit edits `feature.py` so a base rebase of the per-issue branch
         will conflict with the local feature commit.
         """
-        self._git("checkout", BASE_BRANCH, cwd=self._work)
+        run_git("checkout", BASE_BRANCH, cwd=self._work)
         filename = "feature.py" if conflicting else EXTRA_FILENAME
         path = self._work / filename
         path.write_text("base side\n")
-        self._git(ADD_COMMAND, ".", cwd=self._work)
-        self._git(
-            "commit",
-            "-m",
-            "base advance",
-            cwd=self._work,
-            env_extra=self._author_env,
-        )
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=self._work)
+        run_git(ADD_COMMAND, ".", cwd=self._work)
+        run_git("commit", "-m", "base advance", cwd=self._work)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=self._work)
 
     def _wt_head(self) -> str:
-        return self._git("rev-parse", "HEAD", cwd=self._wt).strip()
+        return run_git("rev-parse", "HEAD", cwd=self._wt).strip()
 
     def _is_clean(self) -> bool:
-        return self._git("status", "--porcelain", cwd=self._wt).strip() == ""
+        return run_git("status", "--porcelain", cwd=self._wt).strip() == ""
 
     def _refresh(self) -> None:
         with patch.object(

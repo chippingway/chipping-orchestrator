@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 _MANIFEST = "pyproject.toml"
 
@@ -20,7 +20,7 @@ def make_checkout(root: Path, project_name: str = "chipping-orchestrator") -> Pa
     """Make ``root`` a git checkout whose ``pyproject.toml`` names a project."""
     root.mkdir(parents=True, exist_ok=True)
     (root / _MANIFEST).write_text(f'[project]\nname = "{project_name}"\n')
-    _run_git("init", "-q", "-b", "main", cwd=root)
+    run_git("init", "-q", "-b", "main", cwd=root)
     return root
 
 
@@ -31,6 +31,6 @@ def committed_checkout(root: Path) -> Path:
     needs to point at.
     """
     make_checkout(root)
-    _run_git("add", _MANIFEST, cwd=root)
-    _run_git("commit", "-q", "-m", "init", cwd=root)
+    run_git("add", _MANIFEST, cwd=root)
+    run_git("commit", "-q", "-m", "init", cwd=root)
     return root

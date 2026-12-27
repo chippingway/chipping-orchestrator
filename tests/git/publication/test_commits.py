@@ -13,7 +13,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.git import commands
 from orchestrator.git.publication import commits
-from tests.support.git import _git_env, _run_git, _seed_target_root
+from tests.support.git import _git_env, _seed_target_root, run_git
 
 EXECUTABLE_MODE = 0o755
 HEAD_REVISION = "HEAD"
@@ -114,7 +114,7 @@ class _CommittedRepositoryMixin:
         return self._git("rev-parse", HEAD_REVISION).strip()
 
     def _git(self, *args: str) -> str:
-        return _run_git(*args, cwd=self.repo).stdout
+        return run_git(*args, cwd=self.repo)
 
     def _amends(self) -> commits._Amendment:
         return commits._amend_commit_message(

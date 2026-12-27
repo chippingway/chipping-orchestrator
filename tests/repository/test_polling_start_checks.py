@@ -57,17 +57,16 @@ import operator
 import os
 import shutil
 import socket
-import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tests.repository import agent_bootstrap_test_support as support
+from tests.support.git import run_git
 
 _RUN = "run"
 _SECOND = "other/app"
 _CONFIG = "-c"
-_GIT = ("git", _CONFIG, "user.name=fixture", _CONFIG, "user.email=fixture@example.com")
 _SWITCH = "switch"
 _BRANCH = "orchestrator/acme__api/issue-1"
 _ISSUE = "issue-1"
@@ -140,8 +139,8 @@ def _missing_paths(missing: Path) -> tuple[_PathCase, ...]:
 
 
 def _git(*arguments: str) -> None:
-    command = (*_GIT, *arguments)
-    subprocess.run(command, check=True, capture_output=True, timeout=support.TIMEOUT)
+    """Run git from here: every call names the repository it is about by `-C` or by path."""
+    run_git(*arguments, cwd=Path.cwd(), timeout=support.TIMEOUT)
 
 
 class _PollingCase(unittest.TestCase):

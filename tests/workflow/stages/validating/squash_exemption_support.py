@@ -19,7 +19,7 @@ from unittest.mock import patch
 from orchestrator.git.measurement import fingerprint as _fingerprint
 from orchestrator.workflow.late_split import exemption as _exemption, exemption_reading as _exemption_reading
 from tests.support.authorization import _authorize
-from tests.workflow.stages.validating import squash_git_support as squash_support
+from tests.support.git import run_git
 from tests.workflow.stages.validating.squash_gate_support import (
     PublicationSeed,
     _squash_gate,
@@ -146,7 +146,7 @@ class _AdjudicatedSquashMixin:
 
     def _one_commit_back(self) -> str:
         """A real commit in this repository that is not the frozen base."""
-        return squash_support.run_git(
+        return run_git(
             "rev-parse", "HEAD~1", cwd=self.work,
         ).strip()
 

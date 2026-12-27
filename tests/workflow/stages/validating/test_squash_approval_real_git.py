@@ -38,8 +38,9 @@ from orchestrator.workflow.stages.implementing import (
     late_squash_proof as _late_squash_proof,
 )
 from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
+from tests.support.git import run_git
 from tests.workflow.stages.validating.squash_recovery_git_support import HalfMadeCollapseWorld
-from tests.workflow.stages.validating.squash_tick_git_support import ISSUE_NUMBER, PR_NUMBER, run_git
+from tests.workflow.stages.validating.squash_tick_git_support import ISSUE_NUMBER, PR_NUMBER
 
 PARK_REASON = "park_reason"
 

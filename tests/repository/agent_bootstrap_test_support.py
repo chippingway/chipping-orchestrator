@@ -43,6 +43,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+from tests.support.git import run_git
+
 ROOT = Path(__file__).resolve().parents[2]
 ENTRYPOINT = ROOT / "docker" / "entrypoint.sh"
 BOOTSTRAP = ROOT / "docker" / "bootstrap.sh"
@@ -178,7 +180,7 @@ _INSTALLED_PYTHON = r"""
         sys.argv = [argument for argument in sys.argv[1:] if argument != "-I"]
         runpy.run_path(sys.argv[0], run_name="__main__")
         """
-_GIT_INIT = ("git", "init", "-q", "-b", "main")
+_GIT_INIT = ("init", "-q", "-b", "main")
 # A shell line continuation: a backslash ending the line.
 _CONTINUED = re.compile(r"\\\n")
 _SH_BLOCK = re.compile(r"^ *```sh\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
@@ -230,7 +232,7 @@ def configure(session: HostSession, lines: str = "", *, repos: bool = True) -> N
     targets = ""
     if repos:
         project = str(session.project)
-        subprocess.run((*_GIT_INIT, project), check=True, timeout=TIMEOUT)
+        run_git(*_GIT_INIT, project, cwd=session.root, timeout=TIMEOUT)
         for directory in (WORKTREES, LOGS):
             (session.root / directory).mkdir(exist_ok=True)
         store_token(session.home, REPOSITORY, "synthetic-token")

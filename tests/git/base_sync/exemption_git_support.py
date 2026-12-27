@@ -18,7 +18,6 @@ base advance the ordinary cumulative gate has to measure.
 """
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 from orchestrator.git.base_sync import pre_pr as _pre_pr
@@ -45,6 +44,7 @@ from tests.support.fakes import (
     FakePRRef,
     make_issue,
 )
+from tests.support.git import run_git
 from tests.workflow.fixtures import LABEL_IN_REVIEW, STATE_OPEN
 
 ISSUE = 7
@@ -83,14 +83,8 @@ class _RemoteBaseFreeze:
 
     def __call__(self, _spec, _worktree) -> FrozenCommit:
         """Freeze whatever the remote's own base branch points at."""
-        named = subprocess.run(
-            [
-                "git", "--git-dir", str(self._remote),
-                "rev-parse", f"refs/heads/{BASE_BRANCH}",
-            ],
-            capture_output=True, text=True, check=True,
-        )
-        return FrozenCommit(sha=named.stdout.strip())
+        named = run_git("rev-parse", f"refs/heads/{BASE_BRANCH}", cwd=self._remote)
+        return FrozenCommit(sha=named.strip())
 
 
 class _RepointsTheBaseRef:
@@ -111,7 +105,7 @@ class _RepointsTheBaseRef:
 
     def __call__(self, spec, worktree):
         """Repoint the base ref, then run the rebase the refresh asked for."""
-        self._fixture._git(
+        run_git(
             "update-ref", f"refs/remotes/{ORIGIN_REMOTE}/{BASE_BRANCH}",
             self._forged, cwd=worktree,
         )
@@ -152,7 +146,7 @@ class AdjudicatedRebaseRealGitFixture(_RefreshBaseRealGitFixture):
         transfer: the adjudication's verdict, and the terms an operator
         authorized that publication on.
         """
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
         self._open_pull_request()
         accepted = self._wt_head()
         state = self._gh.read_pinned_state(self._gh._issues[ISSUE])
@@ -192,35 +186,29 @@ class AdjudicatedRebaseRealGitFixture(_RefreshBaseRealGitFixture):
         with it.
         """
         self._commit_to_base(SHARED_FILE, _shared_body())
-        self._git("fetch", ORIGIN_REMOTE, BASE_BRANCH, cwd=self._wt)
-        # A rebase replays commits, so it needs a committer of its own: the
-        # production one runs under the hardened envelope that injects one,
-        # and a host with no git identity configured has none to inherit.
-        self._git(
-            "rebase", f"{ORIGIN_REMOTE}/{BASE_BRANCH}",
-            cwd=self._wt, env_extra=self._author_env,
-        )
+        run_git("fetch", ORIGIN_REMOTE, BASE_BRANCH, cwd=self._wt)
+        run_git("rebase", f"{ORIGIN_REMOTE}/{BASE_BRANCH}", cwd=self._wt)
         (self._wt / SHARED_FILE).write_text(_shared_body(last=BRANCH_EDIT))
-        self._git(ADD_COMMAND, ".", cwd=self._wt)
-        self._git(
+        run_git(ADD_COMMAND, ".", cwd=self._wt)
+        run_git(
             "commit", "-m", "feat: edit the shared tail",
-            cwd=self._wt, env_extra=self._author_env,
+            cwd=self._wt,
         )
 
     def _commit_to_base(self, filename: str, body: str) -> None:
         """Write one commit onto the remote's base branch."""
-        self._git("checkout", BASE_BRANCH, cwd=self._work)
+        run_git("checkout", BASE_BRANCH, cwd=self._work)
         (self._work / filename).write_text(body)
-        self._git(ADD_COMMAND, ".", cwd=self._work)
-        self._git(
+        run_git(ADD_COMMAND, ".", cwd=self._work)
+        run_git(
             "commit", "-m", f"base advance: {filename}",
-            cwd=self._work, env_extra=self._author_env,
+            cwd=self._work,
         )
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=self._work)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=self._work)
 
     def _merge_base(self) -> str:
         """The fork point this branch's contribution is read over."""
-        return self._git(
+        return run_git(
             "merge-base", f"{ORIGIN_REMOTE}/{BASE_BRANCH}", "HEAD",
             cwd=self._wt,
         ).strip()
@@ -241,15 +229,15 @@ def forged_base(fixture) -> str:
     left is an object this host holds and the remote has never seen -- which
     is what a ref repointed under the tick names.
     """
-    fixture._git("checkout", BASE_BRANCH, cwd=fixture._work)
+    run_git("checkout", BASE_BRANCH, cwd=fixture._work)
     (fixture._work / FORGED_FILE).write_text("forged\n")
-    fixture._git(ADD_COMMAND, ".", cwd=fixture._work)
-    fixture._git(
+    run_git(ADD_COMMAND, ".", cwd=fixture._work)
+    run_git(
         "commit", "-m", "forged base",
-        cwd=fixture._work, env_extra=fixture._author_env,
+        cwd=fixture._work,
     )
-    forged = fixture._git("rev-parse", "HEAD", cwd=fixture._work).strip()
-    fixture._git(
+    forged = run_git("rev-parse", "HEAD", cwd=fixture._work).strip()
+    run_git(
         "reset", "--hard", f"{ORIGIN_REMOTE}/{BASE_BRANCH}",
         cwd=fixture._work,
     )

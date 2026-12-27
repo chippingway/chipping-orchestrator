@@ -24,9 +24,9 @@ from orchestrator.workflow.late_split import collapses as _collapses
 from orchestrator.workflow.stages.implementing import (
     late_records as _late_records,
 )
+from tests.support.git import run_git
 from tests.workflow.stages.validating import (
     squash_crash_doubles as _squash_crashes,
-    squash_git_support as squash_support,
     squash_race_doubles as _squash_races,
 )
 from tests.workflow.stages.validating.squash_gate_support import (
@@ -166,15 +166,15 @@ class _SquashTickMixin:
         and the shape a count taken from the SUBJECTS is short by, since a
         commit with no subject contributes none.
         """
-        squash_support.run_git(
+        run_git(
             RESET, HARD, REMOTE_BASE_REF, cwd=self.work,
         )
         for index, subject in enumerate(BLANK_SUBJECT_HISTORY, start=1):
             (self.work / f"b{index}.txt").write_text(f"{index}\n")
-            squash_support.run_git(STAGE_ALL, ".", cwd=self.work)
-            squash_support.run_git(
+            run_git(STAGE_ALL, ".", cwd=self.work)
+            run_git(
                 COMMIT, "--allow-empty-message", MESSAGE_FLAG, subject,
-                cwd=self.work, env_extra=squash_support.author_env(),
+                cwd=self.work,
             )
 
 
@@ -183,7 +183,7 @@ class _SquashHistoryMixin:
 
     def _discards_the_branch(self) -> None:
         """Throw the branch back onto its base, the way a hand reset does."""
-        squash_support.run_git(
+        run_git(
             RESET, HARD, REMOTE_BASE_REF, cwd=self.work,
         )
 
@@ -201,16 +201,16 @@ class _SquashCrashMixin:
         pre-tick refresh answers by rebasing. A collapse in flight is exactly
         what may not be rebased under.
         """
-        squash_support.run_git(CHECKOUT, BASE_BRANCH, cwd=self.work)
+        run_git(CHECKOUT, BASE_BRANCH, cwd=self.work)
         (self.work / "base-moved.txt").write_text("the base advanced\n")
-        squash_support.run_git(STAGE_ALL, ".", cwd=self.work)
-        squash_support.run_git(
+        run_git(STAGE_ALL, ".", cwd=self.work)
+        run_git(
             COMMIT, MESSAGE_FLAG, "chore: advance the base",
-            cwd=self.work, env_extra=squash_support.author_env(),
+            cwd=self.work,
         )
-        squash_support.run_git("push", "origin", BASE_BRANCH, cwd=self.work)
-        squash_support.run_git(CHECKOUT, self.branch, cwd=self.work)
-        squash_support.run_git("fetch", "origin", cwd=self.work)
+        run_git("push", "origin", BASE_BRANCH, cwd=self.work)
+        run_git(CHECKOUT, self.branch, cwd=self.work)
+        run_git("fetch", "origin", cwd=self.work)
 
     def _crashes_after_the_commit(self, gate) -> None:
         """Collapse the branch, then die before anything is measured."""
@@ -262,35 +262,35 @@ class _SquashForgeryMixin:
         takes whatever that base added straight back off the pull request --
         under an exemption a human granted a different change.
         """
-        carried = squash_support.run_git(
+        carried = run_git(
             "rev-parse", "--verify", "HEAD^{tree}", cwd=self.work,
         ).strip()
         self._advances_the_base()
-        forged = squash_support.run_git(
+        forged = run_git(
             "commit-tree", carried, "-p", REMOTE_BASE_REF,
             MESSAGE_FLAG, "forged: the same tree over a newer base",
-            cwd=self.work, env_extra=squash_support.author_env(),
+            cwd=self.work,
         ).strip()
-        squash_support.run_git(RESET, HARD, forged, cwd=self.work)
+        run_git(RESET, HARD, forged, cwd=self.work)
         return forged
 
     def _unrelated_history(self) -> str:
         """A commit on a history this branch was never built on."""
-        squash_support.run_git(
+        run_git(
             CHECKOUT, "--orphan", "unrelated", cwd=self.work,
         )
-        squash_support.run_git("rm", "-rf", "--cached", ".", cwd=self.work)
+        run_git("rm", "-rf", "--cached", ".", cwd=self.work)
         (self.work / "unrelated.txt").write_text("elsewhere\n")
-        squash_support.run_git(STAGE_ALL, "unrelated.txt", cwd=self.work)
-        squash_support.run_git(
+        run_git(STAGE_ALL, "unrelated.txt", cwd=self.work)
+        run_git(
             COMMIT, MESSAGE_FLAG, "chore: an unrelated root",
-            cwd=self.work, env_extra=squash_support.author_env(),
+            cwd=self.work,
         )
-        orphan = squash_support.run_git(
+        orphan = run_git(
             "rev-parse", "HEAD", cwd=self.work,
         ).strip()
-        squash_support.run_git(CHECKOUT, "-f", self.branch, cwd=self.work)
-        squash_support.run_git(
+        run_git(CHECKOUT, "-f", self.branch, cwd=self.work)
+        run_git(
             "branch", "-D", "unrelated", cwd=self.work,
         )
         return orphan

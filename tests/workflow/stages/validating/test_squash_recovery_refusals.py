@@ -20,6 +20,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.workflow.late_split import collapses as _collapses
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support, squash_recovery_support as _support
 from tests.workflow.stages.validating.squash_gate_support import (
     SQUASH_PR_NUMBER,
@@ -405,7 +406,7 @@ class ForgedCollapseRealGitTest(
         and a record carrying it reads as whole.
         """
         orphan = self._unrelated_history()
-        counted = squash_support.run_git(
+        counted = run_git(
             "rev-list", "--count", f"{orphan}..{head}", cwd=self.work,
         )
         resumed.state.set(_support.KEY_COLLAPSE_BASE_SHA, orphan)

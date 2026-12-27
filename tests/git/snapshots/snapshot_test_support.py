@@ -18,16 +18,13 @@ it does in production.
 from __future__ import annotations
 
 import contextlib
-import os
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from tests.git.auth_session_test_support import _SESSIONS
-
-GIT = "git"
+from tests.support.git import run_git
 
 QUIET = "-q"
 
@@ -61,9 +58,9 @@ class RealRemote:
 
     def remote_ref_sha(self, ref: str) -> str:
         """What the bare repository itself says the ref is at, or ""."""
-        listed = _git(
+        listed = run_git(
             "ls-remote", str(self.remote), ref, cwd=self.clone,
-        ).stdout
+        )
         for output_line in listed.splitlines():
             parts = output_line.split()
             if len(parts) >= 2 and parts[1] == ref:
@@ -72,13 +69,13 @@ class RealRemote:
 
     def plant_ref(self, ref: str, sha: str) -> None:
         """Put a ref on the remote without going through the transport."""
-        _git(
+        run_git(
             "push", str(self.remote), f"{sha}:{ref}", cwd=self.clone,
         )
 
     def drop_remote_ref(self, ref: str) -> None:
         """Take a ref off the remote without going through the transport."""
-        _git("push", str(self.remote), f":{ref}", cwd=self.clone)
+        run_git("push", str(self.remote), f":{ref}", cwd=self.clone)
 
     def point_local_ref(self, ref: str, sha: str) -> None:
         """Point a ref in the shared clone at another commit.
@@ -87,7 +84,7 @@ class RealRemote:
         running in one of its worktrees included -- which is why a copy of a
         snapshot is read for the commit it carries rather than for existing.
         """
-        _git("update-ref", ref, sha, cwd=self.clone)
+        run_git("update-ref", ref, sha, cwd=self.clone)
 
     def lock_ref(self, ref: str) -> None:
         """Leave a local ref where nothing may delete it.
@@ -100,18 +97,6 @@ class RealRemote:
         held = self.clone / ".git" / f"{ref}.lock"
         held.parent.mkdir(parents=True, exist_ok=True)
         held.touch()
-
-
-def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
-    """Run one plain git command, raising with its stderr when it fails."""
-    completed = subprocess.run(
-        [GIT, *args], cwd=str(cwd), capture_output=True, text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        check=False,
-    )
-    if completed.returncode != 0:
-        raise AssertionError(f"git {args} failed: {completed.stderr}")
-    return completed
 
 
 @contextlib.contextmanager
@@ -138,12 +123,12 @@ def _prepared_pair(
 ) -> RealRemote:
     """Build the bare repository and the clone that has pushed to it."""
     remote = root / "remote.git"
-    _git("init", "--bare", QUIET, str(remote), cwd=root)
+    run_git("init", "--bare", QUIET, str(remote), cwd=root)
     clone = shared or _fresh_clone(root)
     first, second = _commit(clone, f"first in {root.name}"), _commit(
         clone, f"second in {root.name}",
     )
-    _git("push", QUIET, str(remote), f"HEAD:refs/heads/{BASE_BRANCH}", cwd=clone)
+    run_git("push", QUIET, str(remote), f"HEAD:refs/heads/{BASE_BRANCH}", cwd=clone)
     return RealRemote(
         spec=_config_models.RepoSpec(
             # A pair sharing an existing clone is the SECOND repository of a
@@ -164,15 +149,15 @@ def _fresh_clone(root: Path) -> Path:
     """Initialize the working clone this pair's commits are made in."""
     clone = root / "clone"
     clone.mkdir()
-    _git("init", QUIET, "-b", BASE_BRANCH, str(clone), cwd=root)
-    _git("config", "user.email", "t@example.invalid", cwd=clone)
-    _git("config", "user.name", "t", cwd=clone)
+    run_git("init", QUIET, "-b", BASE_BRANCH, str(clone), cwd=root)
+    run_git("config", "user.email", "t@example.invalid", cwd=clone)
+    run_git("config", "user.name", "t", cwd=clone)
     return clone
 
 
 def _commit(clone: Path, written: str) -> str:
     """Add one commit to the clone and return its object id."""
     (clone / "work.txt").write_text(f"{written}\n")
-    _git("add", "work.txt", cwd=clone)
-    _git("commit", QUIET, "-m", written, cwd=clone)
-    return _git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+    run_git("add", "work.txt", cwd=clone)
+    run_git("commit", QUIET, "-m", written, cwd=clone)
+    return run_git("rev-parse", "HEAD", cwd=clone).strip()

@@ -37,7 +37,6 @@ from __future__ import annotations
 import json
 import operator
 import os
-import subprocess
 import time
 import unittest
 from collections.abc import Callable
@@ -50,6 +49,7 @@ from tests.repository import (
     deployment_test_support as support,
     image_test_support as images,
 )
+from tests.support.git import run_git
 
 _PYTHON = "/opt/chipping-orchestrator/bin/python"
 _SECOND = "other/app"
@@ -288,15 +288,8 @@ def _lifecycle_images(enter: Callable, cleanup: Callable) -> tuple[str, str]:
 
 
 def _git(*arguments: str, cwd: Path) -> str:
-    """Run git on the host in `cwd`, with an identity of its own; returns what it printed."""
-    identity = ("-c", "user.name=Operator", "-c", "user.email=operator@example.invalid")
-    ran = subprocess.run(
-        ("git", *identity, *arguments), cwd=cwd, capture_output=True, text=True, check=False,
-        timeout=support.TIMEOUT,
-    )
-    if ran.returncode:
-        raise AssertionError(ran.stderr)
-    return ran.stdout
+    """Run git on the host in `cwd`, within the deployment's timeout; returns what it printed."""
+    return run_git(*arguments, cwd=cwd, timeout=support.TIMEOUT)
 
 
 def _lines(path: Path) -> list[str]:

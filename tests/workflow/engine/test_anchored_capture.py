@@ -24,6 +24,7 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.state import WorkflowLabel
+from tests.support.git import run_git
 from tests.workflow.engine import completion_recovery_support as _captures, refresh_anchor_support as _anchors
 
 _ANCHOR = "pending_auto_base_rebase_push_sha"
@@ -46,7 +47,7 @@ class AnchoredCaptureTest(unittest.TestCase):
         _anchors._commits(self.world.checkout, "paid.txt", "captured developer work\n")
         self.source = self.world.head()
         _anchors._commits(self.world.target, _anchors.BASE_FILE, "base advanced\n")
-        _anchors._git(self.world.target, "update-ref", "refs/remotes/origin/main", "HEAD")
+        run_git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.world.target)
         run = _records.CompletionRun(
             command=_captures.COMMAND, prompt_revision=_captures.PROMPT, worktree=str(self.world.checkout),
             branch=self.world.branch, before_sha=self.anchor, source_sha=self.source,

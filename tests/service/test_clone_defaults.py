@@ -13,7 +13,7 @@ from orchestrator.service.repos_entry import RepositoryEntry
 from orchestrator.service.validation import validate_clone
 from tests.service.service_test_support import add_remote, refusal
 from tests.support.checkouts import committed_checkout
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 _ACME = "acme/api"
 _ACME_URL = "https://github.com/acme/api.git"
@@ -87,7 +87,7 @@ class DerivedEntryTest(_CloneCase):
         target = self._scratch / "physical" / "dir"
         target.mkdir(parents=True)
         beside_target = committed_checkout(self._scratch / "physical" / "clone")
-        _run_git(_REMOTE, "add", _ORIGIN, "git@github.com:acme/other.git", cwd=beside_target)
+        run_git(_REMOTE, "add", _ORIGIN, "git@github.com:acme/other.git", cwd=beside_target)
         (self._scratch / "link").symlink_to(target, target_is_directory=True)
 
         clone = validate_clone(str(self._scratch / "link" / ".." / "clone"))
@@ -97,7 +97,7 @@ class DerivedEntryTest(_CloneCase):
     def test_the_checked_out_branch_answers(self) -> None:
         # With no default branch recorded for the remote.
         self._add_remote(_ORIGIN, _ACME_URL)
-        _run_git(_CHECKOUT, _QUIET, "-b", "release/2.x", cwd=self._clone)
+        run_git(_CHECKOUT, _QUIET, "-b", "release/2.x", cwd=self._clone)
 
         self.assertEqual(clone_entry(self._clone).base_branch, "release/2.x")
 
@@ -106,17 +106,17 @@ class DerivedEntryTest(_CloneCase):
         # is the worktree's own.
         self._add_remote(_ORIGIN, _ACME_URL)
         linked = self._scratch / "linked"
-        _run_git("worktree", "add", _QUIET, "-b", "wt-branch", str(linked), cwd=self._clone)
+        run_git("worktree", "add", _QUIET, "-b", "wt-branch", str(linked), cwd=self._clone)
 
         self.assertEqual(clone_entry(linked), RepositoryEntry(_ACME, linked, "wt-branch"))
         self._add_remote(_UPSTREAM, "git@github.com:acme/other.git", _TRUNK)
-        _run_git(_REMOTE, "remove", _ORIGIN, cwd=self._clone)
+        run_git(_REMOTE, "remove", _ORIGIN, cwd=self._clone)
         self.assertEqual(
             clone_entry(linked), RepositoryEntry("acme/other", linked, _TRUNK, _UPSTREAM),
         )
 
     def test_an_insteadof_rewrite_applies(self) -> None:
-        _run_git("config", "url.https://github.com/.insteadOf", "gh:", cwd=self._clone)
+        run_git("config", "url.https://github.com/.insteadOf", "gh:", cwd=self._clone)
         self._add_remote(_ORIGIN, "gh:acme/api")
 
         self.assertEqual(clone_entry(self._clone).repository, _ACME)
@@ -124,7 +124,7 @@ class DerivedEntryTest(_CloneCase):
     def test_a_detached_head_needs_a_base_branch(self) -> None:
         # With no default branch recorded either, nothing names one.
         self._add_remote(_ORIGIN, _ACME_URL)
-        _run_git(_CHECKOUT, _QUIET, "--detach", cwd=self._clone)
+        run_git(_CHECKOUT, _QUIET, "--detach", cwd=self._clone)
         no_branch = (
             f"{self._clone} records no default branch for origin and has no branch "
             "checked out; give the branch pull requests target"

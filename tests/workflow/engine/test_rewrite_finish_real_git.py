@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome, FinishRoad
-from tests.git.base_sync.real_git_test_support import _LocalBranchPusher
+from tests.support.git_sandbox import LocalTransport
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -86,7 +86,7 @@ class RefreshedEvidenceRealGitTest(git_support.RealGitFinishCase, unittest.TestC
 
     def _refreshes(self) -> None:
         """One per-tick base refresh, its lease-pinned push sent to the bare remote."""
-        with patch.object(branch_transport, "_push_branch", side_effect=_LocalBranchPusher()):
+        with patch.object(branch_transport, "_push_branch", side_effect=LocalTransport().push):
             self._refresh()
 
     def _assert_routed_with_nothing_run(self) -> None:

@@ -15,7 +15,7 @@ from tests.git.worktrees import (
 )
 from tests.git.worktrees.candidate_host_test_support import _unlink_backlink
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 
@@ -40,10 +40,7 @@ class CheckedOutBranchTest(_support._MaintenanceTestCase):
         self.assertEqual(swept.reason, _maintenance_results.MaintenanceReason.BRANCH_CHECKED_OUT)
         self.assertEqual(swept.subject, self.branch)
         self.assertEqual(self.local_branches(), self.only_branch)
-        self.assertEqual(
-            _run_git("rev-parse", "--verify", "HEAD", cwd=inspected).returncode,
-            0,
-        )
+        self.assertTrue(run_git("rev-parse", "--verify", "HEAD", cwd=inspected).strip())
 
     def test_a_worktree_git_dropped_keeps_the_branch(self) -> None:
         # `worktree list` passes over a linked worktree whose backlink is
@@ -62,10 +59,7 @@ class CheckedOutBranchTest(_support._MaintenanceTestCase):
         self.assertEqual(swept.outcome, _maintenance_results.MaintenanceOutcome.RETAINED)
         self.assertEqual(swept.reason, _maintenance_results.MaintenanceReason.TIP_UNREADABLE)
         self.assertEqual(self.local_branches(), self.only_branch)
-        self.assertEqual(
-            _run_git("rev-parse", "--verify", "HEAD", cwd=dropped).returncode,
-            0,
-        )
+        self.assertTrue(run_git("rev-parse", "--verify", "HEAD", cwd=dropped).strip())
 
     def test_a_listing_that_failed_keeps_the_branch(self) -> None:
         # Without it nothing establishes that no tree is standing on the ref,

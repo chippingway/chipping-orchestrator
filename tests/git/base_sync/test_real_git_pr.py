@@ -8,16 +8,15 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import branch_transport
-from tests.git.base_sync.real_git_test_support import (
-    _LocalBranchPusher,
-    _RefreshBaseRealGitFixture,
-)
+from tests.git.base_sync.real_git_test_support import _RefreshBaseRealGitFixture
 from tests.support.fakes import (
     FakeGitHubClient,
     FakePR,
     FakePRRef,
     make_issue,
 )
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport
 from tests.workflow.fixtures import (
     LABEL_IN_REVIEW,
     LABEL_RESOLVING_CONFLICT,
@@ -69,24 +68,24 @@ class _OpenPullRequestCase(_RefreshBaseRealGitFixture):
 
     def _remote_head(self) -> str:
         """Where the bare remote itself has the pull request branch."""
-        return self._git("rev-parse", f"refs/heads/{PR_BRANCH}", cwd=self._remote).strip()
+        return run_git("rev-parse", f"refs/heads/{PR_BRANCH}", cwd=self._remote).strip()
 
 
 class RefreshPrRealGitTest(_OpenPullRequestCase, unittest.TestCase):
     def test_clean_base_advance_routes_to_validating(self) -> None:
         self._seed_open_pr(review_round=4)
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
         self._advance_base(conflicting=False)
         head_before = self._wt_head()
-        pusher = _LocalBranchPusher()
+        pusher = LocalTransport()
 
-        self._refresh_with_push(pusher)
+        self._refresh_with_push(pusher.push)
 
         self._assert_clean_rebase(pusher, head_before)
 
     def test_push_failure_resets_local_head(self) -> None:
         self._seed_open_pr()
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
         self._advance_base(conflicting=False)
         head_before = self._wt_head()
         push = MagicMock(return_value=False)
@@ -117,7 +116,7 @@ class RefreshPrRealGitTest(_OpenPullRequestCase, unittest.TestCase):
 
     def _assert_clean_rebase(
         self,
-        pusher: _LocalBranchPusher,
+        pusher: LocalTransport,
         head_before: str,
     ) -> None:
         self.assertNotEqual(head_before, self._wt_head())
@@ -154,7 +153,7 @@ class ForeignPushRealGitTest(_OpenPullRequestCase, unittest.TestCase):
         # pushed over their commit: the checkout goes back onto the anchor and
         # the issue parks for a human.
         self._seed_open_pr()
-        self._git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
+        run_git(PUSH_COMMAND, ORIGIN_REMOTE, PR_BRANCH, cwd=self._wt)
         self._advance_base(conflicting=False)
         head_before = self._wt_head()
         foreign = self._pushes_a_foreign_commit(head_before)
@@ -169,11 +168,11 @@ class ForeignPushRealGitTest(_OpenPullRequestCase, unittest.TestCase):
 
     def _pushes_a_foreign_commit(self, anchor: str) -> str:
         """Move the remote pull request branch onto a commit no rebase here made."""
-        foreign = self._git(
+        foreign = run_git(
             "commit-tree", f"{anchor}^{{tree}}", "-p", anchor, "-m", "pushed from elsewhere",
-            cwd=self._remote, env_extra=self._author_env,
+            cwd=self._remote,
         ).strip()
-        self._git("update-ref", f"refs/heads/{PR_BRANCH}", foreign, cwd=self._remote)
+        run_git("update-ref", f"refs/heads/{PR_BRANCH}", foreign, cwd=self._remote)
         return foreign
 
 

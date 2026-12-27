@@ -10,6 +10,7 @@ the pinned record the way a crash, a rollback, or a hand edit leaves them.
 from __future__ import annotations
 
 from tests.git.base_sync import recovery_git_support as fixtures
+from tests.support.git import run_git
 
 KEY_PENDING_REWRITE_SHA = "pending_auto_base_rebase_rewrite_sha"
 
@@ -54,13 +55,13 @@ class VouchedReplayGitFixtureMixin(fixtures.RecoveryGitFixtureMixin):
         between git returning and the write naming what it produced leaves
         them, and nothing names the checkout at all.
         """
-        fixtures.run_git(
+        run_git(
             fixtures.CHECKOUT, "--detach", f"{self.anchor}^", cwd=self.work,
         )
         stranded = fixtures.commit(
             self.work, UNRELATED_FILE, "unrelated\n", "feat: somebody else",
         )
-        fixtures.run_git(
+        run_git(
             fixtures.CHECKOUT, "-B", fixtures.BRANCH, stranded, cwd=self.work,
         )
         if forget_record:
@@ -75,7 +76,7 @@ class VouchedReplayGitFixtureMixin(fixtures.RecoveryGitFixtureMixin):
         anchor, with the record of the replay and the permission granted for
         it still standing on the comment.
         """
-        fixtures.run_git("reset", "--hard", self.anchor, cwd=self.work)
+        run_git("reset", "--hard", self.anchor, cwd=self.work)
 
     def roll_the_remote_back(self) -> None:
         """Put the pull request's branch back on the anchor, out of band.
@@ -84,7 +85,7 @@ class VouchedReplayGitFixtureMixin(fixtures.RecoveryGitFixtureMixin):
         the commit it replaced. The tracking ref is rewound with it, so the
         recovery's own fetch is what finds the rollback.
         """
-        fixtures.run_git(
+        run_git(
             fixtures.PUSH, "--force", fixtures.REMOTE_NAME,
             f"{self.anchor}:{fixtures.BRANCH_REF}",
             cwd=self.work,
@@ -99,13 +100,13 @@ class VouchedReplayGitFixtureMixin(fixtures.RecoveryGitFixtureMixin):
         counted against is one commit past the one it was replayed onto.
         """
         sibling = self.tmpdir / "sibling"
-        fixtures.run_git(
+        run_git(
             "clone", "--branch", fixtures.BASE_BRANCH, str(self.remote), str(sibling),
             cwd=self.tmpdir,
         )
         fixtures.commit(sibling, LATER_FILE, "later\n", "feat: another sibling landed")
-        fixtures.run_git(fixtures.PUSH, fixtures.REMOTE_NAME, fixtures.BASE_BRANCH, cwd=sibling)
-        fixtures.run_git("fetch", fixtures.REMOTE_NAME, fixtures.BASE_BRANCH, cwd=self.work)
+        run_git(fixtures.PUSH, fixtures.REMOTE_NAME, fixtures.BASE_BRANCH, cwd=sibling)
+        run_git("fetch", fixtures.REMOTE_NAME, fixtures.BASE_BRANCH, cwd=self.work)
 
     def announce_a_finish(self, announced: str) -> None:
         """Leave the checkpoint a finish writes past its notice and event.
@@ -138,7 +139,7 @@ class VouchedReplayGitFixtureMixin(fixtures.RecoveryGitFixtureMixin):
         out loud that a replayed branch is behind its own publication -- the
         fact the SHA comparison exists to see past.
         """
-        counted = fixtures.run_git(
+        counted = run_git(
             "rev-list", "--left-right", "--count",
             f"refs/remotes/{fixtures.REMOTE_NAME}/{fixtures.BRANCH}"
             f"...{fixtures.HEAD_REF}",

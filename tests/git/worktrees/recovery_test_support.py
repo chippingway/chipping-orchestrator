@@ -11,9 +11,9 @@ from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from tests.support.git import (
-    _run_git,
     _seed_target_root,
     _spec_for,
+    run_git,
 )
 
 REAL_GIT_SLUG = "orch__realgit"
@@ -47,7 +47,7 @@ class GitBranchFixture:
         return _spec_for(self.target)
 
     def create(self) -> None:
-        _run_git(
+        run_git(
             GIT_BRANCH,
             self.branch,
             self.base_sha,
@@ -56,12 +56,12 @@ class GitBranchFixture:
 
     def commit(self, message: str) -> None:
         self.create()
-        tree = _run_git(
+        tree = run_git(
             GIT_REV_PARSE,
             "HEAD^{tree}",
             cwd=self.target,
-        ).stdout.strip()
-        new_commit = _run_git(
+        ).strip()
+        new_commit = run_git(
             "commit-tree",
             tree,
             "-p",
@@ -69,8 +69,8 @@ class GitBranchFixture:
             GIT_COMMIT_MESSAGE_FLAG,
             message,
             cwd=self.target,
-        ).stdout.strip()
-        _run_git(
+        ).strip()
+        run_git(
             GIT_UPDATE_REF,
             f"refs/heads/{self.branch}",
             new_commit,

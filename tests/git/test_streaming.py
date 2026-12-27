@@ -4,8 +4,6 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
 import unittest
 from pathlib import Path
 from types import MappingProxyType
@@ -13,8 +11,8 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands, streaming
 from tests.git.transport_helpers import _temp_git_repo_with_local_config
+from tests.support.git import run_git
 
-GIT = "git"
 DIFF = "diff"
 SUBPROCESS_RUN = "subprocess.run"
 SUBPROCESS_POPEN = "subprocess.Popen"
@@ -28,16 +26,9 @@ ABSENT_REVISION = "no/such/revision"
 # hardened call already runs under.
 PINNED_READING = MappingProxyType({"GIT_NO_LAZY_FETCH": "1"})
 
-# One committed payload, and the identity a temporary repository inheriting no
-# config has to be handed to commit it at all.
+# One committed payload.
 BLOB_NAME = "streamed.bin"
 BLOB_CONTENT = b"\x00streamed content\xff"
-COMMIT_IDENTITY = MappingProxyType({
-    "GIT_AUTHOR_NAME": "Dev",
-    "GIT_AUTHOR_EMAIL": "dev@example.com",
-    "GIT_COMMITTER_NAME": "Dev",
-    "GIT_COMMITTER_EMAIL": "dev@example.com",
-})
 
 
 class StreamedSpawnTest(unittest.TestCase):
@@ -115,16 +106,9 @@ class StreamedOutputTest(unittest.TestCase):
     def _committed_blob(self, repo) -> str:
         """Commit one known payload in `repo`, and name the blob it became."""
         (repo / BLOB_NAME).write_bytes(BLOB_CONTENT)
-        for argv in (["add", "-A"], ["commit", "-qm", "blob"]):
-            subprocess.run(
-                [GIT, *argv], cwd=repo, check=True,
-                capture_output=True, env={**os.environ, **COMMIT_IDENTITY},
-            )
-        named = subprocess.run(
-            [GIT, "rev-parse", f"HEAD:{BLOB_NAME}"],
-            cwd=repo, check=True, capture_output=True, text=True,
-        )
-        return named.stdout.strip()
+        run_git("add", "-A", cwd=repo)
+        run_git("commit", "-qm", "blob", cwd=repo)
+        return run_git("rev-parse", f"HEAD:{BLOB_NAME}", cwd=repo).strip()
 
 
 if __name__ == "__main__":

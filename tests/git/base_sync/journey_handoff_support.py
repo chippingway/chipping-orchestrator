@@ -18,12 +18,12 @@ from unittest.mock import MagicMock, patch
 from orchestrator.agents import runner as _agent_runner
 from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.workflow.engine import issue_processing as _issue_processing
+from tests.git.base_sync import journey_adjudication_support as _adjudication, journey_git_support as _journey
 from tests.git.base_sync.exemption_git_support import BASE_EDIT, SHARED_FILE, _shared_body, events_of
-from tests.git.base_sync.journey_adjudication_support import SINGLE_MANIFEST, adjudicates_once
 from tests.git.base_sync.journey_assertions import ADJUDICATOR, KEY_REWRITE_DEBT, JourneyAssertions
-from tests.git.base_sync.journey_git_support import OversizedJourneyRealGitFixture
 from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest
 from tests.git.base_sync.real_git_test_support import ADD_COMMAND, ORIGIN_REMOTE, PR_BRANCH, PR_NUMBER
+from tests.support.git import run_git
 from tests.workflow.fixtures import LABEL_DECOMPOSING, LABEL_VALIDATING, _agent
 
 # Who holds the replay: the attempt's anchor and its record of the replay, and
@@ -51,18 +51,18 @@ def spawned_roles(fixture) -> tuple:
     return tuple(spawned["agent_role"] for spawned in events_of(fixture, "agent_spawn"))
 
 
-class ChangedContributionJourney(JourneyAssertions, OversizedJourneyRealGitFixture):
+class ChangedContributionJourney(JourneyAssertions, _journey.OversizedJourneyRealGitFixture):
     """An adjudicated, authorized change whose base advanced under the file it edits."""
 
     def setUp(self) -> None:
         super().setUp()
         self._commits_on_the_shared_file()
         self.accepted = self._commits_an_oversized_candidate()
-        adjudicates_once(self, self.accepted)
+        _adjudication.adjudicates_once(self, self.accepted)
         self.adjudication = self._issue_comments()
         self._commit_to_base(SHARED_FILE, _shared_body(first=BASE_EDIT))
 
-    def _ticks(self, reply: str = SINGLE_MANIFEST) -> PublishesToThePullRequest:
+    def _ticks(self, reply: str = _adjudication.SINGLE_MANIFEST) -> PublishesToThePullRequest:
         """One production tick: the refresh, then the dispatcher; the dispatcher's push.
 
         The dispatcher's road is the whole of it -- every guard ahead of the
@@ -81,12 +81,12 @@ class ChangedContributionJourney(JourneyAssertions, OversizedJourneyRealGitFixtu
 
     def _pushes_over_the_pull_request(self) -> str:
         """Somebody else's commit pushed onto the pull request's branch; its id."""
-        self._git("checkout", "-B", _FOREIGN_BRANCH, self.accepted, cwd=self._work)
+        run_git("checkout", "-B", _FOREIGN_BRANCH, self.accepted, cwd=self._work)
         (self._work / FOREIGN_FILE).write_text("foreign\n")
-        self._git(ADD_COMMAND, ".", cwd=self._work)
-        self._git("commit", "-m", "somebody else's work", cwd=self._work, env_extra=self._author_env)
-        self._git("push", ORIGIN_REMOTE, f"{_FOREIGN_BRANCH}:refs/heads/{PR_BRANCH}", cwd=self._work)
-        foreign = self._git("rev-parse", "HEAD", cwd=self._work).strip()
+        run_git(ADD_COMMAND, ".", cwd=self._work)
+        run_git("commit", "-m", "somebody else's work", cwd=self._work)
+        run_git("push", ORIGIN_REMOTE, f"{_FOREIGN_BRANCH}:refs/heads/{PR_BRANCH}", cwd=self._work)
+        foreign = run_git("rev-parse", "HEAD", cwd=self._work).strip()
         pull_request = self._gh.pulls[PR_NUMBER]
         pull_request.head.sha = foreign
         return foreign

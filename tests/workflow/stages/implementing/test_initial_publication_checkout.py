@@ -24,8 +24,8 @@ from orchestrator.git.publication import titles
 from orchestrator.git.worktrees import creation, naming
 from orchestrator.workflow.engine import content_hash
 from orchestrator.workflow.stages.implementing import models, publication
-from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo, _RealGitWorktreeRepo, _run_git
-from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.git.worktrees.real_git_test_support import _AmendedPlanRepo, _RealGitWorktreeRepo
+from tests.support import fakes, git as _git
 from tests.workflow.fixtures import _agent, _named_description
 
 ISSUE = 300
@@ -46,9 +46,6 @@ _BEFORE_THE_PUSH = (
     (commands, "_unsafe_local_transport_config", 2),
 )
 
-# Who commits on a switched checkout, named so no ambient git identity is needed.
-_OPERATOR = ("-c", "user.name=Operator", "-c", "user.email=operator@example.invalid")
-
 # Where a case switches the checkout: behind the write recording which key, and
 # whether the switched branch carries a commit of its own.
 _SWITCHES = ((_RECEIPT, False), (_RECEIPT, True), (_HANDED_PR, False))
@@ -65,9 +62,9 @@ _GUARD_READ = "the checkout guards' readings"
 _PAST_THE_RECEIPT = ((_DESCRIPTION_READ, None), (_GUARD_READ, "late_candidate_moved"))
 
 
-def _seeded(github: FakeGitHubClient, branch: str):
+def _seeded(github: fakes.FakeGitHubClient, branch: str):
     """The implementing issue a session committed under, on `branch`; the issue."""
-    issue = make_issue(ISSUE, label="workflow:implementing")
+    issue = fakes.make_issue(ISSUE, label="workflow:implementing")
     github.add_issue(issue)
     github.seed_state(
         ISSUE, branch=branch, dev_agent="claude", dev_session_id=SESSION,
@@ -78,13 +75,13 @@ def _seeded(github: FakeGitHubClient, branch: str):
 
 def _switch(checkout, *, commits: bool = False) -> None:
     """Switch `checkout` onto the flat branch at the commit it stands on -- an operator's commit on top -- once."""
-    if not _run_git("branch", "--list", _FLAT_BRANCH, cwd=checkout).strip():
-        _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=checkout)
+    if not _git.run_git("branch", "--list", _FLAT_BRANCH, cwd=checkout).strip():
+        _git.run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=checkout)
         if commits:
-            _run_git(*_OPERATOR, "commit", "-q", "--allow-empty", "-m", "operator work", cwd=checkout)
+            _git.run_git("commit", "-q", "--allow-empty", "-m", "operator work", cwd=checkout)
 
 
-def _switching_behind_the_proof(checkout, recorded_in: FakeGitHubClient | None = None):
+def _switching_behind_the_proof(checkout, recorded_in: fakes.FakeGitHubClient | None = None):
     """The checkout's proof, `checkout` switched onto a branch carrying its own commit behind the first one.
 
     Behind the first past the receipt's write, where `recorded_in` names the
@@ -110,7 +107,7 @@ def _switched_during(case, window: str):
 
 def _on_the_remote(spec, branch: str) -> bool:
     """Whether `spec`'s bare remote carries `branch`."""
-    listed = _run_git("ls-remote", "origin", f"refs/heads/{branch}", cwd=spec.target_root)
+    listed = _git.run_git("ls-remote", "origin", f"refs/heads/{branch}", cwd=spec.target_root)
     return bool(listed.strip())
 
 
@@ -124,7 +121,7 @@ class TransportCheckoutTest(unittest.TestCase):
         self.branch = naming._branch_name(repo.spec, ISSUE)
         self.checkout = creation._ensure_worktree(repo.spec, ISSUE, branch=self.branch)
         self.candidate = repo._commit_plan(self.checkout, "# candidate\n")
-        self.gh = FakeGitHubClient()
+        self.gh = fakes.FakeGitHubClient()
         self.issue = _seeded(self.gh, self.branch)
         unconfigured = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
         remote = str(repo._remote)
@@ -189,7 +186,7 @@ class TransportCheckoutTest(unittest.TestCase):
 
         self.assertIsNone(self.gh.pinned_data(ISSUE).get(_INTENT))
         self.assertFalse(_on_the_remote(self.spec, self.branch))
-        _run_git("checkout", "-q", self.branch, cwd=self.checkout)
+        _git.run_git("checkout", "-q", self.branch, cwd=self.checkout)
         self._publishes("")
         self.assertEqual(self.gh.pinned_data(ISSUE).get(_RECEIPT), self.candidate)
 
@@ -215,9 +212,9 @@ class HandoffCheckoutTest(unittest.TestCase):
         self.repo = _AmendedPlanRepo()
         self.branch = naming._branch_name(self.repo.spec, ISSUE)
         self.repo.plant(self, ISSUE, self.branch)
-        self.gh = FakeGitHubClient()
-        pull_request = FakePR(
-            number=PR_NUMBER, head_branch=self.branch, head=FakePRRef(sha=self.repo.published),
+        self.gh = fakes.FakeGitHubClient()
+        pull_request = fakes.FakePR(
+            number=PR_NUMBER, head_branch=self.branch, head=fakes.FakePRRef(sha=self.repo.published),
             body=_named_description(ISSUE, SESSION),
         )
         self.gh.add_pr(pull_request)

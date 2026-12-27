@@ -46,7 +46,7 @@ from tests.git.worktrees.eligibility_test_support import (
     _terminal_issue,
 )
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 # The flat name an earlier layout left for this issue, and the listing a host
@@ -205,9 +205,7 @@ class SharedCloneCleanupTest(_support._MaintenanceTestCase):
         self.assertEqual(swept[0].reason, _maintenance_results.MaintenanceReason.BRANCH_CHECKED_OUT)
         self.assertEqual(swept[0].subject, self.branch)
         self.assertTrue(flat.exists())
-        self.assertEqual(
-            _run_git("rev-parse", "--verify", "HEAD", cwd=flat).returncode, 0,
-        )
+        self.assertTrue(run_git("rev-parse", "--verify", "HEAD", cwd=flat).strip())
         self.assertEqual(self.local_branches(), self.only_branch)
         self.assertEqual(self.remote_branches(), self.only_branch)
 
@@ -288,7 +286,7 @@ class CollidingBranchCleanupTest(_support._MaintenanceTestCase):
         # the clone itself: another path onto the same ref store, so the two
         # are still claimants on the same branches.
         linked = self.world.path("linked-target")
-        _run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD", cwd=self.clone)
+        run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD", cwd=self.clone)
 
         self.kept_whole(_spec(DIGEST_TWIN_SLUG, linked))
 

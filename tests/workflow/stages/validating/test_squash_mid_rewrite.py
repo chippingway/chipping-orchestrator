@@ -35,11 +35,16 @@ from orchestrator.git.measurement.models import (
     MeasurementFailure,
 )
 from orchestrator.git.publication import rewrite as _rewrite
-from orchestrator.git.worktrees import evidence as _evidence, naming as _naming, paths as _worktree_paths
-from orchestrator.git.worktrees.models import ProbeAnswer
+from orchestrator.git.worktrees import (
+    evidence as _evidence,
+    models as _worktree_models,
+    naming as _naming,
+    paths as _worktree_paths,
+)
 from orchestrator.workflow.stages.implementing import (
     late_reconcile as _reconcile,
 )
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_gate_support import (
     MOVED_HEAD,
@@ -189,8 +194,8 @@ class SquashRefusedMidRewriteRealGitTest(
     def _switched_read(self, number: int):
         """Read pull request `number`, switching the checkout onto the flat branch on the first read past the commit."""
         if self._committed and not self._switched:
-            squash_support.run_git("checkout", "-q", "-B", _FLAT_BRANCH, cwd=self.work)
-            _evidence._checkout_identity.return_value = ProbeAnswer.REFUTED
+            run_git("checkout", "-q", "-B", _FLAT_BRANCH, cwd=self.work)
+            _evidence._checkout_identity.return_value = _worktree_models.ProbeAnswer.REFUTED
             self._switched = True
         return self._read(number)
 

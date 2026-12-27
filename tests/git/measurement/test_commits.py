@@ -23,9 +23,9 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.git import branch_transport, credentials, ref_transport
-from orchestrator.git.measurement import commits
-from orchestrator.git.measurement.models import MeasurementFailure
+from orchestrator.git.measurement import commits, models
 from tests.git.measurement import measurement_test_support as _support
+from tests.support.git import run_git
 
 _REMOTE_BASE_READ = "_remote_branch_read"
 _TARGET_FETCH = "_authed_target_fetch"
@@ -144,7 +144,7 @@ class BaseFreezeTest(unittest.TestCase):
                 self._repo.spec, self._repo.worktree,
             )
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_ABSENT)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_ABSENT)
         self.assertFalse(frozen.is_frozen)
 
     def test_a_missing_base_keeps_the_id_it_learned(self) -> None:
@@ -178,7 +178,7 @@ class BaseFreezeTest(unittest.TestCase):
                     )
 
                 self.assertEqual(
-                    frozen.failure, MeasurementFailure.BASE_UNREADABLE,
+                    frozen.failure, models.MeasurementFailure.BASE_UNREADABLE,
                 )
                 self.assertFalse(frozen.is_frozen)
 
@@ -205,7 +205,7 @@ class BaseFailureDetailTest(unittest.TestCase):
             ref_transport._RefRead(detail=_TRANSPORT_FIRST_LINE),
         )
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_UNREADABLE)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_UNREADABLE)
         self.assertEqual(frozen.detail, _TRANSPORT_FIRST_LINE)
 
     def test_a_branch_the_remote_lacks_says_so_itself(self) -> None:
@@ -214,7 +214,7 @@ class BaseFailureDetailTest(unittest.TestCase):
         # for a transport fault that never happened.
         frozen = self._frozen_with(ref_transport._RefRead(sha=""))
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_UNREADABLE)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_UNREADABLE)
         self.assertEqual(frozen.detail, commits._NO_SUCH_BRANCH)
 
     def test_an_unfetchable_base_quotes_the_fetch(self) -> None:
@@ -227,7 +227,7 @@ class BaseFailureDetailTest(unittest.TestCase):
             fetch_stderr=_TRANSPORT_STDERR,
         )
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_ABSENT)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_ABSENT)
         self.assertEqual(frozen.detail, _TRANSPORT_FIRST_LINE)
 
     def test_a_silent_fetch_still_names_itself(self) -> None:
@@ -238,7 +238,7 @@ class BaseFailureDetailTest(unittest.TestCase):
             ref_transport._RefRead(sha=_support.ABSENT_SHA),
         )
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_ABSENT)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_ABSENT)
         self.assertEqual(frozen.detail, commits._FETCH_SAID_NOTHING)
 
     def _frozen_with(self, read, fetch_stderr: str = ""):
@@ -273,7 +273,7 @@ class ScrubbedDetailTest(unittest.TestCase):
         with _a_leaking_remote():
             frozen = commits._freeze_base_commit(spec, worktree)
 
-        self.assertEqual(frozen.failure, MeasurementFailure.BASE_UNREADABLE)
+        self.assertEqual(frozen.failure, models.MeasurementFailure.BASE_UNREADABLE)
         self._assert_scrubbed(frozen.detail)
 
     def test_a_failed_base_fetch_drops_the_token(self) -> None:
@@ -322,11 +322,11 @@ class CandidateProofTest(unittest.TestCase):
         # downstream could compare it to a branch tip, and the tag can be moved
         # or deleted while the commit cannot.
         candidate = self._repo.commit({_FEATURE_PATH: "one\n"})
-        _support.run_git(
+        run_git(
             "tag", "-a", _TAG_NAME, "-m", "release",
-            cwd=self._repo.worktree, env_extra=_support.AUTHOR_ENV,
+            cwd=self._repo.worktree,
         )
-        tag_object = _support.run_git(
+        tag_object = run_git(
             "rev-parse", "--verify", _TAG_NAME, cwd=self._repo.worktree,
         ).strip()
 
@@ -346,7 +346,7 @@ class CandidateProofTest(unittest.TestCase):
             self._repo.worktree, _support.ABSENT_SHA,
         )
 
-        self.assertEqual(proven.failure, MeasurementFailure.CANDIDATE_ABSENT)
+        self.assertEqual(proven.failure, models.MeasurementFailure.CANDIDATE_ABSENT)
         self.assertFalse(proven.is_frozen)
 
     def test_an_absent_object_keeps_its_identity(self) -> None:
@@ -367,7 +367,7 @@ class CandidateProofTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            proven.failure, MeasurementFailure.CANDIDATE_UNREADABLE,
+            proven.failure, models.MeasurementFailure.CANDIDATE_UNREADABLE,
         )
         self.assertEqual(proven.sha, "")
 

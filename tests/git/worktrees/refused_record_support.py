@@ -33,7 +33,7 @@ from tests.git.worktrees import maintenance_host as _maintenance_host
 from tests.git.worktrees.artifact_test_support import WIDGET_SLUG, _namespaced_branch
 from tests.git.worktrees.candidate_refs import _branch_at
 from tests.git.worktrees.eligibility_test_support import ISSUE_NUMBER, _pull_request, _terminal_issue
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 # The record admission refuses, the one it takes, and the issue that pinned none.
 REFUSED = ISSUE_NUMBER
@@ -163,10 +163,10 @@ def _checkout(worktree: Path) -> tuple[dict[str, bytes], str] | None:
         for path in sorted(worktree.rglob("*"))
         if path.is_file() and path.name != ".git"
     }
-    return files, _run_git("rev-parse", "HEAD", cwd=worktree).stdout.strip()
+    return files, run_git("rev-parse", "HEAD", cwd=worktree).strip()
 
 
 def _tip(repository: Path, branch: str) -> str | None:
     """The commit `branch` names in `repository`, or None where it has no such branch."""
-    listed = _run_git("for-each-ref", "--format=%(objectname)", f"refs/heads/{branch}", cwd=repository)
-    return listed.stdout.strip() or None
+    listed = run_git("for-each-ref", "--format=%(objectname)", f"refs/heads/{branch}", cwd=repository)
+    return listed.strip() or None

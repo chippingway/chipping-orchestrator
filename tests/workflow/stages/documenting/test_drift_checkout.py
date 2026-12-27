@@ -24,7 +24,7 @@ from orchestrator.git import branch_transport, commands
 from orchestrator.git.worktrees import naming, paths
 from orchestrator.workflow.stages.documenting import handler
 from tests.support.fakes import FakeGitHubClient, FakePR, make_issue
-from tests.support.git import _run_git
+from tests.support.git import run_git
 from tests.workflow import verified_approvals as _verified
 
 ISSUE = 7
@@ -59,10 +59,10 @@ def _approved(github: FakeGitHubClient, issue, **fields) -> dict:
 def _published_clone(clone: Path) -> None:
     """Initialize `clone` with the one commit its pull request's head stands on."""
     clone.mkdir()
-    _run_git("init", "-q", "-b", _BASE, cwd=clone)
+    run_git("init", "-q", "-b", _BASE, cwd=clone)
     (clone / _TRACKED).write_text(_PUBLISHED)
-    _run_git("add", ".", cwd=clone)
-    _run_git("commit", "-qm", "base", cwd=clone)
+    run_git("add", ".", cwd=clone)
+    run_git("commit", "-qm", "base", cwd=clone)
 
 
 def _switched_after(step: tuple[str, ...], through, checkout: Path, *, noted: bool = True):
@@ -71,9 +71,9 @@ def _switched_after(step: tuple[str, ...], through, checkout: Path, *, noted: bo
     def wrapper(*args, **kwargs):
         answer = through(*args, **kwargs)
         called = args[:len(step)]
-        switched = _run_git("branch", "--list", _FLAT_BRANCH, cwd=checkout).stdout.strip()
+        switched = run_git("branch", "--list", _FLAT_BRANCH, cwd=checkout).strip()
         if called == step and not switched:
-            _run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=checkout)
+            run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=checkout)
             if noted:
                 (checkout / _SWITCHED_NOTE).write_text("operator work on the switched checkout\n")
         return answer
@@ -82,7 +82,7 @@ def _switched_after(step: tuple[str, ...], through, checkout: Path, *, noted: bo
 
 def _head_of(checkout: Path) -> str:
     """The commit `checkout` stands on."""
-    return _run_git("rev-parse", "HEAD", cwd=checkout).stdout.strip()
+    return run_git("rev-parse", "HEAD", cwd=checkout).strip()
 
 
 class DriftCheckoutTest(unittest.TestCase):
@@ -96,7 +96,7 @@ class DriftCheckoutTest(unittest.TestCase):
         _published_clone(clone)
         self.spec = config.RepoSpec("acme/widget", clone, _BASE)
         self.branch = naming._branch_name(self.spec, ISSUE)
-        _run_git("update-ref", f"refs/remotes/origin/{self.branch}", "HEAD", cwd=clone)
+        run_git("update-ref", f"refs/remotes/origin/{self.branch}", "HEAD", cwd=clone)
         self.checkout = paths._worktree_path(self.spec, ISSUE)
         self.checkout.parent.mkdir(parents=True)
         self.gh = FakeGitHubClient()
@@ -138,7 +138,7 @@ class DriftCheckoutTest(unittest.TestCase):
                     before = self._worked_on(self.branch)
                 else:
                     clone = self.spec.target_root
-                    _run_git(*_ADD_WORKTREE, self.branch, str(self.checkout), _BASE, cwd=clone)
+                    run_git(*_ADD_WORKTREE, self.branch, str(self.checkout), _BASE, cwd=clone)
                 recorded = _approved(self.gh, self.issue, branch=self.branch, docs_drift_unwind_pending=True)
                 fetched = _switched_after((), MagicMock(return_value=_LANDED), self.checkout, noted=worked)
                 with patch.object(branch_transport, "_authed_fetch", side_effect=fetched):
@@ -168,9 +168,9 @@ class DriftCheckoutTest(unittest.TestCase):
     def _worked_on(self, branch: str) -> str:
         """Stand a worktree on a new `branch` at the issue's path, worked on by an operator; its head."""
         added = (*_ADD_WORKTREE, branch)
-        _run_git(*added, str(self.checkout), _BASE, cwd=self.spec.target_root)
+        run_git(*added, str(self.checkout), _BASE, cwd=self.spec.target_root)
         (self.checkout / _TRACKED).write_text("operator commit\n")
-        _run_git("commit", "-qam", "operator work", cwd=self.checkout)
+        run_git("commit", "-qam", "operator work", cwd=self.checkout)
         (self.checkout / _TRACKED).write_text(_EDITS)
         (self.checkout / _NOTES).write_text("operator notes\n")
         return _head_of(self.checkout)

@@ -19,7 +19,7 @@ from tests.support.git import (
     _append_git_config,
     _claim_work_tree,
     _foreign_owner_settings,
-    _run_git,
+    run_git,
 )
 
 _TARGET_ROOT_ENV = "TARGET_REPO_ROOT"
@@ -69,8 +69,8 @@ class _Unusable(NamedTuple):
 def _committed_checkout(root: Path) -> Path:
     """A clone at `root` with one commit, so worktrees can be added to it."""
     make_checkout(root)
-    _run_git("add", "pyproject.toml", cwd=root)
-    _run_git("commit", "-m", "init", cwd=root)
+    run_git("add", "pyproject.toml", cwd=root)
+    run_git("commit", "-m", "init", cwd=root)
     return root
 
 
@@ -85,10 +85,10 @@ def _usable_targets(scratch: Path) -> list[Path]:
     """
     clone = _committed_checkout(scratch / _CLONE)
     bare_clone = scratch / "origin.git"
-    _run_git(*_ADD_WORKTREE, str(scratch / _LINKED), cwd=clone)
-    _run_git(*_ADD_WORKTREE, "--detach", str(scratch / "detached"), cwd=clone)
-    _run_git("clone", "--bare", str(clone), str(bare_clone), cwd=scratch)
-    _run_git(*_ADD_WORKTREE, str(scratch / "bare-linked"), cwd=bare_clone)
+    run_git(*_ADD_WORKTREE, str(scratch / _LINKED), cwd=clone)
+    run_git(*_ADD_WORKTREE, "--detach", str(scratch / "detached"), cwd=clone)
+    run_git("clone", "--bare", str(clone), str(bare_clone), cwd=scratch)
+    run_git(*_ADD_WORKTREE, str(scratch / "bare-linked"), cwd=bare_clone)
     continued = _append_git_config(make_checkout(scratch / "continued"), _CONTINUED_FALSE)
     return [clone, scratch / _LINKED, scratch / "detached", scratch / "bare-linked", continued]
 
@@ -112,12 +112,12 @@ def _unusable_targets(scratch: Path) -> list[_Unusable]:
     (scratch / "file").write_text("not a checkout\n")
     (scratch / "plain").mkdir()
     (scratch / _CLONE / "nested").mkdir()
-    _run_git("init", "--bare", str(scratch / "bare.git"), cwd=scratch)
+    run_git("init", "--bare", str(scratch / "bare.git"), cwd=scratch)
     _lay_out_broken_metadata(scratch)
     # Git reads the shared config for a linked worktree too, so a core.bare
     # that is not a boolean there stops it as surely as in the clone.
     unsure_origin = _committed_checkout(scratch / "unsure-origin")
-    _run_git(*_ADD_WORKTREE, str(scratch / "unsure-linked"), cwd=unsure_origin)
+    run_git(*_ADD_WORKTREE, str(scratch / "unsure-linked"), cwd=unsure_origin)
     _append_git_config(unsure_origin, _UNSURE_BARE)
     return [
         _Unusable("missing path", scratch / "missing", "does not exist"),

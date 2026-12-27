@@ -37,9 +37,9 @@ import unittest
 from pathlib import Path
 
 from orchestrator.git.verification import probes, status as _worktree_status
+from tests.support.git import run_git
 from tests.workflow.fixtures import TEST_BASE_BRANCH
 
-GIT_COMMAND = "git"
 QUIET_FLAG = "-q"
 GIT_CONFIG = "config"
 GIT_DIFF = "diff"
@@ -105,15 +105,7 @@ class _RealRepoMixin:
 
     def git(self, *args: str) -> str:
         """Run one git command in the repository and return its stdout."""
-        completed = subprocess.run(
-            [GIT_COMMAND, *args],
-            cwd=str(self.work),
-            check=True,
-            capture_output=True,
-            text=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
-        return completed.stdout
+        return run_git(*args, cwd=self.work)
 
     def write(self, path: str, text: str) -> None:
         """Write a file in the repository, creating its parents."""

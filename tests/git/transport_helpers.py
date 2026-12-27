@@ -4,29 +4,22 @@
 from __future__ import annotations
 
 import contextlib
-import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock
+
+from tests.support.git import run_git
 
 
 @contextlib.contextmanager
 def _temp_git_repo_with_local_config(pairs):
     """Yield a temporary repository carrying the requested local config."""
     with tempfile.TemporaryDirectory(prefix="orch-transport-test-") as temp_dir:
-        subprocess.run(
-            ["git", "init", "-q", temp_dir],
-            check=True,
-            capture_output=True,
-        )
+        repository = Path(temp_dir)
+        run_git("init", "-q", cwd=repository)
         for key, config_value in pairs:
-            subprocess.run(
-                ["git", "config", "--local", key, config_value],
-                cwd=temp_dir,
-                check=True,
-                capture_output=True,
-            )
-        yield Path(temp_dir)
+            run_git("config", "--local", key, config_value, cwd=repository)
+        yield repository
 
 
 class _GitRunRecorder:

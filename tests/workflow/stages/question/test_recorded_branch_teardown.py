@@ -19,7 +19,7 @@ from orchestrator import config
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.workflow.stages.question import handler
 from tests.support.fakes import FakeGitHubClient, make_issue
-from tests.support.git import _run_git, _seed_target_root, _spec_for
+from tests.support.git import _seed_target_root, _spec_for, run_git
 from tests.workflow.fixtures import LABEL_QUESTION
 
 _ISSUE_NUMBER = 7301
@@ -34,8 +34,8 @@ _LIFECYCLE_LOGGER = "orchestrator.worktree_lifecycle"
 
 def _local_branches(target: Path) -> list[str]:
     """Every branch the clone still carries."""
-    listed = _run_git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=target)
-    return listed.stdout.split()
+    listed = run_git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=target)
+    return listed.split()
 
 
 class RecordedBranchTeardownTest(unittest.TestCase):
@@ -50,7 +50,7 @@ class RecordedBranchTeardownTest(unittest.TestCase):
         self.base = base
         self.spec = _spec_for(self.target)
         self.derived = _naming._branch_name(self.spec, _ISSUE_NUMBER)
-        _run_git("branch", self.derived, self.base, cwd=self.target)
+        run_git("branch", self.derived, self.base, cwd=self.target)
         for patcher in (
             patch.object(config, "WORKTREES_DIR", root / "worktrees"),
             patch.object(config, "_REPO_SPECS", [self.spec]),
@@ -69,7 +69,7 @@ class RecordedBranchTeardownTest(unittest.TestCase):
     def test_a_refused_pin_keeps_both_branches(self) -> None:
         for pinned in _REFUSED_PINS:
             with self.subTest(pinned=pinned):
-                _run_git("branch", "-f", pinned, self.base, cwd=self.target)
+                run_git("branch", "-f", pinned, self.base, cwd=self.target)
 
                 with self.assertLogs(_LIFECYCLE_LOGGER, level="WARNING"):
                     self.closed(branch=pinned)

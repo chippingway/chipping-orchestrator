@@ -34,9 +34,9 @@ from orchestrator.github import (
     pinned_wire_format as _pinned_wire_format,
 )
 from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
-from tests.git.base_sync.recovery_git_support import _local_fetch, _LocalLeasePush
 from tests.git.worktrees import real_git_test_support as _real_git
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 from tests.workflow.observation_support import left_on_github
 
 # The pull request, the pre-PR branch, and the interrupted rebase.
@@ -98,10 +98,10 @@ class _Disk:
         self.remote = self.spec.target_root.parent / "remote.git"
         self._upstream = self.spec.target_root.parent / "upstream"
         cloned = ("clone", _QUIET, str(self.remote), str(self._upstream))
-        _real_git._run_git(*cloned, cwd=self.remote.parent)
-        self.push = _LocalLeasePush()
-        case.enterContext(patch.object(_branch_transport, "_push_branch", self.push))
-        case.enterContext(patch.object(_branch_transport, "_authed_fetch", _local_fetch))
+        run_git(*cloned, cwd=self.remote.parent)
+        self.push = repository.transport
+        case.enterContext(patch.object(_branch_transport, "_push_branch", self.push.push))
+        case.enterContext(patch.object(_branch_transport, "_authed_fetch", self.push.fetch_refspec))
         _gate_base_reads(case)
         _remote_on_disk(case, self.spec.slug, self.remote)
 
@@ -111,16 +111,16 @@ class _Disk:
         checkout = _worktree_paths._worktree_path(self.spec, number)
         checkout.parent.mkdir(parents=True, exist_ok=True)
         added = ("worktree", "add", _QUIET, "-b", branch, str(checkout), _BASE_REF)
-        _real_git._run_git(*added, cwd=self.spec.target_root)
+        run_git(*added, cwd=self.spec.target_root)
         _committed(checkout, f"issue_{number}.py")
         if push:
-            _real_git._run_git("push", _QUIET, _ORIGIN, branch, cwd=checkout)
+            run_git("push", _QUIET, _ORIGIN, branch, cwd=checkout)
         return branch, _tip(checkout)
 
     def advance_base(self) -> str:
         """Commit to the base from the other clone and push it, leaving this clone's base ref where it was."""
         _committed(self._upstream, "advance.txt")
-        _real_git._run_git("push", _QUIET, _ORIGIN, _BASE_BRANCH, cwd=self._upstream)
+        run_git("push", _QUIET, _ORIGIN, _BASE_BRANCH, cwd=self._upstream)
         return _tip(self._upstream)
 
     def replay(self, number: int) -> str:
@@ -129,9 +129,9 @@ class _Disk:
         # Fetched by path rather than by remote name: a fetch from `origin`
         # updates its remote-tracking base ref whatever the refspec says.
         borrowed = (str(self.remote), f"{_BASE_BRANCH}:{_BORROWED_BASE}")
-        _real_git._run_git("fetch", _QUIET, *borrowed, cwd=checkout)
-        _real_git._run_git("rebase", _QUIET, _BORROWED_BASE, cwd=checkout, env_extra=_real_git._author_env())
-        _real_git._run_git("update-ref", "-d", _BORROWED_BASE, cwd=checkout)
+        run_git("fetch", _QUIET, *borrowed, cwd=checkout)
+        run_git("rebase", _QUIET, _BORROWED_BASE, cwd=checkout)
+        run_git("update-ref", "-d", _BORROWED_BASE, cwd=checkout)
         return _tip(checkout)
 
     def standing(self) -> dict:
@@ -147,7 +147,7 @@ class _Disk:
             "heads": {number: _tip(checkout) for number, checkout in checkouts.items()},
             "local refs": [ref for ref in _refs(target) if not ref.startswith(f"{_BASE_REF} ")],
             "remote refs": _refs(self.remote),
-            "worktrees": _real_git._run_git("worktree", "list", "--porcelain", cwd=target),
+            "worktrees": run_git("worktree", "list", "--porcelain", cwd=target),
         }
 
     def base(self) -> str:
@@ -263,18 +263,18 @@ def _outcomes(
 def _committed(checkout: Path, filename: str) -> None:
     """Add one new file where asked and commit it."""
     (checkout / filename).write_text(f"{filename}\n")
-    _real_git._run_git("add", filename, cwd=checkout)
-    _real_git._run_git("commit", _QUIET, "-m", filename, cwd=checkout, env_extra=_real_git._author_env())
+    run_git("add", filename, cwd=checkout)
+    run_git("commit", _QUIET, "-m", filename, cwd=checkout)
 
 
 def _tip(repository: Path, revision: str = "HEAD") -> str:
     """The commit `revision` names in `repository`."""
-    return _real_git._run_git("rev-parse", revision, cwd=repository).strip()
+    return run_git("rev-parse", revision, cwd=repository).strip()
 
 
 def _refs(repository: Path) -> list[str]:
     """Every ref the repository holds, with the commit it names."""
-    return _real_git._run_git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repository).splitlines()
+    return run_git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repository).splitlines()
 
 
 def _files(checkout: Path) -> dict[str, bytes]:

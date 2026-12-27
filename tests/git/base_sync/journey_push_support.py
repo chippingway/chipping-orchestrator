@@ -26,7 +26,8 @@ from orchestrator.workflow.stages.implementing import (
     late_push as _late_push,
     late_transfer_telemetry as _transfer_telemetry,
 )
-from tests.git.base_sync.real_git_test_support import PR_NUMBER, _LocalBranchPusher
+from tests.git.base_sync.real_git_test_support import PR_NUMBER
+from tests.support.git_sandbox import LocalTransport
 
 PUSH_BRANCH = "_push_branch"
 
@@ -72,7 +73,7 @@ _MODULE_SEAMS = MappingProxyType({
 })
 
 
-class PublishesToThePullRequest(_LocalBranchPusher):
+class PublishesToThePullRequest(LocalTransport):
     """A push that moves the pull request this fixture's client answers with."""
 
     def __init__(self, github) -> None:
@@ -81,7 +82,7 @@ class PublishesToThePullRequest(_LocalBranchPusher):
 
     def __call__(self, spec, worktree, branch, **options) -> bool:
         """Push, and stand the pull request on whatever the push published."""
-        landed = super().__call__(spec, worktree, branch, **options)
+        landed = self.push(spec, worktree, branch, **options)
         pull_request = self._github.pulls[PR_NUMBER]
         if landed and self.revision:
             pull_request.head = replace(pull_request.head, sha=self.revision)

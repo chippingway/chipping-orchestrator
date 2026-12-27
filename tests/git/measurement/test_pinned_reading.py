@@ -21,6 +21,7 @@ from unittest.mock import patch
 from orchestrator.git.measurement import additions, commits
 from orchestrator.git.measurement.models import MeasurementFailure
 from tests.git.measurement import measurement_test_support as _support
+from tests.support.git import run_git
 
 _FEATURE_PATH = "feature.py"
 _ATTRIBUTES_PATH = ".gitattributes"
@@ -99,7 +100,7 @@ class FrozenBaseTest(unittest.TestCase):
 
     def _local_base_ref(self) -> str:
         """What `refs/remotes/<remote>/<base>` names in the shared store."""
-        return _support.run_git(
+        return run_git(
             "rev-parse",
             f"refs/remotes/{_support.ORIGIN_REMOTE}/{_support.BASE_BRANCH}",
             cwd=self._repo.clone,
@@ -137,7 +138,7 @@ class PinnedDiffInputTest(unittest.TestCase):
         # `core.bigFileThreshold` lives in the config the agent's worktree
         # shares, and below the size of any real file it makes every path in
         # the candidate binary.
-        _support.run_git(*_BIG_FILE_THRESHOLD, cwd=self._repo.worktree)
+        run_git(*_BIG_FILE_THRESHOLD, cwd=self._repo.worktree)
 
         measured = additions._count_added_lines(
             self._repo.worktree, self._base, self._candidate,
@@ -167,7 +168,7 @@ class PinnedDiffInputTest(unittest.TestCase):
         # beside the work retunes the ceiling from below it.
         opening = self._repo.commit({_AMBIGUOUS_PATH: _AMBIGUOUS_BEFORE})
         candidate = self._repo.commit({_AMBIGUOUS_PATH: _AMBIGUOUS_AFTER})
-        _support.run_git(*_HISTOGRAM_ALGORITHM, cwd=self._repo.worktree)
+        run_git(*_HISTOGRAM_ALGORITHM, cwd=self._repo.worktree)
 
         measured = additions._count_added_lines(
             self._repo.worktree, opening, candidate,
@@ -180,7 +181,7 @@ class PinnedDiffInputTest(unittest.TestCase):
         # A driver the repository's own config declares binary turns a path
         # binary the moment any attribute assigns it -- including one the
         # candidate committed, which the pinned tree honours by design.
-        _support.run_git(*_BINARY_DRIVER, cwd=self._repo.worktree)
+        run_git(*_BINARY_DRIVER, cwd=self._repo.worktree)
 
         measured = additions._count_added_lines(
             self._repo.worktree, self._base, self._candidate,

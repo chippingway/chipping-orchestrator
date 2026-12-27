@@ -12,7 +12,6 @@ evidence must not take it for absence.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -22,6 +21,7 @@ from unittest.mock import patch
 
 from orchestrator.git import commands
 from orchestrator.git.verification import objects
+from tests.support.git import run_git
 from tests.workflow.fixtures import TEST_BASE_BRANCH
 
 # An object id this repository has never held.
@@ -40,9 +40,6 @@ _READABLE = 0o755
 
 _REV_PARSE = "rev-parse"
 
-# The identity and signing the setup's commit and tag are made under.
-_IDENTITY = ("-c", "user.email=t@t", "-c", "user.name=t", "-c", "tag.gpgsign=false")
-
 
 def _ending_the_lookup(ended: subprocess.CompletedProcess, real, *args, **kwargs):
     """`real`'s answer to a hardened git read, save the existence lookup, which ends as `ended`."""
@@ -51,24 +48,21 @@ def _ending_the_lookup(ended: subprocess.CompletedProcess, real, *args, **kwargs
 
 def _git(*args: str, cwd: Path) -> str:
     """Run git in `cwd` for the test's own setup, and hand back what it printed."""
-    ran = subprocess.run(
-        ["git", *args], cwd=str(cwd), check=True, capture_output=True, text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
-    return ran.stdout.strip()
+    return run_git(*args, cwd=cwd).strip()
 
 
 class ObjectKindTest(unittest.TestCase):
     """`_object_kind` over a repository holding one commit, its tree, and a tag of it."""
 
     def setUp(self) -> None:
-        work = Path(tempfile.mkdtemp(prefix="orch-object-kind-"))
-        self.addCleanup(shutil.rmtree, str(work), ignore_errors=True)
+        work = Path(self.enterContext(
+            tempfile.TemporaryDirectory(prefix="orch-object-kind-", ignore_cleanup_errors=True),
+        ))
         _git("init", "-q", "-b", TEST_BASE_BRANCH, cwd=work)
         (work / SEED).write_text("x\n")
         _git("add", ".", cwd=work)
-        _git(*_IDENTITY, "commit", "-q", "-m", SEED, cwd=work)
-        _git(*_IDENTITY, "tag", "-a", "-m", SEED, SEED, cwd=work)
+        _git("commit", "-q", "-m", SEED, cwd=work)
+        _git("tag", "-a", "-m", SEED, SEED, cwd=work)
         self.work = work
 
     def test_each_object_answers_its_type(self) -> None:

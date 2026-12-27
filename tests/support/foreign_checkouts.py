@@ -25,7 +25,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths
-from tests.support.git import _git_env, _run_git, _seed_target_root, _spec_for
+from tests.support.git import _git_env, _seed_target_root, _spec_for, run_git
 
 LOOSE_CONTENT = "operator work\n"
 
@@ -98,7 +98,7 @@ def _planted(
 ) -> ForeignCheckout:
     """Add a worktree of the clone at `worktree` on a new `branch`, and leave a loose file in it."""
     worktree.parent.mkdir(parents=True, exist_ok=True)
-    _run_git("worktree", "add", "-b", branch, str(worktree), base_sha, cwd=spec.target_root)
+    run_git("worktree", "add", "-b", branch, str(worktree), base_sha, cwd=spec.target_root)
     (worktree / _LOOSE_FILE).write_text(LOOSE_CONTENT)
     return ForeignCheckout(spec=spec, branch=branch, loose=worktree / _LOOSE_FILE)
 

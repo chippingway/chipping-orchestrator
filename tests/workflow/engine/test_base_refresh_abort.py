@@ -28,6 +28,7 @@ from orchestrator.git.base_sync import startup
 from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.git.verification import probes as _probes
 from orchestrator.workflow.state import WorkflowLabel
+from tests.support.git import run_git
 from tests.workflow.engine import refresh_anchor_support as _anchored
 
 _FLAT_BRANCH = f"orchestrator/issue-{_anchored.ISSUE}"
@@ -45,9 +46,9 @@ def _switching_at_the_conflict_read(checkout, through):
     def wrapper(*args, **kwargs):
         answer = through(*args, **kwargs)
         if args == _CONFLICT_READ:
-            _anchored._git(checkout, "checkout", "-q", "-f", "-b", _FLAT_BRANCH)
+            run_git("checkout", "-q", "-f", "-b", _FLAT_BRANCH, cwd=checkout)
             (checkout / _PLAN).write_text(_STAGED)
-            _anchored._git(checkout, "add", _PLAN)
+            run_git("add", _PLAN, cwd=checkout)
         return answer
     return wrapper
 
@@ -67,7 +68,7 @@ class RefreshAbortTest(unittest.TestCase):
     def setUp(self) -> None:
         self.world = _anchored.AnchoredCheckout(self)
         self.world.left_mid_rebase()
-        _anchored._git(self.world.checkout, "rebase", "--abort")
+        run_git("rebase", "--abort", cwd=self.world.checkout)
         self.switching = _switching_at_the_conflict_read(self.world.checkout, commands._git_hardened)
 
     def test_the_issue_s_own_checkout_is_aborted(self) -> None:
@@ -104,7 +105,8 @@ class RefreshAbortTest(unittest.TestCase):
     def _standing(self) -> tuple[str, str]:
         """The branch the checkout stands on and what its plan file holds."""
         checkout = self.world.checkout
-        return _anchored._git(checkout, "symbolic-ref", "--short", "HEAD"), (checkout / _PLAN).read_text()
+        branch = run_git("symbolic-ref", "--short", "HEAD", cwd=checkout).strip()
+        return branch, (checkout / _PLAN).read_text()
 
 
 
@@ -128,7 +130,7 @@ class AnchorCaptureTest(unittest.TestCase):
         # The operator restores the issue's checkout, and the next refresh --
         # its remote unreachable -- anchors on the issue's own head, never on
         # the commit the switched tree carried.
-        _anchored._git(world.checkout, "checkout", "-q", world.branch)
+        run_git("checkout", "-q", world.branch, cwd=world.checkout)
         world.syncs()
 
         self.assertNotEqual(world.head(), self._switched_at)

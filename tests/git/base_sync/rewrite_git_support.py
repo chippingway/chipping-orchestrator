@@ -9,12 +9,9 @@ hardened push, its lease, and the remote read run as they do in production.
 """
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
-from types import MappingProxyType
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.base_sync import (
@@ -27,6 +24,8 @@ from orchestrator.git.base_sync.rewrite_handoffs import (
 )
 from orchestrator.workflow.state import WorkflowLabel
 from tests.git.auth_session_test_support import _SESSIONS
+from tests.support.git import run_git
+from tests.support.git_sandbox import seeded_remote
 
 SLUG = "acme/rewrite"
 
@@ -46,16 +45,6 @@ _BASE_REF = f"{ORIGIN}/{BASE_BRANCH}"
 
 _BASE_PUSH = f"HEAD:refs/heads/{BASE_BRANCH}"
 
-# Every commit a fixture writes names its author, so the suite does not lean
-# on an identity the machine running it happens to export.
-_IDENTITY = MappingProxyType({
-    "GIT_AUTHOR_NAME": "Dev",
-    "GIT_AUTHOR_EMAIL": "dev@example.com",
-    "GIT_COMMITTER_NAME": "Dev",
-    "GIT_COMMITTER_EMAIL": "dev@example.com",
-    "GIT_TERMINAL_PROMPT": "0",
-})
-
 
 class RewriteRepository:
     """One clone, its bare remote, and an issue worktree a rebase rewrote."""
@@ -71,16 +60,8 @@ class RewriteRepository:
         self.anchor = ""
 
     def git(self, *args: str, cwd: Path) -> str:
-        """Run one plain git command and hand back what it printed."""
-        completed = subprocess.run(
-            ["git", *args],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            env={**os.environ, **_IDENTITY},
-            check=True,
-        )
-        return completed.stdout.strip()
+        """Run one plain git command and hand back what it printed, stripped."""
+        return run_git(*args, cwd=cwd).strip()
 
     def commit(self, cwd: Path, path: str, text: str) -> str:
         """Commit one file in `cwd` and name the commit it made."""
@@ -154,12 +135,9 @@ def _published_behind_its_base(root: Path) -> RewriteRepository:
     anchor every rewrite of it is leased against.
     """
     repository = RewriteRepository(root)
-    clone = repository.clone
     worktree = repository.worktree
-    repository.git("init", "--bare", "-b", BASE_BRANCH, str(repository.remote), cwd=root)
-    repository.git("clone", str(repository.remote), str(clone), cwd=root)
-    repository.commit(clone, "README.md", "hello\n")
-    repository.git("push", ORIGIN, _BASE_PUSH, cwd=clone)
+    seeded_remote(root)
+    clone = repository.clone
     repository.git("worktree", "add", "-b", PR_BRANCH, str(worktree), _BASE_REF, cwd=clone)
     repository.anchor = repository.commit(worktree, FEATURE_FILE, "feature\n")
     repository.git("push", ORIGIN, PR_BRANCH, cwd=worktree)

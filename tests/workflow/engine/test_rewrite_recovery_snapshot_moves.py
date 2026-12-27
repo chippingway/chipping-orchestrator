@@ -32,6 +32,7 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport, commands
 from orchestrator.workflow.engine import base_refresh
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
     rewrite_finish_readings as readings,
@@ -41,19 +42,19 @@ from tests.workflow.engine import (
 
 def _puts_the_remote_on(case: support.VerificationRecoveryCase, head: str) -> None:
     """Point `case`'s remote branch, and the pull request reading it, at `head`."""
-    case._git("update-ref", f"refs/heads/{git_support.BRANCH}", head, cwd=case._remote)
+    run_git("update-ref", f"refs/heads/{git_support.BRANCH}", head, cwd=case._remote)
     case.pull_request.head.sha = head
 
 
 def _puts_the_checkout_on(case: support.VerificationRecoveryCase, head: str) -> None:
     """Reset `case`'s checkout onto `head`."""
-    case._git("reset", "--quiet", "--hard", head, cwd=case._wt)
+    run_git("reset", "--quiet", "--hard", head, cwd=case._wt)
 
 
 def _moves_both_on(case: support.VerificationRecoveryCase) -> None:
     """Commit past the landed head in `case`'s checkout and point the remote branch at that commit too."""
-    case._git(*support.STRAY_COMMIT, cwd=case._wt)
-    case._git("push", "--quiet", "origin", f"HEAD:refs/heads/{git_support.BRANCH}", cwd=case._wt)
+    run_git(*support.STRAY_COMMIT, cwd=case._wt)
+    run_git("push", "--quiet", "origin", f"HEAD:refs/heads/{git_support.BRANCH}", cwd=case._wt)
     case.pull_request.head.sha = case._wt_head()
 
 
@@ -95,7 +96,7 @@ _MOVED_BEHIND_A_FAILED_RESET = (
     ("the checkout reset onto the anchor", lambda case: _puts_the_checkout_on(case, case.anchor), _resets),
     (
         "the checkout committed past the head, the remote head unresolved",
-        lambda case: case._git(*support.STRAY_COMMIT, cwd=case._wt),
+        lambda case: run_git(*support.STRAY_COMMIT, cwd=case._wt),
         lambda called: _resets(called) or _resolves_the_remote(called),
     ),
 )

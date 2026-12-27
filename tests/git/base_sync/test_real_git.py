@@ -15,6 +15,7 @@ from orchestrator.workflow.stages.implementing import (
 from tests.git.base_sync.real_git_test_support import (
     _RefreshBaseRealGitFixture,
 )
+from tests.support.git import run_git
 
 EXTRA_FILENAME = "extra.txt"
 FEATURE_SUBJECT = "feat: add feature"
@@ -42,7 +43,7 @@ class RefreshPrePrRealGitTest(_RefreshBaseRealGitFixture, unittest.TestCase):
         # The base file landed in the worktree's tree.
         self.assertTrue((self._wt / EXTRA_FILENAME).exists())
         self.assertEqual(
-            self._git("log", "-1", "--format=%s", cwd=self._wt).strip(),
+            run_git("log", "-1", "--format=%s", cwd=self._wt).strip(),
             FEATURE_SUBJECT,
         )
         self.assertTrue(self._is_clean())
@@ -113,7 +114,7 @@ class RefreshLateHandoffRealGitTest(
         # the base refresh for good. The developer committed after the verdict,
         # what publishes is that new work, and the gate measures it as the
         # fresh candidate it is -- with or without this rebase.
-        stale = self._git("rev-parse", "HEAD~1", cwd=self._wt).strip()
+        stale = run_git("rev-parse", "HEAD~1", cwd=self._wt).strip()
         self._gh.seed_state(FIXTURE_ISSUE, late_exempt_sha=stale)
         self._advance_base(conflicting=False)
         head_before = self._wt_head()
@@ -174,7 +175,7 @@ class RefreshTimeoutParkRealGitTest(
         super().setUp()
         # A spawn's checkout: standing at base, carrying nothing of its own,
         # which is what a run killed before its first commit leaves behind.
-        self._git("reset", "--hard", BASE_REF, cwd=self._wt)
+        run_git("reset", "--hard", BASE_REF, cwd=self._wt)
         self._pre_sha = self._wt_head()
         self._gh.seed_state(
             FIXTURE_ISSUE,
@@ -206,7 +207,7 @@ class RefreshTimeoutParkRealGitTest(
         # the base is what it moved to; published on the difference alone,
         # this issue gets a branch and a pull request with no diff in them.
         self._advance_base(conflicting=False)
-        self._git("rebase", BASE_REF, cwd=self._wt)
+        run_git("rebase", BASE_REF, cwd=self._wt)
         self.assertNotEqual(self._pre_sha, self._wt_head())
 
         self.assertEqual(self._recover(), STUCK)
@@ -220,10 +221,9 @@ class RefreshTimeoutParkRealGitTest(
         # which would push this fixture's branch to its own remote.
         self._advance_base(conflicting=False)
         (self._wt / SCRATCH_FILENAME).write_text("late work\n")
-        self._git("add", ".", cwd=self._wt)
-        self._git(
+        run_git("add", ".", cwd=self._wt)
+        run_git(
             "commit", "-m", "feat: late landing", cwd=self._wt,
-            env_extra=self._author_env,
         )
 
         with patch.object(_candidate_recovery, PUBLISH_SEAM) as published:

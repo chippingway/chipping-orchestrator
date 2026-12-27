@@ -26,7 +26,6 @@ own directory first (`_held_outside`).
 
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -34,6 +33,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.observability.analytics import settings
+from tests.support.git import run_git
 
 GIT_COMMAND = "git"
 QUIET_FLAG = "-q"
@@ -45,37 +45,7 @@ SEED_TEXT = "x\n"
 UPSTREAM_DIR = "upstream"
 CLONE_DIR = "clone"
 PLAN_TEXT = "# the plan\n"
-AUTHOR = "t"
-AUTHOR_EMAIL = "t@t"
 FETCH_FAILURE = 128
-
-
-def _git(cwd: Path, *args: str) -> str:
-    """Run one git command in `cwd` and return its stdout.
-
-    None of these commands reads the developer's own git configuration: the
-    identity comes from the environment, and global and system config are
-    detached, so a signing key or commit template on the host cannot decide
-    whether the commits this world is built from happen at all.
-    """
-    completed = subprocess.run(
-        [GIT_COMMAND, *args],
-        cwd=str(cwd),
-        check=True,
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "GIT_AUTHOR_NAME": AUTHOR,
-            "GIT_AUTHOR_EMAIL": AUTHOR_EMAIL,
-            "GIT_COMMITTER_NAME": AUTHOR,
-            "GIT_COMMITTER_EMAIL": AUTHOR_EMAIL,
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-            "GIT_TERMINAL_PROMPT": "0",
-        },
-    )
-    return completed.stdout
 
 
 def _commit_file(repo: Path, path: str, text: str) -> str:
@@ -83,9 +53,9 @@ def _commit_file(repo: Path, path: str, text: str) -> str:
     target = repo / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text)
-    _git(repo, "add", "-A")
-    _git(repo, "commit", QUIET_FLAG, MESSAGE_FLAG, path)
-    return _git(repo, "rev-parse", "HEAD").strip()
+    run_git("add", "-A", cwd=repo)
+    run_git("commit", QUIET_FLAG, MESSAGE_FLAG, path, cwd=repo)
+    return run_git("rev-parse", "HEAD", cwd=repo).strip()
 
 
 def _held_outside(case, root: Path) -> None:
@@ -119,9 +89,10 @@ def _fetch_upstream(spec, branch: str) -> subprocess.CompletedProcess:
     upstream stands beside that clone, so the spec names it as well.
     """
     upstream = spec.target_root.parent / UPSTREAM_DIR
-    _git(
-        spec.target_root, "fetch", QUIET_FLAG, str(upstream),
+    run_git(
+        "fetch", QUIET_FLAG, str(upstream),
         f"+refs/heads/{branch}:refs/remotes/{spec.remote_name}/{branch}",
+        cwd=spec.target_root,
     )
     return subprocess.CompletedProcess(args=[GIT_COMMAND], returncode=0)
 
@@ -136,10 +107,11 @@ def _seed_upstream_clone(
     """
     clone = spec.target_root
     upstream.mkdir(parents=True)
-    _git(upstream, "init", QUIET_FLAG, "-b", BASE_BRANCH, ".")
+    run_git("init", QUIET_FLAG, "-b", BASE_BRANCH, ".", cwd=upstream)
     base_sha = _commit_file(upstream, SEED_FILE, SEED_TEXT)
-    _git(clone.parent, "clone", QUIET_FLAG, str(upstream), str(clone))
-    _git(
-        clone, "worktree", "add", QUIET_FLAG, "-b", branch, str(worktree),
+    run_git("clone", QUIET_FLAG, str(upstream), str(clone), cwd=clone.parent)
+    run_git(
+        "worktree", "add", QUIET_FLAG, "-b", branch, str(worktree),
+        cwd=clone,
     )
     return base_sha

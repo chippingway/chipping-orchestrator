@@ -12,9 +12,9 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths
 from tests.support.git import (
     _git_env,
-    _run_git,
     _seed_target_root,
     _spec_for,
+    run_git,
 )
 from tests.workflow.stages.question.question_test_support import _issue_branch
 
@@ -59,7 +59,7 @@ def _seed_cleanup_fixture(
     worktree = paths._worktree_path(spec, issue_number)
     if create_worktree:
         worktree.parent.mkdir(parents=True, exist_ok=True)
-        _run_git(
+        run_git(
             "worktree",
             "add",
             "-b",
@@ -69,7 +69,7 @@ def _seed_cleanup_fixture(
             cwd=target,
         )
     else:
-        _run_git("branch", branch, base_sha, cwd=target)
+        run_git("branch", branch, base_sha, cwd=target)
     return CleanupFixture(
         spec=spec,
         target=target,
@@ -85,5 +85,5 @@ def _flat_branch(fixture: CleanupFixture, issue_number: int) -> CleanupFixture:
     both of them back.
     """
     branch = f"orchestrator/issue-{issue_number}"
-    _run_git("branch", branch, fixture.branch, cwd=fixture.target)
+    run_git("branch", branch, fixture.branch, cwd=fixture.target)
     return replace(fixture, branch=branch)

@@ -22,7 +22,7 @@ from orchestrator.git.worktrees import naming, paths
 from orchestrator.workflow.engine import usage
 from orchestrator.workflow.stages.implementing import handler, resume, resume_request
 from tests.support.fakes import FakeGitHubClient, make_issue
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 ISSUE = 7
 PR_NUMBER = 42
@@ -43,8 +43,8 @@ class ResumeCheckoutTest(unittest.TestCase):
         self.enterContext(patch.object(config, "WORKTREES_DIR", root / "worktrees"))
         target = root / "clone"
         target.mkdir()
-        _run_git("init", _QUIET, "-b", _BASE, cwd=target)
-        _run_git("commit", _QUIET, "--allow-empty", "-m", "base", cwd=target)
+        run_git("init", _QUIET, "-b", _BASE, cwd=target)
+        run_git("commit", _QUIET, "--allow-empty", "-m", "base", cwd=target)
         self.target = target
         self.spec = config.RepoSpec("acme/widget", target, _BASE)
         self.checkout = paths._worktree_path(self.spec, ISSUE)
@@ -63,8 +63,8 @@ class ResumeCheckoutTest(unittest.TestCase):
         launches = self._resumes()
 
         self.assertEqual(launches, 0)
-        standing = _run_git("symbolic-ref", "--short", "HEAD", cwd=self.checkout)
-        self.assertEqual(standing.stdout.strip(), _FLAT_BRANCH)
+        standing = run_git("symbolic-ref", "--short", "HEAD", cwd=self.checkout)
+        self.assertEqual(standing.strip(), _FLAT_BRANCH)
 
     def test_a_flat_checkout_hears_of_no_edit(self) -> None:
         self._checked_out(_FLAT_BRANCH)
@@ -86,7 +86,7 @@ class ResumeCheckoutTest(unittest.TestCase):
     def _checked_out(self, branch: str) -> None:
         """Add the worktree at the issue's path on a new `branch` off the base."""
         added = ("worktree", "add", _QUIET, "-b", branch)
-        _run_git(*added, str(self.checkout), _BASE, cwd=self.target)
+        run_git(*added, str(self.checkout), _BASE, cwd=self.target)
 
     def _resumes(self) -> int:
         """Resume the session over the tree at the issue's path; how many agents launched."""

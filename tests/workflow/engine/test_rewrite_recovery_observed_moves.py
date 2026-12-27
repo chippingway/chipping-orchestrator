@@ -26,6 +26,7 @@ from unittest.mock import patch
 
 from orchestrator.git.base_sync import rewrite_facts
 from orchestrator.workflow.engine import verification_subject
+from tests.support.git import run_git
 from tests.workflow.engine import (
     rewrite_finish_readings as readings,
     rewrite_verification_recovery_support as support,
@@ -57,7 +58,7 @@ def _advances_until_proved(case: support.CapturedRunCase, tip: str) -> None:
     """
     support.advances_the_base_again(case)
     pushed = f"{tip}:{_BASE}"
-    restores = partial(case._git, "push", "--quiet", "--force", "origin", pushed, cwd=case._work)
+    restores = partial(run_git, "push", "--quiet", "--force", "origin", pushed, cwd=case._work)
     _hangs(case, rewrite_facts, "_standing_on_the_remote_base", restores)
 
 
@@ -90,7 +91,7 @@ class ObservedMoveRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         # reading and the route held, nothing announced. The next recovery
         # routes the head to the fresh reviewer, settling nothing.
         head, captured = self.captures()
-        tip = self._git("rev-parse", _BASE, cwd=self._remote).strip()
+        tip = run_git("rev-parse", _BASE, cwd=self._remote).strip()
         _hangs(self, self.gh, support.POST, partial(_advances_until_proved, self, tip))
 
         self.recovers()

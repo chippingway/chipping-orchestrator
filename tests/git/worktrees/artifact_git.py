@@ -9,7 +9,7 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 
 BASE_BRANCH = "main"
@@ -31,15 +31,15 @@ class _ArtifactGitFixture:
         """A repository with one commit, standing in for a `target_root`."""
         root = self.path(name)
         root.mkdir(parents=True)
-        _run_git("init", "-q", "-b", BASE_BRANCH, cwd=root)
-        _run_git("commit", "-q", "--allow-empty", "-m", "init", cwd=root)
+        run_git("init", "-q", "-b", BASE_BRANCH, cwd=root)
+        run_git("commit", "-q", "--allow-empty", "-m", "init", cwd=root)
         return root
 
     def branch(self, root: Path, name: str) -> None:
-        _run_git("branch", name, cwd=root)
+        run_git("branch", name, cwd=root)
 
     def tag(self, root: Path, name: str) -> None:
-        _run_git("tag", name, cwd=root)
+        run_git("tag", name, cwd=root)
 
     def checkout(self, spec: _config_models.RepoSpec, issue_number: int) -> Path:
         """Add the issue's worktree where the creators would put it."""
@@ -61,7 +61,7 @@ class _ArtifactGitFixture:
     def _checkout_at(self, spec: _config_models.RepoSpec, worktree: Path) -> Path:
         """One detached worktree of this spec's clone, at a named path."""
         worktree.parent.mkdir(parents=True, exist_ok=True)
-        _run_git(
+        run_git(
             "worktree", "add", "-q", "--detach", str(worktree),
             cwd=spec.target_root,
         )

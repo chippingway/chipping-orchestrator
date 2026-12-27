@@ -26,6 +26,7 @@ from unittest.mock import patch
 from orchestrator.git import commands
 from orchestrator.git.worktrees import evidence as _evidence, naming
 from orchestrator.git.worktrees.models import ProbeAnswer
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_race_doubles import RACED_FILE, _RacesTheRecord
 from tests.workflow.stages.validating.squash_recovery_support import (
@@ -126,7 +127,7 @@ class RecordRaceRealGitTest(
         with patch.object(commands, "_git_hardened", side_effect=self._switched_reset):
             self.assertRaises(naming.BranchRefused, self._squashes, gate)
 
-        staged = squash_support.run_git("diff", "--cached", "--name-only", cwd=self.work)
+        staged = run_git("diff", "--cached", "--name-only", cwd=self.work)
         self.assertEqual(self._head_sha(), self._switched_at)
         self.assertTrue(staged.strip())
         self.assertIn(KEY_COLLAPSE_HEAD, self._world(gate).pinned())
@@ -136,7 +137,7 @@ class RecordRaceRealGitTest(
         answer = self._hardened(*args, **kwargs)
         called = args[:len(_SOFT_RESET)]
         if called == _SOFT_RESET:
-            squash_support.run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=self.work)
+            run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=self.work)
             self._switched_at = self._head_sha()
             _evidence._checkout_identity.return_value = ProbeAnswer.REFUTED
         return answer
@@ -144,7 +145,7 @@ class RecordRaceRealGitTest(
     def _switched_write(self, issue, state):
         """Land the write, then switch the checkout onto the flat branch at its head."""
         written = self._writes(issue, state)
-        squash_support.run_git("checkout", "-q", "-B", _FLAT_BRANCH, cwd=self.work)
+        run_git("checkout", "-q", "-B", _FLAT_BRANCH, cwd=self.work)
         _evidence._checkout_identity.return_value = ProbeAnswer.REFUTED
         return written
 

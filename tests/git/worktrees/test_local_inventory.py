@@ -18,7 +18,7 @@ import unittest
 from orchestrator.git.worktrees import paths
 from tests.git.worktrees import artifact_test_support as _support, local_inventory_test_support as _inventory_support
 from tests.git.worktrees.artifact_test_support import _ArtifactWorld
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 CLONE_NAME = "target"
 SECOND_CLONE_NAME = "other-target"
@@ -74,7 +74,7 @@ class CloneGroupingTest(unittest.TestCase):
         link = self.world.path(CLONE_LINK_NAME)
         link.symlink_to(self.clone)
         linked = self.world.path(LINKED_TARGET_NAME)
-        _run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD", cwd=self.clone)
+        run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD", cwd=self.clone)
 
         for path in (link, linked):
             with self.subTest(path=path.name), _inventory_support._listing(ONE_EACH_BRANCHES) as listed:

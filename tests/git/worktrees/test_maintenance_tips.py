@@ -14,7 +14,7 @@ from tests.git.worktrees import (
 )
 from tests.git.worktrees.artifact_test_support import _legacy_branch
 from tests.git.worktrees.eligibility_test_support import ISSUE_NUMBER
-from tests.support.git import _run_git
+from tests.support.git import run_git
 
 
 class ExactTipTest(_support._MaintenanceTestCase):
@@ -82,8 +82,8 @@ class ExactTipTest(_support._MaintenanceTestCase):
         tip = self.landed()
         worktree = self.settled_checkout()
         flat = _legacy_branch(ISSUE_NUMBER)
-        _run_git("branch", flat, self.branch, cwd=self.clone)
-        _run_git("checkout", "-q", flat, cwd=worktree)
+        run_git("branch", flat, self.branch, cwd=self.clone)
+        run_git("checkout", "-q", flat, cwd=worktree)
 
         swept = self.reclaimed(
             ProvenTip(str(worktree), tip),

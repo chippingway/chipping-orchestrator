@@ -40,8 +40,8 @@ from orchestrator.workflow.stages.discussion import (
     models as _models,
     recovery as _recovery,
 )
-from tests.support.checkout_identity import stated_identity
-from tests.support.fakes import FakePR, FakePRRef
+from tests.support import checkout_identity, fakes
+from tests.support.git import run_git
 from tests.workflow.fixtures import KEY_PARK_REASON
 from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.discussion import (
@@ -75,7 +75,7 @@ class DiscussionAmendedPlanHeadTest(unittest.TestCase):
         self._build_world()
         # The worktree sits beside the clone rather than at a layout path, so
         # its ownership reads are stated.
-        stated_identity(self)
+        checkout_identity.stated_identity(self)
 
     def test_an_amended_head_is_fetched_then_adopted(self) -> None:
         # The trap the fetch closes: the human's commit is on the remote and
@@ -166,10 +166,10 @@ class DiscussionAmendedPlanHeadTest(unittest.TestCase):
                 _support.KEY_DISCUSSION_SESSION_ID: _support.DISCUSSION_SESSION,
             },
         )
-        gh.add_pr(FakePR(
+        gh.add_pr(fakes.FakePR(
             number=PLAN_PR_NUMBER,
             head_branch=self._branch,
-            head=FakePRRef(sha=self._amended),
+            head=fakes.FakePRRef(sha=self._amended),
             commit_shas=(self._plan_head,),
             state=OPEN_STATE,
         ))
@@ -189,20 +189,23 @@ class DiscussionAmendedPlanHeadTest(unittest.TestCase):
         self._plan_head = _real_git._commit_file(
             self._worktree, PLAN_PATH, _real_git.PLAN_TEXT,
         )
-        _real_git._git(
-            self._upstream, "fetch", _real_git.QUIET_FLAG,
+        run_git(
+            "fetch", _real_git.QUIET_FLAG,
             str(self._spec.target_root),
             f"+refs/heads/{self._branch}:refs/heads/{self._branch}",
+            cwd=self._upstream,
         )
-        _real_git._git(
-            self._upstream, "checkout", _real_git.QUIET_FLAG, self._branch,
+        run_git(
+            "checkout", _real_git.QUIET_FLAG, self._branch,
+            cwd=self._upstream,
         )
         self._amended = _real_git._commit_file(
             self._upstream, PLAN_PATH, AMENDED_PLAN_TEXT,
         )
-        _real_git._git(
-            self._upstream, "checkout", _real_git.QUIET_FLAG,
+        run_git(
+            "checkout", _real_git.QUIET_FLAG,
             _real_git.BASE_BRANCH,
+            cwd=self._upstream,
         )
         # A commit on the base rather than on the plan's branch, so fetching
         # that branch cannot bring it: what a tip read moments before a fetch

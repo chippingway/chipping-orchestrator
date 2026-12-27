@@ -16,19 +16,17 @@ read worth testing at all.
 """
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
-from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.config import models as _config_models
-from orchestrator.git import branch_transport, ref_transport
+from orchestrator.git import branch_transport
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport, seeded_remote
 
-GIT_COMMAND = "git"
 QUIET_FLAG = "--quiet"
 MESSAGE_FLAG = "-m"
 PUSH_COMMAND = "push"
@@ -36,8 +34,6 @@ BASE_BRANCH = "main"
 ORIGIN_REMOTE = "origin"
 REPO_SLUG = "acme/widget"
 CANDIDATE_BRANCH = "orchestrator/acme__widget/issue-1402"
-AUTHOR_NAME = "Dev"
-AUTHOR_EMAIL = "dev@example.com"
 
 # A file the BASE branch carries, with lines to lose. What a rename has to
 # move for the diff to be a rename at all: a file first written on the
@@ -53,35 +49,10 @@ BASE_FILE_LINES = 3
 SEED_FILE = "README.md"
 SEED_TEXT = "hello\n"
 
-AUTHOR_ENV = MappingProxyType({
-    "GIT_AUTHOR_NAME": AUTHOR_NAME,
-    "GIT_AUTHOR_EMAIL": AUTHOR_EMAIL,
-    "GIT_COMMITTER_NAME": AUTHOR_NAME,
-    "GIT_COMMITTER_EMAIL": AUTHOR_EMAIL,
-})
-
 # A well-formed object id no repository built here holds. Full-length on
 # purpose: git resolves one to itself without ever consulting the store, which
 # is exactly the reading a candidate recorded on another host produces.
 ABSENT_SHA = "0123456789012345678901234567890123456789"
-
-
-def run_git(
-    *args: str, cwd: Path, env_extra: Mapping[str, str] | None = None,
-) -> str:
-    """Run one git command in `cwd`, failing the test if git does."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    if env_extra:
-        env.update(env_extra)
-    git_result = subprocess.run(
-        [GIT_COMMAND, *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        env=env,
-        check=True,
-    )
-    return git_result.stdout
 
 
 def head_of(checkout: Path) -> str:
@@ -90,16 +61,9 @@ def head_of(checkout: Path) -> str:
 
 
 def commit_all(checkout: Path, message: str) -> str:
-    """Commit everything in a checkout under a fixed identity, and return it.
-
-    The identity is passed per invocation rather than configured: a clone made
-    here inherits nothing, and a commit with no identity fails outright.
-    """
+    """Commit everything in a checkout, and return the commit it made."""
     run_git("add", "-A", cwd=checkout)
-    run_git(
-        "commit", QUIET_FLAG, MESSAGE_FLAG, message,
-        cwd=checkout, env_extra=AUTHOR_ENV,
-    )
+    run_git("commit", QUIET_FLAG, MESSAGE_FLAG, message, cwd=checkout)
     return head_of(checkout)
 
 
@@ -115,44 +79,6 @@ def point_local_base_at(repo, sha: str) -> None:
     )
 
 
-class _LocalTransport:
-    """The two token-bearing reads, redirected at a file:// remote.
-
-    Both keep the signatures the owners call them by, since they are installed
-    on the owner that defines them; all that changes is that the URL is a path
-    this test built rather than a host a token opens. The tip read is a real
-    `ls-remote` against the bare repository, which is what makes "the remote
-    decides the base, not the local ref" a claim these tests can check.
-    """
-
-    def fetch(self, spec, branch):
-        """Fetch one branch into the clone, reporting failure as git does."""
-        return subprocess.run(
-            [GIT_COMMAND, "fetch", QUIET_FLAG, spec.remote_name, branch],
-            cwd=str(spec.target_root),
-            capture_output=True,
-            text=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-            check=False,
-        )
-
-    def read(self, spec, worktree, branch):
-        """What the remote says that branch is at, or `""` when it has none.
-
-        Handed back in the record the owner answers with, since a failure this
-        transport never has is exactly the case the tests arrange for
-        themselves.
-        """
-        listed = run_git(
-            "ls-remote", spec.remote_name, f"refs/heads/{branch}",
-            cwd=spec.target_root,
-        )
-        first_line = (listed or "").split("\n")[0].strip()
-        return ref_transport._RefRead(
-            sha=first_line.split()[0] if first_line else "",
-        )
-
-
 class _WorldBuilder:
     """The construction of one measurement world, kept off the world itself."""
 
@@ -161,31 +87,13 @@ class _WorldBuilder:
 
     def build(self, test_case, *, patched_transport: bool) -> None:
         """Raise the remote, the clone, the checkout, and the transports."""
-        self._initialize_remote()
-        self._seed_initial_commit()
+        seeded_remote(
+            self._repo.remote.parent,
+            seeded={SEED_FILE: SEED_TEXT, BASE_FILE: BASE_FILE_TEXT},
+        )
         self._add_candidate_worktree()
         if patched_transport:
             self._patch_transports(test_case)
-
-    def _initialize_remote(self) -> None:
-        repo = self._repo
-        subprocess.run(
-            [GIT_COMMAND, "init", "--bare", "-b", BASE_BRANCH, str(repo.remote)],
-            check=True,
-            capture_output=True,
-        )
-        subprocess.run(
-            [GIT_COMMAND, "clone", str(repo.remote), str(repo.clone)],
-            check=True,
-            capture_output=True,
-        )
-
-    def _seed_initial_commit(self) -> None:
-        repo = self._repo
-        (repo.clone / SEED_FILE).write_text(SEED_TEXT)
-        (repo.clone / BASE_FILE).write_text(BASE_FILE_TEXT)
-        commit_all(repo.clone, "initial")
-        run_git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=repo.clone)
 
     def _add_candidate_worktree(self) -> None:
         repo = self._repo
@@ -196,7 +104,13 @@ class _WorldBuilder:
         )
 
     def _patch_transports(self, test_case) -> None:
-        transport = _LocalTransport()
+        """Point the token-bearing fetch and remote read at the bare remote.
+
+        The read is a real `ls-remote` against it, which is what makes "the
+        remote decides the base, not the local ref" a claim these tests can
+        check.
+        """
+        transport = LocalTransport()
         transport_patches = (
             patch.object(
                 branch_transport, "_authed_target_fetch",
@@ -287,11 +201,8 @@ class CandidateRepo:
         """
         self._advances += 1
         elsewhere = self._tmpdir / f"elsewhere-{self._advances}"
-        subprocess.run(
-            [GIT_COMMAND, "clone", str(self.remote), str(elsewhere)],
-            check=True,
-            capture_output=True,
-        )
+        source = str(self.remote)
+        run_git("clone", QUIET_FLAG, source, str(elsewhere), cwd=self._tmpdir)
         (elsewhere / f"base-{self._advances}.txt").write_text(text)
         advanced = commit_all(elsewhere, "advance the base")
         run_git(PUSH_COMMAND, ORIGIN_REMOTE, BASE_BRANCH, cwd=elsewhere)
@@ -312,5 +223,5 @@ class CandidateRepo:
         run_git(
             "merge", QUIET_FLAG, "--no-edit",
             f"{ORIGIN_REMOTE}/{BASE_BRANCH}",
-            cwd=self.worktree, env_extra=AUTHOR_ENV,
+            cwd=self.worktree,
         )

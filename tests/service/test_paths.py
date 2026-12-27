@@ -13,7 +13,7 @@ from pathlib import Path
 
 from orchestrator.service import paths
 from tests.support.checkouts import committed_checkout, make_checkout
-from tests.support.git import _run_git
+from tests.support.git import run_git
 from tests.support.installed_package import installed_copy
 
 _RUN_TIMEOUT_SECONDS = 60
@@ -41,7 +41,7 @@ print(json.dumps({
 def _source_checkouts(scratch: Path) -> dict[str, Path]:
     """An ordinary clone of this project and a worktree linked to it."""
     clone = committed_checkout(scratch / "clone")
-    _run_git("worktree", "add", "-q", str(scratch / "linked"), cwd=clone)
+    run_git("worktree", "add", "-q", str(scratch / "linked"), cwd=clone)
     return {"clone": clone, "linked worktree": scratch / "linked"}
 
 

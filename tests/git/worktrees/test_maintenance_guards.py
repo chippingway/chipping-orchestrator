@@ -25,7 +25,7 @@ from tests.git.worktrees.eligibility_test_support import (
     ISSUE_NUMBER,
 )
 from tests.support.git import (
-    _run_git,
+    run_git,
 )
 from tests.support.writer_claims import claimable, held_elsewhere, unusable_namespace
 
@@ -91,7 +91,7 @@ class GuardedCandidateTest(_support._MaintenanceTestCase):
         # The tree is clean, the commit is in the base, and the directory's own
         # timestamp is old -- a commit does not move it. What keeps the
         # checkout is the index and reflog that commit rewrote.
-        _run_git(
+        run_git(
             "commit", "-q", "--allow-empty", "-m", "an agent's own round",
             cwd=self.worktree,
         )

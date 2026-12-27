@@ -9,8 +9,6 @@ actual repository and stub only the network hop -- the authenticated push.
 
 from __future__ import annotations
 
-import os
-import subprocess
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -20,6 +18,8 @@ from orchestrator.git import branch_transport
 from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.validating import squash
 from tests.support import checkout_identity as _checkout_identity, fakes as _fakes
+from tests.support.git import run_git
+from tests.support.git_sandbox import seeded_remote
 from tests.workflow.stages.validating.squash_gate_support import (
     SQUASH_PR_NUMBER,
     PublicationSeed,
@@ -30,12 +30,6 @@ from tests.workflow.stages.validating.squash_gate_support import (
 )
 
 BASE_BRANCH_NAME = "main"
-GIT_AUTHOR_NAME = "GIT_AUTHOR_NAME"
-GIT_AUTHOR_EMAIL = "GIT_AUTHOR_EMAIL"
-GIT_COMMITTER_NAME = "GIT_COMMITTER_NAME"
-GIT_COMMITTER_EMAIL = "GIT_COMMITTER_EMAIL"
-DEV_NAME = "Dev"
-DEV_EMAIL = "dev@example.com"
 GIT_ADD = "add"
 GIT_COMMIT = "commit"
 GIT_MESSAGE_FLAG = "-m"
@@ -73,30 +67,6 @@ SQUASH_ISSUE_NUMBER = 9
 ISSUE_REFERENCE = f" (#{SQUASH_ISSUE_NUMBER})"
 
 
-def run_git(*args: str, cwd: Path, env_extra: dict | None = None) -> str:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    if env_extra:
-        env.update(env_extra)
-    completed_process = subprocess.run(
-        ["git", *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        env=env,
-        check=True,
-    )
-    return completed_process.stdout
-
-
-def author_env() -> dict[str, str]:
-    return {
-        GIT_AUTHOR_NAME: DEV_NAME,
-        GIT_AUTHOR_EMAIL: DEV_EMAIL,
-        GIT_COMMITTER_NAME: DEV_NAME,
-        GIT_COMMITTER_EMAIL: DEV_EMAIL,
-    }
-
-
 def commit_files(
     worktree: Path,
     messages: tuple[str, ...],
@@ -107,13 +77,7 @@ def commit_files(
             f"{commit_index}\n",
         )
         run_git(GIT_ADD, ".", cwd=worktree)
-        run_git(
-            GIT_COMMIT,
-            GIT_MESSAGE_FLAG,
-            message,
-            cwd=worktree,
-            env_extra=author_env(),
-        )
+        run_git(GIT_COMMIT, GIT_MESSAGE_FLAG, message, cwd=worktree)
 
 
 class _SquashRepositoryFixtureMixin:
@@ -129,39 +93,14 @@ class _SquashRepositoryFixtureMixin:
         # The squash runs in the clone itself rather than in a worktree at a
         # layout path, so the publication's ownership read is stated.
         _checkout_identity.stated_identity(self)
-        self._init_remote()
-        self._seed_base()
+        remote, work = seeded_remote(self.tmpdir)
+        self.remote = remote
+        self.work = work
         # The issue's current-layout branch under the `acme/widget` spec every
         # squash here is gated with (`publication_helpers._spec`): the one
         # branch a reconciliation may stand on and push to.
         self.branch = f"orchestrator/acme__widget/issue-{SQUASH_ISSUE_NUMBER}"
         self._seed_topic()
-
-    def _init_remote(self) -> None:
-        self.remote = self.tmpdir / "remote.git"
-        subprocess.run(
-            ["git", "init", "--bare", "-b", BASE_BRANCH_NAME, str(self.remote)],
-            check=True,
-            capture_output=True,
-        )
-        self.work = self.tmpdir / "work"
-        subprocess.run(
-            ["git", "clone", str(self.remote), str(self.work)],
-            check=True,
-            capture_output=True,
-        )
-
-    def _seed_base(self) -> None:
-        (self.work / "README.md").write_text("hello\n")
-        run_git(GIT_ADD, ".", cwd=self.work)
-        run_git(
-            GIT_COMMIT,
-            GIT_MESSAGE_FLAG,
-            "initial",
-            cwd=self.work,
-            env_extra=author_env(),
-        )
-        run_git("push", REMOTE_NAME, BASE_BRANCH_NAME, cwd=self.work)
 
     def _seed_topic(self) -> None:
         run_git("checkout", "-b", self.branch, cwd=self.work)
@@ -195,13 +134,7 @@ class _SquashReadsMixin:
         """Commit over this checkout, the way a stray agent run would."""
         (self.work / f"stray{marker}.txt").write_text(f"stray {marker}\n")
         run_git(GIT_ADD, ".", cwd=self.work)
-        run_git(
-            GIT_COMMIT,
-            GIT_MESSAGE_FLAG,
-            "stray: not the squash",
-            cwd=self.work,
-            env_extra=author_env(),
-        )
+        run_git(GIT_COMMIT, GIT_MESSAGE_FLAG, "stray: not the squash", cwd=self.work)
 
     def _commits_on_branch(self) -> list[str]:
         """Subjects of all commits between origin/main and HEAD, oldest first."""
@@ -246,13 +179,7 @@ class _SquashScenarioMixin:
         run_git(GIT_RESET, HARD_RESET, REMOTE_BASE_REF, cwd=self.work)
         (self.work / "only.txt").write_text("only\n")
         run_git(GIT_ADD, ".", cwd=self.work)
-        run_git(
-            GIT_COMMIT,
-            GIT_MESSAGE_FLAG,
-            subject,
-            cwd=self.work,
-            env_extra=author_env(),
-        )
+        run_git(GIT_COMMIT, GIT_MESSAGE_FLAG, subject, cwd=self.work)
 
     def _seed_inferred_prefix_history(self) -> None:
         run_git("checkout", BASE_BRANCH_NAME, cwd=self.work)

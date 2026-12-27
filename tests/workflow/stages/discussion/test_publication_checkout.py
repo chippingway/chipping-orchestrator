@@ -28,9 +28,9 @@ from orchestrator.git.publication import titles
 from orchestrator.git.worktrees import naming, paths
 from orchestrator.workflow.stages.discussion import handler
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.support.git import run_git
 from tests.workflow.stages.discussion.discussion_real_git_test_support import (
     _commit_file,
-    _git,
     _held_outside,
     _real_git_spec,
     _seed_upstream_clone,
@@ -62,9 +62,10 @@ def _replaced_by_a_clone(spec, root: Path, branch: str) -> str:
     checkout = paths._worktree_path(spec, ISSUE)
     checkout.parent.mkdir(parents=True)
     base = _seed_upstream_clone(spec, root / "upstream", checkout, branch)
-    _git(spec.target_root, "worktree", "remove", str(checkout))
-    _git(root, "clone", "-q", str(root / "upstream"), str(checkout))
-    _git(checkout, "checkout", "-q", "-b", branch)
+    run_git("worktree", "remove", str(checkout), cwd=spec.target_root)
+    upstream = root / "upstream"
+    run_git("clone", "-q", str(upstream), str(checkout), cwd=root)
+    run_git("checkout", "-q", "-b", branch, cwd=checkout)
     return base
 
 
@@ -238,7 +239,7 @@ class SwitchedPublicationCheckoutTest(unittest.TestCase):
     def _switched(self, *_args, **_kwargs):
         """Switch the checkout onto the flat branch the first time; the stood-in call's own answer."""
         if not self._has_switched:
-            _git(self.checkout, "checkout", "-q", "-b", f"orchestrator/issue-{ISSUE}")
+            run_git("checkout", "-q", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.checkout)
             self._has_switched = True
         return DEFAULT
 

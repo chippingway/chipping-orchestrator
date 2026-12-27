@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import (
     squash_crash_doubles as _squash_crashes,
     squash_git_support as squash_support,
@@ -65,8 +66,8 @@ class RecordedCollapseRealGitTest(
         # The two commits have the base tree, so the soft reset succeeds and git commit finds an empty index diff.
         self._discards_the_branch()
         for subject in ("first empty commit", "second empty commit"):
-            squash_support.run_git(
-                "commit", "--allow-empty", "-m", subject, cwd=self.work, env_extra=squash_support.author_env(),
+            run_git(
+                "commit", "--allow-empty", "-m", subject, cwd=self.work,
             )
         accepted = self._head_sha()
         gate = self._gate_subject()

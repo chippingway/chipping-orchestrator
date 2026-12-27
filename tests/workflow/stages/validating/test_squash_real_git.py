@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support.git import run_git
 from tests.workflow.stages.validating import squash_git_support as squash_support
 from tests.workflow.stages.validating.squash_gate_support import SQUASH_PR_NUMBER, PublicationSeed
 
@@ -38,7 +39,7 @@ ANOTHER_REFERENCE = " (#12)"
 
 def _last_commit(worktree, pretty: str) -> str:
     """Read one `--pretty` field off the commit the squash left behind."""
-    return squash_support.run_git(
+    return run_git(
         GIT_LOG,
         LAST_COMMIT,
         pretty,

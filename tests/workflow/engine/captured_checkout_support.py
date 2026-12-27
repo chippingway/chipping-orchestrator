@@ -27,8 +27,8 @@ from unittest.mock import patch
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
 from orchestrator.workflow.engine import completion_handoff as _handoff, completion_records as _records
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.worktrees import real_git_test_support as _real_git
 from tests.support.fakes import FakeGitHubClient, make_issue
+from tests.support.git import run_git
 from tests.support.github.models import FakeLabel
 from tests.workflow.engine import (
     completion_dispatch_support as _dispatch,
@@ -113,14 +113,14 @@ class CapturedCheckout:
 
     def standing(self) -> tuple[bool, str | None]:
         """Whether the checkout still stands on the commit the run reported on, and the stage its capture is at."""
-        head = _real_git._run_git("rev-parse", "HEAD", cwd=self._checkout).strip()
+        head = run_git("rev-parse", "HEAD", cwd=self._checkout).strip()
         return head == self.source, stage_of(self.github)
 
     def on_the_advance(self) -> bool:
         """Whether the checkout has been carried onto the advanced base."""
         ancestry = ("merge-base", "--is-ancestor", self.base_after, "HEAD")
         try:
-            _real_git._run_git(*ancestry, cwd=self._checkout)
+            run_git(*ancestry, cwd=self._checkout)
         except subprocess.CalledProcessError:
             return False
         return True
