@@ -91,6 +91,15 @@ _VERIFY_FAILURE_NOTICES = tuple(
 
 _STAGE_TREE = "orchestrator.workflow.stages."
 
+# The engine's owners only the dispatcher runs, which import the stage owners
+# they call at module scope.
+_DISPATCH_ONLY = frozenset(
+    f"{_ENGINE}.{owner}" for owner in (
+        "cleanup_observation", "contended_closes", "dispatch_anchor", "dispatch_closure", "dispatch_guards",
+        "run_limit_dispatch",
+    )
+)
+
 # The owners each pinned record family's writers and readers take their wire
 # keys from.
 _RECORD_KEY_OWNERS = tuple(
@@ -227,7 +236,9 @@ class DeliveryOwnerDirectionTest(unittest.TestCase):
 
 
 class EngineImportGraphTest(unittest.TestCase):
-    """The engine's owners import one way, its command readers load alone, and its verify-failure notices name no stage.
+    """The engine's owners import one way, and none the dispatcher runs is reached from a stage it calls.
+
+    The command readers load alone, and the verify-failure notices name no stage.
 
     A ring among the owners is a dependency whichever scope closes it: bound at
     module scope it decides whether an owner imports at all, and deferred into
@@ -259,17 +270,29 @@ class EngineImportGraphTest(unittest.TestCase):
                 staged = [name for name in named if f"{name}.".startswith(_STAGE_TREE)]
                 self.assertEqual(sorted(staged), [])
 
+    def test_no_stage_reaches_a_dispatch_only_owner(self) -> None:
+        # An engine owner that reaches one of them is held off too, since a
+        # stage importing it closes the same cycle.
+        graph = self._engine_imports()
+        self.assertLessEqual(_DISPATCH_ONLY, graph.keys())
+        closing = _DISPATCH_ONLY.union(
+            owner for owner in graph if self._reached_from(owner, graph) & _DISPATCH_ONLY
+        )
+        stages = Path(_workflow.__file__).with_name("stages")
+        sources = sorted(stages.rglob("*.py"))
+        self.assertTrue(sources, msg="read no stage module")
+        for source in sources:
+            with self.subTest(stage=str(source.relative_to(stages))):
+                self.assertEqual(sorted(self._named_in(source) & closing), [])
+
     def _engine_imports(self) -> dict[str, frozenset[str]]:
         directory = Path(importlib.import_module(_ENGINE).__file__).parent
-        leaves = package_owners(_ENGINE)
-        owners = frozenset(f"{_ENGINE}.{leaf}" for leaf in leaves)
-        return {
-            f"{_ENGINE}.{leaf}": self._imported_among(directory / f"{leaf}.py", owners)
-            for leaf in leaves
+        sources = {
+            f"{_ENGINE}.{leaf}": directory / f"{leaf}.py" for leaf in package_owners(_ENGINE)
         }
-
-    def _imported_among(self, source: Path, owners: frozenset[str]) -> frozenset[str]:
-        return self._named_in(source) & owners
+        return {
+            owner: self._named_in(source).intersection(sources) for owner, source in sources.items()
+        }
 
     def _named_in(self, source: Path) -> frozenset[str]:
         # `from engine import x` names its owner by the name it takes out of

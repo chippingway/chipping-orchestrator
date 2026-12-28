@@ -8,7 +8,6 @@ prove that the implementation itself ended.
 """
 from __future__ import annotations
 
-import importlib
 import logging
 
 from github.Issue import Issue
@@ -25,9 +24,9 @@ from orchestrator.workflow.engine import (
     run_grant as _run_grant,
     run_limit_state as _run_limit_state,
     run_limit_values as _run_limit_values,
-    stage_targets as _stage_targets,
     terminal_reading as _terminal_reading,
 )
+from orchestrator.workflow.stages.implementing import handler as _implementing_handler
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -192,10 +191,8 @@ def _recorded_pr_has_ended(
     )
     if not linked.was_read or linked.state not in _ENDED_PR_STATES:
         return False
-    if label == WorkflowLabel.IMPLEMENTING:
-        implementing = importlib.import_module(_stage_targets._IMPLEMENTING_HANDLER_OWNER)
-        if implementing._recorded_pr_is_the_plan(state, linked.head):
-            return False
+    if label == WorkflowLabel.IMPLEMENTING and _implementing_handler._recorded_pr_is_the_plan(state, linked.head):
+        return False
     log.info(
         "issue=#%s has spent every agent run it is allowed and records a pull "
         "request that has merged or been closed; letting the tick reach the "

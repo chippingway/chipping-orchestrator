@@ -17,7 +17,6 @@ hand (`issue_processing._writer_claim`), and from nowhere else.
 """
 from __future__ import annotations
 
-import importlib
 import logging
 
 from github.Issue import Issue
@@ -27,12 +26,9 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.scheduler import claim_notes as _claim_notes
-from orchestrator.workflow.engine import (
-    observations as _observations,
-    record_admission as _record_admission,
-    stage_targets as _stage_targets,
-)
+from orchestrator.workflow.engine import observations as _observations, record_admission as _record_admission
 from orchestrator.workflow.late_split import endings as _endings, state as _late_state
+from orchestrator.workflow.stages.decomposition import late_close_reading as _late_close_reading
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -190,8 +186,7 @@ def _ended_cycle(
     if _record_admission.refuses(state, _CLOSE_UNTIED):
         raise RuntimeError(f"issue #{issue_number}'s record is one admission refuses")
     notes.add(_claim_notes.noted_retirement(gh.repo_id, issue_number))
-    late_close_reading = importlib.import_module(_stage_targets._LATE_CLOSE_READING_OWNER)
-    cycle = late_close_reading._ending_cycle(spec, issue_number, state)
+    cycle = _late_close_reading._ending_cycle(spec, issue_number, state)
     if cycle is not None or _late_state.read_late_generation(state).is_present:
         return cycle
     retired = _endings.read_retired_cycle(state)

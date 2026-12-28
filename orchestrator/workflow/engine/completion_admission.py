@@ -32,7 +32,7 @@ there by a clear or a park that leaves the checkout where it stands. On the
 capture's own road an anchor standing beside it is asked next: the branch is
 mid-rewrite, and the anchor's recovery may reset or replace the commit the
 report is about, so the capture is retired before that recovery runs
-(`dispatch_guards._anchor_holds_the_tick` asks this ahead of the anchor's
+(`dispatch_anchor._anchor_holds_the_tick` asks this ahead of the anchor's
 hold). Then the records the road stands on: the pull request a pull-request
 stage's report is owed to, the debt a rewritten-head refresh answers, the
 adjudication a late revision answers, and the records its handoff was frozen

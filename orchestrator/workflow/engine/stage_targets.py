@@ -26,7 +26,8 @@ that revision's issue is handed to.
 The implementing and validating stages' pinned keys, and the code-publication
 receipt's reader and soundness check, are not named here: those four owners
 import no engine module, so the engine owners that read them import them at
-module scope.
+module scope. Neither are the stage owners only the dispatch guards ask, since
+no stage imports those guards.
 """
 from __future__ import annotations
 
@@ -50,11 +51,6 @@ _CONFLICTS_PACKAGE = "orchestrator.workflow.stages.conflicts"
 # finishes its report-owed park; the others' are named beside their packages.
 _CONFLICT_DRIFT_CAPTURE_OWNER = f"{_CONFLICTS_PACKAGE}.captured_drift"
 _DECOMPOSITION_PACKAGE = "orchestrator.workflow.stages.decomposition"
-_LATE_CANCELLATION_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_cancellation"
-
-_LATE_CLOSE_OBSERVATION_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_close_observation"
-
-_LATE_CLOSE_READING_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_close_reading"
 _LATE_RELABEL_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_relabel"
 
 # The owner that finishes a captured late developer revision, which the
@@ -69,9 +65,6 @@ _LATE_REVISION_CAPTURE_OWNER = f"{_DECOMPOSITION_PACKAGE}.captured_revision"
 # answers. Resolved when called for the same reason.
 _LATE_REVISION_CLOSE_OWNER = f"{_DECOMPOSITION_PACKAGE}.captured_revision_closes"
 
-_LATE_RESTART_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_restart"
-_LATE_REUSE_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_reuse"
-_SPLIT_SEEDS_OWNER = f"{_DECOMPOSITION_PACKAGE}.split_seeds"
 _DISCUSSION_PACKAGE = "orchestrator.workflow.stages.discussion"
 _DOCUMENTING_PACKAGE = "orchestrator.workflow.stages.documenting"
 _FIXING_PACKAGE = "orchestrator.workflow.stages.fixing"
@@ -92,7 +85,6 @@ _FIXING_ROUND_MARKS_OWNER = f"{_FIXING_PACKAGE}.round_marks"
 # every owner here is: the stage imports the engine.
 _FIXING_CAPTURE_OWNER = f"{_FIXING_PACKAGE}.captured_fixes"
 _IMPLEMENTING_PACKAGE = "orchestrator.workflow.stages.implementing"
-_LATE_RECONCILE_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_reconcile"
 
 # The owner that says whether a late record claims a reading the pinned
 # comment cannot produce, and, field by field, whether one a handoff froze
@@ -166,14 +158,6 @@ _VALIDATING_REVIEW_VERDICTS_OWNER = f"{_VALIDATING_PACKAGE}.review_verdicts"
 # re-reads, and asking the stage directly would make the engine's own import
 # pull the handlers that import it back.
 _VALIDATING_REVIEW_COVERAGE_OWNER = f"{_VALIDATING_PACKAGE}.review_coverage"
-
-# The owner that holds publishing a recorded squash to the approval it was
-# begun under. Named here and resolved when called for the same reason: the
-# dispatcher asks it ahead of the publication reconciliation, which would
-# otherwise pay the squash's own debt before this stage's handler is reached,
-# and asking the stage directly would make the engine's own import pull the
-# handlers that import it back.
-_VALIDATING_SQUASH_APPROVAL_OWNER = f"{_VALIDATING_PACKAGE}.squash_approval"
 
 # The owner of what a reviewer round writes onto the pinned comment -- its
 # spec and subject, its launch charge, its return, and its approval. Named here

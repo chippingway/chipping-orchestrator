@@ -42,7 +42,7 @@ from orchestrator.workflow.engine import (
 # The owner each road names for a close its recovery read, as the defining
 # module and the function taking the client the close was kept by, the spec,
 # the issue, and the dispatch's pinned state, and answering whether the tick
-# stops -- resolved when called, as every stage owner the engine reaches is.
+# stops -- resolved when called, as every owner `stage_targets` names is.
 CLOSE_OWNERS: Mapping[_routes.CompletionRoute, tuple[str, str]] = MappingProxyType({
     _routes.CompletionRoute.LATE_REVISION: (_stage_targets._LATE_REVISION_CLOSE_OWNER, "closed"),
 })

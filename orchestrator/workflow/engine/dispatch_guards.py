@@ -5,42 +5,49 @@
 The pinned record is admitted first: a record admission refuses -- an
 unsupported version or a payload that will not parse -- stops the dispatch
 with nothing written, ahead of every guard and reconciliation below. Restart
-and cancellation precede ordinary stage routing. Stage-owned reconciliation
-remains lazily resolved, and a pinned but unlabeled issue is not greeted
-again. The developer-report transaction and the
+and cancellation precede ordinary stage routing, and a pinned but unlabeled
+issue is not greeted again. The developer-report transaction and the
 verification-evidence transaction behind it are the reconciliations here that
-belong to no stage, so they are bound at module scope rather than resolved
-through `stage_targets.py`. So is the report debt a rewritten pull-request head
-leaves, which holds the roads past an approval from here and leaves the
-validating stage to settle it -- save the debt a content-changing docs pass
-recorded as it handed itself back to `validating`, whose lost relabel is
-finished here instead of held. A captured developer completion is decided
-behind all three and ahead of the handler (`completion_recovery`), an engine
-owner bound at module scope for the same reason.
+belong to no stage. The report debt a rewritten pull-request head leaves holds
+the roads past an approval from here and leaves the validating stage to settle
+it -- save the debt a content-changing docs pass recorded as it handed itself
+back to `validating`, whose lost relabel is finished here instead of held. A
+captured developer completion is decided behind all three and ahead of the
+handler (`completion_recovery`).
+
+The stage owners asked here are imported at module scope, which closes no cycle
+only while no stage imports this module, directly or through another engine
+owner; `tests/workflow/test_imports.py` holds the stages to that.
 """
 from __future__ import annotations
 
-import importlib
 import logging
 
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import recovery_holds as _recovery_holds, state as _base_sync_state
 from orchestrator.github import labels as _labels, pinned_state as _pinned_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.workflow.engine import (
+    dispatch_anchor as _dispatch_anchor,
     poll_models as _poll_models,
     report_rewrite_debt as _rewrite_debt,
     report_transaction as _report_transaction,
-    rewrite_takeover as _takeover,
     rewrite_takeover_parks as _takeover_parks,
     run_limit_dispatch as _run_limit_dispatch,
-    stage_targets as _stage_targets,
     verification_transaction as _verification_transaction,
 )
 from orchestrator.workflow.engine.completion_recovery import capture_holds_the_tick
-from orchestrator.workflow.engine.rewrite_landing_moved import abandons_unproved
+from orchestrator.workflow.stages.decomposition import (
+    late_cancellation as _late_cancellation,
+    late_close_observation as _late_close_observation,
+    late_relabel as _late_relabel,
+    late_restart as _late_restart,
+    late_reuse as _late_reuse,
+    split_seeds as _split_seeds,
+)
+from orchestrator.workflow.stages.implementing import late_reconcile as _late_reconcile
+from orchestrator.workflow.stages.validating import squash_approval as _squash_approval
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -48,15 +55,6 @@ log = logging.getLogger("orchestrator.workflow")
 # The roads past an approval: the final-docs pass and the ready ping a human
 # merges on. `validating` is not one, since it is the stage that pays the debt.
 _MERGE_ROADS = frozenset((WorkflowLabel.DOCUMENTING, WorkflowLabel.IN_REVIEW))
-
-# The anchor an auto rebase pins before git runs, spelled by the base sync.
-_ANCHOR = _base_sync_state._PENDING_PUSH_SHA
-
-# The handoffs of a replay whose write did not land, which leave the comment
-# for the next tick to read again.
-_UNLANDED_HANDOFFS = frozenset((
-    _takeover.TakeoverOutcome.REFUSED, _takeover.TakeoverOutcome.UNCONFIRMED,
-))
 
 
 def _pinned_state_refuses(
@@ -151,8 +149,7 @@ def _pinned_state_refuses(
     have been reclaimed while it was closed. Waving that through on the label
     would spawn the decomposer against the reuse instructions in its body,
     naming a ref that is gone. So the read is taken first and the label is
-    answered out of it. Imported at call time like the handlers below, since
-    the stage tree imports this module.
+    answered out of it.
 
     The sixth is the size gate's own unfinished business, and it is
     asked here for the reason the others are: it belongs to no one stage. A
@@ -208,11 +205,9 @@ def _pinned_state_refuses(
     spent issue and an ending owe nothing to a lineage nobody proved, and its
     terminals are left to their own no-op.
     """
-    late_relabel = importlib.import_module(_stage_targets._LATE_RELABEL_OWNER)
-    state = late_relabel._dispatch_state(gh, issue)
+    state = _late_relabel._dispatch_state(gh, issue)
     if state is None:
         return True
-    late_close_observation = importlib.import_module(_stage_targets._LATE_CLOSE_OBSERVATION_OWNER)
     # The poll read this issue closed and the worker has refetched it since. A
     # reopen in that window would leave the fresh object saying open with a
     # live cycle under it, so the reading is applied here rather than
@@ -220,18 +215,17 @@ def _pinned_state_refuses(
     # cannot be tied to that cycle, the tick stops rather than handing a
     # handler a latch its barriers would read as this cycle's close.
     if (
-        reading.closed and late_close_observation._mark_observed_close(
+        reading.closed and _late_close_observation._mark_observed_close(
             gh, spec, issue, state, reading.read_at,
         )
     ) or _cycle_stops_the_tick(gh, spec, issue, label, state):
         return True
-    split_seeds = importlib.import_module(_stage_targets._SPLIT_SEEDS_OWNER)
     if _run_limit_dispatch._run_limit_holds_the_tick(
         gh, spec, issue, state,
         _run_limit_dispatch._spent_work_has_ended(gh, issue, state, label, reading.closed),
-    ) or split_seeds.holds_unseeded(gh, issue, label, state):
+    ) or _split_seeds.holds_unseeded(gh, issue, label, state):
         return True
-    if label == WorkflowLabel.DECOMPOSING and late_relabel._adjudicating(state):
+    if label == WorkflowLabel.DECOMPOSING and _late_relabel._adjudicating(state):
         # The adjudication steps past the guards below because they are the
         # other stages' -- but not past the one that asks whether its own
         # record can be read. The publication group is the whole of what this
@@ -246,14 +240,12 @@ def _pinned_state_refuses(
         # beside a park its road does not answer then waits behind that park,
         # whose flags the adjudication's verdict would otherwise take over, and
         # a retry its attempt's notice drew past the handoff is spent first.
-        return _anchor_holds_the_tick(
+        return _dispatch_anchor._anchor_holds_the_tick(
             gh, spec, issue, label, state,
         ) or (
             _labels.hard_skip_control_label(issue) is None
             and _takeover_parks.holds_the_adjudication(gh, issue, state)
-        ) or importlib.import_module(
-            _stage_targets._LATE_RECONCILE_OWNER,
-        )._reconciles_published_work(
+        ) or _late_reconcile._reconciles_published_work(
             gh, spec, issue, label, state,
         ) or capture_holds_the_tick(gh, spec, issue, label, state)
     return _record_stops_the_tick(gh, spec, issue, label, state)
@@ -269,16 +261,15 @@ def _record_stops_the_tick(
     """Decide whether a live cycle permits dispatch on the issue's label.
 
     The caller first handles cancelled or reclaimed records, which stop the
-    tick regardless of its label. Stage owners are imported at call time
-    because the stage tree imports this module back.
+    tick regardless of its label.
 
     An auto-rebase anchor still standing is asked second, ahead of the
     reconciliation. The refresh settles an interrupted rebase before any
     handler runs, but a failed base fetch or a pull request that would not
     read returns before its recovery does -- and the handler about to be
     reached would spawn an agent over a replay no push has published. Whether
-    that holds the tick is the base sync's to say; it sits below this
-    layer, so it is bound at module scope.
+    that holds the tick is the base sync's to say, asked on
+    `dispatch_anchor.py`.
 
     A squash `validating` recorded is asked beside it, ahead of the
     reconciliation too, on every label that reconciliation publishes from:
@@ -338,22 +329,20 @@ def _record_stops_the_tick(
     captured work. The adjudication's own road asks it behind its
     reconciliation too.
     """
-    late_relabel = importlib.import_module(_stage_targets._LATE_RELABEL_OWNER)
-    if late_relabel._holds_the_label(gh, issue, state):
+    if _late_relabel._holds_the_label(gh, issue, state):
         log.warning(
             "repo=%s issue=#%s was relabelled %r while its committed candidate "
             "was under adjudication; not dispatching it",
             spec.slug, issue.number, label,
         )
         return True
-    if _anchor_holds_the_tick(gh, spec, issue, label, state) or importlib.import_module(
-        _stage_targets._VALIDATING_SQUASH_APPROVAL_OWNER,
-    ).holds_the_dispatch(gh, spec, issue, label, state):
-        return True
-    late_reconcile = importlib.import_module(_stage_targets._LATE_RECONCILE_OWNER)
-    if late_reconcile._reconciles_published_work(
+    if _dispatch_anchor._anchor_holds_the_tick(
         gh, spec, issue, label, state,
-    ) or _anchor_holds_the_tick(gh, spec, issue, label, state):
+    ) or _squash_approval.holds_the_dispatch(gh, spec, issue, label, state):
+        return True
+    if _late_reconcile._reconciles_published_work(
+        gh, spec, issue, label, state,
+    ) or _dispatch_anchor._anchor_holds_the_tick(gh, spec, issue, label, state):
         return True
     if _report_transaction._reconciles_pending_report(
         gh, spec, issue, label, state,
@@ -363,89 +352,10 @@ def _record_stops_the_tick(
         spec, issue, label, state,
     ) or capture_holds_the_tick(gh, spec, issue, label, state):
         return True
-    late_reuse = importlib.import_module(_stage_targets._LATE_REUSE_OWNER)
     return (
-        late_reuse._refuses_reuse(gh, spec, issue, state)
+        _late_reuse._refuses_reuse(gh, spec, issue, state)
         or _greeted_already(spec, issue, label, state)
     )
-
-
-def _anchor_holds_the_tick(
-    gh: GitHubClient,
-    spec: _config_models.RepoSpec,
-    issue: Issue,
-    label: str | None,
-    state,
-) -> bool:
-    """Whether a standing auto-rebase anchor stops this tick, answered if so.
-
-    Whether it holds, and what a held tick is owed, are the base sync's to say -- a missing checkout restored where the
-    refresh drives the label, and the refresh's own ineligible answer where it
-    does not. This is where the two meet, so every place the dispatcher asks
-    it takes the same road.
-
-    An anchor beside a live adjudication is offered to it first
-    (`rewrite_takeover`), because the hold is the one owner that can strand
-    the two: the generation freezes the refresh that would end the attempt,
-    and the ineligible answer under `decomposing` parks a replay a human cannot
-    route back, since putting the label back is undone by the adjudication's
-    own guard. A pair whose handoff a crash interrupted, or that an earlier
-    build stranded, is handed over here -- its attempt's park with it -- and
-    the anchor is gone before the hold is asked. A handoff whose write was
-    refused or never confirmed stops the tick with nothing else done, for the
-    next tick to prove again over the comment as it then reads; one the proof
-    refuses is left to the hold, whose park says what a human has to reconcile.
-    Nothing is handed over under an operator's hard-skip, which the hold
-    releases for too: the one thing a parked issue may still have done is a
-    close recorded. The handoff takes down only the park the attempt's own
-    road left; one it leaves standing is somebody else's question, and the
-    adjudication's road holds behind it (`rewrite_takeover_parks`) rather than
-    run a verdict over it on this tick or any later one.
-
-    A captured developer completion beside the anchor is decided before any
-    of it (`completion_recovery.capture_holds_the_tick`). The base refresh
-    holds the branch for an unresolved capture, anchor or not, so the anchor's
-    recovery -- which resets the checkout onto the anchor or pushes a replay
-    whenever it cannot prove the attempt -- never takes the captured commit
-    off the branch before anything decided on it; and on its own road the
-    capture is retired here, since no road may hand a report on over an
-    unfinished rewrite, so the next refresh recovers the anchor and neither
-    waits on the other. A capture waiting through a dependency hold, the
-    `ready` decision, or an unlabeled issue is left captured, and the hold
-    below answers the anchor on those labels, none of which the refresh
-    drives, by a clear or a park that moves no checkout. A retirement that
-    did not land, a capture nobody can read, or an anchor that reads as no
-    commit stops the tick with the anchor left as it stands.
-    """
-    if state.get(_ANCHOR) and capture_holds_the_tick(gh, spec, issue, label, state):
-        return True
-    late_relabel = importlib.import_module(_stage_targets._LATE_RELABEL_OWNER)
-    beside_an_adjudication = (
-        bool(state.get(_ANCHOR))
-        and _labels.hard_skip_control_label(issue) is None
-        and late_relabel._adjudicating(state)
-    )
-    if beside_an_adjudication and _takeover.takes_over(gh, issue, state) in _UNLANDED_HANDOFFS:
-        log.warning(
-            "repo=%s issue=#%s could not land the handoff of its auto-rebase "
-            "replay to the live adjudication; holding the %r handler for the "
-            "next tick to prove it again",
-            spec.slug, issue.number, label,
-        )
-        return True
-    held = _recovery_holds._held_anchor_context(gh, spec, issue, state, label)
-    if not _recovery_holds._recovery_holds_dispatch(
-        issue, label, state, held.worktree,
-    ):
-        return False
-    log.info(
-        "repo=%s issue=#%s carries an auto-rebase anchor no recovery has "
-        "ended; holding the %r handler so no agent runs over an "
-        "unpublished replay",
-        spec.slug, issue.number, label,
-    )
-    _recovery_holds._answers_a_held_anchor(held, abandons_unproved)
-    return True
 
 
 def _rewrite_debt_holds_the_tick(
@@ -534,15 +444,10 @@ def _cycle_stops_the_tick(
     a record that still says cancelled -- and the refusal below would answer
     that by handing the issue `rejected` again, undoing the authorization the
     restart is halfway through honoring.
-
-    Imported at call time like every other stage owner this module reaches,
-    since the stage tree imports this module.
     """
-    late_restart = importlib.import_module(_stage_targets._LATE_RESTART_OWNER)
-    if late_restart._restarts(gh, spec, issue, label, state):
+    if _late_restart._restarts(gh, spec, issue, label, state):
         return True
-    late_cancellation = importlib.import_module(_stage_targets._LATE_CANCELLATION_OWNER)
-    return late_cancellation._refuses_cancelled(
+    return _late_cancellation._refuses_cancelled(
         gh, spec, issue, label, state,
     )
 

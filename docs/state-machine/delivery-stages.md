@@ -2239,7 +2239,7 @@ and handed off -- and this is what it guarantees and what stops it.
   directly behind the rewritten-head report debt and ahead of the reuse guard, by the adjudication's own road behind
   its reconciliation, by the in-tick handoff into `workflow:implementing` a `ready` decision or a decomposing
   route makes, before that handler runs, and -- where an auto-rebase anchor stands -- ahead of that anchor's hold
-  (`dispatch_guards._anchor_holds_the_tick`). An issue carrying no `developer_completion`, or a handed-off or retired
+  (`dispatch_anchor._anchor_holds_the_tick`). An issue carrying no `developer_completion`, or a handed-off or retired
   one, passes through reading nothing, and so does one under an operator's `paused` or `backlog` on the one road a
   held issue reaches the guards -- a close somebody observed. The implementing handler asks it first of its preflight
   too, for the pickup that hands an unlabeled issue there in-tick. The capture is described under

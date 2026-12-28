@@ -42,6 +42,7 @@ from orchestrator.workflow.engine import (
     poll_models as _poll_models,
     stage_targets as _stage_targets,
 )
+from orchestrator.workflow.stages.decomposition import late_restart as _late_restart
 from tests.support.fakes import (
     FakeGitHubClient,
     FakePR,
@@ -534,10 +535,7 @@ class HoldPlacementTest(unittest.TestCase):
         gh.seed_state(support.ISSUE_NUMBER, **_limit_seeds.parked_state().state_data)
         restart = Mock(return_value=True)
 
-        with patch.object(
-            importlib.import_module(_stage_targets._LATE_RESTART_OWNER),
-            "_restarts", restart,
-        ):
+        with patch.object(_late_restart, "_restarts", restart):
             held = _dispatch_guards._pinned_state_refuses(
                 gh, _SPEC, issue, LABEL_IMPLEMENTING,
             )
