@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from orchestrator import config as orchestrator_config
-from orchestrator.observability.analytics.recording import events as _recording_events
+from orchestrator.observability.analytics.recording import events as _recording_events, models as _recording_models
 from tests.observability.analytics.analytics_reload_helpers import reload_analytics as _reload
 
 _EVENT_VALUE = 'x'
@@ -60,10 +60,12 @@ class DisabledSinkAppendTest(unittest.TestCase):
             sentinel = Path(td) / "must-not-be-created.jsonl"
             _reload({_ANALYTICS_LOG_PATH: ""})
             _recording_events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=1,
-                stage="implementing",
-                reason="agent_timeout",
+                _recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=1,
+                    stage="implementing",
+                    reason="agent_timeout",
+                ),
             )
             self.assertFalse(sentinel.exists())
             self.assertEqual(list(Path(td).iterdir()), [])

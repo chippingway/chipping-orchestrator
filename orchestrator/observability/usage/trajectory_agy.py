@@ -40,12 +40,12 @@ def _tool_steps(step: dict[str, Any]) -> list[TrajectoryStep]:
     tool_id = str(step[agy_events.STEP_INDEX])
     name = str(tool.get("name") or step.get("tool_name") or "")
     steps = [TrajectoryStep(
-        "tool_call", name=name, tool_id=tool_id, content=tool.get("parameters"),
+        "tool_call", name=name, tool_id=tool_id, step_payload=tool.get("parameters"),
     )]
     if "output" in tool or "error" in tool:
         steps.append(TrajectoryStep(
             "tool_result", name=name, tool_id=tool_id,
-            content=tool.get("error", tool.get("output")),
+            step_payload=tool.get("error", tool.get("output")),
         ))
     return steps
 
@@ -54,7 +54,7 @@ def reconstruct(events: list[dict[str, Any]]) -> AgentTrajectory:
     steps: list[TrajectoryStep] = []
     for step in _group_steps(events):
         if step.get(agy_events.STEP_TYPE) == "agent_response" and step[_TEXT]:
-            steps.append(TrajectoryStep("assistant_message", content=step[_TEXT]))
+            steps.append(TrajectoryStep("assistant_message", step_payload=step[_TEXT]))
         elif step.get(agy_events.STEP_TYPE) == "tool":
             steps.extend(_tool_steps(step))
     tools = dict.fromkeys(

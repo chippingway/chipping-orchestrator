@@ -555,8 +555,8 @@ Above the panels those waves feed sit the banners, the headline tiles, and the w
   of the strip's four tiles carry one. The first places each day in a box too narrow for an axis, scaled to the window's
   own range, floored at an epsilon where a window has none, and left unprojected where the window reported nothing at
   all; the second writes that projection as one polyline and the same trace closed along the bottom edge of the box into
-  the tint under it, holds the tile's room with an empty box where there was nothing to project, and binds the
-  historical `values` / `color` / `w` / `h` surface a caller asks for one through.
+  the tint under it, and holds the tile's room with an empty box where there was nothing to project; a caller names the
+  `samples`, the `color`, and optionally the box's `width` / `height`.
 - `summary_html.py` — the band that strip sits in: the topbar banner naming what the database holds and the window's
   spend with its status, the filter-meta line under the filter bar restating what a run narrowed it to, the delta pill
   one tile's move against the window before it is annotated with, the note it carries inside it, and the four tiles
@@ -564,10 +564,9 @@ Above the panels those waves feed sit the banners, the headline tiles, and the w
   the readings where up is the good direction without moving the arrow off the value's sign, and a window with nothing
   to compare against or one that did not move renders no pill at all. What reaches the markup as caller text is
   escaped — the banner's span label, spend figure, and spend status, and each tile's label, value, note, sub-line, and
-  pill note — while the counts beside them and the filter line's own dates carry nothing to escape; the pill's `value`
-  keyword and the banner's five keyword-only readings are bound as explicit signatures so both still answer the call
-  every caller spells. It reaches the sparkline owner directly for the line a tile carries and `spend_text.py` for the
-  status the topbar's spend is qualified by.
+  pill note — while the counts beside them and the filter line's own dates carry nothing to escape. It reaches the
+  sparkline owner directly for the line a tile carries and `spend_text.py` for the status the topbar's spend is
+  qualified by.
 - `card_html.py` — what the banners and the run-health tiles reach the browser as, together with the header every panel
   beneath them is titled by and the muted notes a card closes on beneath its figure: the hidden mark `css.py` selects a
   card's container by, the banner stack whose severity picks a class and a glyph, and the reliability strip whose
@@ -923,8 +922,7 @@ group.
   as shares so none reads as a measured cache charge.
 - `charts/cost_horizontal.py` — `cost_horizontal_bars`, the shared primitive under the three cost adapters: the ordering
   (a row stating no amount below every one that states some, a zero included), tinting, wording, and flip behind its
-  bars, the `RankedCost` row a caller may word its own figure and hover on, and the pinned `Signature` that keeps
-  `items` its first parameter.
+  bars, and the `RankedCost` row a caller may word its own figure and hover on.
 - `charts/cost_repo.py` — `cost_by_repo`, a thin adapter over `cost_horizontal_bars`. It sits on top of that ranking,
   deciding only how a repository reads: the short name its bar is labelled by with the `owner/` prefix dropped, the
   agent-run count and the repository's own status on the sub-line, the figure and hover worded off its cohort, the page

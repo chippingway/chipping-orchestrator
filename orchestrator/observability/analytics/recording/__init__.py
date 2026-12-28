@@ -4,8 +4,8 @@
 
 Home of the append side of the analytics sink. The owners divide by what a
 record costs to produce: the sink append and the four producer-facing
-recorders that reach it directly (``events``), the typed requests and keyword
-signatures a call is bound through (``models``), and the four steps a finished
+recorders that reach it directly (``events``), the typed requests a recorder
+is handed (``models``), and the four steps a finished
 agent run is summarized by -- usage and cost (``usage``), the opt-in skill
 evidence (``skills``), the out-of-band Codex capabilities either of those
 falls back to (``catalog``), and the order they are composed and written in,
@@ -38,7 +38,7 @@ One finished run's second record -- the opt-in trajectory -- belongs to the
 ``persistence`` owner directly rather than reaching the sink back through it,
 so the trajectory is written under a guard of its own and its failure never
 costs the baseline record. The two records share their inputs: both are built
-from the same bound context and parsed metrics, and the run's request usage is
+from the same context and parsed metrics, and the run's request usage is
 collected once, by ``persistence`` -- a Codex run's whatever the sinks, for its
 estimate, and every other run's only while the trajectory sink is on -- for the
 trajectory's ``request_usage`` and the baseline record's compaction count, which

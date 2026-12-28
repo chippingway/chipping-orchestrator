@@ -227,5 +227,5 @@ def _process_issue(
             issue=issue.number,
             stage=stage_name(label),
             duration_s=duration_s,
-            result=evaluation_result,
+            evaluation_result=evaluation_result,
         )

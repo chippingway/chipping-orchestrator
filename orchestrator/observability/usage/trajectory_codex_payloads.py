@@ -59,7 +59,7 @@ class CodexItemPayloads:
             return (
                 TrajectoryStep(
                     kind=ASSISTANT_MESSAGE,
-                    content=self.call_payload,
+                    step_payload=self.call_payload,
                 ),
             )
         if self.kind == UNSUPPORTED_ITEM:
@@ -68,7 +68,7 @@ class CodexItemPayloads:
                     kind=UNSUPPORTED_ITEM,
                     name=self.name,
                     tool_id=tool_id,
-                    content=self.call_payload,
+                    step_payload=self.call_payload,
                 ),
             )
         return self._tool_steps(tool_id)
@@ -81,7 +81,7 @@ class CodexItemPayloads:
                     kind=TOOL_CALL,
                     name=self.name,
                     tool_id=tool_id,
-                    content=self.call_payload,
+                    step_payload=self.call_payload,
                 ),
             )
         if self.result_payload is not MISSING:
@@ -89,7 +89,7 @@ class CodexItemPayloads:
                 TrajectoryStep(
                     kind=TOOL_RESULT,
                     tool_id=tool_id,
-                    content=self.result_payload,
+                    step_payload=self.result_payload,
                 ),
             )
         return tuple(tool_steps)

@@ -195,27 +195,35 @@ class IssueEventsFanoutTest(unittest.TestCase):
             self.assertEqual(len(_read_jsonl(audit_path)), 1)
 
     def test_analytics_failure_is_logged(self) -> None:
-        for client_name, client in (
-            ("real", _make_real_client()),
-            ("fake", FakeGitHubClient(repo_slug=_REPO_SLUG)),
+        # A recorder that raises, and a park field the request does not declare
+        # -- refused where the client builds the request, before the recorder
+        # is reached -- are both caught by the client's guard and only logged.
+        for side_effect, extras in (
+            (RuntimeError("disk full"), {}),
+            (None, {"transcript": "not a park field"}),
         ):
-            with (
-                self.subTest(client=client_name),
-                patch.object(
-                    _recording_events,
-                    "record_park_awaiting_human",
-                    side_effect=RuntimeError("disk full"),
-                ),
-                self.assertLogs("orchestrator.github", level="WARNING") as captured,
+            for client_name, client in (
+                ("real", _make_real_client()),
+                ("fake", FakeGitHubClient(repo_slug=_REPO_SLUG)),
             ):
-                client.emit_event(
-                    _PARK_EVENT,
-                    issue_number=_ISSUE_NUMBER,
-                    stage=_STAGE,
-                    reason=_REASON,
-                )
-                self.assertTrue(any("analytics record failed" in msg for msg in captured.output))
-                self.assertEqual(len(client.recorded_events), 1)
+                with (
+                    self.subTest(client=client_name, extras=extras),
+                    patch.object(
+                        _recording_events,
+                        "record_park_awaiting_human",
+                        side_effect=side_effect,
+                    ),
+                    self.assertLogs("orchestrator.github", level="WARNING") as captured,
+                ):
+                    client.emit_event(
+                        _PARK_EVENT,
+                        issue_number=_ISSUE_NUMBER,
+                        stage=_STAGE,
+                        reason=_REASON,
+                        **extras,
+                    )
+                    self.assertTrue(any("analytics record failed" in msg for msg in captured.output))
+                    self.assertEqual(len(client.recorded_events), 1)
 
     def test_non_park_events_do_not_fan_out(self) -> None:
         with tempfile.TemporaryDirectory() as td:

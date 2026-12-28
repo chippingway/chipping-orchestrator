@@ -37,22 +37,18 @@ qualifies. A window with no prior to compare against, or one that did not move,
 renders no pill at all, because a placeholder in that slot reads as a control
 that does nothing.
 
-The keyword surfaces the pill and the banner are reached through are bound as
-explicit signatures rather than spelled as parameters. The pill's is `value`,
-which a parameter here may not be named, and the banner's is five keyword-only
-readings -- so the banner takes one request object underneath while both keep
-answering a call spelled the way every caller spells it.
+The banner is called with five keyword-only readings and gathers them into one
+request object, which words its span and spend.
 """
 from __future__ import annotations
 
 import html
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from inspect import Parameter, Signature
-from typing import Any
 
 from orchestrator.observability.analytics.query.cost_cohorts import CostCohort
+from orchestrator.observability.analytics.query.overview_models import DataExtent
 from orchestrator.observability.dashboard import sparkline_html, spend_text
 
 
@@ -60,11 +56,11 @@ from orchestrator.observability.dashboard import sparkline_html, spend_text
 class TopbarRequest:
     """One banner as the caller asked for it: its span, counts, spend, and format."""
 
-    extent: Any
+    extent: DataExtent
     distinct_repos: int
     total_events: int
     spend_in_range: CostCohort
-    fmt_num: Any
+    fmt_num: Callable[[int], str]
 
     def range_label(self) -> str:
         """The span of recorded data the banner reports under its title."""
@@ -94,24 +90,34 @@ def delta_style(delta_value: float, invert: bool) -> tuple[str, str]:
     return ("up" if invert else "down"), "▼"
 
 
-def delta_pill(*args: Any, **kwargs: Any) -> str:
-    """Render a KPI delta pill through the historical keyword surface."""
-    bound = DELTA_SIGNATURE.bind(*args, **kwargs)
-    bound.apply_defaults()
-    delta_value = bound.arguments["value"]
-    if not delta_value:
+def delta_pill(delta: float | None, *, invert: bool = False, note: str = "") -> str:
+    """Render a KPI delta pill, or nothing for a move that is None or zero."""
+    if not delta:
         return ""
-    css_class, arrow = delta_style(delta_value, bound.arguments["invert"])
+    css_class, arrow = delta_style(delta, invert)
     reading = " · ".join(filter(None, (
-        format(abs(delta_value), ".1%"),
-        html.escape(bound.arguments["note"]),
+        format(abs(delta), ".1%"),
+        html.escape(note),
     )))
     return f'<span class="orch-delta {css_class}">{arrow} {reading}</span>'
 
 
-def topbar_html(*args: Any, **kwargs: Any) -> str:
-    """Render the topbar through its historical keyword-only surface."""
-    request = TopbarRequest(**TOPBAR_SIGNATURE.bind(*args, **kwargs).arguments)
+def topbar_html(
+    *,
+    extent: DataExtent,
+    distinct_repos: int,
+    total_events: int,
+    spend_in_range: CostCohort,
+    fmt_num: Callable[[int], str],
+) -> str:
+    """Render the topbar: the span of recorded data, its repo and event counts, and the window's spend."""
+    request = TopbarRequest(
+        extent=extent,
+        distinct_repos=distinct_repos,
+        total_events=total_events,
+        spend_in_range=spend_in_range,
+        fmt_num=fmt_num,
+    )
     range_label = request.range_label()
     subtitle = (
         f"{html.escape(range_label)} · "
@@ -175,26 +181,3 @@ def kpi_strip_html(kpis: Sequence[dict]) -> str:
             f"{spark_html}</div></div>"
         )
     return '<div class="orch-kpis">{}</div>'.format("".join(cells))
-
-
-DELTA_SIGNATURE = Signature(
-    (
-        Parameter("value", Parameter.POSITIONAL_OR_KEYWORD),
-        Parameter("invert", Parameter.KEYWORD_ONLY, default=False),
-        Parameter("note", Parameter.KEYWORD_ONLY, default=""),
-    ),
-)
-TOPBAR_SIGNATURE = Signature(
-    tuple(
-        Parameter(parameter_name, Parameter.KEYWORD_ONLY)
-        for parameter_name in (
-            "extent",
-            "distinct_repos",
-            "total_events",
-            "spend_in_range",
-            "fmt_num",
-        )
-    ),
-)
-delta_pill.__signature__ = DELTA_SIGNATURE
-topbar_html.__signature__ = TOPBAR_SIGNATURE

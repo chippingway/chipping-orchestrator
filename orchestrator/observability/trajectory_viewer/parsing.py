@@ -64,7 +64,7 @@ def parse_step(raw_step: Any) -> TrajectoryStepView | None:
         kind=kind,
         name=coercion.coerce_str(raw_step.get("name")),
         tool_id=coercion.coerce_str(raw_step.get("tool_id")),
-        content=coercion.coerce_str(raw_step.get("content")),
+        step_content=coercion.coerce_str(raw_step.get("content")),
         turn=coercion.coerce_int(raw_step.get("turn")),
     )
 

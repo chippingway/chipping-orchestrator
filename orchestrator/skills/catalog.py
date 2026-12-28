@@ -35,7 +35,7 @@ from collections.abc import Iterable
 
 from orchestrator.config.models import RepoSpec
 from orchestrator.git.commands import _git
-from orchestrator.observability.analytics.recording import events as _recording_events
+from orchestrator.observability.analytics.recording import events as _recording_events, models as _recording_models
 from orchestrator.skills.discovery import (
     _PROJECT_LEVEL,
     _SKILL_FILE,
@@ -153,12 +153,14 @@ def _collect_and_record_catalog(spec: RepoSpec) -> None:
     skills_available, skill_paths = _extract_skill_catalog(paths)
     skill_levels = {name: _PROJECT_LEVEL for name in skills_available}
     _recording_events.record_repo_skill_catalog(
-        repo=spec.slug,
-        base_branch=spec.base_branch,
-        remote_name=spec.remote_name,
-        skills_available=skills_available,
-        skill_paths=skill_paths or None,
-        skill_levels=skill_levels or None,
+        _recording_models.RepoSkillCatalogFields(
+            repo=spec.slug,
+            base_branch=spec.base_branch,
+            remote_name=spec.remote_name,
+            skills_available=skills_available,
+            skill_paths=skill_paths or None,
+            skill_levels=skill_levels or None,
+        ),
     )
     log.debug(
         "repo=%s skill catalog: recorded %d skill(s)",

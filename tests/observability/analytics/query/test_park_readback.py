@@ -70,10 +70,12 @@ def _recorded_park_line() -> str:
     """
     with patch.object(recording_events, "append_record") as append:
         recording_events.record_park_awaiting_human(
-            repo=_REPO,
-            issue=_ISSUE,
-            stage=_STAGE,
-            **_PARK_CORRELATION,
+            recording_models.ParkAwaitingHumanFields(
+                repo=_REPO,
+                issue=_ISSUE,
+                stage=_STAGE,
+                **_PARK_CORRELATION,
+            ),
         )
         return sync_records.canonical_json(append.call_args.args[0])
 
@@ -135,7 +137,7 @@ class ParkReadbackTest(unittest.TestCase):
         # A field the recorder gains and this park does not carry would go
         # unproven below, so the two have to be widened together.
         self.assertEqual(
-            frozenset(recording_models.PARK_AWAITING_HUMAN_SIGNATURE.parameters),
+            frozenset(recording_models.ParkAwaitingHumanFields.__dataclass_fields__),
             _PARK_ENVELOPE | frozenset(_PARK_CORRELATION),
         )
 

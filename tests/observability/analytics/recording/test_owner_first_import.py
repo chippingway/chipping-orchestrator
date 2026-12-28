@@ -39,6 +39,7 @@ os.environ["ORCHESTRATOR_SKIP_DOTENV"] = "1"
 os.environ["ANALYTICS_LOG_PATH"] = {path!r}
 
 from orchestrator.observability.analytics.recording import events as owner
+from orchestrator.observability.analytics.recording.models import RepoSkillCatalogFields
 
 failures = []
 if "orchestrator.config" in sys.modules:
@@ -53,10 +54,10 @@ if producer._recording_events is not owner:
 # makes, which is the whole point of it holding that object.
 intercepted = []
 record_catalog = owner.record_repo_skill_catalog
-owner.record_repo_skill_catalog = lambda **fields: intercepted.append(fields)
-producer._recording_events.record_repo_skill_catalog(
+owner.record_repo_skill_catalog = intercepted.append
+producer._recording_events.record_repo_skill_catalog(RepoSkillCatalogFields(
     repo={repo!r}, base_branch="main", remote_name="origin", skills_available=[],
-)
+))
 if len(intercepted) != 1:
     failures.append("a patch on the canonical owner missed the producer")
 owner.record_repo_skill_catalog = record_catalog

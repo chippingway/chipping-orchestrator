@@ -185,8 +185,8 @@ class TrajectoryRecordingTest(unittest.TestCase):
     `agent_exit` analytics record or the `skill_triggered` audit events."""
 
     def test_prompt_is_forwarded_to_record_agent_exit(self) -> None:
-        # The orchestrator-built prompt reaches `record_agent_exit` as the
-        # `prompt` kwarg -- the seam that lets it become `user_input`.
+        # The orchestrator-built prompt reaches `record_agent_exit` on the
+        # context's `prompt` -- the seam that lets it become `user_input`.
         gh = FakeGitHubClient()
         record_mock = MagicMock(return_value=None)
         with patch.object(
@@ -205,10 +205,8 @@ class TrajectoryRecordingTest(unittest.TestCase):
                 cwd=_FAKE_WT,
             )
         self.assertEqual(record_mock.call_count, 1)
-        self.assertEqual(
-            record_mock.call_args.kwargs["prompt"],
-            "PROMPT-MARKER-XYZ",
-        )
+        context = record_mock.call_args.args[0]
+        self.assertEqual(context.prompt, "PROMPT-MARKER-XYZ")
 
     def test_redacts_user_input(self) -> None:
         trajectory_path = _analytics_path(

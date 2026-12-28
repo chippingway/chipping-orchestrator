@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from orchestrator.observability.analytics.recording import events
+from orchestrator.observability.analytics.recording import events, models as recording_models
 from tests.observability.analytics.analytics_jsonl_helpers import (
     read_lines as _read_lines,
 )
@@ -229,19 +229,21 @@ class ParkAwaitingHumanRecordTest(unittest.TestCase):
     def test_park_record_appends_compact_line(self) -> None:
         with _analytics_sink() as path:
             events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=_TEST_ISSUE,
-                stage=_STAGE_IMPLEMENTING,
-                reason=_REASON_AGENT_TIMEOUT,
-                route=_TEST_ROUTE,
-                agent_role="implementer",
-                backend="codex",
-                session_id="sess-xyz",
-                review_round=_TEST_REVIEW_ROUND,
-                retry_count=_TEST_RETRY_COUNT,
-                pr_number=_TEST_PR_NUMBER,
-                dirty_files=_TEST_DIRTY_FILES,
-                conflict_round=_TEST_CONFLICT_ROUND,
+                recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=_TEST_ISSUE,
+                    stage=_STAGE_IMPLEMENTING,
+                    reason=_REASON_AGENT_TIMEOUT,
+                    route=_TEST_ROUTE,
+                    agent_role="implementer",
+                    backend="codex",
+                    session_id="sess-xyz",
+                    review_round=_TEST_REVIEW_ROUND,
+                    retry_count=_TEST_RETRY_COUNT,
+                    pr_number=_TEST_PR_NUMBER,
+                    dirty_files=_TEST_DIRTY_FILES,
+                    conflict_round=_TEST_CONFLICT_ROUND,
+                ),
             )
             self.assertTrue(path.exists())
             lines = _read_lines(path)
@@ -251,13 +253,15 @@ class ParkAwaitingHumanRecordTest(unittest.TestCase):
     def test_park_record_drops_nulls(self) -> None:
         with _analytics_sink() as path:
             events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=_TEST_ISSUE,
-                stage=None,
-                reason=None,
-                route=None,
-                review_round=None,
-                agent_role=None,
+                recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=_TEST_ISSUE,
+                    stage=None,
+                    reason=None,
+                    route=None,
+                    review_round=None,
+                    agent_role=None,
+                ),
             )
             self.assertTrue(path.exists())
             lines = _read_lines(path)
@@ -267,11 +271,13 @@ class ParkAwaitingHumanRecordTest(unittest.TestCase):
     def test_park_record_round_trips_route(self) -> None:
         with _analytics_sink() as path:
             events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=_TEST_ISSUE,
-                stage=_STAGE_IMPLEMENTING,
-                reason=_REASON_AGENT_TIMEOUT,
-                route=_TEST_ROUTE,
+                recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=_TEST_ISSUE,
+                    stage=_STAGE_IMPLEMENTING,
+                    reason=_REASON_AGENT_TIMEOUT,
+                    route=_TEST_ROUTE,
+                ),
             )
             self.assertTrue(path.exists())
             lines = _read_lines(path)
@@ -295,29 +301,33 @@ class ParkAwaitingHumanRecordTest(unittest.TestCase):
         for field_name in forbidden_inputs:
             with self.subTest(field=field_name), self.assertRaises(TypeError):
                 events.record_park_awaiting_human(
-                    repo=_REPO_SHORT,
-                    issue=_TEST_ISSUE,
-                    stage=_STAGE_IMPLEMENTING,
-                    reason=_REASON_AGENT_TIMEOUT,
-                    **{field_name: "unexpected_payload"},
+                    recording_models.ParkAwaitingHumanFields(
+                        repo=_REPO_SHORT,
+                        issue=_TEST_ISSUE,
+                        stage=_STAGE_IMPLEMENTING,
+                        reason=_REASON_AGENT_TIMEOUT,
+                        **{field_name: "unexpected_payload"},
+                    ),
                 )
 
     def test_park_record_rejects_invalid_args(self) -> None:
         with self.assertRaises(TypeError):
-            events.record_park_awaiting_human(_REPO_SHORT, _TEST_ISSUE)
+            recording_models.ParkAwaitingHumanFields(_REPO_SHORT, _TEST_ISSUE)
         with self.assertRaises(TypeError):
-            events.record_park_awaiting_human(issue=_TEST_ISSUE)
+            recording_models.ParkAwaitingHumanFields(issue=_TEST_ISSUE)
         with self.assertRaises(TypeError):
-            events.record_park_awaiting_human(repo=_REPO_SHORT)
+            recording_models.ParkAwaitingHumanFields(repo=_REPO_SHORT)
 
     def test_park_record_filesystem_fails_open(self) -> None:
         disk_full = patch.object(Path, "open", side_effect=OSError("disk full"))
         with _analytics_sink(), disk_full:
             events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=_TEST_ISSUE,
-                stage=_STAGE_IMPLEMENTING,
-                reason=_REASON_AGENT_TIMEOUT,
+                recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=_TEST_ISSUE,
+                    stage=_STAGE_IMPLEMENTING,
+                    reason=_REASON_AGENT_TIMEOUT,
+                ),
             )
 
 
@@ -341,10 +351,12 @@ class AppendInterceptionTest(unittest.TestCase):
         captured: list[dict] = []
         with patch.object(events, _APPEND_RECORD_MEMBER, captured.append):
             events.record_park_awaiting_human(
-                repo=_REPO_SHORT,
-                issue=1,
-                stage=_STAGE_IMPLEMENTING,
-                reason=_REASON_AGENT_TIMEOUT,
+                recording_models.ParkAwaitingHumanFields(
+                    repo=_REPO_SHORT,
+                    issue=1,
+                    stage=_STAGE_IMPLEMENTING,
+                    reason=_REASON_AGENT_TIMEOUT,
+                ),
             )
         self.assertEqual(len(captured), 1)
         self.assertEqual(captured[0][_EVENT_KEY], _PARK_AWAITING_HUMAN)

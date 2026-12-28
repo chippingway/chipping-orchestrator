@@ -16,20 +16,11 @@ than beside it however the window moved. A window that projects to no points
 is answered with an empty box of the requested size: the tile keeps the room a
 drawn line would have taken, so a strip whose windows are not all alike still
 lines up.
-
-The keyword surface a caller reaches this through -- `values`, `color`, `w`,
-and `h` -- is bound as an explicit signature rather than spelled out as
-parameters, because two of those names are shorter than a parameter may be
-spelled here and a call naming them is still answered. The
-renderer underneath takes one request object, so what a caller passes is
-bound, applied, and rendered without either spelling constraining the other.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from inspect import Parameter, Signature
-from typing import Any
 
 from orchestrator.observability.dashboard.sparkline_points import (
     sparkline_points,
@@ -117,25 +108,14 @@ def render_sparkline(request: SparklineRequest) -> str:
     )
 
 
-def sparkline_svg(*args: Any, **kwargs: Any) -> str:
-    """Render an inline SVG through the historical keyword surface."""
-    bound = SPARKLINE_SIGNATURE.bind(*args, **kwargs)
-    bound.apply_defaults()
-    request = SparklineRequest(
-        samples=bound.arguments["values"],
-        color=bound.arguments["color"],
-        width=bound.arguments["w"],
-        height=bound.arguments["h"],
+def sparkline_svg(
+    samples: Sequence[float],
+    *,
+    color: str,
+    width: int = DEFAULT_SPARKLINE_WIDTH,
+    height: int = DEFAULT_SPARKLINE_HEIGHT,
+) -> str:
+    """Render one window as an inline SVG in a box of the tile's size unless the caller names another."""
+    return render_sparkline(
+        SparklineRequest(samples=samples, color=color, width=width, height=height),
     )
-    return render_sparkline(request)
-
-
-SPARKLINE_SIGNATURE = Signature(
-    (
-        Parameter("values", Parameter.POSITIONAL_OR_KEYWORD),
-        Parameter("color", Parameter.KEYWORD_ONLY),
-        Parameter("w", Parameter.KEYWORD_ONLY, default=DEFAULT_SPARKLINE_WIDTH),
-        Parameter("h", Parameter.KEYWORD_ONLY, default=DEFAULT_SPARKLINE_HEIGHT),
-    ),
-)
-sparkline_svg.__signature__ = SPARKLINE_SIGNATURE

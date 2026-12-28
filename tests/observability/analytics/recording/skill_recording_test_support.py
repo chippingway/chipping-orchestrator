@@ -9,7 +9,10 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
+from orchestrator.observability.analytics.recording import (
+    agent_exit as _agent_exit_records,
+    models as _recording_models,
+)
 from orchestrator.observability.usage import skills as _usage_skills
 from tests.observability.analytics.analytics_jsonl_helpers import (
     read_records as _read_records,
@@ -58,17 +61,19 @@ class RecordAgentExitSkillSupport(unittest.TestCase):
             patch.object(analytics_settings, _TRACK_SKILL_TRIGGERS, track),
         ):
             _agent_exit_records.record_agent_exit(
-                repo=_REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage=_STAGE_IMPLEMENTING,
-                agent_role=_DEVELOPER,
-                backend=backend,
-                agent_spec=_CLAUDE,
-                resume_session_id=None,
-                result=_agent_exit_result(stdout),
-                duration_s=float(0),
-                review_round=0,
-                retry_count=1,
+                _recording_models.AgentExitContext(
+                    repo=_REPO,
+                    issue=AGENT_EXIT_ISSUE_NUMBER,
+                    stage=_STAGE_IMPLEMENTING,
+                    agent_role=_DEVELOPER,
+                    backend=backend,
+                    agent_spec=_CLAUDE,
+                    resume_session_id=None,
+                    agent_result=_agent_exit_result(stdout),
+                    duration_s=float(0),
+                    review_round=0,
+                    retry_count=1,
+                ),
             )
         return _read_records(path)
 
@@ -90,15 +95,17 @@ class RecordAgentExitSkillSupport(unittest.TestCase):
             if parse is not None:
                 stack.enter_context(patch.object(_usage_skills, "parse_agent_skills", parse))
             return _agent_exit_records.record_agent_exit(
-                repo=_REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage=_STAGE_IMPLEMENTING,
-                agent_role=_DEVELOPER,
-                backend=backend,
-                agent_spec=backend,
-                resume_session_id=None,
-                result=_agent_exit_result(stdout),
-                duration_s=float(0),
-                review_round=0,
-                retry_count=1,
+                _recording_models.AgentExitContext(
+                    repo=_REPO,
+                    issue=AGENT_EXIT_ISSUE_NUMBER,
+                    stage=_STAGE_IMPLEMENTING,
+                    agent_role=_DEVELOPER,
+                    backend=backend,
+                    agent_spec=backend,
+                    resume_session_id=None,
+                    agent_result=_agent_exit_result(stdout),
+                    duration_s=float(0),
+                    review_round=0,
+                    retry_count=1,
+                ),
             )

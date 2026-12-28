@@ -58,9 +58,7 @@ class FormattersTest(unittest.TestCase):
             with self.subTest(count=count):
                 self.assertEqual(formatting.fmt_num(count), formatted)
 
-    def test_formatters_accept_value_keyword(self) -> None:
-        # `value` is the public keyword every formatter exposes, and how the
-        # chart builders hand a column to one.
+    def test_formatters_accept_number_keyword(self) -> None:
         cases = (
             (formatting.fmt_money, 42, "$42"),
             (formatting.fmt_money_exact, 0, "$0"),
@@ -69,4 +67,4 @@ class FormattersTest(unittest.TestCase):
         )
         for formatter, formatter_input, formatted in cases:
             with self.subTest(formatter=formatter.__name__):
-                self.assertEqual(formatter(value=formatter_input), formatted)
+                self.assertEqual(formatter(number=formatter_input), formatted)

@@ -89,12 +89,12 @@ class RenderedSparklineTest(unittest.TestCase):
 
 
 class KeywordSurfaceTest(unittest.TestCase):
-    """The spellings a caller has always passed, kept callable by name."""
+    """The box a caller names by keyword, and the tile size it falls back to."""
 
-    def test_the_historical_keywords_still_bind(self) -> None:
+    def test_a_named_box_is_drawn_at_its_size(self) -> None:
         self.assertEqual(
             sparkline_html.sparkline_svg(
-                values=_RISING, color=_COLOR, w=_WIDTH, h=_HEIGHT,
+                samples=_RISING, color=_COLOR, width=_WIDTH, height=_HEIGHT,
             ),
             _rendered(_RISING, _WIDTH, _HEIGHT),
         )

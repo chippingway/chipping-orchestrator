@@ -12,7 +12,10 @@ from unittest.mock import patch
 from orchestrator.observability.analytics import (
     settings as analytics_settings,
 )
-from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
+from orchestrator.observability.analytics.recording import (
+    agent_exit as _agent_exit_records,
+    models as _recording_models,
+)
 from orchestrator.skills import discovery
 from tests.observability.analytics.analytics_jsonl_helpers import (
     read_records as _read_records,
@@ -262,20 +265,22 @@ class RecordAgentExitCodexSkillDiscoveryTest(unittest.TestCase):
                 patch.object(analytics_settings, _TRACK_SKILL_TRIGGERS, True),
             ):
                 _agent_exit_records.record_agent_exit(
-                    repo=_REPO,
-                    issue=AGENT_EXIT_ISSUE_NUMBER,
-                    stage=_STAGE_IMPLEMENTING,
-                    agent_role=_DEVELOPER,
-                    backend=_CLAUDE,
-                    agent_spec=_CLAUDE,
-                    resume_session_id=None,
-                    result=_agent_exit_result(
-                        _claude_stdout_with_skills(skills=()),
+                    _recording_models.AgentExitContext(
+                        repo=_REPO,
+                        issue=AGENT_EXIT_ISSUE_NUMBER,
+                        stage=_STAGE_IMPLEMENTING,
+                        agent_role=_DEVELOPER,
+                        backend=_CLAUDE,
+                        agent_spec=_CLAUDE,
+                        resume_session_id=None,
+                        agent_result=_agent_exit_result(
+                            _claude_stdout_with_skills(skills=()),
+                        ),
+                        duration_s=float(0),
+                        review_round=0,
+                        retry_count=0,
+                        cwd=cwd,
                     ),
-                    duration_s=float(0),
-                    review_round=0,
-                    retry_count=0,
-                    cwd=cwd,
                 )
             claude_record = _read_records(a_path)[0]
         self.assertNotIn(_SKILLS_AVAILABLE, claude_record)
@@ -295,19 +300,21 @@ class RecordAgentExitCodexSkillDiscoveryTest(unittest.TestCase):
             patch.object(analytics_settings, _TRACK_SKILL_TRIGGERS, case.track),
         ):
             _agent_exit_records.record_agent_exit(
-                repo=_REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage="validating",
-                agent_role="reviewer",
-                backend=case.backend,
-                agent_spec=case.backend,
-                resume_session_id=None,
-                result=_agent_exit_result(_codex_trajectory_stdout()),
-                duration_s=float(0),
-                review_round=1,
-                retry_count=0,
-                prompt="review this",
-                cwd=case.cwd,
+                _recording_models.AgentExitContext(
+                    repo=_REPO,
+                    issue=AGENT_EXIT_ISSUE_NUMBER,
+                    stage="validating",
+                    agent_role="reviewer",
+                    backend=case.backend,
+                    agent_spec=case.backend,
+                    resume_session_id=None,
+                    agent_result=_agent_exit_result(_codex_trajectory_stdout()),
+                    duration_s=float(0),
+                    review_round=1,
+                    retry_count=0,
+                    prompt="review this",
+                    cwd=case.cwd,
+                ),
             )
         traj_recs = _read_records(t_path) if t_path else []
         return _read_records(a_path), traj_recs

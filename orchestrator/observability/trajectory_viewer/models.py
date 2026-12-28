@@ -6,14 +6,10 @@ A step, a timeline entry, and the two usage summaries are frozen dataclasses,
 so the page can hand the same object to a filter, a table, and a detail card
 without any of them being able to edit the record underneath the others.
 
-The two that carry a body are built through a declared signature rather than
-the generated ``__init__``. Their field is ``step_content`` / ``entry_content``
--- a dataclass cannot hold a field and a property of the same name -- while the
-keyword a caller passes and the attribute it reads back are both ``content``,
-which is the spelling the sink writes a step's body under and the one every
-reader here names. Binding the call against that signature is what keeps
-positional construction, keyword construction, and ``inspect.signature`` all
-reporting the one public shape.
+The two that carry a body are built with it as ``step_content`` /
+``entry_content`` -- a dataclass cannot hold a field and a property of the same
+name -- and read it back as ``content``, which is the spelling the sink writes a
+step's body under and the one every reader here names.
 
 The two usage summaries keep the raw counters as the sink wrote them and,
 beside them, what the record states they mean: the ``cost_evidence`` its money
@@ -29,9 +25,7 @@ count included -- is None rather than a guess either way.
 
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
-from typing import Any
 
 from orchestrator.observability.trajectory_viewer import constants
 from orchestrator.observability.usage import (
@@ -40,29 +34,7 @@ from orchestrator.observability.usage import (
     token_evidence as usage_tokens,
 )
 
-KIND_FIELD = "kind"
-NAME_FIELD = "name"
-TOOL_ID_FIELD = "tool_id"
 CONTENT_FIELD = "content"
-TURN_FIELD = "turn"
-STEP_VIEW_SIGNATURE = inspect.Signature(
-    parameters=(
-        inspect.Parameter(KIND_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD),
-        inspect.Parameter(NAME_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TOOL_ID_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(CONTENT_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TURN_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None),
-    )
-)
-TIMELINE_ENTRY_SIGNATURE = inspect.Signature(
-    parameters=(
-        inspect.Parameter(KIND_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD),
-        inspect.Parameter(CONTENT_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(NAME_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TOOL_ID_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TURN_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None),
-    )
-)
 
 # What a view built without evidence reads as: a record that stated none.
 _UNSTATED_COST = usage_cost.CostEvidence(usage_cost.UNKNOWN)
@@ -86,7 +58,7 @@ def public_entry_content(entry: TimelineEntry) -> str:
     return entry.entry_content
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class TrajectoryStepView:
     """One normalized step from a trajectory record."""
 
@@ -95,15 +67,6 @@ class TrajectoryStepView:
     tool_id: str = ""
     step_content: str = ""
     turn: int | None = None
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        bound = STEP_VIEW_SIGNATURE.bind(*args, **kwargs)
-        bound.apply_defaults()
-        object.__setattr__(self, KIND_FIELD, bound.arguments[KIND_FIELD])
-        object.__setattr__(self, NAME_FIELD, bound.arguments[NAME_FIELD])
-        object.__setattr__(self, TOOL_ID_FIELD, bound.arguments[TOOL_ID_FIELD])
-        object.__setattr__(self, "step_content", bound.arguments[CONTENT_FIELD])
-        object.__setattr__(self, TURN_FIELD, bound.arguments[TURN_FIELD])
 
     @property
     def is_call(self) -> bool:
@@ -114,7 +77,7 @@ class TrajectoryStepView:
         return self.kind == "tool_result"
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class TimelineEntry:
     """One normalized prompt, step, or output timeline entry."""
 
@@ -123,15 +86,6 @@ class TimelineEntry:
     name: str = ""
     tool_id: str = ""
     turn: int | None = None
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        bound = TIMELINE_ENTRY_SIGNATURE.bind(*args, **kwargs)
-        bound.apply_defaults()
-        object.__setattr__(self, KIND_FIELD, bound.arguments[KIND_FIELD])
-        object.__setattr__(self, "entry_content", bound.arguments[CONTENT_FIELD])
-        object.__setattr__(self, NAME_FIELD, bound.arguments[NAME_FIELD])
-        object.__setattr__(self, TOOL_ID_FIELD, bound.arguments[TOOL_ID_FIELD])
-        object.__setattr__(self, TURN_FIELD, bound.arguments[TURN_FIELD])
 
     @property
     def is_prompt(self) -> bool:
@@ -200,5 +154,3 @@ class RunUsageView:
 
 setattr(TrajectoryStepView, CONTENT_FIELD, property(public_step_content))
 setattr(TimelineEntry, CONTENT_FIELD, property(public_entry_content))
-TrajectoryStepView.__signature__ = STEP_VIEW_SIGNATURE
-TimelineEntry.__signature__ = TIMELINE_ENTRY_SIGNATURE
