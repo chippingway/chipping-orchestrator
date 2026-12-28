@@ -125,7 +125,3 @@ class VerifyCommandOutcomeTest(unittest.TestCase):
         for reading in ("head_before", "head_after", "tree_before", "tree_after"):
             with self.subTest(reading=reading):
                 self.assertIsNone(getattr(outcome, reading))
-
-
-if __name__ == "__main__":
-    unittest.main()

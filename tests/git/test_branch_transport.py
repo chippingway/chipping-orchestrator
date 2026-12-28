@@ -38,7 +38,3 @@ class FailedFetchTest(unittest.TestCase):
         self.assertEqual(failure.returncode, 1)
         self.assertEqual(failure.stdout, "")
         self.assertEqual(failure.stderr, "GITHUB_TOKEN missing")
-
-
-if __name__ == "__main__":
-    unittest.main()

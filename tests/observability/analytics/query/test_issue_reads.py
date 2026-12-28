@@ -350,7 +350,3 @@ class EventsTableScanTest(unittest.TestCase):
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_BASE_SCAN, scan_sql)
                 self.assertNotIn(_ROLLUP_SCAN, scan_sql)
-
-
-if __name__ == "__main__":
-    unittest.main()

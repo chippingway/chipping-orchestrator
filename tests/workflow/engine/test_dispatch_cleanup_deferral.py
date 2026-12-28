@@ -461,7 +461,3 @@ class ClosedOwnerOffEverySweptLabelTest(
 
         self.assertEqual(self._resources()[_support.OWNER_REF], _support.RECONCILED)
         self.assertEqual(self._label(), LABEL_REJECTED)
-
-
-if __name__ == "__main__":
-    unittest.main()

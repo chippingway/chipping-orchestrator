@@ -160,7 +160,3 @@ class NoOpFlipCheckoutTest(_HandoffCheckoutCase):
         if event == _ROUND:
             run_git("checkout", "-q", "-b", _FLAT_BRANCH, cwd=self.repo.worktree)
         return sent
-
-
-if __name__ == "__main__":
-    unittest.main()

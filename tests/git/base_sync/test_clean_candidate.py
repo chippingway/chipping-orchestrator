@@ -83,7 +83,3 @@ class CleanRebaseCandidateUnitTest(
         ]
         self.assertEqual(len(rebased), 1)
         return rebased[0].get(SHA_FIELD)
-
-
-if __name__ == "__main__":
-    unittest.main()

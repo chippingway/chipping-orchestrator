@@ -295,7 +295,3 @@ class SquashRaceTest(
             written.get(THEIR_NOTE),
             github.label_history,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -419,6 +419,3 @@ class LegacyCompatibilityTest(unittest.TestCase):
             _DEPTH_KEY: "corrupt",
         })
         self.assertNotIn(_DEPTH_KEY, _support.rewritten_state(state).state_data)
-
-if __name__ == "__main__":
-    unittest.main()

@@ -179,7 +179,3 @@ class ResultModelAnnotationTest(unittest.TestCase):
             for name in _defined_here(owner):
                 with self.subTest(model=f"{owner}.{name}"):
                     self.assertIsInstance(get_type_hints(getattr(module, name)), dict)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -77,7 +77,3 @@ class ConfigurationReadsTest(unittest.TestCase):
             and not name.startswith(f"{configuration}.")
         )
         self.assertEqual(planted, CONFIGURATION_READS)
-
-
-if __name__ == "__main__":
-    unittest.main()

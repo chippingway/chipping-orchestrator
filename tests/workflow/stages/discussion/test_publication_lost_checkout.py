@@ -404,7 +404,3 @@ class DiscussionLostCheckoutTest(unittest.TestCase, _DiscussionWorkflowMixin):
                     committed_paths=(self.plan_path(issue.number),),
                     **run_options,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

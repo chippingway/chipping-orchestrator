@@ -104,7 +104,3 @@ class CleanRebaseUnprovenEvidenceTest(
             for event in github.recorded_events
             if event.get("event") == event_name
         ]
-
-
-if __name__ == "__main__":
-    unittest.main()

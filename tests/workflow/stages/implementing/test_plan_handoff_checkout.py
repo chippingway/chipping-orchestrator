@@ -144,7 +144,3 @@ class ReadOnlyRelabelCheckoutTest(unittest.TestCase):
 
         self.assertEqual(self.gh.pinned_data(ISSUE), recorded)
         self.assertEqual((launch.call_count, push.call_count), (0, 0))
-
-
-if __name__ == "__main__":
-    unittest.main()

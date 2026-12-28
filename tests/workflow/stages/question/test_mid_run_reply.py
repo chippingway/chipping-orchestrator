@@ -644,7 +644,3 @@ class QuestionResumeBatchTest(unittest.TestCase, _QuestionTicks):
         prompt = launched[_RUN_AGENT].call_args.args[1]
         self.assertIn(seeded[1].body, prompt)
         self.assertNotIn(_EARLIER_COMMENT, prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

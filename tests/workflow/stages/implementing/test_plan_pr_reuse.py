@@ -163,6 +163,3 @@ class PlanPrReuseTest(
             branch_tip_sha=_PLAN_COMMIT,
             head_shas=(_PLAN_COMMIT, _PLAN_COMMIT, _support.HEAD_AFTER_COMMIT),
         )
-
-if __name__ == "__main__":
-    unittest.main()

@@ -218,7 +218,3 @@ class NativeSourceTest(unittest.TestCase):
             for private in _PRIVATE:
                 with self.subTest(end=invocation.end, private=private):
                     self.assertNotIn(private, serialized)
-
-
-if __name__ == "__main__":
-    unittest.main()

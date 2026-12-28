@@ -47,7 +47,3 @@ class DevelopSkillTriggerAnchorTest(unittest.TestCase):
         self.assertIn("COMMIT", prompt)
         self.assertIn("Do NOT push", prompt)
         self.assertIn("orchestrator pushes and opens the PR", prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -195,7 +195,3 @@ class LocalSnapshotRefTest(unittest.TestCase):
             namespace.local_snapshot_ref(
                 ref="refs/heads/main", repository=REPOSITORY,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

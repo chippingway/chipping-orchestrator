@@ -102,6 +102,3 @@ class AdoptedSettlementRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         self.assert_unannounced()
         made = (self.runs(), self.pushes.call_count, self.developer.call_count)
         self.assertEqual(made, (1, 0, 0))
-
-if __name__ == "__main__":
-    unittest.main()

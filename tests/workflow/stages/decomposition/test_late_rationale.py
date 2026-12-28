@@ -405,7 +405,3 @@ class AcceptedNoticeRationaleTest(_settlement.GuardedLateCase, unittest.TestCase
         said = self.github.posted_comments[-1][1]
         self.assertNotIn(_REPLIED_RATIONALE, said)
         return said
-
-
-if __name__ == "__main__":
-    unittest.main()

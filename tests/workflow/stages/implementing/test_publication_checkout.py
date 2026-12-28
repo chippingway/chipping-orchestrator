@@ -282,7 +282,3 @@ class UnpinnedPushCheckoutTest(unittest.TestCase):
         if self.switches:
             _switch(self.repo.worktree)
         return ref_transport._RefRead(sha=self.repo.amended)
-
-
-if __name__ == "__main__":
-    unittest.main()

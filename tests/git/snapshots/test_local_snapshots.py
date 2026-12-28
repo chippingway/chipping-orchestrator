@@ -299,7 +299,3 @@ class LocalSnapshotReclamationTest(unittest.TestCase):
 
             self.assertEqual(reclaimed, refs.SnapshotOutcome.MISMATCH)
             self.assertEqual(_mirrored(remote), remote.sha)
-
-
-if __name__ == "__main__":
-    unittest.main()

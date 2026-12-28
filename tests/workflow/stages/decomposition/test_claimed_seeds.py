@@ -260,7 +260,3 @@ def _summaries(github: FakeGitHubClient) -> list[str]:
 def _names(output: list[str], number: int) -> bool:
     """Whether a logged line names this issue's pinned comment."""
     return any(f"issue=#{number} pinned comment" in line for line in output)
-
-
-if __name__ == "__main__":
-    unittest.main()

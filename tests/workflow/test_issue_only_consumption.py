@@ -405,7 +405,3 @@ class UnreadFeedbackStillRoutesTest(unittest.TestCase, _ConsumptionFixtureMixin)
         mocks[RUN_AGENT].assert_not_called()
         self.assertIn((ISSUE, LABEL_FIXING), gh.label_history)
         return gh
-
-
-if __name__ == "__main__":
-    unittest.main()

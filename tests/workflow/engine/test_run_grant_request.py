@@ -90,7 +90,3 @@ class CommandGrammarTest(unittest.TestCase):
         self.assertEqual(request.asked, "7")
         self.assertEqual(request.added, 7)
         self.assertEqual(request.comment_id, grant.SECOND_ASK)
-
-
-if __name__ == "__main__":
-    unittest.main()

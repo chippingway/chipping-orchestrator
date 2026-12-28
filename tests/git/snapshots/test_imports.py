@@ -33,7 +33,3 @@ class LayeringTest(unittest.TestCase):
         self.assertNotIn("orchestrator.git.ref_transport", planted)
         self.assertNotIn("orchestrator.git.commands", planted)
         self.assertNotIn("orchestrator.config", planted)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -122,7 +122,3 @@ class GrowthBeforePublicationTest(unittest.TestCase, support.ReportTransactionCa
         self.assertLessEqual(
             len(pinned_state_body(self.state.state_data)), MAX_PINNED_BODY,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

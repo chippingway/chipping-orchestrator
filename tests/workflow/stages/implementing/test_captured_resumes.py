@@ -284,7 +284,3 @@ class _LostAtTheTransfer:
         if handing_off:
             sys.exit("the process was lost once the transfer landed")
         return sent
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -237,7 +237,3 @@ class OutcomeFieldTest(unittest.TestCase):
         keyed = set(_records.CORRELATION_FIELDS)
         self.assertEqual(set(recorded) - keyed, {"ts"})
         self.assertLessEqual(set(_records.LATE_PAYLOAD_FIELDS), keyed)
-
-
-if __name__ == "__main__":
-    unittest.main()

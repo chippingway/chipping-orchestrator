@@ -34,7 +34,3 @@ class TrajectoryDisabledSinkAppendTest(unittest.TestCase):
             trajectory_api.append_trajectory_record({"ts": "x", "event": "y"})
             self.assertFalse(sentinel.exists())
             self.assertEqual(list(Path(td).iterdir()), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -104,7 +104,3 @@ class LaunchRecordRefreshHoldTest(unittest.TestCase, _AgyContinueDocumentingFixt
             patch.object(_writer_claims, "_namespace", lambda: Path(host)),
         ):
             yield
-
-
-if __name__ == "__main__":
-    unittest.main()

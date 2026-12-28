@@ -684,7 +684,3 @@ class DamagedReceiptTest(_receipt_case._ReceiptCase, unittest.TestCase):
 
                 self._assert_measured(mocks)
                 self._assert_published(mocks)
-
-
-if __name__ == "__main__":
-    unittest.main()

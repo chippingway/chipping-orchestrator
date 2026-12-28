@@ -65,7 +65,3 @@ class RecoveryDebtParkTest(support.CapturedRunCase, unittest.TestCase):
         self.assertTrue(pinned[_AWAITING])
         self.assertEqual(support.announced(self), [])
         self.assertEqual(self.runs(), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

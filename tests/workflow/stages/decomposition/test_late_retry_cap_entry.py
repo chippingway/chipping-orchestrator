@@ -104,7 +104,3 @@ class StrandedSharedNoticeTest(unittest.TestCase, _DecomposingWorkflowMixin):
         self.assertEqual(pinned.get(KEYS.park_reason), _support.PARK_RETRY_CAP)
         self.assertNotIn(_support.KEY_RETRY_CAP_NOTICE, pinned)
         self.assertNotIn(KEYS.retry_grant, pinned)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -65,7 +65,3 @@ class QuestionLabelRoutingTest(unittest.TestCase):
             question_handler.assert_called_once_with(gh, _TEST_SPEC, issue)
             pickup.assert_not_called()
             impl.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

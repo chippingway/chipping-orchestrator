@@ -247,7 +247,3 @@ class TermlessAnchorRealGitTest(VouchedReplayGitFixtureMixin, unittest.TestCase)
         self.assertEqual(published.get(fixtures.KEY_PENDING_PUSH_SHA), self.anchor)
         self.assertTrue(published.get(fixtures.KEY_AWAITING_HUMAN))
         self.assertEqual(published.get(fixtures.KEY_PARK_REASON), PARK_FAILED)
-
-
-if __name__ == "__main__":
-    unittest.main()

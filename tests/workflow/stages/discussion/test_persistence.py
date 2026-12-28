@@ -253,7 +253,3 @@ class DiscussionPersistenceTest(unittest.TestCase, _DiscussionWorkflowMixin):
             written_state.get(_support.KEY_DISCUSSION_SESSION_ID),
             written_state.get(KEY_PARK_REASON),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

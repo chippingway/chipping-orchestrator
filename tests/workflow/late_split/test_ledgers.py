@@ -180,7 +180,3 @@ class OpaqueLedgerRoundTripTest(unittest.TestCase):
             ),),
         )
         self.assertTrue(read_back.obligations.is_opaque)
-
-
-if __name__ == "__main__":
-    unittest.main()

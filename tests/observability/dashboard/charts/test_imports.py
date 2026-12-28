@@ -75,7 +75,3 @@ class LayeringTest(unittest.TestCase):
                 self.assertEqual(
                     completed.returncode, 0, msg=completed.stderr,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -453,7 +453,3 @@ def _at_the_brim(beside: MappingProxyType) -> PinnedState:
     rendered = len(pinned_state_body({**record, **_PARK_FLAGS, **beside}))
     record[delivery_support.CROWDING] = delivery_support.FILLER * (MAX_PINNED_BODY - rendered)
     return PinnedState(state_data=record)
-
-
-if __name__ == "__main__":
-    unittest.main()

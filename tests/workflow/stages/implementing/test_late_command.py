@@ -269,7 +269,3 @@ class OrchestratorAuthorshipTest(_consent_case._ParkedCase, unittest.TestCase):
         return posted.id
 
     _read = ReadTheParkTest._read
-
-
-if __name__ == "__main__":
-    unittest.main()

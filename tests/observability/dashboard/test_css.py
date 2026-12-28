@@ -132,7 +132,3 @@ class StreamlitChromeTest(unittest.TestCase):
             css.PAGE_CSS,
         )
         self.assertIn(":has(input:checked)", css.PAGE_CSS)
-
-
-if __name__ == "__main__":
-    unittest.main()

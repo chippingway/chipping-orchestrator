@@ -213,7 +213,3 @@ class BranchTipShaRealGitTest(unittest.TestCase):
                 recovery._branch_tip_sha(anchored.spec, anchored.branch),
                 anchored.base_sha,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -72,7 +72,3 @@ class OwedPushRefusalTest(unittest.TestCase):
             github, self.spec, issue, _VALIDATING, github.read_pinned_state(issue),
         )
         return held, (github.pinned_data(ISSUE), github.posted_comments) == (before, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

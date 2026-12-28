@@ -83,7 +83,3 @@ class SettingsHolderTest(unittest.TestCase):
                     log_paths.unconfigured_message(analytics_settings),
                 )
         self.assertEqual([run.issue for run in runs], [ISSUE])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -498,7 +498,3 @@ class ReportDebtTest(unittest.TestCase, support.VerificationEvidenceCase):
     def owed(self, *artifacts) -> tuple:
         """What `standing` reads while the carry is owed beside its approval, `artifacts` posted and recorded."""
         return self.carry, self.subject.recorded(), [], list(artifacts), True
-
-
-if __name__ == "__main__":
-    unittest.main()

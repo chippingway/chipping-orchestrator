@@ -179,7 +179,3 @@ class UnreachableCheckoutTest(_HoldCase):
         self.assertFalse(self._holds(
             worktree=self.worktree / MISSING, late_candidate_sha=ANCHOR,
         ))
-
-
-if __name__ == "__main__":
-    unittest.main()

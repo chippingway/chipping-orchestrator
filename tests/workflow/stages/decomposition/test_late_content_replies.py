@@ -95,7 +95,3 @@ class AuthorizationReadingTest(unittest.TestCase):
         ):
             with self.subTest(fresh=[quoted.id for quoted in fresh]):
                 self.assertIsNone(_replies._authorization(fresh))
-
-
-if __name__ == "__main__":
-    unittest.main()

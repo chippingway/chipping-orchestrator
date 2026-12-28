@@ -256,7 +256,3 @@ class ClaimedBeforeTheWorkerTest(_PublishingCase, unittest.TestCase):
                 dirty_files=(),
                 push_branch=True,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

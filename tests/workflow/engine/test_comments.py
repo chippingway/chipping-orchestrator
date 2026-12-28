@@ -305,7 +305,3 @@ class QuoteCommentLineTest(unittest.TestCase):
                 self.assertEqual(
                     _prompt_context._quote_comment_line(comment, label), expected,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

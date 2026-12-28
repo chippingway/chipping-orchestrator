@@ -184,7 +184,3 @@ class LateRevisionTest(unittest.TestCase):
         self.assertEqual(_support.read_capture(seen.after), captured)
         self.assertEqual((seen.ran, seen.handed), ((), ()))
         self.assertTrue(seen.untouched)
-
-
-if __name__ == "__main__":
-    unittest.main()

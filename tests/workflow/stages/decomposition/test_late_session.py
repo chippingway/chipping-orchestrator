@@ -556,7 +556,3 @@ class LateRunAnswersTest(unittest.TestCase):
         self.assertTrue(run.answers(_support.late_generation()))
         self.assertEqual(run.children, (recorded_child(),))
         self.assertEqual(run.children[0][_late_budget.ESTIMATE], _support.FIRST_ESTIMATE)
-
-
-if __name__ == "__main__":
-    unittest.main()

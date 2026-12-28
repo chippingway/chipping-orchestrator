@@ -256,7 +256,3 @@ class RefreshTimeoutParkRealGitTest(
 
     def _pinned(self):
         return self._gh.read_pinned_state(self._gh.get_issue(FIXTURE_ISSUE))
-
-
-if __name__ == "__main__":
-    unittest.main()

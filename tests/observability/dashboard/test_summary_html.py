@@ -308,7 +308,3 @@ class KpiStripTest(unittest.TestCase):
         )
         self.assertTrue(strip.startswith(_STRIP_OPEN))
         self.assertEqual(strip.count(_TILE_OPEN), _TWO_TILES)
-
-
-if __name__ == "__main__":
-    unittest.main()

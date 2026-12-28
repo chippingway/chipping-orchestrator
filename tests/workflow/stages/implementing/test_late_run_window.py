@@ -247,7 +247,3 @@ class FirstRunWindowTest(_PatchedWorkflowMixin, unittest.TestCase):
             pinned[_state._LAST_ACTION_COMMENT_ID], landing.landed,
         )
         self.assertTrue(pinned[_state._AWAITING_HUMAN])
-
-
-if __name__ == "__main__":
-    unittest.main()

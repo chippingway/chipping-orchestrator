@@ -421,7 +421,3 @@ class CodexUnstoredItemAccountingTest(unittest.TestCase):
             [_usage_cases.TOOL_CALL_STEP, _usage_cases.TOOL_RESULT_STEP],
         )
         self.assertEqual(trajectory.source_items, ())
-
-
-if __name__ == "__main__":
-    unittest.main()

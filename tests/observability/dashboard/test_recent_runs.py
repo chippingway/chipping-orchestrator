@@ -286,7 +286,3 @@ class RenderRecentRunsTest(unittest.TestCase):
         self.assertEqual(
             frame[0][_TS_COLUMN].utcoffset(), timedelta(hours=_OFFSET_HOURS),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

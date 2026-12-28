@@ -93,7 +93,3 @@ class ChargedConversationTest(unittest.TestCase, _PatchedWorkflowMixin):
         """The issue durably paid for the process this tick invoked."""
         self.assertEqual(driven.spent, support.SPENT_BEFORE + 1)
         self.assertEqual(driven.reservation, support.STARTED)
-
-
-if __name__ == "__main__":
-    unittest.main()

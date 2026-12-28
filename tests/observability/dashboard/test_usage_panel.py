@@ -221,7 +221,3 @@ class RenderHeroUsageTest(unittest.TestCase):
         self.assertEqual(handed, dict(usage_panel.PLOTLY_CONFIG))
         self.assertIsInstance(handed, dict)
         self.assertIsNot(handed, usage_panel.PLOTLY_CONFIG)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -104,7 +104,3 @@ class KeywordSurfaceTest(unittest.TestCase):
             sparkline_html.sparkline_svg(_RISING, color=_COLOR),
             _rendered(_RISING, _DEFAULT_WIDTH, _DEFAULT_HEIGHT),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

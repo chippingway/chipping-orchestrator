@@ -87,7 +87,3 @@ class ManagerAnswersTest(unittest.TestCase):
                 self.systemd.answers[_support.SHOW_LINGER] = answer
                 self.assertIs(systemd.linger_enabled(_support.USER), lingering)
         self.assertEqual(set(self.timeline), {_support.SHOW_LINGER})
-
-
-if __name__ == "__main__":
-    unittest.main()

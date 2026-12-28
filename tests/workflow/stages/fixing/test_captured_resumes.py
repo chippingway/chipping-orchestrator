@@ -370,7 +370,3 @@ class ParkedDuringTheReadTest(unittest.TestCase, _held.CapturedFixTicks):
             pinned[_held.ROUND],
             self.reports(),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

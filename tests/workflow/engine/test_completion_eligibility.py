@@ -178,7 +178,3 @@ class RouteContractTest(unittest.TestCase):
         self.assertIs(self.earns(refresh, support.VERIFIED), _INELIGIBLE.STALE_VERIFICATION)
         self.assertIsInstance(self.earns(refresh), _records.CompletionCapture)
         self.assertIsInstance(self.earns(support.IMPLEMENTATION, support.VERIFIED), _records.CompletionCapture)
-
-
-if __name__ == "__main__":
-    unittest.main()

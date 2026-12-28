@@ -218,7 +218,3 @@ class StandingTest(unittest.TestCase):
 
         self.assertLessEqual(len(pinned_state_body(world.record())), MAX_PINNED_BODY)
         self.assertEqual(world.reads(), _READING(_STANDING.CROWDED, pending))
-
-
-if __name__ == "__main__":
-    unittest.main()

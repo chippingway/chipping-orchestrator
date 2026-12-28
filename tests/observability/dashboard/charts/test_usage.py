@@ -117,7 +117,3 @@ class UsageOverTimeTest(unittest.TestCase):
                 self.assertEqual(
                     usage.usage_over_time(points).layout.height, _HERO_HEIGHT,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

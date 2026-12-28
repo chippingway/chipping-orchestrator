@@ -116,7 +116,3 @@ class DiscussionConversationTest(unittest.TestCase, _DiscussionWorkflowMixin):
                 _THIRD_ANALYSIS: 1,
             },
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

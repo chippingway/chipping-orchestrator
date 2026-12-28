@@ -118,7 +118,3 @@ class FailFastSequencingTest(
         self.assertEqual(run.dirty_files, ())
         self.assertEqual([ran.status for ran in run.attempted_commands], [VERIFY_DIRTY])
         self.assertFalse(run.is_reusable)
-
-
-if __name__ == "__main__":
-    unittest.main()

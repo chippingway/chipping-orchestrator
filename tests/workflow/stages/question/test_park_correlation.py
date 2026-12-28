@@ -266,7 +266,3 @@ class QuestionWaitIsRecordedOnceTest(_QuestionParkRecordCase):
         # that meets a wait it did not open records nothing.
         self.assertTrue(gh.pinned_data(issue.number)[KEY_AWAITING_HUMAN])
         self.assertEqual(len(records), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

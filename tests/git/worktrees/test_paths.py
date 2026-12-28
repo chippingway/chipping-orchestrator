@@ -209,7 +209,3 @@ class IssueSegmentNumberTest(unittest.TestCase):
         ):
             with self.subTest(segment=segment):
                 self.assertIsNone(paths._issue_segment_number(segment))
-
-
-if __name__ == "__main__":
-    unittest.main()

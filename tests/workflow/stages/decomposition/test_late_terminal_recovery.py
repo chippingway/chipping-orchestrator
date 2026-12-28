@@ -416,7 +416,3 @@ class _PollsAfterTheRetirement:
         return patch.object(
             self._github, _PINNED_WRITE, side_effect=self,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

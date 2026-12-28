@@ -500,7 +500,3 @@ class SkillMatrixProvenanceTest(unittest.TestCase):
             (_DEVELOP, _PROJECT, _DEVELOPER, _CLAUDE): (1, 0),
             (_DEVELOP, _USER, _DEVELOPER, _CLAUDE): (1, 0),
         })
-
-
-if __name__ == "__main__":
-    unittest.main()

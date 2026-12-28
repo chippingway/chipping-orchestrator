@@ -91,7 +91,3 @@ class DriftHashTrustFilterTest(unittest.TestCase):
         # the hash.
         with patch.object(config, trust.ALLOWLIST_CONFIG, ()):
             self.assertNotEqual(_content_hash(outsider), _content_hash(base))
-
-
-if __name__ == "__main__":
-    unittest.main()

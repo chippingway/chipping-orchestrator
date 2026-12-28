@@ -526,7 +526,3 @@ def _park_notice(case) -> str:
         body for _, body in reversed(case.github.posted_comments)
         if config.HITL_MENTIONS in body
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

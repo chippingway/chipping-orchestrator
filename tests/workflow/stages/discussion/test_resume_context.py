@@ -185,7 +185,3 @@ class DiscussionRebuiltContextTest(unittest.TestCase, _DiscussionWorkflowMixin):
             comment.id for comment in issue.comments if comment.body in prompt
         ]
         self.assertEqual(max(shown), watermark)
-
-
-if __name__ == "__main__":
-    unittest.main()

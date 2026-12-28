@@ -212,7 +212,3 @@ class WidenedReviewCapTest(_LostCheckoutCase):
         self.gh.write_pinned_state(self.issue, state)
         self.gh.comment(self.issue, WIDEN_THE_CAP)
         publishes_the_report(self.gh, self.issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -257,7 +257,3 @@ class LatchedInsideTheTerminalTest(_TerminalCase, unittest.TestCase):
             | set(resource_states(github, _CHILD_KIND).values()),
             {_RECONCILED},
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

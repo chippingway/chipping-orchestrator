@@ -682,7 +682,3 @@ class UnreadReplyTest(unittest.TestCase):
         reply = self._reply(body)
         self.issue.comments.append(reply)
         return reply.id
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -246,7 +246,3 @@ class IssueEventsFanoutTest(unittest.TestCase):
                     reason=_REASON,
                 )
             self.assertEqual(len(_read_jsonl(analytics_path)), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

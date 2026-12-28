@@ -188,7 +188,3 @@ class ReachabilityPlanTest(unittest.TestCase):
     def filled(self, template: str) -> str:
         """`template` with the case's ports in it."""
         return template.format(**self.ports)
-
-
-if __name__ == "__main__":
-    unittest.main()

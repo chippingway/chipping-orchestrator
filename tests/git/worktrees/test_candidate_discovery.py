@@ -17,7 +17,6 @@ nobody's candidate on either.
 
 from __future__ import annotations
 
-import unittest
 from unittest.mock import patch
 
 from orchestrator.git import ref_discovery
@@ -287,7 +286,3 @@ class UnreachableRemoteTest(_DiscoveryTestCase):
         self.assertEqual(
             scanned.candidates[0].artifacts.branches, (self.branch,),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

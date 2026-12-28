@@ -139,7 +139,3 @@ class RepoRankingFigureTest(unittest.TestCase):
         self.assertEqual(
             figure.layout.height, cost_horizontal.DEFAULT_CHART_HEIGHT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

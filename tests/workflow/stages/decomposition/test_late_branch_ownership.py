@@ -77,7 +77,3 @@ class ForeignCheckoutTest(unittest.TestCase):
                 self.assertFalse(gone)
                 self.assertEqual(foreign.loose.read_text(), LOOSE_CONTENT)
                 self.assertTrue(foreign.branch_present())
-
-
-if __name__ == "__main__":
-    unittest.main()

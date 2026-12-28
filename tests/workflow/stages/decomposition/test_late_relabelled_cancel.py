@@ -147,7 +147,3 @@ def _cancelled_on(label, *, parked: bool = False) -> SeededUmbrella:
     if parked:
         seeded.parent.labels.append(FakeLabel(PAUSED_LABEL))
     return seeded
-
-
-if __name__ == "__main__":
-    unittest.main()

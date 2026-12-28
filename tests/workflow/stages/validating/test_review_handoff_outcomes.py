@@ -316,7 +316,3 @@ class DebtParkTest(unittest.TestCase, world._FixReportMixin):
             tuple(self.github.label_history),
             len(self.published_reports()),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -287,7 +287,3 @@ def _labelled(hold: str, gh: FakeGitHubClient, issue) -> None:
         remote.labels.remove(held[0])
         return
     remote.labels.append(FakeLabel(hold))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -289,7 +289,3 @@ class SettlementMoveRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         self.assert_abandoned(captured)
         self.assert_recovered(head)
         self.assertEqual(len(self.posted(captured)), posted)
-
-
-if __name__ == "__main__":
-    unittest.main()

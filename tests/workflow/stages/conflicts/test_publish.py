@@ -183,7 +183,3 @@ class ResolvingConflictPublishesAlreadyRebasedTest(
         gh, issue, _ = self._seed()
         self._run_diverged(gh, issue, on_base=True, recognized=False)
         _assert_diverged_park(self, gh)
-
-
-if __name__ == "__main__":
-    unittest.main()

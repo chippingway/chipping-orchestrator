@@ -256,7 +256,3 @@ class StrandedNoRoomTest(support.CapturedRunCase, unittest.TestCase):
         dispatch_guards._anchor_holds_the_tick(self.gh, self._spec, self.issue, label, state)
         away.rename(self._wt)
         return head
-
-
-if __name__ == "__main__":
-    unittest.main()

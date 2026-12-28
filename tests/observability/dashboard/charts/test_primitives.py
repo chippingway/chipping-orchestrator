@@ -136,7 +136,3 @@ class PanelShapeTest(unittest.TestCase):
         line = primitives.LEGEND_ENTRY_HEIGHT
         self.assertEqual(primitives.legend_band_height(3) - primitives.legend_band_height(2), line)
         self.assertEqual(primitives.legend_band_height(2), 2 * line + primitives.LEGEND_BAND_PAD)
-
-
-if __name__ == "__main__":
-    unittest.main()

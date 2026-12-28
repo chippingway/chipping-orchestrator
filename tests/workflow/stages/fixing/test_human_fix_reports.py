@@ -387,7 +387,3 @@ class HumanFeedbackRoundTest(unittest.TestCase, human._HumanFixReportMixin):
             (*_handed(self), self.pinned()[AGENT_RUNS_USED]),
             (*HANDED_BACK, _THE_ONE_DEVELOPER),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

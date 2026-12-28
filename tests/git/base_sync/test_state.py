@@ -91,7 +91,3 @@ class LoggerTest(unittest.TestCase):
 
     def test_logger_name(self) -> None:
         self.assertEqual(state.log.name, "orchestrator.base_sync")
-
-
-if __name__ == "__main__":
-    unittest.main()

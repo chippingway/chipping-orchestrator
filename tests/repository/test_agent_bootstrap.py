@@ -397,7 +397,3 @@ class BootstrapSettingsTest(unittest.TestCase):
         ran = support.run_bootstrap(*arguments, PATH=searched, **settings)
         self.assertEqual(ran.returncode, refused[0], ran.stderr)
         self.assertIn(refused[1], ran.stderr)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -124,7 +124,3 @@ class CappedLaunchTest(unittest.TestCase, _PatchedWorkflowMixin):
         self.assertNotIn(_run_ledger_values.AGENT_RUN_RESERVATION, pinned)
         self.assertTrue(pinned.get(KEY_AWAITING_HUMAN))
         self.assertEqual(pinned.get(KEY_PARK_REASON), park_reason)
-
-
-if __name__ == "__main__":
-    unittest.main()

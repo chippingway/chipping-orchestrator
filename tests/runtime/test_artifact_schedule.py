@@ -210,7 +210,3 @@ class WindowCadenceTest(unittest.TestCase):
                 clocks.advance(_SHORT_INTERVAL_SECONDS)
                 asked.append(gate.due())
                 self.assertEqual(asked, owed)
-
-
-if __name__ == "__main__":
-    unittest.main()

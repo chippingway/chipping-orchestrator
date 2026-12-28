@@ -225,7 +225,3 @@ class SummaryLineNamingTest(unittest.TestCase):
                 self.assertEqual(
                     SummaryLine.read(f"FAILED {_DOCTEST}", _naming(node)).node, node,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

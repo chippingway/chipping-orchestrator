@@ -225,7 +225,3 @@ class NamedRemoteTest(_CloneCase):
             refusal(clone_entry, self._clone, remote=_ORIGIN, repository=_ACME),
             f"remote 'origin' of {self._clone} points at alice/api on GitHub, not {_ACME}",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

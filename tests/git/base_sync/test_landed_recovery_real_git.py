@@ -90,7 +90,3 @@ class LandedRecoveryRealGitTest(VouchedReplayGitFixtureMixin, unittest.TestCase)
         said = [event.get(fixtures.METHOD_FIELD) for event in self.rebase_events()]
         self.assertEqual(said, methods)
         self.assertEqual(len(self.gh.posted_pr_comments), len(methods))
-
-
-if __name__ == "__main__":
-    unittest.main()

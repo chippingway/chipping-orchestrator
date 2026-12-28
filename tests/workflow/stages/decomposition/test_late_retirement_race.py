@@ -342,7 +342,3 @@ class SupersededCorrelationTest(_RetiredRecordCase, unittest.TestCase):
         state = self._state()
         _umbrella_terminal._retired_cycle(state)
         self.github.seed_state(LATE_ISSUE_NUMBER, **state.state_data)
-
-
-if __name__ == "__main__":
-    unittest.main()

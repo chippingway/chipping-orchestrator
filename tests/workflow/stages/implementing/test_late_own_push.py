@@ -88,7 +88,3 @@ class OwnPushCarveOutTest(unittest.TestCase):
             _MOVED_HEAD,
             pull_request,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

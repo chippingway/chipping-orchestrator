@@ -141,7 +141,3 @@ class DataExtentTest(unittest.TestCase):
         with configured_db_url():
             extent = get_data_extent(connection=conn.as_read_connection)
         self.assertEqual(extent, DataExtent())
-
-
-if __name__ == "__main__":
-    unittest.main()

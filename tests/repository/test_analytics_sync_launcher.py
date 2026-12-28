@@ -40,7 +40,7 @@ import shutil
 import unittest
 from pathlib import Path
 
-from tests.repository import analytics_sync_test_support as support
+from tests.repository import analytics_sync_test_support as support, docker_stand_in_test_support as stand_in
 
 _CHECK = "check"
 _RUN = "run"
@@ -232,7 +232,7 @@ class _LauncherCase(unittest.TestCase):
             raise unittest.SkipTest(support.FLOCK_SKIP)
         self.sync = support.Sync.create(self)
         self.record = self.sync.root / "record"
-        self.path = support.fake_docker(self.enterContext)
+        self.path = stand_in.fake_docker(self.enterContext, support.FAKE_DOCKER)
 
     def launch(self, *arguments: str, **fake: str):
         settings = {
@@ -397,7 +397,3 @@ class SyncRunTest(_LauncherCase):
         self.assertFalse(inside.exists())
         self.assertFalse(inside.with_suffix(_LOCK_SUFFIX).exists())
         self.assertEqual(self.started(), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

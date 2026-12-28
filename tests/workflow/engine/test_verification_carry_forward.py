@@ -312,7 +312,3 @@ class UncarriedEvidenceTest(unittest.TestCase, _CarryingCase):
 
         self.assertIs(refused.verdict, _evidence_models.ReportEvidenceVerdict.DEFER)
         self.assertIn(_OLD_REVIEW_REFUSAL, refused.refusal)
-
-
-if __name__ == "__main__":
-    unittest.main()

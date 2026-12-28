@@ -87,7 +87,3 @@ class UnpricedReasonReadTest(unittest.TestCase):
                 self.assertNotIn(absent, scan_sql)
         expected = (usage_cost.INCOMPLETE, _WINDOW_START, _WINDOW_END, _REPO, *usage_unpriced.REASONS)
         self.assertEqual(bindings, expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

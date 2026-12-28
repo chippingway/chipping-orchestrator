@@ -141,7 +141,3 @@ class MarkerLookupFailureTest(unittest.TestCase):
 
                 with self.assertRaises(GithubException):
                     client.find_issue_carrying(_MARKER)
-
-
-if __name__ == "__main__":
-    unittest.main()

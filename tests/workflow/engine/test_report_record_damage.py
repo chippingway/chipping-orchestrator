@@ -386,7 +386,3 @@ class FrozenBookkeepingTest(unittest.TestCase):
         for owed_field, spent in support.PUBLISHED.spends:
             with self.subTest(owed=owed_field):
                 self.assertEqual(state.get(owed_field), spent)
-
-
-if __name__ == "__main__":
-    unittest.main()

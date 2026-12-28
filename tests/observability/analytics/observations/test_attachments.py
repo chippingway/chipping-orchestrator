@@ -193,7 +193,3 @@ class SnapshotReadingTest(unittest.TestCase):
         for preamble, outcome in (("Done.\n", _OUTCOME), ("A question for you?", ""), ("", "")):
             with self.subTest(preamble=preamble):
                 self.assertEqual(_read(preamble, outcome), missing)
-
-
-if __name__ == "__main__":
-    unittest.main()

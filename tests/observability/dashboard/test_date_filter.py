@@ -190,7 +190,3 @@ class DateFilterBarTest(unittest.TestCase):
             (fakes.CARD, (_CARD_MARK, True)),
             fakes.drawn_as(st, fakes.MARKDOWN),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -248,7 +248,3 @@ class RestartedIssueTest(_restart.RestartCase, _HandoffCase):
         )
 
         self._assert_withheld(_spawned_prompt(run_agent))
-
-
-if __name__ == "__main__":
-    unittest.main()

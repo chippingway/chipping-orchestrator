@@ -448,7 +448,3 @@ class RunLimitTest(unittest.TestCase, support.CorrectionTickCase):
         self.assertEqual(len(rejected.launches) + len(held.launches), 1)
         self.assertEqual(refused["park_reason"], _run_limit_values.PARK_AGENT_RUN_LIMIT)
         self.assertEqual(refused[support.FIELD]["stage"], support.PENDING)
-
-
-if __name__ == "__main__":
-    unittest.main()

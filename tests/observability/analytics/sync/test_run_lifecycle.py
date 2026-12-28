@@ -90,7 +90,3 @@ class TransactionTest(unittest.TestCase):
         self.assertEqual(fake.commit_called, 0)
         self.assertEqual(fake.rollback_called, 1)
         self.assertEqual(fake.close_called, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

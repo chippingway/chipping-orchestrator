@@ -354,7 +354,3 @@ def _settled_state(
         _state._PUBLISHED_PR: pushed_to,
         _state._PUBLISHED_LEASE: None,
     }
-
-
-if __name__ == "__main__":
-    unittest.main()

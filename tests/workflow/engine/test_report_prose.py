@@ -452,7 +452,3 @@ class CertainProseTest(unittest.TestCase):
             with self.subTest(lines=lines):
                 block = "\n".join(("`code`",) * lines)
                 self.assertEqual(_describes(f"{block}\n{FIXES}"), closes)
-
-
-if __name__ == "__main__":
-    unittest.main()

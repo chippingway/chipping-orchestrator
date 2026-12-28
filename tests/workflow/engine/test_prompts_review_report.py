@@ -182,7 +182,3 @@ class ReviewPromptBlockingTest(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, prompt)
         self.assertNotIn("block a human approver", prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

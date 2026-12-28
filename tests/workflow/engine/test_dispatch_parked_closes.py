@@ -91,7 +91,3 @@ def _intercepted(stand_in: Mock):
     """Stand `stand_in` in for the handler an `implementing` owner reaches."""
     owner, name = _IMPLEMENTING_TARGET
     return patch.object(importlib.import_module(owner), name, stand_in)
-
-
-if __name__ == "__main__":
-    unittest.main()

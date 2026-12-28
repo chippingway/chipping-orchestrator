@@ -204,7 +204,3 @@ class UnstatedCostMarkerTest(unittest.TestCase):
     def test_every_amount_stated_draws_no_marker(self) -> None:
         priced = _POINTS[:3]
         self.assertNotIn(_UNSTATED_TRACE, _overlaid(priced))
-
-
-if __name__ == "__main__":
-    unittest.main()

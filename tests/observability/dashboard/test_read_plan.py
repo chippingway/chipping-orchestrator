@@ -316,7 +316,3 @@ class ReadPlanTest(_PlanCase):
         )
 
         self.assertEqual(plan.total_reads, _TOTAL_READS)
-
-
-if __name__ == "__main__":
-    unittest.main()

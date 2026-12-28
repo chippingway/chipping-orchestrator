@@ -147,7 +147,3 @@ class UnverifiedParkTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
             ),
             (((None, False), APPROVED, []), _UNVERIFIED_PARK, True, 2),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

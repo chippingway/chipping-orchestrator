@@ -120,7 +120,3 @@ class ObservedMoveRecoveryTest(support.CapturedRunCase, unittest.TestCase):
                 self.assert_abandoned(captured)
                 self.assertEqual(readings.pinned(self)[readings.KEY_REVISION_FLOOR], captured.revision)
                 self.assert_recovered(head)
-
-
-if __name__ == "__main__":
-    unittest.main()

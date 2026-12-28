@@ -278,7 +278,3 @@ class PartialReadTest(unittest.TestCase):
         # A stdout line the scan could not read could have started a turn, so the turns the log opened are held to none.
         self.assertIsNone(stdout_turns(_UNREADABLE_STDOUT.stdout, request_scan.current_limits()))
         self.assertIsNone(scoping.scoped(_UNREADABLE_STDOUT, _FOREIGN_TURN_LOG).refusal)
-
-
-if __name__ == "__main__":
-    unittest.main()

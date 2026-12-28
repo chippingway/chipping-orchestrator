@@ -113,7 +113,3 @@ class ReexportAliasTest(unittest.TestCase):
                     "a per-file waiver names an exact path, never a glob",
                 )
                 self.assertTrue((_REPO_ROOT / pattern).is_file())
-
-
-if __name__ == "__main__":
-    unittest.main()

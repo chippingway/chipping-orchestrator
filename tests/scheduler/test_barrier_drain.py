@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import threading
 import time
-import unittest
 from functools import partial
 
 from orchestrator.scheduler.models import SubmissionRequest
@@ -147,7 +146,3 @@ class BarrierShutdownTest(_BarrierTestCase):
         with self.held(timeout=_support.GENEROUS_BARRIER_TIMEOUT_SECONDS) as quiet:
             self.assertFalse(quiet)
             self.assertLess(time.monotonic() - asked, _PROMPT_ANSWER_SECONDS)
-
-
-if __name__ == "__main__":
-    unittest.main()

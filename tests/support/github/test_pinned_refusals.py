@@ -74,7 +74,3 @@ class PinnedRefusalTest(unittest.TestCase):
 
         self.assertEqual(client.write_state_calls, 1)
         self.assertEqual(client.read_pinned_state(issue).get(_BRANCH_KEY), _STAGED)
-
-
-if __name__ == "__main__":
-    unittest.main()

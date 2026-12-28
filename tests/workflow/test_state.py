@@ -302,7 +302,3 @@ class TransitionGraphReachabilityTest(unittest.TestCase):
                     seen.add(predecessor)
                     frontier.append(predecessor)
         return seen
-
-
-if __name__ == "__main__":
-    unittest.main()

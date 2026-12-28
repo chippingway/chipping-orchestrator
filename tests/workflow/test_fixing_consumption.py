@@ -299,7 +299,3 @@ class ReplayedFixFeedbackTest(unittest.TestCase, _FixRoundFixtureMixin):
         # Nothing is spawned: the authorization is answered for every reader
         # that owns a piece of it, so the move finds no work to pay for.
         self.assertEqual(self._prompts(validating_mocks), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

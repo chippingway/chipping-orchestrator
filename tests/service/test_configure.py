@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import os
-import unittest
 
 from tests.service import configure_test_support as _support
 from tests.service.service_test_support import add_remote
@@ -81,7 +80,3 @@ class ConfigureWriteTest(_support.ConfigureCase):
 
         repos_line = self._set_lines()[0]
         self.assertEqual(repos_line, f"REPOS={_support.ACME}|{forked}|{_support.TRUNK}|upstream")
-
-
-if __name__ == "__main__":
-    unittest.main()

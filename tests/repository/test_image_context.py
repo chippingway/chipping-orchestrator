@@ -257,7 +257,3 @@ class ImageContextTest(unittest.TestCase):
     def _ignore_patterns(self) -> list[str]:
         lines = _read(_IGNORE_FILE).splitlines()
         return [line for line in lines if line and not line.startswith("#")]
-
-
-if __name__ == "__main__":
-    unittest.main()

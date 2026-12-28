@@ -120,7 +120,3 @@ class _AtTheTransfer:
     def _proved(self, worktree, revision: str) -> FrozenCommit:
         """The checkout's head proves to the moved commit; a named revision to itself."""
         return _MOVED_COMMIT if revision == "HEAD" else FrozenCommit(sha=revision)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -97,7 +97,3 @@ class CurrentRecordRecoveryTest(ObservedCloseCase, unittest.TestCase, support.Re
             (_settlement.read_handoff(settled).receipt, settled.get(_run_ledger_values.AGENT_RUNS_USED)),
             (support.RECEIPT, _CHARGED),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

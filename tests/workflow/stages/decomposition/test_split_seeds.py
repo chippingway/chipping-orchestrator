@@ -161,7 +161,3 @@ class RunnableChildTest(_ChildCase):
 
                 self.assertFalse(self._holds(label, PinnedState()))
                 self.assertEqual(self._parks(), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

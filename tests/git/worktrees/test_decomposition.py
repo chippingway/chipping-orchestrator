@@ -135,7 +135,3 @@ class DecomposeWorktreeRemovalTest(unittest.TestCase):
                 self.assertLogs(decomposition.log, level="ERROR"),
             ):
                 fixture.run(decomposition._cleanup_decompose_worktree)
-
-
-if __name__ == "__main__":
-    unittest.main()

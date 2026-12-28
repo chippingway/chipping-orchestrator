@@ -336,7 +336,3 @@ class VariantBuildTest(unittest.TestCase):
         image = support.build_image(checkout, self.addCleanup, _TARGET, target)
         inspected = support.docker("image", "inspect", "--format", _LAYERS_FORMAT, image)
         return json.loads(inspected.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()

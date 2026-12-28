@@ -125,7 +125,3 @@ class HandoffRoomTest(_support.HandoffWorld, unittest.TestCase):
                     (ran.call_count, posted, self.remembered[_support.ANCHOR]),
                     (1, posted[:1], posted[0]),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

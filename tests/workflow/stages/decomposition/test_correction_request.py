@@ -182,7 +182,3 @@ class BoundsTest(unittest.TestCase):
             bounded.append(_road.bounds(*asked))
 
         self.assertEqual(bounded, [True, False, True], "settled, unsettled, and scoped")
-
-
-if __name__ == "__main__":
-    unittest.main()

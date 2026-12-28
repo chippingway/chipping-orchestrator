@@ -128,7 +128,3 @@ class _ChangesDuring:
             self.changed = True
             self._change(self._github)
         return self._request(*args, **kwargs)
-
-
-if __name__ == "__main__":
-    unittest.main()

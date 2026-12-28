@@ -104,7 +104,3 @@ class ResolvingConflictPublishGuardUnitTest(unittest.TestCase):
         # And the rev-list probe must be skipped entirely on fetch failure
         # -- there is no value reading a count off a stale ref.
         rev_list_zero.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

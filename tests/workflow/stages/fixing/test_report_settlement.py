@@ -643,7 +643,3 @@ class UnpublishedReportTest(unittest.TestCase, support.FixingReportCase):
         self.assertEqual(
             self.gh.workflow_label(self.issue), WorkflowLabel.FIXING,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

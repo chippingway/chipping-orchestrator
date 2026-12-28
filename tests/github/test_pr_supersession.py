@@ -225,7 +225,3 @@ class PullRequestSupersessionRefusalTest(unittest.TestCase):
                     )
 
                 self.assertFalse(superseded)
-
-
-if __name__ == "__main__":
-    unittest.main()

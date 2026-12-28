@@ -89,10 +89,6 @@ class ResolvingConflictStaleDivergedTest(unittest.TestCase, _ResolvingConflictMi
         self.assertNotIn((CONFLICT_ISSUE, "workflow:validating"), gh.label_history)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ResolvingConflictDivergedReplyTest(
     unittest.TestCase, _ResolvingConflictMixin,
 ):
@@ -195,7 +191,3 @@ class ResolvingConflictDivergedReplyTest(
                 branch_ahead_behind=OVERTAKEN,
             )
         return github, mocks
-
-
-if __name__ == "__main__":
-    unittest.main()

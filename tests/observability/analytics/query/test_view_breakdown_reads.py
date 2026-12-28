@@ -323,7 +323,3 @@ class BackendDailyTokensReadTest(unittest.TestCase):
         )
         for counter in _RAW_COUNTERS:
             self.assertNotIn(counter, scan_sql)
-
-
-if __name__ == "__main__":
-    unittest.main()

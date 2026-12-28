@@ -145,7 +145,3 @@ class OptionalDependencyTest(unittest.TestCase):
             with self.subTest(probe=probe):
                 completed = _import_blocking(_ALWAYS_IMPORTABLE_ROOTS, importer)
                 self.assertNotEqual(completed.returncode, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

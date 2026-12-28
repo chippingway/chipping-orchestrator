@@ -33,7 +33,3 @@ class HumanFeedbackScoreTest(unittest.TestCase, support.FeedbackTicks):
         self.assertNotIn(attachments.FINDING_ASSESSMENTS, ran.call_args.args[1])
         scores = [score for _, score in _sinks.scored(sink)]
         self.assertEqual(scores, ["unrequested"])
-
-
-if __name__ == "__main__":
-    unittest.main()

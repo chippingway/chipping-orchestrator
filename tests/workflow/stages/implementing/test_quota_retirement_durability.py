@@ -101,7 +101,3 @@ class QuotaRetirementDurabilityTest(quota.QuotaTicks, unittest.TestCase):
         )
         resumed = self._replied(github, issue)
         self.assertEqual(quota.launch(resumed)[0], quota.PINNED_SESSION)
-
-
-if __name__ == "__main__":
-    unittest.main()

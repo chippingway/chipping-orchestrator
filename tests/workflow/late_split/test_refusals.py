@@ -84,7 +84,3 @@ class RefusedRecordTest(unittest.TestCase):
         self.assertEqual(payload, {})
         self.assertEqual(gh.recorded_events, [])
         self.assertEqual(appended, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

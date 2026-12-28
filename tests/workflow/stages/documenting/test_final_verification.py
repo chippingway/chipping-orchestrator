@@ -244,7 +244,3 @@ class UnrecordedVerificationTest(unittest.TestCase, _FinalVerificationCase):
             (route, None, answer, persisted),
         )
         self.assertEqual(self.runs, int(answer is not None))
-
-
-if __name__ == "__main__":
-    unittest.main()

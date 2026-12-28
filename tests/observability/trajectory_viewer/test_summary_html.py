@@ -163,7 +163,3 @@ class CostKpiTest(unittest.TestCase):
             (kpi.label, kpi.figure, kpi.foot),
             ("Total cost", "unpriced", "3 runs unpriced"),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

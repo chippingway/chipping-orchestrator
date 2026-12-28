@@ -279,7 +279,3 @@ class LatchedDuringActivationTest(
         return latches_on_call(
             self.github, REPO_SLUG, self.issue.number, CHILD_RELABEL,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

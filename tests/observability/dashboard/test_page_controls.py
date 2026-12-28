@@ -415,7 +415,3 @@ class PreparedPageTest(unittest.TestCase):
             name: (reader.args[1], reader.keywords)
             for name, reader in (*reads.first_wave, *reads.second_wave)
         }
-
-
-if __name__ == "__main__":
-    unittest.main()

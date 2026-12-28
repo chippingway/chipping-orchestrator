@@ -167,7 +167,3 @@ class CompletionFreezeTest(unittest.TestCase):
             with self.subTest(stage=stage):
                 anchored = {_FIELD: _spelled(stage), _ANCHOR: _captures.BEFORE}
                 self.assertEqual(_selection._state_holds_the_branch(_NUMBER, PinnedState(state_data=anchored)), holds)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -236,7 +236,3 @@ class StagingKeptTest(unittest.TestCase, captured_support.CapturedEvidenceCase):
         self.assertEqual(_staged(readings.pinned(self)), _STAGED)
         self.assertTrue(readings.pinned(self).get("awaiting_human"))
         self.assert_dormant(self.abandoned())
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -17,7 +17,6 @@ disagreeing.
 from __future__ import annotations
 
 import time
-import unittest
 from unittest.mock import patch
 
 from orchestrator.git import branch_transport, commands
@@ -455,7 +454,3 @@ class BaseAncestryTest(_evidence_support._HostTestCase):
                     ),
                     ProbeAnswer.UNREADABLE,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

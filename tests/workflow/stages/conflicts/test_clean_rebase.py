@@ -476,7 +476,3 @@ class ResolvingConflictTerminalRoutingTest(
         merge_mock.assert_not_called()
         mocks[RUN_AGENT].assert_not_called()
         self.assertTrue(gh.pinned_data(MISSING_PR_ISSUE).get("awaiting_human"))
-
-
-if __name__ == "__main__":
-    unittest.main()

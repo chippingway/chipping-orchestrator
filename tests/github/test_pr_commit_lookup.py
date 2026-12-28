@@ -195,7 +195,3 @@ class PrEnumerationFailureTest(_LookupTestCase):
         self.gh.repo.get_pulls.return_value = _pages_then_error(carrying)
 
         self.assertIs(self._lookup(), carrying)
-
-
-if __name__ == "__main__":
-    unittest.main()

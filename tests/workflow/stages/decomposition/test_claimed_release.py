@@ -408,7 +408,3 @@ class RegisteredReleaseTest(unittest.TestCase):
 def _said_refused(output: list[str]) -> bool:
     """Whether a warning names the refused child's pinned comment."""
     return any(f"issue=#{_SECOND} pinned comment" in line for line in output)
-
-
-if __name__ == "__main__":
-    unittest.main()

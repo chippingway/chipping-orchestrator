@@ -329,7 +329,3 @@ class AbandonmentWriteTest(unittest.TestCase, captured_support.CapturedEvidenceC
         self.assertEqual(self.asks(_captured.stands_before_the_route, self.landed()), _HELD)
 
         self.assert_dormant()
-
-
-if __name__ == "__main__":
-    unittest.main()

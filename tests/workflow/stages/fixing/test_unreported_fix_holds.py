@@ -315,7 +315,3 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
         self.assertEqual(pinned[REVIEWER_ANCHOR], self.anchor)
         self.assertEqual(self.notices(), 1)
         self.assertEqual(max(self.readings), 1, self.readings)
-
-
-if __name__ == "__main__":
-    unittest.main()

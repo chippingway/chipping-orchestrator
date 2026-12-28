@@ -235,7 +235,3 @@ class SubjectOwesTheReferenceTest(unittest.TestCase):
                         subject, None, ISSUE_NUMBER,
                     ),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

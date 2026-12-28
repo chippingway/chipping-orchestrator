@@ -105,7 +105,3 @@ class IssueQueryOptionsTest(unittest.TestCase):
                 since=_SINCE,
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

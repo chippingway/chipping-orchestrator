@@ -258,7 +258,3 @@ class PublishedCleanupBoundaryTest(PublishedSplitCase, unittest.TestCase):
             for (kind, target), recorded in self._resources().items()
             if kind == RESOURCE_BRANCH
         }
-
-
-if __name__ == "__main__":
-    unittest.main()

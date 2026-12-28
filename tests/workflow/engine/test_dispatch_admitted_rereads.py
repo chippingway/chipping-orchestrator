@@ -221,7 +221,3 @@ def _written(github: FakeGitHubClient) -> tuple:
 def _said(output: list[str], fragment: str) -> bool:
     """Whether a logged line carries `fragment`."""
     return any(fragment in line for line in output)
-
-
-if __name__ == "__main__":
-    unittest.main()

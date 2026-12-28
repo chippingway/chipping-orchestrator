@@ -155,7 +155,3 @@ class LayeringTest(unittest.TestCase):
             for token_owner in (_PALETTE_OWNER, _TOKENS_OWNER):
                 with self.subTest(owner=owner, token_owner=token_owner):
                     self.assertIn(_qualified(token_owner), planted)
-
-
-if __name__ == "__main__":
-    unittest.main()

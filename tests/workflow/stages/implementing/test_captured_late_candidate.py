@@ -90,7 +90,3 @@ class RecordedCandidateTest(unittest.TestCase, _held.HeldCaptureTicks):
             issue_worktree=self._checkout,
             candidate_commit=FrozenCommit(sha=_RECORDED),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

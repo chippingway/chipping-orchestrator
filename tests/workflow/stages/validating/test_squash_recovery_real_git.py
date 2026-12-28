@@ -152,7 +152,3 @@ class ForeignCheckoutCollapseTest(HalfMadeCollapseWorld, unittest.TestCase):
             self._runs_the_tick()
 
         self.assertEqual(_standing(self.repo), before)
-
-
-if __name__ == "__main__":
-    unittest.main()

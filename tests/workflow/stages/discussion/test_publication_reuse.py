@@ -527,7 +527,3 @@ class _ReusedPlanPr:
         self.pr = pr
         self.plan_path = plan_path
         self.pinned = pinned
-
-
-if __name__ == "__main__":
-    unittest.main()

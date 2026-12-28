@@ -95,7 +95,3 @@ class BuiltDistributionTest(unittest.TestCase):
             with self.subTest(template=name):
                 self.assertEqual(_wheel_text(wheel, name), template_text(name))
                 self.assertEqual(_sdist_text(sdist, name), template_text(name))
-
-
-if __name__ == "__main__":
-    unittest.main()

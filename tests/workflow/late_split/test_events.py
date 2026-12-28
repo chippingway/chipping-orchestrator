@@ -372,7 +372,3 @@ class VerdictCategoryTest(unittest.TestCase):
         # A `question` verdict requires a category, so the mapper answering
         # None would leave the emitter with a record it cannot legally build.
         self.assertIsNotNone(_events.verdict_category(None))
-
-
-if __name__ == "__main__":
-    unittest.main()

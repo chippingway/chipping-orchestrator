@@ -91,7 +91,3 @@ class InReviewLivePauseDriftTest(unittest.TestCase, _PatchedWorkflowMixin):
         self.assertNotIn((ISSUE, "workflow:validating"), gh.label_history)
         self.assertNotIn((ISSUE, "workflow:documenting"), gh.label_history)
         self.assert_pause_state(gh)
-
-
-if __name__ == "__main__":
-    unittest.main()

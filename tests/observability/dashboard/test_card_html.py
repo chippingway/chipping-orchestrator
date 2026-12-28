@@ -149,7 +149,3 @@ class ReliabilityTilesHtmlTest(unittest.TestCase):
         self.assertIn("orch-rel-tile bad", rendered)
         self.assertIn("la&lt;b&gt;el", rendered)
         self.assertNotIn("la<b>el", rendered)
-
-
-if __name__ == "__main__":
-    unittest.main()

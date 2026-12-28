@@ -219,7 +219,3 @@ class ReviewObservationTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                 outcomes[name] = (self.labels(), handed, ran.call_count, self.spent())
                 self.assertEqual(outcomes[name], outcomes[_RECORDING])
                 self.assertEqual(bool(_sinks.reviews(self.sink)), name != _OFF)
-
-
-if __name__ == "__main__":
-    unittest.main()

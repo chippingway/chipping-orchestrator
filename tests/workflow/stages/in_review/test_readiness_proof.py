@@ -601,7 +601,3 @@ class RecoveredReadinessTest(completion._CompletionFixture, unittest.TestCase):
                 self.assert_settled(receipt)
                 self.doCleanups()
                 self.setUp()
-
-
-if __name__ == "__main__":
-    unittest.main()

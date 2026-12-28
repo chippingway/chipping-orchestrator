@@ -424,8 +424,3 @@ class NotedRetirementTest(_ContendedCase, unittest.TestCase):
                 with held_elsewhere(self.github.repo_id, LATE_ISSUE_NUMBER, retiring=retiring):
                     self._kept()
                 self.assertEqual(self._observed(_SLUG), frozenset())
-
-
-
-if __name__ == "__main__":
-    unittest.main()

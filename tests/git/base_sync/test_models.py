@@ -139,7 +139,3 @@ class FrozenModelTest(unittest.TestCase):
         for instance, field_name in frozen_cases:
             with self.subTest(model=type(instance).__name__), self.assertRaises(dataclasses.FrozenInstanceError):
                 setattr(instance, field_name, "edited")
-
-
-if __name__ == "__main__":
-    unittest.main()

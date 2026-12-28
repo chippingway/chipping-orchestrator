@@ -213,7 +213,3 @@ class IndependentAccountingTest(unittest.TestCase):
             (accounted.status, accounted.refusal, world.snapshot()),
             (_usage_checkpoint.AccountingStatus.REFUSED, CommitRefusal.OVERFLOW, before),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

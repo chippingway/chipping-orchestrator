@@ -2,33 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Analytics agent-exit skill-evidence tests."""
 
-import contextlib
 import tempfile
-import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
-from orchestrator.observability.usage import skills as _usage_skills
-from tests.observability.analytics.analytics_jsonl_helpers import (
-    read_records as _read_records,
-)
 from tests.observability.analytics.analytics_recording_cases import (
-    agent_exit_result as _agent_exit_result,
     codex_stdout_with_skills as _codex_stdout_with_skills,
 )
+from tests.observability.analytics.recording import skill_recording_test_support as _support
 
 _ANALYTICS_FILENAME = 'a.jsonl'
-
-
-AGENT_EXIT_ISSUE_NUMBER = 7
-
-
-_REPO = "owner/repo"
-
-
-_CLAUDE = "claude"
 
 
 _CODEX = "codex"
@@ -38,18 +20,6 @@ _DEVELOP = "develop"
 
 
 _REVIEW = "review"
-
-
-_STAGE_IMPLEMENTING = "implementing"
-
-
-_DEVELOPER = "developer"
-
-
-_ANALYTICS_LOG_PATH = "ANALYTICS_LOG_PATH"
-
-
-_TRACK_SKILL_TRIGGERS = "TRACK_SKILL_TRIGGERS"
 
 
 _SKILLS_TRIGGERED = "skills_triggered"
@@ -67,72 +37,7 @@ _SKILLS_INCIDENTAL = "skills_incidental"
 _SKILLS_INCIDENTAL_COUNT = "skills_incidental_count"
 
 
-class _RecordAgentExitSkillSupport(unittest.TestCase):
-    """`record_agent_exit` folds skill triggers into the `agent_exit`
-    record only when `TRACK_SKILL_TRIGGERS` is on, never leaks the `Skill`
-    args or raw stdout, and keeps emitting the baseline usage/cost record
-    even when the skill parse raises (its own fail-open guard)."""
-
-    def _emit(
-        self,
-        path,
-        *,
-        stdout,
-        backend=_CLAUDE,
-        track=True,
-    ) -> list[dict]:
-        with (
-            patch.object(analytics_settings, _ANALYTICS_LOG_PATH, path),
-            patch.object(analytics_settings, _TRACK_SKILL_TRIGGERS, track),
-        ):
-            _agent_exit_records.record_agent_exit(
-                repo=_REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage=_STAGE_IMPLEMENTING,
-                agent_role=_DEVELOPER,
-                backend=backend,
-                agent_spec=_CLAUDE,
-                resume_session_id=None,
-                result=_agent_exit_result(stdout),
-                duration_s=float(0),
-                review_round=0,
-                retry_count=1,
-            )
-        return _read_records(path)
-
-    def _record(
-        self,
-        *,
-        stdout,
-        track=True,
-        parse=None,
-        backend=_CLAUDE,
-    ):
-        """Call `record_agent_exit` with the sink disabled and return its
-        value -- the de-duplicated triggered list the caller emits events
-        from. `parse` optionally stubs the skill extractor.
-        """
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(patch.object(analytics_settings, _ANALYTICS_LOG_PATH, None))
-            stack.enter_context(patch.object(analytics_settings, _TRACK_SKILL_TRIGGERS, track))
-            if parse is not None:
-                stack.enter_context(patch.object(_usage_skills, "parse_agent_skills", parse))
-            return _agent_exit_records.record_agent_exit(
-                repo=_REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage=_STAGE_IMPLEMENTING,
-                agent_role=_DEVELOPER,
-                backend=backend,
-                agent_spec=backend,
-                resume_session_id=None,
-                result=_agent_exit_result(stdout),
-                duration_s=float(0),
-                review_round=0,
-                retry_count=1,
-            )
-
-
-class RecordAgentExitSkillEvidenceTest(_RecordAgentExitSkillSupport):
+class RecordAgentExitSkillEvidenceTest(_support.RecordAgentExitSkillSupport):
     def test_codex_records_inferred_and_incidental(self) -> None:
         # A codex run that directly reads review/SKILL.md (an inferred load)
         # and runs `git diff` over a changed develop/SKILL.md (an incidental

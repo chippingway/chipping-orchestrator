@@ -144,7 +144,3 @@ class AnchorCaptureTest(unittest.TestCase):
             self.world.switched_to_the_flat_branch()
             self._switched_at = self.world.head()
         return self._read(worktree)
-
-
-if __name__ == "__main__":
-    unittest.main()

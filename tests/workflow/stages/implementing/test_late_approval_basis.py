@@ -405,7 +405,3 @@ class PaidPublicationBasisTest(unittest.TestCase):
 
         self.assertIsNone(gate.state.get(_state._APPROVED_SHA))
         self.assertIsNone(gate.state.get(_state._APPROVED_BASIS))
-
-
-if __name__ == "__main__":
-    unittest.main()

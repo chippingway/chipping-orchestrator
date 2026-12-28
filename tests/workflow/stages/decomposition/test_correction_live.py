@@ -346,7 +346,3 @@ class AfterReturnTest(unittest.TestCase, support.CorrectionTickCase):
         self.assertEqual(self.children(), 0)
         self.assertEqual(self.said(), [], "nothing is said of it")
         self.lift()
-
-
-if __name__ == "__main__":
-    unittest.main()

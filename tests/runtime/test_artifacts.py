@@ -10,7 +10,6 @@ discovery back into the repository each candidate belongs to.
 from __future__ import annotations
 
 import logging
-import unittest
 from unittest.mock import patch
 
 from orchestrator.git.worktrees import discovery, maintenance
@@ -625,7 +624,3 @@ class RefusedRecordPassTest(_refused.RefusedPassCase):
             return self.recorded(
                 artifacts.run_maintenance_pass, RuntimeState(host_claim=host), self.clients, self.scheduler,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

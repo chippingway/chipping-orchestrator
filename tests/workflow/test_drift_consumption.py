@@ -329,7 +329,3 @@ class DriftResumeConsumptionTest(_RebasedUnderAnEdit, unittest.TestCase):
         self.assertEqual(settled.get(PR_LAST_COMMENT_ID), READ_THROUGH)
         self.assertEqual(settled.get(PR_LAST_REVIEW_COMMENT_ID), 0)
         self.assertEqual(settled.get(PR_LAST_REVIEW_SUMMARY_ID), 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -126,7 +126,3 @@ class AppliedTerminalTest(unittest.TestCase):
                 self.assertFalse(
                     _endings.terminal_confirmed(state, _support.CYCLE_ID),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

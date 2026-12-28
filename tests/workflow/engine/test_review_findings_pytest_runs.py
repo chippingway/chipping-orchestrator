@@ -411,7 +411,3 @@ class PytestOutputRegionsTest(unittest.TestCase):
         for output, reported, sections in _RUNS:
             with self.subTest(output=output):
                 self.assertEqual(_runs(output), (reported, sections))
-
-
-if __name__ == "__main__":
-    unittest.main()

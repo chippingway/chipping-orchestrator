@@ -354,7 +354,3 @@ class InReviewRoutesFreshFeedbackToFixingTest(
             pinned_state.get("user_content_hash"),
             _BEFORE_THE_COMMENT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

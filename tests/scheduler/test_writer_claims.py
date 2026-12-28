@@ -10,7 +10,6 @@ from __future__ import annotations
 import errno
 import fcntl
 import os
-import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import DEFAULT, patch
 
@@ -393,7 +392,3 @@ def _on_another_thread(asked, *args):
     """What `asked` answers when a thread other than this one asks it."""
     with ThreadPoolExecutor(max_workers=1) as executor:
         return executor.submit(asked, *args).result()
-
-
-if __name__ == "__main__":
-    unittest.main()

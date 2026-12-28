@@ -30,7 +30,3 @@ class ExceptionTextTest(unittest.TestCase):
         for raised, shown, opens in said:
             with self.subTest(raised=raised, shown=shown):
                 self.assertIs(says(raised, shown), opens)
-
-
-if __name__ == "__main__":
-    unittest.main()

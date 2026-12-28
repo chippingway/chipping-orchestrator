@@ -387,7 +387,3 @@ class ValidatingLivePauseChangesRequestedTest(
         self.assertIsNone(github.pinned_data(CHANGES_REQUESTED_ISSUE).get(RETURNED_VERDICT))
         dropped[RUN_AGENT].assert_not_called()
         dropped[PUSH_BRANCH].assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

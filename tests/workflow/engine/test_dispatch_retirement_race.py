@@ -88,7 +88,3 @@ class RetirementInFlightTest(ObservedCloseCase, unittest.TestCase):
             github, _support.PINNED_READ, side_effect=Retiring(github),
         ):
             _support.offered(github, Scheduler(admits=False))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -289,7 +289,3 @@ def _publishes_the_code(case) -> None:
 def _posting_wide(case):
     """Land the published comment under an id as wide as GitHub issues."""
     return patch.object(case.gh, "_next_comment_id", return_value=_POSTED_ID)
-
-
-if __name__ == "__main__":
-    unittest.main()

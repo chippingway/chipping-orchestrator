@@ -127,7 +127,3 @@ class DirectRecoveryLabelTest(UnfinishedCleanupCase, unittest.TestCase):
 
         self.assertFalse(self._cancelled())
         self.assertEqual(self._observed(REPO_SLUG), _OWED)
-
-
-if __name__ == "__main__":
-    unittest.main()

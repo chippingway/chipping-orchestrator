@@ -285,7 +285,3 @@ class ReplacementChildGateTest(support._ReplacementGateCase, unittest.TestCase):
                 self.assertIn(carried, parent)
                 self.assertNotIn(carried, self.seeded)
                 self.assertNotIn(carried, pinned)
-
-
-if __name__ == "__main__":
-    unittest.main()

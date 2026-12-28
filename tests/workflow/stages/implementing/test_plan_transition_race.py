@@ -116,7 +116,3 @@ def _settled_onto_the_plan(github) -> None:
     pull_request.head = FakePRRef(sha=support.PLAN_COMMIT)
     pull_request.merged = True
     pull_request.state = support.STATE_CLOSED
-
-
-if __name__ == "__main__":
-    unittest.main()

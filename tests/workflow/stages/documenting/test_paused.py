@@ -320,7 +320,3 @@ class DocumentingResumeTrustFilterTest(unittest.TestCase, _PatchedWorkflowMixin)
             gh.pinned_data(PARKED_DOCS_ISSUE_NUMBER).get(LAST_ACTION_COMMENT_KEY),
             HUMAN_COMMENT_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

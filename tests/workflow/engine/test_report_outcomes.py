@@ -304,7 +304,3 @@ class CompletedRunTest(unittest.TestCase):
             with self.subTest(refusal=refusal):
                 self.assertIs(report_outcomes._report_outcome_of_run(run), refusal)
                 self.assertIsNone(report_outcomes.public_run(run)[1])
-
-
-if __name__ == "__main__":
-    unittest.main()

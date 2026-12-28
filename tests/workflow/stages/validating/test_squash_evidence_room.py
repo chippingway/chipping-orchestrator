@@ -116,7 +116,3 @@ class CarryRoomTest(unittest.TestCase):
                 low = middle
         self.assertGreater(low, 0)
         return low
-
-
-if __name__ == "__main__":
-    unittest.main()

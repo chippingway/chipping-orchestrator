@@ -8,7 +8,6 @@ import io
 import os
 import sys
 import termios
-import unittest
 from typing import NamedTuple
 from unittest.mock import patch
 
@@ -229,7 +228,3 @@ class InterruptedWriteTest(TokenHomeTest):
         self.assertEqual(self.path.read_text(), f"{OLD_TOKEN}\n")
         self.assertEqual(self.path.stat().st_mode & LOOSE_FILE, LOOSE_FILE)
         self.assertEqual(tree(self.path.parent), ["token"])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -119,7 +119,3 @@ class FinalHandoffRecoveryTest(_HandoffCase, unittest.TestCase):
                 self.assert_announced_once(head, failed=resolution.failed)
                 self.assertEqual(self.resolved(), resolved)
                 self.assert_finished(resolution.ran)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -67,7 +67,3 @@ class DisabledSinkAppendTest(unittest.TestCase):
             )
             self.assertFalse(sentinel.exists())
             self.assertEqual(list(Path(td).iterdir()), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

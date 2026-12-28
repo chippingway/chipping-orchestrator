@@ -205,7 +205,3 @@ class RewriteHandoffJourneyTest(_TwoAdvances, unittest.TestCase):
         reports = [[_journey.REBASED_REPORT], [_journey.ADVANCED_REPORT]]
         self.assertEqual(observed["reviewers"], [(False, True, report) for report in reports])
         self.assertEqual(observed["finished"], ("in_review", None, None))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -12,8 +12,6 @@ what the next tick does.
 """
 from __future__ import annotations
 
-import unittest
-
 from tests.git.base_sync.candidate_reads_support import _checkout_carries
 from tests.workflow.engine import (
     rewrite_gate_holds_support as holds,
@@ -171,7 +169,3 @@ class HandedOverReplyTest(retry.RetryCase):
                 read = (reply, holds.baseline_through(self.gh, reply)) if spent else before
                 self.assertEqual(holds.left_with(self.gh), (None, None, retry.REPLAY))
                 self.assertEqual(holds.read_through(self.gh), read)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -78,7 +78,3 @@ class HandleDocumentingUnreadDivergenceTest(
             parked.get(PARK_REASON),
             documenting_support.PARK_UNREADABLE_DIVERGENCE,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -296,7 +296,3 @@ def _numbers(issues) -> list[int]:
 def _ancestry(record: dict) -> dict:
     """The late ancestry group a pinned record carries."""
     return {key: kept for key, kept in record.items() if key.startswith("late_ancestry_")}
-
-
-if __name__ == "__main__":
-    unittest.main()

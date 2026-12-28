@@ -210,7 +210,3 @@ class ClaimedScanTest(ObservedCloseCase, unittest.TestCase):
         """Whether this cycle's thread is owed a walk, asked under the claim."""
         with _observation_receipts.scanning_receipt(_SLUG, _ISSUE, _CYCLE, repo_id=_REPO_ID) as claimed:
             return claimed
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -174,7 +174,3 @@ class CommentWritesRecoveryTest(support.CapturedRunCase, unittest.TestCase):
             (recorded[0], recorded[2][-1]),
             (None, (captured.receipt, readings.ABANDONED)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

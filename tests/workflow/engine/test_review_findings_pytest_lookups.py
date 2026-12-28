@@ -465,7 +465,3 @@ class PytestLookupsTest(unittest.TestCase):
         for output, taken, left in _LEFT:
             with self.subTest(output=output):
                 self.assertEqual(correlated(output), (taken, left))
-
-
-if __name__ == "__main__":
-    unittest.main()

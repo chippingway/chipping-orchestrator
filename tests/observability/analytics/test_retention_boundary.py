@@ -88,7 +88,3 @@ class AnalyticsPruneBoundaryTest(unittest.TestCase):
                 [entry.name for entry in path.parent.iterdir() if ".prune." in entry.name],
                 [],
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

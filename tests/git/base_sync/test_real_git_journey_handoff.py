@@ -325,7 +325,3 @@ def _parks_by_hand(fixture) -> None:
 def _parked(durable) -> tuple:
     """The park `durable` carries: whether a human is awaited, and why."""
     return durable.get(KEY_AWAITING_HUMAN), durable.get(KEY_PARK_REASON)
-
-
-if __name__ == "__main__":
-    unittest.main()

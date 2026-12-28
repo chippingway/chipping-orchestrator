@@ -50,7 +50,3 @@ class SwitchedCleanTest(unittest.TestCase):
         self.assertEqual(pinned.get(fixtures.KEY_PENDING_PUSH_SHA), fixtures.PRE_REBASE_SHA)
         self.assertIsNone(pinned.get(fixtures.KEY_PARK_REASON))
         self.assertEqual(context.gh.posted_comments, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

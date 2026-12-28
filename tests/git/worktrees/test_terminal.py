@@ -340,7 +340,3 @@ class CleanupQuestionWorktreeRealGitTest(unittest.TestCase):
             self.assertFalse(fixture.worktree.exists())
             self.assertTrue(_branch_exists(fixture))
             self.assertTrue(_branch_exists(flat))
-
-
-if __name__ == "__main__":
-    unittest.main()

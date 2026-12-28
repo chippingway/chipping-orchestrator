@@ -96,7 +96,3 @@ class AnalyticsPruneSelectionTest(unittest.TestCase):
             _write_json_lines(path, [_record(old_naive, 1)])
             self.assertEqual(retention.prune_old_records(now=_PRUNE_NOW), 1)
             self.assertEqual(_read_text(path), "")
-
-
-if __name__ == "__main__":
-    unittest.main()

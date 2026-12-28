@@ -100,7 +100,3 @@ class ResumeCheckoutTest(unittest.TestCase):
             except naming.BranchRefused:
                 return launch.call_count
         return launch.call_count
-
-
-if __name__ == "__main__":
-    unittest.main()

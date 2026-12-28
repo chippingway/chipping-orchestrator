@@ -169,7 +169,3 @@ class LaunchedLayoutTest(unittest.TestCase):
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
         return json.loads(completed.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()

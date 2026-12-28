@@ -590,7 +590,3 @@ class ReportRefusalTest(unittest.TestCase):
         self.assertIs(support.refusal_of(state), refusal)
         self.assertIsNone(_reading.delivered_from(delivered))
         self.assertIs(_reading.delivered_or_refusal(delivered), refusal)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -51,7 +51,3 @@ class ClientStaticHelperTest(unittest.TestCase):
                     getattr(github_client, attribute_name),
                     module_function,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

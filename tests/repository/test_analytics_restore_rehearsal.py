@@ -102,7 +102,3 @@ class RestoreRehearsalTest(unittest.TestCase):
         self.assertEqual(altered.returncode, _REFUSED, altered.stdout)
         diff = self.source_dir.parent / "evidence-altered" / "fingerprint.diff"
         self.assertRegex(diff.read_text(encoding="utf-8"), _CHANGED_ROW)
-
-
-if __name__ == "__main__":
-    unittest.main()

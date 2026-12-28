@@ -367,7 +367,3 @@ class UndecidedCaptureTest(unittest.TestCase):
         self.assertTrue(seen.says(case.reason, standing), seen.said)
         self.assertEqual((seen.ran, seen.handed), ((), ()))
         self.assertTrue(seen.untouched)
-
-
-if __name__ == "__main__":
-    unittest.main()

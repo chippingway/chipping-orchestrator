@@ -198,7 +198,3 @@ class LocalRunEvidenceTest(unittest.TestCase):
             else:
                 bound = middle
         return "x" * bound
-
-
-if __name__ == "__main__":
-    unittest.main()

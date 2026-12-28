@@ -13,7 +13,7 @@ reader asking which launch a resume over the comment would charge.
 from __future__ import annotations
 
 import hashlib
-from unittest import TestCase, main, mock
+from unittest import TestCase, mock
 
 from orchestrator.workflow.stages.implementing import (
     developer_run as _developer_run,
@@ -94,7 +94,3 @@ def _seeded(pinned: dict, digest: str) -> tuple[fakes.FakeGitHubClient, object]:
         **pinned,
     )
     return github, issue
-
-
-if __name__ == "__main__":
-    main()

@@ -80,7 +80,3 @@ class ImportSortingTest(unittest.TestCase):
 
         self.assertIn(completed.returncode, _LINT_EXIT_CODES, completed.stderr)
         self.assertEqual(_unsorted_blocks(completed), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

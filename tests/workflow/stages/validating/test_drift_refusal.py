@@ -45,7 +45,3 @@ class BranchlessDriftTest(unittest.TestCase):
 
         self.assertEqual(len(refusals), _TICKS)
         world.assert_untouched(writes)
-
-
-if __name__ == "__main__":
-    unittest.main()

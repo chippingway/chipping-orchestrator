@@ -377,7 +377,3 @@ class ReviewerRunTest(unittest.TestCase):
                 self.assertIs(
                     review_verification._verification_outcome_of_run(run, _SUBJECT), refusal,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

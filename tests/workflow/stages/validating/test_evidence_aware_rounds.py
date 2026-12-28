@@ -404,7 +404,3 @@ class HandedEvidenceTest(_support.LiveRoundWorld, unittest.TestCase):
         self.assertEqual(told, [True, True, False])
         self.assertEqual(self.pinned()[PARK_REASON], UNVERIFIED)
         self.assertEqual(self.labels(), ())
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -74,7 +74,3 @@ class ProgressLogTest(unittest.TestCase):
         joined = "\n".join(log_lines)
         self.assertNotIn("connecting to", joined)
         self.assertNotIn("connection established", joined)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -305,7 +305,3 @@ class CancelledHandoffDispatchTest(_PatchedWorkflowMixin, unittest.TestCase):
 
         dispatched.assert_not_called()
         self.assertEqual(seeded.github.label_history, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

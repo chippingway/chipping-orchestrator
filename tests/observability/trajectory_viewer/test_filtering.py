@@ -206,7 +206,3 @@ class FilterRunFixtureTest(unittest.TestCase):
                 step(TOOL_CALL, name=TOOL_SKILL, content=_SKILL_DEVELOP),
             )),
         ]
-
-
-if __name__ == "__main__":
-    unittest.main()

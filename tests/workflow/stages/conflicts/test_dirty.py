@@ -189,7 +189,3 @@ def _assert_rebase_snapshot(case, path, baseline: str) -> None:
         case.assertEqual(
             record["task_ref"], f"{_TEST_SPEC.slug}#{CONFLICT_ISSUE}@{baseline}",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

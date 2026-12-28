@@ -168,7 +168,3 @@ class ListRowClassificationTest(unittest.TestCase):
                     _filtered(row), [] if is_pull_request else [row],
                 )
                 self.assertEqual(row.public_reads, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -351,7 +351,3 @@ class CappedReportAloneTest(unittest.TestCase, _conflict._ConflictDriftReportMix
             run_agent=run_agent,
             **run_options,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

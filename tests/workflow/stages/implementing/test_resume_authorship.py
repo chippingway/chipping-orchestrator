@@ -100,7 +100,3 @@ class ResumeAuthorshipTest(_support._ParkedThread, unittest.TestCase):
             _SHARED_TOKEN: _support.BOT_LOGIN, _STRANGER: _OUTSIDER,
         }.get(how, _support.TRUSTED_AUTHOR)
         return self._they_say(said, author=author)
-
-
-if __name__ == "__main__":
-    unittest.main()

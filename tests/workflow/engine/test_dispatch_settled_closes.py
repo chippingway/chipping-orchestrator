@@ -82,7 +82,3 @@ class SettledElsewhereTest(ClosedOwnerCase, unittest.TestCase):
         with held_elsewhere(self.github.repo_id, _deferral.OWNER_NUMBER):
             ticked_on(self, limit, scheduled=scheduled)
         self.assertEqual(self._observed(_deferral.REPO_SLUG), _OWED)
-
-
-if __name__ == "__main__":
-    unittest.main()

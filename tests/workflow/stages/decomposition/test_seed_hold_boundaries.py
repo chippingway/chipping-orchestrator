@@ -244,7 +244,3 @@ class RestartedChildTest(_BoundaryCase):
         self.github.seed_state(self.child.number, **pinned.state_data)
         self.child.labels = []
         self.assertIsNone(self.github.workflow_label(self.child))
-
-
-if __name__ == "__main__":
-    unittest.main()

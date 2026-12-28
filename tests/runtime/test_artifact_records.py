@@ -421,7 +421,3 @@ class PassRecordTest(_artifacts._MaintenanceTestCase):
         return _artifacts.scan([
             _artifacts.candidate(spec, issue_number) for spec in self.specs
         ])
-
-
-if __name__ == "__main__":
-    unittest.main()

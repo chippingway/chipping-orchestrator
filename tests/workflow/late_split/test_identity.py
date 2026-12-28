@@ -125,7 +125,3 @@ class FingerprintTest(unittest.TestCase):
             _identity.comment_fingerprint(("first", "second")),
             _identity.comment_fingerprint(("second", "first")),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

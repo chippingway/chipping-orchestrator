@@ -81,7 +81,3 @@ class ForkPointRealGitTest(ReplayRepositoryMixin, unittest.TestCase):
         )
 
         self.assertEqual(forked, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

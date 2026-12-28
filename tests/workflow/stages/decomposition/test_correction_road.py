@@ -262,7 +262,3 @@ class CorrectionAnswerTest(unittest.TestCase, support.CorrectionTickCase):
         self.assertIn(said, self.said()[0])
         self.assertEqual(self.stage(), support.EXHAUSTED)
         self.assertEqual(self.pinned()["decomposer_session_id"], support.SESSION)
-
-
-if __name__ == "__main__":
-    unittest.main()

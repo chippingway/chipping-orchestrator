@@ -269,7 +269,3 @@ class SkillDiagnosticsHandoffTest(unittest.TestCase):
         self.assertEqual(len(captions), 1)
         self.assertIn(_ENABLE_LABEL, captions[0])
         self.assertIn(_TRACK_SKILL_TRIGGERS, captions[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

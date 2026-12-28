@@ -314,7 +314,3 @@ class TableHtmlTest(unittest.TestCase):
                 ]
                 with self.subTest(table=case.css_class, descending=descending):
                     self.assertEqual(positions, sorted(positions))
-
-
-if __name__ == "__main__":
-    unittest.main()

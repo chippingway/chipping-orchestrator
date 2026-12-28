@@ -185,7 +185,3 @@ class UsageTotalTest(unittest.TestCase):
             cache_read_tokens=_CACHE_READ_TOKENS,
             token_evidence=AGY_TOKENS,
         ).total_tokens)
-
-
-if __name__ == "__main__":
-    unittest.main()

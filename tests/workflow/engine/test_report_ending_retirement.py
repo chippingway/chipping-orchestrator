@@ -128,7 +128,3 @@ _REFUSALS = (
 # The two ways a pull request is over, paired with the attribute each is read
 # off.
 _ENDED = (("merged", True), ("state", "closed"))
-
-
-if __name__ == "__main__":
-    unittest.main()

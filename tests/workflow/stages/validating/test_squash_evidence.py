@@ -665,7 +665,3 @@ class RetriedHandoffTest(_support.SquashedRoundWorld, unittest.TestCase):
         self.later()
         self.assertEqual(self.standing(), HANDED_ON)
         self.assertEqual(self.spent()[0], 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

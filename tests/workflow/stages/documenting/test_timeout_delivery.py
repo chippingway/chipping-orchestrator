@@ -160,7 +160,3 @@ class TimeoutParkDeliveryTest(unittest.TestCase, _DocumentingWorkflowMixin):
         )
         verifies_the_approval(github, issue)
         return github, issue
-
-
-if __name__ == "__main__":
-    unittest.main()

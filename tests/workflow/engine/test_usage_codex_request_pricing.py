@@ -144,7 +144,3 @@ class CodexRunCostTest(unittest.TestCase):
         with self._log.open("a", encoding="utf-8") as log:
             log.writelines(f"{line}\n" for line in pricing.log_lines(_REQUESTS))
         return AgentResult(capture.SESSION_ID, "", 0, False, _STDOUT, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

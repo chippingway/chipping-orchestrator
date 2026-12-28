@@ -311,7 +311,3 @@ class ChangedSincePreparedTest(unittest.TestCase):
         candidate = repository.prepared()
         repository.git(*argv, cwd=getattr(repository, place))
         return repository, _publishes(repository, candidate)
-
-
-if __name__ == "__main__":
-    unittest.main()

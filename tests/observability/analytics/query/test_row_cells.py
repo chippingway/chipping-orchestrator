@@ -26,7 +26,3 @@ class DayValueTest(unittest.TestCase):
     def test_a_date_and_a_null_pass_through(self) -> None:
         self.assertEqual(day_value(_DAY), _DAY)
         self.assertIsNone(day_value(None))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -468,7 +468,3 @@ class OutcomeVocabularyTest(unittest.TestCase):
             frozenset(_maintenance_results._OUTCOMES),
             frozenset(_maintenance_results.MaintenanceReason),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -83,7 +83,3 @@ class RecordedBranchTeardownTest(unittest.TestCase):
         self.closed()
 
         self.assertNotIn(self.derived, _local_branches(self.target))
-
-
-if __name__ == "__main__":
-    unittest.main()

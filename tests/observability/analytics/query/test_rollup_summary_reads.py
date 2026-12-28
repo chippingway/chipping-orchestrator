@@ -322,7 +322,3 @@ class KpiPreviousReadTest(unittest.TestCase):
             bindings[:3],
             (_PREVIOUS_START.date(), _WINDOW_START.date(), _REPO),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

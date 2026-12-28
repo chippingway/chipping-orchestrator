@@ -147,7 +147,3 @@ class ReviewerAccountingTest(unittest.TestCase):
 def _totals(record) -> tuple:
     """The run and token totals `record` carries."""
     return record.get(RUNS), record.get(TOKENS)
-
-
-if __name__ == "__main__":
-    unittest.main()

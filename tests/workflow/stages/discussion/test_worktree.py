@@ -147,7 +147,3 @@ class DiscussionRoundWorktreeTest(unittest.TestCase, _DiscussionWorkflowMixin):
             branch=_issue_branch(issue.number),
         )
         mocks[ENSURE_PR_WORKTREE].assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

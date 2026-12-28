@@ -268,7 +268,3 @@ class LiveSyncTest(_DatabaseCase):
         self.assertIn("analytics-sync: exit 1", refused.stderr)
         self.assertEqual(self.scalar(_EVENT_TOTAL), 0)
         self.assertEqual(self.sync_containers(), "")
-
-
-if __name__ == "__main__":
-    unittest.main()

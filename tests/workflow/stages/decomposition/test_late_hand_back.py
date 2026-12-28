@@ -251,7 +251,3 @@ def _never_late() -> _support.SeededUmbrella:
         _support.PARENT_NUMBER, children=[_support.CHILD_NUMBER], split_attempt=_redecomposition.LATER_ATTEMPT,
     )
     return seeded
-
-
-if __name__ == "__main__":
-    unittest.main()

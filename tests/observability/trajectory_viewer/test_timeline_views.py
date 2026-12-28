@@ -150,7 +150,3 @@ class RunLabelTest(unittest.TestCase):
             labelled.label(),
             f"#{labelled.issue} {labelled.repo} · {labelled.detail_label()}",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

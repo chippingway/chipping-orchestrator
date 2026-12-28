@@ -409,7 +409,3 @@ class RetirementCommitTest(_support.HandoffWorld, unittest.TestCase):
             pinned.get(_NOTES),
             len(self.github.posted_comments) - posted,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

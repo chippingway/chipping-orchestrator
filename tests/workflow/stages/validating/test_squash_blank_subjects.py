@@ -71,7 +71,3 @@ class BlankSubjectHistoryRealGitTest(
         self.assertTrue(squash_run.success)
         self.assertEqual(squash_run.count, APPROVED_COMMITS - 1)
         squash_run.push_mock.assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

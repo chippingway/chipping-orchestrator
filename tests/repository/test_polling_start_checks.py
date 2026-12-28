@@ -558,7 +558,3 @@ class UnusableTargetStartTest(_PollingCase):
         # An interrupted rebase of the issue's branch, which detaches its HEAD, still starts.
         _git(_AT, str(checkout), _CONFIG, "sequence.editor=sed -i 1ibreak", "rebase", "--interactive", "HEAD", _BRANCH)
         self.assert_started()
-
-
-if __name__ == "__main__":
-    unittest.main()

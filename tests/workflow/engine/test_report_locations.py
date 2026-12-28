@@ -226,7 +226,3 @@ def _describes(reference: str, signed: str) -> bool:
     return _locations.describes_the_issue(
         SimpleNamespace(body=f"{signed}\n\n{reference}"), ISSUE, ATTRIBUTION, SLUG,
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

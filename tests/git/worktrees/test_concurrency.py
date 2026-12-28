@@ -132,7 +132,3 @@ class EnsureWorktreeRealGitConcurrencyTest(unittest.TestCase):
         recorder.run_workers(self, ISSUE_NUMBERS)
         recorder.assert_all_succeeded(self, ISSUE_NUMBERS)
         recorder.assert_worktrees_exist(self)
-
-
-if __name__ == "__main__":
-    unittest.main()

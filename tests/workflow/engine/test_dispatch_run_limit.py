@@ -545,7 +545,3 @@ class HoldPlacementTest(unittest.TestCase):
         self.assertTrue(held)
         restart.assert_called_once()
         self.assertEqual(support.phases(gh), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

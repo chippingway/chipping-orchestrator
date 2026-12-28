@@ -294,8 +294,3 @@ def _issue_parked_on_an_unreadable_owner():
         },
     )
     return github, issue
-
-
-
-if __name__ == "__main__":
-    unittest.main()

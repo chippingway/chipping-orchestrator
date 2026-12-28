@@ -110,7 +110,3 @@ class FuzzToolRequirementsTest(unittest.TestCase):
         tools = {**_versions(_PYINSTALLER), **_versions(_COVERAGE)}
         locked = _locked(set(tools))
         self.assertEqual({name: tools[name] for name in locked}, locked)
-
-
-if __name__ == "__main__":
-    unittest.main()

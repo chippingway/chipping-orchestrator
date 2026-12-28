@@ -321,7 +321,3 @@ class RecentRunCostTest(unittest.TestCase):
         conn = FakeConnection(rows=(_EXIT_ROW[:-1],))
         with configured_db_url(), self.assertRaises(TypeError):
             get_recent_agent_exits(connection=conn.as_read_connection)
-
-
-if __name__ == "__main__":
-    unittest.main()

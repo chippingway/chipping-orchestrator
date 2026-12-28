@@ -213,7 +213,3 @@ class ReadOnlyHandoffTest(
         )
         mocks[_support.ENSURE_WORKTREE].assert_not_called()
         mocks[_support.RUN_AGENT].assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

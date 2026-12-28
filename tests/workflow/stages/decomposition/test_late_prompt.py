@@ -363,7 +363,3 @@ class LateSplitPlanTest(unittest.TestCase):
             "strictly below the ceiling this candidate was measured against",
             composed,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -87,7 +87,3 @@ class LookupFailureReportingTest(unittest.TestCase):
 
         with self.assertNoLogs(_LOG_CHANNEL, level=_INFO_LEVEL):
             _sweeps(client)
-
-
-if __name__ == "__main__":
-    unittest.main()

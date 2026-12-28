@@ -394,7 +394,3 @@ class RefusedBeforeThePushTest(_PublicationCase):
                 self.assertEqual(holds.left_with(self.gh), left)
                 self.assertEqual(_parked(self.gh), parked)
                 self.assertEqual(_said(self.gh), SAID_NOTHING)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -72,7 +72,3 @@ class TrackedListingIsolationTest(unittest.TestCase):
         for name, listing in _LISTINGS:
             with self.subTest(listing=name), patch.dict(os.environ, inherited):
                 self.assertIn(_TRACKED, listing())
-
-
-if __name__ == "__main__":
-    unittest.main()

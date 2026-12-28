@@ -378,7 +378,3 @@ class RevisedBeforeChildrenTest(RevisionCase, unittest.TestCase):
         self.assertFalse(
             generation_of(self.github, self.issue).links_announced,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

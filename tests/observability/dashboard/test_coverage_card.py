@@ -156,7 +156,3 @@ class CostCoverageBarHtmlTest(unittest.TestCase):
         )
         self.assertEqual(rendered.count(_ESCAPED_SOURCE), 2)
         self.assertNotIn(_UNSAFE_SOURCE, rendered)
-
-
-if __name__ == "__main__":
-    unittest.main()

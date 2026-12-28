@@ -58,7 +58,3 @@ class PreviousWindowTest(unittest.TestCase):
         # seven days before the current start.
         self.assertEqual(previous.start.date(), fixtures.MAY15)
         self.assertEqual(previous.end.date(), fixtures.MAY22)
-
-
-if __name__ == "__main__":
-    unittest.main()

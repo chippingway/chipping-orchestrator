@@ -122,7 +122,3 @@ class _RestartedBehindTheRead:
                 restarted_elsewhere(self._github)
             self._github.get_issue(_deferral.OWNER_NUMBER).closed = True
         return state
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -79,7 +79,3 @@ class RuntimeAnnotationTest(unittest.TestCase):
                 # postponed evaluation leaves the annotation as text, and this
                 # is the caller reading it back.
                 self.assertTrue(get_type_hints(shape))
-
-
-if __name__ == "__main__":
-    unittest.main()

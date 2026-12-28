@@ -379,7 +379,3 @@ class ClusterFuzzLiteCommitTest(unittest.TestCase):
             check=True,
         )
         return completed.stdout.strip()
-
-
-if __name__ == "__main__":
-    unittest.main()

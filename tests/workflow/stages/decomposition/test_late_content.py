@@ -352,7 +352,3 @@ class ReportedClassificationTest(unittest.TestCase):
                     ),
                     classified,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

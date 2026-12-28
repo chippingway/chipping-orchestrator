@@ -364,7 +364,3 @@ class AuthorizationLifetimeTest(unittest.TestCase):
         self.assertEqual(_exemption_reading.read_exemption(state), DESCENDANT_SHA)
         _overrides.clear_publication_override(state)
         self.assertEqual(state.state_data, untouched)
-
-
-if __name__ == "__main__":
-    unittest.main()

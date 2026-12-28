@@ -176,7 +176,3 @@ class SelfModifyingMergeTest(unittest.TestCase):
                 self.assertFalse(
                     self_update.self_modifying_merge_happened(_START_SHA),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

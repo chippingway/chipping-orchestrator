@@ -380,7 +380,3 @@ class SquashSubjectReferenceTest(
 
         mocks[_support.SQUASH_SEAM].assert_not_called()
         self.assertEqual(github.pinned_data(issue.number)[_support.PARK_REASON], _support.PARK_SQUASH_FAILED)
-
-
-if __name__ == "__main__":
-    unittest.main()

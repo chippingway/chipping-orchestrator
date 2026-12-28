@@ -70,7 +70,3 @@ class ReportOwedReplyHandoffTest(unittest.TestCase, _conflict._ConflictDriftRepo
             run_agent=run_agent,
             **run_options,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -145,7 +145,3 @@ class TrackedReposBlockContentTest(unittest.TestCase):
         # stage prompt instead of granting (or denying) it here, so it stays
         # safe to embed in both the read-only and commit-producing stages.
         self.assertIn("governed by the rest of this prompt", out)
-
-
-if __name__ == "__main__":
-    unittest.main()

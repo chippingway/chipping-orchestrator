@@ -172,7 +172,3 @@ class ParseDocumentationMarkerGuardTest(unittest.TestCase):
         self.assertEqual(
             completion_verdicts._parse_documentation_verdict(""), (VERDICT_UNKNOWN, ""),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

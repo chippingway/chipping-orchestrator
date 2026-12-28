@@ -90,7 +90,3 @@ class MalformedLineTest(unittest.TestCase):
         _, row_values = fake.inserts[0]
         ts_cell = row_values[columns.PROMOTED_COLUMNS.index("ts")]
         self.assertEqual(ts_cell.tzinfo, UTC)
-
-
-if __name__ == "__main__":
-    unittest.main()

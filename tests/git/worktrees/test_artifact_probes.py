@@ -193,7 +193,3 @@ class WorktreeCheckoutNumbersTest(unittest.TestCase):
             self.assertLogs(_support.LIFECYCLE_LOGGER, logging.WARNING),
         ):
             self.assertIsNone(probes._worktree_issue_numbers(self.spec))
-
-
-if __name__ == "__main__":
-    unittest.main()

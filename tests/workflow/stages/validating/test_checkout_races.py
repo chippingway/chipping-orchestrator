@@ -79,7 +79,3 @@ class CheckoutRaceTest(unittest.TestCase, _SquashApprovalFixtureMixin):
 
         recorded = APPROVED_SUBJECT in github.pinned_data(_support.APPROVAL_ISSUE)
         return (HANDED_ON in github.label_history, recorded, mocks[_support.SQUASH_SEAM].called)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -108,7 +108,3 @@ class ExecutableTmpTest(unittest.TestCase):
         for name, text in _COMPILED.items():
             (source / name).write_text(text, encoding=support.ENCODING)
         return source
-
-
-if __name__ == "__main__":
-    unittest.main()

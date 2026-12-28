@@ -321,7 +321,3 @@ class AgentHomeVolumeTest(unittest.TestCase):
         self.assertEqual(probed.returncode, 0, probed.stderr)
         missing = [policy.pattern for policy in _POLICIES if not policy.search(probed.stdout)]
         self.assertEqual(missing, [], probed.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()

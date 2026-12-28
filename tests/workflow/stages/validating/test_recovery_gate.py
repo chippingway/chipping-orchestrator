@@ -557,7 +557,3 @@ class EmptyTimeoutRecoveryTest(
             [(RECOVERY_ISSUE, LABEL_DECOMPOSING)],
         )
         self._assert_nothing_healed(scenario)
-
-
-if __name__ == "__main__":
-    unittest.main()

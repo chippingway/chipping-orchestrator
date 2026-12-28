@@ -542,7 +542,3 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
         self.assertEqual(
             self._pinned()[_consent_payloads.KEY_OVERRIDE_COMMENT_ID], corrected,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

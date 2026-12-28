@@ -407,7 +407,3 @@ class CoordinatorHandoffTest(unittest.TestCase):
 
         self.assertEqual(outcome.disposition, _LateDisposition.DECIDED)
         self.assertEqual(github.created_child_issues, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -95,7 +95,3 @@ class LoaderRoundTripTest(unittest.TestCase):
                 load_dotenv(scratch, loaded, self.fail)
 
                 self.assertEqual(read_setting(text, _KEY), loaded.get(_KEY))
-
-
-if __name__ == "__main__":
-    unittest.main()

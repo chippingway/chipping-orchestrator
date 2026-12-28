@@ -236,7 +236,3 @@ class PruneWithRetentionLoggingTest(unittest.TestCase):
             ):
                 self.assertEqual(retention.prune_old_records(now=_PRUNE_NOW), 1)
             self.assertEqual(_issue_numbers(path), [2])
-
-
-if __name__ == "__main__":
-    unittest.main()

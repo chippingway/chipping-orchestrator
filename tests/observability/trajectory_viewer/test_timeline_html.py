@@ -121,7 +121,3 @@ class TimelineUsageBoundaryTest(unittest.TestCase):
         )))
         self.assertTrue(paired)
         self.assertTrue(all(strip is None for strip, _ in paired))
-
-
-if __name__ == "__main__":
-    unittest.main()

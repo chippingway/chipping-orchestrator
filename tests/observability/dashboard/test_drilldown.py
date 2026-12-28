@@ -324,7 +324,3 @@ class RenderDrilldownViewTest(unittest.TestCase):
         self.assertEqual(st.frames, [])
         self.assertEqual(st.notices, [])
         self.assertIn(_READ_FAILED, st.errors[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

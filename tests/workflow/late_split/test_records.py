@@ -365,7 +365,3 @@ class TransferRecordTest(unittest.TestCase):
                     _event_support.transfer_event(),
                     _support.transferred_generation(**{name: ""}),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

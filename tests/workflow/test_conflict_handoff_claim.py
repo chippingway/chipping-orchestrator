@@ -72,7 +72,3 @@ class OwedMoveAtTheCapTest(unittest.TestCase, _conflict._ConflictDriftReportMixi
             run_agent=run_agent,
             **run_options,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

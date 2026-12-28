@@ -276,7 +276,3 @@ class _CountedComments:
         return patch.object(
             self._github, "comments_after", side_effect=self,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

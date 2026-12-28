@@ -221,7 +221,3 @@ class IssueRowReadingsTest(unittest.TestCase):
             with self.subTest(issue=name):
                 view = issue_table.issue_row_view(_row(_IssueCase(costs=costs)), _TOP_COST)
                 self.assertEqual((view.cost_figure, view.cost_note, view.partial), worded)
-
-
-if __name__ == "__main__":
-    unittest.main()

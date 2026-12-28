@@ -175,7 +175,3 @@ class AgentSpawnBoundaryTest(unittest.TestCase):
         self.assertEqual(len(charged), 1)
         self.assertEqual(len(spawned), 1)
         self.assertLess(charged[0], spawned[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -121,7 +121,3 @@ class ConfiguredFallbackTest(unittest.TestCase):
             with patch.dict(os.environ, exported), _configured_sink(path, DB_URL):
                 sync_result = run.sync_jsonl_to_postgres(connect=dial_log.connect, json_adapter=keep_payload)
         self.assertEqual((sync_result.inserted, dial_log.dialed), (1, [DB_URL]))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -463,7 +463,3 @@ class HeldRefreshJourneyTest(_journey._SquashRebaseJourney, unittest.TestCase):
     def _standing(self) -> tuple:
         """The head the pull request stands on, and the debt the comment claims."""
         return self.pull_request.head.sha, self.pinned()[DEBT]
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -127,7 +127,3 @@ class PassDrainTest(unittest.TestCase):
             reap = dispatch.run_real_and_capture_reap()
 
             self.assertEqual(reap.call_count, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

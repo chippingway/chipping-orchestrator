@@ -209,7 +209,3 @@ class _ClosingRetirement:
         return patch.object(
             self._github, "write_pinned_state", side_effect=self,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

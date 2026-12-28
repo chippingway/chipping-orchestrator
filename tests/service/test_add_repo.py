@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import os
-import unittest
 
 from tests.service import add_repo_test_support as _add_repo, configure_test_support as _support
 
@@ -83,7 +82,3 @@ class AddRepoWriteTest(_add_repo.AddRepoCase):
         self.assertEqual(self._settings_file.readlink(), kept)
         self.assertEqual(kept.read_text(encoding=_support.ENCODING), self._with_web())
         self.assertEqual(os.listdir(kept.parent), [kept.name])
-
-
-if __name__ == "__main__":
-    unittest.main()

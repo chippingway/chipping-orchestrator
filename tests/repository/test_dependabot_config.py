@@ -140,7 +140,3 @@ class DocumentedServiceLabelsTest(unittest.TestCase):
             for label in sorted(_SERVICE_LABELS):
                 with self.subTest(page=page.name, label=label):
                     self.assertIn(f"`{label}`", prose)
-
-
-if __name__ == "__main__":
-    unittest.main()

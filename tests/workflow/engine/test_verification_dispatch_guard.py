@@ -113,7 +113,3 @@ class LegacyDispatchTest(unittest.TestCase, support.VerificationEvidenceCase):
         self.assertEqual(self.gh.write_state_calls, writes)
         self.assertEqual(self.gh.pinned_data(support.ISSUE_NUMBER), before)
         self.assertEqual(self.artifacts(), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

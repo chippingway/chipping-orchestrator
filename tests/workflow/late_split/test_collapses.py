@@ -266,7 +266,3 @@ class CollapseFieldSpellingTest(unittest.TestCase):
         )
 
         self.assertEqual(_collapses.read_pending_collapse(state).head, wide)
-
-
-if __name__ == "__main__":
-    unittest.main()

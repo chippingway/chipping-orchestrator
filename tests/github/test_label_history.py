@@ -133,7 +133,3 @@ class LastAppliedTest(unittest.TestCase):
 
         self.assertIsNone(client.last_workflow_label_applied(issue))
         issue.get_events.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

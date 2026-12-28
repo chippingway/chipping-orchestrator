@@ -332,7 +332,3 @@ class CorrelatedFieldsTest(unittest.TestCase):
                 _guards._ParkedRun(_agent(last_message=""), _guards._ROUTE_DEV_RUN),
                 last_message=_QUESTION_TEXT,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

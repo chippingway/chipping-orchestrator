@@ -436,6 +436,3 @@ def _versions_in(line: str) -> str:
     """The versions a refusal warning reports: the one found, and the one supported."""
     found = line.index(_FOUND_VERSION)
     return line[found:line.index(":", found)]
-
-if __name__ == "__main__":
-    unittest.main()

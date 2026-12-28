@@ -281,7 +281,3 @@ class TurnBoundTest(unittest.TestCase):
         self.assertTrue(turns.open[-1].unnamed_child)
         turns.abandon()
         self.assertEqual(turns.unclosed, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

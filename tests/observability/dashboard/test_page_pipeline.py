@@ -378,7 +378,3 @@ class LoadDashboardDataTest(unittest.TestCase):
         self.assertIs(driven.call_args.args[0], page_state.reads)
         self.assertIs(driven.call_args.kwargs["st"], st)
         return answered
-
-
-if __name__ == "__main__":
-    unittest.main()

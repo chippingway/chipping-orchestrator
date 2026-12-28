@@ -84,7 +84,3 @@ class TickInvokesSweepTest(unittest.TestCase):
              patch.object(community, "_sweep_community_contribution_prs", sweep):
             tick.tick(gh, _TEST_SPEC)
         sweep.assert_called_once_with(gh, _TEST_SPEC)
-
-
-if __name__ == "__main__":
-    unittest.main()

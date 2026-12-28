@@ -196,7 +196,3 @@ class ReservedMarkerTest(unittest.TestCase):
         for written in (None, 7, ["<!--orchestrator-state"]):
             with self.subTest(written=written):
                 self.assertFalse(carries_reserved_marker(written))
-
-
-if __name__ == "__main__":
-    unittest.main()

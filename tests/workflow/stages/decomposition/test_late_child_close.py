@@ -236,7 +236,3 @@ class LatchedInsideTheChildReadTest(
         return latches_on_child_read(
             self.github, REPO_SLUG, self.issue.number,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

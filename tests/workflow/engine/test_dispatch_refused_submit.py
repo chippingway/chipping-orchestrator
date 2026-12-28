@@ -370,7 +370,3 @@ class RefusedRecordSubmitTest(ObservedCloseCase, unittest.TestCase):
 def _live_owner() -> FakeGitHubClient:
     """The closed `implementing` owner every case here starts from."""
     return _support.closed_owner(live=True)
-
-
-if __name__ == "__main__":
-    unittest.main()

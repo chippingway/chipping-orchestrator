@@ -185,7 +185,3 @@ class DiscussionBlockedResumeTest(unittest.TestCase, _DiscussionWorkflowMixin):
         self.assertEqual(
             pinned_data[KEY_LAST_ACTION_COMMENT_ID], PARKED_WATERMARK,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

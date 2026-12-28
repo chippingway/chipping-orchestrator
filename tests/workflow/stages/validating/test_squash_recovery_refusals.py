@@ -542,7 +542,3 @@ class UnusableCollapseRealGitTest(
         self.assertEqual(squash_run.standing, _support.BRANCH_UNKNOWN)
         self.assertEqual(self._head_sha(), accepted)
         self._assert_branch_carries(_support.APPROVED_COMMITS)
-
-
-if __name__ == "__main__":
-    unittest.main()

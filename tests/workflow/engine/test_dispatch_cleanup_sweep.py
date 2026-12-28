@@ -315,7 +315,3 @@ class CleanupExemptionTest(ObservedCloseCase, unittest.TestCase):
         self.assertTrue(
             _poll_models._family_bucket_cap_exempt(partition.family_labels),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

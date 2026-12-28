@@ -38,7 +38,3 @@ class PostedNoticeTest(unittest.TestCase):
         notice = _notices.owing(world.github, world.issue, world.state, attempt, message)
         self.assertIsNotNone(notice)
         return message, notice
-
-
-if __name__ == "__main__":
-    unittest.main()

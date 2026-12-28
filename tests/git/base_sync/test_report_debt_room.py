@@ -333,7 +333,3 @@ class RoomInTheRecoveryTest(_RoomFixture, unittest.TestCase):
 
     def _announced_without_its_debt(self) -> None:
         self._reported(**_pending_attempt(AFTER_SHA), **{KEY_ANNOUNCED_SHA: AFTER_SHA})
-
-
-if __name__ == "__main__":
-    unittest.main()

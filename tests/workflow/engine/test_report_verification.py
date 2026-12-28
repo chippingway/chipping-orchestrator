@@ -161,7 +161,3 @@ class VerifiedTransactionTest(unittest.TestCase, support.ReportTransactionCase):
 
         self.assertTrue(self.reconcile())
         support.assert_still_owed(self)
-
-
-if __name__ == "__main__":
-    unittest.main()

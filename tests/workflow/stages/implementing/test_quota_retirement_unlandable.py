@@ -170,7 +170,3 @@ class QuotaRetirementUnlandableRecordTest(quota.QuotaTicks, unittest.TestCase):
                 self.assertEqual(github.posted_comments, [], "and posts nothing")
 
                 self.assertEqual(_launch(self._replied(github, issue))[0], relaunched)
-
-
-if __name__ == "__main__":
-    unittest.main()

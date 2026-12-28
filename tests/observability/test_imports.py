@@ -137,7 +137,3 @@ class PublisherSurfaceTest(unittest.TestCase):
                 with self.subTest(package=package, name=name):
                     self.assertTrue(_payable_import(package, owner.__name__))
                     self.assertIs(published, getattr(owner, name))
-
-
-if __name__ == "__main__":
-    unittest.main()

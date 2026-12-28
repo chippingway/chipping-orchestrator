@@ -45,7 +45,3 @@ class TrajectoryAppendIndependenceTest(unittest.TestCase):
             self.assertTrue(t_path.exists())
             # The analytics file was never opened by the trajectory append.
             self.assertFalse(a_path.exists())
-
-
-if __name__ == "__main__":
-    unittest.main()

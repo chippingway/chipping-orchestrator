@@ -82,7 +82,3 @@ class RefusedRecoveryTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
                     self.fixes(checkout_identity=identity)
 
                 self.assertEqual(_as_it_reads(self), before)
-
-
-if __name__ == "__main__":
-    unittest.main()

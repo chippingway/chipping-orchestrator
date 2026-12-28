@@ -53,7 +53,3 @@ class ConflictIncludedInPollableIssuesTest(unittest.TestCase):
 
         polled = list(gh.list_pollable_issues())
         self.assertNotIn(issue, polled)
-
-
-if __name__ == "__main__":
-    unittest.main()

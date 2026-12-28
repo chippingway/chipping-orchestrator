@@ -297,7 +297,3 @@ class RecoveredBaselineTest(unittest.TestCase):
             _split.parks(self.github),
             len(summaries),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

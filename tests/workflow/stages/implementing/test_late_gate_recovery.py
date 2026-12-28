@@ -670,7 +670,3 @@ class LateGateBaseIdentityTest(support._GateCase, unittest.TestCase):
         )
         mocks[support.FREEZE_BASE_COMMIT].assert_not_called()
         self._assert_published(mocks)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -97,7 +97,3 @@ class PresetWindowValidationTest(unittest.TestCase):
                 windows.PRESET_ALL,
             },
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

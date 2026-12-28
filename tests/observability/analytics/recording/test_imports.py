@@ -139,7 +139,3 @@ class LayeringTest(unittest.TestCase):
             planted = _imported_orchestrator_modules(producer)
             with self.subTest(producer=producer):
                 self.assertIn(_PACKAGE, planted)
-
-
-if __name__ == "__main__":
-    unittest.main()

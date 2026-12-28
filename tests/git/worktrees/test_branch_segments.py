@@ -159,7 +159,3 @@ class BranchRefFormatTest(unittest.TestCase):
             _branch(DOUBLE_DOT_SLUG, 7),
             r"^orchestrator/owner__foo_bar__h[0-9a-f]{16}/issue-7$",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

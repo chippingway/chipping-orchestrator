@@ -155,7 +155,3 @@ class FreshCloseTest(ObservedCloseCase, unittest.TestCase):
         observations.observe_close(_SLUG, _ISSUE, read_now())
         observations.scope_close(_SLUG, _ISSUE, _CYCLE)
         observations.settle_close(_SLUG, _ISSUE)
-
-
-if __name__ == "__main__":
-    unittest.main()

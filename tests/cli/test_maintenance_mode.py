@@ -217,7 +217,3 @@ def _exclusivity_granted() -> bool:
     """Whether a maintenance pass could take this host right now."""
     with exclusion.artifact_exclusivity() as host:
         return host.taken
-
-
-if __name__ == "__main__":
-    unittest.main()

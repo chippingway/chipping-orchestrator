@@ -357,7 +357,3 @@ class LateHandoffTest(_RouteCase, unittest.TestCase):
             self._tick(github, issue)
 
         handled.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

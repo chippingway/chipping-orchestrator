@@ -223,7 +223,3 @@ class TokenShareTracesTest(unittest.TestCase):
         self.assertTrue(split[-1].show_legend)
         whole = cost_layout.token_share_traces(_WHOLE, _Y_TICKS[:1], colors=_SPLIT_COLORS)
         self.assertFalse(whole[-1].show_legend)
-
-
-if __name__ == "__main__":
-    unittest.main()

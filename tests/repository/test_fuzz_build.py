@@ -182,7 +182,3 @@ class FuzzBuildContextTest(unittest.TestCase):
             if relative in _CONTEXT_FILES or relative.startswith(_CONTEXT_DIRECTORIES)
         ]
         self.assertEqual(received, sorted(expected))
-
-
-if __name__ == "__main__":
-    unittest.main()

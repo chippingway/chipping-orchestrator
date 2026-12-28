@@ -141,7 +141,3 @@ class AcceptedCheckoutTest(unittest.TestCase):
             if self._commits_on_switch:
                 run_git("commit", "-q", "--allow-empty", "-m", "operator work", cwd=worktree)
         return self._read(number)
-
-
-if __name__ == "__main__":
-    unittest.main()

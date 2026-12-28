@@ -504,7 +504,3 @@ class _Behind:
         """Edit the issue's requirements, which the settlement re-reads behind the post."""
         issue = self._case.issue
         issue.body = f"{issue.body}\n\nAnd one more requirement."
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -123,7 +123,3 @@ class LiveCompactionTotalsTest(unittest.TestCase):
         self.assertEqual(totals, _ISSUE_TOTALS)
         self.assertEqual(_derived(totals), (5, 6, 8))
         self.assertEqual(breakdown_reads.get_compaction_totals(connection=self.database.read_connection), _ALL_TOTALS)
-
-
-if __name__ == "__main__":
-    unittest.main()

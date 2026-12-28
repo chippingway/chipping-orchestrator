@@ -151,7 +151,3 @@ class ManagerEnvironmentTest(ManagerEnvironmentCase):
 
                 with self.assertRaisesRegex(unit_environment.UnitEnvironmentError, f"^{re.escape(refusal)}$"):
                     manager_environment(_USER)
-
-
-if __name__ == "__main__":
-    unittest.main()

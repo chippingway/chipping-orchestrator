@@ -347,7 +347,3 @@ def _asked_over_an_earlier_spelling(recorded_as: str, *, parked: bool) -> tuple:
     )
     kept = (state.state_data == seeded, context.github.pinned_data(1) == seeded)
     return (changed, context.current_hash, *kept)
-
-
-if __name__ == "__main__":
-    unittest.main()

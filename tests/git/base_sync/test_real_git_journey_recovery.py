@@ -125,7 +125,3 @@ class InterruptedAfterPublicationTest(_InterruptedJourney, unittest.TestCase):
         # The reviewer was routed and the clearing write was lost.
         self._refreshes(windows.AFTER_THE_RELABEL)
         self._finishes(CLEAN_REBASE)
-
-
-if __name__ == "__main__":
-    unittest.main()

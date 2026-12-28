@@ -108,7 +108,3 @@ class EvictedHistoryRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         """The command run once, by the finish that captured the run; nothing pushed, no developer launched."""
         made = (self.runs(), self.pushes.call_count, self.developer.call_count)
         self.assertEqual(made, (1, 0, 0))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -86,7 +86,3 @@ class ReceiptEvidenceTest(unittest.TestCase, support.ReportEvidenceCase):
             side_effect=RuntimeError(support.REFUSED),
         ):
             self.assertEqual(self.evidence(owed).verdict, support.HOLD)
-
-
-if __name__ == "__main__":
-    unittest.main()

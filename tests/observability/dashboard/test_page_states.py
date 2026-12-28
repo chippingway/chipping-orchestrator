@@ -263,7 +263,3 @@ class RenderDashboardFooterTest(unittest.TestCase):
         body, options = st.markup[0]
         self.assertEqual(options, {"unsafe_allow_html": True})
         return body
-
-
-if __name__ == "__main__":
-    unittest.main()

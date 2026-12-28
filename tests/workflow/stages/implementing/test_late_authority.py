@@ -290,7 +290,3 @@ class UnauthorizedDebtTest(bare._BareExemptionCase, unittest.TestCase):
 
                 self._assert_unmeasured(mocks)
                 self._assert_published(mocks)
-
-
-if __name__ == "__main__":
-    unittest.main()

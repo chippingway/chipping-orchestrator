@@ -56,7 +56,3 @@ class FlaggedWithdrawalTest(unittest.TestCase, _flagged_continues._FlaggedTicks)
         self.assertEqual(self._pinned(github, *_PARK), parked)
         # The quiet tick after it spawns, posts, and writes nothing.
         self._assert_held(github, issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

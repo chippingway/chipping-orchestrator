@@ -242,7 +242,3 @@ class ArmPrerequisiteTest(unittest.TestCase):
         armed = support.attempt(world).spelled()
         self.assertEqual(world.record()["operator_note"], _HAND_NOTE)
         self.assertEqual(world.record()[support.FIELD], armed)
-
-
-if __name__ == "__main__":
-    unittest.main()

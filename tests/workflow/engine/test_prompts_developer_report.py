@@ -236,7 +236,3 @@ class RespawnAndStagePromptTest(unittest.TestCase):
             with self.subTest(prompt=name):
                 self.assertNotIn(_REPORT_READY_MARKER, prompt)
                 self.assertNotIn(_REPORT_VERIFIED_MARKER, prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

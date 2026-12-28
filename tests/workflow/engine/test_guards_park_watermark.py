@@ -305,7 +305,3 @@ class RefuseParkedContinueTest(unittest.TestCase):
             FakeComment(identified, _REPLY, user=FakeUser(_TRUSTED_AUTHOR)),
         )
         return identified
-
-
-if __name__ == "__main__":
-    unittest.main()

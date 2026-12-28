@@ -207,7 +207,3 @@ class ContinueCommandActionTest(unittest.TestCase):
                     ),
                     "passthrough",
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

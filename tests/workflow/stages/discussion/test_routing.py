@@ -64,7 +64,3 @@ class DiscussionLabelRoutingTest(unittest.TestCase):
             _issue_processing._process_issue(gh, _TEST_SPEC, issue)
             discussion_handler.assert_called_once_with(gh, _TEST_SPEC, issue)
             pickup.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

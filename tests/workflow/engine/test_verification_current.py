@@ -199,7 +199,3 @@ class CopiedSourceVerdictTest(unittest.TestCase, support.VerificationEvidenceCas
         """What the source `copied` names earns it now, None for no refusal."""
         refused = _current.copied_source_verdict(self.gh, self.state, copied, self.pull_request)
         return None if refused is None else refused.verdict
-
-
-if __name__ == "__main__":
-    unittest.main()

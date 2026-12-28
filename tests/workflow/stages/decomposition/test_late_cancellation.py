@@ -632,7 +632,3 @@ class TerminalTest(ClosedOwnerCase, unittest.TestCase):
         with self.assertLogs(_WORKFLOW_LOG):
             self._swept(seeded)
         return seeded
-
-
-if __name__ == "__main__":
-    unittest.main()

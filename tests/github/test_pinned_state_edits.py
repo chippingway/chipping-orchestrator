@@ -316,7 +316,3 @@ class EditPinnedStateAdmissionTest(_EditCase):
 
                 self.assertIs(answer, PinnedEdit.UNSUPPORTED)
                 self.assertEqual(issue.comments[-1].body, _READ_BODY)
-
-
-if __name__ == "__main__":
-    unittest.main()

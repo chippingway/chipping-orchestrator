@@ -139,7 +139,3 @@ class LiveGroupedReadsTest(unittest.TestCase):
             )
             with self.subTest(bucket=row.bucket):
                 _assert_cohort(self, row.cost, records)
-
-
-if __name__ == "__main__":
-    unittest.main()

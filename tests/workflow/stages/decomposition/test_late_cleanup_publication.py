@@ -386,7 +386,3 @@ class UnpublishedTerminalTest(LateSplitCase, unittest.TestCase):
 
 def _nothing() -> None:
     """A world nobody touched, for the case that is about the floor."""
-
-
-if __name__ == "__main__":
-    unittest.main()

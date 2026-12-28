@@ -10,8 +10,6 @@ what the next tick does.
 """
 from __future__ import annotations
 
-import unittest
-
 from orchestrator.git.base_sync import landed_recovery as _landed_recovery
 from tests.git.base_sync import refresh_test_support as base
 from tests.git.base_sync.candidate_reads_support import _checkout_carries
@@ -192,7 +190,3 @@ class RefusedLandingTest(landed.LandedCase):
         self._assert_finished()
         reported = [event for event in self.gh.recorded_events if event.get("event") == "late_transfer"]
         self.assertEqual(len(reported), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

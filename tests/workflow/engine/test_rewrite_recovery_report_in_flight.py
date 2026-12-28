@@ -144,7 +144,3 @@ class ReportInFlightContinuationTest(support.CapturedRunCase, unittest.TestCase)
         history = _settlement.read_evidence_history(self.gh.read_pinned_state(self.issue))
         tested = history[-1].binding.tested_sha
         self.assertEqual((tested, self.runs()), (head, 1))
-
-
-if __name__ == "__main__":
-    unittest.main()

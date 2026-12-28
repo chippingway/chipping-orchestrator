@@ -288,7 +288,3 @@ class UnmeasuredDebtRetryTest(
 
     _crashes = UnmeasuredDebtTest._crashes
     _exempt_publication = UnmeasuredDebtTest._exempt_publication
-
-
-if __name__ == "__main__":
-    unittest.main()

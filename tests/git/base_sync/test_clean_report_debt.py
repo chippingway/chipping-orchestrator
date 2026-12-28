@@ -168,7 +168,3 @@ class UnlandedRebaseDebtTest(_ReportDebtFixture, unittest.TestCase):
 
                 self.assertEqual(durable[KEY_REWRITE_DEBT], standing)
                 self.assertIn((ISSUE, LABEL_VALIDATING), self.gh.label_history)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -96,7 +96,3 @@ class CommitAccountingTest(unittest.TestCase):
             _reasons(_accounting(self.gh)),
             (RetentionReason.OPEN_PULL_REQUEST,),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

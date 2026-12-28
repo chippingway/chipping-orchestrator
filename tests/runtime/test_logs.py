@@ -145,7 +145,3 @@ class LoggingFallbackTest(unittest.TestCase):
             [logging.StreamHandler],
         )
         self.assertIn(_UNWRITABLE, warned[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

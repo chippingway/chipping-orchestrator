@@ -480,7 +480,3 @@ class _CountsTheReads:
     def held(self):
         """Patch the lookup this counts, for the duration of one call."""
         return patch.object(self._github, "get_pr", self)
-
-
-if __name__ == "__main__":
-    unittest.main()

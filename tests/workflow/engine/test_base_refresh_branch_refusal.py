@@ -297,7 +297,3 @@ class RebaseCheckoutTest(unittest.TestCase):
         self.assertEqual(self.world.head(), self.switched_at)
         self.assertFalse((self.world.checkout / _anchored.BASE_FILE).exists())
         self.assertIsNone(self.world.gh.pinned_data(_anchored.ISSUE).get("park_reason"))
-
-
-if __name__ == "__main__":
-    unittest.main()

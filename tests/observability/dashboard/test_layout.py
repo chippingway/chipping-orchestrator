@@ -33,7 +33,3 @@ class BaseLayoutTest(unittest.TestCase):
         # The top margin grows when a title is present so the title has room
         # to render above the plot area.
         self.assertGreaterEqual(built["margin"]["t"], 24)
-
-
-if __name__ == "__main__":
-    unittest.main()

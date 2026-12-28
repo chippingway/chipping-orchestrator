@@ -199,7 +199,3 @@ class HeatmapFigureTest(unittest.TestCase):
         self.assertEqual(
             heatmap.heatmap_layout(None)["height"], _HEATMAP_HEIGHT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

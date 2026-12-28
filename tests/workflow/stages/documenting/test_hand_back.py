@@ -120,7 +120,3 @@ class HandBackTest(
     def _docs_tick(self, gh, issue):
         """One documenting tick over the seeded comment."""
         return self._run_documenting(gh, issue, run_agent=_agent(), **_DOCS_TICK)
-
-
-if __name__ == "__main__":
-    unittest.main()

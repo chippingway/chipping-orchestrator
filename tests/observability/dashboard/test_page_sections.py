@@ -241,7 +241,3 @@ class DashboardWidgetsRenderTest(unittest.TestCase):
             _sections_drawn(drawn, (_FIGURE_CARDS, *_SECTIONS)),
             [_FIGURE_CARDS, *_SECTIONS],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -182,7 +182,3 @@ class DriftCheckoutTest(unittest.TestCase):
         self.assertTrue((self.checkout / _NOTES).exists())
         self.assertEqual(self.gh.workflow_label(self.issue), DOCUMENTING)
         self.assertEqual(self.gh.pinned_data(ISSUE), recorded)
-
-
-if __name__ == "__main__":
-    unittest.main()

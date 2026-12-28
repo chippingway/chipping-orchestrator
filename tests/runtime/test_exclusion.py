@@ -24,7 +24,6 @@ from __future__ import annotations
 import fcntl
 import logging
 import time
-import unittest
 from unittest.mock import patch
 
 from orchestrator import config
@@ -302,7 +301,3 @@ class UnusableLockTest(_support._HostRoot):
             self.assertTrue(any(
                 _UNREADABLE_LOG in message for message in logs.output
             ))
-
-
-if __name__ == "__main__":
-    unittest.main()

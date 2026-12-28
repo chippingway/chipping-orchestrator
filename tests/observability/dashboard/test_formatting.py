@@ -70,7 +70,3 @@ class FormattersTest(unittest.TestCase):
         for formatter, formatter_input, formatted in cases:
             with self.subTest(formatter=formatter.__name__):
                 self.assertEqual(formatter(value=formatter_input), formatted)
-
-
-if __name__ == "__main__":
-    unittest.main()

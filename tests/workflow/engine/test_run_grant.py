@@ -16,7 +16,6 @@ twice, the same command buys the same runs.
 """
 from __future__ import annotations
 
-import unittest
 from unittest.mock import patch
 
 from orchestrator import config
@@ -375,7 +374,3 @@ class InterruptedBatchTest(_grant_case._ParkCase):
             body=f"{support.notice_text()}\n\n{_comments._ORCH_COMMENT_MARKER}",
             user=FakeUser(support.BOT_LOGIN),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

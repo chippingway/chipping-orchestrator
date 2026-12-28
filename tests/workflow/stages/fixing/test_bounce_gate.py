@@ -340,7 +340,3 @@ class CheckoutRaceRefusalTest(unittest.TestCase, support._GatedBounceMixin):
         self.assertEqual(
             pinned[PENDING_FIX_REVIEWER_COMMENT_ID], fixing.REVIEWER_FEEDBACK_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

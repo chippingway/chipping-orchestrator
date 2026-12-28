@@ -628,7 +628,3 @@ class GuardedFieldsTest(unittest.TestCase):
                 )
                 self.assertIs(world.restarted().ran().status, _ACCOUNTED)
                 self.assertEqual(world.record().get(support.EARLIER), earlier)
-
-
-if __name__ == "__main__":
-    unittest.main()

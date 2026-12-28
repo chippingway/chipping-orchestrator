@@ -179,7 +179,3 @@ class _ReopenedOnClassify:
         answered = self._classify(*asked)
         self._owner.closed = False
         return answered
-
-
-if __name__ == "__main__":
-    unittest.main()

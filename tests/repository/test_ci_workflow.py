@@ -324,7 +324,3 @@ class DocumentedPythonVersionsTest(unittest.TestCase):
             for version in _PYTHON_VERSIONS:
                 with self.subTest(page=page.name, version=version):
                     self.assertIn(version, prose)
-
-
-if __name__ == "__main__":
-    unittest.main()

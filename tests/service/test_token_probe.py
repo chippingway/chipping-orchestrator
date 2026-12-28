@@ -226,7 +226,3 @@ class OwnerLoginTest(unittest.TestCase):
 
                 self.assertEqual(str(refused.exception), expected)
                 self.assertNotIn(_TOKEN, _formatted(refused.exception))
-
-
-if __name__ == "__main__":
-    unittest.main()

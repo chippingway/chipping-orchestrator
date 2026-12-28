@@ -164,7 +164,3 @@ class CompactionReadTest(unittest.TestCase):
         database = FakeConnection(rows=[_IN_PART_ROW])
         self.assertEqual(_read(_NO_RUNS_KEY, database), CompactionTotals())
         self.assertEqual(database.executed, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

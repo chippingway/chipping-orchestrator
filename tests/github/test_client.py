@@ -385,7 +385,3 @@ class CachedLabelTest(unittest.TestCase):
                     repo.get_label_calls,
                     [_IMPLEMENTING_LABEL, _IMPLEMENTING_LABEL, _IMPLEMENTING_LABEL],
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

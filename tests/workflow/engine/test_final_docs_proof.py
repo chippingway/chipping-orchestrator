@@ -520,7 +520,3 @@ class RefusedCompletionTest(unittest.TestCase, final_support.FinalDocsCase):
         self.assertEqual((refused.proved, refused.holds), (False, move.holds))
         self.assertIn(move.refusal, refused.refusal)
         self.assertEqual((self.gh.write_state_calls, len(self.artifacts())), before)
-
-
-if __name__ == "__main__":
-    unittest.main()

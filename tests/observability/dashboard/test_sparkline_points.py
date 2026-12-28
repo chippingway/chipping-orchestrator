@@ -121,7 +121,3 @@ class QuietWindowTest(unittest.TestCase):
         for days in ((), _ALL_ZERO, (None,)):
             with self.subTest(days=days):
                 self.assertEqual(_projected(days), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -416,7 +416,3 @@ class KpiStripDataTest(unittest.TestCase):
                 self.assertEqual(
                     (rework[_VALUE_KEY], rework[_SUB_KEY], rework[_NOTE_KEY]), ("—", subtitle, ""),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

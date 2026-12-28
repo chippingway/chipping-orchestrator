@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import signal
 from dataclasses import fields, replace
-from unittest import TestCase, main, mock
+from unittest import TestCase, mock
 
 from orchestrator.agents.models import AgentResult, TerminalFailure, ToolLifecycle
 from orchestrator.github.pinned_state import PinnedState
@@ -565,7 +565,3 @@ class AGYQuotaRetirementTest(_AGYRecoveryBase):
                 (pinned.get(_PIN_KEY), pinned.get(_RETIREMENT_KEY), pinned.get("dev_agent")),
                 (None, retired, _AGENT_SPEC),
             )
-
-
-if __name__ == "__main__":
-    main()

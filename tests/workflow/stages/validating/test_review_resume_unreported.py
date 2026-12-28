@@ -184,7 +184,3 @@ class StrandedCommitTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
             self.pull_request.head.sha,
             tuple(map(self.pinned().get, DEBT)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -63,7 +63,3 @@ class LimitedBaselineTest(unittest.TestCase, _flagged_continues._FlaggedTicks):
         self._continues(issue, _stops.LATER_CONTINUE_ID)
         self._retries(github, issue, _stops.stopped_cli(_stops.LIMIT_STOP)).assert_not_called()
         self.assertEqual(self._pinned(github, _stops.PARK_REASON), (_UNDELIVERABLE,))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -684,7 +684,3 @@ class AskedOfTheRemoteTest(_ReuseCase, unittest.TestCase):
         seeded = _resumable()
 
         self.assertFalse(self.refused(seeded, _present()))
-
-
-if __name__ == "__main__":
-    unittest.main()

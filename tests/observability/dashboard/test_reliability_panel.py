@@ -251,7 +251,3 @@ class RepoAndReliabilityTest(unittest.TestCase):
         for config in handed:
             self.assertIsInstance(config, dict)
             self.assertIsNot(config, sentinel)
-
-
-if __name__ == "__main__":
-    unittest.main()

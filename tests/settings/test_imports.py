@@ -40,7 +40,3 @@ class ConfigFreeImportTest(unittest.TestCase):
                 probe = probe_import(f"{_PACKAGE}.{owner}")
                 self.assertEqual(probe.returncode, 0, msg=probe.stderr)
                 self.assertLessEqual(probe.orchestrator_modules, _SETTINGS_ONLY)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -148,7 +148,3 @@ class RecordRaceRealGitTest(
         run_git("checkout", "-q", "-B", _FLAT_BRANCH, cwd=self.work)
         _evidence._checkout_identity.return_value = ProbeAnswer.REFUTED
         return written
-
-
-if __name__ == "__main__":
-    unittest.main()

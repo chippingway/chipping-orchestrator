@@ -329,7 +329,3 @@ class RecordSubjectTest(unittest.TestCase):
                 self.assertIsNone(
                     review_subjects.ReviewSubject.requirements_recorded_in(recorded),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

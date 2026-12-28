@@ -122,7 +122,3 @@ class AdjudicatedRebaseJourneyTest(
         self._assert_reviewable()
         self._assert_owes_a_report(replayed)
         self._assert_decided_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

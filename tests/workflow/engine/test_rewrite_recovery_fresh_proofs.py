@@ -114,7 +114,3 @@ class FreshProofRecoveryTest(support.CapturedRunCase, unittest.TestCase):
 
         self.assert_abandoned(captured)
         self.assert_recovered(head)
-
-
-if __name__ == "__main__":
-    unittest.main()

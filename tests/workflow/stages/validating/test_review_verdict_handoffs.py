@@ -231,7 +231,3 @@ class HandedReplayTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
                     ),
                     (True, 1, 1, 1, None),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

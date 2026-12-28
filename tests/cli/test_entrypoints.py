@@ -136,7 +136,3 @@ class EmptyAllowlistLaunchTest(unittest.TestCase):
                 self.assertEqual(completed.returncode, 1, completed.stderr)
                 self.assertEqual(completed.stderr.splitlines()[-1:], [_MISSING_ALLOWLIST])
                 self.assertEqual(completed.stdout, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

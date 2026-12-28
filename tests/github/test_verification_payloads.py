@@ -278,7 +278,3 @@ class PayloadDecodingRefusalTest(unittest.TestCase):
             with self.subTest(label):
                 self.assertEqual(json.loads(payload), json.loads(written))
                 self.assertIsNone(_payloads.decode_evidence(payload))
-
-
-if __name__ == "__main__":
-    unittest.main()

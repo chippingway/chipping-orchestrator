@@ -155,7 +155,3 @@ class RewrittenSubjectRealGitTest(
         self.assertEqual(pushed[_squash_crashes.REVISION], rewritten)
         self.assertEqual(pushed[_support.LEASE], rewritten)
         self.assertEqual(self._commits_on_branch(), [REFERENCED_SUBJECT])
-
-
-if __name__ == "__main__":
-    unittest.main()

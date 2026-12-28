@@ -265,7 +265,3 @@ def _nextgeneration_state(recorded: dict) -> dict:
         **recorded,
         **_support.generation_state(_support.late_generation(generation=_support.NEXT_GENERATION)),
     }
-
-
-if __name__ == "__main__":
-    unittest.main()

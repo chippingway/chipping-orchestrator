@@ -258,7 +258,3 @@ def _retired_with_its_terminal_due(seeded) -> None:
     _umbrella_terminal._retired_cycle(state)
     github.seed_state(_support.PARENT_NUMBER, **{**state.state_data, _support.RESOLVED_STAMP: _support.CANCELLED_AT})
     github.comment(seeded.parent, receipt_for(_support.PARENT_NUMBER, CYCLE_ID))
-
-
-if __name__ == "__main__":
-    unittest.main()

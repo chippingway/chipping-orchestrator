@@ -243,7 +243,3 @@ class CapturedSourceTest(unittest.TestCase, HeldConflictDriftTicks):
         )
         self.dispatched(**_held.COMMITTED)
         self.finished(committed=True)
-
-
-if __name__ == "__main__":
-    unittest.main()

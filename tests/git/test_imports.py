@@ -105,7 +105,3 @@ class OwnerImportSiteTest(unittest.TestCase):
         # rather than stat-ing one path catches a copy planted anywhere the
         # interpreter would find it.
         self.assertIsNone(find_spec(_RETIRED_TRANSPORT))
-
-
-if __name__ == "__main__":
-    unittest.main()

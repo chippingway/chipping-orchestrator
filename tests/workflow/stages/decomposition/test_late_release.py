@@ -301,7 +301,3 @@ class OrderedRetryTest(_ReleaseCase, unittest.TestCase):
         )
         self.assertFalse(seeded.parent.closed)
         self.assertEqual(self.told(seeded), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

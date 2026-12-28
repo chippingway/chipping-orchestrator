@@ -146,7 +146,3 @@ class UnlandedBindingTest(unittest.TestCase, world._FixReportMixin):
             ),
             (1, self.revision, 1, _EVIDENCE[_EVIDENCE_FIELD], (ISSUE, LABEL_VALIDATING)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

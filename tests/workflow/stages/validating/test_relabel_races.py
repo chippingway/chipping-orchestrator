@@ -212,7 +212,3 @@ class RelabelRaceTest(
 
         kept = github.pinned_data(_support.APPROVAL_ISSUE).get(key) == standing
         return github, issue, (kept, ran, list(github.label_history))
-
-
-if __name__ == "__main__":
-    unittest.main()

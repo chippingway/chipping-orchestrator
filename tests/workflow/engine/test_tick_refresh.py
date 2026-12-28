@@ -386,7 +386,3 @@ def _released_ticks(case: CapturedCompletionTickTest, control: str) -> None:
     world.hand_edit(**captured.SETTLED)
     _ticked(case)
     case.assertTrue(world.on_the_advance())
-
-
-if __name__ == "__main__":
-    unittest.main()

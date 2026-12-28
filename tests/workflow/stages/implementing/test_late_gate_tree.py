@@ -225,7 +225,3 @@ class CleanedTreeRecoveryTest(support._GateCase, unittest.TestCase):
 
         self._assert_held(mocks)
         self.assertEqual(self.github.posted_comments, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

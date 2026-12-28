@@ -333,7 +333,3 @@ class MovedDuringVerificationTest(unittest.TestCase, rewrite_support.RewriteEvid
         self.during = moves
         with self.assertLogs(support.WORKFLOW_LOG, _LEVEL):
             return self.decide(support.REBASED_SHA)
-
-
-if __name__ == "__main__":
-    unittest.main()

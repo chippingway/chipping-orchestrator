@@ -310,7 +310,3 @@ class EnsureWorkflowLabelsTest(unittest.TestCase):
             {request[0] for request in self.gh.repo.method_calls},
             _BOOTSTRAP_REQUESTS,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

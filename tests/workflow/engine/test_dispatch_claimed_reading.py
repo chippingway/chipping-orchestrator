@@ -185,6 +185,3 @@ class ClosedAcrossTheGapTest(ObservedCloseCase, unittest.TestCase):
         owed = frozenset((_closed.OWNER_NUMBER,))
         self.assertEqual(self._observed(_closed.SPEC.slug), owed)
         self.stage.assert_not_called()
-
-if __name__ == "__main__":
-    unittest.main()

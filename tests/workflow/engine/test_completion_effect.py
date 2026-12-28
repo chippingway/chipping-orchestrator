@@ -206,7 +206,3 @@ class SourceRecheckTest(_HoldingCase):
         fetched = _MovedBehind(world, behind)
         with patch.object(world.github, "get_issue", side_effect=fetched):
             return world, _dispatch.observed(world, _dispatch.RoadOwner(), turn)
-
-
-if __name__ == "__main__":
-    unittest.main()

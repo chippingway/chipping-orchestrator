@@ -101,7 +101,3 @@ class AdjudicatedRequirementsTest(_docs._ChangedDocsWalk, unittest.TestCase):
         self.assertEqual(self.roles(), REPORTED_AGAIN[:2])
         reported = (refreshed["sha"], refreshed["requirements"])
         self.assertEqual(reported, (DOCS_HEAD, pinned["user_content_hash"]))
-
-
-if __name__ == "__main__":
-    unittest.main()

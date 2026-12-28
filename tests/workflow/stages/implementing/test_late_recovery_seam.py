@@ -525,7 +525,3 @@ class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
     def _lands_the_command(self) -> _LandsOneReply:
         """The operator writing their command, ready to hang on a step."""
         return _LandsOneReply(self)
-
-
-if __name__ == "__main__":
-    unittest.main()

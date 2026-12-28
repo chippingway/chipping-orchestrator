@@ -367,7 +367,3 @@ class RewriteDebtPaymentTest(unittest.TestCase):
             with self.subTest(name):
                 unproved = DEBT.owes_a_refresh(settled, head)
                 self.assertEqual((unproved, DEBT.owes_a_refresh(settled, head, squashed=True)), owed)
-
-
-if __name__ == "__main__":
-    unittest.main()

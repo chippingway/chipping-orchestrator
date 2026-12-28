@@ -129,7 +129,3 @@ class CorrectedParkReplyTest(unittest.TestCase, _parked._ParkedDecompositionCase
     def _corrected_parks(self) -> int:
         """How many notices on the thread are parks a correction's own answer took."""
         return sum(_CORRECTED_PARK in body for body in self._said())
-
-
-if __name__ == "__main__":
-    unittest.main()

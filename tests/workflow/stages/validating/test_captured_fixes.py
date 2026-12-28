@@ -812,7 +812,3 @@ class LostHandoffTest(unittest.TestCase, _held.CapturedFixTicks):
                 (2, 2),
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -363,7 +363,3 @@ class PrTitleSelectionTest(unittest.TestCase):
         return titles._pr_title_from_commit_or_issue(
             issue, first_subject, prefix,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

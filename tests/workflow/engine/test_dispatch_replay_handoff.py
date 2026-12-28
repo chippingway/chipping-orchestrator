@@ -123,7 +123,3 @@ class HeldPairTest(_HandoffDispatchCase):
         self.assertEqual(len(notices), 1)
         self.assertIn(_RECONCILE, notices[0])
         self.assertNotIn(_PUT_BACK, notices[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

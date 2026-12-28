@@ -115,7 +115,3 @@ class ExpandedTest(unittest.TestCase):
                 self.assertRaisesRegex(UnitSyntaxError, re.escape("the value of X holds a ${ expansion other than")),
             ):
                 expanded(rvalue, _ENVIRONMENT, "X")
-
-
-if __name__ == "__main__":
-    unittest.main()

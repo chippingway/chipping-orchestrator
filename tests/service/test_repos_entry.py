@@ -132,7 +132,3 @@ class OptionalFieldValidatorTest(unittest.TestCase):
         ):
             with self.subTest(raw=raw):
                 self.assertEqual(refusal(validator, raw), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

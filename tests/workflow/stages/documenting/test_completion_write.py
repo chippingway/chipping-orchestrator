@@ -167,7 +167,3 @@ class RefusedCompletionTest(unittest.TestCase, gate._DocsGateFixtureMixin):
         self._settled_tick(github, issue)
 
         self._assert_completed_once(github, gate.HANDOFF_NOTICE)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -161,7 +161,3 @@ class ParkReadbackTest(unittest.TestCase):
                         if name not in _PROMOTED
                     },
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

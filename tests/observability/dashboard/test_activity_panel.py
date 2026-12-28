@@ -186,7 +186,3 @@ class ActivityHeatmapTest(unittest.TestCase):
         self.assertEqual(handed, sentinel)
         self.assertIsInstance(handed, dict)
         self.assertIsNot(handed, sentinel)
-
-
-if __name__ == "__main__":
-    unittest.main()

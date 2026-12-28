@@ -571,7 +571,3 @@ class MovedDuringPublicationTest(unittest.TestCase, support.VerificationEvidence
             fresh.labels.append(FakeLabel("paused"))
         else:
             fresh.labels = [FakeLabel(LABEL_DONE)]
-
-
-if __name__ == "__main__":
-    unittest.main()

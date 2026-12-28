@@ -500,7 +500,3 @@ class _SeamReader:
         if self._original is None:
             return _SEAM_ANSWERS[self._seam]
         return self._original(*args, **kwargs)
-
-
-if __name__ == "__main__":
-    unittest.main()

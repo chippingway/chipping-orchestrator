@@ -462,7 +462,3 @@ class ParkAwaitingHumanAnalyticsRecordTest(unittest.TestCase):
             **correlation,
         )
         return park_issue
-
-
-if __name__ == "__main__":
-    unittest.main()

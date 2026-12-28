@@ -231,7 +231,3 @@ class DiscussionInterruptedRoundTest(unittest.TestCase, _DiscussionWorkflowMixin
         self.assertIsNone(pinned_data.get(KEY_PARK_REASON))
         # The anchor stays, so the next tick can classify anything it left.
         self.assertEqual(pinned_data[_support.KEY_ROUND_SHA], _support.HEAD_BEFORE_ROUND)
-
-
-if __name__ == "__main__":
-    unittest.main()

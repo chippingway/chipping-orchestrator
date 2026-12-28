@@ -192,7 +192,3 @@ def _owner_with_a_live_cycle() -> FakeGitHubClient:
     ))
     github.seed_state(_OWNER_NUMBER, **state.state_data)
     return github
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -336,7 +336,3 @@ class UnsettledTransferTest(unittest.TestCase):
                 self.assertIs(world.state.withheld, edited)
                 self.assertIn(support.FIELD, world.record())
                 self.assertIs(_stage(world) is None, edited, "a capture damaged meanwhile is kept, not written back")
-
-
-if __name__ == "__main__":
-    unittest.main()

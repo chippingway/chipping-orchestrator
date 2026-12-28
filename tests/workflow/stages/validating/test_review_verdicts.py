@@ -412,7 +412,3 @@ class ReturnedVerdictRoomTest(unittest.TestCase):
 
         self.assertFalse(_verdicts.records_the_verdict(retried, CLAIMING, PENDING))
         self.assertEqual(retried.state_data, before)
-
-
-if __name__ == "__main__":
-    unittest.main()

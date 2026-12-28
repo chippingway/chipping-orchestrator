@@ -184,7 +184,3 @@ class HostConfigurationTest(unittest.TestCase):
     def _fill(self, setting: str) -> str:
         """`setting` with this case's clone and logs directory in place."""
         return setting.format(repos=self._repos, log_dir=self._log_dir)
-
-
-if __name__ == "__main__":
-    unittest.main()

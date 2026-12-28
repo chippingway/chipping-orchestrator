@@ -291,7 +291,3 @@ class EscapedInFullTest(unittest.TestCase):
         commit = _report_commits.ReportCommit(filled.github, filled.issue, filled.state)
         self.assertIsNotNone(pending)
         self.assertFalse(_settling.prepares(commit, pending))
-
-
-if __name__ == "__main__":
-    unittest.main()

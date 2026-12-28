@@ -291,7 +291,3 @@ class RefusedInvalidationTest(_SettledCarry, unittest.TestCase):
 
                 self.assertEqual(self.standing(), self.invalidated())
                 self.assertEqual(self.gh.write_state_calls - writes, int(failure == "refused"))
-
-
-if __name__ == "__main__":
-    unittest.main()

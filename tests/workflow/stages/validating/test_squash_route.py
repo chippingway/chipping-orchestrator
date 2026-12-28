@@ -236,7 +236,3 @@ class UnapprovedCollapseRouteTest(
         else:
             state.set(key, edited)
         github.write_pinned_state(issue, state)
-
-
-if __name__ == "__main__":
-    unittest.main()

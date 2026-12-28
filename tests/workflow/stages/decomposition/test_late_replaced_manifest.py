@@ -274,7 +274,3 @@ def _replaced(original: _Original, label: str = _support.UMBRELLA) -> SeededUmbr
     )
     seeded.replaced()
     return seeded
-
-
-if __name__ == "__main__":
-    unittest.main()

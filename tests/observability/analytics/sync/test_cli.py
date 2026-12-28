@@ -160,7 +160,3 @@ class CommandClockTest(unittest.TestCase):
             _CLOCK_TOLERANCE_SECONDS,
             f"stdout says {printed_at}, not UTC",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

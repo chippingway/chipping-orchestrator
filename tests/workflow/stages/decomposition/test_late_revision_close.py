@@ -316,7 +316,3 @@ class _LatchesWhileRunning:
         """Answer the run, having latched the close inside it."""
         self._case._latch_close(REPO_SLUG, LATE_ISSUE_NUMBER)
         return agent_reply(self._reply)
-
-
-if __name__ == "__main__":
-    unittest.main()

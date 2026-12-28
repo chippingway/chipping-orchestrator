@@ -57,7 +57,3 @@ class ImportCostTest(unittest.TestCase):
 
     def test_it_plants_no_other_owner(self) -> None:
         self.assertEqual(_imported_orchestrator_modules(_OWNER), _PACKAGE_CHAIN)
-
-
-if __name__ == "__main__":
-    unittest.main()

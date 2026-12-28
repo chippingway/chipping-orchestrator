@@ -178,7 +178,3 @@ class RecordCoercionTest(unittest.TestCase):
                 )
                 assert run is not None
                 self.assertEqual(getattr(run, field), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

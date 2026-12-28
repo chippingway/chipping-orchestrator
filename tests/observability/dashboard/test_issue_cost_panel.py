@@ -217,7 +217,3 @@ class IssueCostEmptyStateTest(unittest.TestCase):
         self.assertEqual(
             issue_cost_panel.NO_AGENT_EXITS_MESSAGE, _NO_AGENT_EXITS,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

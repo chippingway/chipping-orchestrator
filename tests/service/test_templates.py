@@ -95,7 +95,3 @@ class TemplateNameTest(unittest.TestCase):
         for name in ("__init__.py", "templates.py", ".env"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 template_text(name)
-
-
-if __name__ == "__main__":
-    unittest.main()

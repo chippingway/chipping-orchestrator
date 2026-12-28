@@ -104,7 +104,3 @@ class RewriteToFreshReviewTest(_journey._SquashRebaseJourney, unittest.TestCase)
             (_journey.REBASED, _journey.REBASED, approved),
         )
         self.assertEqual(_review_subjects.ReviewSubject.commit_recorded_in(approved), _journey.REBASED)
-
-
-if __name__ == "__main__":
-    unittest.main()

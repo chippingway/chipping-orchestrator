@@ -432,7 +432,7 @@ group. pipx installs the polling runtime without dashboard dependencies. Streaml
 `plotly`, and every dashboard owner the page composes — the chart owners that reach Plotly and the plotly-free theme
 among them — are imported inside the pass that reaches them — importing the launch path from a test or non-dashboard
 caller does not require the group to be installed. A regression-guard test in
-`tests/apps/test_analytics_dashboard_launch.py` asserts that loading `orchestrator.apps.analytics_dashboard` keeps
+`tests/apps/test_dashboard_launch.py` asserts that loading `orchestrator.apps.analytics_dashboard` keeps
 `streamlit`, `pandas`, `plotly`, and `orchestrator.observability.dashboard.charts` out of `sys.modules`.
 
 **Module layout.** `orchestrator/apps/analytics_dashboard.py` is the canonical `streamlit run` target, the only one, and
@@ -446,7 +446,7 @@ own rather than a handle threaded down.
 
 The repo-root `sys.path` shim that lets `streamlit run` resolve the absolute `orchestrator.*` imports comes from
 `orchestrator/apps/bootstrap.py` (`ensure_repo_root_on_path`), the one both pages take it from.
-`tests/apps/test_analytics_dashboard_launch.py` reproduces the analytics page's launch shape without installing
+`tests/apps/test_dashboard_launch.py` reproduces the analytics page's launch shape without installing
 Streamlit: the file executes with only its own directory on `sys.path` (Streamlit's shape, not the repo root's), a decoy
 `orchestrator` package sitting behind it on the path cannot answer for the real one, and a package import resolves its
 shim qualified — so a stray top-level `bootstrap` is never probed.

@@ -646,7 +646,3 @@ class MergedPlanHandoffTest(unittest.TestCase):
         return _anchoring._anchor_pr_worktree(
             self._repo.spec, _support.ISSUE_NUMBER, branch=_support.ISSUE_BRANCH, head_sha="",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -258,7 +258,3 @@ class LegacyPostTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
             ),
             (1, ((quoted,), True), None),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

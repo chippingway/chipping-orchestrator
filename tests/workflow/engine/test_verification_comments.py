@@ -87,7 +87,3 @@ class VerificationArtifactLedgerTest(unittest.TestCase):
             [artifact_reading.landed_id, report_reading.landed_id],
         )
         self.assertEqual(len(self.pull_request.issue_comments), 2)
-
-
-if __name__ == "__main__":
-    unittest.main()

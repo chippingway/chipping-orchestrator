@@ -367,7 +367,3 @@ def _seed_human_feedback(case) -> None:
         pending_fix_issue_max_id=FEEDBACK_ID,
     )
     world.replied(case, "please look again")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -196,7 +196,3 @@ class _FailingOnce:
             return self._reading(number)
         self.failed = True
         raise ConnectionError("github unreachable")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -73,7 +73,3 @@ class RebaseCheckoutTest(unittest.TestCase):
         if state.get(_REPLAY_FROM):
             self.identity.return_value = ProbeAnswer.REFUTED
         return written
-
-
-if __name__ == "__main__":
-    unittest.main()

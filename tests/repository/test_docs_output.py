@@ -217,7 +217,3 @@ class PublishedSiteTest(unittest.TestCase):
             published = self._published_site()
         self.assertEqual(published, site)
         return _site_problems(published, docs)
-
-
-if __name__ == "__main__":
-    unittest.main()

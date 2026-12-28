@@ -149,7 +149,3 @@ class StrandedGuardNoticeTest(GuardedLateCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertFalse(pinned.get(KEYS.awaiting))
         self.assertNotIn(KEYS.park_notice, pinned)
-
-
-if __name__ == "__main__":
-    unittest.main()

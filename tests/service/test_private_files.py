@@ -127,7 +127,3 @@ class WritePrivateTest(_ScratchCase):
                     write_private(self._path, _NEW, replace=replace)
 
                 self.assertEqual(self._left_behind(), before)
-
-
-if __name__ == "__main__":
-    unittest.main()

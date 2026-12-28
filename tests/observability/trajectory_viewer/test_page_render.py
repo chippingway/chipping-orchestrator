@@ -117,7 +117,3 @@ class WholePageTest(unittest.TestCase):
         st.expander.assert_called_once()
         self.assertEqual(st.selectbox.call_count, 3)
         self.assertIn("1 of 1 recorded", _markdown(st))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -84,7 +84,3 @@ class RedactedUrlTest(unittest.TestCase):
         # libpq treats them as case-insensitive, so `?PASSWORD=` must not slip
         # past the filter.
         self.assertNotIn("secret", redact_db_url("postgresql://h/db?PASSWORD=secret"))
-
-
-if __name__ == "__main__":
-    unittest.main()

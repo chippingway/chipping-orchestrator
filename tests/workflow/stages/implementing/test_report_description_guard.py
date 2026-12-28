@@ -417,7 +417,3 @@ class DescriptionVerdictTest(unittest.TestCase, _ReusedPullRequest):
             (verdict, unread.call_count, self.live.body, self.notices()),
             (None, 1, _own_description(), []),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

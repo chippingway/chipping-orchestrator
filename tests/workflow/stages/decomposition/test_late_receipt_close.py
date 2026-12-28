@@ -195,7 +195,3 @@ def _scan_of(github: _fakes.FakeGitHubClient):
     return _parents._read_child_labels(
         github, github.get_issue(PARENT_NUMBER), list(_SIBLINGS),
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

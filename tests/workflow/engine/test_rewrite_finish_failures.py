@@ -124,7 +124,3 @@ class FailureNoticeTest(unittest.TestCase, finish_support.RewriteFinishCase):
             (readings.failure(pinned), readings.attempt(pinned)),
             (None, readings.RETIRED),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

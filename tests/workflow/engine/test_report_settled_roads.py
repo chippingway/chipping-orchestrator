@@ -93,7 +93,3 @@ class SettledRoadTest(unittest.TestCase, support.ReportTransactionCase):
                     (parks, parks, parks),
                 )
                 self.assertEqual(support.report_comments(self), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

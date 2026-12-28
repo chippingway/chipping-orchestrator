@@ -297,7 +297,3 @@ class FlaggedParkStandsTest(unittest.TestCase, _FlaggedTicks):
         self._retries(github, issue, killed).assert_called_once()
         self._retries(github, issue).assert_not_called()
         self.assertEqual(self._pinned(github, _stops.PARKED_ON), (_stops.CONTINUE_ID,))
-
-
-if __name__ == "__main__":
-    unittest.main()

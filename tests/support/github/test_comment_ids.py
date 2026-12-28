@@ -217,7 +217,3 @@ class CommentIdSourceTest(_IdSpaceCase, unittest.TestCase):
         posted = self._minted_pr_comment()
 
         self.assertGreater(self._minted_comment(), posted)
-
-
-if __name__ == "__main__":
-    unittest.main()

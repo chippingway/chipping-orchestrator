@@ -199,7 +199,3 @@ class MovedAfterThePushTest(support._GateCase, unittest.TestCase):
         self._assert_no_agent(mocks)
         self._assert_unmeasured(mocks)
         self.assertIn(_VALIDATING, self.github.label_history)
-
-
-if __name__ == "__main__":
-    unittest.main()

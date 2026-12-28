@@ -47,7 +47,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-from tests.repository import analytics_db_test_support as analytics, deployment_test_support as support
+from tests.repository import (
+    analytics_db_test_support as analytics,
+    deployment_test_support as support,
+    docker_stand_in_test_support as stand_in,
+)
 
 _CONFIG = "config"
 _RENDER = (_CONFIG, "--format", "json")
@@ -397,7 +401,7 @@ class AgentServiceRenderTest(_ComposeCase):
 class DeploymentCheckTest(_ComposeCase):
     def setUp(self) -> None:
         super().setUp()
-        self.path = support.fake_docker(self.enterContext)
+        self.path = stand_in.fake_docker(self.enterContext, support.FAKE_DOCKER)
         # Links from the logs leaf into the clone, which no sink may reach through.
         clone = self.deployment.project / support.CLONE
         (self.deployment.logs / "archive").symlink_to(clone, target_is_directory=True)
@@ -464,7 +468,3 @@ class DeploymentCheckTest(_ComposeCase):
                 ran = self.run_script(*arguments, **settings)
                 self.assertEqual(ran.returncode, status, ran.stderr)
                 self.assertIn(self.fill(said), ran.stderr)
-
-
-if __name__ == "__main__":
-    unittest.main()

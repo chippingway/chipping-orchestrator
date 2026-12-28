@@ -127,7 +127,3 @@ class SignalledDispatchTest(unittest.TestCase):
             dispatch.run(tick_probe)
 
             self.assertEqual(tick_probe.beta_results, [False])
-
-
-if __name__ == "__main__":
-    unittest.main()

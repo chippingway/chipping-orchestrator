@@ -3,7 +3,6 @@
 """What `configure` refuses an answer with, before anything is written."""
 from __future__ import annotations
 
-import unittest
 from collections.abc import Callable
 from pathlib import Path
 
@@ -104,7 +103,3 @@ class ConfigureRefusalTest(_support.ConfigureCase):
         # Before the answers are read: an empty author list is never named.
         self.assertEqual(self._refused(authors=""), paths.source_checkout_refusal("configure", _REPO_ROOT))
         self.assertFalse(self._settings_file.parent.exists())
-
-
-if __name__ == "__main__":
-    unittest.main()

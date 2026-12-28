@@ -85,7 +85,3 @@ class ImportCostTest(unittest.TestCase):
             _planted_here(_OPTIONS_MODULE),
             tuple(sorted((*_ROOT_MODULES, _PACKAGE, _OPTIONS_MODULE))),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

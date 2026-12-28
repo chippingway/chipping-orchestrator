@@ -221,7 +221,3 @@ class KnownThroughTest(unittest.TestCase):
             issue.comments.append(FakeComment(id=found, body="b"))
         conversation = [FakeComment(id=pr_comment_id, body="pr")]
         return _thread_delivery.known_through_both(github, issue, thread, conversation)
-
-
-if __name__ == "__main__":
-    unittest.main()

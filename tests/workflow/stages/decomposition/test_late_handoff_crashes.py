@@ -240,7 +240,3 @@ class HandoffBoundaryTest(LateSplitCase, unittest.TestCase):
         self.assertEqual(
             len(self.github.deleted_remote_branches), 2,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

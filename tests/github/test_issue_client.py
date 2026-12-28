@@ -261,7 +261,3 @@ class CreateChildIssueAlwaysUsesParentRepoTest(unittest.TestCase):
             )
 
         client.repo.create_issue.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

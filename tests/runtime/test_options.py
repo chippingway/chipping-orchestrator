@@ -115,7 +115,3 @@ class MisplacedRunFlagTest(unittest.TestCase):
             _command_parser().parse_args(argv)
         self.assertEqual(stopped.exception.code, _USAGE_ERROR)
         return stderr.getvalue()
-
-
-if __name__ == "__main__":
-    unittest.main()

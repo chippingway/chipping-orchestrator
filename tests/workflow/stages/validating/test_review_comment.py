@@ -289,7 +289,3 @@ class ResolvedOverTest(unittest.TestCase):
             bound is not None,
         )
         self.assertEqual((state.state_data, state.comment_id), (_in_hand(), PINNED_ID))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -221,7 +221,3 @@ class BindingFormTest(unittest.TestCase):
             defined = module_level_names(module, from_imports=False)
         self.assertEqual(imported, _IMPORT_BOUND)
         self.assertEqual(defined, _SELF_BOUND)
-
-
-if __name__ == "__main__":
-    unittest.main()

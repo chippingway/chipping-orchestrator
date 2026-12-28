@@ -368,7 +368,3 @@ class StrandedTest(_UnrecordedChildCase):
             created = self.github.get_issue(orphan)
             created.body = created.body.replace(claimed, "")
         return first.number
-
-
-if __name__ == "__main__":
-    unittest.main()

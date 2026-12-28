@@ -230,7 +230,3 @@ class RefUpdateSerializationTest(unittest.TestCase):
                 self.assertFalse(thread.is_alive())
 
         self.assertEqual(probe.maximum_in_flight, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

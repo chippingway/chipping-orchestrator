@@ -116,7 +116,3 @@ class DirectTickTest(unittest.TestCase):
 
         self.assertEqual(recorder.processed, [1, 3])
         self.assertTrue(any(_FAILED_LINE in line for line in said), said)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -238,7 +238,3 @@ class SiteNavigationTest(unittest.TestCase):
 
     def _page(self, name: str) -> _site_support.SitePage:
         return _site_support.SitePage(self.site / name)
-
-
-if __name__ == "__main__":
-    unittest.main()

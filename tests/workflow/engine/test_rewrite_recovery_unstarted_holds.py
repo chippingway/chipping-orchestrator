@@ -207,7 +207,3 @@ class UnstartedClearCheckpointTest(support.VerificationRecoveryCase, unittest.Te
         moved = self.gh.read_pinned_state(self.issue)
         moved.set(readings.KEY_PENDING_PUSH, _MOVED_ANCHOR)
         self.gh.write_pinned_state(self.issue, moved)
-
-
-if __name__ == "__main__":
-    unittest.main()

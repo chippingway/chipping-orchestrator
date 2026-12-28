@@ -118,7 +118,3 @@ class StaleSettlementRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         self.assertEqual(readings.pinned(self)[readings.KEY_REVISION_FLOOR], floor)
         self.assert_recovered(head)
         self.assertEqual(self.runs(), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

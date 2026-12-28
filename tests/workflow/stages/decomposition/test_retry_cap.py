@@ -551,7 +551,3 @@ class CorrectionCapTest(unittest.TestCase, _corrected.CorrectionTickCase):
         self.assertEqual(self.pinned()[KEY_PARK_REASON], support.PARK_RETRY_CAP)
         self.assertEqual(self.stage(), _corrected.PENDING)
         self.assertEqual(len(self.said()), 1, "the retry-cap park is said once")
-
-
-if __name__ == "__main__":
-    unittest.main()

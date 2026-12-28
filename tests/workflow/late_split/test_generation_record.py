@@ -219,7 +219,3 @@ class BoundaryTest(unittest.TestCase):
         )
 
         self.assertEqual(again.cancelled_phase, LatePhase.CLEANING_UP)
-
-
-if __name__ == "__main__":
-    unittest.main()

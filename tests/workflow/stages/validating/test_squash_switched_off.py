@@ -330,7 +330,3 @@ class SquashLeavesOneCommitAloneTest(
                 squash_run.push_mock.assert_not_called()
                 self.assertEqual(self._head_sha(), original_head)
                 self.assertEqual(self._commits_on_branch(), [committed])
-
-
-if __name__ == "__main__":
-    unittest.main()

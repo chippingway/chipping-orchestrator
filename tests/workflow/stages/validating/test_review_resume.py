@@ -710,6 +710,3 @@ class ReplacedVerdictTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         case.github.write_pinned_state(case.issue, state)
         # The comment as that write left it, for a case to see nothing was written over it.
         case.replaced = case.pinned()
-
-if __name__ == "__main__":
-    unittest.main()

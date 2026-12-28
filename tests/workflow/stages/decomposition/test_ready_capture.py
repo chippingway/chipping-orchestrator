@@ -93,7 +93,3 @@ class ReadyCaptureTest(unittest.TestCase, _PatchedWorkflowMixin, _support.ReadyT
             head_shas=_HEADS,
         )
         return mocks[_support.RUN_AGENT].call_count
-
-
-if __name__ == "__main__":
-    unittest.main()

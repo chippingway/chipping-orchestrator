@@ -63,7 +63,3 @@ class BacklogLabelSkipsProcessingTest(unittest.TestCase):
             _issue_processing._process_issue(gh, _TEST_SPEC, issue)
 
         pickup_mock.assert_called_once_with(gh, _TEST_SPEC, issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

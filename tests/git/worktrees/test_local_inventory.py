@@ -343,7 +343,3 @@ class LocalInventoryRealGitTest(unittest.TestCase):
             self.world.branch(self.clone, branch)
         self.world.checkout(self.widget, BOTH_SIDES_ISSUE_NUMBER)
         self.world.checkout(self.widget, CHECKOUT_ONLY_ISSUE_NUMBER)
-
-
-if __name__ == "__main__":
-    unittest.main()

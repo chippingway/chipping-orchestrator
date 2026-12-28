@@ -137,7 +137,3 @@ class ResolvingConflictTransientOverHumanParkTest(
                 push_branch=True,
                 head_shas=[BEFORE_HEAD, RESOLVED_HEAD_SHA],
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

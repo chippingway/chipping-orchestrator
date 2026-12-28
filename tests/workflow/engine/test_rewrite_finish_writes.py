@@ -221,8 +221,3 @@ class UnconfirmedAnnouncementTest(unittest.TestCase):
         durable = world.pinned()
         recorded = (durable.get(support.KEY_ANNOUNCED), durable[readings.KEY_ANNOUNCED_EVENT])
         self.assertEqual(recorded, (None, support.LANDED))
-
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -524,7 +524,3 @@ class LostHandoffTest(unittest.TestCase, _held.HeldDriftTicks):
                 self.dispatched(**_held.COMMITTED)
             except SystemExit:
                 self.assertNotEqual(lost, _fixes.ANSWER)
-
-
-if __name__ == "__main__":
-    unittest.main()

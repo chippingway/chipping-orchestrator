@@ -15,7 +15,6 @@ nothing at all.
 from __future__ import annotations
 
 import json
-import unittest
 from dataclasses import replace
 from types import MappingProxyType
 from unittest.mock import patch
@@ -190,7 +189,3 @@ class StorableTextTest(_support.SinkCase):
                 text = prepared.extras[field][_support.TEXT]
                 self.assertEqual(text.count(_REPLACED), 2)
                 self.assertNotIn("\x00", text)
-
-
-if __name__ == "__main__":
-    unittest.main()

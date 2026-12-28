@@ -79,7 +79,3 @@ class SchedulerConstructionTest(unittest.TestCase):
             (scheduler.global_cap, scheduler.per_repo_cap),
             (_GLOBAL_CAP, _PER_REPO_CAP),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

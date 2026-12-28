@@ -97,7 +97,3 @@ class InvocationReadingTest(unittest.TestCase):
         for name, encoded in _UNREADABLE:
             with self.subTest(field=name):
                 self.assertIsNone(identity.recorded_invocation(encoded))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -285,10 +285,6 @@ class SemanticIdentityTest(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ClaimedExemptionTest(unittest.TestCase):
     """Telling a comment that never had a verdict from one something damaged.
 

@@ -223,7 +223,3 @@ class TracedRunCostTest(unittest.TestCase):
         event = _read_one_event(_STAGE_ENTER_ROW)
         self.assertEqual(event.event, _STAGE_ENTER)
         assertions.assert_row_fields(self, event, _UNCORRELATED)
-
-
-if __name__ == "__main__":
-    unittest.main()

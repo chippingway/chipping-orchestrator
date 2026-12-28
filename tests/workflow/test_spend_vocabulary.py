@@ -59,7 +59,3 @@ class SpendableFieldVocabularyTest(unittest.TestCase):
         self.assertEqual(
             _spends.SPENDABLE_FIELDS, frozenset(_ROUTE_SPEND_KEYS),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

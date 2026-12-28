@@ -95,7 +95,3 @@ class KpiGridTest(unittest.TestCase):
         self.assertIn("repeat(5, 1fr)", css.EXTRA_CSS)
         self.assertIn("@media (max-width: 1080px)", css.EXTRA_CSS)
         self.assertIn("repeat(2, 1fr)", css.EXTRA_CSS)
-
-
-if __name__ == "__main__":
-    unittest.main()

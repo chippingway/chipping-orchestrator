@@ -524,7 +524,3 @@ class OwedCarryTest(_support.SquashedRoundWorld, unittest.TestCase):
         room = MAX_PINNED_BODY - len(pinned_state_body(filling.state_data))
         filling.set(_FILLER, "y" * room)
         self.github.write_pinned_state(self.issue, filling)
-
-
-if __name__ == "__main__":
-    unittest.main()

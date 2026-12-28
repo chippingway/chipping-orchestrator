@@ -59,13 +59,12 @@ USER agent
 """
 
 _DOCKER = "docker"
-_EXECUTABLE = 0o755
 # A Docker CLI that answers what the check asks the daemon from FAKE_*
 # settings; with FAKE_RECORD set, records in that file each one-off container,
 # Compose's included, and each start it is asked for, and the Compose file a
 # start reads from its input, in place of running them; and hands everything
 # else to the real CLI.
-_FAKE_DOCKER = """#!/bin/sh
+FAKE_DOCKER = """#!/bin/sh
 case "$1 $2" in
     "info --format") echo "${FAKE_DOCKER_ROOT:-/var/lib/docker}"; exit 0 ;;
     "volume inspect")
@@ -252,20 +251,6 @@ class Deployment:
             command, capture_output=True, text=True, check=False, timeout=TIMEOUT, env=scrubbed,
             stdin=subprocess.DEVNULL,
         )
-
-
-def fake_docker(enter: Callable) -> str:
-    """A PATH that finds a stand-in Docker CLI, in a directory `enter` removes, ahead of the session's.
-
-    `enter` is a case's `enterContext`. The stand-in answers the check's
-    questions of the daemon itself and hands every Compose rendering to the
-    real CLI, so the script's checks need the Compose CLI alone.
-    """
-    directory = Path(enter(TemporaryDirectory()))
-    fake = directory / _DOCKER
-    fake.write_text(_FAKE_DOCKER.replace("REAL", str(analytics.DOCKER)), encoding=ENCODING)
-    fake.chmod(_EXECUTABLE)
-    return f"{directory}{os.pathsep}{os.environ['PATH']}"
 
 
 def built_images(enter: Callable, cleanup: Callable) -> tuple[str, str]:

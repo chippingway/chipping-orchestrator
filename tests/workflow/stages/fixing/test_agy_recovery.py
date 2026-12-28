@@ -532,7 +532,3 @@ class FixingAGYRefusalTest(
         pinned = scenario.github.pinned_data(support.ISSUE)
         self.assertEqual(pinned.get("dev_resume_count"), 0)
         self.assertEqual(pinned.get(support.DEV_SESSION_ID), "new-rotated-sess")
-
-
-if __name__ == "__main__":
-    unittest.main()

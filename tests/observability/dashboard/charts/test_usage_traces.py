@@ -219,7 +219,3 @@ class TokenStackTest(unittest.TestCase):
                 self.assertEqual(
                     set(_named(_stacked(backend_rows, mode))), expected,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

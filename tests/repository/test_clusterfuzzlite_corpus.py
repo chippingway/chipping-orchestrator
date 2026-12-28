@@ -246,7 +246,3 @@ class MainTest(_RestoreCase):
             "GITHUB_TOKEN": support.TOKEN,
             "GITHUB_STEP_SUMMARY": str(self.summary),
         })
-
-
-if __name__ == "__main__":
-    unittest.main()

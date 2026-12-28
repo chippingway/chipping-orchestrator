@@ -327,7 +327,3 @@ class PackageDirectoryTest(unittest.TestCase):
             with self.subTest(package=str(relative)):
                 mirrored = TESTS_ROOT / relative / "__init__.py"
                 self.assertTrue(mirrored.is_file())
-
-
-if __name__ == "__main__":
-    unittest.main()

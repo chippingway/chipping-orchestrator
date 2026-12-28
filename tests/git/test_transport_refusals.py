@@ -194,6 +194,3 @@ class SiteRefusalTest(unittest.TestCase):
         # No askpass script is written for an operation that was refused.
         opened.assert_not_called()
         return answered, logged, [_spawned(called) for called in run.call_args_list]
-
-if __name__ == "__main__":
-    unittest.main()

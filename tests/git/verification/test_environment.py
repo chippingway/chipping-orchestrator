@@ -257,7 +257,3 @@ class VerifyCommandEnvironmentTest(
         # The stripped secret values must not appear verbatim anywhere
         # in the captured output (env strip, not redaction-only).
         self._assert_production_values_hidden(run.output)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -287,7 +287,3 @@ class DeferredReleaseTest(unittest.TestCase):
             created.body = f"{created.body}\n\nsee also {change.named}"
         if change.restamped:
             _restamp(github, created, index=_split.replacements(github).index(dependent))
-
-
-if __name__ == "__main__":
-    unittest.main()

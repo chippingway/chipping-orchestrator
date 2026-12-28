@@ -290,7 +290,3 @@ class _Beside:
         reading.state_data.update(self._written)
         self._github.write_pinned_state(self._issue, reading)
         return self._answer
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -263,7 +263,3 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             scenario,
             watermark=RETRY_COMMENT_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

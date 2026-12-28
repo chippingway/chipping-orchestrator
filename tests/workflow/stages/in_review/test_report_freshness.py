@@ -352,7 +352,3 @@ class CompletedReportFreshnessTest(_completion._CompletionFixture, unittest.Test
                 self.assertEqual(self.pings(), [])
                 self.doCleanups()
                 self.setUp()
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -397,7 +397,3 @@ class BaseStandingTest(unittest.TestCase, finish_support.RewriteFinishCase):
         self.rewrites(head)
         self.world.base = standing
         self.enterContext(patch.object(config, "VERIFY_COMMANDS", commands))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -134,7 +134,3 @@ class ResumedTest(unittest.TestCase):
         request = _source.resumed(_TEST_SPEC, world.issue, support.source(world))
 
         self.assertEqual(request.cwd, launch_support.CHECKOUT)
-
-
-if __name__ == "__main__":
-    unittest.main()

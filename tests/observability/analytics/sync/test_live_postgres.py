@@ -348,7 +348,3 @@ class LiveSchemaTest(unittest.TestCase):
             cur.execute("SELECT COUNT(*) FROM analytics_events")
             row = cur.fetchone()
         return int(row[0]) if row else 0
-
-
-if __name__ == "__main__":
-    unittest.main()

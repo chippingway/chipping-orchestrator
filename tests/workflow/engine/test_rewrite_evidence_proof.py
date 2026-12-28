@@ -143,6 +143,3 @@ class RefusedReadingTest(unittest.TestCase, captured_support.CapturedEvidenceCas
         self.assertEqual((proved.verdict, proved.refusal), (_HOLD, _UNREAD))
         self.assertEqual((moved, held.refusal), (None, _UNREAD))
         self.assert_dormant()
-
-if __name__ == "__main__":
-    unittest.main()

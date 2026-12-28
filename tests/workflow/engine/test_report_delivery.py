@@ -1170,6 +1170,3 @@ class DeliveredReportBindingTest(unittest.TestCase):
 
                 self.assertEqual(state.state_data, before)
                 self.assertFalse(_record_state.carries_pending_report(state))
-
-if __name__ == "__main__":
-    unittest.main()

@@ -198,7 +198,3 @@ class AbandonedCarryRealGitTest(git_support.RealGitFinishCase, unittest.TestCase
             (self.runs(), readings.attempt(readings.pinned(self))),
             (0, readings.RETIRED),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

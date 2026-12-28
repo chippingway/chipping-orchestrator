@@ -132,7 +132,3 @@ class SkillTriggersHtmlTest(unittest.TestCase):
         rendered = _rendered(_CohortCase(role=_ROLE_WITH_MARKUP))
         self.assertIn("dev&lt;&amp;&gt;", rendered)
         self.assertNotIn(_ROLE_WITH_MARKUP, rendered)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -290,7 +290,3 @@ class InterruptedRebaseTest(_CleanRebaseCase, unittest.TestCase):
         )
         resumed.run(self)
         return resumed
-
-
-if __name__ == "__main__":
-    unittest.main()

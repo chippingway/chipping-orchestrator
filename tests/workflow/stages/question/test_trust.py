@@ -222,7 +222,3 @@ class HandleQuestionResumeTrustFilterTest(
         # answer posted.
         mocks[RUN_AGENT].assert_not_called()
         self.assertEqual(gh.posted_comments, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

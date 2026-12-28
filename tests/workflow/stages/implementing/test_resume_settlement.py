@@ -677,7 +677,3 @@ class CommittedRunParkTest(_support._ParkedThread, unittest.TestCase):
             **run_options,
         )
         return spoke, landing
-
-
-if __name__ == "__main__":
-    unittest.main()

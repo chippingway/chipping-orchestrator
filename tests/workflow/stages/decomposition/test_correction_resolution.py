@@ -280,7 +280,3 @@ class RetirementTest(unittest.TestCase):
         self.assertEqual(_records.read(world.state).floor, _CORRECTED)
         rearmed = world.restarted().arms(support.source(world, _CORRECTED))
         self.assertEqual(rearmed.refusal, _REFUSAL.SUPERSEDED)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -474,7 +474,3 @@ class DiscussionTeardownOrderTest(unittest.TestCase, _DiscussionTerminalMixin):
             EVENT_PR_CLOSED_WITHOUT_MERGE,
             pr_number=_FAILED_TEARDOWN.pr_number,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()
