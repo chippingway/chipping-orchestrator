@@ -290,11 +290,10 @@ class CodexLastMessageTest(unittest.TestCase):
             self.assertTrue(scratch_path.name.endswith(".txt"))
 
     def test_read_returns_written_contents(self) -> None:
-        # Every reader takes the reply with universal newlines; the original
-        # spelling is the developer reply framing's alone.
+        # The file is read as Codex wrote it, a lone carriage return included;
+        # the run's result is what takes it with universal newlines.
         with _codex.codex_last_message_file() as scratch_path:
             scratch_path.write_bytes(_WRITTEN_REPLY.encode())
-            self.assertEqual(_codex.read_last_message(scratch_path), _UNIVERSAL_REPLY)
             self.assertEqual(_codex.read_original_message(scratch_path), _WRITTEN_REPLY)
 
     def test_run_keeps_a_differing_original(self) -> None:
@@ -310,7 +309,7 @@ class CodexLastMessageTest(unittest.TestCase):
         # the shape a crashed or timed-out backend that never wrote it leaves.
         spent_path = self._spent_scratch_path()
         self.assertFalse(spent_path.exists())
-        self.assertEqual(_codex.read_last_message(spent_path), "")
+        self.assertEqual(_codex.read_original_message(spent_path), "")
 
     def test_failed_turn_stream_survives_empty_file(self) -> None:
         # A turn the usage limit stopped writes nothing to the file, so the

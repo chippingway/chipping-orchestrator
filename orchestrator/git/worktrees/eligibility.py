@@ -10,7 +10,6 @@ admission refuses, always retain the candidate. The maintenance pass asks it
 under the issue's writer claim it holds through the teardown."""
 from __future__ import annotations
 
-from collections.abc import Iterable
 from itertools import chain
 
 from orchestrator.git.worktrees import (
@@ -181,22 +180,3 @@ def _artifact_verdict(
     if kept:
         return ArtifactVerdict(artifacts, kept)
     return ArtifactVerdict(artifacts, proven=proven)
-
-
-def _classified_candidates(
-    gh: GitHubClient, candidates: Iterable[IssueArtifacts],
-) -> tuple[ArtifactVerdict, ...]:
-    """Classify every candidate one repository's scan reported, in its order.
-
-    One client for the lot, so the caller is the one that splits an inventory
-    spanning several repositories: the client is authenticated against one
-    repository and asking it about another repository's issue number would
-    answer about whatever issue happens to carry that number there.
-
-    Every candidate gets a verdict, the retained ones included. A caller
-    holding only the eligible ones cannot tell an issue it may not touch from
-    one this pass never reached, and the second is what a failure looks like.
-    """
-    return tuple(
-        _classify_artifacts(gh, artifacts) for artifacts in candidates
-    )

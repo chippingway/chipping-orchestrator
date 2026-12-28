@@ -1,9 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Read, reserve, start, and settle the lifetime agent-run ledger in pinned state.
+"""Read, reserve, and start the lifetime agent-run ledger in pinned state.
 
 Validated values and the immutable snapshot have sibling owners. Mutations keep
-the used count monotonic, and settlement clears only the standing reservation.
+the used count monotonic and leave a started reservation standing until the next
+charge replaces it.
 PROJECTED_KEYS names the allowance and count that issue-state projection keeps."""
 from __future__ import annotations
 
@@ -83,17 +84,3 @@ def _start_reserved_run(state: PinnedState, owed_at: int | None = None) -> bool:
         state.set(_run_ledger_values.AGENT_RUN_OWED_STARTED, owed_at)
         state.state_data.pop(_run_ledger_values.AGENT_RUN_OWED_REPLACEMENT, None)
     return True
-
-
-def _settle_run(state: PinnedState) -> None:
-    """Drop the reservation a finished launch held.
-
-    The charge is untouched, which is the whole point of settling rather than
-    releasing: the run happened, the issue paid for it, and what ends is only
-    the claim that a launch is outstanding.
-
-    The launch it named goes with it. A fingerprint left behind names a claim
-    nothing stands behind, and the pair is only ever read together.
-    """
-    state.state_data.pop(_run_ledger_values.AGENT_RUN_RESERVATION, None)
-    state.state_data.pop(_run_ledger_values.AGENT_RUN_FINGERPRINT, None)

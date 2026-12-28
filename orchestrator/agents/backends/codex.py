@@ -44,11 +44,6 @@ def read_original_message(last_message_path: Path) -> str:
         return ""
 
 
-def read_last_message(last_message_path: Path) -> str:
-    """Read Codex's last-message file with universal newlines, or empty text when unavailable."""
-    return _universal_newlines(read_original_message(last_message_path))
-
-
 def _universal_newlines(original: str) -> str:
     """`original` as text-mode reading takes it: each CRLF pair or lone carriage return a line feed."""
     return original.replace("\r\n", "\n").replace("\r", "\n")

@@ -15,7 +15,6 @@ from __future__ import annotations
 import dataclasses
 import unittest
 
-from orchestrator.agents.backends import codex
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine import messages, report_outcomes
 from orchestrator.workflow.engine.report_outcome_models import (
@@ -24,6 +23,7 @@ from orchestrator.workflow.engine.report_outcome_models import (
     _ReportRefusal,
     _VerifiedReport,
 )
+from tests.support import codex_returns
 from tests.workflow.agent_failure_values import PROVIDER_OVERLOAD_MESSAGE
 
 _REPORT = "## Summary\n\nAdds the foo flag.\n\n- verified with `pytest tests/foo`"
@@ -206,7 +206,7 @@ class VerifiedReportTest(unittest.TestCase):
 
 
 class CodexReplyTest(unittest.TestCase):
-    """Codex's reply with universal newlines, as its readers take it: a lone carriage return ends a line."""
+    """The reply a Codex run returns, read with universal newlines: a lone carriage return ends a line."""
 
     def test_final_carriage_return_trails_the_outcome(self) -> None:
         verified = _VerifiedReport(_ReportLocation(_SLUG, _PULL_NUMBER, _COMMENT_ID), _DIGEST)
@@ -219,9 +219,9 @@ class CodexReplyTest(unittest.TestCase):
             f"{_VERIFIED_LINE} \r\r\n": verified,
         }
         for message, outcome in expected.items():
-            with self.subTest(message=message), codex.codex_last_message_file() as scratch:
-                scratch.write_bytes(message.encode())
-                self.assertEqual(report_outcomes._parse_report_outcome(codex.read_last_message(scratch)), outcome)
+            with self.subTest(message=message):
+                returned = codex_returns.completed(message)
+                self.assertEqual(report_outcomes._parse_report_outcome(returned.last_message), outcome)
 
 
 class RefusedMessageTest(unittest.TestCase):

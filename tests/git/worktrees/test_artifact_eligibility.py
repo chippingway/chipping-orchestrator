@@ -21,7 +21,7 @@ import shutil
 from unittest.mock import patch
 
 from orchestrator.git import branch_transport, commands
-from orchestrator.git.worktrees import eligibility, paths, tip_evidence as _tip_evidence
+from orchestrator.git.worktrees import paths, tip_evidence as _tip_evidence
 from orchestrator.git.worktrees.models import (
     BranchTip,
     ProbeAnswer,
@@ -34,11 +34,10 @@ from tests.git.worktrees import (
     candidate_refs as _candidate_refs,
     eligibility_case as _eligibility_case,
 )
-from tests.git.worktrees.artifact_test_support import WIDGET_SLUG, _legacy_branch, _namespaced_branch
+from tests.git.worktrees.artifact_test_support import _legacy_branch
 from tests.git.worktrees.eligibility_test_support import (
     ISSUE_NUMBER,
     OPEN_PR_STATE,
-    _candidate,
     _github,
     _pull_request,
     _reasons,
@@ -47,7 +46,6 @@ from tests.git.worktrees.eligibility_test_support import (
 from tests.support.fakes import FakeGitHubClient
 
 PR_NUMBER = 42
-OTHER_ISSUE_NUMBER = 315
 LOOSE_FILE = "left-behind.txt"
 LOOSE_CONTENT = "an agent's unfinished work\n"
 IGNORE_FILE = ".gitignore"
@@ -538,31 +536,3 @@ class UnreadableReadTest(_eligibility_case._CandidateTestCase):
             self.assertEqual(
                 self.kept(), (RetentionReason.REMOTE_UNREADABLE,),
             )
-
-
-class ClassifiedCandidatesTest(_eligibility_case._CandidateTestCase):
-    """Every candidate one repository's scan reported gets its own verdict."""
-
-    def test_the_retained_come_back_with_the_rest(self) -> None:
-        # A caller holding only the eligible ones cannot tell an issue it may
-        # not touch from one this pass never reached.
-        self.landed()
-        other_branch = _namespaced_branch(WIDGET_SLUG, OTHER_ISSUE_NUMBER)
-        self.world.commit_on(self.clone, other_branch)
-        self.gh.add_issue(_terminal_issue(OTHER_ISSUE_NUMBER))
-        candidates = (
-            _candidate(self.spec, ISSUE_NUMBER, branches=self.branches),
-            _candidate(
-                self.spec, OTHER_ISSUE_NUMBER, branches=(other_branch,),
-            ),
-        )
-
-        verdicts = eligibility._classified_candidates(self.gh, candidates)
-
-        self.assertEqual(
-            tuple(verdict.artifacts.issue_number for verdict in verdicts),
-            (ISSUE_NUMBER, OTHER_ISSUE_NUMBER),
-        )
-        self.assertEqual(
-            tuple(verdict.eligible for verdict in verdicts), (True, False),
-        )

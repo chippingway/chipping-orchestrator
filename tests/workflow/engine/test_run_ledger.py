@@ -263,20 +263,9 @@ class ChargeTest(unittest.TestCase):
         state = _state()
 
         _reserve(state, configured=0)
-        _run_ledger._settle_run(state)
         _reserve(state, configured=0)
 
         self.assertEqual(state.get(_USED), 2)
-
-    def test_settling_keeps_the_charge(self) -> None:
-        state = _state()
-        _reserve(state)
-
-        _run_ledger._settle_run(state)
-
-        self.assertEqual(state.get(_USED), 1)
-        self.assertNotIn(_RESERVATION, state.state_data)
-        self.assertNotIn(_FINGERPRINT, state.state_data)
 
     def test_a_charge_records_its_launch(self) -> None:
         # Charged ahead of the spawn, so a run that crashed, timed out, or was

@@ -4,11 +4,11 @@
 
 Every surface here answers one question -- what subject the orchestrator
 writes on a pull request and on the commit a squash collapses to -- and each
-is built from the one below it: the vocabulary says which prefixes count, the
-predicates read a line against it, the two history reads supply the lines they
-are read on, and the inference and the selection above them decide. A type
-added to the list cannot drift from the regex that recognizes it, and a
-predicate cannot drift from the caller that picks a title with it.
+is built from the one below it: the patterns say which lines carry a prefix,
+the two history reads supply the lines they are read on, and the inference and
+the selection above them decide. The type list tells the inference alone which
+prefixes are not repo-local, and a predicate cannot drift from the caller that
+picks a title with it.
 
 The ` (#N)` reference a published commit subject ends in is not chosen here:
 a pull request's title is picked before the request has a number, so
@@ -49,13 +49,6 @@ _CONVENTIONAL_TYPES = (
     "test", "perf", "build", "ci", "style", "revert",
 )
 
-_CONVENTIONAL_TYPES_ALT = "|".join(_CONVENTIONAL_TYPES)
-
-_CONVENTIONAL_RE = re.compile(
-    rf"^(?:{_CONVENTIONAL_TYPES_ALT})"
-    r"(?:\([^)]+\))?!?:\s+\S",
-)
-
 _PREFIXED_RE = re.compile(r"^[a-z][a-z0-9-]*(?:\([^)]+\))?!?:\s+\S")
 
 _PREFIX_TOKEN_RE = re.compile(r"^([a-z][a-z0-9-]*)(?:\([^)]+\))?!?:\s+\S")
@@ -81,16 +74,12 @@ def _first_commit_subject(spec: _config_models.RepoSpec, worktree: Path) -> str:
     return lines[0].strip() if lines else ""
 
 
-def _is_conventional_subject(subject: str) -> bool:
-    return bool(_CONVENTIONAL_RE.match(subject or ""))
-
-
 def _is_prefixed_subject(subject: str) -> bool:
     """True if `subject` is a reusable `<token>: <subject>` line.
 
-    Broader than `_is_conventional_subject`: any lowercase prefix counts,
-    so a repo-local `event:` / `career:` subject is reused verbatim rather
-    than discarded for a synthesized `feat:`.
+    Any lowercase prefix counts, so a repo-local `event:` / `career:`
+    subject is reused verbatim rather than discarded for a synthesized
+    `feat:`.
     """
     return bool(_PREFIXED_RE.match(subject or ""))
 

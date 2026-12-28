@@ -64,24 +64,6 @@ from orchestrator.git.base_sync.state import log
 _READ_AGAIN = frozenset((None, _RewriteRefusal.PUBLISHED))
 
 
-def _publishes_the_candidate(
-    spec: _config_models.RepoSpec,
-    worktree: Path,
-    candidate: _RewriteCandidate,
-) -> _LandedRewrite:
-    """Push exactly `candidate` onto its branch, leased to its original head.
-
-    The reading and the push in one call, for a caller with nothing to ask
-    between them. A refusal sends nothing and comes back with the remote
-    reading it was decided on; an accepted push comes back with the remote at
-    the candidate, which is what git's answer to a leased update says.
-    """
-    refused = _refused_before_the_push(spec, worktree, candidate)
-    if refused is not None:
-        return refused
-    return _pushes_the_candidate(spec, worktree, candidate)
-
-
 def _refused_before_the_push(
     spec: _config_models.RepoSpec,
     worktree: Path,
