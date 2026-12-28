@@ -200,8 +200,7 @@ def retirement(finish: LandedFinish) -> PinnedState:
     staged = staging(finish)
     if finish.retry is not None:
         staged.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, finish.retry)
-        staged.set(_base_sync_state._AWAITING_HUMAN, False)
-        staged.set(_base_sync_state._PARK_REASON, None)
+        staged.clear_park()
     _attempts._clears_the_attempt(staged)
     staged.set(_ROUND, 0)
     if staged.carries(FAILED_VERIFICATION):
@@ -270,8 +269,7 @@ def parks(finish: LandedFinish) -> FinishOutcome:
     if stopped is not None:
         return stopped
     message = _debt.unrecorded(finish)
-    _guards._park_awaiting_human(finish.gh, finish.issue, staged, message, reason=_FOR_THE_DEBT)
-    staged.set(_base_sync_state._PARK_REASON, _FOR_THE_DEBT)
+    _guards._park_awaiting_human(finish.gh, finish.issue, staged, message, reason=_FOR_THE_DEBT, keep_reason=True)
     return lands(finish, staged, PARK) or FinishOutcome.PARKED
 
 

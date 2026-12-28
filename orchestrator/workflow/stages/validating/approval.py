@@ -482,8 +482,7 @@ def _persists_then_relabels(gate, sha, held: _handoff._Held) -> None:
     a condition that is answered.
     """
     gh, issue, state = gate.gh, gate.issue, gate.state
-    state.set(_AWAITING_HUMAN, False)
-    state.set(_PARK_REASON, None)
+    state.clear_park()
     _collapses.settle_pending_collapse(state, sha)
     published = sha or _review_subjects.ReviewSubject.commit_recorded_in(
         state.get(_review_subjects.APPROVED_SUBJECT),

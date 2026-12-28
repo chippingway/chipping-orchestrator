@@ -243,9 +243,9 @@ def _handle_mergeable_gate(ctx: _models._InReviewContext) -> None:
             "(branch protection, conflicts, or out-of-date base); "
             "manual merge needed.",
             reason="unmergeable",
+            keep_reason=True,
             bounded=True,
         )
-        ctx.state.set("park_reason", "unmergeable")
         _watermarks._bump_in_review_watermarks(ctx)
         # The notice and the carry are requests of their own, so the park
         # lands as a guarded commit decided on those same records rather than

@@ -144,10 +144,9 @@ def _park_for_the_checkout(
     unpublishable checkout's does.
     """
     _guards._park_awaiting_human(
-        gh, issue, state, message, reason=_state._CANDIDATE_MOVED,
+        gh, issue, state, message, reason=_state._CANDIDATE_MOVED, keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._CANDIDATE_MOVED)
 
 
 def _loose_work(tree: _worktree_status._WorktreeStatus) -> str:
@@ -217,9 +216,9 @@ def _moved_off_the_candidate(
             head=head or "an unreadable head",
         ),
         reason=_state._CANDIDATE_MOVED,
+        keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._CANDIDATE_MOVED)
     # What the refusal is waiting on, written where something can act on it.
     # Nothing else on the issue still names this commit -- the record it came
     # from was retired ahead of the effects it licensed -- so without it the
@@ -346,9 +345,9 @@ def _moved_after_the_push(
             mentions=config.HITL_MENTIONS, published=published, head=head,
         ),
         reason=_state._CANDIDATE_MOVED,
+        keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._CANDIDATE_MOVED)
     return True
 
 

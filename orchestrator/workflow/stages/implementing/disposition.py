@@ -74,9 +74,9 @@ def _park_agent_timeout(
         f"{config.HITL_MENTIONS} agent timed out after "
         f"{config.AGENT_TIMEOUT}s, manual intervention needed.",
         reason=_state._AGENT_TIMEOUT,
+        keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._AGENT_TIMEOUT)
     state.set(_state._PRE_IMPLEMENT_SHA, parked.before_sha or "")
 
 
@@ -128,8 +128,7 @@ def _try_recover_implementing_timeout_park(
         return _state._REASON_STUCK
     # A clean commit this branch owns advanced past the pre-timeout SHA. Clear
     # the park flags and publish it through the normal commit path.
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     state.set(_state._PRE_IMPLEMENT_SHA, None)
     work = _models._AgentWork(_unreported_recovery._recovery_result(
         state,

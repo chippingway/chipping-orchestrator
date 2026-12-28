@@ -501,6 +501,20 @@ class PinnedStatePayloadTest(unittest.TestCase):
             PinnedState(_PINNED_COMMENT_ID, {})
         self.assertFalse(hasattr(PinnedState(), "data"))
 
+    def test_a_cleared_park_leaves_the_rest(self) -> None:
+        # Whatever stands on the record, a clear writes the two park fields
+        # and nothing beside them, the mark the park stamped included -- and
+        # writes both where the record carried neither.
+        cleared = {"awaiting_human": False, "park_reason": None}
+        beside = {_BRANCH_KEY: REAL_BRANCH, "last_action_comment_id": _PINNED_COMMENT_ID}
+        for parked in ({}, {"awaiting_human": True, "park_reason": "agent_timeout"}):
+            with self.subTest(parked=parked):
+                state = PinnedState(state_data={**beside, **parked})
+
+                state.clear_park()
+
+                self.assertEqual(state.state_data, {**beside, **cleared})
+
 
 class PinnedStateCopyTest(unittest.TestCase):
     """A copy keeps everything a state declares, and shares no payload object with it unless handed one."""

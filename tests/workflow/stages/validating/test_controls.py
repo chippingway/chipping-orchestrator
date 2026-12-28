@@ -400,9 +400,7 @@ class HandleValidatingReviewCapCommandGuardTest(
         self.assertIn("/orchestrator add-review-rounds", last_comment)
 
     def test_cap_park_persists_reason(self) -> None:
-        # `_park_awaiting_human` always clears `park_reason` to None (its
-        # `reason=` kwarg only feeds the audit event), so the cap branch
-        # must re-set the durable field itself. Without this, the next
+        # The cap branch keeps its reason on the record. Without it, the next
         # tick's awaiting-human dispatch sees `park_reason=None` and the
         # `/orchestrator add-review-rounds` parser never runs -- the
         # command would silently fall through to the dev-resume branch.

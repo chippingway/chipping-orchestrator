@@ -7420,13 +7420,13 @@ measurement exists to prevent.
 - **A park is not always a person.** The refusals this stage takes over a reading that *did not happen* —
   `fetch_failed`, `unreadable_divergence`, `unreadable_head`, `unreadable_worktree`, `unpinnable_recovery` — and over
   a write that did not, `unrecorded_report_debt`, name nothing a reply could answer: what clears them is the same
-  reading or write taken again. Their reason is recorded durably
-  (`park_reason`, re-set after `_park_awaiting_human` clears it) and a tick that finds one standing carries on with
-  its ordinary work rather than consuming itself as an awaiting-human resume — which is what would otherwise leave a
-  repaired checkout parked for good, with the thing the notice asked for already done. Because those retries run every
-  poll, each is announced **once** — both fetches included, the base ref's as much as the pull request branch's — and
-  "once" means once per *reason*: an issue already parked for an agent question that then becomes externally diverged
-  is told about the divergence, since that is new and it is what now blocks the reply it was waiting to give.
+  reading or write taken again. Their reason is recorded durably as `park_reason`, and a tick that finds one standing
+  carries on with its ordinary work rather than consuming itself as an awaiting-human resume — which is what would
+  otherwise leave a repaired checkout parked for good, with the thing the notice asked for already done. Because those
+  retries run every poll, each is announced **once** — both fetches included, the base ref's as much as the pull request
+  branch's — and "once" means once per *reason*: an issue already parked for an agent question that then becomes
+  externally diverged is told about the divergence, since that is new and it is what now blocks the reply it was waiting
+  to give.
   Diverged is not transient, though, and a transient refusal taken over a park somebody **owes an answer to** records
   nothing at all: the standing reason is what the next tick reads, so a fetch that failed for one poll while an
   agent's question waited would otherwise hand the tick behind it a branch that reads as nobody waiting, and it would

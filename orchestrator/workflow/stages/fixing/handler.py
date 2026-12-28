@@ -404,9 +404,9 @@ def _holds_an_unproved_branch(
             mentions=config.HITL_MENTIONS, detail=refusal,
         ),
         reason=_state._REASON_UNPROVED_BRANCH,
+        keep_reason=True,
         bounded=True,
     )
-    ctx.state.set(_state._PARK_REASON, _state._REASON_UNPROVED_BRANCH)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)
 
 

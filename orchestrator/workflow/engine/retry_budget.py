@@ -182,7 +182,6 @@ def _grant_continuation(
     state.set(_retry_values.RETRY_CAP_CONTINUED, _retry_values._GRANTED_ATTEMPTS)
     state.set(_retry_values._RETRY_WINDOW_START, _usage._now_iso())
     state.set(_retry_values._RETRY_COUNT, 0)
-    state.set(_retry_values._AWAITING_HUMAN, False)
-    state.set(_retry_values._PARK_REASON, None)
+    state.clear_park()
     state.state_data.pop(_retry_values.RETRY_CAP_STAGE, None)
     _retry_park_state.RETRY_CAP_PARK.settle(state)

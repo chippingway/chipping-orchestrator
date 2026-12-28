@@ -2374,12 +2374,14 @@ The keys that matter for the state machine fall into a few groups:
 - **HITL park.** `awaiting_human`, `last_action_comment_id`, `park_reason`. `_park_awaiting_human` (on the same
   `workflow/engine/guards.py` owner as the two run refusals) sets
   `awaiting_human=True` and clears `park_reason` to `None`; a handler that needs the reason to survive into the next
-  tick explicitly re-sets it after the park call. `last_action_comment_id` is stamped at the id of the notice that
-  call POSTED, not at whatever the thread ends on once it has: the two differ only when a human replies between the
-  post and the write, and on a park whose whole point is waiting for a reply, reading the tip there is the answer
-  being thrown away by the question. A post this call could not identify moves the mark **nowhere** — reading the
-  tip for one nothing named would cross whatever else stands on the thread, while our own unrecorded sentence carries
-  the marker with no ledger entry behind it, so every prompt reading refuses it as forged.
+  tick passes `keep_reason=True`, which leaves `park_reason` set to the `reason` the call was given. The emitted
+  `park_awaiting_human` event carries that `reason` either way. `PinnedState.clear_park()` is the matching clear:
+  `awaiting_human` to `False`, `park_reason` to `None`, and nothing else. `last_action_comment_id` is stamped at the
+  id of the notice that call POSTED, not at whatever the thread ends on once it has: the two differ only when a human
+  replies between the post and the write, and on a park whose whole point is waiting for a reply, reading the tip
+  there is the answer being thrown away by the question. A post this call could not identify moves the mark
+  **nowhere** — reading the tip for one nothing named would cross whatever else stands on the thread, while our own
+  unrecorded sentence carries the marker with no ledger entry behind it, so every prompt reading refuses it as forged.
 
   The parks that FOLLOW an agent run read the field differently, through `engine/park_watermarks.py`, because a human
   may have written while the agent was out: the walk starts at whatever the resume settled and advances through the
@@ -2423,9 +2425,9 @@ The keys that matter for the state machine fall into a few groups:
   one that only asks for the retry is the attempt's, recorded read past `last_action_comment_id` by the write that
   spends it, and a reply that says more is left for whoever reads guidance next; a park of any other reason standing
   beside an anchor is kept through the size gate's route to an adjudication (see [Base refresh](#base-refresh)). The
-  exhausted retry budget re-sets `retry_cap` for the same kind of reason — a park nothing can recognize is one the
+  exhausted retry budget keeps `retry_cap` for the same kind of reason — a park nothing can recognize is one the
   next tick re-decides from scratch (see [The retry budget](#the-retry-budget)), and the spent lifetime agent-run
-  ledger re-sets `agent_run_limit` for the same reason again, since the dispatcher's hold over it reads that flag and
+  ledger keeps `agent_run_limit` for the same reason again, since the dispatcher's hold over it reads that flag and
   nothing else (see the **agent-run-limit park** bullet below). A returned verdict's parks set `reviewer_unverified`
   and `reviewer_unrecorded` in their own write for a reason of their own: neither retries itself, and the reason is
   what hands the reply to a fresh reviewer rather than to the developer, and what the drift check stands down for
@@ -2468,7 +2470,7 @@ The keys that matter for the state machine fall into a few groups:
   and what reads it back is the recovery that took it: that route retries on every tick and stays silent while its
   own reason stands, so the reason is what tells a notice already on the thread from one to post afresh — and a park
   worded by the size gate behind it, which says its own piece on every reading it cannot take, is held for a human
-  rather than re-entered. A pre-session requirements edit over recovered commits re-sets `stale_recovered_work`
+  rather than re-entered. A pre-session requirements edit over recovered commits keeps `stale_recovered_work`
   (`stages/implementing/drift_preflight.py`) for a reason of the same shape and one of its own: the edit it refused
   is an edit on every tick after it, so without the reason the refusal would meet its own issue afresh once a poll
   — the same sentence said again, standing in front of the reply it asked for. Recognizing it, the tick says
@@ -2476,21 +2478,21 @@ The keys that matter for the state machine fall into a few groups:
   supersedes a park standing for anything else, since what the issue waits on now is a decision about those
   commits; and while it stands the quiet `agent_timeout` recovery cannot publish them behind the operator's back,
   since the reason on the park is this one rather than `agent_timeout`. The developer-report reconciliation
-  re-sets `report_record_damaged` for a reason of its
+  keeps `report_record_damaged` for a reason of its
   own: the park is the dispatcher's rather than a stage's, so the reason is the only thing that tells a tick whose
   park it is standing over — this owner announces once, holds silently on its own, and retires *only* its own,
   since every other reason belongs to a stage still waiting for what it asked for. Where one of those is already
   standing it takes no park at all and does not hold either, because the route that answers a foreign park is the
   handler behind this guard (see
   [`delivery-stages.md`](delivery-stages.md#the-developer-report-transaction-every-dispatch)).
-  The no-feedback bounce re-sets `stranded_unproved` for a reason unlike any of those: that park is waiting on a
+  The no-feedback bounce keeps `stranded_unproved` for a reason unlike any of those: that park is waiting on a
   READING rather than on a person. The reason is the only thing that says so, and the parked dispatch reads it back
   to send a quiet poll straight to the bounce with the flags untouched
   ([`_handle_fixing`](delivery-stages.md#_handle_fixing-label-workflowfixing)). Cleared on the way
   in instead, a reading that refused again would have to announce itself afresh — the standing park already says
   what a second notice would — and the issue would sit unparked with nothing published in between; filed under any
   of the transient validating reasons, it would dispatch to a recovery that publishes against a record this park has
-  none of. `workflow/engine/report_delivery.py` re-sets `report_undeliverable` for a reason of a fourth kind: the roads
+  none of. `workflow/engine/report_delivery.py` keeps `report_undeliverable` for a reason of a fourth kind: the roads
   on the recording side that take it — a report this build cannot record, a completed run that handed over none at all,
   and a recovery (the restart shortcut, or a road that republishes a candidate a gate record named) finding
   committed work no recorded report describes — leave no record behind them, so the park is the DEBT as well as the
@@ -2506,7 +2508,7 @@ The keys that matter for the state machine fall into a few groups:
   is announced once while it stands, retired the moment a report IS recorded or a settlement carries one onto the
   pull request, and spent by the publication handoff beside the agent timeout's,
   since reaching that line means the report the park was about has reached the pull request. The late
-  size gate re-sets its own reasons for the same kind of reason: `late_measurement_failed`,
+  size gate keeps its own reasons for the same kind of reason: `late_measurement_failed`,
   `late_candidate_moved`, `late_unauthorized_exemption`, `late_evidence_missing`, `late_plan_pr_hold_failed`,
   `late_generation_incomplete`, `late_worktree_missing`, `late_worktree_mutated`, `late_adjudicator_timeout`,
   `late_manifest_invalid`, `late_result_unrecordable`, `late_owner_unreadable`, `late_pr_unreconciled`,

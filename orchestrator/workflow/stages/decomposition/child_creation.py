@@ -108,8 +108,7 @@ def _complete_seed(
         _lineage.write_late_ancestry(child_state, ancestry)
     _child_baseline.seed(child_state, baseline)
     if child_state.carries(_state._AWAITING_HUMAN) or child_state.carries(_state._PARK_REASON):
-        child_state.set(_state._AWAITING_HUMAN, False)
-        child_state.set(_state._PARK_REASON, None)
+        child_state.clear_park()
 
 
 def _park_child_create_failure(

@@ -33,8 +33,6 @@ from orchestrator.git import commands
 from orchestrator.git.base_sync import attempts, checkout_proof, conflicts, persistence, pre_pr
 from orchestrator.git.base_sync.models import _AutoRebaseContext, _ConflictRouteContext
 from orchestrator.git.base_sync.state import (
-    _AWAITING_HUMAN,
-    _PARK_REASON,
     _PENDING_PUSH_SHA,
     _PENDING_REWRITE_BASE,
     _PENDING_REWRITE_PR,
@@ -101,8 +99,7 @@ def _record_auto_rebase_attempt(
     """
     if consumed_comment_id is not None:
         context.state.set("last_action_comment_id", consumed_comment_id)
-        context.state.set(_AWAITING_HUMAN, False)
-        context.state.set(_PARK_REASON, None)
+        context.state.clear_park()
     context.state.set(_PENDING_PUSH_SHA, before_sha)
     context.state.set(_PENDING_REWRITE_PR, context.pr_number)
     context.state.set(_PENDING_REWRITE_STAGE, str(context.label))

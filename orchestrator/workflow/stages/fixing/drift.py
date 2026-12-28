@@ -139,8 +139,7 @@ def _route_parked_fixing_to_conflict(
     # counter (mirrors `_route_pr_worktree_to_resolving_conflict`).
     if ctx.state.get(_state._CONFLICT_ROUND) is None:
         ctx.state.set(_state._CONFLICT_ROUND, 0)
-    ctx.state.set(_state._AWAITING_HUMAN, False)
-    ctx.state.set(_state._PARK_REASON, None)
+    ctx.state.clear_park()
     _post_fixing_conflict_notice(ctx, pr_number, drift_reason)
     ctx.gh.emit_event(
         _state._CONFLICT_ROUND,

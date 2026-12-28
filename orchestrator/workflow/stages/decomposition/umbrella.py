@@ -109,8 +109,7 @@ def _complete_umbrella(
         _umbrella_terminal._resolution_said(gh, issue, state)
     if _late_close_observation._latched_close_ends(gh, spec, issue, state):
         return
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     state.set(_state._UMBRELLA_RESOLVED_AT, _usage._now_iso())
     if _late_close_observation._latched_close_ends(gh, spec, issue, state):
         return

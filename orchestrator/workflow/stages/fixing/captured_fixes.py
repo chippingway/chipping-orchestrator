@@ -83,7 +83,6 @@ from orchestrator.workflow.stages.fixing import (
     models as _models,
     reporting as _reporting,
     resume as _resume,
-    state as _state,
 )
 from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
@@ -163,8 +162,7 @@ def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._Fixi
         admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce, capture.handoff.route,
     )
     _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     state.set(_LAST_AGENT_ACTION, _usage._now_iso())
     state.set(_REQUIREMENTS, capture.handoff.requirements_revision)
     return _models._FixingResumeRun(

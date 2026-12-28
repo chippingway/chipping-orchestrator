@@ -92,8 +92,7 @@ def _route_disabled_to_implementing(
     # at best it stalls on `comments_after`, at worst the
     # follow-up text becomes the sole prompt instead of the
     # real implement prompt.
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     # Stand the reply boundary past every comment visible at this
     # transition, mirroring `_handle_ready`'s ratchet: none of them is a reply
     # the dev owes an answer to, and left above a decomposer-era park's mark

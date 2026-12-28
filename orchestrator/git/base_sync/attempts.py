@@ -82,8 +82,7 @@ def _retires_its_park(state: PinnedState) -> bool:
     parked = state.get(_state._PARK_REASON) in _state._AUTO_REBASE_PARK_REASONS
     if not (state.get(_state._AWAITING_HUMAN) and parked):
         return False
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     return True
 
 

@@ -49,8 +49,7 @@ def _retire_spent_park(state: _pinned_state.PinnedState) -> None:
     (`_retire_authorized_park`).
     """
     if state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
-        state.set(_state._PARK_REASON, None)
-        state.set(_state._AWAITING_HUMAN, False)
+        state.clear_park()
 
 
 def _retire_authorized_park(state: _pinned_state.PinnedState) -> None:
@@ -65,8 +64,7 @@ def _retire_authorized_park(state: _pinned_state.PinnedState) -> None:
     all.
     """
     if state.get(_state._PARK_REASON) == _command.PARK_UNAUTHORIZED_EXEMPTION:
-        state.set(_state._PARK_REASON, None)
-        state.set(_state._AWAITING_HUMAN, False)
+        state.clear_park()
 
 
 def _retire_settled_park(
@@ -101,5 +99,4 @@ def _retire_superseded_park(state: _pinned_state.PinnedState) -> None:
     """
     if state.get(_base_sync_state._PENDING_PUSH_SHA) and _takeover_parks.stands_for_another_owner(state):
         return
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()

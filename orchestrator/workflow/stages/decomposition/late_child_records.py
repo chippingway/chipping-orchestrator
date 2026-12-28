@@ -262,8 +262,7 @@ def _seed_child_state(
     child_state = _child_claims.admitted_child(context.issue.number, child_issue, reading)
     if not child_state.get(_state._PARENT_NUMBER):
         child_state.set(_state._PARENT_NUMBER, context.issue.number)
-        child_state.set(_state._AWAITING_HUMAN, False)
-        child_state.set(_state._PARK_REASON, None)
+        child_state.clear_park()
     if child_state.get(_state._CREATED_AT) is None:
         child_state.set(_state._CREATED_AT, _usage._now_iso())
     _lineage.write_late_ancestry(

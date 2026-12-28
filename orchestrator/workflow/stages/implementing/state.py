@@ -359,10 +359,9 @@ _PR_NUMBER = "pr_number"
 _IMPLEMENTING_STAGE = "implementing"
 
 # The refusal a pre-session edit earns where the branch carries commits no
-# session explains. Durable, unlike the reason `_park_awaiting_human` clears,
-# because this park has to recognize its own standing: said twice it is the
-# same sentence once a poll, and unrecognized it stands in front of the very
-# reply it asked for.
+# session explains. The park keeps it as its durable `park_reason`, because it
+# has to recognize its own standing: said twice it is the same sentence once a
+# poll, and unrecognized it stands in front of the very reply it asked for.
 _STALE_RECOVERED_WORK = "stale_recovered_work"
 
 # What a detected requirements edit leaves the rest of the tick. The first is
