@@ -45,6 +45,7 @@ ledger's among them -- refuses the record and stands.
 """
 from __future__ import annotations
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -58,15 +59,10 @@ from orchestrator.workflow.stages.fixing import (
     feedback_road as _feedback_road,
     models as _models,
     reporting as _reporting,
-    state as _state,
 )
 from orchestrator.workflow.stages.implementing import late_gate_models as _late_gate_models
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
-
-_PR_NUMBER = "pr_number"
-
-_REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
 
 # The records the validating route's resume is decided on, frozen as the
 # comment spells them at its launch: the route, the reviewer's anchor, the
@@ -75,9 +71,9 @@ _REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
 # record the reviewer's request was reviewed over -- the revision floor a
 # later revision raises among them -- which no park moves.
 FROZEN = (
-    _state._PENDING_FIX_AT,
-    _REVIEWER_ANCHOR,
-    _PR_NUMBER,
+    _pinned_keys.PENDING_FIX_AT,
+    _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID,
+    _pinned_keys.PR_NUMBER,
     _frozen.PUBLISHED_COMMIT,
     _frozen.PUBLISHED_LEASE,
     _frozen.PUBLISHED_PULL_REQUEST,
@@ -99,7 +95,7 @@ def road(
     `requirements` is the fingerprint the run is handed and its report
     stamped with, and `owed` the round settlement the route's report rides.
     """
-    if ctx.state.get(_state._PENDING_FIX_AT) is not None:
+    if ctx.state.get(_pinned_keys.PENDING_FIX_AT) is not None:
         return _feedback_road.road(ctx, delivered, checkout, requirements, owed)
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.REQUESTED_CHANGES,

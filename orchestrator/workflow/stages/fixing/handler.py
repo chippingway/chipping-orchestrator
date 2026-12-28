@@ -72,9 +72,9 @@ import logging
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.client import GitHubClient
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     record_admission as _record_admission,
@@ -103,8 +103,6 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
-_PR_NUMBER = "pr_number"
-
 _UNPROVED_BRANCH_PARK = (
     "{mentions} this issue has nothing left to act on and cannot be handed "
     "back for review, because {detail}. A commit this checkout is carrying "
@@ -126,7 +124,7 @@ def _park_fixing_without_pr(gh: GitHubClient, issue: Issue, state) -> None:
     route. Park once and surface to a human -- the dev-resume path needs the
     PR to push a fix. A no-op when the issue is already awaiting human input.
     """
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _guards._park_awaiting_human(
         gh, issue, state,
@@ -141,7 +139,7 @@ def _park_fixing_without_pr(gh: GitHubClient, issue: Issue, state) -> None:
     gh.write_pinned_state(issue, state)
 
 
-def _fixing_preflight(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state):
+def _fixing_preflight(gh: GitHubClient, spec: config.RepoSpec, issue: Issue, state):
     """Fetch the PR and run the pre-rescan guards shared with
     `_handle_in_review`: PR-state terminals, a closed issue with no
     resolvable PR, and a `fixing` label with no pinned `pr_number`.
@@ -151,7 +149,7 @@ def _fixing_preflight(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Is
     left alone, a missing-PR park was posted, or the PR fetch failed -- and
     the caller must return immediately.
     """
-    pr_number = state.get(_PR_NUMBER)
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
     # Bind `pr` up front so the post-terminal guard below can branch on
     # it even when `pr_number` is None (in which case the fetch is
     # skipped entirely).
@@ -209,7 +207,7 @@ def _fixing_preflight(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Is
 
 
 def _publish_stranded_fix(
-    gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state, spends,
+    gh: GitHubClient, spec: config.RepoSpec, issue: Issue, state, spends,
 ) -> _models._StrandedPublication:
     """Push a fix an earlier run committed to the worktree but never published.
 
@@ -396,7 +394,7 @@ def _holds_an_unproved_branch(
     nobody ever answered. The bounded walk crosses our own comments and stops
     at theirs, so the reply stays unread for the resume it is owed.
     """
-    if ctx.state.get(_state._AWAITING_HUMAN):
+    if ctx.state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _guards._park_awaiting_human(
         ctx.gh, ctx.issue, ctx.state,
@@ -411,7 +409,7 @@ def _holds_an_unproved_branch(
 
 
 def _bounce_without_feedback(
-    gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state, pr,
+    gh: GitHubClient, spec: config.RepoSpec, issue: Issue, state, pr,
 ) -> None:
     """Drop the route bookkeeping and hand the issue back to `validating`.
 
@@ -451,7 +449,7 @@ def _bounce_without_feedback(
     poll later ends nothing at all.
     """
     ctx = _models._FixingContext(gh, spec, issue, state, pr)
-    pending_fix_at_was_set = state.get(_state._PENDING_FIX_AT) is not None
+    pending_fix_at_was_set = state.get(_pinned_keys.PENDING_FIX_AT) is not None
     # Frozen before the push and re-applied after it, so the gate's own write
     # and this tail cannot disagree: re-applying a value already written is a
     # no-op, where recomputing the round from the pinned comment would count
@@ -509,7 +507,7 @@ def _bounce_without_feedback(
         log.warning(
             "repo=%s issue=#%s could not prove where the branch stands "
             "against PR #%s on the no-feedback bounce; holding the relabel",
-            spec.slug, issue.number, state.get(_PR_NUMBER),
+            spec.slug, issue.number, state.get(_pinned_keys.PR_NUMBER),
         )
         _holds_an_unproved_branch(ctx, stranded.refusal)
         return
@@ -534,7 +532,7 @@ def _bounce_without_feedback(
     _reporting._hands_the_round_back(ctx)
 
 
-def _handle_fixing(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue) -> None:
+def _handle_fixing(gh: GitHubClient, spec: config.RepoSpec, issue: Issue) -> None:
     state = _record_admission.admitted_state(gh, issue)
 
     pr = _fixing_preflight(gh, spec, issue, state)
@@ -580,7 +578,7 @@ def _handle_fixing(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue
     # content, and without that guard a single poisoned tick would loop on
     # every poll, spamming the same dev-resume prompt.
     replay_batch: _models._FixingFeedback | None = None
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         parked = _parked._dispatch_parked_fixing(
             _models._FixingContext(gh, spec, issue, state, pr), feedback,
         )

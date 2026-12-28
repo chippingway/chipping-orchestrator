@@ -9,7 +9,8 @@ configured agent command string as the durable role identity, so a `DEV_AGENT`
 flip between ticks cannot retarget an in-flight issue at a backend that never
 ran on it. `_pinned_session_id` reads the pinned conversation off
 the comment whatever command that read resolves, for the retirement guard that
-must name every pin it clears. The three classifiers beside them read the other
+must name every pin it clears, and `_recovered_dev_result` stands in for the
+run whose commits a restarted tick finds unpublished. The three classifiers beside them read the other
 direction -- the CLI's own words -- and each answers exactly one recovery
 question: was the session GC'd, did its transcript outgrow the context window,
 is the account out of quota. The last is asked of both places a quota stop
@@ -71,6 +72,19 @@ def _pinned_session_id(state: PinnedState) -> str | None:
     """
     pinned = state.get(_state._DEV_SESSION_ID)
     return str(pinned) if pinned else None
+
+
+def _recovered_dev_result(state: PinnedState) -> AgentResult:
+    """The result unpublished commits of an earlier run are handed on under: its dev session's, invoking nothing."""
+    return AgentResult(
+        session_id=_read_dev_session(state).session_id,
+        last_message="(orchestrator restart: pushing previously committed work)",
+        exit_code=0,
+        timed_out=False,
+        stdout="",
+        stderr="",
+        invoked=False,
+    )
 
 
 def _is_stale_session_failure(

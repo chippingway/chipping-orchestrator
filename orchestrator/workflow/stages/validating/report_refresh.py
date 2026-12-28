@@ -84,6 +84,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     drift as _drift,
@@ -343,7 +344,7 @@ def _refreshes_the_report(refresh: _models._ReportRefresh, delivery: _delivery_r
         return
     if _guards._ignore_if_interrupted(refresh.issue, agent_result):
         return
-    refresh.state.set("last_agent_action_at", _usage._now_iso())
+    refresh.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     _outcomes._disposes_the_refresh(refresh, worktree, agent_result, road.returned_over(agent_result))
 
 

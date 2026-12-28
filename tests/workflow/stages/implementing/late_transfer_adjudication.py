@@ -5,11 +5,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
-)
-from orchestrator.workflow.stages.implementing import (
-    state as _state,
 )
 from tests.support.authorization import _authorize
 from tests.support.fakes import (
@@ -69,7 +67,7 @@ def adjudicated(
     named = (str(_transfer_payloads.SOURCE_STAGE),) if labels is None else labels
     issue.labels.extend(FakeLabel(name) for name in named)
     github.add_issue(issue)
-    github.seed_state(_transfer_payloads.ISSUE_NUMBER, **{_state._PR_NUMBER: _transfer_payloads.PR_NUMBER})
+    github.seed_state(_transfer_payloads.ISSUE_NUMBER, **{_pinned_keys.PR_NUMBER: _transfer_payloads.PR_NUMBER})
     state = github.read_pinned_state(issue)
     _exemption.record_exemption(state, _transfer_payloads.ACCEPTED_SHA)
     if authorized:

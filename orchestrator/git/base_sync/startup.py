@@ -42,6 +42,7 @@ from orchestrator.git.base_sync.state import (
 )
 from orchestrator.git.publication import probes as publication_probes
 from orchestrator.git.verification import probes
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 
 def _park_unreadable_pre_rebase_head(context: _AutoRebaseContext) -> None:
@@ -98,7 +99,7 @@ def _record_auto_rebase_attempt(
     replay exists it would be whatever the ref says then.
     """
     if consumed_comment_id is not None:
-        context.state.set("last_action_comment_id", consumed_comment_id)
+        context.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, consumed_comment_id)
         context.state.clear_park()
     context.state.set(_PENDING_PUSH_SHA, before_sha)
     context.state.set(_PENDING_REWRITE_PR, context.pr_number)

@@ -44,21 +44,19 @@ settles no watermark and records no delivered stretch.
 from __future__ import annotations
 
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
-from orchestrator.workflow.stages.validating import models as _models, review_verdicts as _verdicts
+from orchestrator.workflow.stages.validating import models as _models
 from orchestrator.workflow.state import WorkflowLabel
-
-_PR_NUMBER = "pr_number"
 
 # The records a change request's handoff is frozen over: the request as
 # handed, the pull request the issue points at, and the feedback anchor.
-FROZEN = (_verdicts.RETURNED_VERDICT, _PR_NUMBER, _verdicts._FEEDBACK_ANCHOR)
+FROZEN = (_pinned_keys.REVIEW_RETURNED_VERDICT, _pinned_keys.PR_NUMBER, _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)
 
 
 def road(context: _models._RequestedChanges, before_sha: str, spends: tuple) -> CompletionRoad:
@@ -68,7 +66,7 @@ def road(context: _models._RequestedChanges, before_sha: str, spends: tuple) -> 
     caller froze it for that report.
     """
     state = context.state
-    baseline = state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+    baseline = state.get(_pinned_keys.USER_CONTENT_HASH)
     handoff = _records.CompletionHandoff(
         route=_routes.CompletionRoute.REQUESTED_CHANGES,
         origin=WorkflowLabel.FIXING,

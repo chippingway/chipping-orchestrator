@@ -44,6 +44,7 @@ import logging
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     final_docs_proof as _final_docs_proof,
     final_docs_records as _final_docs,
@@ -63,7 +64,7 @@ _ANOTHER_HEAD = ReportEvidence(
 
 def recorded(state: PinnedState) -> bool:
     """Whether the pinned comment records a final-documentation completion, whether or not it reads whole."""
-    return state.get(_final_docs.FINAL_DOCS) is not None
+    return state.get(_pinned_keys.DOCS_FINAL_PROVENANCE) is not None
 
 
 def qualifies(state: PinnedState, head_sha: str) -> bool:

@@ -16,9 +16,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import (
-    terminal_reading as _terminal_reading,
-)
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.state import stage_name
 
 
@@ -51,11 +49,11 @@ class _ReviewTerminalContext:
 
     @property
     def pr_number(self) -> int:
-        return int(self.state.get(_terminal_reading._PR_NUMBER))
+        return int(self.state.get(_pinned_keys.PR_NUMBER))
 
     @property
     def conflict_round(self):
-        conflict_round = self.state.get("conflict_round")
+        conflict_round = self.state.get(_pinned_keys.CONFLICT_ROUND)
         if self.stage == "resolving_conflict":
             return int(conflict_round or 0)
         return conflict_round

@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github import labels as _labels, pinned_wire_format as _pinned_wire_format
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_records as _completion_records,
     completion_routes as _completion_routes,
@@ -44,7 +45,7 @@ DEV_REPORT = f"revised the importer.\n\nREPORT: READY\n{DEV_REPORT_TEXT}\nREPORT
 
 # Where a captured return lives on the pinned comment, and the delivery its
 # report is handed to.
-CAPTURED = _completion_records.DEVELOPER_COMPLETION
+CAPTURED = _pinned_keys.DEVELOPER_COMPLETION
 DELIVERED = "developer_report_delivery"
 
 # The stages a captured return is read at.

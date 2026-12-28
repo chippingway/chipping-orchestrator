@@ -14,7 +14,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 from orchestrator.github import pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     state as _state,
 )
@@ -53,7 +53,7 @@ AUTHORIZED_BASES = frozenset((
 # rests on. Spelled once so the reader that refuses a half-written group and
 # the write that ends one cannot come to disagree about what the group is.
 _APPROVAL_KEYS = (
-    _state._APPROVED_SHA, _state._APPROVED_LEASE, _state._APPROVED_BASIS,
+    _state._APPROVED_SHA, _pinned_keys.LATE_APPROVED_LEASE, _state._APPROVED_BASIS,
 )
 
 
@@ -79,7 +79,7 @@ def _approved_lease(state: _pinned_state.PinnedState) -> str:
     none).
     """
     return _formats.as_hex(
-        state.get(_state._APPROVED_LEASE), _formats.COMMIT_LENGTHS,
+        state.get(_pinned_keys.LATE_APPROVED_LEASE), _formats.COMMIT_LENGTHS,
     ) or ""
 
 
@@ -124,7 +124,7 @@ def _unreadable_approval(state: _pinned_state.PinnedState) -> bool:
         return False
     if not _approved_commit(state):
         return True
-    leased = state.get(_state._APPROVED_LEASE) is not None
+    leased = state.get(_pinned_keys.LATE_APPROVED_LEASE) is not None
     if leased and not _approved_lease(state):
         return True
     return not _approved_basis(state)

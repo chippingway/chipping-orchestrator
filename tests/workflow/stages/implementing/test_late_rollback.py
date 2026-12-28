@@ -21,6 +21,7 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
     late_rollback as _rollback,
@@ -104,9 +105,9 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
             self._run_tick(tree_states=(_CLEAN_TREE, _DIRTY_TREE))
 
         self.assertEqual(saying.park, [{
-            _state._AWAITING_HUMAN: True,
-            _state._PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
-            _state._LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
+            _pinned_keys.AWAITING_HUMAN: True,
+            _pinned_keys.PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         }])
         self.assertEqual(len(saying.owed), 1)
         self.assertEqual(len(saying.owed[0]), 1)
@@ -123,13 +124,13 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
         self._run_tick()
 
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON],
+            pinned[_pinned_keys.PARK_REASON],
             _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self.assertIsNone(pinned[_state._HELD_PARK])
@@ -144,9 +145,9 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
         self._crashes_past_the_seam()
 
         pinned = self._pinned()
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertGreater(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -157,22 +158,22 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
         # test is the poll AFTER one rather than the tick that died.
         self._seed(parked=False, **{
             _state._HELD_PARK: {
-                _state._AWAITING_HUMAN: True,
-                _state._PARK_REASON:
+                _pinned_keys.AWAITING_HUMAN: True,
+                _pinned_keys.PARK_REASON:
                     _command.PARK_UNAUTHORIZED_EXEMPTION,
-                _state._LAST_ACTION_COMMENT_ID:
+                _pinned_keys.LAST_ACTION_COMMENT_ID:
                     _consent_payloads.PRIOR_ACTION_COMMENT_ID,
             },
-            _state._LAST_ACTION_COMMENT_ID: _CONSUMED_PAST_THE_COMMAND,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: _CONSUMED_PAST_THE_COMMAND,
             **_consent_payloads.measured_pair(),
         })
 
         self._run_tick()
 
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self.assertIsNone(pinned[_state._HELD_PARK])
@@ -221,7 +222,7 @@ class PublishedHandoffCrashTest(_consent_case._ParkedCase, unittest.TestCase):
                 self.github, self.issue, restored,
             ),
         )
-        self.assertFalse(restored.get(_state._AWAITING_HUMAN))
+        self.assertFalse(restored.get(_pinned_keys.AWAITING_HUMAN))
 
     def test_a_small_candidate_spends_its_command(self) -> None:
         # A candidate the ceiling now lets through publishes on its own count
@@ -239,7 +240,7 @@ class PublishedHandoffCrashTest(_consent_case._ParkedCase, unittest.TestCase):
         # reply strands on a `validating` issue, and past it the boundary
         # swallows replies nothing has read.
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], commanded,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], commanded,
         )
 
     def test_a_decided_candidate_spends_its_command(self) -> None:
@@ -260,7 +261,7 @@ class PublishedHandoffCrashTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self.assertGreater(read_to, commanded)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], read_to,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], read_to,
         )
 
     def _crashes_past_the_relabel(self, **run_options) -> int:
@@ -310,13 +311,13 @@ class HeldSeamOutcomeTest(_consent_case._ParkedCase, unittest.TestCase):
         mocks[_consent_payloads.PUSH_BRANCH].assert_called_once()
         self.assertEqual(self.github.label_history, [])
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON],
+            pinned[_pinned_keys.PARK_REASON],
             _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self.assertIsNone(pinned[_state._HELD_COMMAND])
@@ -350,11 +351,11 @@ class HeldSeamOutcomeTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_published(mocks)
         pinned = self._pinned()
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
-        self.assertIsNone(pinned[_state._PARK_REASON])
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(pinned[_pinned_keys.PARK_REASON])
         # Nobody was ever asked anything on this road, so the watermark is
         # still where the poll before it left the thread read to.
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     state as _late_state,
 )
@@ -86,8 +87,8 @@ def _held(gate: _late_gate_models._Gate, receipt: str) -> None:
     the guard sets them AFTER it posts -- which is the window this write
     exists to close.
     """
-    gate.state.set(_state._AWAITING_HUMAN, True)
-    gate.state.set(_state._PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION)
+    gate.state.set(_pinned_keys.AWAITING_HUMAN, True)
+    gate.state.set(_pinned_keys.PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION)
     gate.state.set(_state._HELD_RECEIPT, receipt)
     gate.gh.write_pinned_state(gate.issue, gate.state)
 
@@ -106,9 +107,9 @@ def _stands_over(
     the pair before attempting its write; why that comparison is enough is in
     `docs/state-machine.md#pinned-state` ("HITL park").
     """
-    if gate.state.get(_state._PARK_REASON) != _command.PARK_UNAUTHORIZED_EXEMPTION:
+    if gate.state.get(_pinned_keys.PARK_REASON) != _command.PARK_UNAUTHORIZED_EXEMPTION:
         return False
-    if not gate.state.get(_state._AWAITING_HUMAN):
+    if not gate.state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     recorded = _late_state.read_late_generation(gate.state)
     return recorded.candidate_sha == generation.candidate_sha
@@ -130,5 +131,5 @@ def _consumed(
     reading decides how far that is: over our own comments and no further.
     """
     gate.state.set(
-        _state._LAST_ACTION_COMMENT_ID, answer.read_through(gate, said),
+        _pinned_keys.LAST_ACTION_COMMENT_ID, answer.read_through(gate, said),
     )

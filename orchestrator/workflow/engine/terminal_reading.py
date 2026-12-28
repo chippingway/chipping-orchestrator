@@ -16,12 +16,10 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 log = logging.getLogger("orchestrator.workflow")
 
-
-# The pinned field every terminal here reads the linked pull request by.
-_PR_NUMBER = "pr_number"
 
 # What a pull request a human already landed reads as.
 _MERGED = "merged"
@@ -81,7 +79,7 @@ def _linked_pull_request(
     `checking` is what the log says the reading was for, since what a failure
     costs differs by the caller that took it.
     """
-    pr_number = state.get(_PR_NUMBER)
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
     if pr_number is None:
         return _LinkedPullRequest()
     try:
@@ -116,7 +114,7 @@ class _ClosedIssuePR:
 def _closed_issue_pr(
     gh: GitHubClient, issue: Issue, state: PinnedState,
 ) -> _ClosedIssuePR:
-    raw_number = state.get(_PR_NUMBER)
+    raw_number = state.get(_pinned_keys.PR_NUMBER)
     if raw_number is None:
         return _ClosedIssuePR(number=None)
     number = int(raw_number)

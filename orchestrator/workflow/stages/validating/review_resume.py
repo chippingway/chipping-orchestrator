@@ -153,8 +153,8 @@ from github.Issue import Issue
 from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     completion_state as _completion_state,
@@ -177,20 +177,14 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
-_PR_NUMBER = "pr_number"
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_ANCHOR = _verdicts._FEEDBACK_ANCHOR
-
 # The write that settles a tick a reply bought a fresh round on: the round,
 # the cleared park, and whatever else the tick staged, and the verdict the
 # park outlived dropped. Decided on that verdict and on the park's flags as
 # the reading behind the reply spells them, so a verdict another road put in
 # its place, or a park recorded or cleared meanwhile, refuses it.
 _BOUGHT_ROUND = _commits.ReportWrite(
-    owned=frozenset((_verdicts.RETURNED_VERDICT,)),
-    decided_on=_review_writes._PARK_FLAGS | {_verdicts.RETURNED_VERDICT},
+    owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)),
+    decided_on=_review_writes._PARK_FLAGS | {_pinned_keys.REVIEW_RETURNED_VERDICT},
 )
 
 # The drop of a handed request whose developer the run ledger shows may have
@@ -207,7 +201,7 @@ _LAUNCHED_DROP = _review_writes.DROP.deciding_on(*_handoffs.RUN_LEDGER)
 # Decided on what that drop is decided on, the run ledger included.
 _OWES_ITS_REPORT = _records.HandedRun(
     WorkflowLabel.FIXING,
-    retires=((_verdicts.RETURNED_VERDICT, None),),
+    retires=((_pinned_keys.REVIEW_RETURNED_VERDICT, None),),
     decided_on=_LAUNCHED_DROP.decided_on,
 )
 
@@ -216,8 +210,10 @@ _OWES_ITS_REPORT = _records.HandedRun(
 # flags, as the comment spells them -- a park another road recorded is a
 # human's to answer, and no launch is readied under it.
 _ANCHOR_BACK = _commits.ReportWrite(
-    owned=frozenset((_verdicts._FEEDBACK_ANCHOR,)),
-    decided_on=_review_writes.VERDICT_STANDS_ON | _review_writes._PARK_FLAGS | {_verdicts._FEEDBACK_ANCHOR},
+    owned=frozenset((_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID,)),
+    decided_on=_review_writes.VERDICT_STANDS_ON | _review_writes._PARK_FLAGS | {
+        _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID,
+    },
 )
 
 # The run a waiting verdict is finished through: no process was invoked for
@@ -375,7 +371,7 @@ def finishes_a_handed_request(
         )
         return True
     handed = _verdicts.read_returned_verdict(state)
-    if handed is None or handed.handed is None or state.get(_AWAITING_HUMAN):
+    if handed is None or handed.handed is None or state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     launch = _handoffs.HandedLaunch.of(gh, spec, issue, state, handed)
     if launch.owed():
@@ -434,7 +430,10 @@ def _hands_over(launch: _handoffs.HandedLaunch) -> bool:
     launched.
     """
     context, handed = launch.context, launch.handed
-    cleared = handed.anchor is not None and context.state.get(_ANCHOR) is None
+    cleared = (
+        handed.anchor is not None
+        and context.state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID) is None
+    )
     if cleared or launch.may_have_run():
         resolved = _resumed_run(launch)
         if resolved[1] is None:
@@ -482,19 +481,19 @@ def _writes_the_anchor_back(launch: _handoffs.HandedLaunch) -> bool:
     )
     if reread is None or not reread.stood:
         return False
-    if context.state.get(_AWAITING_HUMAN):
+    if context.state.get(_pinned_keys.AWAITING_HUMAN):
         log.warning(
             "issue=#%d a park stands on its pinned comment; writing back no "
             "feedback anchor and handing nothing over under it", context.issue.number,
         )
         return False
-    if context.state.get(_verdicts._FEEDBACK_ANCHOR) is not None:
+    if context.state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID) is not None:
         return True
     log.info(
         "issue=#%d writes back the feedback anchor its handed change "
         "request records, comment %s", context.issue.number, launch.handed.anchor,
     )
-    context.state.set(_verdicts._FEEDBACK_ANCHOR, launch.handed.anchor)
+    context.state.set(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, launch.handed.anchor)
     return _review_writes.lands(context.gh, context.issue, context.state, _ANCHOR_BACK)
 
 
@@ -615,7 +614,7 @@ def _resumed_run(launch: _handoffs.HandedLaunch) -> tuple[bool, _models._Reviewe
         )
         return True, None
     subject, refusal = _review_report._reads_the_subject(
-        context.gh, context.issue, context.state, context.state.get(_PR_NUMBER),
+        context.gh, context.issue, context.state, context.state.get(_pinned_keys.PR_NUMBER),
         delivered.requirements_revision or "",
     )
     if subject is None and not refusal:
@@ -635,7 +634,7 @@ def _resumed_run(launch: _handoffs.HandedLaunch) -> tuple[bool, _models._Reviewe
     return False, _models._ReviewerRun(
         wt=context.wt,
         round_n=launch.handed.round_n,
-        pr_number=context.state.get(_PR_NUMBER),
+        pr_number=context.state.get(_pinned_keys.PR_NUMBER),
         agent_result=_RESUMED_RUN,
         delivery=delivered,
         subject=subject,

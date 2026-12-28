@@ -13,7 +13,7 @@ made by the next tick without the round being counted twice.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import usage as _usage
 from orchestrator.workflow.stages.conflicts import (
     handoff as _handoff,
@@ -63,7 +63,7 @@ def _emit_conflict_round_incremented(
     can attribute rounds without re-reading the surrounding code.
     """
     ctx.gh.emit_event(
-        _state._CONFLICT_ROUND,
+        "conflict_round",
         issue_number=ctx.issue.number,
         stage="resolving_conflict",
         pr_number=int(pr_number),
@@ -71,8 +71,8 @@ def _emit_conflict_round_incremented(
         action="incremented",
         conflict_round=int(new_round),
         outcome=outcome,
-        review_round=int(ctx.state.get(_state._REVIEW_ROUND) or 0),
-        retry_count=ctx.state.get("retry_count"),
+        review_round=int(ctx.state.get(_pinned_keys.REVIEW_ROUND) or 0),
+        retry_count=ctx.state.get(_pinned_keys.RETRY_COUNT),
     )
 
 
@@ -272,8 +272,8 @@ def _counts_the_round(ctx: _models._ConflictContext, conflict_round: int) -> Non
     is what refuses a commit the checkout gains before the binding, should the
     relabel behind this write not land.
     """
-    ctx.state.set(_state._REVIEW_ROUND, 0)
-    ctx.state.set(_state._CONFLICT_ROUND, conflict_round + 1)
+    ctx.state.set(_pinned_keys.REVIEW_ROUND, 0)
+    ctx.state.set(_pinned_keys.CONFLICT_ROUND, conflict_round + 1)
     ctx.state.set("last_conflict_resolved_at", _usage._now_iso())
     ctx.state.set(_state._SETTLED_OUTCOME, None)
     ctx.state.set(_state._SETTLED_SHA, None)

@@ -71,6 +71,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -143,13 +144,13 @@ def _defer_validating_drift(state: PinnedState) -> bool:
     """
     if _report_delivery.owes_a_report(state):
         return False
-    if state.get(_state._REVIEWER_OWES_A_ROUND):
+    if state.get(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND):
         return True
     # Only a word names a park: a hand edit leaving a list or an object there
     # is no reason this road stands down for, as an unknown word is not.
-    reason = state.get(_state._PARK_REASON)
+    reason = state.get(_pinned_keys.PARK_REASON)
     return bool(
-        state.get("awaiting_human")
+        state.get(_pinned_keys.AWAITING_HUMAN)
         and isinstance(reason, str)
         and reason in _state._REVIEWER_SIDE_PARK_REASONS | {_state._REASON_REVIEW_CAP}
     )
@@ -264,8 +265,8 @@ def _resume_dev_on_validating_drift(
         # named itself in this note, and that round owes it a settlement
         # wherever it runs; a deferral writing over the name would leave the
         # round with nothing to record and the reply unread forever.
-        if not state.get(_state._REVIEWER_OWES_A_ROUND):
-            state.set(_state._REVIEWER_OWES_A_ROUND, True)
+        if not state.get(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND):
+            state.set(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND, True)
         return False
 
     # Prepared ahead of the notice, so a record naming no branch live work may
@@ -277,7 +278,7 @@ def _resume_dev_on_validating_drift(
         ":pencil2: issue body changed; resuming dev session.",
     )
     run = _run_validating_drift(gh, spec, issue, state, worktree)
-    state.set("last_agent_action_at", _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     if _guards._ignore_if_never_invoked(issue, run.agent_result):
         # The run circuit turned the launch away: no process read the prompt,
         # so the refusal it recorded where it was decided is the whole of what

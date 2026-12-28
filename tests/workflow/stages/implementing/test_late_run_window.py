@@ -20,6 +20,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import pickup as _pickup
 from orchestrator.workflow.stages.implementing import state as _state
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
@@ -133,7 +134,7 @@ class RunWindowWatermarkTest(_consent_case._ParkedCase, unittest.TestCase):
         guided, landing = self._runs_over_guidance(timed_out=True)
 
         self._assert_read_only_to(guided)
-        self.assertEqual(self._pinned()[_state._PARK_REASON], _state._AGENT_TIMEOUT)
+        self.assertEqual(self._pinned()[_pinned_keys.PARK_REASON], _state._AGENT_TIMEOUT)
         self.assertLess(guided, landing.landed)
 
     def test_a_quiet_run_reads_past_its_own_notice(self) -> None:
@@ -144,7 +145,7 @@ class RunWindowWatermarkTest(_consent_case._ParkedCase, unittest.TestCase):
         guided, _ = self._runs_over_guidance(said="")
 
         self.assertGreater(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], guided,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], guided,
         )
 
     def test_a_failed_reread_still_records_the_park(self) -> None:
@@ -167,16 +168,16 @@ class RunWindowWatermarkTest(_consent_case._ParkedCase, unittest.TestCase):
         )
 
         self.assertEqual(flaky.failed, 1)
-        self.assertTrue(self._pinned()[_state._AWAITING_HUMAN])
+        self.assertTrue(self._pinned()[_pinned_keys.AWAITING_HUMAN])
         polled[_RUN_AGENT].assert_not_called()
         self.assertEqual(len(self.github.posted_comments), said)
 
     def _assert_read_only_to(self, guided: int) -> None:
         """The tick read the guidance it was resumed on, and nothing past it."""
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], guided,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], guided,
         )
-        self.assertTrue(self._pinned()[_state._AWAITING_HUMAN])
+        self.assertTrue(self._pinned()[_pinned_keys.AWAITING_HUMAN])
 
     def _runs_over_guidance(
         self,
@@ -241,9 +242,9 @@ class FirstRunWindowTest(_PatchedWorkflowMixin, unittest.TestCase):
 
         pinned = github.pinned_data(_FRESH_ISSUE_NUMBER)
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID], pinned[_PICKUP_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], pinned[_PICKUP_COMMENT_ID],
         )
         self.assertLess(
-            pinned[_state._LAST_ACTION_COMMENT_ID], landing.landed,
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], landing.landed,
         )
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])

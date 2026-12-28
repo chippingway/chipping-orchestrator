@@ -111,8 +111,8 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.agents import models as _agent_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_verdicts as _completion_verdicts,
     delivery_records as _delivery_records,
@@ -154,7 +154,7 @@ def _run_reviewer_round(
     measured from it, so no later one would see it move. A launch whose commit
     did not land ends the tick with no reviewer spawned.
     """
-    round_n = int(state.get(_state._REVIEW_ROUND) or 0)
+    round_n = int(state.get(_pinned_keys.REVIEW_ROUND) or 0)
     if round_n >= config.MAX_REVIEW_ROUNDS:
         _requested_changes._park_review_cap(gh, issue, state, round_n)
         return None
@@ -165,7 +165,7 @@ def _run_reviewer_round(
     )
     delivered = _prompt_context._delivered_thread(gh, issue, state)
     handover = _review_report._resolves_the_subject(
-        gh, issue, state, read.get("pr_number"), delivered,
+        gh, issue, state, read.get(_pinned_keys.PR_NUMBER), delivered,
     )
     if handover is None:
         return None
@@ -186,12 +186,12 @@ def _run_reviewer_round(
         timeout=config.REVIEW_TIMEOUT,
         extra_args=config.REVIEW_AGENT_ARGS,
         review_round=round_n,
-        retry_count=state.get("retry_count"),
+        retry_count=state.get(_pinned_keys.RETRY_COUNT),
     )
     return _read_again_on_return(gh, issue, state, _ReviewerRun(
         wt=wt,
         round_n=round_n,
-        pr_number=read.get("pr_number"),
+        pr_number=read.get(_pinned_keys.PR_NUMBER),
         agent_result=agent_result,
         delivery=delivered,
         subject=handover.subject,
@@ -386,7 +386,7 @@ def _settles_what_bought_the_round(
     which is what lets an edit nobody has carried take the developer's road
     on the next tick.
     """
-    owed = state.get(_state._REVIEWER_OWES_A_ROUND)
+    owed = state.get(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND)
     if not reviewer_run.agent_result.invoked:
         return
     _state._discharges_the_owed_round(state)
@@ -430,7 +430,7 @@ def _dispatch_reviewer_result(
                 agent_role="reviewer",
                 session_id=review.session_id,
                 review_round=reviewer_run.round_n,
-                retry_count=_guards._safe_int(state.get("retry_count")),
+                retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
                 pr_number=pr_num,
                 bounded=True,
             ),

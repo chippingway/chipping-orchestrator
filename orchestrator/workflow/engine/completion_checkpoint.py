@@ -87,8 +87,8 @@ from functools import partial
 from github.Issue import Issue
 
 from orchestrator.agents.models import AgentInvocation, AgentResult
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_handoff as _handoff,
@@ -107,7 +107,7 @@ from orchestrator.workflow.engine.report_records import DELIVERED_REPORT, PENDIN
 # What every write over a capture owns, and what it is decided on: the capture,
 # the cycle, and the delivery and transaction a handed-off capture may still be
 # owed to.
-_OWNED = (_records.DEVELOPER_COMPLETION,)
+_OWNED = (_pinned_keys.DEVELOPER_COMPLETION,)
 
 _DECIDED_ON = (*_commits.DECIDED_ON, DELIVERED_REPORT, PENDING_REPORT)
 
@@ -252,7 +252,7 @@ def _lands(
     """Commit `record` as the capture over `fresh`, owning that field alone, decided on `_DECIDED_ON` and more."""
     prerequisites = (*_DECIDED_ON, *decided_on)
     guard = _commit_models.PinnedCommit.capture(fresh, prerequisites=prerequisites, owned=_OWNED, admits=admits)
-    staged = {**fresh.state_data, _records.DEVELOPER_COMPLETION: _spelling.spelled(record)}
+    staged = {**fresh.state_data, _pinned_keys.DEVELOPER_COMPLETION: _spelling.spelled(record)}
     landed = _pinned_commit.commit(commit.gh, commit.issue, guard, staged)
     return commit.landed(landed, record.stage, fresh)
 

@@ -51,6 +51,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards, report_delivery as _report_delivery
 from orchestrator.workflow.stages.validating import (
     drift_reports as _drift_reports,
@@ -59,8 +60,6 @@ from orchestrator.workflow.stages.validating import (
     state as _state,
 )
 from orchestrator.workflow.state import WorkflowLabel
-
-_AWAITING_HUMAN = "awaiting_human"
 
 # The routes whose park `validating` answers as the rest of the drift resume
 # that took it -- its own, and `in_review`'s, which hands the park back there.
@@ -101,7 +100,7 @@ def _records_an_open_drift(state: PinnedState, outcome: str, route: WorkflowLabe
     had already bought back. Left standing past a publication instead, it
     would spend nothing for an edit nobody is answering any more.
     """
-    if outcome == _state._OUTCOME_PARKED and state.get(_AWAITING_HUMAN):
+    if outcome == _state._OUTCOME_PARKED and state.get(_pinned_keys.AWAITING_HUMAN):
         if route in _CONTINUED_PAST_A_PARK:
             state.set(_state._OPEN_DRIFT, True)
         return

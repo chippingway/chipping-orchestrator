@@ -18,6 +18,7 @@ import json
 from orchestrator.agents.models import AgentInvocation, AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.observability.usage.metrics import UsageMetrics
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_commits as _commits,
@@ -29,7 +30,7 @@ from tests.support.fakes import FakeGitHubClient, FakeIssue, make_issue
 
 ISSUE = 2426
 REPO = "chippingway/chipping-orchestrator"
-FIELD = _records.DEVELOPER_COMPLETION
+FIELD = _pinned_keys.DEVELOPER_COMPLETION
 STATUS = _commits.CheckpointStatus
 REFUSAL = _commits.CheckpointRefusal
 STAGE = _records.CaptureStage

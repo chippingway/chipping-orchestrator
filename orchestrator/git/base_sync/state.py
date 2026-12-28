@@ -26,14 +26,6 @@ _PR_REFRESH_DETOUR_LABELS = frozenset(
     ),
 )
 
-_PARK_REASON = "park_reason"
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_REVIEW_ROUND = "review_round"
-
-_CONFLICT_ROUND = "conflict_round"
-
 # The publication a body edit's resume recorded beside its report, which that
 # episode's stage drops once no report of it is unbound. One a settled report
 # left behind is that episode's too, so the route opening a new one drops it.

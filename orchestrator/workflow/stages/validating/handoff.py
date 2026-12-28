@@ -78,10 +78,9 @@ from orchestrator.git.verification import (
     status as _worktree_status,
 )
 from orchestrator.github import PinnedState, client as _client
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    delivery_fields as _delivery_fields,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     report_delivery as _report_delivery,
@@ -94,7 +93,6 @@ from orchestrator.workflow.stages.validating import (
     review_comment as _review_comment,
     review_verdicts as _verdicts,
     squash_writes as _squash_writes,
-    state as _state,
     watermarks as _watermarks,
 )
 
@@ -115,10 +113,8 @@ _UNLANDED = "record what it posted behind a write the comment refused"
 # and one the write's own check of its room refused.
 _NO_ROOM = frozenset((_commit_models.CommitRefusal.OVERFLOW, _commit_models.CommitRefusal.INADMISSIBLE))
 
-_AWAITING_HUMAN = "awaiting_human"
-
 # A park's flags, which the handoff clears and a failed squash's park sets.
-_PARK_FLAGS = frozenset((_AWAITING_HUMAN, _state._PARK_REASON))
+_PARK_FLAGS = frozenset((_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON))
 
 # What the approval answers through beside the records in hand, measured from
 # the comment as the tail last read or wrote it: the review subjects and its
@@ -156,7 +152,7 @@ _THROUGH = _commits.ReportWrite(owned=_squash_writes.COLLAPSE_RECORDS, decided_o
 
 # The end of the verdict the approval holds, beside whatever the tick staged:
 # the run's records, a squash the gate held, a notice that went unposted.
-RETIRES = _commits.ReportWrite(owned=frozenset((_verdicts.RETURNED_VERDICT,)), decided_on=HELD_ON)
+RETIRES = _commits.ReportWrite(owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)), decided_on=HELD_ON)
 
 # The handoff behind a published squash: the verdict retired, the approval it
 # finishes recorded with its evidence claim, a park ended, and the collapse
@@ -164,7 +160,7 @@ RETIRES = _commits.ReportWrite(owned=frozenset((_verdicts.RETURNED_VERDICT,)), d
 # evidence earns rides it as well (`squash_evidence.SquashEvidence.writes`).
 HANDOFF = _commits.ReportWrite(
     owned=frozenset((
-        _verdicts.RETURNED_VERDICT,
+        _pinned_keys.REVIEW_RETURNED_VERDICT,
         _review_subjects.APPROVED_SUBJECT,
         _approved_evidence.APPROVED_EVIDENCE,
         *_PARK_FLAGS,
@@ -181,17 +177,17 @@ CARRIED = _commits.ReportWrite(owned=frozenset(), decided_on=HELD_ON)
 # its posts' ledger entries, merged, and the end of the verdict it holds, only
 # where that is still the one waiting.
 _POSTED = _commits.ReportWrite(
-    owned=frozenset((_comments._ORCH_COMMENT_IDS, _verdicts.RETURNED_VERDICT)),
-    decided_on=frozenset((_verdicts.RETURNED_VERDICT,)),
+    owned=frozenset((_comments._ORCH_COMMENT_IDS, _pinned_keys.REVIEW_RETURNED_VERDICT)),
+    decided_on=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)),
 )
 
 # The park a failed squash takes: its flags, the verdict it retires, and the
 # ledger entry and the thread read through that posting its notice adds.
 SQUASH_PARK = _commits.ReportWrite(
     owned=frozenset((
-        _verdicts.RETURNED_VERDICT,
+        _pinned_keys.REVIEW_RETURNED_VERDICT,
         *_PARK_FLAGS,
-        _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         _comments._ORCH_COMMENT_IDS,
     )),
     decided_on=HELD_ON,
@@ -590,8 +586,8 @@ def _seed_in_review_pr_watermarks(
     review.
     """
     state.set(
-        "pr_last_comment_id",
-        _watermarks._ratchet_watermark(state.get("pr_last_comment_id"), issue_wm),
+        _pinned_keys.PR_LAST_COMMENT_ID,
+        _watermarks._ratchet_watermark(state.get(_pinned_keys.PR_LAST_COMMENT_ID), issue_wm),
     )
     state.set(
         "pr_last_review_comment_id",

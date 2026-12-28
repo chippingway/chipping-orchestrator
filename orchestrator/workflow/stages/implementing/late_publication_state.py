@@ -10,7 +10,11 @@ three recorded fields are written together. What each field answers is on
 from __future__ import annotations
 
 from orchestrator.github import pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.stages.implementing import (
     state as _state,
 )
@@ -48,7 +52,7 @@ def _recorded_pull_request(state: _pinned_state.PinnedState) -> int:
 
     Read fail-closed like every other late identity.
     """
-    return _pinned_values.as_identity(state.get(_state._PR_NUMBER)) or 0
+    return _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER)) or 0
 
 
 def _published_pull_request(state: _pinned_state.PinnedState) -> int:

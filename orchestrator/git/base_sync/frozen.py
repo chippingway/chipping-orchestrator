@@ -37,14 +37,15 @@ from pathlib import Path
 from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA, log
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github import pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # Every record that freezes a branch on its own, whatever the labels and flags
 # beside it say: the tip a read-only relabel handed over and has not spent, the
 # two a discussion tick leaves while it is mid-flight, the two groups the late
-# size gate is deciding by, and the terms of a squash it is mid-way through. They are spelled here the way every pinned
-# key this package reads is -- what this gate pins down is how the refresh
-# reads state written by stages it never calls into, so a shared constant would
-# let a rename pass unnoticed on the side that has to keep understanding it.
+# size gate is deciding by, and the terms of a squash it is mid-way through. A
+# key `typed_values/pinned_keys.py` holds is read from there; the rest are
+# spelled here, since what this gate pins down is how the refresh reads state
+# written by stages it never calls into.
 # The two discussion records do not depend on `awaiting_human`: an opening
 # round leaves the issue unparked by design, so the park read beside this one
 # would never see them.
@@ -102,16 +103,9 @@ _LATE_READING_KEYS: tuple[str, ...] = (
 )
 
 
-# The head an approval pins its push against, named on its own because one
-# reader asks it for its VALUE rather than for being there: it is the single
-# late field this domain can recognize as its own work, since an auto rebase
-# pins its anchor before git runs and enters the gate on that same head.
-_LATE_APPROVAL_LEASE = "late_approved_lease"
-
-
 _LATE_APPROVAL_KEYS: tuple[str, ...] = (
     "late_approved_sha",
-    _LATE_APPROVAL_LEASE,
+    _pinned_keys.LATE_APPROVED_LEASE,
 )
 
 
@@ -192,50 +186,6 @@ _LAUNCH_IN_FLIGHT_KEYS: tuple[str, ...] = (
     "docs_settled_sha",
 )
 
-
-# A final docs pass's completion whose verification is still unfinished: the
-# record names the run of its final head as the evidence that head rests on,
-# and that run is still the transaction this issue owes the pull request --
-# minted and recorded in the completion's own write, published and settled by
-# the dispatcher's reconciliation on a later tick. A rebase in between moves
-# the pull request off the head the run tested, so the reconciliation can only
-# abandon it, and the completion is left resting on evidence that never
-# settles. It ends by being SPENT too: the settlement makes the run current
-# and writes the transaction `null`, and so does an abandonment, after which
-# the refresh's own route answers the head as it stands. Matched by the
-# transaction's receipt, so a transaction of any other road's leaves the
-# branch to whatever else holds it. The record keys are spelled here; the
-# members' keys inside them are read from the workflow's key owners.
-_FINAL_DOCS = "docs_final_provenance"
-
-_PENDING_EVIDENCE = "verification_evidence_pending"
-
-
-# A developer completion a run captured before its return could be discarded
-# -- by a live pause, a lost tick -- and that no transaction owns yet. Its
-# report is about one commit, the one the checkout stood on when the run
-# returned, and the recovery the dispatcher asks ahead of every handler
-# hands it on only while the checkout still stands there. The refresh runs
-# before that recovery on every tick, the first unpaused one above all, so a
-# rebase here would move the checkout off that commit before anything had
-# decided about it, and the paid report could only be discarded as stale.
-#
-# It ends by being SPENT, like the report records above, and it is those
-# records that pick the freeze up: the transfer that hands the report to the
-# delivery rewrites the capture as handed off in the very commit that records
-# the delivery, which holds the branch until its binding and settlement have
-# run. A capture a guarded invalidation retired holds nothing either. So a
-# capture holds unless its own reader reads it as one of those two resolved
-# stages: `null`, a stage nobody writes, a key too many or too few, and a
-# member out of its bound are each a capture nobody can read, whose recovery
-# may still need the commit, and its damage is no release. The usage
-# receipts beside it are accounting alone and hold nothing.
-#
-# The field is spelled here the way every pinned key this package reads is,
-# but the capture is read by the workflow's own reader rather than spelled a
-# second time: a second spelling is how this refresh would come to release a
-# capture every other reader in the tree refuses.
-_COMPLETION = "developer_completion"
 
 _PENDING = "pending"
 
@@ -408,6 +358,29 @@ def _held_records(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     )
 
 
+# A developer completion a run captured before its return could be discarded
+# -- by a live pause, a lost tick -- and that no transaction owns yet. Its
+# report is about one commit, the one the checkout stood on when the run
+# returned, and the recovery the dispatcher asks ahead of every handler
+# hands it on only while the checkout still stands there. The refresh runs
+# before that recovery on every tick, the first unpaused one above all, so a
+# rebase here would move the checkout off that commit before anything had
+# decided about it, and the paid report could only be discarded as stale.
+#
+# It ends by being SPENT, like the report records above, and it is those
+# records that pick the freeze up: the transfer that hands the report to the
+# delivery rewrites the capture as handed off in the very commit that records
+# the delivery, which holds the branch until its binding and settlement have
+# run. A capture a guarded invalidation retired holds nothing either. So a
+# capture holds unless its own reader reads it as one of those two resolved
+# stages: `null`, a stage nobody writes, a key too many or too few, and a
+# member out of its bound are each a capture nobody can read, whose recovery
+# may still need the commit, and its damage is no release. The usage
+# receipts beside it are accounting alone and hold nothing.
+#
+# The capture is read by the workflow's own reader rather than spelled a
+# second time: a second spelling is how this refresh would come to release a
+# capture every other reader in the tree refuses.
 def _completion_unresolved(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     """The captured completion, where the comment carries one its own reader does not read as resolved; else nothing.
 
@@ -415,16 +388,29 @@ def _completion_unresolved(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     tells a claim from an absence, and released only by a handed-off or
     retired capture that reader takes whole.
     """
-    if _COMPLETION not in state.state_data:
+    if _pinned_keys.DEVELOPER_COMPLETION not in state.state_data:
         return ()
     # Lazy for the reason every upward reach in this package is: what a
     # capture is, read whole, is the workflow's, and the workflow imports this
     # package back.
     from orchestrator.workflow.engine import completion_state as _completion_state
     captured = _completion_state.read(state)
-    return () if captured is not None and captured.stage != _PENDING else (_COMPLETION,)
+    return () if captured is not None and captured.stage != _PENDING else (_pinned_keys.DEVELOPER_COMPLETION,)
 
 
+# A final docs pass's completion whose verification is still unfinished: the
+# record names the run of its final head as the evidence that head rests on,
+# and that run is still the transaction this issue owes the pull request --
+# minted and recorded in the completion's own write, published and settled by
+# the dispatcher's reconciliation on a later tick. A rebase in between moves
+# the pull request off the head the run tested, so the reconciliation can only
+# abandon it, and the completion is left resting on evidence that never
+# settles. It ends by being SPENT too: the settlement makes the run current
+# and writes the transaction `null`, and so does an abandonment, after which
+# the refresh's own route answers the head as it stands. Matched by the
+# transaction's receipt, so a transaction of any other road's leaves the
+# branch to whatever else holds it. The members' keys inside the two records
+# are read from the workflow's key owners.
 def _docs_verification_owed(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     """The completion record, where the transaction it names as its evidence is still owed; else nothing.
 
@@ -436,14 +422,14 @@ def _docs_verification_owed(state: _pinned_state.PinnedState) -> tuple[str, ...]
     # are keyed as the workflow's writers key them, and a second spelling here
     # could release a branch over a completion whose writer moved the key.
     from orchestrator.workflow.engine import final_docs_keys as _final_docs_keys, report_record_keys as _record_keys
-    final = state.get(_FINAL_DOCS)
-    pending = state.get(_PENDING_EVIDENCE)
+    final = state.get(_pinned_keys.DOCS_FINAL_PROVENANCE)
+    pending = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     named = final.get(_final_docs_keys.EVIDENCE) if isinstance(final, dict) else None
     if not (isinstance(named, dict) and isinstance(pending, dict)):
         return ()
     receipt = named.get(_record_keys.RECEIPT)
     owed = receipt is not None and receipt == pending.get(_record_keys.RECEIPT)
-    return (_FINAL_DOCS,) if owed else ()
+    return (_pinned_keys.DOCS_FINAL_PROVENANCE,) if owed else ()
 
 
 def _late_claims(state: _pinned_state.PinnedState) -> tuple[str, ...]:
@@ -487,8 +473,12 @@ def _claimed_by(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     not answer is a question no push settles, so a branch carrying one stays
     still whatever else is pinned beside it.
     """
+    # The lease is asked for its VALUE rather than for being there: it is the
+    # single late field this domain can recognize as its own work, since an
+    # auto rebase pins its anchor before git runs and enters the gate on that
+    # same head.
     anchor = state.get(_PENDING_PUSH_SHA)
-    if anchor and state.get(_LATE_APPROVAL_LEASE) == anchor:
+    if anchor and state.get(_pinned_keys.LATE_APPROVED_LEASE) == anchor:
         return _LATE_READING_KEYS
     return _LATE_CLAIM_KEYS
 
@@ -507,9 +497,9 @@ def _awaits_a_commit_of_its_own(state: _pinned_state.PinnedState) -> bool:
     above would find: one refused before any commit could be named, and the
     other names the tip the run started at rather than anything it produced.
     """
-    if not state.get("awaiting_human"):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return state.get("park_reason") in _PARKED_ON_A_COMMIT
+    return state.get(_pinned_keys.PARK_REASON) in _PARKED_ON_A_COMMIT
 
 
 def _stands_on_a_decided_commit(

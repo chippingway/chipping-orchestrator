@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace as _replace
 
 from orchestrator import config
 from orchestrator.git.measurement import commits as _measurement_commits
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     state as _late_state,
 )
@@ -44,7 +45,6 @@ from orchestrator.workflow.stages.implementing.late_gate_models import (
     _PublicationEntry,
     _RecordedPublication,
 )
-from orchestrator.workflow.stages.implementing.state import _PR_NUMBER
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -192,7 +192,7 @@ def _publication_ended(gate: _Gate) -> bool:
     it stands for the cleanup it is owed.
     """
     number = _RecordedPublication.named_by(
-        gate.state.get(_PR_NUMBER),
+        gate.state.get(_pinned_keys.PR_NUMBER),
     ).number
     if not number:
         log.warning(

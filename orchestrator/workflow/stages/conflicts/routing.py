@@ -46,6 +46,7 @@ from orchestrator import config
 from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import drift as _drift
 from orchestrator.workflow.stages.conflicts import (
     divergence as _divergence,
@@ -85,7 +86,7 @@ def _drive_conflict_rebase(
     a receipt, publishes an unpushed commit, settles a saved report, or
     answers a person.
     """
-    conflict_round = int(ctx.state.get(_state._CONFLICT_ROUND) or 0)
+    conflict_round = int(ctx.state.get(_pinned_keys.CONFLICT_ROUND) or 0)
     wt = _prepare_conflict_worktree(ctx, pr, pr_number, conflict_round)
     if wt is None:
         return

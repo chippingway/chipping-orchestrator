@@ -21,11 +21,11 @@ from orchestrator.github import (
     client as _client,
     pinned_state as _pinned_state,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import messages as _messages
 from orchestrator.workflow.stages.implementing import (
     late_measurement_state as _late_measurement_state,
     parked_replies as _parked_replies,
-    state as _state,
 )
 
 
@@ -37,9 +37,9 @@ def _answers_the_measurement_park(
     Empty for an issue not parked on a measurement, a thread with nothing new
     on it, and a batch `_reserved_for_the_measurement_park` does not reserve.
     """
-    if state.get(_state._PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
         return []
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return []
     replies = _parked_replies._fresh_replies(gh, issue, state)
     return replies if _reserved_for_the_measurement_park(replies, state) else []
@@ -53,9 +53,9 @@ def _reserved_for_the_measurement_park(replies: list, state) -> bool:
     asks for nothing else; a batch carrying real words is guidance, and the
     ordinary resume feeding it to the developer is exactly what it is owed.
     """
-    if state.get(_state._PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
         return False
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     if not _messages._parse_orchestrator_continue(replies):
         return False

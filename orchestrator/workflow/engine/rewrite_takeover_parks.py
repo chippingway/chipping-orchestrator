@@ -43,6 +43,7 @@ from github.Issue import Issue
 from orchestrator.git.base_sync import attempts as _attempts, state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -58,7 +59,7 @@ log = logging.getLogger("orchestrator.workflow")
 # spawn budget's is the one it shares with every other stage.
 _LATE_PREFIX = "late_"
 
-_PARK = (_base_sync_state._AWAITING_HUMAN, _base_sync_state._PARK_REASON)
+_PARK = (_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON)
 
 # The write that spends a retry the attempt's notice drew after its handoff:
 # the two marks a retry is recorded read on, decided on the generation that
@@ -71,9 +72,9 @@ _SPENT_RETRY = _commits.ReportWrite(
 
 def stands_for_another_owner(state: PinnedState) -> bool:
     """Whether the park standing on `state` is neither the attempt's own nor the late domain's."""
-    if not state.get(_base_sync_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    reason = str(state.get(_base_sync_state._PARK_REASON) or "")
+    reason = str(state.get(_pinned_keys.PARK_REASON) or "")
     owned = reason.startswith(_LATE_PREFIX) or reason == _retry_values.PARK_RETRY_CAP
     return not owned and reason not in _base_sync_state._AUTO_REBASE_PARK_REASONS
 
@@ -114,7 +115,7 @@ def _waits_for_a_reply(gh: GitHubClient, issue: Issue, state: PinnedState) -> bo
     log.warning(
         "issue=#%d took its auto-rebase replay over beside a %r park nothing on its label answers; "
         "holding the adjudication until a human replies to it",
-        issue.number, state.get(_base_sync_state._PARK_REASON),
+        issue.number, state.get(_pinned_keys.PARK_REASON),
     )
     return True
 
@@ -126,7 +127,7 @@ def _spends_a_late_retry(gh: GitHubClient, issue: Issue, state: PinnedState, gen
     unrecorded -- and with no park standing, where that notice is the only
     question on the thread a bare retry could answer.
     """
-    if state.get(_base_sync_state._AWAITING_HUMAN) or generation.title_body_hash is not None:
+    if state.get(_pinned_keys.AWAITING_HUMAN) or generation.title_body_hash is not None:
         return False
     commit = _commits.ReportCommit(gh, issue, state)
     staged = commit.staging()

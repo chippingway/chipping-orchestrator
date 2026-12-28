@@ -18,7 +18,7 @@ from orchestrator import config
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow import transitions as _transitions
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.implementing import (
@@ -28,7 +28,6 @@ from orchestrator.workflow.stages.implementing import (
     late_park_notices as _late_park_notices,
     late_push as _push,
     late_records as _records,
-    state as _state,
 )
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -75,9 +74,6 @@ _UNPUBLISHED_DEBT = (
 # for the reason `late_records` keeps route bookkeeping out of this domain: a
 # stage's own vocabulary stays that stage's to describe.
 _PUSH_FAILED = "push_failed"
-
-
-_AWAITING_HUMAN = "awaiting_human"
 
 
 _UNPUBLISHED_DEBT_PARK = (
@@ -175,7 +171,7 @@ def _moved_stage_debt(
         "publishes onto none; refusing to publish or to run its stage",
         gate.issue.number, label,
     )
-    if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
         return True
     _late_park_notices._parked(
         gate, _records._reportable(gate, _late_state.read_late_generation(
@@ -274,12 +270,12 @@ def _owed_by_the_route(state: PinnedState) -> _late_gate_models._Spends:
     and when they are spent is the gate's and the push's rule.
     """
     owed = _late_state.read_late_spends(state)
-    if not state.get(_AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return _late_gate_models._Spends(fields=owed)
     return _late_gate_models._Spends(fields=(
         *owed,
-        (_AWAITING_HUMAN, False),
-        (_state._PARK_REASON, None),
+        (_pinned_keys.AWAITING_HUMAN, False),
+        (_pinned_keys.PARK_REASON, None),
     ))
 
 
@@ -292,7 +288,7 @@ def _unreachable_debt(gate: _late_gate_models._Gate, unpayable: str) -> bool:
     checkout an operator has to restore. A park already standing for the same
     reading is left exactly as it is.
     """
-    if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
         log.warning(
             "issue=#%d still owes a push it cannot make (%s); holding the "
             "tick without a second notice",
@@ -335,12 +331,12 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
     pinned comment. True where this staged something new for the caller to
     write, so a silent retry costs no write either.
     """
-    if gate.state.get(_state._PARK_REASON) == _PUSH_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _PUSH_FAILED:
         log.warning(
             "issue=#%d still owes a push onto pull request #%s that will not "
             "land; holding the tick without a second notice",
             gate.issue.number,
-            _pinned_values.as_identity(gate.state.get(_state._PR_NUMBER)),
+            _pinned_values.as_identity(gate.state.get(_pinned_keys.PR_NUMBER)),
         )
         return False
     _late_park_notices._parked(
@@ -348,7 +344,7 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
             gate.state,
         )),
         _UNPUBLISHED_DEBT.format(
-            number=_pinned_values.as_identity(gate.state.get(_state._PR_NUMBER)),
+            number=_pinned_values.as_identity(gate.state.get(_pinned_keys.PR_NUMBER)),
         ),
         _UNPUBLISHED_DEBT_PARK.format(
             mentions=config.HITL_MENTIONS,
@@ -359,5 +355,5 @@ def _unpublished_debt(gate: _late_gate_models._Gate) -> bool:
     # measurement park `_parked` writes: nothing here failed to READ anything
     # -- the reading is settled and the push is what missed -- and a transient
     # reason is what lets the route that owns this issue try again on its own.
-    gate.state.set(_state._PARK_REASON, _PUSH_FAILED)
+    gate.state.set(_pinned_keys.PARK_REASON, _PUSH_FAILED)
     return True

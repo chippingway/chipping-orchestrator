@@ -3,18 +3,11 @@
 """The park reasons, pinned-state keys, and run identity the owners share.
 
 The keys go into the pinned JSON comment live issues already carry, so renaming
-one is a migration rather than a refactor -- and none of them has a single
-owner: the park is written by one module and read by the handler that decides
-whether a tick has a round to run at all, and `discussion_agent` /
-`discussion_session_id` record which backend and conversation this issue's
-discussion belongs to. Spelling them once is what keeps a typo from reading as
-"never parked", "never spawned", or "nobody has replied yet".
-
-`_LAST_ACTION_COMMENT_ID` is the one key here every other stage writes too: the
-thread position a round's replies are read after, stamped by the shared park
-helper on the way out and moved past the replies a resumed round was handed on
-the way in. Spelling it anything but what that helper writes would leave a
-conversation answering comments the park before it already consumed.
+one is a migration rather than a refactor -- and few of them have a single
+owner: `discussion_agent` / `discussion_session_id` record which backend and
+conversation this issue's discussion belongs to, and what one module records of
+a round another reads back. Spelling them once is what keeps a typo from
+reading as "never spawned" or "no round open".
 
 The reasons share a prefix because that prefix is what `_parked_by_discussion`
 asks about -- and what `workflow/stages/implementing/read_only_relabel.py` asks
@@ -156,6 +149,7 @@ identified by are decidable without one.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 _DISCUSSION_STAGE = "discussion"
 
@@ -165,28 +159,11 @@ _ROUTE_DISCUSSION_ROUND = "discussion_round"
 
 _ROUTE_DISCUSSION_RESUME = "discussion_resume"
 
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
-
-# The two keys a published plan lands on, shared with every stage that opens a
-# PR: `pr_number` is also read before one is written -- to tell an issue whose
-# branch has a remote PR head to restore from, from one whose branch exists
-# nowhere but locally (see `run._ensure_round_worktree`) -- and `branch` is
-# recorded beside it so a later tick resolves the ref the PR is open against:
-# a recorded number with no branch beside it is a record the live resolver
-# refuses.
-_PR_NUMBER = "pr_number"
-
-_BRANCH = "branch"
-
 _PLAN_PATH = "discussion_plan_path"
 
 _PLAN_SHA = "discussion_plan_sha"
 
 _PUBLISHING_SHA = "discussion_publishing_sha"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 _DISCUSSION_AGENT_KEY = "discussion_agent"
 
@@ -272,9 +249,9 @@ def _parked_by_discussion(state: PinnedState) -> bool:
     issue into a discussion, and the reply that park is waiting for is one
     nobody is going to send here.
     """
-    if not state.get(_AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    park_reason = state.get(_PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     return str(park_reason or "").startswith(_DISCUSSION_PARK_PREFIX)
 
 
@@ -286,7 +263,7 @@ def _repair_already_requested(state: PinnedState) -> bool:
     somebody answers -- and the park written to tell them is itself one of
     these, so the telling stops on its own.
     """
-    return str(state.get(_PARK_REASON) or "") in _REPAIR_PARK_REASONS
+    return str(state.get(_pinned_keys.PARK_REASON) or "") in _REPAIR_PARK_REASONS
 
 
 def _round_in_flight(state: PinnedState) -> bool:
@@ -333,4 +310,5 @@ def _plan_published(state: PinnedState) -> bool:
     and the only thing that moves the label off `discussion` without a human's
     hand.
     """
-    return bool(state.get(_PLAN_PATH)) and state.get(_PR_NUMBER) is not None
+    planned = bool(state.get(_PLAN_PATH))
+    return planned and state.get(_pinned_keys.PR_NUMBER) is not None

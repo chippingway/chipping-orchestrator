@@ -61,13 +61,12 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.config import credentials as _credentials
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.comments import authored_by_us
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
-    delivery_fields as _delivery_fields,
     guards as _guards,
     messages as _messages,
 )
@@ -196,14 +195,14 @@ def _parks(
     that report as stale. The usage limit's park records the baseline the
     round settled, as it always did.
     """
-    baseline = reviewer_run.resolved_over.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+    baseline = reviewer_run.resolved_over.get(_pinned_keys.USER_CONTENT_HASH)
     if park[0] == _state._REASON_REVIEWER_CYBER_POLICY and baseline is not None:
-        state.set(_delivery_fields.PINNED_USER_CONTENT_HASH, baseline)
+        state.set(_pinned_keys.USER_CONTENT_HASH, baseline)
     correlation = {
         "agent_role": "reviewer",
         "session_id": reviewer_run.agent_result.session_id,
         "review_round": reviewer_run.round_n,
-        "retry_count": _guards._safe_int(state.get("retry_count")),
+        "retry_count": _guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
         "pr_number": _guards._safe_int(reviewer_run.pr_number),
     }
     _review_writes.parks_the_return(gh, issue, state, reviewer_run, (

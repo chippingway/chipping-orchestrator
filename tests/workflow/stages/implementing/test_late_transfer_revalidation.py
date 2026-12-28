@@ -5,14 +5,12 @@ from __future__ import annotations
 
 import unittest
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     overrides as _overrides,
     rewrite_fields as _rewrite_fields,
     rewrite_reading as _rewrite_reading,
     rewrite_values as _rewrite_values,
-)
-from orchestrator.workflow.stages.implementing import (
-    state as _state,
 )
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support import fakes as _github_fakes
@@ -82,7 +80,7 @@ class RevalidatedRecoveryTest(_transfer_case._RecoveryCase, unittest.TestCase):
         # The permission names the pull request and the stage the rewrite was
         # made against. Repointed or relabelled since, the push it licensed is
         # one nothing may make unmeasured.
-        self.state.set(_state._PR_NUMBER, _transfer_payloads.PR_NUMBER + 1)
+        self.state.set(_pinned_keys.PR_NUMBER, _transfer_payloads.PR_NUMBER + 1)
 
         self.assertEqual(self._re_asked(), "")
 

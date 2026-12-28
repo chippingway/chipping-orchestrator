@@ -61,17 +61,17 @@ from github.Issue import Issue
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_records as _records,
     completion_routes as _routes,
-    delivery_fields as _delivery_fields,
+    delivery_records as _delivery_records,
     delivery_settlement as _delivery_settlement,
     prompt_inputs as _inputs,
     prompt_notes as _prompt_notes,
     thread_delivery as _thread_delivery,
 )
-from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.stages.implementing import (
     resume_batch as _resume_batch,
     session_read as _session_read,
@@ -192,7 +192,7 @@ class CompletionRoad:
 
 def implementation_road(
     state: _pinned_state.PinnedState,
-    delivered: PromptDeliverySnapshot,
+    delivered: _delivery_records.PromptDeliverySnapshot,
     checkout: RoadCheckout,
 ) -> CompletionRoad:
     """The first implementation's road, frozen over the thread `delivered` is the prompt's record of.
@@ -203,7 +203,7 @@ def implementation_road(
     edit (`drift._settle_edit_on_the_spawn`).
     """
     revision = delivered.requirements_revision or ""
-    owed = revision != state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+    owed = revision != state.get(_pinned_keys.USER_CONTENT_HASH)
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.IMPLEMENTATION,
         origin=_state._REPORT_ROUTE,
@@ -235,10 +235,10 @@ def retry_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> Comp
     beside such an edit is past what the issue now asks for when recovered.
     """
     consumed = max(seen.id for seen in batch.comments)
-    baseline = batch.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+    baseline = batch.state.get(_pinned_keys.USER_CONTENT_HASH)
     return CompletionRoad(_records.CompletionHandoff(
         route=_routes.CompletionRoute.RESUME,
         origin=_state._REPORT_ROUTE,
         requirements_revision=baseline if isinstance(baseline, str) else "",
-        watermarks=((_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, consumed),),
+        watermarks=((_pinned_keys.LAST_ACTION_COMMENT_ID, consumed),),
     ), checkout)

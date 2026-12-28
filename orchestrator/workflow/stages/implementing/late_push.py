@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace as _replace
 from orchestrator.git import branch_transport as _branch_transport, push_questions as _push_questions
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import report_delivery as _report_delivery
 from orchestrator.workflow.stages.implementing import (
     checkout_guards as _checkout,
@@ -30,7 +31,7 @@ from orchestrator.workflow.stages.implementing import (
     late_transfer_telemetry as _transfer_telemetry,
 )
 from orchestrator.workflow.stages.implementing.late_transport import Transport
-from orchestrator.workflow.stages.implementing.state import _APPROVED_LEASE, _APPROVED_SHA
+from orchestrator.workflow.stages.implementing.state import _APPROVED_SHA
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -289,5 +290,5 @@ def _owes_a_settlement(state: PinnedState, published: str) -> bool:
         return True
     return any(
         state.get(key) is not None
-        for key in (_APPROVED_SHA, _APPROVED_LEASE)
+        for key in (_APPROVED_SHA, _pinned_keys.LATE_APPROVED_LEASE)
     )

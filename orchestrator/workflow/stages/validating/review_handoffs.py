@@ -200,7 +200,7 @@ from orchestrator import config
 from orchestrator.agents.models import is_shutdown_sweep_interrupted
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github import PinnedState, client as _client
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -224,21 +224,19 @@ from orchestrator.workflow.state import WorkflowLabel, stage_name
 
 log = logging.getLogger("orchestrator.workflow")
 
-_ANCHOR = _verdicts._FEEDBACK_ANCHOR
-
 # The run ledger a handed request's launch is read off (`HandedLaunch.owed`):
 # its counts, the charge standing and what it was taken for, and the start of
 # the launch owed once.
 RUN_LEDGER = frozenset((
     _run_ledger_values.AGENT_RUNS_USED,
-    _run_ledger_values._METERED_RUNS,
+    _pinned_keys.ISSUE_AGENT_RUNS,
     _run_ledger_values.AGENT_RUN_RESERVATION,
     _run_ledger_values.AGENT_RUN_FINGERPRINT,
     *_run_ledger_values.OWED_START_FIELDS,
 ))
 
 # The verdict, and the feedback anchor written beside it as handed.
-_ANCHORED = frozenset((_verdicts.RETURNED_VERDICT, _ANCHOR))
+_ANCHORED = frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT, _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID))
 
 # The handoff: the verdict written as handed at the run count it found, beside
 # the anchor of its post. Decided on what the request stands on, the anchor,
@@ -267,8 +265,8 @@ _DROP = _commits.ReportWrite(
 # entry: decided on the verdict handed and the start that says so, and on
 # nothing its subject moves.
 _RETIRE = _commits.ReportWrite(
-    owned=frozenset((_verdicts.RETURNED_VERDICT,)),
-    decided_on=_run_ledger_values.OWED_START_FIELDS | {_verdicts.RETURNED_VERDICT},
+    owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)),
+    decided_on=_run_ledger_values.OWED_START_FIELDS | {_pinned_keys.REVIEW_RETURNED_VERDICT},
 )
 
 # What the handoff's preparation answers where the comment has no room for
@@ -386,7 +384,7 @@ def _hands_it_off(
     posted, any handoff recorded, or the issue relabelled to `workflow:fixing`.
     """
     gh, issue = context.gh, context.issue
-    if context.state.get(_review_writes._AWAITING_HUMAN):
+    if context.state.get(_pinned_keys.AWAITING_HUMAN):
         log.warning(
             "issue=#%d a park stands on its pinned comment; posting, relabelling, "
             "and launching nothing for its reviewer's change request under it", issue.number,
@@ -650,14 +648,14 @@ class HandedLaunch:
         # over the same number is an anchor that replay refuses. A verdict handed
         # before handoffs anchored their post names none, and no pinned anchor --
         # not even none -- can be vouched for as its feedback.
-        anchor = _pinned_values.as_recorded_number(state.get(_ANCHOR))
+        anchor = _pinned_values.as_recorded_number(state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID))
         if not stood or (handed.anchor is not None and anchor == handed.anchor):
             return stood
         log.warning(
             "issue=#%d its reviewer's change request was handed beside feedback "
             "comment %s and the pinned anchor names %r; holding the handoff rather "
             "than launching a developer no failed run could replay that feedback to",
-            context.issue.number, handed.anchor, state.get(_ANCHOR),
+            context.issue.number, handed.anchor, state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID),
         )
         return False
 
@@ -803,10 +801,10 @@ def _still_stands(
             context.issue.number,
         )
         dropped = _verdicts.drops_the_verdict(state, only=held)
-        if dropped and anchored is not None and state.get(_ANCHOR) == anchored:
-            state.set(_ANCHOR, None)
+        if dropped and anchored is not None and state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID) == anchored:
+            state.set(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, None)
         _review_writes.lands(context.gh, context.issue, state, _DROP)
-    if stood and state.get(_review_writes._AWAITING_HUMAN):
+    if stood and state.get(_pinned_keys.AWAITING_HUMAN):
         log.warning(
             "issue=#%d a park stands on its pinned comment behind its reviewer's "
             "change request; holding the request for the reply that park waits on",

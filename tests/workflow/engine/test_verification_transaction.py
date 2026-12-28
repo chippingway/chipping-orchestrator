@@ -22,6 +22,7 @@ from unittest.mock import patch
 from orchestrator.github import verification_artifacts as _artifacts
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.github.verification_evidence import ArtifactRefusedError, EvidenceSource, VerifiedCommand
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,
     verification_record_fields as _fields,
@@ -131,7 +132,7 @@ class SettledEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
                 settled_under=support.LABEL_VALIDATING,
             ),
         )
-        self.assertIsNone(self.state.get(_records.PENDING_EVIDENCE))
+        self.assertIsNone(self.state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING))
         # Tracked as ours, so the artifact never reads back as a human's feedback.
         self.assertIn(current.comment_id, self.state.get(support.LEDGER))
 
@@ -283,13 +284,13 @@ class ReplayedEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
         # The settlement landed; a record standing beside its own handoff is
         # dropped rather than published a second time or moved into history.
         self.reconcile()
-        self.state.set(_records.PENDING_EVIDENCE, _fields.pending_object(self.pending))
+        self.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, _fields.pending_object(self.pending))
         self.gh.write_pinned_state(self.issue, self.state)
 
         self.assertFalse(self.reconcile())
 
         self.assertEqual(len(self.artifacts()), 1)
-        self.assertIsNone(self.state.get(_records.PENDING_EVIDENCE))
+        self.assertIsNone(self.state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING))
         self.assertEqual(_history(self), [])
 
     def test_a_comment_filled_around_the_post(self) -> None:
@@ -382,13 +383,13 @@ class RetiredEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
                 self.assertFalse(_record_state.carries_pending_evidence(self.state))
 
     def test_an_unreadable_record_is_dropped(self) -> None:
-        self.state.set(_records.PENDING_EVIDENCE, {"receipt": "issue-7-verification-1"})
+        self.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, {"receipt": "issue-7-verification-1"})
         self.gh.write_pinned_state(self.issue, self.state)
 
         with self.assertLogs(support.WORKFLOW_LOG, "ERROR"):
             self.assertFalse(self.reconcile())
 
-        self.assertIsNone(self.state.get(_records.PENDING_EVIDENCE))
+        self.assertIsNone(self.state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING))
         self.assertFalse(self.state.get("awaiting_human"))
         self.assertEqual(self.artifacts(), [])
 
@@ -398,17 +399,17 @@ class RetiredEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
         # run over a newer one, and history already indexes it as abandoned:
         # a second entry at its revision is an index nobody can read.
         stale = self.record()
-        restored = self.gh.pinned_data(support.ISSUE_NUMBER)[_records.PENDING_EVIDENCE]
+        restored = self.gh.pinned_data(support.ISSUE_NUMBER)[_pinned_keys.VERIFICATION_EVIDENCE_PENDING]
         newer = self.record()
         self.reconcile()
-        self.state.set(_records.PENDING_EVIDENCE, restored)
+        self.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, restored)
         self.gh.write_pinned_state(self.issue, self.state)
 
         with self.assertLogs(support.WORKFLOW_LOG, _LEVEL):
             self.assertFalse(self.reconcile())
 
         self.assertEqual(_history(self), [(stale.receipt, _records.Retirement.ABANDONED)])
-        self.assertIsNone(self.state.get(_records.PENDING_EVIDENCE))
+        self.assertIsNone(self.state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING))
         self.assertEqual(
             _settlement.read_current_evidence(self.state).receipt, newer.receipt,
         )
@@ -502,7 +503,7 @@ class RecordedMeanwhileTest(unittest.TestCase, support.VerificationEvidenceCase)
 
     def records_before_the_guard(self) -> None:
         """Owe a record nobody can read, and record newer evidence once the tick read it."""
-        self.state.set(_records.PENDING_EVIDENCE, {"receipt": "issue-7-verification-1"})
+        self.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, {"receipt": "issue-7-verification-1"})
         self.state.set(_records.REVISION_FLOOR, 1)
         self.gh.write_pinned_state(self.issue, self.state)
         tick = self.gh.read_pinned_state(self.issue)

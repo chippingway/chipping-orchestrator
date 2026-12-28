@@ -10,12 +10,15 @@ and rotation").
 """
 from __future__ import annotations
 
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_transfer_reading as _late_transfer_reading,
-    state as _state,
 )
 
 # Why a rewrite may not carry the exemption over. Each is worded for the log
@@ -119,7 +122,7 @@ def _disagreeing_publication(
             lease=rewrite.lease, number=entry.pr_number,
             standing=entry.published_sha,
         )
-    recorded = gate.state.get(_state._PR_NUMBER)
+    recorded = gate.state.get(_pinned_keys.PR_NUMBER)
     if recorded != rewrite.pr_number:
         return _REPLACED_PUBLICATION.format(
             claimed=rewrite.pr_number, recorded=recorded,

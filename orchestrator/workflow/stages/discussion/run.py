@@ -61,6 +61,7 @@ from orchestrator.git.worktrees import (
     creation as _worktree_creation,
     naming as _naming,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     usage as _usage,
@@ -118,7 +119,7 @@ def _publication_on_the_remote(
     restore is right for; an answer nobody could give is not absence, and
     reading it as one would rebuild over a plan that may well be published.
     """
-    if run.state.get(_state._PR_NUMBER) is not None:
+    if run.state.get(_pinned_keys.PR_NUMBER) is not None:
         return True
     if not run.state.get(_state._PUBLISHING_SHA):
         return False

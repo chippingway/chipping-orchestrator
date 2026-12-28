@@ -48,6 +48,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.publication import titles as _titles
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_delivery as _report_delivery,
@@ -219,7 +220,7 @@ def _announce_opened_pr(
         pr_number=pr.number,
         branch=branch,
         sha=getattr(pr.head, "sha", None) or None,
-        retry_count=state.get(_state._RETRY_COUNT),
+        retry_count=state.get(_pinned_keys.RETRY_COUNT),
     )
 
 

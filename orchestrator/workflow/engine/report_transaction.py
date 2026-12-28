@@ -65,9 +65,9 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.issues import issue_is_closed
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_commits as _commits,
@@ -83,10 +83,6 @@ from orchestrator.workflow.engine.report_evidence_models import ReportEvidenceVe
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PARK_REASON = "park_reason"
-
-_AWAITING_HUMAN = "awaiting_human"
 
 # What a record nobody can read is parked under. Durable, because the condition
 # does not clear on its own: what it asks for is the pinned comment repaired,
@@ -108,8 +104,8 @@ _UNREADABLE_RECORD = "a field is missing, or is not the shape this orchestrator 
 # on the handoff a finished transaction is recognized by, and on the park
 # reason that says whose park is standing.
 _RETIRING = _commits.ReportWrite(
-    owned=frozenset((_records.PENDING_REPORT, _PARK_REASON, _AWAITING_HUMAN)),
-    decided_on=_commits.REPORT_RECORDS | {_records.REPORT_HANDOFF, _PARK_REASON},
+    owned=frozenset((_records.PENDING_REPORT, _pinned_keys.PARK_REASON, _pinned_keys.AWAITING_HUMAN)),
+    decided_on=_commits.REPORT_RECORDS | {_records.REPORT_HANDOFF, _pinned_keys.PARK_REASON},
 )
 
 _DAMAGED_RECORD_PARK = (
@@ -291,14 +287,14 @@ def _parks_the_damage(
     is untouched and still unreadable when that park clears; and the damage is
     announced then rather than never.
     """
-    standing = state.get(_PARK_REASON)
+    standing = state.get(_pinned_keys.PARK_REASON)
     if standing == _DAMAGED_RECORD:
         log.warning(
             "issue=#%d still carries a developer-report record that cannot be "
             "read; holding the tick without a second notice", issue.number,
         )
         return True
-    if state.get(_AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         log.warning(
             "issue=#%d carries a developer-report record that cannot be read "
             "(%s) while another route's park stands (%r); standing down so "
@@ -360,7 +356,7 @@ def _clears_the_damage_park(
     over. A retirement that did not land holds the tick where it leaves the
     tick's state withheld (`_retires`).
     """
-    if state.get(_PARK_REASON) != _DAMAGED_RECORD:
+    if state.get(_pinned_keys.PARK_REASON) != _DAMAGED_RECORD:
         return False
     log.info(
         "issue=#%d no longer carries the unreadable developer-report record "
@@ -404,7 +400,7 @@ def _retires_damage_park(state: PinnedState) -> bool:
     stage that is still waiting for what it asked for, and clearing one here
     would answer a human's question on their behalf.
     """
-    if state.get(_PARK_REASON) != _DAMAGED_RECORD:
+    if state.get(_pinned_keys.PARK_REASON) != _DAMAGED_RECORD:
         return False
     state.clear_park()
     return True

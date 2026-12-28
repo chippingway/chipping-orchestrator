@@ -45,7 +45,11 @@ from dataclasses import dataclass
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportLocation
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import report_settlement_state as _settlement
 
 # The subject the latest reviewer was handed.
@@ -70,8 +74,6 @@ _REPORT_REVISION = "report_revision"
 
 _REPORT_CONTENT = "report_content"
 
-_PR_NUMBER = "pr_number"
-
 # The widest a head, a requirements revision, or a report digest is recorded
 # at, which is what the widest subject holds each of them to.
 _WIDEST_HEX = "f" * max(*_formats.COMMIT_LENGTHS, *_formats.DIGEST_LENGTHS)
@@ -79,12 +81,9 @@ _WIDEST_HEX = "f" * max(*_formats.COMMIT_LENGTHS, *_formats.DIGEST_LENGTHS)
 # Every member a recorded subject carries, and nothing else.
 _MEMBERS = frozenset((_PR, _SHA, _REQUIREMENTS, _REPORT_REVISION, _REPORT_CONTENT))
 
-# The head-keyed stamps an approval retires: the final-docs verdict the
-# in_review merge gate reads a head as documented by, the head it last pinged a
-# human for, and the ping it recorded as about to be posted, whose receipt a
-# comment already carrying it is recovered by.
-_DOCS_VERDICT = "docs_verdict"
-
+# The two head-keyed stamps of the ready ping an approval retires: the head a
+# human was last pinged for, and the ping recorded as about to be posted, whose
+# receipt a comment already carrying it is recovered by.
 _READY_PING_SHA = "ready_ping_sha"
 
 _READY_PING_PENDING = "ready_ping_pending"
@@ -295,7 +294,7 @@ def record_approved(state: PinnedState, subject: ReviewSubject) -> None:
     one is not given the key. The caller writes.
     """
     state.set(APPROVED_SUBJECT, subject.recorded())
-    for stamp in (_DOCS_VERDICT, _READY_PING_SHA, _READY_PING_PENDING, *_DOCS_RECEIPT):
+    for stamp in (_pinned_keys.DOCS_VERDICT, _READY_PING_SHA, _READY_PING_PENDING, *_DOCS_RECEIPT):
         if state.get(stamp) is not None:
             state.set(stamp, None)
 
@@ -321,7 +320,7 @@ def _current_identity(state: PinnedState) -> tuple | None:
     and read as one it would match an approval that saw none. A current report
     about another pull request than the one pinned is no report of this one.
     """
-    pr_number = _pinned_values.as_identity(state.get(_PR_NUMBER))
+    pr_number = _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
     if not _settlement.carries_settled_record(state):
         return (pr_number, None, None)
     current = _settlement.read_current_report(state)

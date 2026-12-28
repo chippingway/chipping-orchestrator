@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments, usage as _usage
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.late_split.phases import LatePhase
@@ -28,8 +29,6 @@ from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 
 log = logging.getLogger("orchestrator.workflow")
 
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 # Stamped on every follow-up so a later tick recognizes one it posted even
 # when the pinned write that was supposed to record it never landed. This
@@ -156,7 +155,7 @@ def _announce_recovery(context: _LateContext) -> None:
     Posts at most once per park episode, and nothing where no park mention is
     recorded (`last_action_comment_id`): nobody was pinged.
     """
-    if context.state.get(_LAST_ACTION_COMMENT_ID) is None:
+    if context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID) is None:
         return
     if _episode_already_announced(context):
         return
@@ -167,7 +166,7 @@ def _announce_recovery(context: _LateContext) -> None:
 
 def _episode_already_announced(context: _LateContext) -> bool:
     """Whether this park episode's follow-up is already on the thread."""
-    watermark = context.state.get(_LAST_ACTION_COMMENT_ID)
+    watermark = context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     return any(
         _RECOVERY_FOLLOWUP_MARKER in (issue_comment.body or "")
         for issue_comment in context.gh.comments_after(

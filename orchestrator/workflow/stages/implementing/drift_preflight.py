@@ -58,6 +58,7 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -82,7 +83,7 @@ def _handle_pre_session_drift(
     _worktree_creation._retained_checkout(spec, issue.number)
     worktree = _worktree_paths._worktree_path(spec, issue.number)
     if _worktree_creation._has_new_commits(spec, worktree):
-        if state.get(_state._PARK_REASON) == _state._STALE_RECOVERED_WORK:
+        if state.get(_pinned_keys.PARK_REASON) == _state._STALE_RECOVERED_WORK:
             return _state._EDIT_OWED_BY_THE_SPAWN
         _guards._park_awaiting_human(
             gh, issue, state,
@@ -98,7 +99,7 @@ def _handle_pre_session_drift(
         )
         gh.write_pinned_state(issue, state)
         return _state._EDIT_OWNS_THE_TICK
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         _comments._post_issue_comment(
             gh, issue, state,
             ":pencil2: issue content changed; clearing the park and "
@@ -115,7 +116,7 @@ def _recover_quiet_implementer_timeout(
     state: PinnedState,
     batch: _resume_batch._ReplyBatch,
 ) -> bool:
-    if state.get(_state._PARK_REASON) != _state._AGENT_TIMEOUT:
+    if state.get(_pinned_keys.PARK_REASON) != _state._AGENT_TIMEOUT:
         return False
     # The replies the resume behind this would deliver: a comment only this
     # gate counted would hand the tick to a resume with nothing to deliver.

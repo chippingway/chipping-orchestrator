@@ -53,9 +53,9 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,
-    verification_records as _records,
     verification_settlement_state as _settlement,
 )
 from tests.workflow.fixtures import LABEL_DOCUMENTING, LABEL_IN_REVIEW, LABEL_VALIDATING, _agent
@@ -437,7 +437,7 @@ class CopiedSourceTest(_support.SquashedRoundWorld, unittest.TestCase):
                 if retried:
                     self._loses_the_post()
                 pinned = self.github.read_pinned_state(self.issue)
-                pinned.get(_records.PENDING_EVIDENCE).pop(_COPIED_FROM)
+                pinned.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING).pop(_COPIED_FROM)
                 self.github.write_pinned_state(self.issue, pinned)
                 moves(self)
 

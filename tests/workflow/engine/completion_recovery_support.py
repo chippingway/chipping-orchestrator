@@ -33,7 +33,7 @@ from tests.workflow.fixtures import _TEST_SPEC
 
 NUMBER = 2427
 PR_NUMBER = 77
-FIELD = _records.DEVELOPER_COMPLETION
+FIELD = "developer_completion"
 BEFORE = "1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
 SOURCE = "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
 ELSEWHERE = "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"

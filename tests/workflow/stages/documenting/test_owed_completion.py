@@ -19,6 +19,7 @@ import contextlib
 import unittest
 from unittest.mock import MagicMock, patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import final_docs_records as _final_docs, review_subjects as _review_subjects
 from tests.workflow import approved_squash as _approved_squash, review_world as _world
 from tests.workflow.fixtures import LABEL_DOCUMENTING, LABEL_IN_REVIEW
@@ -118,14 +119,14 @@ class LandedCompletionTest(evidence.EvidenceWorld, unittest.TestCase):
 
     def damages_the_completion(self) -> None:
         """A hand edit abbreviating the completion's final head."""
-        recorded = dict(self.pinned()[_final_docs.FINAL_DOCS])
+        recorded = dict(self.pinned()[_pinned_keys.DOCS_FINAL_PROVENANCE])
         recorded["final_head"] = _ABBREVIATED
-        evidence.rewrites(self, {_final_docs.FINAL_DOCS: recorded})
+        evidence.rewrites(self, {_pinned_keys.DOCS_FINAL_PROVENANCE: recorded})
 
     def completed(self) -> tuple:
         """The completion as its verification and both heads, beside the stamp."""
         pinned = self.pinned()
-        recorded = pinned.get(_final_docs.FINAL_DOCS) or {}
+        recorded = pinned.get(_pinned_keys.DOCS_FINAL_PROVENANCE) or {}
         return (
             (recorded.get("verification"), recorded.get("entry_head"), recorded.get("final_head")),
             (pinned.get(evidence.CHECKED_DOCS_SHA), pinned.get(evidence.DOCS_VERDICT)),

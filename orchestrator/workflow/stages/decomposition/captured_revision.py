@@ -108,6 +108,7 @@ import logging
 from functools import partial
 from pathlib import Path
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import completion_recovery_models as _recovery_models, usage as _usage
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
@@ -125,8 +126,6 @@ from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import captured_completion as _captured_completion
 
 log = logging.getLogger("orchestrator.workflow")
-
-_LAST_AGENT_ACTION = "last_agent_action_at"
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -154,7 +153,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
         admitted.issue.number, admitted.capture.invocation.ordinal, admitted.capture.invocation.nonce,
     )
     _captured_completion._settles_the_session(context.state, admitted.capture, rebuilt)
-    context.state.set(_LAST_AGENT_ACTION, _usage._now_iso())
+    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     with _closes.rereading(admitted, context):
         if _late_obligations._stranded_by_effects(context, rebuilt) is None:
             _late_parks._answer_park(context)

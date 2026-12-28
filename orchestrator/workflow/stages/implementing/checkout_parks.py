@@ -22,6 +22,7 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -144,14 +145,14 @@ def _park_unpushable_tree(
     """Post the refusal, hold the issue, and report it under its own reason."""
     said_before = _comments._orchestrator_ids(state)
     _comments._post_issue_comment(gh, issue, state, message)
-    state.set(_state._AWAITING_HUMAN, True)
+    state.set(_pinned_keys.AWAITING_HUMAN, True)
     # Mirror `_on_question`: this needs human input, so stale transient state
     # must not auto-recover over it. Preserve failed-run execution attribution
     # evidence so a clean retry can still attribute the committed candidate.
     if state.get(_state._PRE_IMPLEMENT_SHA):
-        state.set(_state._PARK_REASON, _state._PARK_EXECUTION_FAILED)
+        state.set(_pinned_keys.PARK_REASON, _state._PARK_EXECUTION_FAILED)
     else:
-        state.set(_state._PARK_REASON, None)
+        state.set(_pinned_keys.PARK_REASON, None)
     state.set(_state._SILENT_PARK_COUNT, 0)
     _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
     gh.emit_event(

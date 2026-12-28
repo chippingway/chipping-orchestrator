@@ -73,6 +73,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_effect as _effect,
     completion_recovery_models as _recovery_models,
@@ -88,15 +89,9 @@ from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
     late_gate_models as _late_gate_models,
 )
-from orchestrator.workflow.stages.validating import captured_fix as _captured_fix, review_verdicts as _verdicts
+from orchestrator.workflow.stages.validating import captured_fix as _captured_fix
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_NUMBER = "pr_number"
-
-_LAST_AGENT_ACTION = "last_agent_action_at"
-
-_REQUIREMENTS = "user_content_hash"
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -108,7 +103,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     owner fetches (`_still_stands`).
     """
     handoff = admitted.capture.handoff
-    if _verdicts.RETURNED_VERDICT in dict(handoff.frozen):
+    if _pinned_keys.REVIEW_RETURNED_VERDICT in dict(handoff.frozen):
         return _captured_fix.recovers(admitted)
     feedback_round = handoff.route is _routes.CompletionRoute.PR_FEEDBACK
     context = _context(admitted)
@@ -163,8 +158,8 @@ def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._Fixi
     )
     _captured_completion._settles_the_session(state, capture, rebuilt)
     state.clear_park()
-    state.set(_LAST_AGENT_ACTION, _usage._now_iso())
-    state.set(_REQUIREMENTS, capture.handoff.requirements_revision)
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    state.set(_pinned_keys.USER_CONTENT_HASH, capture.handoff.requirements_revision)
     return _models._FixingResumeRun(
         worktree=Path(capture.run.worktree),
         dev_result=rebuilt,
@@ -179,7 +174,7 @@ def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._Fixi
 def _context(admitted: _recovery_models.AdmittedCompletion) -> _models._FixingContext | None:
     """The fixing tick's handles over the admitted reading, its pull request fetched; None where it would not read."""
     try:
-        pull_request = admitted.gh.get_pr(int(admitted.state.get(_PR_NUMBER)))
+        pull_request = admitted.gh.get_pr(int(admitted.state.get(_pinned_keys.PR_NUMBER)))
     except Exception:  # noqa: BLE001 - a pull request nobody could fetch holds the capture, never invalidates it
         log.warning(
             "issue=#%d could not fetch the pull request its captured resume is finished on; holding the tick",

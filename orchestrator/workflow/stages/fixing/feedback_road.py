@@ -50,6 +50,7 @@ it down decided on its flags as the tick read them (`reporting._PARK_FLAGS`).
 """
 from __future__ import annotations
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -62,26 +63,23 @@ from orchestrator.workflow.stages.fixing import (
     feedback as _feedback,
     models as _models,
     reporting as _reporting,
-    state as _state,
 )
 from orchestrator.workflow.stages.implementing import late_gate_models as _late_gate_models
 from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
-
-_PR_NUMBER = "pr_number"
 
 # The records the in_review route's resume is decided on, frozen as the
 # comment spells them at its launch: the route's stamp and the id lists of
 # the batch it bookmarked, the pull request, the code-publication receipt
 # whole, and the readers of the pull request's three surfaces.
 FROZEN = (
-    _state._PENDING_FIX_AT,
+    _pinned_keys.PENDING_FIX_AT,
     *_bookmarks.BATCH_IDS,
-    _PR_NUMBER,
+    _pinned_keys.PR_NUMBER,
     _frozen.PUBLISHED_COMMIT,
     _frozen.PUBLISHED_LEASE,
     _frozen.PUBLISHED_PULL_REQUEST,
-    _delivery_fields.PINNED_PR_LAST_COMMENT_ID,
+    _pinned_keys.PR_LAST_COMMENT_ID,
     _delivery_fields.PINNED_PR_LAST_REVIEW_COMMENT_ID,
     _delivery_fields.PINNED_PR_LAST_REVIEW_SUMMARY_ID,
 )

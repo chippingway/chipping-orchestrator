@@ -34,6 +34,7 @@ from __future__ import annotations
 from github.Issue import Issue
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import content_hash as _content_hash
 
 
@@ -54,5 +55,5 @@ def seed(child_state: PinnedState, baseline: str | None) -> None:
     Established is what the drift check reads as a baseline: a string. None
     -- nothing proved the creation content -- records nothing.
     """
-    if baseline is not None and not isinstance(child_state.get(_content_hash.USER_CONTENT_HASH), str):
-        child_state.set(_content_hash.USER_CONTENT_HASH, baseline)
+    if baseline is not None and not isinstance(child_state.get(_pinned_keys.USER_CONTENT_HASH), str):
+        child_state.set(_pinned_keys.USER_CONTENT_HASH, baseline)

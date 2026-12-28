@@ -19,11 +19,10 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.git.base_sync.state import (
-    _AWAITING_HUMAN,
-    _PARK_REASON,
     _REASON_AUTO_BASE_REBASE_FAILED,
     log,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 
 def _park_foreign_publication_recovery(
@@ -92,9 +91,9 @@ def _already_stranded(state) -> bool:
     caller is on that road by definition, since the record is what brought it
     here.
     """
-    if not state.get(_AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return state.get(_PARK_REASON) == _REASON_AUTO_BASE_REBASE_FAILED
+    return state.get(_pinned_keys.PARK_REASON) == _REASON_AUTO_BASE_REBASE_FAILED
 
 
 def _stranded_notice(context: _AutoRebaseRecoveryContext) -> str:

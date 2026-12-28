@@ -39,6 +39,7 @@ from pathlib import Path
 
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.comments import filter_trusted
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     drift as _engine_drift,
@@ -66,7 +67,7 @@ def _announce_documenting_drift(
     relabel below hands the issue to, and a watermark advanced here would have
     marked them answered by a label change.
     """
-    ctx.state.set("user_content_hash", new_hash)
+    ctx.state.set(_pinned_keys.USER_CONTENT_HASH, new_hash)
     _comments._post_issue_comment(
         ctx.gh, ctx.issue, ctx.state,
         ":pencil2: issue body changed; routing back to "
@@ -95,7 +96,7 @@ def _begin_documenting_drift_unwind(ctx: _models._DocumentingContext) -> None:
     state = ctx.state
     state.set(_state._UNWIND_PENDING, True)
     state.clear_park()
-    state.set("review_round", 0)
+    state.set(_pinned_keys.REVIEW_ROUND, 0)
 
 
 def _reconcile_documenting_drift(ctx: _models._DocumentingContext) -> bool:
@@ -152,7 +153,7 @@ def _waits_on_a_reply(ctx: _models._DocumentingContext) -> bool:
     reply boundary would find it every poll and retry the reconcile every
     poll.
     """
-    if not ctx.state.get(_state._AWAITING_HUMAN):
+    if not ctx.state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     return not filter_trusted(
         ctx.gh.comments_after(ctx.issue, _parks._asked_since(ctx.state)),

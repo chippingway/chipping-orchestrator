@@ -326,7 +326,7 @@ class FailedDocsRunTest(_docs._ChangedDocsWalk, unittest.TestCase):
         """The label, the park, and the completion where the docs receipt still stands on the docs commit."""
         pinned = self.pinned()
         self.assertEqual(pinned["docs_settled_sha"], DOCS_HEAD)
-        completion = pinned.get(_final_docs.FINAL_DOCS)
+        completion = pinned.get("docs_final_provenance")
         return self.labels()[-1], pinned.get("park_reason"), completion
 
 

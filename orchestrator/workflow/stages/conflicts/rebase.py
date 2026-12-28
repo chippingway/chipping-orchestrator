@@ -33,6 +33,7 @@ from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.conflicts import (
     evidence as _evidence,
     models as _models,
@@ -213,8 +214,8 @@ def _rebase_and_dispose(
         method="base_rebase",
         result=_merge_result(succeeded, conflicted_files),
         conflict_round=conflict_round,
-        review_round=int(ctx.state.get(_state._REVIEW_ROUND) or 0),
-        retry_count=ctx.state.get("retry_count"),
+        review_round=int(ctx.state.get(_pinned_keys.REVIEW_ROUND) or 0),
+        retry_count=ctx.state.get(_pinned_keys.RETRY_COUNT),
     )
 
     if succeeded:

@@ -23,8 +23,8 @@ from orchestrator.git.worktrees import (
     naming as _naming,
     paths as _worktree_paths,
 )
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.implementing import (
     checkout_parks as _checkout_parks,
@@ -318,7 +318,7 @@ def _holds_unreconciled_candidate(
     use, or a tree at the issue's path that is not proven the issue's own,
     raises `naming.BranchRefused` with nothing measured or written.
     """
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     if not _late_park_state._recorded_candidate(state):
         return False

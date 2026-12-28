@@ -72,6 +72,7 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.github import client as _client, comments as _trust, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -82,7 +83,6 @@ from orchestrator.workflow.engine import (
     run_grant_request as _run_grant_request,
     thread_delivery as _thread_delivery,
 )
-from orchestrator.workflow.engine.delivery_fields import PINNED_LAST_ACTION_COMMENT_ID, PINNED_PR_LAST_COMMENT_ID
 from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
 from orchestrator.workflow.engine.prompt_context import IssueRequirements
 from orchestrator.workflow.engine.prompt_inputs import Comment
@@ -232,8 +232,8 @@ def _rescan_fixing_feedback(
             issue,
             thread.comments,
             conversation,
-            state.get(PINNED_PR_LAST_COMMENT_ID),
-            state.get(PINNED_LAST_ACTION_COMMENT_ID),
+            state.get(_pinned_keys.PR_LAST_COMMENT_ID),
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             *_thread_delivery.DeliveredThread.read(state).recorded(),
             *_comments._orchestrator_ids(state),
         ),
@@ -314,7 +314,7 @@ def _consumed_delivery(
         retained_ids=frozenset(_comments._orchestrator_ids(state)),
         state=state,
         state_comment_id=state.comment_id,
-        issue_watermark_field=PINNED_PR_LAST_COMMENT_ID,
+        issue_watermark_field=_pinned_keys.PR_LAST_COMMENT_ID,
         known_through=feedback.known_through,
     )
 

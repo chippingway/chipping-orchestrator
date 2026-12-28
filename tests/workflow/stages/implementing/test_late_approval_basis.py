@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_approval_state as _late_approval_state,
@@ -94,7 +95,7 @@ class ApprovalBasisRecordTest(unittest.TestCase):
         self.assertEqual(
             state.get(_state._APPROVED_SHA), MEASURED_CANDIDATE_SHA,
         )
-        self.assertEqual(state.get(_state._APPROVED_LEASE), _LEASE_SHA)
+        self.assertEqual(state.get(_pinned_keys.LATE_APPROVED_LEASE), _LEASE_SHA)
         self.assertEqual(
             _late_approval_reading._approved_basis(state),
             str(_late_approval_reading.LateApprovalBasis.ADJUDICATION),
@@ -143,7 +144,7 @@ class ApprovalBasisRecordTest(unittest.TestCase):
             ("a commit taken from under its lease", _state._APPROVED_SHA, None),
             (
                 "a lease that is not a commit",
-                _state._APPROVED_LEASE,
+                _pinned_keys.LATE_APPROVED_LEASE,
                 MEASURED_CANDIDATE_SHA[:7],
             ),
             ("a basis this build cannot name", _state._APPROVED_BASIS, _NOT_A_BASIS),

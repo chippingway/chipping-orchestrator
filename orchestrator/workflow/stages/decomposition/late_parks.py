@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     retry_park_state as _retry_park_state,
     retry_values as _retry_values,
@@ -82,8 +83,8 @@ def _stage_park(context: _LateContext, message: str, *, reason: str) -> None:
     delivered.
     """
     repeated = _late_park_state._stands_already(context, reason)
-    context.state.set(_late_park_state._AWAITING_HUMAN, True)
-    context.state.set(_late_park_state._PARK_REASON, reason)
+    context.state.set(_pinned_keys.AWAITING_HUMAN, True)
+    context.state.set(_pinned_keys.PARK_REASON, reason)
     if repeated:
         log.info(
             "issue=#%d is already parked as %s; not repeating the notice",
@@ -128,7 +129,7 @@ def _retire_park(context: _LateContext) -> bool:
     owed is what makes it moot: the step it named has been reconciled, so
     what the sentence describes is over.
     """
-    standing = context.state.get(_late_park_state._PARK_REASON)
+    standing = context.state.get(_pinned_keys.PARK_REASON)
     if standing not in _late_park_state._SUPERSEDED_PARKS:
         return False
     if _late_notice._owed_notice(context) is None:
@@ -164,7 +165,7 @@ def _retire_outlived_park(context: _LateContext) -> None:
     It comes down as a human's answer takes it down, with any sentence it
     still owed. The write is whichever one the tick makes next.
     """
-    standing = context.state.get(_late_park_state._PARK_REASON)
+    standing = context.state.get(_pinned_keys.PARK_REASON)
     if not _late_park_state._stands_for(context, standing):
         return
     if not _late_notice._outlived_verdict(context, standing):

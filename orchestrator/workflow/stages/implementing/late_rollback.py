@@ -21,6 +21,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
     checkout_recovery as _checkout_recovery,
@@ -44,9 +45,9 @@ _AUTHORIZED_RECOVERY = (
 # they are waiting on has been read. The three travel together because a park
 # put back without its watermark is one whose command has been consumed.
 _PARK_FIELDS = (
-    _state._AWAITING_HUMAN,
-    _state._PARK_REASON,
-    _state._LAST_ACTION_COMMENT_ID,
+    _pinned_keys.AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON,
+    _pinned_keys.LAST_ACTION_COMMENT_ID,
 )
 
 
@@ -96,7 +97,7 @@ def _settles_the_park(
         "published (%s); putting the park, its reason and its watermark back "
         "where the seam found them so a decision already made is not asked "
         "for twice",
-        issue.number, state.get(_state._PARK_REASON) or "no park at all",
+        issue.number, state.get(_pinned_keys.PARK_REASON) or "no park at all",
     )
     for field in _PARK_FIELDS:
         state.set(field, held.get(field))

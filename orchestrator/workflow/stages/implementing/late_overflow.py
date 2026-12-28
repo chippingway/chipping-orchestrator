@@ -18,7 +18,11 @@ from dataclasses import dataclass, field
 from orchestrator import config
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.client import GitHubClient
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
@@ -27,7 +31,6 @@ from orchestrator.workflow.stages.implementing import (
     late_park_notices as _late_park_notices,
     late_publication_state as _late_publication_state,
     late_records as _records,
-    state as _state,
 )
 from orchestrator.workflow.state import WorkflowLabel
 from orchestrator.workflow.transitions import publishes_onto_a_pull_request
@@ -162,7 +165,7 @@ def _frozen_entry(
     stage = entered.stage or gate.gh.workflow_label(gate.issue)
     if not publishes_onto_a_pull_request(stage):
         return _late_gate_models._PublicationEntry(refusal=_NO_SOURCE_STAGE)
-    number = _pinned_values.as_identity(gate.state.get(_state._PR_NUMBER))
+    number = _pinned_values.as_identity(gate.state.get(_pinned_keys.PR_NUMBER))
     if not number:
         return _late_gate_models._PublicationEntry(refusal=_NO_PULL_REQUEST)
     return _entered_on(

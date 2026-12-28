@@ -61,6 +61,7 @@ from __future__ import annotations
 import logging
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     review_subjects as _review_subjects,
@@ -76,7 +77,7 @@ log = logging.getLogger("orchestrator.workflow")
 # What abandoning a transaction may write: the record, the history it goes
 # into, and the approval a carry takes with it.
 ABANDONS = (
-    _records.PENDING_EVIDENCE,
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
     _records.EVIDENCE_HISTORY,
     _review_subjects.APPROVED_SUBJECT,
 )

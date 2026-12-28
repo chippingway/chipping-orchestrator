@@ -49,8 +49,8 @@ from functools import partial
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
-    content_hash as _content_hash,
     invocations as _invocations,
     run_ledger_values as _run_ledger_values,
     usage_receipts as _usage_receipts,
@@ -66,12 +66,12 @@ log = logging.getLogger("orchestrator.workflow")
 
 # The fields a pending attempt's context is read off: the requirements
 # baseline and the two decomposer pins.
-CONTEXT = (_content_hash.USER_CONTENT_HASH, _state._DECOMPOSER_AGENT, _state._DECOMPOSER_SESSION_ID)
+CONTEXT = (_pinned_keys.USER_CONTENT_HASH, _state._DECOMPOSER_AGENT, _state._DECOMPOSER_SESSION_ID)
 
 # The ledger fields its launch's start is read off.
 LEDGER = (
     _run_ledger_values.AGENT_RUNS_USED,
-    _run_ledger_values._METERED_RUNS,
+    _pinned_keys.ISSUE_AGENT_RUNS,
     _run_ledger_values.AGENT_RUN_OWED_STARTED,
     _run_ledger_values.AGENT_RUN_RESERVATION,
     _usage_receipts.RECEIPTS,
@@ -171,7 +171,7 @@ def started(reading: PinnedState, owed_at: int) -> bool:
     receipts = _usage_receipts.read(reading)
     if receipts is None or receipts.latest > owed_at:
         return True
-    metered = _run_ledger_values._counted(reading.get(_run_ledger_values._METERED_RUNS))
+    metered = _run_ledger_values._counted(reading.get(_pinned_keys.ISSUE_AGENT_RUNS))
     if metered is not None and metered > owed_at:
         return True
     used = _run_ledger_values._runs_used_strictly(reading)

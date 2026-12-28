@@ -45,8 +45,7 @@ silent validating recovery all drop them.
 """
 from __future__ import annotations
 
-from orchestrator.typed_values import pinned_values as _pinned_values
-from orchestrator.workflow.stages.fixing import state as _state
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 
 # The id lists the in_review route records, one per id space: the two
 # IssueComment surfaces' shared one, the inline review comments', and the
@@ -67,14 +66,14 @@ BATCH_IDS = (_ISSUE_IDS, _REVIEW_IDS, _SUMMARY_IDS)
 # alongside the in_review-route bookmarks so a later route writes fresh values
 # and a session-failure park never replays an already-addressed reviewer round.
 _CLEARED_BOOKMARKS = (
-    (_state._PENDING_FIX_AT, None),
+    (_pinned_keys.PENDING_FIX_AT, None),
     ("pending_fix_issue_max_id", None),
     ("pending_fix_review_max_id", None),
     ("pending_fix_review_summary_max_id", None),
     (_ISSUE_IDS, None),
     (_REVIEW_IDS, None),
     (_SUMMARY_IDS, None),
-    ("pending_fix_reviewer_comment_id", None),
+    (_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, None),
 )
 
 
@@ -126,7 +125,7 @@ def _reviewer_anchor_comment(gh, pr, state):
     not read as id 1), or the comment can no longer be fetched (deleted, or a
     PR read that returned without it) -- the empty-batch refusal then holds.
     """
-    anchor_id = state.get("pending_fix_reviewer_comment_id")
+    anchor_id = state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)
     if not _pinned_values.whole_number(anchor_id):
         return None
     for pr_comment in gh.pr_conversation_comments_after(pr, None):

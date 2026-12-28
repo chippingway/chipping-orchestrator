@@ -36,8 +36,6 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.state import (
     _AUTO_REBASE_PARK_REASONS,
-    _AWAITING_HUMAN,
-    _PARK_REASON,
     _PENDING_PUSH_SHA,
     _PR_REFRESH_DETOUR_LABELS,
     log,
@@ -49,6 +47,7 @@ from orchestrator.git.worktrees import (
     paths as _worktree_paths,
 )
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # Why a checkout the base lag could not even be counted over is not one a
 # recovery may read, in the terms the abort's own notice is built around.
@@ -142,8 +141,8 @@ def _refresh_reaches(
     head = _probes._head_sha(worktree)
     if head and _probes._commit_present(worktree, head):
         return True
-    if state.get(_AWAITING_HUMAN) and (
-        state.get(_PARK_REASON) in _AUTO_REBASE_PARK_REASONS
+    if state.get(_pinned_keys.AWAITING_HUMAN) and (
+        state.get(_pinned_keys.PARK_REASON) in _AUTO_REBASE_PARK_REASONS
     ):
         return False
     log.warning(
@@ -213,7 +212,7 @@ def _held_anchor_context(gh, spec, issue, state, label) -> _AutoRebaseRecoveryCo
         issue=issue,
         state=state,
         worktree=_worktree_paths._worktree_path(spec, issue.number),
-        pr_number=int(state.get("pr_number") or 0),
+        pr_number=int(state.get(_pinned_keys.PR_NUMBER) or 0),
         label=str(label or ""),
         pending_pre_rebase_sha=str(state.get(_PENDING_PUSH_SHA)),
         pending_rewrite=_attempt_records._pending_rewrite(state),

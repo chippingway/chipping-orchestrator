@@ -17,6 +17,7 @@ import logging
 
 from github.Issue import Issue
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.decomposition import (
     late_child_adoption as _late_child_adoption,
     late_child_records as _late_child_records,
@@ -41,7 +42,7 @@ def _create_late_children(
     # Read before `_prepared` writes it: a count already there is the only
     # evidence a previous pass got as far as creating anything, and it is what
     # decides whether the orphan lookup below is worth a repository walk.
-    resumed = context.state.get(_late_child_records._EXPECTED_CHILDREN) is not None
+    resumed = context.state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT) is not None
     _late_child_records._prepared(context, manifest)
     walk = _late_child_records._ChildWalk(
         plan=_SplitPlan.start(list(manifest), True),

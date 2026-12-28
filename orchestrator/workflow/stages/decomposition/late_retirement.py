@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     events as _events,
     telemetry as _telemetry,
@@ -49,9 +50,6 @@ log = logging.getLogger("orchestrator.workflow")
 _DECOMPOSING_STAGE = "decomposing"
 
 
-_PR_NUMBER = "pr_number"
-
-
 def _handed_to_children(
     context: _LateContext, plan: _SplitPlan, branch: str,
 ) -> _LateDisposition | None:
@@ -76,7 +74,7 @@ def _handed_to_children(
     # The pull request this issue recorded is closed and carries superseded
     # work. Left in place it would point every later reader -- and the merged-PR
     # terminal above all -- at a change the umbrella's children are replacing.
-    context.state.set(_PR_NUMBER, None)
+    context.state.set(_pinned_keys.PR_NUMBER, None)
     context.gh.set_workflow_label(context.issue, WorkflowLabel.UMBRELLA)
     _late_park_state._persist(context)
     ended = _late_owner._still_activating(context)

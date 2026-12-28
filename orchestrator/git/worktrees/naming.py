@@ -21,6 +21,7 @@ import re
 from orchestrator.config import models as _config_models
 from orchestrator.github import pinned_refusal as _pinned_refusal
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # The channel is named for the worktree-lifecycle domain rather than for this
 # module's path: operators filter the rendered `orchestrator.worktree_lifecycle`
@@ -39,11 +40,6 @@ _SLUG_DIGEST_LEN = 16
 # in it from a ping, and the live resolver below honors only the exact
 # current-layout name inside it.
 _OWNED_NAMESPACE = "orchestrator/"
-
-# The pinned keys the live resolver reads: the branch an issue's work stands
-# on, and the pull request that says the work has been published.
-_PINNED_BRANCH = "branch"
-_PINNED_PR = "pr_number"
 
 
 def _sanitize_slug(slug: str) -> str:
@@ -204,9 +200,9 @@ def _admitted_branch(
     onto a branch that pull request was never open on.
     """
     current = _branch_name(spec, issue_number)
-    pinned = state.get(_PINNED_BRANCH)
+    pinned = state.get(_pinned_keys.BRANCH)
     if pinned is None:
-        return current if state.get(_PINNED_PR) is None else None
+        return current if state.get(_pinned_keys.PR_NUMBER) is None else None
     return current if pinned == current else None
 
 
@@ -231,7 +227,7 @@ def _resolve_branch_name(
         "live work may use (its current branch is %r); refusing every "
         "checkout, launch, and push and leaving its branches, checkout, and "
         "pull request for a human",
-        issue_number, state.get(_PINNED_BRANCH), state.get(_PINNED_PR),
+        issue_number, state.get(_pinned_keys.BRANCH), state.get(_pinned_keys.PR_NUMBER),
         _branch_name(spec, issue_number),
     )
     raise BranchRefused(f"issue #{issue_number} records no branch live work may use")

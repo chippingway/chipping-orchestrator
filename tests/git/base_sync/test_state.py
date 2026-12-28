@@ -7,6 +7,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.git.base_sync import state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow import transitions as _transitions
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -15,10 +16,10 @@ from orchestrator.workflow.state import WorkflowLabel
 # stop finding the SHA it pinned and the unparking sweep would stop matching
 # the reason it wrote.
 _PINNED_CONTRACT = (
-    (state._PARK_REASON, "park_reason"),
-    (state._AWAITING_HUMAN, "awaiting_human"),
-    (state._REVIEW_ROUND, "review_round"),
-    (state._CONFLICT_ROUND, "conflict_round"),
+    (_pinned_keys.PARK_REASON, "park_reason"),
+    (_pinned_keys.AWAITING_HUMAN, "awaiting_human"),
+    (_pinned_keys.REVIEW_ROUND, "review_round"),
+    (_pinned_keys.CONFLICT_ROUND, "conflict_round"),
     (state._PENDING_PUSH_SHA, "pending_auto_base_rebase_push_sha"),
     (state._PENDING_REWRITE_PR, "pending_auto_base_rebase_rewrite_pr"),
     (state._PENDING_REWRITE_STAGE, "pending_auto_base_rebase_rewrite_stage"),

@@ -98,8 +98,8 @@ from orchestrator.git.worktrees import (
     creation as _worktree_creation,
     naming as _naming,
 )
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import verification_durable as _durable, verification_proof as _proof
 from orchestrator.workflow.late_split import (
     collapses as _collapses,
@@ -119,10 +119,6 @@ from orchestrator.workflow.stages.validating import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-# The park flag every road here reads, and the one reason among them this
-# recovery words itself.
-_AWAITING_HUMAN = "awaiting_human"
 
 
 def _recovers_a_recorded_collapse(
@@ -250,7 +246,7 @@ def _finished_collapse(
             gh, spec, issue, state, _checkout_of(spec, issue, state),
         ).bound_to(no_op_of),
         _naming._resolve_branch_name(state, spec, issue.number),
-        state.get(_approval._PR_NUMBER),
+        state.get(_pinned_keys.PR_NUMBER),
         held,
     )
     return True
@@ -320,9 +316,9 @@ def _held_by_another_park(
     taken again -- rather than being spent by the awaiting-human branch on a
     dev resumed over a branch standing mid-rewrite.
     """
-    if not state.get(_AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    if state.get(_state._PARK_REASON) == _state._REASON_SQUASH_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) == _state._REASON_SQUASH_FAILED:
         return False
     awaiting = _models._AwaitingValidation.build(gh, spec, issue, state)
     if not awaiting.comments:

@@ -74,7 +74,7 @@ from orchestrator import config
 from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
@@ -117,7 +117,7 @@ _SETTLES_THE_ROUND = ((_records.SETTLED_ROUND, True),)
 
 # What the round's own report answers: the persisted change request it was
 # launched for, retired in the very commit that records that report.
-_RETIRES = ((_verdicts.RETURNED_VERDICT, None),)
+_RETIRES = ((_pinned_keys.REVIEW_RETURNED_VERDICT, None),)
 
 
 def _reviewer_no_verdict_park(review) -> tuple[str, str]:
@@ -198,7 +198,7 @@ def _park_reviewer_no_verdict(
             agent_role="reviewer",
             session_id=review.session_id,
             review_round=_guards._safe_int(reviewer_run.round_n),
-            retry_count=_guards._safe_int(state.get("retry_count")),
+            retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
             pr_number=_guards._safe_int(reviewer_run.pr_number),
             bounded=True,
         ),
@@ -298,7 +298,7 @@ def _run_requested_fix(
         completion=_requested_road(context, before_sha, spends),
         **resume,
     ))
-    context.state.set("last_agent_action_at", _usage._now_iso())
+    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     return _models._AwaitingDevAttempt(
         _models._DevFixRun(worktree, agent_result, before_sha), paused,
     )

@@ -6,34 +6,18 @@ Every one of these is written into the pinned JSON comment live issues already
 carry, so renaming one is a migration of every open PR rather than a refactor.
 
 They sit here rather than on whichever owner happens to write one first because
-the writer is rarely the reader. `pending_fix_at` is the sharpest case: the
-in_review route sets it and this stage never does, yet it is the discriminator
-`parked` reads to decide whether a transient park may recover itself and
-`resume` reads to decide whether a pushed fix resets `review_round` or bumps
-it. `park_reason` is the same shape from the other direction -- the base-sync
-retry loop writes reasons this stage must recognize and refuse to answer.
-`fixing_round_settled` is the third, and the one key here whose spelling is the
-engine's: a report transaction's settlement writes it from inside the engine --
-raised by the route bookkeeping a fixing record froze, retired by every
-settlement that froze none -- and this stage is the only thing that reads it or
-clears it by hand. `fixing_round_handed_back` is the fourth and is this stage's
-own: the receipt of the transaction a hand-back already closed a round on, which
+the writer is rarely the reader. `fixing_round_settled` is the one key here
+whose spelling is the engine's: a report transaction's settlement writes it
+from inside the engine -- raised by the route bookkeeping a fixing record
+froze, retired by every settlement that froze none -- and this stage is the
+only thing that reads it or clears it by hand. `fixing_round_handed_back` is
+this stage's own: the receipt of the transaction a hand-back already closed a round on, which
 is what makes that mark a claim on ONE transaction rather than on any settlement
 whose handoff happens to still be lying there.
 """
 from __future__ import annotations
 
 from orchestrator.workflow.engine import report_records as _report_records
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_PENDING_FIX_AT = "pending_fix_at"
-
-_PARK_REASON = "park_reason"
-
-_REVIEW_ROUND = "review_round"
-
-_CONFLICT_ROUND = "conflict_round"
 
 # What the no-feedback bounce files its own refusal under: not a fix that
 # failed but a branch nothing could place against its pull request, so the

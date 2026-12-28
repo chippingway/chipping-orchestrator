@@ -38,6 +38,7 @@ once against the budget it earned.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
@@ -46,24 +47,17 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
 )
-from orchestrator.workflow.stages.validating import state as _state
-
-# The validating route's lone replay anchor: the id of the reviewer-feedback
-# comment a `/orchestrator continue` on a session-failure park replays. Spelled
-# here rather than imported from the `fixing` owner that reads it, because this
-# package is the one that writes it and the dependency runs the other way.
-_REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
 
 
 def _next_review_round(state: PinnedState) -> int:
     """The value this counter takes next, spent by a hold or by a push."""
-    return int(state.get(_state._REVIEW_ROUND) or 0) + 1
+    return int(state.get(_pinned_keys.REVIEW_ROUND) or 0) + 1
 
 
 def _spends_next_round(state: PinnedState) -> _late_gate_models._Spends:
     """The round this route lands on, frozen for the gate to close."""
     return _late_gate_models._Spends(fields=(
-        (_state._REVIEW_ROUND, _next_review_round(state)),
+        (_pinned_keys.REVIEW_ROUND, _next_review_round(state)),
     ))
 
 
@@ -84,8 +78,8 @@ def _spends_a_requested_round(round_n: int) -> _late_gate_models._Spends:
     session-failure park would have replayed, which the handover consumes.
     """
     return _late_gate_models._Spends(fields=(
-        (_state._REVIEW_ROUND, round_n + 1),
-        (_REVIEWER_ANCHOR, None),
+        (_pinned_keys.REVIEW_ROUND, round_n + 1),
+        (_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, None),
     ))
 
 

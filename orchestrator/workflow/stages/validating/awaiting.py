@@ -107,6 +107,7 @@ from pathlib import Path
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _verification_probes
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
@@ -225,7 +226,7 @@ def _review_cap_awaiting_action(
         context.gh.write_pinned_state(context.issue, context.state)
         return _state._OUTCOME_RETURN
     new_round = max(0, config.MAX_REVIEW_ROUNDS - additional_rounds)
-    context.state.set(_state._REVIEW_ROUND, new_round)
+    context.state.set(_pinned_keys.REVIEW_ROUND, new_round)
     context.state.set(_state._CAP_GRANTED_ON, answered.id)
     # The grant is a control, and a batch carrying nothing else asks the
     # developer for nothing; any other words beside it are requirements.

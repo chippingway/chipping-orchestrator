@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -42,7 +43,7 @@ _HELD = (_models.Reason.PREREQUISITE_UNREAD, _models.Standing.UNCERTAIN)
 # The returned change request a fix's handoff is frozen over, as the launch
 # read it; as another road moves it -- another change request, or the verdict
 # taken off; and as a hand edit leaves it, nothing its reader takes.
-_VERDICT = _review_verdicts.RETURNED_VERDICT
+_VERDICT = _pinned_keys.REVIEW_RETURNED_VERDICT
 _LAUNCHED_VERDICT = _review_verdicts.ReturnedVerdict(
     0,
     _review_verdicts.CHANGES_REQUESTED,
@@ -98,7 +99,7 @@ _DRIFT = _routes.CompletionRoute.REQUIREMENTS_DRIFT
 # froze beside the debt its rewrite of the docs commit left, as the pass's
 # writer records one, and that debt, naming as its rewritten head the commit
 # the refresh reported on, as the refresh's own road requires.
-_COMPLETION = _final_docs.FINAL_DOCS
+_COMPLETION = _pinned_keys.DOCS_FINAL_PROVENANCE
 _COMPLETED = _final_docs.FinalDocs(
     _evidence_support.SUBJECT.recorded(), _support.BEFORE, _support.ELSEWHERE,
     _final_docs.FinalVerification.UNCONFIGURED,

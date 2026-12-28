@@ -23,8 +23,8 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
-from orchestrator.workflow.stages.implementing import state as _state
 
 # Every road that reaches these parks runs or resumes the dev session -- the
 # docs pass included, which is why it is not a role of its own here.
@@ -55,7 +55,7 @@ def _correlated_fields(
         "session_id": parked.agent_result.session_id,
         "exit_code": parked.agent_result.exit_code,
         "conflict_round": parked.conflict_round,
-        "retry_count": _guards._safe_int(state.get(_state._RETRY_COUNT)),
-        "pr_number": _guards._safe_int(state.get(_state._PR_NUMBER)),
+        "retry_count": _guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
+        "pr_number": _guards._safe_int(state.get(_pinned_keys.PR_NUMBER)),
         **extra,
     })

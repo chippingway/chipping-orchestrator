@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.discussion import models as _models, state as _state
 
@@ -56,14 +57,14 @@ def _park_discussion(
     ceiling to keep. The comment just posted needs no watermark to be skipped:
     `_new_trusted_replies` knows the stage's own messages by id and marker.
     """
-    consumed_through = run.state.get(_state._LAST_ACTION_COMMENT_ID)
+    consumed_through = run.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     _guards._park_awaiting_human(
         run.gh, run.issue, run.state, message,
         reason=reason,
         keep_reason=True,
         **_discussion_correlation(run),
     )
-    run.state.set(_state._LAST_ACTION_COMMENT_ID, consumed_through)
+    run.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, consumed_through)
     # A park IS the report a round owes, so it is what ends the window the
     # open flag marks. Cleared here rather than at each ending, because every
     # one of them lands on this funnel and a flag left standing would have the
@@ -112,7 +113,7 @@ def _plan_pr_number(state: PinnedState) -> int | None:
     """
     if not _state._plan_published(state):
         return None
-    return _guards._safe_int(state.get(_state._PR_NUMBER))
+    return _guards._safe_int(state.get(_pinned_keys.PR_NUMBER))
 
 
 def _artifact_sha(state: PinnedState) -> str | None:

@@ -45,6 +45,7 @@ from __future__ import annotations
 from orchestrator import config
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
@@ -111,7 +112,7 @@ def _new_trusted_replies(
     Only the caller with no snapshot to offer -- the turn-taking gate, which
     has no prompt yet -- reads the thread itself.
     """
-    watermark = run.state.get(_state._LAST_ACTION_COMMENT_ID)
+    watermark = run.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if thread is None:
         thread = run.gh.comments_after(run.issue, watermark)
     posted_here = _comments._orchestrator_ids(run.state)
@@ -158,7 +159,7 @@ def _consume_replies(run: _models._DiscussionRun, replies: list) -> None:
     if not replies:
         return
     run.state.set(
-        _state._LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         max(reply.id for reply in replies),
     )
 

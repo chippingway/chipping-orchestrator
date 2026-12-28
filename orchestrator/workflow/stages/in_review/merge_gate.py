@@ -100,8 +100,8 @@ from collections.abc import Callable
 from functools import partial
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
-    final_docs_records as _final_docs,
     guards as _guards,
     report_commits as _commits,
     report_evidence_models as _evidence_models,
@@ -165,7 +165,7 @@ _DOCS_VERDICTS = frozenset(("updated", "no_change"))
 # What the unmergeable park acts over beside the report, evidence, and
 # approval records: a final docs pass's completion, which a park written over
 # a hand edit would put back for the next readiness proof to trust.
-_PARKED_OVER = (_final_docs.FINAL_DOCS,)
+_PARKED_OVER = (_pinned_keys.DOCS_FINAL_PROVENANCE,)
 
 # The park's write: what the tick staged for it -- the park, its notice's
 # ledger entry, and the carry over that notice -- landed over the comment read
@@ -197,7 +197,7 @@ def _head_is_approved(ctx: _models._InReviewContext, head_sha: str) -> bool:
     if _completion.qualifies(ctx.state, head_sha):
         return True
     documented = bool(head_sha) and ctx.state.get("docs_checked_sha") == head_sha
-    if documented and ctx.state.get("docs_verdict") in _DOCS_VERDICTS:
+    if documented and ctx.state.get(_pinned_keys.DOCS_VERDICT) in _DOCS_VERDICTS:
         return True
     return ctx.gh.pr_is_approved(ctx.pr, head_sha=head_sha)
 

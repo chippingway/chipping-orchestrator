@@ -44,6 +44,7 @@ import logging
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
     delivery_records as _delivery_records,
@@ -55,13 +56,10 @@ from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
     captured_rereads as _rereads,
     drift_disposition as _drift_disposition,
-    state as _state,
 )
 from orchestrator.workflow.stages.implementing.drift_models import _ImplementingDriftRun
 
 log = logging.getLogger("orchestrator.workflow")
-
-_LAST_AGENT_ACTION = "last_agent_action_at"
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -69,7 +67,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     rebuilt = settled_resume(admitted)
     capture, state = admitted.capture, admitted.state
     run = capture.run
-    state.set(_state._BRANCH, run.branch)
+    state.set(_pinned_keys.BRANCH, run.branch)
     drift = _ImplementingDriftRun(
         worktree=Path(run.worktree),
         agent_result=rebuilt,
@@ -98,9 +96,9 @@ def settled_resume(admitted: _recovery_models.AdmittedCompletion) -> AgentResult
         admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce, capture.handoff.origin,
     )
     _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_state._AWAITING_HUMAN, False)
+    state.set(_pinned_keys.AWAITING_HUMAN, False)
     _consumed.advance_consumed(state, capture.handoff.watermarks)
-    state.set(_LAST_AGENT_ACTION, _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     return rebuilt
 
 

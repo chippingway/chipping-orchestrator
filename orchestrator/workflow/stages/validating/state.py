@@ -18,31 +18,31 @@ The outcome tokens are the same shape one level up -- a helper returns
 owner switches on it -- so the strings are declared once rather than spelled
 twice.
 
-`_OPEN_DRIFT`, `_REVIEWER_OWES_A_ROUND`, `_CAP_GRANTED_ON`, and
+`_OPEN_DRIFT`, `validating_reviewer_owes_a_round`, `_CAP_GRANTED_ON`, and
 `_CYBER_POLICY_FLOOR` -- with `_CYBER_POLICY_NOTICE` beside it -- are the keys
-here that outlive their own tick on purpose. A
-requirements edit resumes the developer, and that resume can end without
-answering it: a question, a timeout, a tree nobody could publish. The reply
-that clears such a park is a continuation of the drift road rather than an
-ordinary fix -- its report is the one the edit is owed -- so the road it
-belongs to has to survive the park, and nothing else on the comment says which
-road a park came off. Both review stages write it through the shared drift
-disposition and `in_review` reads it for the budget a hand-back owes; it lives
-exactly as long as the park it was written with, since the park clearing is
-what answers it. Additive: an issue without it has no edit outstanding.
+this stage lets outlive their own tick on purpose. A requirements edit resumes
+the developer, and that resume can end without answering it: a question, a
+timeout, a tree nobody could publish. The reply that clears such a park is a
+continuation of the drift road rather than an ordinary fix -- its report is the
+one the edit is owed -- so the road it belongs to has to survive the park, and
+nothing else on the comment says which road a park came off. Both review stages
+write it through the shared drift disposition and `in_review` reads it for the
+budget a hand-back owes; it lives exactly as long as the park it was written
+with, since the park clearing is what answers it. Additive: an issue without it
+has no edit outstanding.
 
-`_REVIEWER_OWES_A_ROUND` is the other, and it exists for the gap between a
-reviewer-side park clearing and the round that clearing was for. The drift
-check stands down for such a park because the reply -- or the silent recovery
--- belongs to the reviewer; the clear then goes out on a tick that runs no
-round at all -- the recovery unparks and ends its tick, a report still owed
-holds the reviewer behind it -- and the round it released runs on a later one.
-The thread it releases has moved the requirements by then, so a tick reading
-the park alone finds a plain edit and takes the developer's road ahead of the
-reviewer the reply bought. Both roads write this down instead, and the round
-that finally runs drops it -- and settles the reply where the value says one
-bought it. Additive: an issue without it owes no round. Where a reply bought
-the round, the note is joined by the requirements revision of the thread
+`validating_reviewer_owes_a_round` is the other, and it exists for the gap
+between a reviewer-side park clearing and the round that clearing was for. The
+drift check stands down for such a park because the reply -- or the silent
+recovery -- belongs to the reviewer; the clear then goes out on a tick that
+runs no round at all -- the recovery unparks and ends its tick, a report still
+owed holds the reviewer behind it -- and the round it released runs on a later
+one. The thread it releases has moved the requirements by then, so a tick
+reading the park alone finds a plain edit and takes the developer's road ahead
+of the reviewer the reply bought. Both roads write this down instead, and the
+round that finally runs drops it -- and settles the reply where the value says
+one bought it. Additive: an issue without it owes no round. Where a reply
+bought the round, the note is joined by the requirements revision of the thread
 through that reply, which is what the round is due to hand its reviewer, and
 `_discharges_the_owed_round` is the one place both are dropped together.
 
@@ -108,7 +108,7 @@ from types import MappingProxyType
 from typing import Any, NamedTuple
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 
 _ReviewRoundsCommand = tuple[Any, int, str | None]
 
@@ -117,11 +117,7 @@ _ADD_REVIEW_ROUNDS_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
-_PARK_REASON = "park_reason"
-
 _PRE_DEV_FIX_SHA = "pre_dev_fix_sha"
-
-_REVIEW_ROUND = "review_round"
 
 _REASON_PUSH_FAILED = "push_failed"
 
@@ -194,12 +190,6 @@ _REPORTING_OUTCOMES = frozenset((_OUTCOME_PUSHED, _OUTCOME_REPORTED))
 # reply that clears it, which is then the drift resume's continuation.
 _OPEN_DRIFT = "requirements_drift_open"
 
-# Whether a reviewer round a deferral stood down for is still owed. Written by
-# the drift check when it defers and by the road that clears a reviewer-side
-# park into a round, carried by whichever write goes out first, and dropped by
-# the reviewer round that runs.
-_REVIEWER_OWES_A_ROUND = "validating_reviewer_owes_a_round"
-
 # What that note holds where a REPLY bought the round rather than a silent
 # recovery releasing one: the round owes those words a settlement wherever it
 # finally runs, which is not necessarily the tick the park came off. `True` is
@@ -245,10 +235,10 @@ _UNSPELLED = object()
 # a round is owed and the thread it was bought through, and the command staged
 # as the floor its reviewer's start spends.
 _FLAGGED_PARK_ANSWER = (
-    "awaiting_human",
-    _PARK_REASON,
+    _pinned_keys.AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON,
     _OPEN_DRIFT,
-    _REVIEWER_OWES_A_ROUND,
+    _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND,
     _ROUND_BOUGHT_THROUGH,
     _CYBER_POLICY_FLOOR,
 )
@@ -331,9 +321,36 @@ class _BothMoves(NamedTuple):
 # reading went past a comment it had not read. A watermark is spelled as its
 # writers spell a comment id: a whole number, and no flag.
 _BOTH_MOVES = MappingProxyType(dict.fromkeys(
-    ("last_action_comment_id", "pr_last_comment_id", "pr_last_review_comment_id", "pr_last_review_summary_id"),
+    (
+        _pinned_keys.LAST_ACTION_COMMENT_ID, _pinned_keys.PR_LAST_COMMENT_ID,
+        "pr_last_review_comment_id", "pr_last_review_summary_id",
+    ),
     _BothMoves(_pinned_values.whole_number, lambda ours, theirs, _since: max(ours, theirs)),
 ))
+
+
+def _standing_park_reason(state: PinnedState) -> str | None:
+    """The reason `state` is parked under as recorded, or None where the recorded value is not a string.
+
+    A string no route knows is returned like any other. A hand edit leaving a
+    list or an object is read as none rather than asked about a set it cannot
+    be a member of.
+    """
+    reason = state.get(_pinned_keys.PARK_REASON)
+    return reason if isinstance(reason, str) else None
+
+
+def _records_the_bought_round(state: PinnedState, through: str | None) -> None:
+    """Note that a reply bought a reviewer round, due to hand its reviewer the thread through `through`, if any.
+
+    With nothing to hand, an earlier round's reach is dropped only where it is
+    set, so an issue that never carried it is not given the key.
+    """
+    state.set(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND, _ROUND_BOUGHT_BY_A_REPLY)
+    if through:
+        state.set(_ROUND_BOUGHT_THROUGH, through)
+    elif state.get(_ROUND_BOUGHT_THROUGH) is not None:
+        state.set(_ROUND_BOUGHT_THROUGH, None)
 
 
 def _discharges_the_owed_round(state: PinnedState) -> None:
@@ -344,7 +361,7 @@ def _discharges_the_owed_round(state: PinnedState) -> None:
     It is dropped only where it is set, so an issue that never carried it is
     not given the key.
     """
-    state.set(_REVIEWER_OWES_A_ROUND, None)
+    state.set(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND, None)
     if state.get(_ROUND_BOUGHT_THROUGH) is not None:
         state.set(_ROUND_BOUGHT_THROUGH, None)
 
@@ -360,7 +377,9 @@ def _keeps_the_flagged_park(state: PinnedState, standing: dict) -> None:
     `standing` does not carry is dropped. Nothing is put back where `standing`
     carries no such park, or `state` carries a park of its own.
     """
-    if standing.get(_PARK_REASON) != _REASON_REVIEWER_CYBER_POLICY or state.get(_PARK_REASON) is not None:
+    if state.get(_pinned_keys.PARK_REASON) is not None:
+        return
+    if standing.get(_pinned_keys.PARK_REASON) != _REASON_REVIEWER_CYBER_POLICY:
         return
     for field in _FLAGGED_PARK_ANSWER:
         state.state_data.pop(field, None)

@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 
 from github.Issue import Issue
 
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import usage as _usage
 from orchestrator.workflow.late_split import lineage as _lineage, phases as _late_phases
 from orchestrator.workflow.late_split.models import LateFailure
@@ -41,8 +41,6 @@ from orchestrator.workflow.stages.decomposition.models import _SplitPlan
 
 log = logging.getLogger("orchestrator.workflow")
 
-
-_EXPECTED_CHILDREN = "expected_children_count"
 
 _DEP_GRAPH = "dep_graph"
 
@@ -132,7 +130,7 @@ def _sealed(context: _LateContext, walk: _ChildWalk) -> None:
         "%d's consumer ledger, since the rest are children nothing will "
         "create",
         context.issue.number, len(walk.recorded_numbers()),
-        context.state.get(_EXPECTED_CHILDREN), cycle,
+        context.state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT), cycle,
     )
     context.state.set(_state._SPLIT_LEDGER_SEALED, cycle)
     _late_park_state._persist(context)
@@ -140,7 +138,7 @@ def _sealed(context: _LateContext, walk: _ChildWalk) -> None:
 
 def _prepared(context: _LateContext, manifest: tuple) -> None:
     """Force this issue to be an umbrella expecting `manifest`, before this walk begins."""
-    context.state.set(_EXPECTED_CHILDREN, len(manifest))
+    context.state.set(_pinned_keys.EXPECTED_CHILDREN_COUNT, len(manifest))
     context.state.set(_state._UMBRELLA, True)
     context.generation = replace(
         context.generation, phase=_late_phases.LatePhase.SPLITTING,

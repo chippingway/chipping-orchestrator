@@ -25,6 +25,7 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.validating import (
     review_parks as _parks,
     review_records as _review_records,
@@ -106,7 +107,7 @@ def replaces_the_verdict(case, record: dict | None = None) -> None:
     if record is None:
         subject = case.run.subject.recorded()
         record = _verdicts.ReturnedVerdict(1, _verdicts.CHANGES_REQUESTED, subject, _world.REQUESTED).recorded()
-    state.set(_verdicts.RETURNED_VERDICT, record)
+    state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, record)
     case.github.write_pinned_state(case.issue, state)
 
 
@@ -164,7 +165,7 @@ class ParkedVerdictWorld(_world.ReviewVerdictWorld):
         _world.charged_and_accounted(self, state, run)
         _review_records._records_the_return(state, run.agent_result.session_id, run.subject)
         returned = _verdicts.ReturnedVerdict(run.round_n, _verdicts.APPROVED, run.subject.recorded())
-        state.set(_verdicts.RETURNED_VERDICT, returned.recorded())
+        state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
         self.github.write_pinned_state(self.issue, state)
 
     def parks(self, reason: str, meanwhile=None, *, why: str = "") -> None:
@@ -196,7 +197,7 @@ class ParkedVerdictWorld(_world.ReviewVerdictWorld):
     def parked(self) -> tuple:
         """The park the pinned comment records and whether it waits, the verdict waiting, and every park reported."""
         pinned = self.pinned()
-        waiting = pinned.get(_verdicts.RETURNED_VERDICT) or {}
+        waiting = pinned.get(_pinned_keys.REVIEW_RETURNED_VERDICT) or {}
         flags = (pinned.get("park_reason"), bool(pinned.get("awaiting_human")))
         reasons = [event["reason"] for event in reported(self)]
         return (flags, waiting.get("verdict"), reasons)

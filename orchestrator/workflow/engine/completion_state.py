@@ -30,6 +30,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_spelling as _spelling,
@@ -39,7 +40,7 @@ from orchestrator.workflow.engine import (
 
 # What a write deciding on a delivery's captured source is decided on: the
 # capture the delivery may have been handed off from.
-DECIDED_ON = frozenset((_records.DEVELOPER_COMPLETION,))
+DECIDED_ON = frozenset((_pinned_keys.DEVELOPER_COMPLETION,))
 
 # The two records a handed-off report lives in until it settles, each asked
 # as a claim and as a reading.
@@ -61,14 +62,14 @@ class SourceHold(StrEnum):
 
 def carries(state: PinnedState) -> bool:
     """Whether the issue CLAIMS a captured completion, whatever the field holds."""
-    return state.carries(_records.DEVELOPER_COMPLETION)
+    return state.carries(_pinned_keys.DEVELOPER_COMPLETION)
 
 
 def read(state: PinnedState) -> _records.CompletionCapture | _records.ResolvedCapture | None:
     """The captured completion `state` carries: None where it carries none, or carries one nothing can read."""
     if not carries(state):
         return None
-    return _spelling.read_record(state.get(_records.DEVELOPER_COMPLETION))
+    return _spelling.read_record(state.get(_pinned_keys.DEVELOPER_COMPLETION))
 
 
 def unresolved(state: PinnedState) -> bool:

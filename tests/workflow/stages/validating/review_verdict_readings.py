@@ -14,6 +14,7 @@ from dataclasses import replace
 from functools import partial
 
 from orchestrator.github import verification_evidence as _evidence
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_settlement_state as _report_settlement,
     verification_proof as _proof,
@@ -119,6 +120,6 @@ def seeds_a_verdict(
     feedback = _world.REQUESTED if verdict == _verdicts.CHANGES_REQUESTED else ""
     run = _world.returned_run(case, state, f"{feedback}\n\nVERDICT: {verdict.upper()}")
     returned = _verdicts.ReturnedVerdict(0, verdict, run.subject.recorded(), feedback, claim)
-    state.set(_verdicts.RETURNED_VERDICT, returned.recorded())
+    state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
     case.github.write_pinned_state(case.issue, state)
     return run

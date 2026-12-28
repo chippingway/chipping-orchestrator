@@ -69,6 +69,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import record_admission as _record_admission, terminals as _terminals
 from orchestrator.workflow.stages.validating import (
     awaiting_resume as _awaiting_resume,
@@ -153,7 +154,7 @@ def _handle_validating(gh: GitHubClient, spec: _config_models.RepoSpec, issue: I
     # round even once the park is cleared.
     parked = (
         _models._AwaitingValidation.build(gh, spec, issue, state)
-        if state.get("awaiting_human") else None
+        if state.get(_pinned_keys.AWAITING_HUMAN) else None
     )
     if _drift._resume_dev_on_validating_drift(gh, spec, issue, state, parked):
         return

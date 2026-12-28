@@ -60,6 +60,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     park_watermarks as _park_watermarks,
@@ -70,7 +71,6 @@ from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     late_relabel as _late_relabel,
     session as _session,
-    state as _state,
 )
 
 
@@ -157,7 +157,7 @@ def _trusted_replies(
     read. Nothing else is cut from the read: the grant spends no part of it.
     """
     thread = _retry_hold.read_or_hold(issue, partial(
-        gh.comments_after, issue, state.get(_state._LAST_ACTION_COMMENT_ID),
+        gh.comments_after, issue, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
     ))
     if thread is None:
         return [], None

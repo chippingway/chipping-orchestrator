@@ -13,6 +13,7 @@ from typing import Any
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import run_ledger_models as _run_ledger_models
 
 # The ceiling in force on THIS issue, where the issue carries one of its own.
@@ -53,11 +54,6 @@ AGENT_RUN_OWED_REPLACEMENT = "agent_run_owed_replacement"
 
 OWED_START_FIELDS = frozenset((AGENT_RUN_OWED_STARTED, AGENT_RUN_OWED_REPLACEMENT))
 
-# The per-issue meter the usage accounting counts every parsed agent exit on
-# (`usage_checkpoint`), a current producer of its own. Read here as the floor
-# of the count above, never written.
-_METERED_RUNS = "issue_agent_runs"
-
 
 def _allowance_in_force(state: PinnedState) -> int:
     """The ceiling this issue is actually held to.
@@ -93,7 +89,7 @@ def _runs_used(state: PinnedState) -> int:
     """
     meters = (
         _counted(state.get(AGENT_RUNS_USED)),
-        _counted(state.get(_METERED_RUNS)),
+        _counted(state.get(_pinned_keys.ISSUE_AGENT_RUNS)),
     )
     return max(
         (count for count in meters if count is not None), default=0,
@@ -111,7 +107,7 @@ def _runs_used_strictly(state: PinnedState) -> int | None:
     unreadable, and answers the larger of the two.
     """
     charged = _counted(state.get(AGENT_RUNS_USED))
-    metered = _counted(state.get(_METERED_RUNS, 0))
+    metered = _counted(state.get(_pinned_keys.ISSUE_AGENT_RUNS, 0))
     if charged is None or metered is None:
         return None
     return max(charged, metered)

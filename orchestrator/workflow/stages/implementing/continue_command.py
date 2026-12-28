@@ -55,8 +55,8 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
@@ -71,7 +71,6 @@ from orchestrator.workflow.stages.implementing import (
     resume_batch as _resume_batch,
     resume_request as _resume_request,
     retry_cap as _retry_cap,
-    state as _state,
     worktree as _worktree,
 )
 from orchestrator.workflow.stages.implementing.completion_roads import RoadCheckout, retry_road
@@ -105,7 +104,7 @@ def _retry_parked_dev_session(
     """
     wt = _worktree._ensure_resume_worktree(spec, issue, state)
     state.set(
-        _state._LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         max(comment.id for comment in batch.comments),
     )
     checkout = RoadCheckout(
@@ -119,8 +118,8 @@ def _retry_parked_dev_session(
         regrounding=batch.retrying,
         completion=retry_road(batch, checkout),
     ))
-    state.set("last_agent_action_at", _usage._now_iso())
-    state.set(_state._BRANCH, checkout.branch)
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    state.set(_pinned_keys.BRANCH, checkout.branch)
     # A shutdown-killed or live-paused resume leaves durable state untouched so
     # the next process re-detects and re-runs the retry (mirrors the drift and
     # fresh-spawn dispositions) -- past the charge, the accounting, and the
@@ -201,7 +200,7 @@ def _parked_batch(
     Frozen here, the first road to read it, and handed on by the handler to
     the drift check and the resume behind this one.
     """
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return None
     return _resume_batch._freeze(gh, issue, state)
 
@@ -222,9 +221,9 @@ class _ParkedContinueDecision:
 def _parked_continue_decision(
     state: PinnedState, batch: _resume_batch._ReplyBatch | None,
 ) -> _ParkedContinueDecision | None:
-    if batch is None or not state.get(_state._AWAITING_HUMAN):
+    if batch is None or not state.get(_pinned_keys.AWAITING_HUMAN):
         return None
-    park_reason = state.get(_state._PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     # Refresh-time auto-rebase parks own their operator retry comment.
     if park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS:
         return None

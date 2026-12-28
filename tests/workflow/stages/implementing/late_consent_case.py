@@ -16,11 +16,11 @@ from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.pinned_state import (
     PinnedState,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import content_hash as _content_hash
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
     late_gate_models as _late_gate_models,
-    state as _state,
 )
 from tests.support.fakes import FakeGitHubClient, make_issue
 from tests.workflow.fixtures import (
@@ -54,9 +54,9 @@ class _ParkedTickAssertions:
     def _assert_still_parked(self) -> None:
         """The park exactly as it was: somebody waiting, behind this question."""
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def _assert_no_agent(self, mocks) -> None:
@@ -184,11 +184,11 @@ class _ParkedCase(
         what the cases about ENTERING this park are seeded with.
         """
         standing = {
-            _state._AWAITING_HUMAN: True,
-            _state._PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.AWAITING_HUMAN: True,
+            _pinned_keys.PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
         } if parked else {}
         self.github.seed_state(_consent_payloads.ISSUE_NUMBER, **{
-            _state._LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
             # The requirements baseline a real park carries: the thread as it
             # had been read, so a reply moves the hash as in production.
             _USER_CONTENT_HASH: _content_hash._compute_user_content_hash(

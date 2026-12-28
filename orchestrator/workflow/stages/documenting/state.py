@@ -5,18 +5,9 @@
 Every name here is a key in the JSON comment live issues already carry, so
 these are wire strings rather than internal spellings: renaming one is a
 migration of every open issue, not a refactor. They sit in one module because
-the owner that writes a key is rarely the owner that reads it -- the park that
-stamps `park_reason` is not the precondition that classifies a continue
-against it, and the resume that advances `last_action_comment_id` is not the
-drift block that reads it back to decide whether a retry signal arrived.
+the owner that writes a key is rarely the owner that reads it.
 """
 from __future__ import annotations
-
-_PARK_REASON = "park_reason"
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 # Whether a drift unwind is still half-finished: set the moment the stale
 # approval is dropped and cleared only by the relabel that ends it, so an
@@ -68,10 +59,3 @@ _SETTLED_DOCS_SHA = "docs_settled_sha"
 # edited, which the completion holds over rather than reading a head off
 # anything else.
 _SETTLED_DOCS_LEASE = "docs_settled_lease"
-
-# The verdict a finished pass stamps beside `docs_checked_sha`: `no_change` for
-# a pass that published nothing, `updated` for one that published a docs
-# commit. Dropped as each pass begins and by every later approval, so one on
-# the record is always the verdict of the pass that finished last for the
-# approval it stands beside.
-_DOCS_VERDICT = "docs_verdict"

@@ -13,6 +13,7 @@ The persisted run and its retry accounting are in `docs/state-machine.md#pinned-
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split.phases import LatePhase
 from orchestrator.workflow.stages.decomposition import (
     late_owner as _late_owner,
@@ -31,7 +32,7 @@ from orchestrator.workflow.stages.decomposition.late_result_models import _LateD
 # run this tick then declines would cost the issue a human's continuation
 # while handing its counters back.
 _ACCOUNTING_FIELDS = (
-    "retry_count", "retry_window_start", "retry_cap_continued",
+    _pinned_keys.RETRY_COUNT, _pinned_keys.RETRY_WINDOW_START, "retry_cap_continued",
 )
 
 

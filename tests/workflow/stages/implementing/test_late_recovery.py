@@ -26,6 +26,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.git.measurement.models import FingerprintFailure, FrozenCommit
 from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     late_command as _late_command,
     late_measurement_state as _late_measurement_state,
@@ -105,9 +106,9 @@ class UnauthorizedExemptionRecoveryTest(_consent_case._ParkedCase, unittest.Test
         self.assertEqual(
             pinned[_consent_payloads.KEY_OVERRIDE_COMMENT_ID], commanded,
         )
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], commanded)
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
-        self.assertIsNone(pinned[_state._PARK_REASON])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], commanded)
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(pinned[_pinned_keys.PARK_REASON])
 
     def test_the_next_poll_opens_no_second_pr(self) -> None:
         # What the record a command-publication leaves is worth to the poll
@@ -169,7 +170,7 @@ class UnauthorizedExemptionRecoveryTest(_consent_case._ParkedCase, unittest.Test
                     _consent_payloads.AUTHORIZE, self.github.posted_comments[0][1],
                 )
                 self.assertEqual(
-                    self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+                    self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
                     _consent_payloads.PRIOR_ACTION_COMMENT_ID,
                 )
 
@@ -190,7 +191,7 @@ class UnauthorizedExemptionRecoveryTest(_consent_case._ParkedCase, unittest.Test
         said = self._thread_tip()
         self.assertGreater(said, guided)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], said,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], said,
         )
 
     def test_another_park_is_not_this_road(self) -> None:
@@ -199,7 +200,7 @@ class UnauthorizedExemptionRecoveryTest(_consent_case._ParkedCase, unittest.Test
         # stage on a thread nobody read -- so the command reaches the ordinary
         # resume, which is what an issue parked on a timeout is owed.
         self._seed(**{
-            _state._PARK_REASON: _state._AGENT_TIMEOUT,
+            _pinned_keys.PARK_REASON: _state._AGENT_TIMEOUT,
             **_consent_payloads.measured_pair(),
         })
         self._reply(_consent_payloads.AUTHORIZE)
@@ -225,7 +226,7 @@ class UnauthorizedExemptionRecoveryTest(_consent_case._ParkedCase, unittest.Test
         self._assert_held(held)
         self._assert_still_parked()
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self.assertNotIn(
@@ -295,7 +296,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         self._seed(**{
-            _state._PARK_REASON: _late_measurement_state.PARK_MEASUREMENT_FAILED,
+            _pinned_keys.PARK_REASON: _late_measurement_state.PARK_MEASUREMENT_FAILED,
             **_consent_payloads.measured_pair(),
         })
 
@@ -311,9 +312,9 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_published(mocks)
         pinned = self._pinned()
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], commanded)
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
-        self.assertIsNone(pinned[_state._PARK_REASON])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], commanded)
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(pinned[_pinned_keys.PARK_REASON])
 
     def test_an_oversized_reading_parks_again(self) -> None:
         # The other answer the retaken reading can give, and the whole of why
@@ -333,7 +334,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
         said = self._thread_tip()
         self.assertGreater(said, commanded)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], said,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], said,
         )
 
     def test_guidance_is_left_for_the_resume(self) -> None:
@@ -353,7 +354,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
         said = self._thread_tip()
         self.assertGreater(said, guided)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], said,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], said,
         )
 
     def test_a_missing_checkout_takes_its_own_park(self) -> None:
@@ -368,9 +369,9 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_held(mocks)
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON],
+            pinned[_pinned_keys.PARK_REASON],
             _late_measurement_state.PARK_MEASUREMENT_FAILED,
         )
         self.assertEqual(len(self.github.posted_comments), 1)
@@ -390,7 +391,7 @@ class MovedCandidateRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         self._seed(**{
-            _state._PARK_REASON: _state._CANDIDATE_MOVED,
+            _pinned_keys.PARK_REASON: _state._CANDIDATE_MOVED,
             _state._APPROVED_SHA: MEASURED_CANDIDATE_SHA,
         })
 
@@ -410,9 +411,9 @@ class MovedCandidateRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
                 self._assert_held(mocks)
                 self.assertEqual(self.github.posted_comments, [])
                 pinned = self._pinned()
-                self.assertTrue(pinned[_state._AWAITING_HUMAN])
+                self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
                 self.assertEqual(
-                    pinned[_state._PARK_REASON], _state._CANDIDATE_MOVED,
+                    pinned[_pinned_keys.PARK_REASON], _state._CANDIDATE_MOVED,
                 )
                 self.assertEqual(
                     pinned[_state._APPROVED_SHA], MEASURED_CANDIDATE_SHA,
@@ -512,14 +513,14 @@ class RetiredParkTest(_consent_case._ParkedCase, unittest.TestCase):
         for retiring, reason, stands in _RETIREMENTS:
             with self.subTest(retiring=retiring.__name__, reason=reason):
                 self._seed(parked=False, **{
-                    _state._AWAITING_HUMAN: True,
-                    _state._PARK_REASON: reason,
+                    _pinned_keys.AWAITING_HUMAN: True,
+                    _pinned_keys.PARK_REASON: reason,
                 })
                 parked = self._state()
 
                 retiring(parked)
 
-                self.assertEqual(parked.get(_state._AWAITING_HUMAN), stands)
+                self.assertEqual(parked.get(_pinned_keys.AWAITING_HUMAN), stands)
                 self.assertEqual(
-                    parked.get(_state._PARK_REASON), reason if stands else None,
+                    parked.get(_pinned_keys.PARK_REASON), reason if stands else None,
                 )

@@ -24,6 +24,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     run_ledger as _run_ledger,
@@ -82,7 +83,7 @@ RESERVED_UNREAD = "reserved under a fingerprint no reader takes"
 _UNREAD_LEDGERS = MappingProxyType({
     UNREAD_FINGERPRINT: {_run_ledger_values.AGENT_RUN_FINGERPRINT: 7},
     UNREAD_PHASE: {_run_ledger_values.AGENT_RUN_RESERVATION: "running"},
-    UNREAD_COUNT: {_run_ledger_values.AGENT_RUNS_USED: "two", _run_ledger_values._METERED_RUNS: 0},
+    UNREAD_COUNT: {_run_ledger_values.AGENT_RUNS_USED: "two", _pinned_keys.ISSUE_AGENT_RUNS: 0},
     RESERVED_UNREAD: {_run_ledger_values.AGENT_RUN_FINGERPRINT: 7},
 })
 

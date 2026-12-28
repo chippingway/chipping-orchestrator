@@ -60,6 +60,7 @@ from orchestrator import config
 from orchestrator.git.verification import models as _verify_models, runner as _verify_runner
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     report_record_state as _report_record_state,
@@ -79,8 +80,8 @@ _Configuration = tuple[tuple[str, ...], int]
 # What staging a final head's verification may change: the completion, and an
 # executed run's transaction with the history and revision floor it moves.
 OWNED = (
-    _final_docs.FINAL_DOCS,
-    _records.PENDING_EVIDENCE,
+    _pinned_keys.DOCS_FINAL_PROVENANCE,
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
     _records.EVIDENCE_HISTORY,
     _records.REVISION_FLOOR,
 )

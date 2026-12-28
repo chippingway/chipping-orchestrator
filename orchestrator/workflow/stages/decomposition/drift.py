@@ -73,7 +73,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     drift as _engine_drift,
@@ -92,9 +92,6 @@ from orchestrator.workflow.stages.decomposition import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The requirements baseline a reset records and a parked tick's first check stages.
-_USER_CONTENT_HASH = "user_content_hash"
-
 # The retirement of a `ready` reroute's marker, decided on that marker alone.
 _RETIRING = _commits.ReportWrite(
     owned=frozenset((_state._READY_REROUTE,)), decided_on=frozenset((_state._READY_REROUTE,)),
@@ -107,7 +104,7 @@ _RETIRING = _commits.ReportWrite(
 # a recovery would adopt, or residual scope a later implementation would
 # read belongs to the manifest this reset is throwing away.
 _SPLIT_MARKERS = (
-    "expected_children_count",
+    _pinned_keys.EXPECTED_CHILDREN_COUNT,
     _state._SPLIT_LEDGER_SEALED,
     _state._SPLIT_ATTEMPT,
     _state._SPLIT_RATIONALE,
@@ -194,14 +191,14 @@ def _reset_decomposing_on_drift(
     the check writes one it read for itself, so a tick that resumes nothing
     still keeps it.
     """
-    recorded = state.get(_USER_CONTENT_HASH)
+    recorded = state.get(_pinned_keys.USER_CONTENT_HASH)
     if replies is None:
         new_hash = _engine_drift._detect_user_content_change(gh, issue, state)
     else:
         new_hash = _engine_drift._detect_user_content_change(
             gh, issue, state, answered=replies.answered, reading=replies.read,
         )
-        if new_hash is None and state.get(_USER_CONTENT_HASH) != recorded:
+        if new_hash is None and state.get(_pinned_keys.USER_CONTENT_HASH) != recorded:
             gh.write_pinned_state(issue, state)
     if new_hash is None:
         return
@@ -209,7 +206,7 @@ def _reset_decomposing_on_drift(
         gh, issue, state, _ready_notice.changed(_account_discarded(gh, issue, state)),
     )
     if replies is None:
-        state.set(_USER_CONTENT_HASH, new_hash)
+        state.set(_pinned_keys.USER_CONTENT_HASH, new_hash)
     _clear_decomposition_manifest(state)
 
 
@@ -247,7 +244,7 @@ def _unrecorded_children(gh: GitHubClient, issue: Issue, state: PinnedState, rec
     exist in; the walk it costs is the one a recovery would have made.
     """
     attempt = state.get(_state._SPLIT_ATTEMPT)
-    expected = state.get("expected_children_count")
+    expected = state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT)
     if not isinstance(attempt, str) or _split_receipts._ATTEMPT.fullmatch(attempt) is None:
         return []
     if _pinned_values.whole_number(expected) and recorded >= expected:

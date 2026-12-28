@@ -53,9 +53,9 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
-    delivery_fields as _delivery_fields,
     thread_delivery as _thread_delivery,
 )
 
@@ -130,7 +130,7 @@ def _read_this_far(
     ours = _comments._orchestrator_ids(state)
     if ours == said_before:
         return None
-    read_to = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
+    read_to = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(read_to, int):
         return None
     try:
@@ -193,7 +193,7 @@ def _refuse_parked_continue(
     passes nothing and the walk is the whole of what happens.
     """
     said_before = _comments._orchestrator_ids(state)
-    prior = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
+    prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     read_to = max(
         (
             comment.id for comment in refused
@@ -204,7 +204,7 @@ def _refuse_parked_continue(
     if isinstance(prior, int):
         read_to = max(read_to, prior)
     if read_to:
-        state.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, read_to)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, read_to)
     _comments._post_issue_comment(gh, issue, state, _CONTINUE_NEEDS_GUIDANCE_MSG)
     _stamp_read_this_far(gh, issue, state, said_before)
 

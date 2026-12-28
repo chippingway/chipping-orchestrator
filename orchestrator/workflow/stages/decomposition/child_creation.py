@@ -36,8 +36,8 @@ import logging
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards, usage as _usage
 from orchestrator.workflow.late_split import lineage as _lineage
 from orchestrator.workflow.late_split.ancestry import LateAncestry
@@ -107,7 +107,7 @@ def _complete_seed(
     if ancestry is not None:
         _lineage.write_late_ancestry(child_state, ancestry)
     _child_baseline.seed(child_state, baseline)
-    if child_state.carries(_state._AWAITING_HUMAN) or child_state.carries(_state._PARK_REASON):
+    if child_state.carries(_pinned_keys.AWAITING_HUMAN) or child_state.carries(_pinned_keys.PARK_REASON):
         child_state.clear_park()
 
 

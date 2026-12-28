@@ -50,21 +50,17 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    delivery_fields as _delivery_fields,
     messages as _messages,
 )
 
 log = logging.getLogger("orchestrator.workflow")
 
-_FLOOR = _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID
-_BASELINE = _delivery_fields.PINNED_USER_CONTENT_HASH
-
 # The two marks a spent retry is recorded read on, which a write spending one owns.
-REPLY_FIELDS = (_FLOOR, _BASELINE)
+REPLY_FIELDS = (_pinned_keys.LAST_ACTION_COMMENT_ID, _pinned_keys.USER_CONTENT_HASH)
 
 # The whole of a reply that asks for the retry its park offered and nothing
 # else, its whitespace collapsed. A word beside it is no longer only a retry.
@@ -88,7 +84,7 @@ class AttemptReplies:
     @classmethod
     def past(cls, state: PinnedState) -> AttemptReplies:
         """Every reply past the shared watermark `state` carries -- all of them where none whole is recorded."""
-        floor = state.get(_FLOOR)
+        floor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         return cls(after=floor if _pinned_values.whole_number(floor) else None)
 
 
@@ -117,9 +113,9 @@ def records_the_retry(gh: GitHubClient, issue: Issue, state: PinnedState, replie
         return
     newest = spent[-1].id
     if newest > (AttemptReplies.past(state).after or 0):
-        state.set(_FLOOR, newest)
-    if state.get(_BASELINE) == _baseline_through(issue, state, read, replies.after):
-        state.set(_BASELINE, _baseline_through(issue, state, read, newest))
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, newest)
+    if state.get(_pinned_keys.USER_CONTENT_HASH) == _baseline_through(issue, state, read, replies.after):
+        state.set(_pinned_keys.USER_CONTENT_HASH, _baseline_through(issue, state, read, newest))
     log.info(
         "issue=#%d records %d retry acknowledgment(s) to its auto-rebase attempt as read with it",
         issue.number, len(spent),

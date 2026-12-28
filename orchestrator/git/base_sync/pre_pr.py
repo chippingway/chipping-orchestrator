@@ -16,7 +16,8 @@ first -- whose checkout this still is -- and a tree switched while the
 rebase or its conflict read ran keeps its branch and its staged content.
 
 Importing this owner loads no PyGithub type: it names only the hardened
-envelope, the repository spec, and the base-sync logger `state` spells.
+envelope, the reading of a worktree's uncommitted changes, the repository
+spec, and the base-sync logger `state` spells.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from pathlib import Path
 from orchestrator.config import models as _config_models
 from orchestrator.git import commands as _commands
 from orchestrator.git.base_sync import state as _state
+from orchestrator.git.verification import status as _worktree_status
 
 log = _state.log
 
@@ -86,6 +88,14 @@ def _rebase_in_progress(worktree: Path) -> bool:
         _rebase_state_exists(worktree, state_dir)
         for state_dir in ("rebase-merge", "rebase-apply")
     )
+
+
+def _holds_uncommitted_work(worktree: Path, issue_number: int) -> bool:
+    """Whether the worktree carries changes nothing has committed, which a pre-PR rebase leaves alone."""
+    if not _worktree_status._worktree_dirty_files(worktree):
+        return False
+    log.debug("issue=#%d skipping base sync: worktree has uncommitted changes", issue_number)
+    return True
 
 
 def _sync_pre_pr_worktree(

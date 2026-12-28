@@ -29,6 +29,7 @@ from __future__ import annotations
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     run_grant_request as _run_grant_request,
@@ -128,11 +129,11 @@ def _stay_parked(state: PinnedState, new_comments: list) -> bool:
       refresh in control of the comment; routing here would consume it as
       feedback and silently drop the retry intent.
     """
-    if not state.get("awaiting_human"):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     return (
         not new_comments
-        or state.get("park_reason")
+        or state.get(_pinned_keys.PARK_REASON)
         in _base_sync_state._AUTO_REBASE_PARK_REASONS
     )
 

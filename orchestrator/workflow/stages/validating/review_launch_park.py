@@ -57,7 +57,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import pinned_commit_models as _commit_models, report_commits as _commits
 from orchestrator.workflow.stages.implementing import state as _implementing_state
 from orchestrator.workflow.stages.validating import (
@@ -76,18 +76,14 @@ log = logging.getLogger("orchestrator.workflow")
 
 _PARK_EXECUTION_FAILED = _implementing_state._PARK_EXECUTION_FAILED
 
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
-
-_ANCHOR = _verdicts._FEEDBACK_ANCHOR
-
 # The park's write: its flags with the ledger entry and thread read its notice
 # adds, the verdict it drops, and the anchor it puts back; decided on what the
 # request stands on, that anchor, the flags, and the run ledger.
 PARK = _commits.ReportWrite(
-    owned=_review_writes._PARKED | {_verdicts.RETURNED_VERDICT, _ANCHOR},
-    decided_on=_review_writes.VERDICT_STANDS_ON | _review_writes._PARK_FLAGS | _handoffs.RUN_LEDGER | {_ANCHOR},
+    owned=_review_writes._PARKED | {_pinned_keys.REVIEW_RETURNED_VERDICT, _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID},
+    decided_on=_review_writes.VERDICT_STANDS_ON | _review_writes._PARK_FLAGS | _handoffs.RUN_LEDGER | {
+        _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID,
+    },
 )
 
 _UNFINISHED = (
@@ -153,12 +149,12 @@ def parks(
     goes out only once that commit is down.
     """
     context = launch.context
-    if not _vouches(launch.handed, context.state.get(_ANCHOR)):
+    if not _vouches(launch.handed, context.state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)):
         log.warning(
             "issue=#%d its handed change request names feedback comment %s and "
             "the pinned anchor names %r; holding its launch rather than parking "
             "it where no continue could replay that feedback",
-            context.issue.number, launch.handed.anchor, context.state.get(_ANCHOR),
+            context.issue.number, launch.handed.anchor, context.state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID),
         )
         return
     measured = dict(context.state.state_data)
@@ -221,9 +217,9 @@ def _prepares(launch: _handoffs.HandedLaunch) -> bool:
     staged = commit.staging()
     _verdicts.drops_the_verdict(staged, only=launch.handed)
     staged.state_data.update({
-        _ANCHOR: launch.handed.anchor,
-        _AWAITING_HUMAN: True,
-        _PARK_REASON: _PARK_EXECUTION_FAILED,
+        _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID: launch.handed.anchor,
+        _pinned_keys.AWAITING_HUMAN: True,
+        _pinned_keys.PARK_REASON: _PARK_EXECUTION_FAILED,
     })
     prepared = commit.prepares(staged, PARK, notice=True)
     if prepared.status is _commit_models.CommitStatus.PREPARED:
@@ -280,10 +276,10 @@ def _lands(
     if reread is None:
         return None
     # The anchor as that reading spelled it, its absence included.
-    context.state.state_data.pop(_ANCHOR, None)
-    spelled = reread.read.get(_ANCHOR, _review_comment._ABSENT)
+    context.state.state_data.pop(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, None)
+    spelled = reread.read.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, _review_comment._ABSENT)
     if spelled is not _review_comment._ABSENT:
-        context.state.set(_ANCHOR, spelled)
+        context.state.set(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, spelled)
     if _review_comment._moved(reread.read, measured, _review_writes.VERDICT_STANDS_ON):
         stands = False
     if stands is False or moved:
@@ -296,8 +292,8 @@ def _lands(
     if (
         not (stands and posted is not None)
         or _holds(launch, moved)
-        or context.state.get(_AWAITING_HUMAN)
-        or not _vouches(launch.handed, context.state.get(_ANCHOR))
+        or context.state.get(_pinned_keys.AWAITING_HUMAN)
+        or not _vouches(launch.handed, context.state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID))
     ):
         log.warning(
             "issue=#%d landed no park of its handed change request's launch: its "
@@ -308,8 +304,8 @@ def _lands(
         return False
     _verdicts.drops_the_verdict(context.state, only=launch.handed)
     context.state.state_data.update({
-        _ANCHOR: launch.handed.anchor,
-        _AWAITING_HUMAN: True,
-        _PARK_REASON: _PARK_EXECUTION_FAILED,
+        _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID: launch.handed.anchor,
+        _pinned_keys.AWAITING_HUMAN: True,
+        _pinned_keys.PARK_REASON: _PARK_EXECUTION_FAILED,
     })
     return True

@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import run_charge_state as _run_charge_state
 from orchestrator.workflow.stages.implementing import (
     developer_run as _developer_run,
@@ -52,7 +53,6 @@ from orchestrator.workflow.stages.implementing import (
     models as _models,
     quota_retirement as _quota_retirement,
     session as _session,
-    state as _state,
     worktree as _worktree,
 )
 from orchestrator.workflow.stages.implementing.resume_request import _DevResumeRequest
@@ -138,7 +138,7 @@ class _DevResumeContext:
         )
         # A resume answers a fresh human signal, so the park it was waiting
         # on is over once the run is back.
-        self.request.state.set(_state._AWAITING_HUMAN, False)
+        self.request.state.set(_pinned_keys.AWAITING_HUMAN, False)
         return self.worktree, agent_result, False
 
     def _run_attempt(

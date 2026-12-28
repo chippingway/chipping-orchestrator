@@ -10,6 +10,7 @@ from orchestrator.git.measurement.models import (
     FrozenCommit,
     MeasurementFailure,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     rewrite_fields as _rewrite_fields,
@@ -92,7 +93,7 @@ class GrantedTransferTest(_transfer_case._TransferCase, unittest.TestCase):
 
         pinned = self.github.pinned_data(self.issue.number)
         self.assertEqual(pinned[_state._APPROVED_SHA], _transfer_payloads.REWRITTEN_SHA)
-        self.assertEqual(pinned[_state._APPROVED_LEASE], _transfer_payloads.LEASED_SHA)
+        self.assertEqual(pinned[_pinned_keys.LATE_APPROVED_LEASE], _transfer_payloads.LEASED_SHA)
         self.assertIn(_rewrite_fields.LATE_REWRITE_PHASE, pinned)
 
 
@@ -306,7 +307,7 @@ class RefusedPublicationTest(_transfer_case._TransferCase, unittest.TestCase):
     def test_a_replaced_pull_request_refuses(self) -> None:
         # The entry proves the pull request was read, not that it is still the
         # one this issue's work belongs to.
-        self.state.set(_state._PR_NUMBER, _transfer_payloads.PR_NUMBER + 1)
+        self.state.set(_pinned_keys.PR_NUMBER, _transfer_payloads.PR_NUMBER + 1)
 
         self.assertEqual(self._carried(), "")
         self._assert_untouched()

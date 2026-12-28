@@ -35,6 +35,7 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     record_admission as _record_admission,
@@ -55,7 +56,7 @@ def _park_missing_pr_number(
     """Park a manually-relabeled in_review issue that has no pinned `pr_number`.
     We don't infer the PR -- park once and let the human relabel back.
     """
-    if state.get("awaiting_human"):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _guards._park_awaiting_human(
         gh, issue, state,
@@ -110,7 +111,7 @@ def _handle_in_review(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Is
     handoff after reviewer approval.
     """
     state = _record_admission.admitted_state(gh, issue)
-    pr_number = state.get("pr_number")
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
 
     if pr_number is None:
         # Manual relabel from outside the validating path.

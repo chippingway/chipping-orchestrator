@@ -21,12 +21,11 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition import late_content as _late_content
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
-
-_USER_CONTENT_HASH = "user_content_hash"
 
 
 def _covered(
@@ -40,7 +39,7 @@ def _covered(
     uncounted, for no reason, the trusted operator commands among them that
     the late fingerprint counts (`late_content`).
     """
-    recorded = state.get(_USER_CONTENT_HASH)
+    recorded = state.get(_pinned_keys.USER_CONTENT_HASH)
     ours = _comments._orchestrator_ids(state)
     if not isinstance(recorded, str):
         return _baselined_on(state, generation, signal, ())
@@ -64,7 +63,7 @@ def _unreconciled(
     """
     return replace(
         _baselined_on(state, generation, signal, ()),
-        title_body_hash=state.get(_USER_CONTENT_HASH),
+        title_body_hash=state.get(_pinned_keys.USER_CONTENT_HASH),
     )
 
 
@@ -82,7 +81,7 @@ def _reconciled(
     """
     if (
         generation.comment_watermark_id is not None
-        or generation.title_body_hash != state.get(_USER_CONTENT_HASH)
+        or generation.title_body_hash != state.get(_pinned_keys.USER_CONTENT_HASH)
     ):
         return None
     return _covered(state, generation, signal)
@@ -110,7 +109,7 @@ def _retaken(
     """
     if not signal.baselined or generation.baseline_bounded:
         return None
-    if isinstance(state.get(_USER_CONTENT_HASH), str):
+    if isinstance(state.get(_pinned_keys.USER_CONTENT_HASH), str):
         return replace(
             generation, title_body_hash=None, comment_hash=None, comment_watermark_id=None,
         )
@@ -131,7 +130,7 @@ def _observed(state: PinnedState, signal: _LateContentSignal) -> None:
     starts or settles the run keeps it. An issue with a recorded baseline has
     no use for it, because its drift check compares against that.
     """
-    if not isinstance(state.get(_USER_CONTENT_HASH), str):
+    if not isinstance(state.get(_pinned_keys.USER_CONTENT_HASH), str):
         state.set(_content_hash.OBSERVED_USER_CONTENT_HASH, signal.requirements_hash)
 
 

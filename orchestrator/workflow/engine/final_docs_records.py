@@ -51,9 +51,9 @@ issue straight to `in_review` (`stages/documenting/final_completion.py`), and
 the documenting stage reads it back to finish a relabel that completion's
 write landed ahead of (`stages/documenting/owed_completion.py`); the base
 refresh holds the branch still while the transaction it names is still owed
-(`git/base_sync/frozen.py`), which spells the record's pinned key itself and
-reads its members' keys from the owners this module takes them from
-(`final_docs_keys`, `report_record_keys`).
+(`git/base_sync/frozen.py`), which reads the record's pinned key and its
+members' keys from the owners this module takes them from
+(`typed_values/pinned_keys`, `final_docs_keys`, `report_record_keys`).
 Reading it proves nothing beyond its own shape: whether the head, the
 approval, the report, the lineage, and the evidence it names are still what
 it says is the final-documentation proof's (`final_docs_proof`). The in_review
@@ -78,7 +78,11 @@ from enum import StrEnum
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
     final_docs_keys as _keys,
     record_round_trips as _round_trips,
@@ -88,15 +92,9 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.review_subjects import APPROVED_SUBJECT, ReviewSubject
 
-# The final-documentation completion this issue recorded, absent for none.
-FINAL_DOCS = "docs_final_provenance"
-
 _MEMBERS = frozenset((
     _keys.APPROVED, _keys.ENTRY_HEAD, _keys.FINAL_HEAD, _keys.VERIFICATION, _keys.EVIDENCE,
 ))
-
-# The pull request this issue records as its own.
-_PR_NUMBER = "pr_number"
 
 _EVIDENCE_MEMBERS = frozenset((_report_keys.RECEIPT, _report_keys.REVISION))
 
@@ -163,7 +161,7 @@ class FinalDocs:
         """
         if self.approved != _approval_in(state):
             return False
-        pinned = _pinned_values.as_identity(state.get(_PR_NUMBER))
+        pinned = _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
         identity = ReviewSubject.identity_recorded_in(self.approved) or (None,)
         return pinned is not None and pinned == identity[0]
 
@@ -243,18 +241,18 @@ class FinalDocs:
 
 def read_final_docs(state: PinnedState) -> FinalDocs | None:
     """The final-documentation completion `state` records, or None for none readable."""
-    return FinalDocs.read(state.get(FINAL_DOCS))
+    return FinalDocs.read(state.get(_pinned_keys.DOCS_FINAL_PROVENANCE))
 
 
 def record_final_docs(state: PinnedState, final: FinalDocs) -> bool:
     """Stage `final` on `state`; False, with `state` untouched, where it would not read back whole.
 
-    The caller writes, through a guarded commit owning `FINAL_DOCS`.
+    The caller writes, through a guarded commit owning `DOCS_FINAL_PROVENANCE`.
     """
     trip = _round_trips.round_trips(FinalDocs.recorded, FinalDocs.read, final)
     if not trip:
         return False
-    state.set(FINAL_DOCS, trip.written)
+    state.set(_pinned_keys.DOCS_FINAL_PROVENANCE, trip.written)
     return True
 
 

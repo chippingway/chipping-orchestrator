@@ -25,6 +25,7 @@ from __future__ import annotations
 from orchestrator.git.base_sync import attempt_records as _attempt_records, state as _state
 from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # Everything one auto-rebase attempt puts on the pinned comment, so the step
 # that ends it drops the whole record rather than the field it happens to
@@ -79,8 +80,8 @@ def _retires_its_park(state: PinnedState) -> bool:
 
     Staged like the clear, so it lands with the write that ends the attempt.
     """
-    parked = state.get(_state._PARK_REASON) in _state._AUTO_REBASE_PARK_REASONS
-    if not (state.get(_state._AWAITING_HUMAN) and parked):
+    parked = state.get(_pinned_keys.PARK_REASON) in _state._AUTO_REBASE_PARK_REASONS
+    if not (state.get(_pinned_keys.AWAITING_HUMAN) and parked):
         return False
     state.clear_park()
     return True

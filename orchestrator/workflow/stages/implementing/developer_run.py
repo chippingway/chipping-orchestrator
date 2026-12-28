@@ -72,16 +72,12 @@ from orchestrator.workflow.stages.implementing import (
     quota_retirement as _quota_retirement,
     session as _session,
     session_retirement as _session_retirement,
-    state as _state,
 )
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The role every attempt here is charged as, and the pinned field naming the
-# round it is charged at.
+# The role every attempt here is charged as.
 _DEVELOPER = "developer"
-
-_REVIEW_ROUND = "review_round"
 
 
 @dataclass(frozen=True)
@@ -109,13 +105,14 @@ class _DevLaunch:
         session_id: str | None,
     ) -> "_DevLaunch":
         """The launch of `session`'s command resuming `session_id`, at the round and retry `state` stands at."""
+        review_round, retry_count = _run_requests.developer_attempt(state)
         return cls(
             stage=stage,
             backend=session.backend,
             agent_spec=session.spec,
             resume_session_id=session_id,
-            review_round=state.get(_REVIEW_ROUND, 0),
-            retry_count=state.get(_state._RETRY_COUNT),
+            review_round=review_round,
+            retry_count=retry_count,
         )
 
     @property

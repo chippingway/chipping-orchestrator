@@ -42,6 +42,7 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import observations as _observations
 from orchestrator.workflow.stages.discussion.state import (
     _PLAN_PATH as _DISCUSSION_PLAN_PATH,
@@ -51,7 +52,6 @@ from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_overflow as _overflow,
     models as _models,
-    state as _state,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -107,7 +107,7 @@ def _ended_before_the_push(
     this one costs nothing, so the cheap answer gets the final word.
     """
     recorded = _late_gate_models._RecordedPublication.named_by(
-        state.get(_state._PR_NUMBER),
+        state.get(_pinned_keys.PR_NUMBER),
     )
     if recorded.damaged:
         log.warning(

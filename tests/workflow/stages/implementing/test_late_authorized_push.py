@@ -17,11 +17,11 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_approval_state as _late_approval_state,
-    state as _state,
 )
 from tests.workflow.fixtures import _TEST_SPEC, LABEL_VALIDATING
 from tests.workflow.observation_support import ObservedCloseCase
@@ -144,8 +144,8 @@ class AuthorizedPublicationTest(
 
         self._run_tick()
 
-        self.assertFalse(self._pinned()[_state._AWAITING_HUMAN])
-        self.assertIsNone(self._pinned()[_state._PARK_REASON])
+        self.assertFalse(self._pinned()[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(self._pinned()[_pinned_keys.PARK_REASON])
 
     def test_a_close_inside_it_publishes_nothing(self) -> None:
         # The close-safe half of that protocol, which the road would skip

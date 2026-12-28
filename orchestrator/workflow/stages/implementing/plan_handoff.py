@@ -55,7 +55,8 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.stages.discussion.state import _PLAN_SHA, _PR_NUMBER
+from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.stages.discussion.state import _PLAN_SHA
 from orchestrator.workflow.stages.implementing import (
     plan_reading as _plan_reading,
     state as _state,
@@ -95,7 +96,7 @@ def _accepted_handoff_baseline(state: PinnedState) -> str | None:
     baseline = str(state.get(_state._READ_ONLY_BASELINE_SHA) or "")
     if not baseline or not state.get(_PLAN_SHA):
         return None
-    if state.get(_PR_NUMBER) is None:
+    if state.get(_pinned_keys.PR_NUMBER) is None:
         return None
     return baseline
 
@@ -156,7 +157,7 @@ def _readvance_plan_handoff(
     write that says where the branch ended up, so the two are never both true
     and never both false.
     """
-    reviewed = _plan_reading._read_plan_pr(gh, issue, state.get(_PR_NUMBER))
+    reviewed = _plan_reading._read_plan_pr(gh, issue, state.get(_pinned_keys.PR_NUMBER))
     if reviewed is None:
         return True
     # Every road past here hands the branch and the tree standing at the

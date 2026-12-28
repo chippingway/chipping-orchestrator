@@ -19,10 +19,9 @@ from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.stages.implementing import (
     late_overflow as _overflow,
-    state as _state,
     worktree as _dev_worktree,
 )
 
@@ -47,7 +46,7 @@ def _work_has_ended(
         )
         return True
     if not _overflow._PublicationReading.is_over(
-        gh, _pinned_values.as_identity(state.get(_state._PR_NUMBER)),
+        gh, _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER)),
     ):
         return False
     log.info(

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards, usage as _usage
 from orchestrator.workflow.stages.decomposition import (
     late_outcome as _late_outcome,
@@ -62,9 +63,6 @@ def _guarded(
     return _late_transaction._run_late_split(context, settled)
 
 
-_LAST_AGENT_ACTION_AT = "last_agent_action_at"
-
-
 _TIMEOUT_PARK = "late decomposer timed out after {seconds}s"
 
 
@@ -78,7 +76,7 @@ def _settle(
     """
     if agent_result.unaccounted or _guards._paused_during_agent_run(context.gh, context.issue):
         return _late_outcome._finished(context, _LateDisposition.DEFERRED)
-    context.state.set(_LAST_AGENT_ACTION_AT, _usage._now_iso())
+    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     declined = _declined_run(context, agent_result, worktree)
     if declined is not None:
         return _guarded(context, declined)

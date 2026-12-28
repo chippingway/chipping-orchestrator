@@ -47,7 +47,6 @@ from orchestrator.git.base_sync import (
     refresh_selection as _selection,
     state as _base_sync_state,
 )
-from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import (
     evidence as _evidence,
     models as _worktree_models,
@@ -56,6 +55,7 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.scheduler import service as _scheduler_service, writer_claims as _writer_claims
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import base_rewrite as _base_rewrite, record_admission as _record_admission
 
 log = logging.getLogger("orchestrator.base_sync")
@@ -185,7 +185,7 @@ def _stands_on_its_branch(
     if _naming._admitted_branch(state, spec, issue_number) is None:
         log.warning(
             "issue=#%d records no branch live work may use (branch %r, pull request %r); %s",
-            issue_number, state.get(_naming._PINNED_BRANCH), state.get(_naming._PINNED_PR), _REFRESH_REFUSED,
+            issue_number, state.get(_pinned_keys.BRANCH), state.get(_pinned_keys.PR_NUMBER), _REFRESH_REFUSED,
         )
         return False
     identity = _evidence._checkout_identity(
@@ -233,12 +233,8 @@ def _sync_claimed_worktree(
     ) or not _stands_on_its_branch(spec, worktree, issue_number, state):
         return
 
-    pr_number = state.get("pr_number")
-    if pr_number is None and _worktree_status._worktree_dirty_files(worktree):
-        log.debug(
-            "issue=#%d skipping base sync: worktree has uncommitted changes",
-            issue_number,
-        )
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
+    if pr_number is None and _pre_pr._holds_uncommitted_work(worktree, issue_number):
         return
 
     behind = _worktree_behind_base(spec, worktree, issue_number)

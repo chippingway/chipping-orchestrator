@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 from orchestrator.git.measurement.models import FrozenCommit
 from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
     state as _state,
@@ -164,15 +165,15 @@ class SeamHeldParkTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_published(mocks)
         pinned = self._pinned()
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
-        self.assertIsNone(pinned[_state._PARK_REASON])
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(pinned[_pinned_keys.PARK_REASON])
         # And the reply that authorized it is spent by the write that moved
         # the label, rather than travelling to `validating` as fresh feedback
         # -- to exactly what the reading LOOKED at, which here is the refusal
         # an earlier poll of this park posted above the command. A boundary
         # past it would swallow a retraction written since, unread.
         self.assertGreater(read_to, commanded)
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], read_to)
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], read_to)
 
     def test_a_head_moving_mid_tick_keeps_the_park(self) -> None:
         # The window asking first cannot close on its own: the head is proved
@@ -259,8 +260,8 @@ class LostReadingHeldParkTest(_consent_case._ParkedCase, unittest.TestCase):
         self.assertEqual(
             pinned[_consent_payloads.KEY_OVERRIDE_COMMENT_ID], commanded,
         )
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], commanded)
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], commanded)
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
 
     def test_a_lost_reading_keeps_a_silent_park(self) -> None:
         # The same rule where nobody has replied at all. A park still owing
@@ -314,7 +315,7 @@ class LostReadingHeldParkTest(_consent_case._ParkedCase, unittest.TestCase):
         self._assert_held(mocks)
         self._assert_still_parked()
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -384,7 +385,7 @@ class SpentCommandTest(_consent_case._ParkedCase, unittest.TestCase):
         mocks[_consent_payloads.PUSH_BRANCH].assert_not_called()
         self._assert_no_agent(mocks)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self._assert_still_parked()
@@ -404,8 +405,8 @@ class SpentCommandTest(_consent_case._ParkedCase, unittest.TestCase):
         """
         self._assert_published(mocks)
         pinned = self._pinned()
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], read_to)
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], read_to)
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
 
 
 class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
@@ -436,7 +437,7 @@ class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_held(mocks)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         self.assertIsNotNone(
@@ -463,7 +464,7 @@ class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self._assert_no_agent(mocks)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -491,9 +492,9 @@ class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
             pinned[_consent_payloads.KEY_OVERRIDE_COMMENT_ID], landing.landed,
         )
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID], landing.landed,
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], landing.landed,
         )
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
 
     def test_guidance_over_a_command_is_consumed(self) -> None:
         # The case deferring may NOT touch. A command with guidance above it
@@ -514,7 +515,7 @@ class CommandArrivalRaceTest(_consent_case._ParkedCase, unittest.TestCase):
         said = self._thread_tip()
         self.assertGreater(said, guided)
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], said,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], said,
         )
 
     def _run_tick_with_guidance(self):

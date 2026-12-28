@@ -79,7 +79,7 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
     pinned_wire_format as _pinned_wire_format,
 )
-from orchestrator.typed_values.pinned_values import MAX_RECORDED_NUMBER
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_records as _records,
@@ -111,7 +111,8 @@ from orchestrator.workflow.engine.report_records import (
 # retires. A handoff confirmed by its read-back lays each of them back onto
 # the caller as the comment carries it, whatever happened to them since.
 TRANSFERRED = (
-    _records.DEVELOPER_COMPLETION, *_delivery.REPORT_DEBT, _delivery.UNREPORTED_WORK, CURRENT_REPORT, REPORT_HANDOFF,
+    _pinned_keys.DEVELOPER_COMPLETION, *_delivery.REPORT_DEBT, _delivery.UNREPORTED_WORK,
+    CURRENT_REPORT, REPORT_HANDOFF,
 )
 
 
@@ -210,11 +211,11 @@ def admits_the_capture(
     )
     widest = replace(
         delivered,
-        receipt=_minting.RECEIPT.format(issue=issue_number, revision=MAX_RECORDED_NUMBER),
-        report_revision=MAX_RECORDED_NUMBER,
+        receipt=_minting.RECEIPT.format(issue=issue_number, revision=_pinned_values.MAX_RECORDED_NUMBER),
+        report_revision=_pinned_values.MAX_RECORDED_NUMBER,
     )
     world = _pinned_state.PinnedState(state_data=dict(candidate.state_data))
-    world.set(_records.DEVELOPER_COMPLETION, _spelling.spelled(_handed_off(captured, widest)))
+    world.set(_pinned_keys.DEVELOPER_COMPLETION, _spelling.spelled(_handed_off(captured, widest)))
     return _delivery_state.stage_delivered_report(world, widest, escaped_in_full=True)
 
 
@@ -264,7 +265,7 @@ class _Transfer:
         frozen = (field for field, _digest in self.captured.handoff.frozen)
         return replace(
             _handed_run(self.captured),
-            retires=(*answering.retires, (_records.DEVELOPER_COMPLETION, handed_off)),
+            retires=(*answering.retires, (_pinned_keys.DEVELOPER_COMPLETION, handed_off)),
             decided_on=frozenset((*_commits.DECIDED_ON, *frozen, *answering.decided_on)),
         )
 

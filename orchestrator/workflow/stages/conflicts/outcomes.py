@@ -29,6 +29,7 @@ from orchestrator import config
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards, messages as _messages
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
@@ -273,6 +274,6 @@ def _finalize_conflict_resolution(
     # that landed a commit) -> hand straight back to validating; the single
     # docs pass runs after final reviewer approval.
     _transitions._hand_resolved_round_to_validating(
-        ctx, conflict_round, ctx.state.get("pr_number"),
+        ctx, conflict_round, ctx.state.get(_pinned_keys.PR_NUMBER),
         outcome=_transitions._AGENT_RESOLVED, sha=after_sha,
     )

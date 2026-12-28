@@ -17,13 +17,13 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.git.measurement.models import MeasurementFailure
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_command as _command,
     late_consent as _consent,
     late_verdict as _verdict_owner,
-    state as _state,
 )
 from tests.workflow.fixtures import (
     MEASURED_BASE_SHA,
@@ -143,7 +143,7 @@ class MeasuredAfreshTest(support._ConsentCase, unittest.TestCase):
         self.assertTrue(self._holds(_consent_payloads.OVERSIZED))
 
         self.assertEqual(
-            self._pinned()[_state._PARK_REASON],
+            self._pinned()[_pinned_keys.PARK_REASON],
             _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
@@ -175,8 +175,8 @@ class MeasuredAfreshTest(support._ConsentCase, unittest.TestCase):
             ("left on the comment", self._pinned()),
         ):
             with self.subTest(park=described):
-                self.assertFalse(record[_state._AWAITING_HUMAN])
-                self.assertIsNone(record[_state._PARK_REASON])
+                self.assertFalse(record[_pinned_keys.AWAITING_HUMAN])
+                self.assertIsNone(record[_pinned_keys.PARK_REASON])
 
     def test_a_lost_count_parks_as_a_reading(self) -> None:
         # The reading is the gate's ordinary one, so a diff this host cannot
@@ -189,7 +189,7 @@ class MeasuredAfreshTest(support._ConsentCase, unittest.TestCase):
         self._run_tick(added_lines=_DIFF_FAILED)
 
         pinned = self._pinned()
-        self.assertEqual(pinned[_state._PARK_REASON], _MEASUREMENT_FAILED)
+        self.assertEqual(pinned[_pinned_keys.PARK_REASON], _MEASUREMENT_FAILED)
         self.assertIn(str(_DIFF_FAILED), self.github.posted_comments[0][1])
         self.assertNotIn(_consent_payloads.KEY_OVERRIDE_CANDIDATE_SHA, pinned)
         self.assertEqual(pinned[_consent_payloads.KEY_EXEMPT_SHA], MEASURED_CANDIDATE_SHA)
@@ -242,9 +242,9 @@ class AuthorizationParkTest(support._ConsentCase, unittest.TestCase):
         self.assertFalse(self._authorizes())
 
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_standing_park_is_not_announced_twice(self) -> None:
@@ -343,9 +343,9 @@ class AuthorizedCandidateTest(support._ConsentCase, unittest.TestCase):
         self._authorizes()
 
         pinned = self._pinned()
-        self.assertFalse(pinned[_state._AWAITING_HUMAN])
-        self.assertIsNone(pinned[_state._PARK_REASON])
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], identified)
+        self.assertFalse(pinned[_pinned_keys.AWAITING_HUMAN])
+        self.assertIsNone(pinned[_pinned_keys.PARK_REASON])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], identified)
 
     def test_a_lost_reading_leaves_everything_alone(self) -> None:
         # Nothing about a store that cannot hand back the content between two
@@ -356,10 +356,10 @@ class AuthorizedCandidateTest(support._ConsentCase, unittest.TestCase):
         self.assertFalse(self._authorizes(contribution=_consent_payloads.UNREADABLE))
 
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertNotIn(_consent_payloads.KEY_OVERRIDE_CANDIDATE_SHA, pinned)
         self.assertEqual(
-            pinned[_state._LAST_ACTION_COMMENT_ID],
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -405,7 +405,7 @@ class AuthorizedCandidateTest(support._ConsentCase, unittest.TestCase):
             self.assertTrue(self._authorizes())
 
         self.assertLess(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], landed[0],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], landed[0],
         )
 
 
@@ -429,7 +429,7 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
                 self.assertFalse(self._authorizes())
 
                 pinned = self._pinned()
-                self.assertTrue(pinned[_state._AWAITING_HUMAN])
+                self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
                 self.assertNotIn(_consent_payloads.KEY_OVERRIDE_CANDIDATE_SHA, pinned)
                 self.assertIn(
                     MEASURED_CANDIDATE_SHA, self.github.posted_comments[-1][1],
@@ -444,7 +444,7 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
 
         self._authorizes()
 
-        watermark = self._pinned()[_state._LAST_ACTION_COMMENT_ID]
+        watermark = self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID]
         self.assertGreater(watermark, answered)
         self.assertEqual(
             watermark, self.github.latest_comment_id(self.issue),
@@ -461,7 +461,7 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
         self._reply(_consent_payloads.AUTHORIZE_ANOTHER)
         self._authorizes()
         self._seed(**{
-            _state._LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
             **_consent_payloads.measured_pair(),
         })
 
@@ -487,7 +487,7 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
             self.assertFalse(self._authorizes())
 
         self.assertLess(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], corrected[0],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], corrected[0],
         )
 
     def test_a_quoted_record_survives_the_refusal(self) -> None:
@@ -507,7 +507,7 @@ class RefusedCommandTest(support._ConsentCase, unittest.TestCase):
             self.assertFalse(self._authorizes())
 
         self.assertLess(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], landed[0],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], landed[0],
         )
 
     def test_the_corrected_command_publishes(self) -> None:

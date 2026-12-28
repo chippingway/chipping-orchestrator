@@ -36,8 +36,6 @@ from github.Issue import Issue
 
 from orchestrator.git.base_sync import frozen as _frozen
 from orchestrator.git.base_sync.state import (
-    _AWAITING_HUMAN,
-    _PARK_REASON,
     _PENDING_PUSH_SHA,
     log,
 )
@@ -46,6 +44,7 @@ from orchestrator.github import (
     labels as _labels,
     pinned_state as _pinned_state,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.state import WorkflowLabel
 
 _READ_ONLY_STAGE_LABELS: tuple[str, ...] = (
@@ -178,8 +177,8 @@ def _in_a_read_only_stage(
     while it stands, and a park that also froze the recovery out would leave
     neither to move.
     """
-    parked = state.get(_AWAITING_HUMAN) and not state.get(_PENDING_PUSH_SHA)
-    park_reason = state.get(_PARK_REASON) if parked else None
+    parked = state.get(_pinned_keys.AWAITING_HUMAN) and not state.get(_PENDING_PUSH_SHA)
+    park_reason = state.get(_pinned_keys.PARK_REASON) if parked else None
     for stage_label in _READ_ONLY_STAGE_LABELS:
         if _labels.issue_has_workflow_label(issue, stage_label):
             log.debug(
@@ -301,7 +300,7 @@ def _state_holds_the_branch(
         log.debug(
             "issue=#%d is parked on %r, which is waiting on a commit of this "
             "branch's own; skipping base sync until it is answered",
-            issue_number, state.get(_PARK_REASON),
+            issue_number, state.get(_pinned_keys.PARK_REASON),
         )
         return True
     return False

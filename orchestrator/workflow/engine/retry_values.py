@@ -48,14 +48,6 @@ RETRY_CAP_STAGE = "retry_cap_stage"
 
 _RETRY_CAP_EVENT = "retry_cap"
 
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
-
-_RETRY_WINDOW_START = "retry_window_start"
-
-_RETRY_COUNT = "retry_count"
-
 # A fixed window per issue rather than a rolling one: enough to stop a stuck
 # issue from burning a day of tokens, and cheap enough to read off two fields.
 _WINDOW = timedelta(hours=24)

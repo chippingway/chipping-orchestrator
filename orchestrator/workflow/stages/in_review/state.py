@@ -1,32 +1,16 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The wire key the in_review owners scan and ratchet on.
+"""The label move the in_review stage owes `workflow:validating`, and what says so.
 
-`pr_last_comment_id` bounds both IssueComment surfaces -- the issue thread and
-the PR conversation share that id namespace -- but it does not answer for
-either alone. The pull request answers to it and to nothing else, since no
-other cursor has read that surface; the issue thread answers to it AND to the
-stretch of it developer prompts were handed (`engine/thread_delivery`), above
-the newest comment the first prompt's bound left out and through the newest a
-prompt quoted -- never the reply boundary a park waits above. `surfaces` is
-where those two questions are asked apart. It is written into the pinned JSON
-comment live issues already carry -- the validating handoff seeds it, this
-stage initializes it where nothing did, the fixing handler reads it back --
-so renaming it is a migration of every open PR rather than a refactor.
-
-It sits here rather than on the owner that carries it because the owner that
-writes it is rarely the one that reads it: the handoff seeds it and
-`watermarks` initializes it and carries it over what a tick wrote,
-`surfaces` reads it, and `feedback` scans what those reads answer.
-
-`in_review_handoff_pending` is the other, and it answers a different kind of
-question: whether this issue owes `workflow:validating` a label move it has
-not made yet. A requirements edit leaves the approval this label stands on
-stale, so the round is reset and the label moved -- two operations a process
-can die between. The marker goes down with the reset and comes off once the
-label has moved, so a relabel nobody made is found and remade rather than
-leaving an issue here to be pinged as ready on an approval that is over. An
-issue without it owes no move.
+`in_review_handoff_pending` records whether this issue owes
+`workflow:validating` a label move it has not made yet. It is written into the
+pinned JSON comment live issues already carry, so renaming it is a migration of
+every open PR rather than a refactor. A requirements edit leaves the approval
+this label stands on stale, so the round is reset and the label moved -- two
+operations a process can die between. The marker goes down with the reset and
+comes off once the label has moved, so a relabel nobody made is found and
+remade rather than leaving an issue here to be pinged as ready on an approval
+that is over. An issue without it owes no move.
 
 `owes_validating_a_move` reads it back beside the other things that say the
 same: a developer report still owed, and an approval recorded against a report
@@ -47,6 +31,7 @@ reservation with it instead of quietly eating a margin nobody rechecks.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
@@ -56,14 +41,7 @@ from orchestrator.workflow.stages.validating import (
     review_verdicts as _verdicts,
 )
 
-_PR_LAST_COMMENT_ID = "pr_last_comment_id"
-
 _HANDOFF_PENDING = "in_review_handoff_pending"
-
-_REVIEW_ROUND = "review_round"
-
-# The requirements baseline the drift check holds an issue to.
-_USER_CONTENT_HASH = "user_content_hash"
 
 
 def owes_validating_a_move(state: PinnedState) -> bool:
@@ -118,7 +96,7 @@ def approval_covers_requirements(state: PinnedState) -> bool:
     approved = _review_subjects.ReviewSubject.requirements_recorded_in(
         state.get(_review_subjects.APPROVED_SUBJECT),
     )
-    return approved is not None and approved == state.get(_USER_CONTENT_HASH)
+    return approved is not None and approved == state.get(_pinned_keys.USER_CONTENT_HASH)
 
 
 def stages_the_handoff(
@@ -135,4 +113,4 @@ def stages_the_handoff(
     if owed_publication:
         state.set(_report_delivery.OWED_ROUND_RESET, True)
     state.set(_HANDOFF_PENDING, True)
-    state.set(_REVIEW_ROUND, 0)
+    state.set(_pinned_keys.REVIEW_ROUND, 0)

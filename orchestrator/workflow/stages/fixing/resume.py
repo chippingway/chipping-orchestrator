@@ -69,6 +69,7 @@ from __future__ import annotations
 
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
@@ -87,7 +88,6 @@ from orchestrator.workflow.stages.fixing import (
     report_recovery as _report_recovery,
     reporting as _reporting,
     requirements as _requirements,
-    state as _state,
 )
 from orchestrator.workflow.stages.fixing.resume_road import road as _resume_road
 from orchestrator.workflow.stages.implementing import (
@@ -146,9 +146,9 @@ def _spends_fix_round(state, pending_fix_at_was_set: bool):
     return _late_gate_models._Spends(fields=(
         *_bookmarks._cleared_pending_fix_bookmarks(),
         (
-            _state._REVIEW_ROUND,
+            _pinned_keys.REVIEW_ROUND,
             0 if pending_fix_at_was_set
-            else int(state.get(_state._REVIEW_ROUND) or 0) + 1,
+            else int(state.get(_pinned_keys.REVIEW_ROUND) or 0) + 1,
         ),
     ))
 
@@ -224,8 +224,8 @@ def _run_fixing_resume(
         completion=_resume_road(ctx, delivered, checkout, read.requirements_revision, owed),
         findings=findings,
     ))
-    ctx.state.set("last_agent_action_at", _usage._now_iso())
-    ctx.state.set("user_content_hash", read.requirements_revision)
+    ctx.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    ctx.state.set(_pinned_keys.USER_CONTENT_HASH, read.requirements_revision)
     return _models._FixingResumeRun(
         worktree=wt,
         dev_result=dev_result,
@@ -443,7 +443,7 @@ def _resume_fixing_and_dispatch_result(
     # `pending_fix_at` is untouched between the tick's capture point and here
     # (no reachable path clears it in between), and the pushed-fix tail clears
     # the bookmarks only after this read.
-    pending_fix_at_was_set = ctx.state.get(_state._PENDING_FIX_AT) is not None
+    pending_fix_at_was_set = ctx.state.get(_pinned_keys.PENDING_FIX_AT) is not None
 
     # On an accepted `/orchestrator continue`, resume on the PRESERVED batch
     # (plus any new feedback that came with the command), not the command

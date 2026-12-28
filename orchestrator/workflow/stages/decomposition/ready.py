@@ -71,6 +71,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -98,15 +99,15 @@ _WIPED = frozenset((
     _state._CHILDREN,
     "dep_graph",
     *_decomposition_drift._SPLIT_MARKERS,
-    _state._AWAITING_HUMAN,
-    _state._PARK_REASON,
+    _pinned_keys.AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON,
 ))
 
 # The reroute: the reset, the baseline it records, and the marker saying the
 # relabel is owed, decided on what the decision read and on what it wipes. The
 # consumer ledger the accounting extends is the tick's own move, owned with it.
 _REROUTING = _commits.ReportWrite(
-    owned=_WIPED | {_content_hash.USER_CONTENT_HASH, _state._READY_REROUTE},
+    owned=_WIPED | {_pinned_keys.USER_CONTENT_HASH, _state._READY_REROUTE},
     decided_on=_handoff.DECIDED_ON | _WIPED,
 )
 
@@ -168,7 +169,7 @@ def _reset(
     other pin shadows above all -- answers None too (`ready_handoff.lands`).
     """
     owed = _notice.minted(_decomposition_drift._account_discarded(gh, issue, state), unbaselined=unbaselined)
-    state.set(_content_hash.USER_CONTENT_HASH, current)
+    state.set(_pinned_keys.USER_CONTENT_HASH, current)
     _decomposition_drift._clear_decomposition_manifest(state)
     state.set(_state._READY_REROUTE, owed)
     if _readings.held(gh, issue):

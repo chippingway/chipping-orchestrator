@@ -22,7 +22,6 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
     conversation_prompts as _conversation_prompts,
-    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing import (
     late_command as _late_command,
@@ -175,11 +174,9 @@ class _ParkedThread(unittest.TestCase):
             seen for seen in self.issue.comments
             if not seen.body.startswith(PINNED_STATE_MARKER)
         ]
-        self.github.seed_state(_ISSUE_NUMBER, **{
-            _state._AWAITING_HUMAN: True,
-            _state._LAST_ACTION_COMMENT_ID: self.floor,
-            _state._PARK_REASON: reason,
-        })
+        self.github.seed_state(
+            _ISSUE_NUMBER, awaiting_human=True, last_action_comment_id=self.floor, park_reason=reason,
+        )
         self.state = self.github.read_pinned_state(self.issue)
         self.issue.comments.append(FakeComment(
             self.state.comment_id, f"{PINNED_STATE_MARKER} {{}}-->",
@@ -220,7 +217,7 @@ class _ParkedThread(unittest.TestCase):
             )
 
     def _watermark(self):
-        return self.state.get(_state._LAST_ACTION_COMMENT_ID)
+        return self.state.get("last_action_comment_id")
 
 
 class FrozenReadTest(_ParkedThread):
@@ -269,7 +266,7 @@ class FrozenReadTest(_ParkedThread):
         self.assertNotIn(_LATE_REPLY, batch.followup + batch.regrounding.rendered_text)
         self.assertIn(f"@{_TRUSTED_AUTHOR}: {_GUIDANCE}", batch.followup)
         self.assertEqual(batch.regrounding.requirements_revision, revision)
-        self.assertEqual(self.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), revision)
+        self.assertEqual(self.state.get("user_content_hash"), revision)
         self.assertNotIn(_LATE_REPLY, (batch.regrounding.issue_text.title, batch.regrounding.issue_text.body))
         self.assertEqual(self._watermark(), spoke)
         self.assertLess(spoke, landed)
@@ -280,15 +277,15 @@ class FrozenReadTest(_ParkedThread):
         # settled twice, or under a mark something later moved past it. The
         # requirements baseline is recorded through the reply it delivers, so
         # the drift check does not answer that reply again as an edit.
-        self.state.set(_delivery_fields.PINNED_PR_LAST_COMMENT_ID, self.floor)
+        self.state.set("pr_last_comment_id", self.floor)
         spoke = self._seed(_GUIDANCE)
         batch = self._freeze()
 
         self.assertEqual(
             batch.settle(),
             (
-                (_state._LAST_ACTION_COMMENT_ID, spoke),
-                (_delivery_fields.PINNED_USER_CONTENT_HASH, _content_hash._compute_user_content_hash(
+                ("last_action_comment_id", spoke),
+                ("user_content_hash", _content_hash._compute_user_content_hash(
                     self.issue, set(), comments=[
                         seen for seen in self.issue.comments if seen.id <= spoke
                     ],
@@ -298,10 +295,10 @@ class FrozenReadTest(_ParkedThread):
         batch.settle()
         self.assertEqual(self._watermark(), spoke)
         self.assertEqual(
-            self.state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID), self.floor,
+            self.state.get("pr_last_comment_id"), self.floor,
         )
         later = self._seed(_LATE_REPLY)
-        self.state.set(_state._LAST_ACTION_COMMENT_ID, later)
+        self.state.set("last_action_comment_id", later)
         batch.settle()
         self.assertEqual(self._watermark(), later)
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition import (
     late_answers as _late_answers,
@@ -27,10 +28,6 @@ from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition
 
 log = logging.getLogger("orchestrator.workflow")
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
 
 _DRIFT_PARK = (
     "the requirements changed after this issue's oversized committed "
@@ -190,7 +187,7 @@ def _standing_park(context: _LateContext) -> str | None:
     coordinator retires the parks a fresh attempt supersedes before this owner
     runs, and none of the parks answered here is one of those.
     """
-    if not context.state.get(_AWAITING_HUMAN):
+    if not context.state.get(_pinned_keys.AWAITING_HUMAN):
         return None
-    standing = context.state.get(_PARK_REASON)
+    standing = context.state.get(_pinned_keys.PARK_REASON)
     return standing if isinstance(standing, str) else None

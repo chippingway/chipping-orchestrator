@@ -27,6 +27,24 @@ from orchestrator.workflow.engine import (
     report_outcome_models as _models,
 )
 
+# The refusals that are not a contract violation: no process produced the
+# result at all, or the one that did never got to the end of its own run. Each
+# is a failure answered elsewhere, and none of them is a developer declining to
+# report, so the delivery (`report_delivery`) returns early on them, recording and
+# parking nothing.
+# Public for the implementing stage, which remembers which commit such a run
+# left, since its own recovery of that commit later is owed no report either.
+# The recovery of a handed change request parks a commit such a run may have
+# left for the report it owes only where its branch reading returned and found
+# that commit missing from the pull request (`report_delivery.parks_the_unreported_work`).
+INCOMPLETE_RUNS = frozenset((
+    _models._ReportRefusal.NOT_INVOKED,
+    _models._ReportRefusal.INTERRUPTED,
+    _models._ReportRefusal.TIMED_OUT,
+    _models._ReportRefusal.PROVIDER_FAILURE,
+    _models._ReportRefusal.NONZERO_EXIT,
+))
+
 
 def _run_refusal(agent_result: AgentResult) -> _models._ReportRefusal | None:
     """The first shortfall of the run itself, before its message can earn a report."""

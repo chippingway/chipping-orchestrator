@@ -33,7 +33,7 @@ from tests.workflow.fixtures import _TEST_SPEC, LABEL_FIXING, LABEL_IMPLEMENTING
 _NUMBER = 2427
 _WORKTREE = _TEST_SPEC.target_root / f"issue-{_NUMBER}"
 
-_FIELD = _records.DEVELOPER_COMPLETION
+_FIELD = "developer_completion"
 
 _RECEIPT = "issue-2426-report-3"
 

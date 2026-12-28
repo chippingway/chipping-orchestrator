@@ -18,7 +18,7 @@ from dataclasses import replace
 from orchestrator.github import verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
@@ -127,7 +127,7 @@ def _filled_to(
     if pending is not None:
         _record_state.record_pending_evidence(staged, pending)
     kept = dict(staged.state_data) if recorded else {}
-    staged.set(_verdicts.RETURNED_VERDICT, returned.recorded())
+    staged.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
     filled = "x" * (MAX_PINNED_BODY - len(pinned_state_body(staged.state_data)) - short)
     return PinnedState(comment_id=1, state_data={**kept, FILLER: filled})
 
@@ -207,7 +207,7 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
         ):
             with self.subTest(returned=returned):
                 state = _record_support.reread(PinnedState(
-                    comment_id=1, state_data={_verdicts.RETURNED_VERDICT: returned.recorded()},
+                    comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: returned.recorded()},
                 ))
                 self.assertEqual(_verdicts.read_returned_verdict(state), returned)
 
@@ -243,7 +243,7 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
             ("a claim short of a member", _with(recorded, evidence=_with(claim, passed=...))),
         ):
             with self.subTest(name):
-                state = PinnedState(comment_id=1, state_data={_verdicts.RETURNED_VERDICT: damaged})
+                state = PinnedState(comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: damaged})
                 self.assertIsNone(_verdicts.read_returned_verdict(state))
 
     def test_a_handoff_marks_the_waiting_one(self) -> None:
@@ -252,10 +252,10 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
         # post it was handed over with, beside the count it was handed at, and
         # stages the pinned replay anchor naming that same post.
         carried = PinnedState(
-            comment_id=1, state_data={_verdicts.RETURNED_VERDICT: RETURNED.recorded()},
+            comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: RETURNED.recorded()},
         )
         untouched = PinnedState(comment_id=1, state_data={})
-        waiting = sorted(carried.get(_verdicts.RETURNED_VERDICT))
+        waiting = sorted(carried.get(_pinned_keys.REVIEW_RETURNED_VERDICT))
 
         _verdicts.hands_off(carried, HANDED_AT, POSTED_ID)
         _verdicts.hands_off(untouched, HANDED_AT, POSTED_ID)
@@ -263,7 +263,7 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
         self.assertEqual(
             (
                 waiting,
-                sorted(carried.get(_verdicts.RETURNED_VERDICT)),
+                sorted(carried.get(_pinned_keys.REVIEW_RETURNED_VERDICT)),
                 _verdicts.read_returned_verdict(carried),
                 carried.get("pending_fix_reviewer_comment_id"),
                 untouched.state_data,
@@ -279,7 +279,7 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
 
     def test_a_drop_touches_only_a_carried_one(self) -> None:
         carried = PinnedState(
-            comment_id=1, state_data={_verdicts.RETURNED_VERDICT: RETURNED.recorded()},
+            comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: RETURNED.recorded()},
         )
         untouched = PinnedState(comment_id=1, state_data={})
 
@@ -287,7 +287,7 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
             (_verdicts.drops_the_verdict(carried), _verdicts.drops_the_verdict(untouched)),
             (True, False),
         )
-        self.assertEqual(carried.state_data, {_verdicts.RETURNED_VERDICT: None})
+        self.assertEqual(carried.state_data, {_pinned_keys.REVIEW_RETURNED_VERDICT: None})
         self.assertEqual(untouched.state_data, {})
 
     def test_a_named_drop_touches_only_the_one_held(self) -> None:
@@ -301,11 +301,11 @@ class ReturnedVerdictRecordTest(unittest.TestCase):
             ("an unreadable one, held by nobody", None, {"verdict": "maybe"}, False),
         ):
             with self.subTest(name):
-                state = PinnedState(comment_id=1, state_data={_verdicts.RETURNED_VERDICT: carried})
+                state = PinnedState(comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: carried})
 
                 self.assertEqual(
                     (_verdicts.drops_the_verdict(state, only=held), state.state_data),
-                    (dropped, {_verdicts.RETURNED_VERDICT: None if dropped else carried}),
+                    (dropped, {_pinned_keys.REVIEW_RETURNED_VERDICT: None if dropped else carried}),
                 )
 
 
@@ -315,11 +315,11 @@ class ReturnedVerdictRoomTest(unittest.TestCase):
     def test_staged_only_where_there_is_room(self) -> None:
         roomy = PinnedState(comment_id=1, state_data={})
         self.assertTrue(_verdicts.records_the_verdict(roomy, RETURNED))
-        self.assertEqual(roomy.get(_verdicts.RETURNED_VERDICT), RETURNED.recorded())
+        self.assertEqual(roomy.get(_pinned_keys.REVIEW_RETURNED_VERDICT), RETURNED.recorded())
 
         full = PinnedState(comment_id=1, state_data={"filler": _PAST_THE_CEILING})
         self.assertFalse(_verdicts.records_the_verdict(full, RETURNED))
-        self.assertFalse(full.carries(_verdicts.RETURNED_VERDICT))
+        self.assertFalse(full.carries(_pinned_keys.REVIEW_RETURNED_VERDICT))
 
     def test_a_change_request_reserves_its_handoff(self) -> None:
         # Where the record as first written is the comment's last character, a
@@ -331,7 +331,10 @@ class ReturnedVerdictRoomTest(unittest.TestCase):
                 state = _filled_to(returned)
 
                 self.assertEqual(
-                    (_verdicts.records_the_verdict(state, returned), state.carries(_verdicts.RETURNED_VERDICT)),
+                    (
+                        _verdicts.records_the_verdict(state, returned),
+                        state.carries(_pinned_keys.REVIEW_RETURNED_VERDICT),
+                    ),
                     (accepted, accepted),
                 )
 

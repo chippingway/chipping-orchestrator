@@ -17,18 +17,18 @@ from dataclasses import replace
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_handoff as _handoff,
-    completion_records as _completion_records,
     completion_state as _completion_state,
     report_commits as _report_commits,
     report_delivery as _report_delivery,
     report_outcomes as _report_outcomes,
+    report_record_values as _record_values,
     report_records as _report_records,
 )
 from orchestrator.workflow.engine.pinned_commit_models import ABSENT, CommitStatus, loaded, spelled
-from orchestrator.workflow.engine.report_record_values import RecordRefusal
 from orchestrator.workflow.late_split import phases as _late_phases, state as _late_state
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import captured_report as _captured_report
@@ -41,7 +41,7 @@ log = logging.getLogger("orchestrator.workflow")
 # behind it, on every record the capture's handoff was frozen over
 # (`lands_the_park`), as its transfer is.
 _PARK = _report_commits.ReportWrite(
-    frozenset(), decided_on=frozenset((_completion_records.DEVELOPER_COMPLETION,)),
+    frozenset(), decided_on=frozenset((_pinned_keys.DEVELOPER_COMPLETION,)),
 )
 
 
@@ -156,7 +156,8 @@ def _handed_on(context: _LateContext, agent_result: AgentResult) -> bool | None:
     )
     if handed.settled:
         return True
-    itself = handed.refusal is _commits.CheckpointRefusal.UNRECORDABLE or isinstance(handed.refusal, RecordRefusal)
+    refusal = handed.refusal
+    itself = refusal is _commits.CheckpointRefusal.UNRECORDABLE or isinstance(refusal, _record_values.RecordRefusal)
     if not state.withheld and itself and withdraws(context, agent_result):
         return None
     state.withheld = True

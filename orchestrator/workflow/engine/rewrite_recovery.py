@@ -109,8 +109,9 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.replay_checkout_parks import _park_rolled_back_recovery
 from orchestrator.git.base_sync.replay_publication_parks import _park_termless_recovery
-from orchestrator.git.base_sync.state import _AWAITING_HUMAN, _PR_REFRESH_DETOUR_LABELS
+from orchestrator.git.base_sync.state import _PR_REFRESH_DETOUR_LABELS
 from orchestrator.git.base_sync.transfer_values import _Handoff
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     rewrite_landed as _rewrite_landed,
     rewrite_landing_moved as _landing_moved,
@@ -137,7 +138,7 @@ def decides(
         return _AutoRebaseDecision(True, consumed_comment_id)
     if recovers(_recovery._recovery_context(context, consumed_comment_id)):
         return _AutoRebaseDecision(should_continue=False)
-    if not context.state.get(_AWAITING_HUMAN):
+    if not context.state.get(_pinned_keys.AWAITING_HUMAN):
         consumed_comment_id = None
     return _AutoRebaseDecision(True, consumed_comment_id)
 

@@ -17,6 +17,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     park_notices as _park_notices,
     retry_ledger as _retry_ledger,
@@ -70,8 +71,8 @@ def _stage_retry_cap_park(state: PinnedState, decision: _retry_values.RetryDecis
     worse than one named late.
     """
     if not _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
-        state.set(_retry_values._AWAITING_HUMAN, True)
-        state.set(_retry_values._PARK_REASON, _retry_values.PARK_RETRY_CAP)
+        state.set(_pinned_keys.AWAITING_HUMAN, True)
+        state.set(_pinned_keys.PARK_REASON, _retry_values.PARK_RETRY_CAP)
         state.set(_retry_values.RETRY_CAP_STAGE, decision.stage)
         state.set(_retry_values.RETRY_CAP_NOTICE, _retry_park_state._cap_message(decision))
         return True
@@ -180,8 +181,8 @@ def _grant_continuation(
     """
     _retry_park_state.RETRY_CAP_PARK.emit(gh, issue, state, _retry_values.RetryCapPhase.CONTINUED)
     state.set(_retry_values.RETRY_CAP_CONTINUED, _retry_values._GRANTED_ATTEMPTS)
-    state.set(_retry_values._RETRY_WINDOW_START, _usage._now_iso())
-    state.set(_retry_values._RETRY_COUNT, 0)
+    state.set(_pinned_keys.RETRY_WINDOW_START, _usage._now_iso())
+    state.set(_pinned_keys.RETRY_COUNT, 0)
     state.clear_park()
     state.state_data.pop(_retry_values.RETRY_CAP_STAGE, None)
     _retry_park_state.RETRY_CAP_PARK.settle(state)

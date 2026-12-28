@@ -37,11 +37,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import completion_recovery_models as _recovery_models
 from orchestrator.workflow.stages.implementing import (
     captured_drift as _captured_drift,
     captured_rereads as _rereads,
-    drift_road as _drift_road,
 )
 from orchestrator.workflow.stages.validating import drift as _drift, drift_models as _drift_models, rounds as _rounds
 
@@ -50,7 +50,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     """Finish the admitted capture on the drift road it was taken on; True, since this tick is its."""
     rebuilt = _captured_drift.settled_resume(admitted)
     capture, state = admitted.capture, admitted.state
-    body_edit = _drift_road.STOOD_DOWN_FOR in dict(capture.handoff.frozen)
+    body_edit = _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND in dict(capture.handoff.frozen)
     run = _drift_models._ValidatingDriftRun(
         worktree=Path(capture.run.worktree),
         agent_result=rebuilt,

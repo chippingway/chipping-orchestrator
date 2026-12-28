@@ -41,12 +41,13 @@ from collections.abc import Iterable
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import delivery_fields as _fields
 from orchestrator.workflow.engine.delivery_records import DeliveredInput, PromptDeliverySnapshot
 
 _SURFACE_CURSORS = MappingProxyType({
-    _fields.SURFACE_ISSUE_THREAD: _fields.PINNED_LAST_ACTION_COMMENT_ID,
-    _fields.SURFACE_PR_CONVERSATION: _fields.PINNED_PR_LAST_COMMENT_ID,
+    _fields.SURFACE_ISSUE_THREAD: _pinned_keys.LAST_ACTION_COMMENT_ID,
+    _fields.SURFACE_PR_CONVERSATION: _pinned_keys.PR_LAST_COMMENT_ID,
     _fields.SURFACE_INLINE_REVIEW: _fields.PINNED_PR_LAST_REVIEW_COMMENT_ID,
     _fields.SURFACE_REVIEW_SUMMARY: _fields.PINNED_PR_LAST_REVIEW_SUMMARY_ID,
 })
@@ -76,7 +77,7 @@ def consumed_pairs(
     _add_pr_pair(snapshot, cursors, pairs)
     if snapshot.requirements_revision:
         pairs.append(
-            (_fields.PINNED_USER_CONTENT_HASH, snapshot.requirements_revision),
+            (_pinned_keys.USER_CONTENT_HASH, snapshot.requirements_revision),
         )
     return tuple(pairs)
 
@@ -178,11 +179,11 @@ def _add_action_pair(
     if thread_entries:
         wm_action = _watermark(
             thread_entries, thread_entries,
-            cursors.get(_fields.PINNED_LAST_ACTION_COMMENT_ID),
+            cursors.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             cursors,
         )
         if wm_action is not None:
-            pairs.append((_fields.PINNED_LAST_ACTION_COMMENT_ID, wm_action))
+            pairs.append((_pinned_keys.LAST_ACTION_COMMENT_ID, wm_action))
         # Delivery is read from its own cursor, an omission above it
         # blocking it, and only where that cursor already reaches the
         # boundary the read began at: beneath the boundary lie comments a
@@ -190,11 +191,11 @@ def _add_action_pair(
         # this read never saw, and a stretch carried over them would count
         # them delivered.
         through = cursors.get(_fields.PINNED_DELIVERED_THROUGH)
-        if through is None or through < cursors.get(_fields.PINNED_LAST_ACTION_COMMENT_ID, through):
+        if through is None or through < cursors.get(_pinned_keys.LAST_ACTION_COMMENT_ID, through):
             return
         wm_delivered = _watermark(
             thread_entries, thread_entries, through,
-            {**cursors, _fields.PINNED_LAST_ACTION_COMMENT_ID: through},
+            {**cursors, _pinned_keys.LAST_ACTION_COMMENT_ID: through},
         )
         if wm_delivered is not None:
             pairs.append((_fields.PINNED_DELIVERED_THROUGH, wm_delivered))
@@ -207,7 +208,7 @@ def _add_pr_pair(
 ) -> None:
     pr_entries = snapshot.surface_provenance(_fields.SURFACE_PR_CONVERSATION)
     target = snapshot.issue_watermark_field
-    if pr_entries or target == _fields.PINNED_PR_LAST_COMMENT_ID:
+    if pr_entries or target == _pinned_keys.PR_LAST_COMMENT_ID:
         # Nothing past what the reads prove complete: the shared cursor
         # stepping over an id there would step over whatever landed on
         # the other surface between the two reads.
@@ -220,8 +221,8 @@ def _add_pr_pair(
         )
         wm_pr = _watermark(
             issue_space, issue_space,
-            cursors.get(_fields.PINNED_PR_LAST_COMMENT_ID),
+            cursors.get(_pinned_keys.PR_LAST_COMMENT_ID),
             cursors,
         )
         if wm_pr is not None:
-            pairs.append((_fields.PINNED_PR_LAST_COMMENT_ID, wm_pr))
+            pairs.append((_pinned_keys.PR_LAST_COMMENT_ID, wm_pr))

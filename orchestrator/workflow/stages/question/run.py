@@ -30,6 +30,7 @@ from typing import Any
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     locked_session as _locked_session,
@@ -97,7 +98,7 @@ def _resume_question_on_human_reply(
     )
     # Result routing will establish the next park; until then this consumed
     # reply is no longer waiting on a human response.
-    run.state.set("awaiting_human", False)
+    run.state.set(_pinned_keys.AWAITING_HUMAN, False)
     return question_result
 
 
@@ -174,5 +175,5 @@ def _question_correlation(run: _models._QuestionRun) -> dict[str, Any]:
         "route": run.route,
         "agent_role": _state._QUESTION_STAGE,
         "session_id": run.state.get(_state._QUESTION_SESSION_KEY) or None,
-        "pr_number": _guards._safe_int(run.state.get(_state._PR_NUMBER)),
+        "pr_number": _guards._safe_int(run.state.get(_pinned_keys.PR_NUMBER)),
     })

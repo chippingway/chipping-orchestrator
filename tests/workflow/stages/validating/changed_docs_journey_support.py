@@ -31,6 +31,7 @@ from unittest.mock import MagicMock
 
 from orchestrator import config
 from orchestrator.github.verification_evidence import EvidenceSource
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import final_docs_records as _final_docs, review_subjects as _review_subjects
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow import drift_reports as _drift_world
@@ -203,7 +204,7 @@ class _ChangedDocsWalk(_ChangedDocsJourney):
     def completed(self) -> tuple:
         """The completion as its verification, entry head, and final head; the stamp; and the report debt."""
         pinned = self.pinned()
-        recorded = pinned.get(_final_docs.FINAL_DOCS) or {}
+        recorded = pinned.get(_pinned_keys.DOCS_FINAL_PROVENANCE) or {}
         return (
             (recorded.get("verification"), recorded.get("entry_head"), recorded.get("final_head")),
             (pinned.get(DOCS_CHECKED), pinned.get(DOCS_VERDICT)),

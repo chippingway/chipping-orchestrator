@@ -33,12 +33,12 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     prompt_delivery as _prompt_delivery,
     run_grant_request as _run_grant_request,
 )
-from orchestrator.workflow.stages.implementing import state as _state
 
 
 def _answering(read: Iterable) -> list:
@@ -67,7 +67,7 @@ def _fresh_replies(
     """
     return _answering(_prompt_delivery.human_replies(
         gh.comments_after(
-            issue, state.get(_state._LAST_ACTION_COMMENT_ID),
+            issue, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             state_comment_id=state.comment_id,
         ),
         frozenset(_comments._orchestrator_ids(state)),

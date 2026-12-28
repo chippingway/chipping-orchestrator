@@ -67,6 +67,7 @@ from pathlib import Path
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_effect as _effect,
@@ -87,10 +88,6 @@ from orchestrator.workflow.stages.validating import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_NUMBER = "pr_number"
-
-_LAST_AGENT_ACTION = "last_agent_action_at"
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -117,12 +114,12 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
         admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce,
     )
     _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_LAST_AGENT_ACTION, _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     worktree = Path(capture.run.worktree)
     _requested_changes._finish_requested_fix(
         _models._RequestedChanges(
             admitted.gh, admitted.spec, admitted.issue, state,
-            wt=worktree, round_n=handed.round_n, pr_number=state.get(_PR_NUMBER), feedback=handed.feedback,
+            wt=worktree, round_n=handed.round_n, pr_number=state.get(_pinned_keys.PR_NUMBER), feedback=handed.feedback,
         ),
         _models._AwaitingDevAttempt(_models._DevFixRun(worktree, rebuilt, capture.run.before_sha), paused=False),
         handed,

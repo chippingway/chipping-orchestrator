@@ -140,6 +140,7 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -167,8 +168,6 @@ _RETRY = "reply `/orchestrator continue` to run a fresh reviewer."
 UNREADABLE = "its verdict would not read back as written (words UTF-8 cannot carry, for example)"
 
 NO_ROOM = "the pinned comment has no room for its verdict or the verification evidence it declared"
-
-_AWAITING_HUMAN = "awaiting_human"
 
 # The agent role the reviewer's own parks are reported as.
 _REVIEWER = "reviewer"
@@ -282,7 +281,7 @@ def parks_over_the_subject(
                 "agent_role": park[2],
                 "session_id": state.get(_review_records._LAST_REVIEW_SESSION_ID),
                 "review_round": run.round_n,
-                "retry_count": _guards._safe_int(state.get("retry_count")),
+                "retry_count": _guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
                 "pr_number": _guards._safe_int(run.pr_number),
             }),
         )
@@ -323,8 +322,8 @@ def parks_the_failed_squash(
         return
     lands = posted is not None and stands is True
     if lands:
-        state.set(_AWAITING_HUMAN, True)
-        state.set(_state._PARK_REASON, reason)
+        state.set(_pinned_keys.AWAITING_HUMAN, True)
+        state.set(_pinned_keys.PARK_REASON, reason)
     else:
         log.warning(
             "issue=#%d landed no %s park: its notice left no id, or the subject "
@@ -394,8 +393,8 @@ def _behind_the_notice(
             "reviewer rather than parking", issue.number,
         )
         return False
-    parked.set(_AWAITING_HUMAN, True)
-    parked.set(_state._PARK_REASON, park[0])
+    parked.set(_pinned_keys.AWAITING_HUMAN, True)
+    parked.set(_pinned_keys.PARK_REASON, park[0])
     return True
 
 

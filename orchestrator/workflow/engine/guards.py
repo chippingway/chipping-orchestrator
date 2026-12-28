@@ -59,9 +59,9 @@ from orchestrator.agents.models import (
     AgentResult,
     is_shutdown_sweep_interrupted as _is_shutdown_sweep_interrupted,
 )
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.labels import hard_skip_control_label
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments, park_watermarks as _park_watermarks
 from orchestrator.workflow.state import stage_name
 
@@ -345,12 +345,12 @@ def _park_awaiting_human(
     if bounded or _park_watermarks._parks_bounded():
         said_before = _comments._orchestrator_ids(state)
     posted = _comments._post_issue_comment(*park)
-    state.set("awaiting_human", True)
-    state.set("park_reason", reason if keep_reason else None)
+    state.set(_pinned_keys.AWAITING_HUMAN, True)
+    state.set(_pinned_keys.PARK_REASON, reason if keep_reason else None)
     if said_before is not None:
         _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
     elif getattr(posted, "id", None) is not None:
-        state.set("last_action_comment_id", posted.id)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, posted.id)
     # Read the label AFTER the comment post and state writes so the
     # captured stage reflects the handler that drove the park (the label
     # itself is unchanged by this call -- callers relabel only after the

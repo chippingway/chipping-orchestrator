@@ -36,8 +36,9 @@ from pathlib import Path
 from orchestrator.git import commands as _git_commands
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
-from orchestrator.workflow.stages.fixing import models as _models, state as _state
+from orchestrator.workflow.stages.fixing import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -134,23 +135,23 @@ def _route_parked_fixing_to_conflict(
     so the eventual `in_review` re-entry still re-discovers the feedback
     (mirrors the refresh-time conflict detour).
     """
-    pr_number = int(ctx.state.get("pr_number"))
+    pr_number = int(ctx.state.get(_pinned_keys.PR_NUMBER))
     # Seed `conflict_round` only when absent so a re-entry preserves the cap
     # counter (mirrors `_route_pr_worktree_to_resolving_conflict`).
-    if ctx.state.get(_state._CONFLICT_ROUND) is None:
-        ctx.state.set(_state._CONFLICT_ROUND, 0)
+    if ctx.state.get(_pinned_keys.CONFLICT_ROUND) is None:
+        ctx.state.set(_pinned_keys.CONFLICT_ROUND, 0)
     ctx.state.clear_park()
     _post_fixing_conflict_notice(ctx, pr_number, drift_reason)
     ctx.gh.emit_event(
-        _state._CONFLICT_ROUND,
+        "conflict_round",
         issue_number=ctx.issue.number,
         stage="fixing",
         pr_number=pr_number,
         sha=getattr(getattr(ctx.pr, "head", None), "sha", None) or None,
         action="entered",
-        conflict_round=int(ctx.state.get(_state._CONFLICT_ROUND) or 0),
-        review_round=int(ctx.state.get(_state._REVIEW_ROUND) or 0),
-        retry_count=ctx.state.get("retry_count"),
+        conflict_round=int(ctx.state.get(_pinned_keys.CONFLICT_ROUND) or 0),
+        review_round=int(ctx.state.get(_pinned_keys.REVIEW_ROUND) or 0),
+        retry_count=ctx.state.get(_pinned_keys.RETRY_COUNT),
     )
     log.info(
         "issue=#%s parked `fixing` worktree is out of sync (%s); routing -> "

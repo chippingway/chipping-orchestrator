@@ -32,6 +32,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_binding as _report_binding,
     report_delivery as _report_delivery,
@@ -103,7 +104,7 @@ def _advance_to_validating(
     handoff as owed, which that same next tick finishes over the restored
     checkout.
     """
-    state.set(_state._PR_NUMBER, reached.pull_request.number)
+    state.set(_pinned_keys.PR_NUMBER, reached.pull_request.number)
     # Whatever this issue's recorded PR was before, it is an implementation's
     # now. The `discussion` stage records the commit its plan PR carried so
     # implementing's merged-PR terminal does not read a design being agreed to
@@ -119,7 +120,7 @@ def _advance_to_validating(
     # site) would leave `pr_number` set with `branch` unset, a record the
     # resolver refuses -- holding every downstream tick while the live PR is
     # on the branch this push just published.
-    state.set(_state._BRANCH, reached.branch)
+    state.set(_pinned_keys.BRANCH, reached.branch)
     _reset_implementing_counters(state)
     gh.write_pinned_state(issue, state)
     if not _checkout._still_its_own(spec, issue.number, _worktree_paths._worktree_path(spec, issue.number)):
@@ -173,12 +174,12 @@ def _spend_records_the_label_ends(state: _pinned_state.PinnedState) -> None:
 def _reset_implementing_counters(state: _pinned_state.PinnedState) -> None:
     # Reset the review counter every time we (re-)open a PR so the validating
     # handler starts fresh on the new branch state.
-    state.set("review_round", 0)
+    state.set(_pinned_keys.REVIEW_ROUND, 0)
     # Issue moved forward; reset the implementing retry budget so any future
     # bounce back into implementing (e.g. validating -> implementing in a
     # later stage) starts with a fresh window.
-    state.set(_state._RETRY_COUNT, 0)
-    state.set(_state._RETRY_WINDOW_START, None)
+    state.set(_pinned_keys.RETRY_COUNT, 0)
+    state.set(_pinned_keys.RETRY_WINDOW_START, None)
     # The attempts a continuation left go with the accounting they replaced:
     # they are what a human bought this issue under the budget just reset, and
     # kept past that they would hold a shipped issue to the grant rather than
@@ -199,8 +200,8 @@ def _reset_implementing_counters(state: _pinned_state.PinnedState) -> None:
     # so carried into another stage it is a park nothing is waiting on, and
     # carried back here it would silence the notice a NEW undeliverable report
     # owes the thread.
-    if state.get(_state._PARK_REASON) in _SPENT_PARK_REASONS:
-        state.set(_state._PARK_REASON, None)
+    if state.get(_pinned_keys.PARK_REASON) in _SPENT_PARK_REASONS:
+        state.set(_pinned_keys.PARK_REASON, None)
     state.set(_state._PRE_IMPLEMENT_SHA, None)
     # The commit an approval said was still owed a push: this IS that push,
     # so the debt is paid -- and the head it was pinned against with it, since

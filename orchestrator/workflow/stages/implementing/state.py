@@ -5,9 +5,9 @@
 Every field name here is a key in the JSON comment live issues already carry,
 so these are wire strings, not internal spellings: renaming one is a migration
 of every open issue, not a refactor. They sit in one module because the owners
-that write them and the owners that read them are different files -- the park
-that sets `park_reason` is not the preflight that clears it, and the timeout
-that persists `pre_implement_sha` is not the recovery that publishes off it.
+that write them and the owners that read them are different files -- the
+timeout that persists `pre_implement_sha` is not the recovery that publishes
+off it.
 
 The marker tuples are the other half: each is a set of CLI phrasings one
 classifier in `session_read` matches a failed run against, and each is grouped
@@ -86,14 +86,6 @@ _DEV_RESUME_COUNT = "dev_resume_count"
 # honored by `session_retirement`, and cleared by nothing: a late restart's
 # whitelist projection keeps it while dropping `dev_agent` and the session pin.
 _DEV_SESSION_RETIREMENT = "dev_session_retirement"
-
-_RETRY_WINDOW_START = "retry_window_start"
-
-_RETRY_COUNT = "retry_count"
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 # The receipt this stage stamped on a sentence it has not recorded posting,
 # written before that sentence goes out and dropped by the write that would
@@ -252,24 +244,6 @@ _APPROVED_SHA = "late_approved_sha"
 # Written, dropped, and spent with the approval it describes, never on its own.
 _APPROVED_BASIS = "late_approved_basis"
 
-# The head the pull request stood on when the approval beside it was written,
-# for a candidate the gate approved on the PUBLISHED side. It outlives the
-# generation that froze it for exactly as long as the push it licenses is
-# still owed, and it is what that push is leased against.
-#
-# Without it the retry after a failed push has nothing but the pull request's
-# CURRENT head to pin to -- and the retry skips the measurement, because the
-# commit is already approved -- so a head somebody moved in between would be
-# adopted as the lease and force-overwritten by work measured against the head
-# it used to be on. Recorded, the retry pins to what was frozen and git
-# refuses the push, which is the answer a moved publication is owed.
-#
-# Written, dropped, and spent with the approval it belongs to, never on its
-# own: an approval with no lease is a pre-publication one, which is what every
-# implementing-seam approval is and what the push there correctly takes its
-# own reading for.
-_APPROVED_LEASE = "late_approved_lease"
-
 # The commit this stage last PUSHED, written durably ahead of the relabel that
 # hands the issue to review. Between those two the branch is on the remote and
 # a pull request carries it, while the label still says implementing and every
@@ -330,8 +304,6 @@ _PUBLISHED_PR = "implementing_published_pr"
 # other commit is not covered by it.
 _INCOMPLETE_RUN_SHA = "implementing_incomplete_run_sha"
 
-_PARK_REASON = "park_reason"
-
 _PRE_IMPLEMENT_SHA = "pre_implement_sha"
 
 # The tip a read-only stage's relabel certified as "what the branch already
@@ -351,10 +323,6 @@ _READ_ONLY_BASELINE_SHA = "read_only_baseline_sha"
 # implementation with no agent having run. Written and spent by
 # `plan_handoff._readvance_plan_handoff`.
 _HANDOFF_ANCHOR_SHA = "read_only_anchor_sha"
-
-_BRANCH = "branch"
-
-_PR_NUMBER = "pr_number"
 
 _IMPLEMENTING_STAGE = "implementing"
 

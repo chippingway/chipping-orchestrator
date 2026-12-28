@@ -12,6 +12,7 @@ import logging
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.conflicts import models as _models, state as _state
 
@@ -89,7 +90,7 @@ def _says_nothing_new(
     reads as retryable -- the awaiting-human resume would be skipped and the
     rebase behind it would run while the question is still open.
     """
-    if once and state.get(_state._PARK_REASON) == reason:
+    if once and state.get(_pinned_keys.PARK_REASON) == reason:
         return True
     return reason in _state._TRANSIENT_PARKS and _waits_on_a_human(state)
 
@@ -104,9 +105,9 @@ def _waits_on_a_human(state: PinnedState) -> bool:
     a tick on a reply, and the park that would otherwise overwrite the reason
     they turn on -- ask this one predicate rather than spelling it twice.
     """
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return state.get(_state._PARK_REASON) not in _state._TRANSIENT_PARKS
+    return state.get(_pinned_keys.PARK_REASON) not in _state._TRANSIENT_PARKS
 
 
 def _park_unreadable_head(ctx: _models._ConflictContext) -> None:

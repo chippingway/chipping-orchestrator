@@ -16,6 +16,7 @@ from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.github import (
     pinned_state as _pinned_state,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     models as _late_models,
     state as _late_state,
@@ -49,9 +50,9 @@ def _stands_over(
         return False
     if _under_a_held_park(gate.state):
         return bool(recorded.measurement_failure)
-    if not gate.state.get(_state._AWAITING_HUMAN):
+    if not gate.state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return gate.state.get(_state._PARK_REASON) == PARK_MEASUREMENT_FAILED
+    return gate.state.get(_pinned_keys.PARK_REASON) == PARK_MEASUREMENT_FAILED
 
 
 def _under_a_held_park(state: _pinned_state.PinnedState) -> bool:
@@ -64,7 +65,7 @@ def _under_a_held_park(state: _pinned_state.PinnedState) -> bool:
     adjudicated candidate is waiting for.
     """
     held = state.get(_state._HELD_PARK)
-    return isinstance(held, dict) and bool(held.get(_state._AWAITING_HUMAN))
+    return isinstance(held, dict) and bool(held.get(_pinned_keys.AWAITING_HUMAN))
 
 
 def _announced(

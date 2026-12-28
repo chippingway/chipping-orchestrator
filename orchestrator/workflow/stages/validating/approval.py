@@ -155,7 +155,7 @@ from github.Issue import Issue
 
 from orchestrator.git.publication import models as _publication
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     report_commits as _commits,
     review_subjects as _review_subjects,
@@ -174,21 +174,10 @@ from orchestrator.workflow.stages.validating import (
     squash_evidence as _squash_evidence,
     verify as _verify,
 )
-from orchestrator.workflow.stages.validating.state import _PARK_REASON, _REASON_SQUASH_FAILED
+from orchestrator.workflow.stages.validating.state import _REASON_SQUASH_FAILED
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-# The pull request this issue's work is on, read off the pinned comment rather
-# than off a reviewer run: the tail below is reached with one behind it and
-# without, and the record is the same either way. The squash subject is the one
-# thing each road hands its own number to, beside the gate and the branch.
-_PR_NUMBER = "pr_number"
-
-# The park flag both roads here read and write, spelled beside the pull
-# request for the same reason: the tail below is reached from a reviewer's
-# approval and from a recovery a park is already standing over.
-_AWAITING_HUMAN = "awaiting_human"
 
 # What a write the squash tail makes is about to do, for the log where the
 # comment moved under the requests ahead of it and nothing it holds is written.
@@ -289,7 +278,7 @@ def _park_squash_failure(
     down (`parks_the_failed_squash`). A park already standing for this reason
     retires the verdict in a guarded commit of its own (`handoff.RETIRES`).
     """
-    if state.get(_AWAITING_HUMAN) and state.get(_PARK_REASON) == _REASON_SQUASH_FAILED:
+    if state.get(_pinned_keys.AWAITING_HUMAN) and state.get(_pinned_keys.PARK_REASON) == _REASON_SQUASH_FAILED:
         # Already parked on a squash that would not go: the notice is on the
         # thread and the condition behind it is one only a human ends. The
         # recovery retries every tick, so a fresh mention here would be one
@@ -402,7 +391,7 @@ def _squashed_and_handed_off(gate, branch: str, pr_number, held: _handoff._Held)
     if not squashed.success:
         _park_squash_failure(gh, issue, state, squashed, held)
         return
-    pinned_pr = state.get(_PR_NUMBER)
+    pinned_pr = state.get(_pinned_keys.PR_NUMBER)
     if not _handoff._squash_notice_posted(gh, issue, state, pinned_pr, squashed.count):
         # The notice this collapse owed did not go out, and the count behind
         # it is on the record the next tick would drop. Keep it, persist what

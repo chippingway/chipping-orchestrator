@@ -16,15 +16,14 @@ from typing import Any
 from unittest.mock import patch
 
 from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.stages.implementing import (
     resume as _resume,
     resume_batch as _resume_batch,
-    state as _state,
 )
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, make_issue
 from tests.workflow.fixtures import (
@@ -119,11 +118,11 @@ class _ParkedThread(_PatchedWorkflowMixin):
         that park had read it -- so a reply past its watermark moves the hash
         the way it does in production, and the drift check is asked about it.
         """
-        floor = pinned.get(_state._LAST_ACTION_COMMENT_ID, PARKED_AT)
+        floor = pinned.get(_pinned_keys.LAST_ACTION_COMMENT_ID, PARKED_AT)
         self.github.seed_state(ISSUE_NUMBER, **{
-            _state._AWAITING_HUMAN: True,
-            _state._LAST_ACTION_COMMENT_ID: PARKED_AT,
-            _delivery_fields.PINNED_USER_CONTENT_HASH: _content_hash._compute_user_content_hash(
+            _pinned_keys.AWAITING_HUMAN: True,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: PARKED_AT,
+            _pinned_keys.USER_CONTENT_HASH: _content_hash._compute_user_content_hash(
                 self.issue, set(), comments=[
                     seen for seen in self.issue.comments if seen.id <= floor
                 ],
@@ -161,7 +160,7 @@ class _ParkedThread(_PatchedWorkflowMixin):
         return identified
 
     def _watermark(self) -> Any:
-        return self.state.get(_state._LAST_ACTION_COMMENT_ID)
+        return self.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
 
     def _resumes(self, *, run: Any = None, lands: str = "", **frozen) -> _Resumed:
         """Take one resume over this thread with the run's outcome seeded.

@@ -48,6 +48,7 @@ rescan with nothing above them is no fresh reply here.
 from __future__ import annotations
 
 from orchestrator.git.base_sync import state as _base_sync_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
@@ -256,7 +257,7 @@ def _recovers_without_a_human(state, park_reason, *, owes: bool) -> bool:
     an `/orchestrator continue`, both of which pay a second developer to
     answer a batch the first one already answered.
     """
-    if state.get(_state._PENDING_FIX_AT) is None:
+    if state.get(_pinned_keys.PENDING_FIX_AT) is None:
         return True
     return owes and park_reason == _validating_state._REASON_PUSH_FAILED
 
@@ -359,7 +360,7 @@ def _dispatch_parked_fixing(
     and the bounce behind this retires them in the write that relabels -- which
     is what keeps a reading that refuses again from announcing itself twice.
     """
-    park_reason = ctx.state.get(_state._PARK_REASON)
+    park_reason = ctx.state.get(_pinned_keys.PARK_REASON)
     # The refresh-time `_AUTO_REBASE_PARK_REASONS` parks belong to the
     # `_sync_pr_worktree_to_base` retry loop -- the operator's new comment is
     # the "retry the rebase" signal, NOT fresh PR feedback for the dev

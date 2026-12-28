@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     park_notices as _park_notices,
     retry_park_state as _retry_park_state,
@@ -55,25 +56,25 @@ def _consume_retry_slot(state: PinnedState, *, stage: str) -> _retry_values.Retr
     if _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         return _retry_values.RetryDecision(
             False, stage, _bound_in_force(state),
-            int(state.get(_retry_values._RETRY_COUNT) or 0),
-            state.get(_retry_values._RETRY_WINDOW_START),
+            int(state.get(_pinned_keys.RETRY_COUNT) or 0),
+            state.get(_pinned_keys.RETRY_WINDOW_START),
         )
     granted = _granted_attempts(state)
     if granted is not None:
         return _spend_granted_attempt(state, stage, granted)
     bound = config.MAX_RETRIES_PER_DAY
     if bound <= 0:
-        state.state_data.pop(_retry_values._RETRY_WINDOW_START, None)
-        state.state_data.pop(_retry_values._RETRY_COUNT, None)
+        state.state_data.pop(_pinned_keys.RETRY_WINDOW_START, None)
+        state.state_data.pop(_pinned_keys.RETRY_COUNT, None)
         return _retry_values.RetryDecision(True, stage, bound, 0, None)
     if _window_is_over(state):
-        state.set(_retry_values._RETRY_WINDOW_START, _usage._now_iso())
-        state.set(_retry_values._RETRY_COUNT, 0)
-    spent = int(state.get(_retry_values._RETRY_COUNT) or 0)
-    window_start = state.get(_retry_values._RETRY_WINDOW_START)
+        state.set(_pinned_keys.RETRY_WINDOW_START, _usage._now_iso())
+        state.set(_pinned_keys.RETRY_COUNT, 0)
+    spent = int(state.get(_pinned_keys.RETRY_COUNT) or 0)
+    window_start = state.get(_pinned_keys.RETRY_WINDOW_START)
     if spent >= bound:
         return _retry_values.RetryDecision(False, stage, bound, spent, window_start)
-    state.set(_retry_values._RETRY_COUNT, spent + 1)
+    state.set(_pinned_keys.RETRY_COUNT, spent + 1)
     return _retry_values.RetryDecision(True, stage, bound, spent + 1, window_start)
 
 
@@ -92,14 +93,14 @@ def _spend_granted_attempt(
     is charged beside it so the spawn a grant pays for is reported like every
     other one.
     """
-    spent = int(state.get(_retry_values._RETRY_COUNT) or 0)
-    window_start = state.get(_retry_values._RETRY_WINDOW_START)
+    spent = int(state.get(_pinned_keys.RETRY_COUNT) or 0)
+    window_start = state.get(_pinned_keys.RETRY_WINDOW_START)
     if granted <= 0:
         return _retry_values.RetryDecision(
             False, stage, _retry_values._GRANTED_ATTEMPTS, spent, window_start,
         )
     state.set(_retry_values.RETRY_CAP_CONTINUED, granted - 1)
-    state.set(_retry_values._RETRY_COUNT, spent + 1)
+    state.set(_pinned_keys.RETRY_COUNT, spent + 1)
     return _retry_values.RetryDecision(
         True, stage, _retry_values._GRANTED_ATTEMPTS, spent + 1, window_start,
     )
@@ -178,7 +179,7 @@ def _window_is_over(state: PinnedState) -> bool:
     UTC would invent the very fact the comparison turns on, and no writer here
     produces one.
     """
-    stamp = state.get(_retry_values._RETRY_WINDOW_START)
+    stamp = state.get(_pinned_keys.RETRY_WINDOW_START)
     if not stamp:
         return True
     try:

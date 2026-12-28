@@ -48,12 +48,13 @@ from orchestrator.observability.usage import (
     cost_evidence as _usage_cost,
     token_evidence as _usage_tokens,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
 )
 
-# The cumulative totals, as the pinned comment spells them.
-AGENT_RUNS = "issue_agent_runs"
+# The cumulative totals kept beside the run count, as the pinned comment spells
+# them.
 TOTAL_TOKENS = "issue_total_tokens"
 TOKENS_UNKNOWN_RUNS = "issue_total_tokens_unknown_runs"
 TOTAL_COST = "issue_total_cost_usd"
@@ -61,14 +62,15 @@ COST_SOURCES = "issue_cost_sources"
 COST_EVIDENCE = "issue_cost_evidence"
 UNEVIDENCED_RUNS = "issue_unevidenced_runs"
 USAGE_COUNTERS = (
-    AGENT_RUNS, TOTAL_TOKENS, TOKENS_UNKNOWN_RUNS, TOTAL_COST, COST_SOURCES, COST_EVIDENCE, UNEVIDENCED_RUNS,
+    _pinned_keys.ISSUE_AGENT_RUNS, TOTAL_TOKENS, TOKENS_UNKNOWN_RUNS, TOTAL_COST, COST_SOURCES, COST_EVIDENCE,
+    UNEVIDENCED_RUNS,
 )
 
 # What a cost evidence no reader takes states: no basis, no amount, and no completeness.
 _UNSTATED = _usage_cost.CostEvidence(_usage_cost.UNKNOWN)
 
 # What a reading carrying no evidence is read as an earlier build's runs off.
-_EARLIER_READS = (COST_EVIDENCE, AGENT_RUNS, TOTAL_COST)
+_EARLIER_READS = (COST_EVIDENCE, _pinned_keys.ISSUE_AGENT_RUNS, TOTAL_COST)
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,7 @@ class EarlierUsage:
         """
         if COST_EVIDENCE in record:
             return None
-        runs = _count(record.get(AGENT_RUNS))
+        runs = _count(record.get(_pinned_keys.ISSUE_AGENT_RUNS))
         if not runs and TOTAL_COST not in record:
             return cls(0, _usage_cost.reduce_costs(()))
         return cls(runs, _usage_cost.recorded_cost({_usage_cost.COST_USD: record.get(TOTAL_COST)}))
@@ -123,7 +125,7 @@ class IssueUsage:
                 carried_cost(record.get(COST_EVIDENCE)) or _UNSTATED,
             )
         return cls(
-            runs=_count(record.get(AGENT_RUNS)),
+            runs=_count(record.get(_pinned_keys.ISSUE_AGENT_RUNS)),
             tokens=_count(record.get(TOTAL_TOKENS)),
             untotaled_runs=_count(record.get(TOKENS_UNKNOWN_RUNS)),
             unevidenced_runs=earlier.runs,
