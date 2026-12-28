@@ -204,6 +204,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the vocabulary of a guarded pinned-state commit: capture, refusals, statuses, and outcome
     pinned_commit.py        the guarded commit itself: a candidate derived over a fresh reading of the captured comment
                             rather than written from the caller's state (`prepare`, `commit`, `reread`, `takes_in`)
+    pinned_adoption.py      a caller's state taking over what a commit landed or a fresh reading showed, as a copy:
+                            the whole reading (`adopts`) or some of its fields (`lays_back`)
     report_commits.py       the developer report's guarded commits: `ReportWrite` declares one, `ReportCommit` lands it
     report_outcome_models.py
                             the developer report vocabulary: the `REPORT: READY` / `REPORT: END` and `REPORT: VERIFIED`

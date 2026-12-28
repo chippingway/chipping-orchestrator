@@ -28,12 +28,11 @@ which the frozen digest holds to the one the launch read.
 from __future__ import annotations
 
 import hashlib
-import json
 import operator
 from collections.abc import Iterable
 from typing import Any
 
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_state import PinnedState, last_synced
 from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import pinned_commit_models as _commit_models
 from orchestrator.workflow.late_split import keys as _late_keys, state as _late_state
@@ -77,8 +76,7 @@ def frozen_over(state: PinnedState, fields: Iterable[str]) -> tuple:
 
 def frozen_over_the_comment(state: PinnedState, fields: Iterable[str]) -> tuple:
     """The handoff `fields` freeze over the comment `state` was last read or written as, nothing it staged since."""
-    synced = state.state_data if state.synced is None else json.loads(state.synced)
-    return frozen_over(PinnedState(state_data=synced), fields)
+    return frozen_over(PinnedState(state_data=last_synced(state)), fields)
 
 
 def moved_since(state: PinnedState, frozen: tuple) -> tuple[str, ...]:

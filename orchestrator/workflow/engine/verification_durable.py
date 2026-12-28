@@ -60,6 +60,7 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
+    pinned_adoption as _adoption,
     pinned_commit as _commit,
     pinned_commit_models as _commit_models,
     report_delivery as _report_delivery,
@@ -87,11 +88,7 @@ _BOUND_RECORDS = (
     _review_subjects.RETURNED_SUBJECT,
     _review_subjects.APPROVED_SUBJECT,
     _final_docs.FINAL_DOCS,
-    _records.PENDING_EVIDENCE,
-    _records.CURRENT_EVIDENCE,
-    _records.EVIDENCE_HISTORY,
-    _records.EVIDENCE_HANDOFF,
-    _records.REVISION_FLOOR,
+    *_records.EVIDENCE_RECORDS,
 )
 
 _UNREAD = ReportEvidence(
@@ -187,16 +184,15 @@ def lands(
     (`durable_comment`) before anything was staged on it, and `staged` that
     reading with the retirement staged. None where it landed -- or where the
     comment already reads as `staged`, with nothing sent -- and `state` then
-    reads as the comment does, and so does the reading it is synced with
-    (`pinned_commit.takes_in`), so a guarded commit behind it counts none of it
-    as the tick's own move; otherwise the refusal its outcome earns here
+    holds a copy of what the comment reads as, and so does the reading it is
+    synced with (`pinned_adoption.adopts`), so a guarded commit behind it counts
+    none of it as the tick's own move; otherwise the refusal its outcome earns here
     (`refusal_of`), with `state` as it was.
     """
     outcome = _commit.commit(gh, issue, guard, staged.state_data)
     refused = refusal_of(outcome)
     if refused is None:
-        state.state_data = outcome.reading.state_data
-        _commit.takes_in(state, outcome.reading.state_data)
+        _adoption.adopts(state, outcome.reading)
     return refused
 
 

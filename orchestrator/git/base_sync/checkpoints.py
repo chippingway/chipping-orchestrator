@@ -27,14 +27,12 @@ whatever the comment then records.
 """
 from __future__ import annotations
 
-import json
-
 from github.Issue import Issue
 
 from orchestrator.git.base_sync import attempts as _attempts
 from orchestrator.git.base_sync.state import log
 from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_state import PinnedState, last_synced
 
 
 def _lands_the_checkpoint(
@@ -108,24 +106,14 @@ def _still_owns_the_attempt(gh: GitHubClient, issue: Issue, state: PinnedState, 
 def _confirmed(state: PinnedState):
     """The guard over the reading `state` last confirmed, decided on the attempt and its evidence."""
     from orchestrator.workflow.engine import pinned_commit_models as _commit_models
-    synced = state.state_data if state.synced is None else json.loads(state.synced)
-    reading = PinnedState(
-        comment_id=state.comment_id, state_data=synced, parsed=state.parsed, supported=state.supported,
-    )
+    reading = state.copied(state_data=last_synced(state))
     return _commit_models.PinnedCommit.capture(reading, prerequisites=_decided_on())
 
 
 def _decided_on() -> frozenset[str]:
     """The records every checkpoint is decided on: the whole attempt, and the verification evidence it guards."""
     from orchestrator.workflow.engine import verification_records as _evidence
-    return frozenset((
-        *_attempts._ATTEMPT_KEYS,
-        _evidence.PENDING_EVIDENCE,
-        _evidence.CURRENT_EVIDENCE,
-        _evidence.EVIDENCE_HISTORY,
-        _evidence.EVIDENCE_HANDOFF,
-        _evidence.REVISION_FLOOR,
-    ))
+    return frozenset((*_attempts._ATTEMPT_KEYS, *_evidence.EVIDENCE_RECORDS))
 
 
 def _stepped_fields(state: PinnedState, stepped: PinnedState) -> frozenset[str]:

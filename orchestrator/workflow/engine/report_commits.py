@@ -102,8 +102,6 @@ decided on the marker alone (`stages/decomposition/drift.py`).
 """
 from __future__ import annotations
 
-import copy
-import json
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
@@ -111,10 +109,12 @@ from typing import Any
 from github.Issue import Issue
 
 from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.github.pinned_state import last_synced
 from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
+    pinned_adoption as _adoption,
     pinned_commit as _commit,
     pinned_commit_models as _models,
     report_records as _records,
@@ -191,12 +191,7 @@ class ReportCommit:
 
     def staging(self) -> PinnedState:
         """A copy of the tick's state for one write to be staged on, the tick's own left as it is."""
-        return PinnedState(
-            comment_id=self.state.comment_id,
-            state_data=copy.deepcopy(self.state.state_data),
-            parsed=self.state.parsed,
-            supported=self.state.supported,
-        )
+        return self.state.copied()
 
     def prepares(
         self, staged: PinnedState, write: ReportWrite, *, notice: bool = False, ledger_entry: bool = False,
@@ -224,12 +219,7 @@ class ReportCommit:
         issue thread -- so only that entry is reserved, over the merged ledger
         alike.
         """
-        reserved = PinnedState(
-            comment_id=staged.comment_id,
-            state_data=copy.deepcopy(staged.state_data),
-            parsed=staged.parsed,
-            supported=staged.supported,
-        )
+        reserved = staged.copied()
         if notice:
             reserved.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
         guard, kept = self._guarded(reserved, write, notice=notice or ledger_entry)
@@ -247,8 +237,7 @@ class ReportCommit:
         guard, kept = self._guarded(staged, write)
         landed = _commit.commit(self.gh, self.issue, guard, staged.state_data, kept)
         if landed.status is _models.CommitStatus.COMMITTED:
-            self.state.state_data = copy.deepcopy(landed.reading.state_data)
-            _commit.takes_in(self.state, landed.reading.state_data)
+            _adoption.adopts(self.state, landed.reading)
             self.state.withheld = False
         self.withholds(landed)
         if landed.refusal is _models.CommitRefusal.INADMISSIBLE:
@@ -288,16 +277,8 @@ class ReportCommit:
         }:
             return self.state.withheld
         if not self.state.withheld and (outcome is None or outcome.refusal in _ROOM):
-            synced = (
-                self.state.state_data if self.state.synced is None
-                else json.loads(self.state.synced)
-            )
-            reading = PinnedState(
-                comment_id=self.state.comment_id,
-                state_data=synced,
-                parsed=self.state.parsed,
-                supported=self.state.supported,
-            )
+            synced = last_synced(self.state)
+            reading = self.state.copied(state_data=synced)
             fresh = _commit.reread(self.gh, self.issue, _models.PinnedCommit.capture(reading))
             if isinstance(fresh, PinnedState) and fresh.reads_as(synced):
                 return False
@@ -313,19 +294,11 @@ class ReportCommit:
         the tick has staged nothing of its own. `notice` is the preparation of
         a write behind a notice, which reserves the ledger entry posting it adds.
         """
-        synced = (
-            self.state.state_data if self.state.synced is None
-            else json.loads(self.state.synced)
-        )
+        synced = last_synced(self.state)
         kept = self._kept(self._moved(synced, staged.state_data), notice=notice)
         ticked = self._moved(synced, self.state.state_data)
         guard = _models.PinnedCommit.capture(
-            PinnedState(
-                comment_id=self.state.comment_id,
-                state_data=synced,
-                parsed=self.state.parsed,
-                supported=self.state.supported,
-            ),
+            self.state.copied(state_data=synced),
             prerequisites=write.decided_on,
             owned={*write.owned, *ticked, *kept},
             admits=write.admits,

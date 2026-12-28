@@ -43,7 +43,6 @@ answer that is not settled: this is the only writer of the usage counters.
 """
 from __future__ import annotations
 
-import copy
 import enum
 import logging
 from dataclasses import dataclass
@@ -57,6 +56,7 @@ from orchestrator.observability.usage.metrics import UsageMetrics
 from orchestrator.workflow.engine import (
     invocations as _invocations,
     issue_usage as _issue_usage,
+    pinned_adoption as _adoption,
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
     usage_counters as _usage_counters,
@@ -164,7 +164,7 @@ class _Checkpoint:
         if refusal is not None:
             return _refused(self.issue, refusal)
         if receipts.covers(self.invocation):
-            self.laid_back(fresh)
+            _adoption.lays_back(self.state, fresh, ACCOUNTING)
             return AccountingOutcome(AccountingStatus.COVERED)
         return self.committed(fresh, receipts)
 
@@ -215,7 +215,7 @@ class _Checkpoint:
         folds = _usage_counters.usage_folds(self.usage, fresh.state_data)
         landed = _pinned_commit.commit(self.gh, self.issue, guard, staged, folds)
         if landed.status is _commit_models.CommitStatus.COMMITTED:
-            self.laid_back(landed.reading)
+            _adoption.lays_back(self.state, landed.reading, ACCOUNTING)
             return AccountingOutcome(AccountingStatus.ACCOUNTED)
         if landed.status is _commit_models.CommitStatus.UNCONFIRMED:
             log.warning(
@@ -225,15 +225,6 @@ class _Checkpoint:
             )
             return AccountingOutcome(AccountingStatus.UNCONFIRMED)
         return AccountingOutcome(AccountingStatus.REFUSED, landed.refusal, landed.fields)
-
-    def laid_back(self, reading: PinnedState) -> None:
-        """Lay `reading`'s accounting fields onto the caller's state, as the comment's rather than its own moves."""
-        for field in ACCOUNTING:
-            if reading.carries(field):
-                self.state.set(field, copy.deepcopy(reading.get(field)))
-            else:
-                self.state.state_data.pop(field, None)
-        _pinned_commit.takes_in(self.state, reading.state_data, ACCOUNTING)
 
 
 def _refused(issue: Issue, refusal: AccountingRefusal) -> AccountingOutcome:

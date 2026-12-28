@@ -92,6 +92,10 @@ EVIDENCE_HANDOFF = "verification_evidence_handoff"
 # The highest revision any transaction on this issue was recorded under.
 REVISION_FLOOR = "verification_evidence_revision"
 
+# Every record a verification transaction, its settlement, or its retirement
+# writes: the four records and the revision floor beside them.
+EVIDENCE_RECORDS = (PENDING_EVIDENCE, CURRENT_EVIDENCE, EVIDENCE_HISTORY, EVIDENCE_HANDOFF, REVISION_FLOOR)
+
 # How a transaction's receipt is spelled: the issue, the revision it was minted
 # under, and a fresh nonce.
 RECEIPT = "issue-{issue}-verification-{revision}-{nonce}"

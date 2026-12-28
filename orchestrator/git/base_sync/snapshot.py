@@ -19,8 +19,6 @@ comment has. Only a clear that landed lets the tick's ordinary rebase go on.
 """
 from __future__ import annotations
 
-import copy
-
 from orchestrator import config
 from orchestrator.git import branch_transport, commands
 from orchestrator.git.base_sync import attempts, checkpoints, persistence
@@ -36,7 +34,6 @@ from orchestrator.git.base_sync.state import (
 from orchestrator.git.publication import probes as publication_probes
 from orchestrator.git.verification import probes as verification_probes
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.pinned_state import PinnedState
 
 
 def _abort_recovery_unverified(
@@ -148,12 +145,7 @@ def _clears(context: _AutoRebaseRecoveryContext) -> bool:
     refused or never confirmed leaves that state carrying the attempt the
     comment still carries, or may, withheld from any whole-state write.
     """
-    staged = PinnedState(
-        comment_id=context.state.comment_id,
-        state_data=copy.deepcopy(context.state.state_data),
-        parsed=context.state.parsed,
-        supported=context.state.supported,
-    )
+    staged = context.state.copied()
     attempts._clears_the_attempt(staged)
     return checkpoints._lands_the_checkpoint(
         context.gh, context.issue, context.state, "clearing its attempt", staged,

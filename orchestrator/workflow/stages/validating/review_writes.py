@@ -137,7 +137,7 @@ _PARK_FLAGS = frozenset((_AWAITING_HUMAN, _state._PARK_REASON))
 # request the issue points at, the verdict itself, and the verification
 # evidence its claim is judged over. Another road moving any of them is a
 # subject nobody reviewed, or a verdict other than the one held.
-VERDICT_STANDS_ON = frozenset((*_review_comment._VERDICT_RECORDS, *_review_comment._EVIDENCE_RECORDS))
+VERDICT_STANDS_ON = frozenset((*_review_comment._VERDICT_RECORDS, *_evidence_records.EVIDENCE_RECORDS))
 
 # What a returned run's records are decided on beside those it stands on: the
 # subject a reviewer returned with, which a repeated return of the same subject
@@ -278,12 +278,7 @@ def lands_the_launch(
     spawn another. Another backend's reviewer takes no such park, so its
     launch is measured as it always was.
     """
-    bound = PinnedState(
-        comment_id=state.comment_id,
-        state_data=dict(handover.resolved_over),
-        parsed=state.parsed,
-        supported=state.supported,
-    )
+    bound = state.copied(state_data=dict(handover.resolved_over))
     commit = _commits.ReportCommit(gh, issue, bound)
     staged = commit.staging()
     _review_records._records_the_launch(staged, handover.subject)

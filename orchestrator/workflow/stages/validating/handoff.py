@@ -86,6 +86,7 @@ from orchestrator.workflow.engine import (
     report_commits as _commits,
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
+    verification_records as _evidence_records,
 )
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
@@ -101,7 +102,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 # What every write the tail makes is held to: the report, pull-request, and
 # returned-verdict records, and the verification evidence the approval rests on.
-_HELD_RECORDS = (*_review_comment._VERDICT_RECORDS, *_review_comment._EVIDENCE_RECORDS)
+_HELD_RECORDS = (*_review_comment._VERDICT_RECORDS, *_evidence_records.EVIDENCE_RECORDS)
 
 # What a write the squash makes is about to do, for the log where the records
 # moved under it and it is refused.

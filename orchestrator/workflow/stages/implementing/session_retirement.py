@@ -61,6 +61,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
+    pinned_adoption as _adoption,
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
 )
@@ -295,9 +296,5 @@ def _commit_dev_session_retirement(
         gh, issue, _commit_models.PinnedCommit.capture(fresh, owned=_RETIREMENT_FIELDS), staged.state_data,
     )
     if outcome.status is _commit_models.CommitStatus.COMMITTED:
-        for field in _RETIREMENT_FIELDS:
-            state.state_data.pop(field, None)
-            if outcome.reading.carries(field):
-                state.set(field, copy.deepcopy(outcome.reading.get(field)))
-        _pinned_commit.takes_in(state, outcome.reading.state_data, _RETIREMENT_FIELDS)
+        _adoption.lays_back(state, outcome.reading, _RETIREMENT_FIELDS)
     return outcome

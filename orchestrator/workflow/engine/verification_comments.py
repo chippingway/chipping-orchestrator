@@ -42,6 +42,7 @@ from orchestrator.github.verification_artifacts import VerificationArtifact
 from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
+    pinned_adoption as _adoption,
     pinned_commit as _commit,
     pinned_commit_models as _commit_models,
     verification_durable as _durable,
@@ -90,8 +91,8 @@ def records_the_artifact(
     same, and the tick that next proves the world may defer before it ever
     reads the thread again. Guarded by nothing but the comment `state` was
     read from, since recording our own comment is right whatever else moved.
-    Where it lands, the reading it landed as becomes the state in hand, and
-    the reading that state is synced with (`pinned_commit.takes_in`). A
+    Where it lands, a copy of the reading it landed as becomes the state in
+    hand, and the reading that state is synced with (`pinned_adoption.adopts`). A
     comment with no room for the entry is left as it stands, for the retry to
     read the id back off the thread. One that will not read, no longer parses,
     or is not the comment `state` was read from holds the tick, and so does a
@@ -104,8 +105,7 @@ def records_the_artifact(
     _comments._track_orchestrator_comment(staged, comment_id)
     outcome = _commit.commit(gh, issue, guard, staged.state_data, MERGED_LEDGER)
     if outcome.status is _commit_models.CommitStatus.COMMITTED:
-        state.state_data = outcome.reading.state_data
-        _commit.takes_in(state, outcome.reading.state_data)
+        _adoption.adopts(state, outcome.reading)
         return False
     return _durable.refusal_of(outcome).holds
 

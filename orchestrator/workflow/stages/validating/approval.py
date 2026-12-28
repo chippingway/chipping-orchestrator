@@ -160,6 +160,7 @@ from orchestrator.workflow.engine import (
     report_commits as _commits,
     review_subjects as _review_subjects,
     verification_proof as _proof,
+    verification_records as _evidence_records,
     verify_failure_notices as _verify_failures,
 )
 from orchestrator.workflow.late_split import collapses as _collapses, handoffs as _late_handoffs
@@ -776,7 +777,7 @@ def _stands_behind_the_gate(gate, reviewer_run, held: _handoff._Held) -> bool | 
         )
         return None
     moved = not reread.stood or bool(_review_comment._moved(
-        reread.read, reviewer_run.resolved_over, (*_review_comment._EVIDENCE_RECORDS, *_handoff._APPROVED_OVER),
+        reread.read, reviewer_run.resolved_over, (*_evidence_records.EVIDENCE_RECORDS, *_handoff._APPROVED_OVER),
     ))
     if moved or proved is False:
         # Only the verdict this approval holds: one another road put in its

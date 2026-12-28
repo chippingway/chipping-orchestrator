@@ -6,12 +6,14 @@ Every road is what a second poller, a reviewer's verdict, or a hand edit does:
 a whole-record write over that road's own reading of the comment, landed right
 behind one of the readings the write under test takes (`Behind`). A road either
 writes fields no evidence write owns (`writes_bookkeeping`), moves one record
-(`Move`), replaces or spoils the comment itself (`repins`, `unparses`), or
-fills it to its limit (`fills`).
+(`Move`) -- `NESTED` writes one nested as deep as admission takes --
+replaces or spoils the comment itself (`repins`, `unparses`), or fills it to
+its limit (`fills`).
 """
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -39,6 +41,11 @@ GONE = _commit_models.ABSENT
 
 # A field of another road's that fills the pinned comment.
 FILLER = "filler"
+
+# How a field's arrays are spelled nested one level short of the recursion
+# limit, so the record carrying the field nests as deep as the reader admits.
+_NESTED_ARRAYS = sys.getrecursionlimit() - 1
+NESTED_SPELLING = "".join(("[" * _NESTED_ARRAYS, "]" * _NESTED_ARRAYS))
 
 
 def writes_bookkeeping(case) -> None:
@@ -93,6 +100,12 @@ class Move:
         """How the comment spells the record now, and how the move spelled it; None for absent."""
         persisted = case.gh.pinned_data(case.issue.number).get(self.record, GONE)
         return _spelling(persisted), _spelling(self.to(case))
+
+
+# Another road writing a field no evidence write owns, nested to the reader's bound.
+NESTED = Move(
+    "a field nested to the reader's bound", "a_field_nested_to_the_bound", lambda _case: json.loads(NESTED_SPELLING),
+)
 
 
 def _spelling(found: Any) -> str | None:

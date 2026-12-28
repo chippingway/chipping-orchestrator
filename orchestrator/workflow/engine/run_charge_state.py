@@ -19,7 +19,7 @@ from orchestrator.github import pinned_refusal as _pinned_refusal
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    pinned_commit as _pinned_commit,
+    pinned_adoption as _adoption,
     record_admission as _record_admission,
     run_ledger as _run_ledger,
 )
@@ -289,8 +289,10 @@ def _merge_circuit_fields(
     run and be handed the count of an issue that never launched one.
 
     The comment carries them once this owner's write has landed, so the caller's
-    state remembers them as read (`pinned_commit.takes_in`): a guarded commit
-    behind this one counts them as the comment's rather than as its own.
+    state takes a copy of each and remembers them as read
+    (`pinned_adoption.lays_back`): a guarded commit behind this one counts them
+    as the comment's rather than as its own, and the charge's next phase,
+    staged on `durable`, moves nothing the caller holds.
 
     The pinned comment's identity travels with them where the caller has none.
     An issue whose state was created by this write is one the caller would
@@ -300,12 +302,6 @@ def _merge_circuit_fields(
         key for key in set(recorded) | set(durable.state_data)
         if durable.state_data.get(key, _UNSET) != recorded.get(key, _UNSET)
     ]
-    for key in laid:
-        written = durable.state_data.get(key, _UNSET)
-        if written is _UNSET:
-            state.state_data.pop(key, None)
-        else:
-            state.set(key, written)
-    _pinned_commit.takes_in(state, durable.state_data, laid)
+    _adoption.lays_back(state, durable, laid)
     if state.comment_id is None:
         state.comment_id = durable.comment_id

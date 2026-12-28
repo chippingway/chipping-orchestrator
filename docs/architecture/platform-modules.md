@@ -315,8 +315,9 @@ orchestrator/
                         canonical labels a repository lacks, and cached reads
     pinned_refusal.py   the refusal (`RecordRefused`) raised where something meant to act on a pinned record admission
                         refuses: the whole-state write over one, and a stage handler's admitted reading
-    pinned_state.py     the pinned durable-state model (`PinnedState`), the four admission outcomes (`AdmissionStatus`),
-                        what a strict rewrite came to (`PinnedEdit`), and the supported schema version and its key
+    pinned_state.py     the pinned durable-state model (`PinnedState`), the record a state last synced with
+                        (`last_synced`), the four admission outcomes (`AdmissionStatus`), what a strict rewrite came to
+                        (`PinnedEdit`), and the supported schema version and its key
     pinned_wire_format.py
                         the comment wire format: the state marker, the patterns a body is read by, the comment body one
                         state is written as (`pinned_state_body`), and the length GitHub takes (`MAX_PINNED_BODY`)

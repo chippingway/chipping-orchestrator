@@ -22,14 +22,18 @@ the commit was refused, a
 later tick settles the one artifact once wherever the proof still holds. And
 the room proved before the post reserves the artifact's ledger entry against
 the ledger as it stands, so a slot another road took since posts nothing.
+
+A record nesting as deep as admission takes settles like any other.
 """
 from __future__ import annotations
 
 import itertools
+import json
 import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.github.pinned_comments import GitHubStateMixin
 from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.workflow.engine import (
@@ -47,6 +51,10 @@ from tests.workflow.engine import evidence_road_test_support as road, verificati
 # The reading the settlement is composed over, and the one its commit takes.
 _COMPOSED_OVER = 3
 _COMMITTED_OVER = 4
+
+# The client's pinned-state roads taken from the production client: the
+# reader, the whole-state writer, and the two requests the strict edit makes.
+_PRODUCTION_PINNED_ROADS = ("read_pinned_state", "write_pinned_state", "_pinned_comment", "_send_pinned_edit")
 
 # Where a comment is spoiled under a settlement, and whether a push during the
 # post refused the binding first: behind the reading the settlement is composed
@@ -149,6 +157,26 @@ class IndependentUpdatesTest(unittest.TestCase, support.VerificationEvidenceCase
 
         self.assertEqual((self.artifacts(), self.gh.write_state_calls), ([], writes))
         self.assertEqual(_record_state.read_pending_evidence(self.gh.read_pinned_state(self.issue)), pending)
+
+    def test_a_record_nested_to_the_bound_settles(self) -> None:
+        # On the production pinned roads, so the comment is read, admitted,
+        # and edited as a deployed poller's is. The settlement is composed and
+        # committed over a record nesting as deep as admission takes as over
+        # any other: the one artifact is published and made current, and the
+        # nested field is kept as that road spelled it.
+        for pinned_road in _PRODUCTION_PINNED_ROADS:
+            production = getattr(GitHubStateMixin, pinned_road)
+            self.enterContext(patch.object(type(self.gh), pinned_road, production))
+        pending = self.record()
+        road.NESTED.lands(self)
+
+        self.assertFalse(self.reconcile())
+
+        kept = self.gh.read_pinned_state(self.issue).get(road.NESTED.record)
+        current = _settlement.read_current_evidence(self.state)
+        self.assertEqual(current.receipt, pending.receipt)
+        self.assertEqual(self.artifacts(), [pending.artifact])
+        self.assertEqual(json.dumps(kept), road.NESTED_SPELLING)
 
 
 class StaleSettlementTest(unittest.TestCase, support.VerificationEvidenceCase):

@@ -117,6 +117,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
+    verification_records as _evidence_records,
 )
 from orchestrator.workflow.late_split import handoffs as _late_handoffs
 from orchestrator.workflow.stages.documenting import (
@@ -337,7 +338,7 @@ def _approval_still_stands(gh: GitHubClient, issue: Issue, state: PinnedState) -
     if reread is None:
         return None
     return reread.stood and not _review_comment._moved(
-        reread.read, read, (*_review_comment._EVIDENCE_RECORDS, *_review_comment._APPROVAL_RECORDS),
+        reread.read, read, (*_evidence_records.EVIDENCE_RECORDS, *_review_comment._APPROVAL_RECORDS),
     )
 
 
