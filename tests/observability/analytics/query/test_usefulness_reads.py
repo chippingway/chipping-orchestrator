@@ -236,7 +236,3 @@ class ReadScopeTest(unittest.TestCase):
 
     def test_the_read_version_is_the_writers(self) -> None:
         self.assertEqual(observation_scans.READ_VERSION, records.OBSERVATION_VERSION)
-
-
-if __name__ == "__main__":
-    unittest.main()

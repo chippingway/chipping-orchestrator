@@ -732,7 +732,3 @@ class HistoryTest(unittest.TestCase):
     def _next_revision(self, state: PinnedState) -> int:
         """The revision the next transaction minted over `state` would carry."""
         return support.minted(state).revision
-
-
-if __name__ == "__main__":
-    unittest.main()

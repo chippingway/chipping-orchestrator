@@ -15,8 +15,6 @@ would prove only that the arguments were assembled.
 
 from __future__ import annotations
 
-import unittest
-
 from orchestrator.git.worktrees import reclaim
 from tests.git.worktrees.artifact_git import BASE_BRANCH
 from tests.git.worktrees.candidate_refs import _revision, _symbolic_ref
@@ -143,7 +141,3 @@ class LeasedRemoteDeleteTest(_MaintenanceTestCase):
             reclaim._delete_remote_branch_at(self.spec, self.branch, tip),
         )
         self.assertEqual(self.remote_branches(), ())
-
-
-if __name__ == "__main__":
-    unittest.main()

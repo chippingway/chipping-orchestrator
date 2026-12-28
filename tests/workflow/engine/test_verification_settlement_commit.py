@@ -308,7 +308,3 @@ class RefusalVerdictTest(unittest.TestCase):
                 verdict = _durable.refusal_of(outcome).verdict
 
                 self.assertIn(verdict, (ReportEvidenceVerdict.HOLD, ReportEvidenceVerdict.DEFER))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -128,7 +128,3 @@ class OpenedConnectionTest(unittest.TestCase):
             partial(select_rows, FakeConnect(refused), DB_URL, _SQL),
         )
         self.assertIs(error, refused)
-
-
-if __name__ == "__main__":
-    unittest.main()

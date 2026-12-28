@@ -400,7 +400,3 @@ class CompletionPingRecoveryTest(_completion._CompletionFixture, unittest.TestCa
         self.assertEqual(pinned[_completion.COMPLETION], damaged)
         self.assertIsNone(pinned.get("park_reason"))
         self.assertEqual(len(self.issue.comments), said + 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

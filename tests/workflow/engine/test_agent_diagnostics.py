@@ -219,7 +219,3 @@ class QuotaDiagnosticsTest(unittest.TestCase):
             "_Agent subprocess exit code:_ not captured (the run timed out and was killed) · "
             "_orchestrator's normalized failure code:_ 1",
         ))
-
-
-if __name__ == "__main__":
-    unittest.main()

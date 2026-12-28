@@ -212,7 +212,3 @@ class CrashedHandoffReconcileTest(unittest.TestCase, _HandoffTickMixin):
         return self._run_handoff_tick(
             gh, issue, run_agent=_agent(interrupted=True),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

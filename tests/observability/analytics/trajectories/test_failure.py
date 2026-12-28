@@ -3,7 +3,6 @@
 """Analytics trajectory failure-isolation tests."""
 
 import tempfile
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -133,7 +132,3 @@ class RecordAgentExitTrajectoryFailureTest(_support.RecordAgentExitTrajectorySup
             rec = _read_records(t_path)[0]
             self.assertNotIn(_USER_INPUT_KEY, rec)
             self.assertEqual(rec[_OUTPUT_KEY], "x")
-
-
-if __name__ == "__main__":
-    unittest.main()

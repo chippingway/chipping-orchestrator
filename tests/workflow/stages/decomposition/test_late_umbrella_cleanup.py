@@ -284,7 +284,3 @@ class UmbrellaCleanupRefusalTest(_UmbrellaCleanupCase, unittest.TestCase):
                 self.assertEqual(
                     _support.resource_states(seeded.github), {foreign: _support.STATE_FAILED},
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

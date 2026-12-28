@@ -141,7 +141,3 @@ class OutputByteBudgetTest(unittest.TestCase):
                 kept = output._truncate_verify_output(captured)
                 self.assertEqual(kept, tail)
                 self.assertLessEqual(len(kept.encode()), OUTPUT_BUDGET)
-
-
-if __name__ == "__main__":
-    unittest.main()

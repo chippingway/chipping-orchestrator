@@ -288,7 +288,3 @@ class UnlandedParkRecordTest(support.CapturedRunCase, unittest.TestCase):
         retired = readings.records(pinned)[2]
         self.assertEqual(pinned[readings.KEY_PENDING_PUSH], self.anchor)
         self.assertEqual(retired[-1], (run.receipt, readings.ABANDONED))
-
-
-if __name__ == "__main__":
-    unittest.main()

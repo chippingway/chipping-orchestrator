@@ -54,7 +54,3 @@ class RepeatedRunTest(unittest.TestCase):
             second = run_sync(path, fake)
         self.assertEqual(second.inserted, 0)
         self.assertEqual(second.skipped_duplicate, len(kept))
-
-
-if __name__ == "__main__":
-    unittest.main()

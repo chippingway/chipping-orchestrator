@@ -116,7 +116,3 @@ class DrainVerifyOutputTest(unittest.TestCase):
         )
         self.assertEqual(process._drain_verify_output(proc), ("", ""))
         proc.kill.assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

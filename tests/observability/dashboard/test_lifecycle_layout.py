@@ -51,7 +51,3 @@ class LifecycleLabelLayoutTest(unittest.TestCase):
                 self.assertEqual(len(drawn.ticks), rows)
                 self.assertLess(drawn.label_overlap, 0)
                 self.assertLessEqual(drawn.legend_bottom, drawn.plot_top)
-
-
-if __name__ == "__main__":
-    unittest.main()

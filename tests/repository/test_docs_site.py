@@ -303,7 +303,3 @@ class DocumentationWebsiteTest(unittest.TestCase):
         built = _site_support.build_site(config, site)
         self.assertEqual(built.returncode, 0, built.stderr)
         return site
-
-
-if __name__ == "__main__":
-    unittest.main()

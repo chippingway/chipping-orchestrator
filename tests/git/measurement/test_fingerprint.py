@@ -741,7 +741,3 @@ class FingerprintFailureTest(_FingerprintWorld):
             cwd=self._repo.worktree,
         )
         return self._repo.commit({_FEATURE_PATH: _TWO_LINES}, "unrelated")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -247,7 +247,3 @@ class FrozenHandoffTest(unittest.TestCase):
             ([_FIX, _PR, _VERDICT], (), (_FIX, _PR)),
         )
         self.assertEqual(_bounds.frozen([list(pair) for pair in frozen]), frozen)
-
-
-if __name__ == "__main__":
-    unittest.main()

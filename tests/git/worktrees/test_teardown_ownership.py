@@ -115,7 +115,3 @@ class SymlinkedCheckoutRealGitTest(unittest.TestCase):
 
                 self.assertEqual(flat.loose.read_text(), LOOSE_CONTENT)
                 self.assertTrue(flat.branch_present())
-
-
-if __name__ == "__main__":
-    unittest.main()

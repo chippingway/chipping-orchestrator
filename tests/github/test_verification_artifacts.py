@@ -382,7 +382,3 @@ def _fitted_to(output_length: int, *, character: str = "y") -> _artifacts.Verifi
             _evidence.VerifiedCommand("check", 0, character * output_length),
         ),
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

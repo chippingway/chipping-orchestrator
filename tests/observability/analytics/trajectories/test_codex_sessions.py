@@ -255,7 +255,3 @@ class SessionReadBoundTest(_HomeTest):
                 gaps = support.read(self.home)[1]
                 self.assertEqual(gaps.get(coverage.SCAN_LIMIT), 1)
                 self.assertLessEqual(counted.bytes_read, _BYTE_BOUND + 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

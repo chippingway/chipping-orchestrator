@@ -353,7 +353,3 @@ def _bound_to_the_reported_commit():
         ),
     )
     return bound
-
-
-if __name__ == "__main__":
-    unittest.main()

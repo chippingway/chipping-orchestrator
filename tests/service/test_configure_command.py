@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import unittest
 from pathlib import Path
 
 from orchestrator.service import paths
@@ -148,7 +147,3 @@ class ConfigureCommandTest(_support.ConfigureCase):
             check=False,
             timeout=_RUN_TIMEOUT_SECONDS,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

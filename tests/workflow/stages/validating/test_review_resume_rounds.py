@@ -190,7 +190,3 @@ class SettledRoundTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         state.set("park_reason", "reviewer_unrecorded")
         self.github.write_pinned_state(self.issue, state)
         self.asks_to_continue(_resumed.CONTINUE)
-
-
-if __name__ == "__main__":
-    unittest.main()

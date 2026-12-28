@@ -265,7 +265,3 @@ class LiveRunIdentityTest(unittest.TestCase):
                 _UNIDENTIFIED: None,
             },
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

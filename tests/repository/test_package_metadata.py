@@ -52,7 +52,3 @@ class PackageMetadataTest(unittest.TestCase):
         )
         self.assertEqual(completed.stdout.strip(), imported_version)
         self.assertEqual(_ORCHESTRATOR_PACKAGE.__all__, ("__version__",))
-
-
-if __name__ == "__main__":
-    unittest.main()

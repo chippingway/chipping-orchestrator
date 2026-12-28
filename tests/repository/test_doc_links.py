@@ -443,7 +443,3 @@ class HeadingAnchorSlugTest(unittest.TestCase):
         for heading, expected in _link_support.HEADING_ANCHOR_CASES:
             with self.subTest(heading=heading):
                 self.assertEqual(_link_support.heading_anchor(heading), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -148,7 +148,3 @@ class PageNarrowingTest(unittest.TestCase):
         page = _page(run(seq=1), run(seq=0, session_id=_FIXTURE_SESSION))
         kept = controls.filter_page_runs(page, _request(hide_fixtures=True))
         self.assertEqual([shown.seq for shown in kept], [1])
-
-
-if __name__ == "__main__":
-    unittest.main()

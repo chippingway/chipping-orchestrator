@@ -135,7 +135,3 @@ class TurnLookupTest(unittest.TestCase):
         ))
         self.assertIsNone(metered.usage_for_turn(0))
         self.assertEqual(len(metered.turns), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

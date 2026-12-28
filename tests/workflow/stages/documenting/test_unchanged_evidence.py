@@ -509,7 +509,3 @@ class UnprovenEvidenceTest(unittest.TestCase, scenario._FinalDocsFixture):
             head_shas=[HEAD, HEAD],
             branch_ahead_behind=(0, 0),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

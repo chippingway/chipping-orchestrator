@@ -171,7 +171,3 @@ class OwnerImportSiteTest(unittest.TestCase):
         for module in _FLAT_MODULES:
             with self.subTest(module=module):
                 self.assertIsNone(find_spec(module))
-
-
-if __name__ == "__main__":
-    unittest.main()

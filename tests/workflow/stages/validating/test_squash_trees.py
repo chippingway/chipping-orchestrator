@@ -64,7 +64,3 @@ class RecoveredTreeTest(SquashRecoveryMixin, _ApprovedTreeMixin, unittest.TestCa
 
         self.assertTrue(squash_run.success, squash_run.error)
         self._assert_publishes_the_tree(approved, squash_run.sha)
-
-
-if __name__ == "__main__":
-    unittest.main()

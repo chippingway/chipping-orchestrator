@@ -183,7 +183,3 @@ class DispatchTargetTest(unittest.TestCase):
             _stage_targets._STAGE_HANDLER_TARGETS[_pickup._STARTS[False].label],
             _HANDLER_TARGETS[WorkflowLabel.IMPLEMENTING],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

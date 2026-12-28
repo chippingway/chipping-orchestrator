@@ -282,7 +282,3 @@ class RecoveryDecisionTest(unittest.TestCase):
 
     def _anchored_context(self, **state_fields):
         return fixtures._sync_context(pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA, **state_fields)
-
-
-if __name__ == "__main__":
-    unittest.main()

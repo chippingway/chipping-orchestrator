@@ -74,7 +74,3 @@ class DisplacedRecordTest(unittest.TestCase):
         self.assertEqual((outcome.status, outcome.settled), (support.STATUS.REFUSED, False))
         self.assertEqual((self.earlier.body, self.charged.body), (_RECORD_BODY, _RECORD_BODY))
         self.assertNotIn(support.RUNS, state.state_data)
-
-
-if __name__ == "__main__":
-    unittest.main()

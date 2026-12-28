@@ -214,7 +214,3 @@ class ClaimedReceiptTest(_RestartedCase, unittest.TestCase):
         """Every receipt on the thread for one cycle's observed close."""
         marker = receipt_for(LATE_ISSUE_NUMBER, cycle_id)
         return [body for _, body in self.github.posted_comments if marker in body]
-
-
-if __name__ == "__main__":
-    unittest.main()

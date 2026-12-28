@@ -519,7 +519,3 @@ class BarrierReadingsTest(
             github.read_pinned_state(self.scenario.issue),
             fixing.TEMP_ROOT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

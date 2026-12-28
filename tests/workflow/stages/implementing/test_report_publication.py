@@ -567,6 +567,3 @@ class _EditsWhereItStands:
             posted for posted in pull.issue_comments if posted.id == comment_id
         )
         stands_on.body = f"{stands_on.body}\n\nEdited once it settled."
-
-if __name__ == "__main__":
-    unittest.main()

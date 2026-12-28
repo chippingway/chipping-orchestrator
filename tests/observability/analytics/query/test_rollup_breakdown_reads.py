@@ -306,7 +306,3 @@ class RepoBreakdownReadTest(unittest.TestCase):
             ),
         )
         self.assertNotIn("SUM(total_cost_usd)", scan_sql)
-
-
-if __name__ == "__main__":
-    unittest.main()

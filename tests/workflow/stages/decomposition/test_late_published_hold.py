@@ -360,7 +360,3 @@ class PublishedHoldBeforeSpawnTest(_PublishedHoldCase):
                 KEY_BRANCH: _support.PUBLISHED_BRANCH,
             },
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

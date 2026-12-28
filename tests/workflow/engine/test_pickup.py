@@ -214,7 +214,3 @@ class PickupOwnerPatchTest(unittest.TestCase):
         self.assertEqual(state.get("last_action_comment_id"), greeted[0])
         self.assertNotIn("delivered_after_comment_id", state)
         self.assertNotIn("delivered_through_comment_id", state)
-
-
-if __name__ == "__main__":
-    unittest.main()

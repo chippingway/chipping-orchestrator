@@ -302,7 +302,3 @@ class CrashRecoveryDivergenceUnitTest(
         self.assertIsNone(state.get(KEY_PENDING_PUSH_SHA))
         self.assertTrue(state.get(KEY_AWAITING_HUMAN))
         self.assertEqual(state.get(KEY_PARK_REASON), PARK_PUSH_FAILED)
-
-
-if __name__ == "__main__":
-    unittest.main()

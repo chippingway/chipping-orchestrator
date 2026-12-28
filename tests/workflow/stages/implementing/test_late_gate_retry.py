@@ -497,7 +497,3 @@ class LateGateReapedWorktreeTest(support._ParkedRetryCase, unittest.TestCase):
         # And which step it stopped at, which is what tells this refusal from
         # a base a fetch could not bring on the very same pair.
         self.assertEqual(failures[0]["measurement_failure"], _retry_payloads._CHECKOUT_GONE)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -174,7 +174,3 @@ class CallFormTest(unittest.TestCase):
                     if name not in _READ_PARAMETERS
                 }
                 self.assertEqual(options, _OPTIONS.get(read.__name__, {}))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -97,7 +97,3 @@ class SeededIssueTest(unittest.TestCase):
         world = seeded(_ISSUE, label=_VALIDATING, **{_ROUND: 1})
         _writes(world)
         world.assert_untouched(world.github.write_state_calls)
-
-
-if __name__ == "__main__":
-    unittest.main()

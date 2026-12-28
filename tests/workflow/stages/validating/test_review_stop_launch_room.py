@@ -135,7 +135,3 @@ def _configured(pinned: dict, spare: int, spelled: str = _CODEX_SPEC) -> dict:
     spec = spelled.format(guidance)
     backend, arguments = config._parse_agent_spec("REVIEW_AGENT", spec)
     return {"REVIEW_AGENT": backend, "REVIEW_AGENT_ARGS": arguments, "REVIEW_AGENT_SPEC": spec}
-
-
-if __name__ == "__main__":
-    unittest.main()

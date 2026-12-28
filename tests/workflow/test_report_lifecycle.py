@@ -190,7 +190,3 @@ class ReportLifecycleTest(unittest.TestCase, lifecycle._ReportLifecycle):
         self.assertEqual(
             self.pinned()["pr_last_comment_id"], lifecycle.LATER_FEEDBACK_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

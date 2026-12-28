@@ -518,7 +518,3 @@ class AmendedCandidateTest(unittest.TestCase, gate._DocsGateFixtureMixin):
         self.assertEqual(
             pinned[gate.KEY_SETTLED_DOCS_SHA], MEASURED_CANDIDATE_SHA,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

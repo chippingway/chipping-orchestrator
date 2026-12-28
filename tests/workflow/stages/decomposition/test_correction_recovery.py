@@ -128,7 +128,3 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(pending.reading, _READING(_STANDING.ELIGIBLE, armed))
         self.assertEqual(fresh.state.get(support.FIELD), armed.spelled())
         self.assertEqual(started.reading, _READING(_STANDING.STARTED, armed))
-
-
-if __name__ == "__main__":
-    unittest.main()

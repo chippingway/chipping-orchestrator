@@ -601,7 +601,3 @@ class ResolvingConflictUnrecordedDebtTest(unittest.TestCase, _DispatchedConflict
     _behind_base = ResolvingConflictPreambleDebtTest._behind_base
 
     _ticked_after = ResolvingConflictPreambleDebtTest._ticked_after
-
-
-if __name__ == "__main__":
-    unittest.main()

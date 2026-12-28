@@ -453,10 +453,6 @@ class ConflictAheadCheckoutTest(unittest.TestCase, _ResolvingConflictMixin):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ConflictAheadReplyTest(unittest.TestCase, _ResolvingConflictMixin):
     """A human reply on a park whose checkout is ahead of its publication.
 
@@ -532,7 +528,3 @@ class ConflictAheadReplyTest(unittest.TestCase, _ResolvingConflictMixin):
                 session_id=DEV_SESSION, last_message="resolved",
             ),
         )[0]
-
-
-if __name__ == "__main__":
-    unittest.main()

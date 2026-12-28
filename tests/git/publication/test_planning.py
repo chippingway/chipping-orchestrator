@@ -301,7 +301,3 @@ class PrepareSquashTest(unittest.TestCase):
                 make_issue(PLAN_ISSUE, title=ISSUE_TITLE),
                 PLAN_PR,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

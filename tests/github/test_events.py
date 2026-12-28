@@ -168,7 +168,3 @@ class FiledEventTest(unittest.TestCase):
     def test_nothing_is_found_without_a_log(self) -> None:
         with patch.object(config, _LOG_PATH, None):
             self.assertFalse(_filed(_Client(), _FILED_HEAD))
-
-
-if __name__ == "__main__":
-    unittest.main()

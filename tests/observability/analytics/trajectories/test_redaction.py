@@ -5,7 +5,6 @@
 import json
 import os
 import tempfile
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -254,7 +253,3 @@ class RecordAgentExitTrajectoryRedactionTest(_support.RecordAgentExitTrajectoryS
             analytics_path=Path(sink_dir) / _ANALYTICS_FILENAME_ALTERNATE,
         )
         return _read_records(trajectory_path)[0]
-
-
-if __name__ == "__main__":
-    unittest.main()

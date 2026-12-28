@@ -560,7 +560,3 @@ class ReplacedObjectTest(_RealRepoMixin, unittest.TestCase):
         graft_file = self.work / GRAFT_FILE
         graft_file.parent.mkdir(parents=True, exist_ok=True)
         graft_file.write_text("".join(f"{line}\n" for line in lines))
-
-
-if __name__ == "__main__":
-    unittest.main()

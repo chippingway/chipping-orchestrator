@@ -312,6 +312,3 @@ class CleanRebasePushFailureUnitTest(
         pinned = self.gh.pinned_data(ISSUE)
         self.assertIsNone(pinned[KEY_APPROVED_SHA])
         self.assertIsNone(pinned[KEY_APPROVED_LEASE])
-
-if __name__ == "__main__":
-    unittest.main()

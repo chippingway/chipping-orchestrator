@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import os
-import unittest
 from collections.abc import Callable
 from pathlib import Path
 
@@ -100,7 +99,3 @@ class AddRepoRefusalTest(_add_repo.AddRepoCase):
 
         # Before the `.env` or the answers are read: neither is named.
         self.assertEqual(self._refused(clone=""), paths.source_checkout_refusal("add-repo", _REPO_ROOT))
-
-
-if __name__ == "__main__":
-    unittest.main()

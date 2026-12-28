@@ -441,7 +441,3 @@ class CallersClaimTest(unittest.TestCase):
         # relabelled is refused, and the finish needed no claim of its own.
         self.assertEqual((outcome, contended), (FinishOutcome.ROUTED, [False]))
         self.assertEqual(world.relabels(), _ROUTED)
-
-
-if __name__ == "__main__":
-    unittest.main()

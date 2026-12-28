@@ -499,6 +499,3 @@ class ParkWriteTest(_parked.ParkedVerdictWorld, unittest.TestCase):
         """The pinned comment stops answering behind the notice, left as it was."""
         self.left = self.pinned()
         _unreadable(self)
-
-if __name__ == "__main__":
-    unittest.main()

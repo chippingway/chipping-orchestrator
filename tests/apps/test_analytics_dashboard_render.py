@@ -227,7 +227,3 @@ class RenderBranchTest(unittest.TestCase):
                 modules_for(FakePage()), _EXTENT, _OPTIONS,
             )
             recorder.render_dashboard_widgets.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

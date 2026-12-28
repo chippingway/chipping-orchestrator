@@ -188,7 +188,3 @@ class ReportOwnershipTest(unittest.TestCase):
                 self.assertIsNone(_reports.developer_report_from_comment(
                     _comment(endless), bot_login=_BOT_LOGIN,
                 ))
-
-
-if __name__ == "__main__":
-    unittest.main()

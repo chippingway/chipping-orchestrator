@@ -459,7 +459,3 @@ class LostFeedbackHandoffTest(unittest.TestCase, support.FeedbackTicks):
                 ticked()
             except SystemExit:
                 self.assertNotEqual(lost, _held.ANSWER)
-
-
-if __name__ == "__main__":
-    unittest.main()

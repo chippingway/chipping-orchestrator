@@ -162,7 +162,3 @@ class DiscussionConsumedWatermarkTest(
 
         quiet_mocks[RUN_AGENT].assert_not_called()
         self.assertEqual(len(gh.posted_comments), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

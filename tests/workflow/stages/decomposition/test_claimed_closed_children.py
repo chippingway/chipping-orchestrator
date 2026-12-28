@@ -349,7 +349,3 @@ class AdmittedConsumerNoticeTest(_ConsumerNoticeCase, unittest.TestCase):
             self.assertTrue(self._released())
 
         self.assertEqual(self._told(), list(_CONSUMERS))
-
-
-if __name__ == "__main__":
-    unittest.main()

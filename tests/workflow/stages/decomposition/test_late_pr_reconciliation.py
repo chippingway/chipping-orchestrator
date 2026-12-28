@@ -160,7 +160,3 @@ class UnreconciledPrTest(_PrStateCase, unittest.TestCase):
             self._events_named(EVENT_LATE_FAILURE)[-1].get("failure"),
             LateFailure.PR_RECONCILE_FAILED,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

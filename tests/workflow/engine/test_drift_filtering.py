@@ -138,7 +138,3 @@ class HashFiltersBareOperatorCommandTest(unittest.TestCase):
             body=body,
             user=support.FakeUser(support.TRUSTED_AUTHOR),
         )])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -162,7 +162,3 @@ class NoqaDirectiveTest(unittest.TestCase):
 
     def test_no_suppression_is_blanket(self) -> None:
         self.assertEqual(_blanket_suppressions(), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -142,7 +142,3 @@ class PublicationEntryTest(unittest.TestCase):
 
                 self.assertTrue(damaged.post_publication)
                 self.assertFalse(damaged.is_complete)
-
-
-if __name__ == "__main__":
-    unittest.main()

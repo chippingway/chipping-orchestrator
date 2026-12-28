@@ -65,7 +65,3 @@ class OverLimitRuleTest(unittest.TestCase):
                     _flagged_lines(text, _TEST_LINE_LIMIT),
                     expected,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

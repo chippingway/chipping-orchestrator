@@ -163,6 +163,3 @@ class UnconfiguredSetTokenTest(unittest.TestCase):
             [],
         )
         self.assertNotIn(_TOKEN, completed.stdout + completed.stderr)
-
-if __name__ == "__main__":
-    unittest.main()

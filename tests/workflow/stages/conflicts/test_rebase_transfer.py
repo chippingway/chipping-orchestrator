@@ -396,7 +396,3 @@ class ConflictUnpublishedReplayTest(_ConflictReplayCase, unittest.TestCase):
         # The tree a push would publish from is not the tree anything here
         # read, so this stage refuses before the gate is reached at all.
         self._assert_left_alone(self._replayed(dirty_files=(DIRTY_PATH,)))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -79,7 +79,3 @@ class RetirementEndsTheTickTest(unittest.TestCase):
 
         self.assertEqual(launched.call_count, 1)
         self.assertIn(_REQUIREMENT, launched.call_args.args[1])
-
-
-if __name__ == "__main__":
-    unittest.main()

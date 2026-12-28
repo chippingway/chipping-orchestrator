@@ -293,7 +293,3 @@ class CompleteRecoverySnapshotTest(unittest.TestCase):
                     local_head=fixtures.RECOVERED_SHA, remote_head="",
                 ),
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

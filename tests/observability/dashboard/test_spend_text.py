@@ -115,7 +115,3 @@ class TokenNoteTest(unittest.TestCase):
         self.assertEqual(spend_text.token_note(0), "")
         self.assertEqual(spend_text.token_note(1), "subtotal: token total unknown for 1 run")
         self.assertEqual(spend_text.token_note(_MANY_RUNS), "subtotal: token total unknown for 1,200 runs")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -185,7 +185,3 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         # No PR notice posted (would have been duplicate noise on a parked
         # issue that already has an HITL ping).
         self.assertEqual(self.gh.posted_pr_comments, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

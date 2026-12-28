@@ -148,7 +148,3 @@ class SyncPrePrWorktreeTest(unittest.TestCase):
                     [recorded.args for recorded in hardened.call_args_list],
                     [(REBASE_COMMAND, ABORT_FLAG)] if owned else [],
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

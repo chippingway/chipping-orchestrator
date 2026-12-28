@@ -232,7 +232,3 @@ class PublicationWindowTest(support.CapturedRunCase, unittest.TestCase):
         self.assertEqual(self.posted(captured), [captured.commands])
         _writes(self, _USAGE, _FOLDED)
         return head, captured
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -227,6 +227,3 @@ class FailedEvidenceTest(unittest.TestCase, finish_support.RewriteFinishCase):
         pinned = readings.pinned(self)
         self.assertIn(posted.id, pinned[support.LEDGER])
         self.assertIsNone(readings.failure(pinned))
-
-if __name__ == "__main__":
-    unittest.main()

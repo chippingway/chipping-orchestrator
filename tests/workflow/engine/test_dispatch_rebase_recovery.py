@@ -313,7 +313,3 @@ class UnlandedClearTest(_InterruptedRebaseCase):
         self.assertTrue(self._stops(label=RESOLVING))
         failing.discard(ISSUE)
         return self.gh.pinned_data(ISSUE).get(ANCHOR_KEY)
-
-
-if __name__ == "__main__":
-    unittest.main()

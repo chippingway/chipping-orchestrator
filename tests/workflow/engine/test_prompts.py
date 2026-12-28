@@ -300,7 +300,3 @@ class FixPromptTest(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, prompt)
         self.assertNotIn("address all items", prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

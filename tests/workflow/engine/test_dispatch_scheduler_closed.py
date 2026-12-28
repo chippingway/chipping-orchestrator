@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-import unittest
 from pathlib import Path
 
 from orchestrator.workflow.engine import tick as _tick
@@ -117,7 +116,3 @@ class ClosedFanoutCapExemptionTest(_SchedulerWorkflowTest):
             )
         process.release_all()
         self._wait_idle(sched)
-
-
-if __name__ == "__main__":
-    unittest.main()

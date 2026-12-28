@@ -424,7 +424,3 @@ class RetirementTest(unittest.TestCase):
         world.captures(world.completion())
         retired = _quietly(world, _RETIRE, world.invocation(2), _REASON.INVALIDATED)
         self.assertEqual(retired, (_REFUSED, _REFUSAL.ABSENT, True))
-
-
-if __name__ == "__main__":
-    unittest.main()

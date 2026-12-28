@@ -102,7 +102,3 @@ class FixingHandBackRoomTest(unittest.TestCase):
             _largest_crowding(unmarked, reserved=True),
             _largest_crowding(unmarked, reserved=False),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

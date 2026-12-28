@@ -229,7 +229,3 @@ class UnseededChildTest(unittest.TestCase):
         self.assertEqual(_split.replacements(github), [child.number])
         self.assertEqual(github.workflow_label(child), label)
         self.assertEqual(_parks(github, child.number), (PARK_HOLD,))
-
-
-if __name__ == "__main__":
-    unittest.main()

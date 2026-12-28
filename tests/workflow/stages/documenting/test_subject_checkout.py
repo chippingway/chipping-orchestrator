@@ -101,7 +101,3 @@ class SubjectCheckoutTest(unittest.TestCase):
     def _tip(self, ref: str) -> str:
         """The commit `ref` names."""
         return run_git("rev-parse", ref, cwd=self.worktree).strip()
-
-
-if __name__ == "__main__":
-    unittest.main()

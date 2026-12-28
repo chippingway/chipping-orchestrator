@@ -75,7 +75,3 @@ class WorkflowActionPinsTest(unittest.TestCase):
         for name, count in pinned_counts.items():
             with self.subTest(workflow=name):
                 self.assertGreater(count, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

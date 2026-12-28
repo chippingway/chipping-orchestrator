@@ -30,7 +30,3 @@ class AgentBackendNamesTest(unittest.TestCase):
         refusal = agent_backends.UnknownAgentBackendError("gemini")
         self.assertIsInstance(refusal, ValueError)
         self.assertEqual(str(refusal), _REFUSAL)
-
-
-if __name__ == "__main__":
-    unittest.main()

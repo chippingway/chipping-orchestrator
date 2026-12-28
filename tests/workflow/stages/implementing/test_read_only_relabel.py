@@ -441,7 +441,3 @@ class CrashedDiscussionRelabelTest(
             branch_tip_sha=_support.HEAD_BEFORE_ROUND if detached else _support.HEAD_AFTER_COMMIT,
             head_shas=(_support.HEAD_AFTER_COMMIT,),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

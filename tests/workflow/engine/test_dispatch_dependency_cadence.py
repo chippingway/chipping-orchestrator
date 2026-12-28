@@ -14,7 +14,6 @@ still routed.
 from __future__ import annotations
 
 import threading
-import unittest
 from unittest.mock import patch
 
 from orchestrator import config
@@ -294,7 +293,3 @@ class TickCadenceTest(_DependencyCadenceCase):
                 self.assertEqual(
                     minted, 0 if boundary == _SEQUENTIAL else len(routes),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

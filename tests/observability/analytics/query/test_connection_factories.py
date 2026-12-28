@@ -125,7 +125,3 @@ class CloseQuietlyTest(unittest.TestCase):
         with self.assertLogs(_CLOSE_FAILURE_LOGGER, level=logging.ERROR):
             close_quietly(conn)
         self.assertEqual(conn.close_called, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

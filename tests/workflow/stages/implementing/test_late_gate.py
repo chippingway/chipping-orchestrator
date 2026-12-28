@@ -560,7 +560,3 @@ class LateGateSwitchTest(support._GateCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertIsNone(pinned[_KEY_APPROVED_SHA])
         self.assertIsNone(pinned[_KEY_APPROVED_BASIS])
-
-
-if __name__ == "__main__":
-    unittest.main()

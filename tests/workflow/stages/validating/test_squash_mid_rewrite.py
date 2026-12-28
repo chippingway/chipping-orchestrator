@@ -303,7 +303,3 @@ class SquashUnmeasuredRealGitTest(
             squashed.gh.read_pinned_state(squashed.issue),
         )
         return pushed
-
-
-if __name__ == "__main__":
-    unittest.main()

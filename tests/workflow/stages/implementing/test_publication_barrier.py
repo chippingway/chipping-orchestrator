@@ -447,7 +447,3 @@ class SettledPlanCarveOutTest(_BarrierCase, unittest.TestCase):
         )
         plan.head.sha = _PLAN_SHA
         self.github.add_pr(plan)
-
-
-if __name__ == "__main__":
-    unittest.main()

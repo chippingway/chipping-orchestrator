@@ -260,7 +260,3 @@ class RelabelledAnchorUnitTest(
                 return_value=_git_result(stdout=THREE_BEHIND_STDOUT),
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

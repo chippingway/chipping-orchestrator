@@ -67,7 +67,3 @@ class SinkPruneIndependenceTest(unittest.TestCase):
             self.assertEqual(retention.prune_old_records(now=_PRUNE_NOW), 1)
             self.assertEqual(_read_text(analytics_path), "")
             self.assertEqual(_read_text(trajectory_path), untouched)
-
-
-if __name__ == "__main__":
-    unittest.main()

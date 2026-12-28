@@ -172,7 +172,3 @@ class ShutdownWatchdogTest(unittest.TestCase):
             hard_exit.assert_called_once_with(
                 _support.SIGNAL_EXIT_BASE + signal.SIGTERM,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

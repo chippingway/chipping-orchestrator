@@ -40,7 +40,11 @@ import operator
 import subprocess
 import unittest
 
-from tests.repository import analytics_db_test_support as analytics, deployment_test_support as support
+from tests.repository import (
+    analytics_db_test_support as analytics,
+    deployment_test_support as support,
+    docker_stand_in_test_support as stand_in,
+)
 
 _SECOND = "other/app"
 _SECOND_CLONE = "app"
@@ -209,7 +213,7 @@ class _CredentialCase(unittest.TestCase):
         self.deployment.write()
         self.record = self.deployment.root / "docker-record"
         self.exported = {
-            "PATH": support.fake_docker(self.enterContext),
+            "PATH": stand_in.fake_docker(self.enterContext, support.FAKE_DOCKER),
             "HOME": str(self.deployment.home),
             "FAKE_RECORD": str(self.record),
         }
@@ -423,7 +427,3 @@ class StartTest(_CredentialCase):
         self.deployment.write(GITHUB_TOKEN_FILES=self.fill(_FIRST_FILE))
         self.assert_refused(self.run_script(_UP), ("other/app has no GitHub token",))
         self.assertEqual(self.recorded(), "")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -156,7 +156,3 @@ class RefreshGuardTest(unittest.TestCase):
             base_refresh._sync_worktree_with_base(
                 gh, fixtures.SPEC, fixtures.WORKTREE, fixtures.ISSUE,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -305,7 +305,3 @@ class ReopenedScanClaimTest(_ReceiptCase, unittest.TestCase):
             _TEST_SLUG, LATE_ISSUE_NUMBER, CYCLE_ID,
         ) as claimed:
             self.assertTrue(claimed)
-
-
-if __name__ == "__main__":
-    unittest.main()

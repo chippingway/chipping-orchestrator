@@ -377,7 +377,3 @@ class ManagedServiceTest(_ScriptedSetupCase):
         self.assertIn("Kept, since remove deletes nothing else", removed.stdout)
         self.assertFalse(self.unit_file.exists())
         self.assertEqual(self.setup_files(), written)
-
-
-if __name__ == "__main__":
-    unittest.main()

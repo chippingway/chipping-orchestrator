@@ -306,7 +306,3 @@ class PushBranchRefusalTest(unittest.TestCase):
             any(HTTP_PROXY_KEY in line for line in log_output),
             f"expected {HTTP_PROXY_KEY} in refusal log, got {log_output!r}",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

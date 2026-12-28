@@ -217,7 +217,3 @@ class TargetRootLockTest(unittest.TestCase):
             self.assertEqual(
                 [args[0] for args in probe.holds[0]], [REV_PARSE, GIT_BRANCH],
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

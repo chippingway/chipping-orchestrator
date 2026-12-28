@@ -278,7 +278,3 @@ class RecordedDecisionBaseTest(support.CapturedRunCase, unittest.TestCase):
             (support.announced(self), self.pushes.call_count, self.developer.call_count),
             ([head, rebased], 1, 0),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

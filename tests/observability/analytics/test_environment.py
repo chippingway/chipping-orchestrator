@@ -182,7 +182,3 @@ class SkillTriggerKnobTest(unittest.TestCase):
                 self.assertFalse(
                     analytics_environment.parse_track_skill_triggers(),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

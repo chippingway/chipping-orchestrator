@@ -358,7 +358,3 @@ class HeldSeamOutcomeTest(_consent_case._ParkedCase, unittest.TestCase):
             pinned[_state._LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

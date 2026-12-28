@@ -265,7 +265,3 @@ def _refused(refusal: str, github):
     if refusal == _HELD_ELSEWHERE:
         return held_elsewhere(github.repo_id, _deferral.OWNER_NUMBER)
     return unusable_namespace()
-
-
-if __name__ == "__main__":
-    unittest.main()

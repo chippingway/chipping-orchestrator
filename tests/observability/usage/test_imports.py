@@ -184,7 +184,3 @@ class LayeringTest(unittest.TestCase):
                 self.assertIn(
                     _qualified(owner), _imported_orchestrator_modules(caller),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

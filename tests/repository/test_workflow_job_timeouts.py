@@ -184,7 +184,3 @@ class JobTimeoutReadingTest(unittest.TestCase):
         for description, (workflow, expected) in cases.items():
             with self.subTest(workflow=description):
                 self.assertEqual(_job_timeouts(workflow), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

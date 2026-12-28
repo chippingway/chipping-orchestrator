@@ -177,7 +177,3 @@ class LatchedCloseStopsTheWalkTest(
         return latches_on_call(
             self.github, _TEST_SPEC.slug, _OWNER_NUMBER, CHILD_RELABEL,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

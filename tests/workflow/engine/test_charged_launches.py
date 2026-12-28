@@ -199,7 +199,3 @@ class ChargedAgyRecoveryLaunchTest(_ChargedBase):
             (roads.VALIDATING_ISSUE, LABEL_VALIDATING),
             driven.github.label_history,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

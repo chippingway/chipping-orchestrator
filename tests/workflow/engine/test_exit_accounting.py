@@ -139,7 +139,3 @@ def _commits(launch: support.Launch) -> None:
     """The disposition landed through a guarded commit over the caller's synced reading."""
     commit = _report_commits.ReportCommit(launch.gh, launch.issue, launch.state)
     commit.lands(launch.state, _DISPOSITION)
-
-
-if __name__ == "__main__":
-    unittest.main()

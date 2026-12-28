@@ -87,7 +87,3 @@ class UnitPathsTest(unittest.TestCase):
         self.assertIsNotNone(refusal)
         self.assertTrue(refusal.startswith(f"{self.legacy} is a hand-written unit"), refusal)
         self.assertIn(f"rm {self.legacy}", refusal)
-
-
-if __name__ == "__main__":
-    unittest.main()

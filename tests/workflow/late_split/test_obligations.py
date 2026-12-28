@@ -69,7 +69,3 @@ class ObligationOpacityTest(unittest.TestCase):
                 self.assertTrue(
                     LateObligations(**{held: "[1]"}).is_opaque,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

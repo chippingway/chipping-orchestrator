@@ -178,7 +178,3 @@ class HandoffShapeTest(unittest.TestCase):
         for record in records:
             with self.subTest(record=record.__name__):
                 self.assertTrue(record.__dataclass_params__.frozen)
-
-
-if __name__ == "__main__":
-    unittest.main()

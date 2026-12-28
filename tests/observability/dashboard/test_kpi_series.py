@@ -125,7 +125,3 @@ class DailyKpiSeriesTest(unittest.TestCase):
         self.assertEqual(
             (series.cost, series.tokens, series.done), ([], [], []),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

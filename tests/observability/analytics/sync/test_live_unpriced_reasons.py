@@ -139,7 +139,3 @@ class LiveUnpricedReasonsTest(unittest.TestCase):
         )
         held = sorted(len(exit_row.unpriced_reasons) for exit_row in listed)
         self.assertEqual(tuple(held), _LISTED)
-
-
-if __name__ == "__main__":
-    unittest.main()

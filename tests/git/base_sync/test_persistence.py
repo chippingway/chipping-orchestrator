@@ -510,7 +510,3 @@ def _aborts(owed: _Owed):
     return context, partial(
         recovery_holds._answers_an_unreadable_checkout, context, None, settles_over_a_reset=owed,
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

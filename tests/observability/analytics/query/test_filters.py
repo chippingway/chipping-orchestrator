@@ -213,7 +213,3 @@ class FilterScopeTest(unittest.TestCase):
         for scoped, expected in scopes:
             with self.subTest(scoped=scoped):
                 self.assertEqual(scoped, expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

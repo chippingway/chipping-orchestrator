@@ -575,7 +575,3 @@ class SubjectMovedMeanwhileTest(unittest.TestCase, support.VerificationEvidenceC
             self.moves(elsewhere)
             self.gh.write_pinned_state(self.issue, elsewhere)
         return found
-
-
-if __name__ == "__main__":
-    unittest.main()

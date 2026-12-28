@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-from unittest import TestCase, main, mock
+from unittest import TestCase, mock
 
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.observability.analytics import settings as analytics_settings
@@ -263,7 +263,3 @@ class _LosesTheCapture:
         if state.get(_held.CAPTURED) != over.get(_held.CAPTURED):
             self._github.pinned_failures.lost.add(issue.number)
         return type(self._github).edit_pinned_state(self._github, issue, state, over=over)
-
-
-if __name__ == "__main__":
-    main()

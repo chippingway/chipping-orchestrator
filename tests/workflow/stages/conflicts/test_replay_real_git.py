@@ -280,7 +280,3 @@ class AuthoredChangeRealGitTest(_real_replay._RealReplayCase, unittest.TestCase)
         return _late_push._publishes(
             gate, TOPIC_BRANCH, self._entered(gate, candidate),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

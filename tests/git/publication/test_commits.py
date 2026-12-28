@@ -289,7 +289,3 @@ class BoundAmendmentTest(_CommittedRepositoryMixin, unittest.TestCase):
         self.assertEqual(
             commits._commit_message(self.repo, HEAD_REVISION), INTERLOPER_MESSAGE,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

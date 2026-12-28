@@ -337,7 +337,3 @@ class ReportOnlyReplyTest(unittest.TestCase):
                     "_head_sha", MagicMock(return_value=support.PUBLISHED_SHA),
                 ):
             return _disposition._run_left_commits(_TEST_SPEC, state, prepared)
-
-
-if __name__ == "__main__":
-    unittest.main()

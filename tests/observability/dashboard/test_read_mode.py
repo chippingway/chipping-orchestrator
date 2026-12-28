@@ -195,7 +195,3 @@ class DbUnconfiguredMessageTest(unittest.TestCase):
     def _analytics(self) -> ModuleType:
         """The holder instance the knob a page reads is bound on."""
         return import_module(_ANALYTICS_SETTINGS)
-
-
-if __name__ == "__main__":
-    unittest.main()

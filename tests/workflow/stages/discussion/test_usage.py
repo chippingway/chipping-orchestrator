@@ -82,7 +82,3 @@ class DiscussionUsageTest(unittest.TestCase, _DiscussionWorkflowMixin):
             ),
             (PARK_DISCUSSION_PLAN_INVALID, 1, 1),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

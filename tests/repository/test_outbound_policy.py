@@ -178,7 +178,3 @@ class AgentBridgeTest(unittest.TestCase):
         )
         self.assertEqual(started.returncode, 0, started.stderr)
         return sorted(images.docker("inspect", "--format", _ADDRESSES, name).stdout.split())
-
-
-if __name__ == "__main__":
-    unittest.main()

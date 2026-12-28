@@ -212,7 +212,3 @@ class VerifyIdentityReadingTest(
         self.assertEqual([ran.status for ran in run.attempted_commands], [run.status])
         self.assertFalse(run.is_reusable)
         return run, baseline
-
-
-if __name__ == "__main__":
-    unittest.main()

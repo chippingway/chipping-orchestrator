@@ -118,7 +118,3 @@ class ReopenedPlanPrTest(ClosedOwnerCase, unittest.TestCase):
             [_PR_RECONCILE_FAILED],
         )
         self.assertEqual(self._labels(seeded), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

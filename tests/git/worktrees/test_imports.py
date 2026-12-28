@@ -43,7 +43,3 @@ class ReportingChannelTest(unittest.TestCase):
             for name, logger in _bound_loggers(owner):
                 with self.subTest(owner=owner, name=name):
                     self.assertEqual(logger.name, _LIFECYCLE_SPELLING)
-
-
-if __name__ == "__main__":
-    unittest.main()

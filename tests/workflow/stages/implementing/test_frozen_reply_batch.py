@@ -397,7 +397,3 @@ class OwnershipTest(_ParkedThread):
                     self.assertEqual(batch.delivery.entries, ())
                     self.assertEqual(batch.regrounding.rendered_text, "")
                     self.assertEqual(self._watermark(), self.floor)
-
-
-if __name__ == "__main__":
-    unittest.main()

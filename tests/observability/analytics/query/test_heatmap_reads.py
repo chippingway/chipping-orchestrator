@@ -117,7 +117,3 @@ class HourlyHeatmapReadTest(unittest.TestCase):
                 ("ts AT TIME ZONE 'UTC'", "%s * INTERVAL '1 hour'"),
             )
             self.assertEqual(bindings[:2], (tz_offset, tz_offset))
-
-
-if __name__ == "__main__":
-    unittest.main()

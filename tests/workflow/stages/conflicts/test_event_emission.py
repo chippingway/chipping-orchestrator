@@ -123,7 +123,3 @@ class ResolvingConflictEventEmissionTest(
         self.assertEqual(len(closed), 1)
         self.assertEqual(closed[0]["stage"], "resolving_conflict")
         self.assertEqual(closed[0]["pr_number"], self.pr_number)
-
-
-if __name__ == "__main__":
-    unittest.main()

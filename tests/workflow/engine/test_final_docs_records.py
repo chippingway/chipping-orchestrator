@@ -181,7 +181,3 @@ class FinalHeadLicenseTest(unittest.TestCase):
                 moves_it(self.state)
 
                 self.assertFalse(_final_docs.answers_for(self.state, self.run))
-
-
-if __name__ == "__main__":
-    unittest.main()

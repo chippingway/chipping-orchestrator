@@ -93,7 +93,3 @@ class StopParkRoomTest(unittest.TestCase):
             pinned.get("park_reason"),
             pinned.get("reviewer_cyber_policy_floor_comment_id") == world.issue.comments[-1].id,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

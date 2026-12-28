@@ -357,7 +357,3 @@ class WireClientArtifactTest(support.WireBackend, _VerificationContract, unittes
 
 class FakeClientArtifactTest(support.FakeBackend, _VerificationContract, unittest.TestCase):
     """The contract, over the double stage tests publish through."""
-
-
-if __name__ == "__main__":
-    unittest.main()

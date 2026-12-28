@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import unittest
 from unittest.mock import patch
 
 from orchestrator.git import branch_transport, commands
@@ -567,7 +566,3 @@ class ClassifiedCandidatesTest(_eligibility_case._CandidateTestCase):
         self.assertEqual(
             tuple(verdict.eligible for verdict in verdicts), (True, False),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

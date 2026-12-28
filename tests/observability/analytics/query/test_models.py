@@ -280,7 +280,3 @@ class TraceResultAliasTest(unittest.TestCase):
         # A second field would let the two spellings hold different values;
         # the property is what keeps one stored column behind both names.
         self.assertNotIn(RESULT_FIELD, IssueEventRow.__dataclass_fields__)
-
-
-if __name__ == "__main__":
-    unittest.main()

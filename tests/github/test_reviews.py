@@ -270,7 +270,3 @@ class ReviewOwnershipTest(unittest.TestCase):
             GitHubClient._latest_review_states_for_head,
             _reviews.latest_review_states_for_head,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

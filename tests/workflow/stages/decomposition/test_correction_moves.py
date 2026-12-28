@@ -296,7 +296,3 @@ class RetirementTest(unittest.TestCase, support.CorrectionTickCase):
             reading.set(field, written)
             self.github.write_pinned_state(issue, reading)
         return self._edit(issue, state, **kwargs)
-
-
-if __name__ == "__main__":
-    unittest.main()

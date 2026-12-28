@@ -650,7 +650,3 @@ class SpentLedgerTest(_PatchedWorkflowMixin, unittest.TestCase):
         deleted = seeded.swept(self, _DELETED)
 
         self.assertEqual(deleted.refs, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

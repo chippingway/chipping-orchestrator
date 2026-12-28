@@ -71,7 +71,3 @@ class SpentLedgerLateAdjudicationTest(unittest.TestCase):
             pinned.get(KEY_PARK_REASON), _run_limit_values.PARK_AGENT_RUN_LIMIT,
         )
         self.assertEqual(pinned.get(_run_ledger_values.AGENT_RUNS_USED), _ALLOWANCE)
-
-
-if __name__ == "__main__":
-    unittest.main()

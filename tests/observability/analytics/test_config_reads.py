@@ -75,7 +75,3 @@ class CapturedHolderTest(unittest.TestCase):
         )
         self.assertTrue(settings.track_skill_triggers)
         self.assertRaises(AttributeError, attrgetter("log_path"), settings)
-
-
-if __name__ == "__main__":
-    unittest.main()

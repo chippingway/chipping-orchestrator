@@ -660,7 +660,3 @@ class FreshReadingTest(unittest.TestCase, _Publication):
                     ),
                     (1, {**found, **repointed}, True),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

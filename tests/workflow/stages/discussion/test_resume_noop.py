@@ -182,7 +182,3 @@ class DiscussionResumeNoopTest(unittest.TestCase, _DiscussionWorkflowMixin):
         self.assertEqual(gh.recorded_events, [])
         self.assertEqual(gh.write_state_calls, writes_before)
         self._assert_reply_unconsumed(gh, issue, park_reason)
-
-
-if __name__ == "__main__":
-    unittest.main()

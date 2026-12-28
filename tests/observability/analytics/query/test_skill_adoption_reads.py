@@ -768,7 +768,3 @@ class SkillAdoptionProvenanceTest(unittest.TestCase):
                     sessions=1,
                     adopted=1,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

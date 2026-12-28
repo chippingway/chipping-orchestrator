@@ -207,7 +207,3 @@ class RetireRestartTest(unittest.TestCase):
         return dataclasses.replace(
             _support.measured_generation(), **{**marker, **damaged},
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -553,8 +553,3 @@ def _one_consumer():
         phase=LatePhase.CLEANING_UP,
         obligations=LateObligations().with_consumers((_support.CHILD_NUMBER,)),
     )
-
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -220,7 +220,3 @@ class UnconfiguredLaunchTest(unittest.TestCase):
         self.assertEqual(completed.returncode, answer.returncode, completed.stderr)
         self.assertRegex(completed.stdout, answer.stdout)
         self.assertRegex(completed.stderr, answer.stderr)
-
-
-if __name__ == "__main__":
-    unittest.main()

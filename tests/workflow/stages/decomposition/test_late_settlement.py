@@ -378,7 +378,3 @@ def _half_settled_state() -> dict:
         _stage_support.KEYS.source_sha: _stage_support.CANDIDATE_SHA,
         _stage_support.KEYS.exempt_sha: _stage_support.CANDIDATE_SHA,
     }
-
-
-if __name__ == "__main__":
-    unittest.main()

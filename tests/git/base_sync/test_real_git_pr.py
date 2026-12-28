@@ -174,7 +174,3 @@ class ForeignPushRealGitTest(_OpenPullRequestCase, unittest.TestCase):
         ).strip()
         run_git("update-ref", f"refs/heads/{PR_BRANCH}", foreign, cwd=self._remote)
         return foreign
-
-
-if __name__ == "__main__":
-    unittest.main()

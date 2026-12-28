@@ -602,7 +602,3 @@ class PublishedRetirementRaceTest(PublishedSplitCase, unittest.TestCase):
             ],
             [STATE_PENDING],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

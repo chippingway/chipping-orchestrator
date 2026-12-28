@@ -405,7 +405,3 @@ class WireContractTest(unittest.TestCase):
         return pinned_state_from_comment(
             comment, trusted_login=_BOT_LOGIN, issue_number=_ISSUE_NUMBER,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

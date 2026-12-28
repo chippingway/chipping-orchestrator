@@ -95,7 +95,3 @@ class LayeringTest(unittest.TestCase):
             imported == root or imported.startswith(f"{root}.")
             for root in _ALLOWED_ROOTS
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

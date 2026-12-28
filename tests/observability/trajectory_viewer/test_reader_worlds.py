@@ -34,7 +34,3 @@ class ReparsedEnvironmentTest(unittest.TestCase):
             named = (Path(work_dir) / "a.jsonl", Path(work_dir) / "b.jsonl")
             resolved = tuple(_resolved(log_path) for log_path in named)
         self.assertEqual(resolved, named)
-
-
-if __name__ == "__main__":
-    unittest.main()

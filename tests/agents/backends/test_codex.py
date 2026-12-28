@@ -333,7 +333,3 @@ class CodexLastMessageTest(unittest.TestCase):
         # so the returned path points at an already-unlinked scratch file.
         with _codex.codex_last_message_file() as scratch_path:
             return scratch_path
-
-
-if __name__ == "__main__":
-    unittest.main()

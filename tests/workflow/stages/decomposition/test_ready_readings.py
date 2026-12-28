@@ -196,7 +196,3 @@ def _edited_on_github(field: str, gh: FakeGitHubClient, issue) -> None:
 def _edit_behind(gh: FakeGitHubClient, request: str, field: str) -> _support.LandsAfter:
     """The issue's `field` edited on GitHub (`_edited_on_github`) behind the answer to the tick's first `request`."""
     return _support.LandsAfter(gh, request, 1, partial(_edited_on_github, field))
-
-
-if __name__ == "__main__":
-    unittest.main()

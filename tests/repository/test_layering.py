@@ -381,7 +381,3 @@ class DependencyDirectionTest(unittest.TestCase):
                     target == fact or target.startswith(f"{fact}.")
                     for target in reached
                 ))
-
-
-if __name__ == "__main__":
-    unittest.main()

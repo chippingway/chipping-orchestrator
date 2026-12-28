@@ -113,7 +113,3 @@ class GuardedReleaseTest(unittest.TestCase, support.FixingReportCase):
             (None, crash.UNDELIVERABLE, 1),
         )
         self.assertTrue(posted_comment_contains(self.gh, crash.UNPUBLISHABLE_PHRASE))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -345,7 +345,3 @@ class _EditsTheIssue:
         return _agent(
             session_id=support.DEV_SESSION, last_message=self._message,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

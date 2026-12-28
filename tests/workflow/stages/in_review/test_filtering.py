@@ -696,7 +696,3 @@ class InReviewAllowlistFeedbackFilterTest(
 
                 allowlist_patches[RUN_AGENT].assert_not_called()
                 self._assert_allowed_feedback(bookmark_key, gh)
-
-
-if __name__ == "__main__":
-    unittest.main()

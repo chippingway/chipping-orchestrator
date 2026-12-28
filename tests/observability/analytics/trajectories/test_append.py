@@ -84,7 +84,3 @@ class TrajectoryAppendTest(unittest.TestCase):
             )
             self.assertFalse(path.exists())
             self.assertTrue(any("could not write" in message for message in log_output))
-
-
-if __name__ == "__main__":
-    unittest.main()

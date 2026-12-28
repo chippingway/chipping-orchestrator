@@ -441,7 +441,3 @@ class MutationGuardTest(LateCase, unittest.TestCase):
         self.assertNotIn(_support.KEYS.verdict, self._pinned())
         self.assertTrue(self._pinned().get(_support.KEYS.awaiting))
         self.assertIn("read-only", self.github.posted_comments[-1][1])
-
-
-if __name__ == "__main__":
-    unittest.main()

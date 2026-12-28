@@ -241,7 +241,3 @@ class ConcurrentRotationTest(unittest.TestCase):
         """The reader with `rotates` run on the log ahead of the first `times` reads of a copy."""
         rotating = _RotatesAhead(_event_log._named_in, rotates, self.event_path, times)
         return patch.object(_event_log, "_named_in", rotating)
-
-
-if __name__ == "__main__":
-    unittest.main()

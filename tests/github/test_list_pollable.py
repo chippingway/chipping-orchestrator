@@ -244,7 +244,3 @@ def _polled_numbers(gh: FakeGitHubClient) -> set[int]:
         pollable_issue.number
         for pollable_issue in gh.list_pollable_issues()
     }
-
-
-if __name__ == "__main__":
-    unittest.main()

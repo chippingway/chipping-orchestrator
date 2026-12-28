@@ -229,7 +229,3 @@ class DecomposeSizingPolicyTest(unittest.TestCase):
         for safeguard in _SKILL_SAFEGUARDS:
             with self.subTest(safeguard=safeguard):
                 self.assertIn(safeguard, skill_text)
-
-
-if __name__ == "__main__":
-    unittest.main()

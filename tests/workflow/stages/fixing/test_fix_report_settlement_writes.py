@@ -229,7 +229,3 @@ class _MovedUnderTheSettlement(_OnTheSettlement):
     def meets(self) -> None:
         """Have another road write its evidence, which the edit then finds moved."""
         commit_support.another_road(self.case.github, self.case.issue, **_EVIDENCE)
-
-
-if __name__ == "__main__":
-    unittest.main()

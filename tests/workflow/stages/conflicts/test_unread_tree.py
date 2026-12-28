@@ -197,7 +197,3 @@ class ConflictReadableTreeTest(unittest.TestCase, _UnreadTreeMixin):
             )[0]
 
         mocks[RUN_AGENT].assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

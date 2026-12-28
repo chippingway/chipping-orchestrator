@@ -475,7 +475,3 @@ class RecreationTest(_LifecycleCase):
         kept = {_CLAIM: _CLAIM_TEXT, _RETIREMENT: _OWED if owed else _SETTLED}
         expected = (_STARTED, mark, history, kept, owed, _FILE_TOKENS)
         self.assertEqual(_FOUND(records[-1]), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

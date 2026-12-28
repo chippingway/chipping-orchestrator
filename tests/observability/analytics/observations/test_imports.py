@@ -88,7 +88,3 @@ class LayeringTest(unittest.TestCase):
         for owner in _OWNERS:
             with self.subTest(owner=owner):
                 self.assertEqual(_reaches_beyond(owner), ())
-
-
-if __name__ == "__main__":
-    unittest.main()

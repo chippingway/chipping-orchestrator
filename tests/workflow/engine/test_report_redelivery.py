@@ -96,7 +96,3 @@ class OwedReportRedeliveryTest(unittest.TestCase):
                 for asked in ({}, {"unread": None})
             )
         self.assertEqual(answered, (False, None))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -250,6 +250,3 @@ class ReworkTotalsTest(unittest.TestCase):
         total, rework = kpis.rework_totals(())
         self.assertTrue(total.is_empty)
         self.assertTrue(rework.is_empty)
-
-if __name__ == "__main__":
-    unittest.main()

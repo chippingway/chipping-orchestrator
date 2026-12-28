@@ -88,7 +88,3 @@ class RecoveredWorkCheckoutTest(unittest.TestCase):
         self.world.seeds(awaiting_human=True, park_reason="agent_failed", user_content_hash="before-the-edit")
 
         self.world.refuses(self)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -132,7 +132,3 @@ class FlushRowcountTest(unittest.TestCase):
         )
         self.assertEqual(counters.inserted, 0)
         self.assertEqual(counters.skipped_duplicate, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

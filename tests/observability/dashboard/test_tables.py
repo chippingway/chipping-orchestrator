@@ -118,7 +118,3 @@ class CellReadingsTest(unittest.TestCase):
         # than a zero, and the column it lands in is right-aligned numerals.
         self.assertEqual(tables.int_or_zero(None), 0)
         self.assertEqual(tables.int_or_zero("4"), 4)
-
-
-if __name__ == "__main__":
-    unittest.main()

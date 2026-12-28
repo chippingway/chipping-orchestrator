@@ -231,7 +231,3 @@ class SnapshotMoveRecoveryTest(support.CapturedRunCase, unittest.TestCase):
         with failing:
             self.recovers()
         return head, captured
-
-
-if __name__ == "__main__":
-    unittest.main()

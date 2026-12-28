@@ -179,7 +179,3 @@ class WorkingDirectoryTest(unittest.TestCase):
                 self.assertRaisesRegex(UnitSyntaxError, re.escape(refusal)),
             ):
                 working_directory(rvalue, _SPECIFIERS)
-
-
-if __name__ == "__main__":
-    unittest.main()

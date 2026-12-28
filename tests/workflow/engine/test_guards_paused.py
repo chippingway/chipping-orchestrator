@@ -273,7 +273,3 @@ class QuestionLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
                 "awaiting_human",
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

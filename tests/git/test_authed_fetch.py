@@ -239,7 +239,3 @@ class AuthedFetchSerializationTest(unittest.TestCase):
             "concurrent fetches against one target_root were not "
             "serialized; they race on refs/remotes/<remote>/<base> locks",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

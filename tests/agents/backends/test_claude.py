@@ -173,7 +173,3 @@ class ClaudeLastMessageGatingTest(unittest.TestCase):
             )
         self.assertFalse(agent_result.interrupted)
         self.assertEqual(agent_result.last_message, "partial work so far")
-
-
-if __name__ == "__main__":
-    unittest.main()

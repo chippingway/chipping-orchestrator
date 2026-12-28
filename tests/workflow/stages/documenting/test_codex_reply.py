@@ -37,7 +37,3 @@ class CodexDocsReplyTest(unittest.TestCase, _FreshDocumentingFixture):
         self.assertEqual(str(github.workflow_label(issue)), "in_review")
         self.assertEqual(state.get("docs_verdict"), "no_change")
         self.assertFalse(state.get("awaiting_human", False))
-
-
-if __name__ == "__main__":
-    unittest.main()

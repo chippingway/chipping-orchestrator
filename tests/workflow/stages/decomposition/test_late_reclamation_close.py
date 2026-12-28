@@ -198,7 +198,3 @@ def _owing_both() -> SeededUmbrella:
         snapshot=LateResourceState.RETAINED,
         owner=OwnerSeed(label=WorkflowLabel.UMBRELLA, closed=False),
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

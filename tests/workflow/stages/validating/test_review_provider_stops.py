@@ -380,7 +380,3 @@ class ProviderStopScopeTest(unittest.TestCase, CodexReviewTicks):
         notice = github.posted_comments[-1][1]
         self.assertNotIn(LIMIT_HEADLINE, notice)
         self.assertNotIn(FLAG_HEADLINE, notice)
-
-
-if __name__ == "__main__":
-    unittest.main()

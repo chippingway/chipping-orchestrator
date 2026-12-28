@@ -563,7 +563,3 @@ class RefusedProvenanceTest(unittest.TestCase):
         self.assertFalse(decided.is_inherited)
         self.assertIsNone(decided.snapshot)
         self.assertIn(reason, decided.refusal or "")
-
-
-if __name__ == "__main__":
-    unittest.main()

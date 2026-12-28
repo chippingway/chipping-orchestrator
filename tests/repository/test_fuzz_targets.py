@@ -274,7 +274,3 @@ class EntryPointTest(unittest.TestCase):
             self.assertIn("INITED cov:", completed.stdout)
             for owner in owners:
                 self.assertIn(f"INFO: Instrumenting {owner}\n", completed.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -278,7 +278,3 @@ class PullRequestMixinOwnerTest(unittest.TestCase):
             _pull_requests.GitHubPullRequestMixin,
             GitHubClient.__mro__,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

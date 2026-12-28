@@ -113,7 +113,3 @@ class ChromeColorTest(unittest.TestCase):
         self.assertEqual(palette.BORDER, "#e6e8ef")
         self.assertEqual(palette.GRID, "#eef0f5")
         self.assertEqual(palette.SURFACE, "#f0f1f6")
-
-
-if __name__ == "__main__":
-    unittest.main()

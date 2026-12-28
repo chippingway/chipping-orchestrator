@@ -152,7 +152,3 @@ class TotalCostTest(unittest.TestCase):
             ),
         )])
         self.assertEqual(summary.total_cost, _REPORTED)
-
-
-if __name__ == "__main__":
-    unittest.main()

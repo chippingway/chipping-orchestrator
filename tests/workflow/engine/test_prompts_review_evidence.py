@@ -443,7 +443,3 @@ class DeclarationContractTest(unittest.TestCase):
             [(_record_support.SUITE, 1), (PROBE, 1), (PROBE, 1)],
         )
         self.assertEqual([line for line in ENTRIES.splitlines() if line not in shown], [])
-
-
-if __name__ == "__main__":
-    unittest.main()

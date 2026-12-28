@@ -249,6 +249,3 @@ class UncapturedReplayTest(support.CapturedRunCase, unittest.TestCase):
         unmade = (self.runs(), self.pushes.call_count, self.developer.call_count)
         self.assertEqual(unmade, (0, 0, 0))
         self.assertEqual(support.announced(self), [])
-
-if __name__ == "__main__":
-    unittest.main()

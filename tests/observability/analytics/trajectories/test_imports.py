@@ -118,7 +118,3 @@ class LayeringTest(unittest.TestCase):
             planted = _imported_orchestrator_modules(caller)
             with self.subTest(caller=caller):
                 self.assertIn(_qualified(owner), planted)
-
-
-if __name__ == "__main__":
-    unittest.main()

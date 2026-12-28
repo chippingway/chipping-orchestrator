@@ -182,7 +182,3 @@ class CascadingPickerTest(unittest.TestCase):
         picker.render_run_picker(st, _cohort())
         drawn = "".join(call.args[0] for call in st.markdown.call_args_list)
         self.assertIn(f"Run #{_OTHER_ISSUE} · {REPO}", drawn)
-
-
-if __name__ == "__main__":
-    unittest.main()

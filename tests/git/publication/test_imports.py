@@ -69,7 +69,3 @@ class LoggerChannelTest(unittest.TestCase):
         # Operators filter and attach handlers on this prefix, so it is a
         # published name that outranks the module layout beneath it.
         self.assertEqual(_OWNER_MODULES[_LOGGER_OWNER].log.name, _LOGGER_NAME)
-
-
-if __name__ == "__main__":
-    unittest.main()

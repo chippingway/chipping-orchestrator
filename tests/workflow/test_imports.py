@@ -337,7 +337,3 @@ class PytestReaderDirectionTest(unittest.TestCase):
                 self.assertEqual(probe.returncode, 0, msg=probe.stderr)
                 above = [name for name in _PYTEST_READER[:depth] if name in probe.modules]
                 self.assertEqual(above, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

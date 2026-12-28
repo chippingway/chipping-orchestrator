@@ -212,7 +212,3 @@ class EndedPullRequestTest(unittest.TestCase, support.ReportEvidenceCase):
                 setattr(self.pull_request, ending, over)
 
                 self.assertEqual(self.publication().verdict, support.ENDED)
-
-
-if __name__ == "__main__":
-    unittest.main()

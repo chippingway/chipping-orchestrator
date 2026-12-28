@@ -190,7 +190,3 @@ class MeasuredRebaseRealGitTest(_AdjudicatedRebaseCase, unittest.TestCase):
         self.assertTrue(_exemption_reading.is_exempt(durable, accepted))
         self.assertFalse(_rewrite_reading.carries_rewrite_authorization(durable))
         self.assertEqual(events_of(self, EVENT_TRANSFER), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

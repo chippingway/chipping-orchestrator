@@ -228,7 +228,3 @@ class AdoptionTest(unittest.TestCase):
         self.assertEqual(self.github.pinned_data(_support.PARENT), pinned)
         self.assertEqual(bool(said), stranded is not None)
         self.assertIn(stranded or "", said)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -271,7 +271,3 @@ class RollbackStartTest(_DisposableData):
             self.analytics_db, "start-cluster", support.IMAGE, str(directory), str(backup), container,
             str(support.free_ports(1)[0]),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

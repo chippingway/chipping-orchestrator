@@ -245,7 +245,3 @@ class PromptRequirementsTest(_support._ParkedThread, unittest.TestCase):
         self.assertNotIn(_SAID_BEFORE, replacement.text)
         self.assertNotEqual(replacement.requirements_revision, before)
         self.assertEqual(replacement.requirements_revision, content_hash._compute_user_content_hash(self.issue, set()))
-
-
-if __name__ == "__main__":
-    unittest.main()

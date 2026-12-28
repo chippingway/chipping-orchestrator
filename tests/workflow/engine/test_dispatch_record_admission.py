@@ -13,7 +13,6 @@ run as ever.
 from __future__ import annotations
 
 import functools
-import unittest
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import SUPPORTED_SCHEMA_VERSION, PinnedState
@@ -201,7 +200,3 @@ def _said_refused(output: list[str], issue_number: int, found) -> bool:
         and f"found schema_version {found!r}, supported {SUPPORTED_SCHEMA_VERSION}" in line
         for line in output
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

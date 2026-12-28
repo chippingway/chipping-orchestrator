@@ -178,7 +178,3 @@ class ResolvingConflictLivePauseTest(unittest.TestCase, _ResolvingConflictMixin)
         launched.held(self, gh, CONFLICT_ISSUE)
         self.assertNotIn((CONFLICT_ISSUE, "workflow:validating"), gh.label_history)
         _assert_drift_pause_state(self, gh)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Direct-script launch shape for the analytics page's entry path."""
+"""Direct-script launch shape for the analytics page's and the trajectory viewer's entry paths."""
 from __future__ import annotations
 
 import os
@@ -28,15 +28,9 @@ _ORCH_PREFIX = f"{_ORCH}."
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The file a launcher is pointed at, kept as a one-entry inventory because the
-# cases below are written against a launch shape rather than one path.
-_SCRIPTS = ((_ORCH, "apps", "analytics_dashboard.py"),)
+_APPS = f"{_ORCH}.apps"
 
-_LAUNCH_MODULES = (f"{_ORCH}.apps.analytics_dashboard",)
-
-# What the shim exists for: a name under the package that resolves only once
-# the repo root is on `sys.path`, and that a decoy parent cannot answer for.
-_COMPOSED = f"{_ORCH}.observability.dashboard.page_pipeline"
+_ANALYTICS_PAGE = "analytics_dashboard"
 
 # The bare name the entry path may reach its shim through under a script
 # launch. It may not be probed on the package path, where a stray copy of it
@@ -73,8 +67,8 @@ def _is_dependency_world(name: str) -> bool:
     return _is_launch_world(name) or name.partition(".")[0] in _DASHBOARD_GROUP
 
 
-class ScriptPathLaunchTest(unittest.TestCase):
-    """Guard `streamlit run` on the page's file.
+class _PageLaunch:
+    """Guard `streamlit run` on one page's file, and the package import of its entry path.
 
     Streamlit executes the file as a top-level script via `runpy` with only
     the *script's* directory on `sys.path` (not the repo root), so a naked
@@ -85,10 +79,15 @@ class ScriptPathLaunchTest(unittest.TestCase):
     file with a non-`__main__` run name so `main()` is not invoked.
     """
 
-    def test_each_target_runs_off_the_script_dir(self) -> None:
-        for parts in _SCRIPTS:
-            with self.subTest(script=parts[-1]):
-                self.assertIn("main", self._launched(parts))
+    # The page's module under `orchestrator.apps`.
+    page: str
+    # What the shim exists for: a name under the package that resolves only
+    # once the repo root is on `sys.path`, and that a decoy parent cannot
+    # answer for.
+    composed: str
+
+    def test_the_page_runs_off_the_script_dir(self) -> None:
+        self.assertIn("main", self._launched())
 
     def test_a_stale_parent_cannot_shadow_the_repo(self) -> None:
         # With only the script's directory on `sys.path`, importing
@@ -97,49 +96,19 @@ class ScriptPathLaunchTest(unittest.TestCase):
         # every later absolute import through it. The shim adds the repo root
         # without importing `orchestrator.*` first, so the real package
         # resolves even with a decoy parent behind the script dir on the path.
-        for parts in _SCRIPTS:
-            with self.subTest(script=parts[-1]), tempfile.TemporaryDirectory() as decoy_root:
-                # A bare `orchestrator` package with none of the real
-                # submodules, standing in for a stale install.
-                decoy_package = Path(decoy_root) / _ORCH
-                decoy_package.mkdir()
-                (decoy_package / "__init__.py").write_text("")
-                self.assertIn("main", self._launched(parts, decoy_root))
-
-    def _launched(
-        self,
-        parts: tuple[str, ...],
-        decoy_root: str | None = None,
-    ) -> dict[str, Any]:
-        """Run one target the way a launcher does, and read the shim back."""
-        script = _REPO_ROOT.joinpath(*parts)
-        with _launch_sandbox(_is_launch_world):
-            _strip_repo_root(_REPO_ROOT)
-            if decoy_root is not None:
-                sys.path.insert(0, decoy_root)
-            sys.path.insert(0, str(script.parent))
-            _drop_modules(_is_launch_world)
-            namespace = runpy.run_path(str(script), run_name="not_main")
-            # The composition the passes defer is what the shim is for, so
-            # resolving it is what says the repo root landed -- and, with a
-            # decoy parent on the path, that the real package answered.
-            self.assertEqual(import_module(_COMPOSED).__name__, _COMPOSED)
-            return namespace
-
-
-class StrayHelperShadowTest(unittest.TestCase):
-    """A package import resolves its shim qualified, never by bare name."""
+        with tempfile.TemporaryDirectory() as decoy_root:
+            # A bare `orchestrator` package with none of the real
+            # submodules, standing in for a stale install.
+            decoy_package = Path(decoy_root) / _ORCH
+            decoy_package.mkdir()
+            (decoy_package / "__init__.py").write_text("")
+            self.assertIn("main", self._launched(decoy_root))
 
     def test_a_stray_helper_stays_unimported(self) -> None:
-        # An unrelated top-level `bootstrap` earlier on `sys.path` would
-        # otherwise shadow the real helper or fail the import outright, so no
-        # bare name may be probed on the package path.
-        for module_name in _LAUNCH_MODULES:
-            with self.subTest(module=module_name):
-                self._imported_past_the_strays(module_name)
-
-    def _imported_past_the_strays(self, module_name: str) -> None:
-        """Import one entry path with every bare name booby-trapped."""
+        # A package import resolves its shim qualified, never by bare name: an
+        # unrelated top-level `bootstrap` earlier on `sys.path` would otherwise
+        # shadow the real helper or fail the import outright, so no bare name
+        # may be probed on the package path.
         with _launch_sandbox(_is_launch_world), tempfile.TemporaryDirectory() as stray_dir:
             for helper in _BARE_HELPERS:
                 # A stray that detonates on import, so a bare probe fails
@@ -148,13 +117,40 @@ class StrayHelperShadowTest(unittest.TestCase):
                 stray.write_text(_STRAY_HELPER)
             sys.path.insert(0, stray_dir)
             _drop_modules(_is_launch_world)
-            self.assertTrue(hasattr(import_module(module_name), "main"))
+            entry = import_module(f"{_APPS}.{self.page}")
+            self.assertTrue(hasattr(entry, "main"))
             for helper in _BARE_HELPERS:
                 self.assertNotIn(helper, sys.modules)
 
+    def _launched(self, decoy_root: str | None = None) -> dict[str, Any]:
+        """Run the page's file the way a launcher does, and read the shim back."""
+        script = _REPO_ROOT / _ORCH / "apps" / f"{self.page}.py"
+        with _launch_sandbox(_is_launch_world):
+            _strip_repo_root(_REPO_ROOT)
+            if decoy_root is not None:
+                sys.path.insert(0, decoy_root)
+            sys.path.insert(0, str(script.parent))
+            _drop_modules(_is_launch_world)
+            namespace = runpy.run_path(str(script), run_name="not_main")
+            # The composition the page defers is what the shim is for, so
+            # resolving it is what says the repo root landed -- and, with a
+            # decoy parent on the path, that the real package answered.
+            self.assertEqual(import_module(self.composed).__name__, self.composed)
+            return namespace
+
+
+class AnalyticsPageLaunchTest(_PageLaunch, unittest.TestCase):
+    page = _ANALYTICS_PAGE
+    composed = f"{_ORCH}.observability.dashboard.page_pipeline"
+
+
+class TrajectoryViewerLaunchTest(_PageLaunch, unittest.TestCase):
+    page = "trajectory_dashboard"
+    composed = f"{_ORCH}.observability.trajectory_viewer.page_render"
+
 
 class LazyDependencyTest(unittest.TestCase):
-    """Naming the entry path costs neither the group nor the chart owners.
+    """Naming the analytics page's entry path costs neither the group nor the chart owners.
 
     The polling tick loads `orchestrator.*` modules at process start, so an
     entry path that imported Streamlit -- or a chart owner, and Plotly behind
@@ -163,18 +159,8 @@ class LazyDependencyTest(unittest.TestCase):
     """
 
     def test_the_path_costs_no_dashboard_group(self) -> None:
-        for module_name in _LAUNCH_MODULES:
-            with self.subTest(module=module_name):
-                self._imported_hermetically(module_name)
-
-    def _imported_hermetically(self, module_name: str) -> None:
-        """Import one entry path into a world holding none of the optionals."""
         with _launch_sandbox(_is_dependency_world), patch.dict(os.environ, _hermetic_env(), clear=True):
             _drop_modules(_is_dependency_world)
-            import_module(module_name)
+            import_module(f"{_APPS}.{_ANALYTICS_PAGE}")
             for absent in (*_DASHBOARD_GROUP, _CHARTS):
                 self.assertNotIn(absent, sys.modules)
-
-
-if __name__ == "__main__":
-    unittest.main()

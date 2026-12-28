@@ -177,7 +177,3 @@ class ContradictedLineageTest(LateSplitCase, unittest.TestCase):
         seeded = self.github.read_pinned_state(self.issue)
         _lineage.write_late_ancestry(seeded, self.ancestry)
         self.github.seed_state(self.issue.number, **seeded.state_data)
-
-
-if __name__ == "__main__":
-    unittest.main()

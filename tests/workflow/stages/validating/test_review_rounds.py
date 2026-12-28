@@ -169,7 +169,3 @@ class OwedPublicationRoundTest(unittest.TestCase):
         return _late_gate_models._Spends(
             fields=((_state._REVIEW_ROUND, _SPENT_ROUNDS + 1),),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

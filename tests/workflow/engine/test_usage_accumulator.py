@@ -728,7 +728,3 @@ class ReviewerRunUsageAccumulationTest(unittest.TestCase, _PatchedWorkflowMixin)
         assert_only_accounted(self, before, state, beside=REVIEWER_LAUNCH_KEYS)
         self.assertNotEqual(state.get("park_reason"), "reviewer_failed")
         self.assertFalse(state.get("awaiting_human"))
-
-
-if __name__ == "__main__":
-    unittest.main()

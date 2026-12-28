@@ -211,7 +211,3 @@ class TransportConfigProbeTest(unittest.TestCase):
                 HTTP_PROXY_KEY,
                 commands._unsafe_local_transport_config(repo),
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

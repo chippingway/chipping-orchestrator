@@ -132,7 +132,3 @@ class SquashRewriteRealGitTest(
         )
         marker.unlink()
         return marker
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -370,7 +370,3 @@ class CandidateProofTest(unittest.TestCase):
             proven.failure, models.MeasurementFailure.CANDIDATE_UNREADABLE,
         )
         self.assertEqual(proven.sha, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

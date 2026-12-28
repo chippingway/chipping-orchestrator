@@ -345,7 +345,3 @@ class UnpayableDebtTest(unittest.TestCase, _Readings):
 
         self.gh.report_failures.unreadable.add(support.PR_NUMBER)
         self.assertFalse(self.refuses_for_good(pending))
-
-
-if __name__ == "__main__":
-    unittest.main()

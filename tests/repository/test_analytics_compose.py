@@ -255,7 +255,3 @@ class AnalyticsComposeStartTest(_CopiedService):
         project.compose(data_dir, "up", "--detach", "--pull", "never", **settings)
         self.assertEqual(int(_docker("wait", project.name).stdout), _CONFIG_ERROR)
         return _docker("logs", project.name).stderr
-
-
-if __name__ == "__main__":
-    unittest.main()

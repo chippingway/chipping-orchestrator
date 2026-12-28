@@ -109,7 +109,3 @@ class StreamedOutputTest(unittest.TestCase):
         run_git("add", "-A", cwd=repo)
         run_git("commit", "-qm", "blob", cwd=repo)
         return run_git("rev-parse", f"HEAD:{BLOB_NAME}", cwd=repo).strip()
-
-
-if __name__ == "__main__":
-    unittest.main()

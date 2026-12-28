@@ -202,7 +202,3 @@ class HandedEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
                 ):
                     self.assertIsNone(self.handed())
                     self.assertIn(refusal, support.logged_refusal(logged))
-
-
-if __name__ == "__main__":
-    unittest.main()

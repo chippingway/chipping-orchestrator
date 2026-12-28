@@ -138,7 +138,3 @@ class GeneratedReportFilterTest(unittest.TestCase, _PatchedWorkflowMixin):
         settled = _report_settlement.read_current_report(github.read_pinned_state(issue))
         self.assertNotIn(settled.location.comment_id, github.pinned_data(ISSUE)["orchestrator_comment_ids"])
         return settled.location.comment_id
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -202,7 +202,3 @@ class NarrowSurfaceTest(unittest.TestCase):
                         owner.startswith((package, composed)),
                         f"{package} publishes {name} from {owner}",
                     )
-
-
-if __name__ == "__main__":
-    unittest.main()

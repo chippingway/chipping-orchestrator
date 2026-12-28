@@ -118,7 +118,3 @@ class WorkingDirectoryTest(UnitEnvironmentCase):
         self.write(f"{_UNIT_DROP_INS}/20-user.conf", "[Service]\nWorkingDirectory=%h/%u\n")
 
         self.assertEqual(unit_environment.unit_working_directory(_USER), f"{self.home}/{_USER}")
-
-
-if __name__ == "__main__":
-    unittest.main()

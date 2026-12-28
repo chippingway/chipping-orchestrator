@@ -247,7 +247,3 @@ class AmbiguousReceiptTest(OrphanAdoptionCase, unittest.TestCase):
         self.assertEqual(len(self.github.created_child_issues), 1)
         self.assertEqual(self._recorded(), [first.number])
         self.assertEqual(self._pinned()[KEY_CONSUMERS], [first.number])
-
-
-if __name__ == "__main__":
-    unittest.main()

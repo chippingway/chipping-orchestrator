@@ -170,7 +170,3 @@ class DiscussionFollowupPromptTest(unittest.TestCase):
         # The agent answers a specific human by number, so who said what has
         # to survive into the prompt rather than arriving as anonymous text.
         self.assertIn(f"> @{_REPLY_AUTHOR}: {_REPLY_BODY}", self.prompt)
-
-
-if __name__ == "__main__":
-    unittest.main()

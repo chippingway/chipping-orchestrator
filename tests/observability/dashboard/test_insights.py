@@ -94,7 +94,3 @@ class UnpricedWindowTest(unittest.TestCase):
         banners = insights.compute_insights(failing)
         self.assertEqual([banner.severity for banner in banners], [_ERROR])
         self.assertNotIn("priced", banners[0].message)
-
-
-if __name__ == "__main__":
-    unittest.main()

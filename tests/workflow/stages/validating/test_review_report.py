@@ -732,7 +732,3 @@ class SubjectCoverageTest(unittest.TestCase, world._ReviewedReports):
             (LATE_REVIEWER, False),
         )
         self.assertNotIn((ISSUE, LABEL_DOCUMENTING), self.github.label_history)
-
-
-if __name__ == "__main__":
-    unittest.main()

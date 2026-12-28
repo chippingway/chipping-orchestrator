@@ -145,7 +145,3 @@ class ChargedLateAdjudicationTest(unittest.TestCase):
 
     def _pinned(self) -> dict:
         return self.github.pinned_data(LATE_ISSUE_NUMBER)
-
-
-if __name__ == "__main__":
-    unittest.main()

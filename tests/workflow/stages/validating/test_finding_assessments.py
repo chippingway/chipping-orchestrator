@@ -207,7 +207,3 @@ class RefreshedReportTest(unittest.TestCase, _refresh._RefreshedReports):
         self.rebased()
         refreshed = self.refreshed(_refresh.fresh())[_world.RUN_AGENT]
         self.assertNotIn(attachments.FINDING_ASSESSMENTS, refreshed.call_args.args[1])
-
-
-if __name__ == "__main__":
-    unittest.main()

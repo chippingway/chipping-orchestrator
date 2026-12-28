@@ -63,7 +63,3 @@ class RemoteEvidenceTest(unittest.TestCase, support.ReportEvidenceCase):
                 self.checkout.remote = reading
 
                 self.assertEqual(self.evidence().verdict, support.DEFER)
-
-
-if __name__ == "__main__":
-    unittest.main()

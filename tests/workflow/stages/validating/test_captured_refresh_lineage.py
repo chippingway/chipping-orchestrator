@@ -273,7 +273,3 @@ class HeldDocsLineageTest(_docs._ChangedDocsWalk, unittest.TestCase):
         """One dispatch of the recovery, git answering whether the docs commit descends as `descends`."""
         with seam_patch("_descends", MagicMock(return_value=descends)):
             self.dispatched()
-
-
-if __name__ == "__main__":
-    unittest.main()

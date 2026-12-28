@@ -512,7 +512,3 @@ class CycleIdentityTest(LateCase, unittest.TestCase):
         spawn.assert_called_once()
         self.assertEqual(outcome.adjudication.verdict, LateVerdict.QUESTION)
         self.assertEqual(self._pinned().get(_support.KEYS.run_cycle_id), NEXT_CYCLE_ID)
-
-
-if __name__ == "__main__":
-    unittest.main()

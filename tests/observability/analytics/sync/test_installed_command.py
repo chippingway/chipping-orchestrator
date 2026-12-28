@@ -120,7 +120,3 @@ class InstalledCommandTest(unittest.TestCase):
         with jsonl_log([sample_record()]) as log_path:
             exported = {"ANALYTICS_LOG_PATH": str(log_path), "ANALYTICS_DB_URL": self._url}
             return launch_installed(self._site_packages, self._home, ("-c", _REPORT_THE_DIAL), exported)
-
-
-if __name__ == "__main__":
-    unittest.main()

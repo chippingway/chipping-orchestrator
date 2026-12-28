@@ -298,7 +298,3 @@ class HandoffCheckoutTest(unittest.TestCase):
         if state.get(key):
             _switch(self.repo.worktree, commits=commits)
         return written
-
-
-if __name__ == "__main__":
-    unittest.main()

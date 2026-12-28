@@ -223,7 +223,3 @@ class SnapshotRoundTripTest(unittest.TestCase):
                 _delete(remote, ref=built),
                 refs.SnapshotOutcome.ABSENT,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

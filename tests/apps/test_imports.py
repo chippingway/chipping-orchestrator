@@ -63,7 +63,3 @@ class AppImportCostTest(unittest.TestCase):
             for dependency in _DASHBOARD_GROUP:
                 with self.subTest(app=app, dependency=dependency):
                     self.assertNotIn(dependency, planted)
-
-
-if __name__ == "__main__":
-    unittest.main()

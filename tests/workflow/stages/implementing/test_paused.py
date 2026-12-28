@@ -353,7 +353,3 @@ class ImplementingLivePauseRetryWindowTest(unittest.TestCase, _PatchedWorkflowMi
         # returns leaving durable state untouched.
         self.assertIsNone(self._state.get("dev_session_id"))
         self.assertTrue(self._state.get(AWAITING_HUMAN))
-
-
-if __name__ == "__main__":
-    unittest.main()

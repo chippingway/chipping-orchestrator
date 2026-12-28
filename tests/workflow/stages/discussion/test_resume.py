@@ -230,7 +230,3 @@ class DiscussionResumeTest(unittest.TestCase, _DiscussionWorkflowMixin):
         self.assertIn(
             f"> {_support.DISCUSSION_RESPONSE}", gh.posted_comments[-1][1],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

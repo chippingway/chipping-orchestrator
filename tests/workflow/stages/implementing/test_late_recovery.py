@@ -523,7 +523,3 @@ class RetiredParkTest(_consent_case._ParkedCase, unittest.TestCase):
                 self.assertEqual(
                     parked.get(_state._PARK_REASON), reason if stands else None,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

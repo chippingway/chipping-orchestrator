@@ -119,7 +119,3 @@ class RefusalCatchTest(unittest.TestCase):
         found = [where for module in modules for where in _in_module(module, root)]
 
         self.assertEqual(found, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

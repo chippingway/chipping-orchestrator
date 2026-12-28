@@ -385,7 +385,3 @@ class ConflictExternalMovementTest(unittest.TestCase, _ContentUpdateMixin):
         if head:
             github.get_pr(CONFLICT_PR).head.sha = head
         return github, self._reconciled(github, issue)[1]
-
-
-if __name__ == "__main__":
-    unittest.main()

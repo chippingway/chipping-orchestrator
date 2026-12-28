@@ -516,7 +516,3 @@ class SentenceBoundReceiptTest(_SaidCase, unittest.TestCase):
         if gone:
             self._deletes(said)
         return retracted
-
-
-if __name__ == "__main__":
-    unittest.main()

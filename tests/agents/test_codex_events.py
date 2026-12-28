@@ -94,7 +94,3 @@ class CodexTurnFailureTest(unittest.TestCase):
                     _codex_events.codex_turn_failure(stdout),
                     _codex_events.CodexTurnFailure("", None),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

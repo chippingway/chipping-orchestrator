@@ -98,7 +98,3 @@ class RebaseFailureRoutingUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
         self.assertEqual(state.get(KEY_PARK_REASON), reason)
         self.assertEqual(len(self.gh.posted_comments), 1)
         self.assertIn(message_fragment, self.gh.posted_comments[0][1])
-
-
-if __name__ == "__main__":
-    unittest.main()

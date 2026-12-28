@@ -213,7 +213,3 @@ class RestartedCycleTest(
             ),
             run_agent=_agent(last_message="never asked"),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

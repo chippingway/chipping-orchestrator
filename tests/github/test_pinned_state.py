@@ -648,7 +648,3 @@ class PinnedAdmissionMatrixTest(unittest.TestCase):
         self.assertIn("unsupported schema_version 2", state.refusal_reason)
         candidates = ({_SCHEMA_VERSION: 1}, {_SCHEMA_VERSION: 2, "field": "value"}, {})
         self.assertFalse(any(state.reads_as(candidate) for candidate in candidates))
-
-
-if __name__ == "__main__":
-    unittest.main()

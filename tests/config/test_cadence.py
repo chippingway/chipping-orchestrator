@@ -237,7 +237,3 @@ class DependencyPollCadenceConfigTest(unittest.TestCase):
                 )
                 self.assertIn(_config_cases._DEPENDENCY_POLL_ENV, error_message)
                 self.assertIn(spelling, error_message)
-
-
-if __name__ == "__main__":
-    unittest.main()

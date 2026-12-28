@@ -62,7 +62,3 @@ class NormalizeSubmissionTest(unittest.TestCase):
             (True, True),
         )
         self.assertIs(submission.fn, request.fn)
-
-
-if __name__ == "__main__":
-    unittest.main()

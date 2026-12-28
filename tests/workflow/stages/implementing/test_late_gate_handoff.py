@@ -600,6 +600,3 @@ class MovedCheckoutRecoveryTest(support._GateCase, unittest.TestCase):
             "dev_agent": "codex",
             "dev_session_id": _DEV_SESSION,
         })
-
-if __name__ == "__main__":
-    unittest.main()

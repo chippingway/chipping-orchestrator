@@ -57,7 +57,3 @@ class CollectionCoercionTest(unittest.TestCase):
     def test_a_list_is_handed_back_to_be_walked(self) -> None:
         raw_steps = [{"kind": "tool_call"}]
         self.assertIs(coercion.as_list(raw_steps), raw_steps)
-
-
-if __name__ == "__main__":
-    unittest.main()

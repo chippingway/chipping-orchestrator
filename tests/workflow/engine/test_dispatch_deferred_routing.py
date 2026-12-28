@@ -225,7 +225,3 @@ class ParkedWithNoCycleTest(ObservedCloseCase, unittest.TestCase):
                 reading=_poll_models._PollReading(closed=True),
             )
         return dispatched
-
-
-if __name__ == "__main__":
-    unittest.main()

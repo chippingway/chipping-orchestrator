@@ -88,7 +88,3 @@ class _RestartedBehindTheClaim:
                 github, self._case._spec(), _deferral.OWNER_NUMBER, closed=owner,
             ) as held:
                 self._case.assertFalse(held, "the other poller holds the owner")
-
-
-if __name__ == "__main__":
-    unittest.main()

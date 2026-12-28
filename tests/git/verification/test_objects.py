@@ -110,7 +110,3 @@ class ObjectKindTest(unittest.TestCase):
             answers = partial(_ending_the_lookup, ended, commands._git_hardened)
             with self.subTest(status=status), patch.object(commands, "_git_hardened", answers):
                 self.assertIsNone(objects._object_kind(self.work, ABSENT))
-
-
-if __name__ == "__main__":
-    unittest.main()

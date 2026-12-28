@@ -209,7 +209,3 @@ class UnlandedAbandonmentTest(support.CapturedRunCase, unittest.TestCase):
         said = (support.announced(self), self.pushes.call_count, self.developer.call_count)
         self.assertEqual(said, ([], 0, 0))
         self.assertEqual(self.runs(), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

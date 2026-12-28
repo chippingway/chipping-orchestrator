@@ -122,7 +122,3 @@ class DiscussionBaseObjectTest(unittest.TestCase):
         # opens in: the tick fetched once, and a sibling PR merged since.
         self.advanced_base = _commit_file(self.upstream, LATER_FILE, LATER_TEXT)
         self.plan_head = _commit_file(self.worktree, PLAN_PATH, PLAN_TEXT)
-
-
-if __name__ == "__main__":
-    unittest.main()

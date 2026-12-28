@@ -236,7 +236,3 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
             ),
             ("handed_off", 0, None, TRIGGER_ID, (1, 1)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

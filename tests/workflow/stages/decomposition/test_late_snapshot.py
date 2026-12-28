@@ -198,7 +198,3 @@ class SnapshotIdentityTest(LateSplitCase, unittest.TestCase):
     def test_the_owner_is_the_module_the_stage_names(self) -> None:
         # A mock aimed anywhere else would let the real transport run.
         self.assertIn("_snapshot_for_split", _late_snapshot.__dict__)
-
-
-if __name__ == "__main__":
-    unittest.main()

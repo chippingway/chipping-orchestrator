@@ -165,7 +165,3 @@ class SideBySideTest(_ProbeCase):
         self.assertEqual(tuple(probes), targets)
         self.assertEqual(len(launcher.scripts), len(targets))
         self.assertIs(probes[_TARGET], recorded)
-
-
-if __name__ == "__main__":
-    unittest.main()

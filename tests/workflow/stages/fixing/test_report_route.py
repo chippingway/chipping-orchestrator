@@ -363,7 +363,3 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
             return self._run_fixing(
                 scenario.github, scenario.issue, **run_options,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

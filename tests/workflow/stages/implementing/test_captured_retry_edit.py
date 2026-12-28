@@ -99,7 +99,3 @@ class RetryBesideAnEditTest(unittest.TestCase, _held.HeldCaptureTicks):
     def _finished(self):
         """What the retried conversation comes back as: its report."""
         return _agent(session_id=_SESSION, last_message=_reported())
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -123,7 +123,3 @@ class DiscussionSessionLockTest(unittest.TestCase, _DiscussionWorkflowMixin):
         spawn_call = mocks[_support.RUN_AGENT].call_args
         self.assertEqual(spawn_call.args[0], backend)
         self.assertEqual(spawn_call.kwargs["options"].extra_args, extra_args)
-
-
-if __name__ == "__main__":
-    unittest.main()

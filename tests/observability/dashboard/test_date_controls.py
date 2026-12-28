@@ -118,7 +118,3 @@ class PresetChoiceTest(unittest.TestCase):
             [options["format_func"](preset) for preset in options["options"]],
             ["3D", "7D", "30D", "All"],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

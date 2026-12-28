@@ -114,7 +114,3 @@ class PackagedLimitsTest(unittest.TestCase):
             text=True,
             check=False,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

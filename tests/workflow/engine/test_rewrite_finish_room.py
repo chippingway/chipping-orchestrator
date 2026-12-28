@@ -326,7 +326,3 @@ class ExactRoomTest(unittest.TestCase):
 
         self.assertEqual(world.finalizes(finish=finish), FinishOutcome.ROUTED)
         self.assertEqual(sum(map(len, world.said())), 2)
-
-
-if __name__ == "__main__":
-    unittest.main()

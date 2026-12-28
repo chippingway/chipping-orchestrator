@@ -134,7 +134,3 @@ class ConnectionEvictionTest(_ConnectionScopeCase):
         for _ in range(2):
             self.assertIs(_opened_with(connect, db_url=DB_URL), cached)
         self.assertEqual(connect.urls, [DB_URL])
-
-
-if __name__ == "__main__":
-    unittest.main()

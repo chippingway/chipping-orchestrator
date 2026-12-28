@@ -119,7 +119,3 @@ class StackTotalTest(unittest.TestCase):
         self.assertEqual(
             totals, [_INPUT_TOKENS + _OUTPUT_TOKENS + _CACHE_TOKENS],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

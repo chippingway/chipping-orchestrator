@@ -109,7 +109,3 @@ class AcceptedIdentityTest(GuardedLateCase, unittest.TestCase):
         for key in _support.IDENTITY_KEYS:
             with self.subTest(key=key):
                 self.assertNotIn(key, pinned)
-
-
-if __name__ == "__main__":
-    unittest.main()

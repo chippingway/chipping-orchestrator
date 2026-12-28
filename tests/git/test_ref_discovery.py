@@ -159,7 +159,3 @@ class RefListingTest(unittest.TestCase):
 
         self.assertIsNone(listed)
         self.assertIsNone(run_recorder.args)
-
-
-if __name__ == "__main__":
-    unittest.main()

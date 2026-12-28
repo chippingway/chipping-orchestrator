@@ -97,7 +97,3 @@ class BaseStandingTest(unittest.TestCase):
 def _standing(repository: RewriteRepository, candidate, onto: str) -> _BaseStanding:
     """Where `candidate`'s head stands against `onto` in `repository`'s worktree."""
     return rewrite_facts._standing_on_the_remote_base(repository.spec, repository.worktree, candidate, onto)
-
-
-if __name__ == "__main__":
-    unittest.main()

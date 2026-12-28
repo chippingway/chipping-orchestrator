@@ -315,7 +315,3 @@ class CapExemptSubmitTest(unittest.TestCase):
         )
         self.assertTrue(started.wait(timeout=EVENT_TIMEOUT_SECONDS))
         self.assertEqual(scheduler.active_count(PRIMARY_REPO), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -347,7 +347,3 @@ class RefusedPermitTest(_AdjudicatedRecoveryCase):
             (len(self._events_of(MEASUREMENT_EVENT)), self._events_of(TRANSFER_EVENT)), (1, []),
         )
         self.assertFalse(pinned.get(fixtures.KEY_AWAITING_HUMAN))
-
-
-if __name__ == "__main__":
-    unittest.main()

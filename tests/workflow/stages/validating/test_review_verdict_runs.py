@@ -138,7 +138,3 @@ class ForeignRunTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
         requested = verdict == _verdicts.CHANGES_REQUESTED
         self.finishes(**(_disposed.fixing() if requested else _disposed.ON_THE_HEAD))
         return before
-
-
-if __name__ == "__main__":
-    unittest.main()

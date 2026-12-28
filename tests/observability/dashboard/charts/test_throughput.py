@@ -111,7 +111,3 @@ class ThroughputFigureTest(unittest.TestCase):
         fig = throughput.done_per_day_bars(_ROWS)
         self.assertEqual(fig.layout.height, _THROUGHPUT_HEIGHT)
         self.assertEqual(fig.layout.yaxis.title.text, "resolved")
-
-
-if __name__ == "__main__":
-    unittest.main()

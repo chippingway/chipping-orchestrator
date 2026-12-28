@@ -339,7 +339,3 @@ class ResolvingConflictDriftSettlementTest(
             self.assertEqual(
                 pinned.get(LAST_ACTION_COMMENT_ID), READ_THROUGH,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

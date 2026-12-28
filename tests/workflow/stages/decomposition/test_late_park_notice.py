@@ -168,7 +168,3 @@ class NoticeKeyTest(unittest.TestCase):
         # the exact state this field exists to make impossible.
         self.assertNotIn(PARK_NOTICE, _late_keys.LATE_STATE_KEYS)
         self.assertEqual(PARK_NOTICE, KEYS.park_notice)
-
-
-if __name__ == "__main__":
-    unittest.main()

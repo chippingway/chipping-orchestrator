@@ -96,7 +96,3 @@ class PermitOnlyGateTest(unittest.TestCase):
         return _gate._decided(
             self.gate, LateGeneration(), MEASURED_CANDIDATE_SHA,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

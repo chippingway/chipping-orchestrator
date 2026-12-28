@@ -1464,7 +1464,3 @@ def _assert_shown(case: unittest.TestCase, findings: str, shown: str) -> None:
         review_verification._parse_verification_outcome(shown, _SUBJECT),
         _VerificationRefusal.MISSING,
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

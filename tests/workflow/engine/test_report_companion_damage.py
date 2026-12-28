@@ -297,7 +297,3 @@ class ForeignParkTest(unittest.TestCase, support.ReportTransactionCase):
 
         support.assert_parked(self)
         self.assertTrue(self.state.get(support.AWAITING_HUMAN))
-
-
-if __name__ == "__main__":
-    unittest.main()

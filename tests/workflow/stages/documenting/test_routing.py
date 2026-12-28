@@ -167,7 +167,3 @@ class DocumentingLabelRoutingTest(unittest.TestCase):
 
         self.assertEqual(gh.posted_comments, [])
         self.assertEqual(gh.write_state_calls, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

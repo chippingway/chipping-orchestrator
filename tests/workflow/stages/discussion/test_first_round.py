@@ -227,7 +227,3 @@ class DiscussionFirstRoundTest(unittest.TestCase, _DiscussionWorkflowMixin):
         self.assertEqual(gh.posted_comments, [])
         self.assertEqual(gh.write_state_calls, before_writes)
         self.assertEqual(gh.recorded_events, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

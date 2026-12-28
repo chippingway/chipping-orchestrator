@@ -5,7 +5,6 @@
 import json
 import os
 import tempfile
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -446,10 +445,6 @@ class RecordAgentExitTrajectoryTimelineTest(_support.RecordAgentExitTrajectorySu
             self.assertEqual(steps[3][_KIND_KEY], _USER_MESSAGE_KIND)
             self.assertIn(_REDACTION_MARKER, steps[3][_CONTENT_KEY])
             self.assertNotIn(secret, json.dumps(_read_records(t_path)[0]))
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RecordAgentExitInvocationTest(_support.RecordAgentExitTrajectorySupport):

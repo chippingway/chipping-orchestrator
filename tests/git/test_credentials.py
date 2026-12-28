@@ -183,7 +183,3 @@ class TokenAdmissionTest(unittest.TestCase):
             )
 
         self.assertFalse(askpass.exists())
-
-
-if __name__ == "__main__":
-    unittest.main()

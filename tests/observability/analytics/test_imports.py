@@ -172,7 +172,3 @@ class LayeringTest(unittest.TestCase):
                     _qualified(_ENVIRONMENT_OWNER),
                     _imported_orchestrator_modules(adapter),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

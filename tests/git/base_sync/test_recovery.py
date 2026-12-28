@@ -139,7 +139,3 @@ class RolledBackDebtTest(unittest.TestCase):
             MagicMock(return_value=fixtures._git_result(returncode=returncode)),
         ):
             yield
-
-
-if __name__ == "__main__":
-    unittest.main()

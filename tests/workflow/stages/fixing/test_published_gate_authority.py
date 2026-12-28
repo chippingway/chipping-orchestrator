@@ -231,7 +231,3 @@ class ParkedProseTest(_ParkedFixRound, unittest.TestCase):
         )
         self._authorize()
         self._assert_pushed_once(self._measured(added_lines=PAST_THE_CEILING))
-
-
-if __name__ == "__main__":
-    unittest.main()

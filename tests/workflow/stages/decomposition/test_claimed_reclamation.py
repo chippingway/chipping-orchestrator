@@ -291,7 +291,3 @@ class _ClaimNotingDelete(RecordedDelete):
         """Note the consumer's claim, then answer as the remote would."""
         self.claimable_during.append(claimable(self._repo_id, _CONSUMER, elsewhere=True))
         return super().__call__(spec, cwd, ref=ref, sha=sha)
-
-
-if __name__ == "__main__":
-    unittest.main()

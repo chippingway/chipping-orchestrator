@@ -90,7 +90,3 @@ class AnchoredCaptureTest(unittest.TestCase):
 
     def _handled(self, _gh, _spec, issue, _target) -> None:
         self.handled.append(issue.number)
-
-
-if __name__ == "__main__":
-    unittest.main()

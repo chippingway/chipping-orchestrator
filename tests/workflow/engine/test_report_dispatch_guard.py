@@ -380,7 +380,3 @@ class RewriteDebtDispatchTest(unittest.TestCase, support.ReportTransactionCase):
         ) as dispatched:
             _issue_processing._process_issue(self.gh, _TEST_SPEC, self.issue)
             return dispatched.call_count
-
-
-if __name__ == "__main__":
-    unittest.main()

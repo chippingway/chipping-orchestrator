@@ -384,7 +384,3 @@ class DiscussionWaitIsRecordedOnceTest(_DiscussionParkRecordCase):
         # tick that met that wait wrote nothing at all.
         self.assertTrue(gh.pinned_data(issue.number)[KEY_AWAITING_HUMAN])
         self.assertEqual(records, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

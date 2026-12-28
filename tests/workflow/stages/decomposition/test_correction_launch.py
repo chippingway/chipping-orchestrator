@@ -276,7 +276,3 @@ class LaunchRoomTest(unittest.TestCase):
         self.assertEqual(standing, _STANDING.ELIGIBLE)
         self.assertEqual(len(honored.observed), 1)
         self.assertEqual(world.record()[support.USED], _DIGIT_EDGE + 1, "the held charge is started, not paid again")
-
-
-if __name__ == "__main__":
-    unittest.main()

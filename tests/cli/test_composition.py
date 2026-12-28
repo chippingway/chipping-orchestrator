@@ -224,7 +224,3 @@ class ComposedExitTest(unittest.TestCase):
                 exit_code = run.main(RUN)
 
             self.assertEqual(exit_code, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

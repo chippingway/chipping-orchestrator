@@ -252,7 +252,3 @@ class BackendEfficiencyCardHtmlTest(unittest.TestCase):
         )
         self.assertIn(_ESCAPED_BACKEND, rendered)
         self.assertNotIn(_UNSAFE_BACKEND, rendered)
-
-
-if __name__ == "__main__":
-    unittest.main()

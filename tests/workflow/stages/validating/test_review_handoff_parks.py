@@ -136,7 +136,3 @@ class HandoffParkTest(_support.HandoffWorld, unittest.TestCase):
         )
         kept = self.pinned().items() >= _PARKED.items()
         return launched, left, kept, self.hands_over().call_count
-
-
-if __name__ == "__main__":
-    unittest.main()

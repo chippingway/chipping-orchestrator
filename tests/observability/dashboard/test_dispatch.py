@@ -228,7 +228,3 @@ class DashboardLoadLogTest(_LoadSupport):
         # because what it spent is the first wave rather than both.
         with self.assertNoLogs(dispatch.log, level="INFO"):
             self._run(self._plan(), drawn=_NOTHING_DRAWN)
-
-
-if __name__ == "__main__":
-    unittest.main()

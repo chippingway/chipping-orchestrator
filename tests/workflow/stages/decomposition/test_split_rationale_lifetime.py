@@ -166,7 +166,3 @@ class RestartedIssueTest(_restart.RestartCase, unittest.TestCase):
                 self.assertEqual(self._labels(), ((LATE_ISSUE_NUMBER, target),))
                 self.assertNotIn(KEY_SPLIT_RATIONALE, self._pinned())
                 self.assertIsNone(_state._recorded_split_rationale(self.github.read_pinned_state(self.issue)))
-
-
-if __name__ == "__main__":
-    unittest.main()

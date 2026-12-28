@@ -396,7 +396,3 @@ class SwitchedOffCollapseRealGitTest(
         pushed = squash_run.push_mock.call_args.kwargs
         self.assertEqual(pushed[_squash_crashes.REVISION], squashed)
         self.assertEqual(pushed[_support.LEASE], accepted)
-
-
-if __name__ == "__main__":
-    unittest.main()

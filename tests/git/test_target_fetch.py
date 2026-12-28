@@ -201,7 +201,3 @@ class AuthedTargetFetchTest(unittest.TestCase):
             any(PRIVATE_REPO_SLUG in line for line in logged),
             f"expected slug in log output, got {logged!r}",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

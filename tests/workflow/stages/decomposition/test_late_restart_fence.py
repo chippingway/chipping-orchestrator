@@ -136,7 +136,3 @@ class _FetchedBeforeTheRestart:
         snapshot.closed = snapshot.closed or self._stale
         self._stale = False
         return snapshot
-
-
-if __name__ == "__main__":
-    unittest.main()

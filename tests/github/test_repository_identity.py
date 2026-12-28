@@ -87,7 +87,3 @@ class RepositoryIdentityTest(unittest.TestCase):
         ):
             with self.subTest(head=described):
                 self.assertFalse(client.is_own_repository(named))
-
-
-if __name__ == "__main__":
-    unittest.main()

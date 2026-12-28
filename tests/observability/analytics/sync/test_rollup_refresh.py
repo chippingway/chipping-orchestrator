@@ -91,7 +91,3 @@ class RollupRefreshTest(unittest.TestCase):
         # The completion line still fires, so a log-scraping operator reads the
         # sync as the success it was.
         self.assertIn("completed in", joined)
-
-
-if __name__ == "__main__":
-    unittest.main()

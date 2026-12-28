@@ -92,7 +92,3 @@ class EquivalentSquashReadinessTest(_journey._SquashRebaseJourney, unittest.Test
         """The roles spawned, the verification gate's runs, and the commit the current evidence ran on."""
         carried = _settlement.read_current_evidence(PinnedState(state_data=self.pinned()))
         return self.roles(), self.verifications, carried.binding.tested_sha
-
-
-if __name__ == "__main__":
-    unittest.main()

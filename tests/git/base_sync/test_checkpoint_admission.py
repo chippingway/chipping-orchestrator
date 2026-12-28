@@ -57,7 +57,3 @@ class RefusedReadingCheckpointTest(unittest.TestCase):
 
                 self.assertEqual(github.pinned_data(_ISSUE), dict(_REPAIRED))
                 self.assertEqual((github.write_state_calls, state.withheld), (0, True))
-
-
-if __name__ == "__main__":
-    unittest.main()

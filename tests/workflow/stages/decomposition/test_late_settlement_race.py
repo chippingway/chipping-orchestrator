@@ -160,7 +160,3 @@ class PublishedEndingRaceTest(_PublishedRaceCase, unittest.TestCase):
 
         transport.assert_called_once()
         self.assertEqual(outcome.disposition, _LateDisposition.SETTLED)
-
-
-if __name__ == "__main__":
-    unittest.main()

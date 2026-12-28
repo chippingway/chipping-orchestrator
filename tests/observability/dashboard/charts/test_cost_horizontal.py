@@ -162,7 +162,3 @@ class RankingFigureTest(unittest.TestCase):
         )
         pinned = cost_horizontal.cost_horizontal_bars((), height=_PINNED_HEIGHT)
         self.assertEqual(pinned.layout.height, _PINNED_HEIGHT)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -348,7 +348,3 @@ class PostgresIngestionTest(unittest.TestCase):
 
     def _recorded(self, emit) -> dict:
         return budget.analytics_of(lambda: emit(self.gh, self.issue))[0]
-
-
-if __name__ == "__main__":
-    unittest.main()

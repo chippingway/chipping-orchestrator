@@ -230,7 +230,3 @@ class UnprovenCompactionTest(unittest.TestCase):
             lines[lines.index(_CODEX_COMPACTED)] = _REFUSED_WINDOW
             lines.insert(lines.index(_REFUSED_WINDOW), _REFUSED_WINDOW)
             self.assertEqual(_codex(codex_capture.SWITCHED, lines), _ZERO_PARTIAL)
-
-
-if __name__ == "__main__":
-    unittest.main()

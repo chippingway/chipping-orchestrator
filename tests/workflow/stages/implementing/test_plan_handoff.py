@@ -417,7 +417,3 @@ class AmendedPlanHandoffTest(unittest.TestCase, _HandoffTickMixin):
         self.assertEqual(
             gh.pinned_data(issue.number)[_stage_support.KEY_PLAN_PATH], _support.PLAN_PATH,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

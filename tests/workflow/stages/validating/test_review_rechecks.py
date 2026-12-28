@@ -845,7 +845,3 @@ class RoundCommitTest(unittest.TestCase, _ApprovedReports):
         """The pinned comment, and how many comments the issue and the pull request were posted."""
         posted = (len(self.github.posted_comments), len(self.github.posted_pr_comments))
         return self.pinned(), *posted
-
-
-if __name__ == "__main__":
-    unittest.main()

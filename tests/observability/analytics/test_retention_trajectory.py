@@ -171,7 +171,3 @@ class TrajectoryPruneBoundaryTest(unittest.TestCase):
             )
             self.assertEqual(removed, 0)
             self.assertTrue(any("prune" in message for message in log_output))
-
-
-if __name__ == "__main__":
-    unittest.main()

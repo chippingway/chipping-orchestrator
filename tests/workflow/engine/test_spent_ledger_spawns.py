@@ -89,7 +89,3 @@ class SpentLedgerSpawnTest(unittest.TestCase, _PatchedWorkflowMixin):
             f"{support.ALLOWANCE}/{support.ALLOWANCE} runs" in body
             for _, body in gh.posted_comments
         ))
-
-
-if __name__ == "__main__":
-    unittest.main()

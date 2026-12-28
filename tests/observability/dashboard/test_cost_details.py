@@ -280,7 +280,3 @@ class RenderTest(unittest.TestCase):
             ],
         )
         self.assertIn(f"$0.42 · {spend_text.SUBTOTAL}", markup_in(st))
-
-
-if __name__ == "__main__":
-    unittest.main()

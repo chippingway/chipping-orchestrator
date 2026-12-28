@@ -11,8 +11,6 @@ again.
 """
 from __future__ import annotations
 
-import unittest
-
 from tests.support.fakes import make_issue
 from tests.support.writer_claims import held_elsewhere
 from tests.workflow.engine import contended_refresh_support as landed
@@ -72,7 +70,3 @@ class ContendedRefreshTickTest(WriterClaimDispatchCase):
         self.assertEqual(len(self.github.posted_pr_comments), 1)
         self.assertEqual(landed.finishes(self.github), [landed.RELABEL_ONLY])
         self.assertIsNone(self.github.pinned_data(landed.ANCHORED).get(landed.KEY_PENDING_PUSH_SHA))
-
-
-if __name__ == "__main__":
-    unittest.main()

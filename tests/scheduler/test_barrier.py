@@ -9,7 +9,6 @@ in `test_barrier_drain.py`.
 from __future__ import annotations
 
 import logging
-import unittest
 
 from orchestrator.scheduler.models import SubmissionRequest
 from tests.scheduler.barrier_helpers import (
@@ -110,7 +109,3 @@ class BarrierReversalTest(_BarrierTestCase):
                 timeout=GENEROUS_BARRIER_TIMEOUT_SECONDS,
             ) as quiet:
                 self.assertTrue(quiet)
-
-
-if __name__ == "__main__":
-    unittest.main()

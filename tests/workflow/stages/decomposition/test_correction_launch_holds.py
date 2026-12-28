@@ -395,7 +395,3 @@ class LifetimeLimitTest(unittest.TestCase):
                 self.assertEqual(_ledger(world, _PARKED), left)
                 self.assertEqual(len(world.github.posted_comments), 0)
                 self.assertTrue(world.state.withheld)
-
-
-if __name__ == "__main__":
-    unittest.main()

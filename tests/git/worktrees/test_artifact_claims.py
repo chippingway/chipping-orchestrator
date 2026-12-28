@@ -390,7 +390,3 @@ class RecordedPullRequestTest(unittest.TestCase):
             _support._reasons(kept), (RetentionReason.PULL_REQUEST_UNREADABLE,),
         )
         self.assertEqual(kept[0].subject, f"#{RECORDED_PR_NUMBER}")
-
-
-if __name__ == "__main__":
-    unittest.main()

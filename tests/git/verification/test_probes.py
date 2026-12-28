@@ -295,6 +295,3 @@ class WorktreeDirtyFilesHardeningTest(unittest.TestCase):
         run_git("-c", "tag.gpgsign=false", "tag", "-a", "-m", SEED_FILE, SEED_FILE, cwd=self.work)
         listed = commands._git("for-each-ref", "--format=%(objectname)", "refs/tags", cwd=self.work)
         return listed.stdout.strip()
-
-if __name__ == "__main__":
-    unittest.main()

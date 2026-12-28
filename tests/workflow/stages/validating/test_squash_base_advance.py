@@ -74,7 +74,3 @@ class BaseAdvanceRealGitTest(
 
         self.assertTrue(squash_run.success)
         self.assertEqual(squash_run.count, APPROVED_COMMITS)
-
-
-if __name__ == "__main__":
-    unittest.main()

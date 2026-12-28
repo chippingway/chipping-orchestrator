@@ -34,7 +34,3 @@ class DependencyFreeImportTest(unittest.TestCase):
                 self.assertEqual(probe.returncode, 0, msg=probe.stderr)
                 allowed = frozenset((_ORCHESTRATOR, _PACKAGE, f"{_PACKAGE}.{owner}"))
                 self.assertLessEqual(probe.orchestrator_modules, allowed)
-
-
-if __name__ == "__main__":
-    unittest.main()

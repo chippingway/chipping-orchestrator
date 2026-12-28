@@ -245,7 +245,3 @@ def _held_record(gh: FakeGitHubClient, hold: str) -> None:
         return
     edited = dict(gh.pinned_data(_support.CHILD), schema_version=2)
     gh.seed_state(_support.CHILD, raw=True, **edited)
-
-
-if __name__ == "__main__":
-    unittest.main()

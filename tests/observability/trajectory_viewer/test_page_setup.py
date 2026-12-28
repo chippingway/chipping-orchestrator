@@ -101,7 +101,3 @@ class PageReadTest(unittest.TestCase):
             )
         self.assertEqual((page.total, page.fixture_total), (0, 0))
         self.assertEqual(page.options.repos, ())
-
-
-if __name__ == "__main__":
-    unittest.main()

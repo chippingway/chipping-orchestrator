@@ -97,7 +97,3 @@ class CompactionTotalReadTest(unittest.TestCase):
                 self.assertNotIn(absent, scan_sql)
         classes = (compactions.COMPLETE, compactions.COMPLETE, compactions.PARTIAL, compactions.PARTIAL)
         self.assertEqual(bindings, (_WINDOW_START, _WINDOW_END, _REPO, *classes, compactions.UNAVAILABLE))
-
-
-if __name__ == "__main__":
-    unittest.main()

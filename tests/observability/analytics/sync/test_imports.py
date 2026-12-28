@@ -90,7 +90,3 @@ class LayeringTest(unittest.TestCase):
             _qualified(_RUN_OWNER),
             _imported_orchestrator_modules(_qualified(_CLI_OWNER)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

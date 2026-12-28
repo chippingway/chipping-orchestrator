@@ -181,7 +181,3 @@ class SequentialTickRefetchTest(unittest.TestCase):
             patch.object(catalog, "_emit_repo_skill_catalog", Mock()),
         ):
             tick.tick(_PolledOneReadingBehind(github, polled), _TEST_SPEC)
-
-
-if __name__ == "__main__":
-    unittest.main()

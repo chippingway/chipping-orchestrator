@@ -97,7 +97,3 @@ class RecoveryParkTest(unittest.TestCase):
         self.assertIn(fragment, message)
         self.assertIn(f"#{fixtures.PR_NUMBER}", message)
         self.assertNotIn("has been reset", message)
-
-
-if __name__ == "__main__":
-    unittest.main()

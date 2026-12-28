@@ -573,7 +573,3 @@ class NoticeReplayTest(unittest.TestCase):
         self.assertEqual(self.gh.posted_comments, [])
         self.assertEqual(self.gh.write_state_calls, 0)
         self.assertIn(support.NOTICE, state.state_data)
-
-
-if __name__ == "__main__":
-    unittest.main()

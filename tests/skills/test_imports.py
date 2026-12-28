@@ -133,7 +133,3 @@ class CallSiteTest(unittest.TestCase):
         self.assertEqual(catalog.available_skills, ["scanned"])
         self.assertEqual(catalog.skill_levels, {"scanned": "user"})
         self.assertEqual(catalog.tools, ["offered"])
-
-
-if __name__ == "__main__":
-    unittest.main()

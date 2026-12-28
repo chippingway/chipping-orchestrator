@@ -391,10 +391,6 @@ class PiecedQuoteNoticeTest(GuardedLateCase, unittest.TestCase):
         self.assertLessEqual(len(said), MAX_PINNED_BODY)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RunsAndOpenersNoticeTest(GuardedLateCase, unittest.TestCase):
     """The quote that defeats a single fence AND opens HTML comments.
 

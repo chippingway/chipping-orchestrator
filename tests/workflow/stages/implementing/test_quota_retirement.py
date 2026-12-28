@@ -156,7 +156,3 @@ class QuotaRetirementLifecycleTest(quota.QuotaTicks, unittest.TestCase):
         )
         resumed = self._tick(github, issue, _REPORTED, **_PUBLISHES)[_RUN_AGENT]
         self.assertEqual(_launch(resumed), _FRESH_LAUNCH)
-
-
-if __name__ == "__main__":
-    unittest.main()

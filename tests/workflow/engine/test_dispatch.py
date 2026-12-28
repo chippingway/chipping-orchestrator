@@ -46,7 +46,3 @@ class StageHandlerLookupTest(unittest.TestCase):
         ):
             _issue_processing._route_issue_to_handler(github, spec, issue, _READY_LABEL)
         ready_handler.assert_called_once_with(github, spec, issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

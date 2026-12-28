@@ -172,7 +172,3 @@ class AuthorizationReplyRouteTest(_consent_case._ParkedCase, unittest.TestCase):
 def _drift_said(github) -> bool:
     """Whether the drift road announced itself on this thread."""
     return any(_DRIFT_NOTICE in body for _, body in github.posted_comments)
-
-
-if __name__ == "__main__":
-    unittest.main()

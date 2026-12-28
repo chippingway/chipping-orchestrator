@@ -138,7 +138,3 @@ class HandoffFieldSpellingTest(unittest.TestCase):
 
     def test_the_key_is_spelled_once(self) -> None:
         self.assertEqual(_HANDOFF, "late_collapse_handoff_sha")
-
-
-if __name__ == "__main__":
-    unittest.main()

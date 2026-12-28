@@ -261,7 +261,3 @@ class UnreadCheckoutRecoveryTest(support.CapturedRunCase, unittest.TestCase):
             self.assertIn("could not be proved", str(logged.output))
         self.assert_held(captured)
         return head, captured
-
-
-if __name__ == "__main__":
-    unittest.main()

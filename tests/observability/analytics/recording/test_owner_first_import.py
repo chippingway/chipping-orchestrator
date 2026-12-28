@@ -161,7 +161,3 @@ class OwnerFirstImportTest(unittest.TestCase):
         # one, it does not drop it.
         self.assertEqual(len(records), 2)
         self.assertEqual({record["issue"] for record in records}, {_STRANDED_ISSUE})
-
-
-if __name__ == "__main__":
-    unittest.main()

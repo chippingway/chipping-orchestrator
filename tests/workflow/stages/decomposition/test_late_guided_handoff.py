@@ -20,7 +20,6 @@ recorded as its consumers.
 """
 from __future__ import annotations
 
-import unittest
 from unittest.mock import patch
 
 from orchestrator import config
@@ -336,7 +335,3 @@ class CountedCommentHandoffTest(GuidedSplitCase):
             })
             self.issue.comments.append(counted)
         self.head = _support.REVISED_SHA
-
-
-if __name__ == "__main__":
-    unittest.main()

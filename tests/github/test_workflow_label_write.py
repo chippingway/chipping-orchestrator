@@ -339,7 +339,3 @@ class InvalidLabelWriteTest(unittest.TestCase):
                 self.assertEqual(api.sent, [])
                 self.assertEqual(client.workflow_label(issue), WorkflowLabel.IMPLEMENTING)
                 self.assertEqual(client.recorded_events, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

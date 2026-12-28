@@ -234,7 +234,3 @@ class SharedResolverRoutingTest(unittest.TestCase):
             [label.name for label in issue.labels],
             [_OBSOLETE_IMPLEMENTING, WorkflowLabel.IMPLEMENTING],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -167,7 +167,3 @@ class FanOutReadsParallelTest(unittest.TestCase):
             default_cap.parameters["max_workers"].default,
             read_mode.PARALLEL_READS_MAX_WORKERS,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -257,7 +257,3 @@ class PreparedLineTest(unittest.TestCase):
         self.assertEqual(prepared.content_hash, records.content_hash(record))
         self.assertEqual(prepared.extras, {_FUTURE_FIELD: _FUTURE_VALUE})
         self.assertEqual(prepared.columns[_EVENT_FIELD], _SAMPLE_EVENT)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -431,7 +431,3 @@ class RefusalTest(_TransferCase):
         (self.target / _CLAIMS).symlink_to(self.source / "nested", target_is_directory=True)
         before = self.snapshot()
         self.assert_refused(self.transfer(*_FORWARD), f"{_CLAIMS} is a link", before)
-
-
-if __name__ == "__main__":
-    unittest.main()

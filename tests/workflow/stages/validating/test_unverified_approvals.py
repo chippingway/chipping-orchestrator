@@ -246,7 +246,3 @@ class HeldProofTest(_proof.ApprovedVerdictWorld, unittest.TestCase):
         if says is None:
             return self.answered is None
         return says in (self.answered or "")
-
-
-if __name__ == "__main__":
-    unittest.main()

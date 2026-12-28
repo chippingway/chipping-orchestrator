@@ -566,7 +566,3 @@ class PlanPrHoldFailureTest(_HoldCase):
         self.assertTrue(hold.failed)
         self.assertFalse(hold.held)
         self.assertEqual(self.github.edited_pr_bodies, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

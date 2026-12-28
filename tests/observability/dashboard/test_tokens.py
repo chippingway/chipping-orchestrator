@@ -28,7 +28,3 @@ class TokenValueTest(unittest.TestCase):
         # cleanly in a browser without the bundled woff2 fonts.
         self.assertIn("IBM Plex Sans", tokens.FONT_FAMILY)
         self.assertIn("IBM Plex Mono", tokens.MONO_FONT_FAMILY)
-
-
-if __name__ == "__main__":
-    unittest.main()

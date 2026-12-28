@@ -302,7 +302,3 @@ class ConflictRepairedHeadTest(unittest.TestCase, _UnreadHeadMixin):
             push_branch=True,
         )[:2]
         return github, mocks, merge
-
-
-if __name__ == "__main__":
-    unittest.main()

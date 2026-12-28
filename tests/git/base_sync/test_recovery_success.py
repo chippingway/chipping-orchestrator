@@ -395,7 +395,3 @@ class MovedRecordRecoveryUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
         moves = partial(self.gh.write_pinned_state, self.gh.get_issue(ISSUE), moved)
         with patch.object(self.gh, "read_pinned_state", _RacesPastTheCall(self.gh.read_pinned_state, 1, moves)):
             scenario.run(self)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -101,7 +101,3 @@ class CodexLaunchHandoffTest(unittest.TestCase):
         with Path(day, capture.LOG_NAME).open("a", encoding="utf-8") as log:
             log.writelines(f"{line}\n" for line in appended)
         return returned
-
-
-if __name__ == "__main__":
-    unittest.main()

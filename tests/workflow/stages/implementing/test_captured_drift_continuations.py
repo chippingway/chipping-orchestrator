@@ -182,7 +182,3 @@ class CapturedHeadTest(unittest.TestCase, _HeldContinuations):
                 self.assertEqual((kept, continued[0].opened_prs), (before, []))
                 self._recovered(*continued)
                 self.published(continued[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

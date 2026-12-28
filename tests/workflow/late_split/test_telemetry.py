@@ -209,7 +209,3 @@ class FailingSinkTest(unittest.TestCase):
         ):
             payload = _emit_verdict(gh)
         self.assertEqual(payload["verdict"], "single")
-
-
-if __name__ == "__main__":
-    unittest.main()

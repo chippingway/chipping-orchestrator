@@ -278,7 +278,3 @@ class ModeSeparationTest(unittest.TestCase):
                 parsed, error = _manifest._parse_manifest(reply)
                 self.assertIsNone(parsed)
                 self.assertEqual(error, expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

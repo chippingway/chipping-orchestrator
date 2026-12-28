@@ -589,7 +589,3 @@ class HandoffWriteRaceTest(_proof.ApprovedVerdictWorld, unittest.TestCase):
         """Whether the pinned ledger of the orchestrator's own comments names the approval comment."""
         posted = [said.id for said in self.pull_request.issue_comments if _proof.APPROVAL_NOTICE in said.body]
         return posted[0] in self.pinned().get(_proof.LEDGER, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

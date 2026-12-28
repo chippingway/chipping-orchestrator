@@ -96,7 +96,3 @@ class SwitchedOffRecoveryPushTest(unittest.TestCase):
             _finish, "finalizes", MagicMock(return_value=FinishOutcome.ROUTED),
         ):
             yield
-
-
-if __name__ == "__main__":
-    unittest.main()

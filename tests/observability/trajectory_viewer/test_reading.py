@@ -118,7 +118,3 @@ class UnreadableFileTest(unittest.TestCase):
             self.assertIn(
                 "could not read trajectory log", captured.output[0],
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

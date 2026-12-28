@@ -216,7 +216,3 @@ class StandingParkTest(unittest.TestCase):
             record for record in self.github.recorded_events
             if record.get("event") == support.EVENT_LATE_FAILURE
         ]
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -225,7 +225,3 @@ class DerivedRowTest(unittest.TestCase):
         for column in columns.DERIVED_COLUMNS:
             with self.subTest(column=column):
                 self.assertIsNone(_row_cell(stage_enter, column))
-
-
-if __name__ == "__main__":
-    unittest.main()

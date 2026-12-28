@@ -370,7 +370,3 @@ class FrozenLateRecordTest(unittest.TestCase):
 
                 self.assertTrue(seen.says(_models.Reason.HANDOFF_MOVED), seen.said)
                 self.assertEqual(_support.read_capture(seen.after).stage, _records.CaptureStage.RETIRED)
-
-
-if __name__ == "__main__":
-    unittest.main()

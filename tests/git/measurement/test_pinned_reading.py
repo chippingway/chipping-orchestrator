@@ -252,7 +252,3 @@ class PlantedAttributesFileTest(unittest.TestCase):
         return additions._count_added_lines(
             self._repo.worktree, self._base, self._candidate,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

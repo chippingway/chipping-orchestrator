@@ -207,7 +207,3 @@ class LatchedInsideTheLicenceTest(
     def _latched_close(self) -> None:
         """What the polling thread does with a close it can hand nowhere."""
         self._latch_close(_TEST_SPEC.slug, LATE_ISSUE_NUMBER)
-
-
-if __name__ == "__main__":
-    unittest.main()

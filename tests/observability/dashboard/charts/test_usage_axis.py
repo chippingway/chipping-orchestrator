@@ -167,7 +167,3 @@ class UsageLayoutTest(unittest.TestCase):
         self.assertEqual(layout[_TOKEN_AXIS]["gridcolor"], palette.GRID)
         self.assertEqual(layout["title"]["text"], "Spend")
         self.assertEqual(layout["height"], usage_axis.USAGE_CHART_HEIGHT)
-
-
-if __name__ == "__main__":
-    unittest.main()

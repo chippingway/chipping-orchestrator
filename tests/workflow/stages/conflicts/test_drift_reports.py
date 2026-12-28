@@ -920,7 +920,3 @@ class ResolvingConflictSavedCandidateTest(
         ticked = self.drift([], base=conflict.behind_its_base(rebase), **checkout)
         ticked[PUSH_BRANCH].assert_not_called()
         return rebase
-
-
-if __name__ == "__main__":
-    unittest.main()

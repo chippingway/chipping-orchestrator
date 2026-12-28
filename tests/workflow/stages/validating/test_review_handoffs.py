@@ -515,7 +515,3 @@ class HandedRequestTest(_support.HandoffWorld, unittest.TestCase):
             ),
             (("reserved", 1), 1, None, 1, 1),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

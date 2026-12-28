@@ -87,7 +87,3 @@ class EvidenceRefusalTest(unittest.TestCase, support.ReportTransactionCase):
 
         self.assertEqual(support.report_comments(self), [])
         self.assertEqual(self.gh.write_state_calls, writes)
-
-
-if __name__ == "__main__":
-    unittest.main()

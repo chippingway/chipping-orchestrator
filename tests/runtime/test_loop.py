@@ -276,7 +276,3 @@ class SchedulerDrainTest(unittest.TestCase):
 
         scheduler.shutdown.assert_called_once_with(wait=True)
         self.assertTrue(state.shutdown_complete.is_set())
-
-
-if __name__ == "__main__":
-    unittest.main()

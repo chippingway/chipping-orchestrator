@@ -372,7 +372,3 @@ class UnprovedLineageTest(unittest.TestCase):
         self.assertTrue(pinned[_split.KEY_AWAITING_HUMAN])
         self.assertNotIn(_split.KEY_EXPECTED, pinned)
         self.assertEqual(_split.parks(github), [_replacement_lineage.PARK_LINEAGE_UNPROVED])
-
-
-if __name__ == "__main__":
-    unittest.main()

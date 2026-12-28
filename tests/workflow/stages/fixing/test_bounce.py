@@ -420,7 +420,3 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
             detail,
             "\n".join(body for _, body in gh.posted_comments),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

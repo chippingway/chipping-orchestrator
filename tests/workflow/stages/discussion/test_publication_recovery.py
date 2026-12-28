@@ -719,7 +719,3 @@ class DiscussionOpenRoundOwnershipTest(
             head_shas=_RECOVERED_HEAD,
             committed_paths=(self.plan_path(issue.number),),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

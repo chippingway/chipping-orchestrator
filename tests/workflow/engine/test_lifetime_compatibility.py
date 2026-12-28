@@ -169,7 +169,3 @@ class TerminalReceiptTest(unittest.TestCase, _PatchedWorkflowMixin):
         ]
         self.assertEqual(len(receipts), 1)
         return receipts[0]
-
-
-if __name__ == "__main__":
-    unittest.main()

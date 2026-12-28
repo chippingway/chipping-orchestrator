@@ -72,7 +72,3 @@ class CrossReadRaceTest(unittest.TestCase):
         self.issue.comments.append(_comment(RACED_REPLY_ID, "Do not drop the audit rows"))
         self.pr.issue_comments.append(_comment(PR_COMMENT_ID, "Also fix the typo"))
         return self.read_pull_request(asked_pr, after_id)
-
-
-if __name__ == "__main__":
-    unittest.main()

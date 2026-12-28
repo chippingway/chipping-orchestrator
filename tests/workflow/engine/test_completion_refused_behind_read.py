@@ -72,7 +72,3 @@ class RefusedBehindTheReadTest(unittest.TestCase):
                 self.assertIs(world.state.withheld, edited)
                 self.assertIn(support.FIELD, world.record())
                 self.assertIs(world.record()[support.FIELD] is None, edited)
-
-
-if __name__ == "__main__":
-    unittest.main()

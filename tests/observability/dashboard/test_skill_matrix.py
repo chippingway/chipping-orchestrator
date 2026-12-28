@@ -267,7 +267,3 @@ class SkillMatrixCellReadingsTest(unittest.TestCase):
         )
         self.assertEqual(markup.count(_ESCAPED_NAME), _NAMING_COLUMNS)
         self.assertNotIn(_NAME_WITH_MARKUP, markup)
-
-
-if __name__ == "__main__":
-    unittest.main()

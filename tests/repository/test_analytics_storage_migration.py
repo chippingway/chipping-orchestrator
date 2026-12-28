@@ -217,7 +217,3 @@ class UnlistableDirectoryTest(_CopiedScript):
                 self.assertEqual(refused.returncode, _REFUSED, refused.stderr)
                 self.assertIn("cannot be listed, so it may not be empty", refused.stderr)
         self.assertFalse(manifest.exists())
-
-
-if __name__ == "__main__":
-    unittest.main()

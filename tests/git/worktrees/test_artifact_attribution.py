@@ -142,7 +142,3 @@ class UnattributableBranchTest(unittest.TestCase):
         self.assertEqual(owned, {})
         for slug in COLLIDING_SLUGS:
             self.assertIn(slug, refusal)
-
-
-if __name__ == "__main__":
-    unittest.main()

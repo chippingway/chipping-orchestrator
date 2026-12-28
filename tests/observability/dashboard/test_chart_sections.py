@@ -149,7 +149,3 @@ class ChartSectionOrderTest(unittest.TestCase):
             ],
             TZ_OFFSET,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

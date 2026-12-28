@@ -204,7 +204,3 @@ class PytestSectionsTest(unittest.TestCase):
         for node, name in named:
             with self.subTest(node=node):
                 self.assertEqual(PytestOutput.name(node), name)
-
-
-if __name__ == "__main__":
-    unittest.main()

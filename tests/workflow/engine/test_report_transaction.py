@@ -418,7 +418,3 @@ class DamagedRecordTest(unittest.TestCase, support.ReportTransactionCase):
 
         self.assertEqual(self.state.get(support.PARK_REASON), "agent_timeout")
         self.assertTrue(self.state.get(support.AWAITING_HUMAN))
-
-
-if __name__ == "__main__":
-    unittest.main()

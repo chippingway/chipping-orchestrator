@@ -147,7 +147,3 @@ class DiscussionPlanBaseTest(unittest.TestCase, _DiscussionWorkflowMixin):
         # diff, which an operator would answer by resetting the branch.
         _, body = gh.posted_comments[0]
         self.assertIn(_NO_READING, body)
-
-
-if __name__ == "__main__":
-    unittest.main()

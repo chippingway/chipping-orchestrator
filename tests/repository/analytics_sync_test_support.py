@@ -19,12 +19,10 @@ the daemon a stand-in Docker CLI answers.
 """
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import unittest
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -57,7 +55,6 @@ ABSENT_IMAGE = "chipping-orchestrator-test:absent"
 # The line libpq matches the service's connection against.
 _PASSFILE_LINE = f"{DB_HOST}:5432:{DB_NAME}:{DB_USER}:{PASSWORD}\n"
 _OWNER_ONLY = 0o600
-_EXECUTABLE = 0o755
 _SHORT = 12
 _DOCKER = "docker"
 _STATE = ".local/state/chipping-orchestrator"
@@ -68,7 +65,7 @@ _CONFIG = ".config/chipping-orchestrator"
 # records in FAKE_RECORD each one-off container Compose is asked to run,
 # printing FAKE_SYNC_OUTPUT and exiting with FAKE_SYNC_STATUS in place of
 # running it; and hands everything else to the real CLI.
-_FAKE_DOCKER = r"""#!/bin/sh
+FAKE_DOCKER = r"""#!/bin/sh
 case "$1 $2" in
     "network inspect")
         [ -z "$FAKE_NETWORK_MISSING" ] || exit 1
@@ -180,15 +177,3 @@ def require_compose() -> None:
     """Skip unless the Compose CLI answers."""
     if not analytics.docker_answers("compose", "version"):
         raise unittest.SkipTest(COMPOSE_SKIP)
-
-
-def fake_docker(enter: Callable) -> str:
-    """A PATH that finds the stand-in Docker CLI, in a directory `enter` removes, ahead of the session's.
-
-    `enter` is a case's `enterContext`.
-    """
-    directory = Path(enter(TemporaryDirectory()))
-    fake = directory / _DOCKER
-    fake.write_text(_FAKE_DOCKER.replace("REAL", str(analytics.DOCKER)), encoding=ENCODING)
-    fake.chmod(_EXECUTABLE)
-    return f"{directory}{os.pathsep}{os.environ['PATH']}"

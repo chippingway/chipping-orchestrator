@@ -27,7 +27,3 @@ class HandleResolvingConflictDispatchTest(unittest.TestCase):
             _issue_processing._process_issue(gh, _TEST_SPEC, issue)
 
         conflict_handler.assert_called_once_with(gh, _TEST_SPEC, issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -252,7 +252,3 @@ class SquashRecoveryTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
             (stopped, ran[_world.RUN_AGENT].call_count, len(notices), self.github.label_history),
             ((None, True, ()), 0, 1, [DOCUMENTING]),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

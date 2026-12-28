@@ -7,7 +7,6 @@ import json
 import os
 import subprocess
 import sys
-import unittest
 
 from orchestrator.service.repos_entry import validate_parallel_limit
 from tests.service import add_repo_test_support as _add_repo, configure_test_support as _support
@@ -143,7 +142,3 @@ class AddRepoCommandTest(_add_repo.AddRepoCase):
             check=False,
             timeout=_RUN_TIMEOUT_SECONDS,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

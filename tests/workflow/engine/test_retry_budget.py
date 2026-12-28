@@ -530,6 +530,3 @@ class StageHoldTest(unittest.TestCase):
             owes=lambda: owes,
         )
         return gh, state, _retry_hold.park_owns_the_tick(gh, issue, state, hold)
-
-if __name__ == "__main__":
-    unittest.main()

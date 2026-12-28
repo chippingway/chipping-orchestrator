@@ -896,7 +896,3 @@ class HandleValidatingReviewerProviderStopTest(unittest.TestCase, _PatchedWorkfl
         self.assertEqual(github.write_state_calls, 0)
         self.assertEqual((github.posted_comments, github.posted_pr_comments), ([], []))
         self.assertEqual(github.label_history, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

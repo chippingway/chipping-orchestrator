@@ -227,7 +227,3 @@ class DiscussionUnreadableRoundTest(
         # operator has to look at is why git could not be asked about it.
         self.assert_worktree_preserved(mocks)
         self.assertIn(_UNREADABLE_HEAD, gh.posted_comments[0][1])
-
-
-if __name__ == "__main__":
-    unittest.main()

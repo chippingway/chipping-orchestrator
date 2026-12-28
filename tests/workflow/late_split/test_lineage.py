@@ -184,7 +184,3 @@ _FIELDS = MappingProxyType({
 _WHOLE = MappingProxyType({
     key: getattr(ancestry(), field) for key, field in _FIELDS.items()
 })
-
-
-if __name__ == "__main__":
-    unittest.main()

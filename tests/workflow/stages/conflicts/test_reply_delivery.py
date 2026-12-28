@@ -115,7 +115,3 @@ class EditedRetryTest(unittest.TestCase, conflict._ConflictDriftReportMixin):
         if options.get("comments") is not None and self.command.id in selected:
             self.command.edit("Continue, and also rename the exported field.")
         return batch
-
-
-if __name__ == "__main__":
-    unittest.main()

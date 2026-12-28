@@ -511,7 +511,3 @@ class ResolvingConflictSessionRecoveryTest(
         )
         self.assertNotIn((CONFLICT_ISSUE, LABEL_VALIDATING), github.label_history)
         self.assertTrue(github.pinned_data(CONFLICT_ISSUE).get(AWAITING_HUMAN))
-
-
-if __name__ == "__main__":
-    unittest.main()

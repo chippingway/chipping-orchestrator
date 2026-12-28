@@ -945,7 +945,3 @@ class CommitRaceTest(_world.ReviewVerdictWorld, unittest.TestCase):
     def _left(self) -> tuple:
         """The pinned comment, and every comment on the pull request."""
         return self.pinned(), len(self.pull_request.issue_comments)
-
-
-if __name__ == "__main__":
-    unittest.main()

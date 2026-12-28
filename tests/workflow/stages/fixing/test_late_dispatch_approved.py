@@ -385,10 +385,6 @@ class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
     _open_pr = support._SizeGateFixtureMixin._open_pr
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RacedCheckoutCrashTest(unittest.TestCase, _RacedCheckoutMixin):
     """The crash boundary the post-push proof has to survive.
 

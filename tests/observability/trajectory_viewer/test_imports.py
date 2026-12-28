@@ -97,7 +97,3 @@ class LayeringTest(unittest.TestCase):
             }
             with self.subTest(owner=owner):
                 self.assertEqual(bool(usage), owner not in _USAGE_FREE)
-
-
-if __name__ == "__main__":
-    unittest.main()

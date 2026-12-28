@@ -466,7 +466,3 @@ class WritePinnedStateAdmissionTest(unittest.TestCase):
                 thread = (bot_comment(_RECORDED_ID, _RECORD_BODY),) if recorded else ()
                 staged = PinnedState(comment_id=_RECORDED_ID, state_data={_BRANCH_KEY: "changed", **refused})
                 self.assert_writes_nothing(_issue(_human_reply(), *thread), staged)
-
-
-if __name__ == "__main__":
-    unittest.main()

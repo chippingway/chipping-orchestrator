@@ -770,7 +770,3 @@ class RestartRecordsTest(_fix.RestartCase, unittest.TestCase):
                     ],
                     [LATE_ISSUE_NUMBER, LATE_ISSUE_NUMBER],
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

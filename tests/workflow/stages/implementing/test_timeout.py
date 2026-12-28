@@ -563,7 +563,3 @@ class HandleImplementingTimeoutRecoveryTest(unittest.TestCase, _PatchedWorkflowM
         self.assertNotIn(malicious_url, followup)
         self.assertIn("please continue with the empty-input case", followup)
         self.assertEqual(gh.pinned_data(5)["last_action_comment_id"], RESUME_COMMENT_ID)
-
-
-if __name__ == "__main__":
-    unittest.main()

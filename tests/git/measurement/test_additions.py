@@ -361,7 +361,3 @@ class MeasurementCompositionTest(unittest.TestCase):
 
                 self.assertEqual(measured.failure, failure)
                 self.assertEqual(measured.detail, _TRANSPORT_DETAIL)
-
-
-if __name__ == "__main__":
-    unittest.main()

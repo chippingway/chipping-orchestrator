@@ -173,7 +173,3 @@ class AuthorizedPublicationTest(
         self._run_tick()
 
         self.assertEqual(self._pinned()[_KEY_RETIRED_CYCLE_ID], 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

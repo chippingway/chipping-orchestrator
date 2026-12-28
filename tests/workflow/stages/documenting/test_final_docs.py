@@ -422,7 +422,3 @@ class FinalDocsWatermarkOwnerTest(unittest.TestCase):
             seed_walk.assert_called_once()
 
         self.assertEqual(walked, SEED_WALK_ID)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -128,7 +128,3 @@ class ScopedReadTest(unittest.TestCase):
             partial(_recording_scope, conn, []),
         ):
             return scoped_reads.scoped_read(read, *read_args, **options)
-
-
-if __name__ == "__main__":
-    unittest.main()

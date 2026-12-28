@@ -182,7 +182,3 @@ class UnprovenCheckoutTest(unittest.TestCase, _DiscussionWorkflowMixin):
 
         self.assertEqual(gh.pinned_data(issue.number), recorded)
         self.assertEqual(gh.posted_comments, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

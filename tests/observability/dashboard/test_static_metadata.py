@@ -163,7 +163,3 @@ class StaticMetadataLoadTest(unittest.TestCase):
         self.assertEqual(len(st.errors), 1)
         self.assertIn(_DB_URL_KNOB, st.errors[0])
         self.assertIn(_READ_FAILED, st.errors[0])
-
-
-if __name__ == "__main__":
-    unittest.main()

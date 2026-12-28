@@ -184,7 +184,3 @@ class InvocationIdentityTest(unittest.TestCase):
         self.assertEqual(outcomes, _SETTLED_AGAIN)
         self.assertEqual(counted, _TWO_UNPRICED_RUNS)
         self.assertEqual(_accounting.counted(launch.durable), _TWO_UNPRICED_RUNS)
-
-
-if __name__ == "__main__":
-    unittest.main()

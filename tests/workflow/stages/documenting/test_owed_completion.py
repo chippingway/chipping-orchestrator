@@ -130,7 +130,3 @@ class LandedCompletionTest(evidence.EvidenceWorld, unittest.TestCase):
             (recorded.get("verification"), recorded.get("entry_head"), recorded.get("final_head")),
             (pinned.get(evidence.CHECKED_DOCS_SHA), pinned.get(evidence.DOCS_VERDICT)),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

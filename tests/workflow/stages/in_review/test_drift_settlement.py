@@ -289,7 +289,3 @@ class InReviewDriftSettlementTest(support._EditedUnderReview, unittest.TestCase)
             self.assertEqual(pinned.get(PR_LAST_COMMENT_ID), READ_THROUGH)
         self.assertEqual(pinned.get(PR_LAST_REVIEW_COMMENT_ID), 0)
         self.assertEqual(pinned.get(PR_LAST_REVIEW_SUMMARY_ID), 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

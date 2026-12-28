@@ -277,7 +277,3 @@ class CoversTheConfigurationTest(unittest.TestCase):
                 config, "VERIFY_COMMANDS", configured,
             ):
                 self.assertIs(_claims.covers_the_configuration(commands), covers)
-
-
-if __name__ == "__main__":
-    unittest.main()

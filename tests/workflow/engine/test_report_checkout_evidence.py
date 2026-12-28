@@ -58,7 +58,3 @@ class CheckoutEvidenceTest(unittest.TestCase, support.ReportEvidenceCase):
         self.checkout.path = self.checkout.path / "gone"
 
         self.assertEqual(self.evidence().verdict, support.DEFER)
-
-
-if __name__ == "__main__":
-    unittest.main()

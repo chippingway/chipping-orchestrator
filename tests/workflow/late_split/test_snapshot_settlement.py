@@ -131,7 +131,3 @@ class SnapshotSettlementTest(unittest.TestCase):
         for shape, (generation, reason) in _UNSETTLED.items():
             with self.subTest(shape=shape):
                 self.assertIn(reason, _entitlement.unsettled_snapshot(generation, OWNER) or "")
-
-
-if __name__ == "__main__":
-    unittest.main()

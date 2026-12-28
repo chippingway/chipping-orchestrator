@@ -353,7 +353,3 @@ class HeldPullRequestParkTest(HeldPlanPrCase, unittest.TestCase):
         self.assertEqual(
             self._pinned().get(_support.KEYS.plan_pr_number), self.plan_pr.number,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

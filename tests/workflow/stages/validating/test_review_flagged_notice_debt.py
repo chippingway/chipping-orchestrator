@@ -52,7 +52,3 @@ class OlderNoticeTest(unittest.TestCase, _flagged_continues._FlaggedTicks):
             _comments._post_pr_comment(github, _stops.PR, state, "Routine status update.")
         github.write_pinned_state(issue, state)
         self.assertNotIn(notice.id, _comments._orchestrator_ids(state))
-
-
-if __name__ == "__main__":
-    unittest.main()

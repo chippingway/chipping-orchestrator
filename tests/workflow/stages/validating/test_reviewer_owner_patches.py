@@ -37,7 +37,3 @@ class OwnerPatchTest(unittest.TestCase, support.FreshReviewFixtureMixin):
         github, issue = self._seeded()
         approval = support._agent(last_message=support.REVIEW_APPROVED_MESSAGE)
         self._run_validating(github, issue, run_agent=approval, head_shas=(support.BEFORE_FIX_SHA,))
-
-
-if __name__ == "__main__":
-    unittest.main()

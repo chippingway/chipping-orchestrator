@@ -306,7 +306,3 @@ class LatchedInsideThePublicationTest(_SettledSingleCase, unittest.TestCase):
         return latches_on_retirement(
             self.github, REPO_SLUG, LATE_ISSUE_NUMBER, after=after,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

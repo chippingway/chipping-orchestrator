@@ -255,7 +255,3 @@ class ClosedBeforeActivationTest(LateSplitCase, unittest.TestCase):
         self.assertEqual(
             pinned[_support.KEY_EXPECTED_CHILDREN], len(pinned[_support.KEY_SPLIT_CHILDREN]),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

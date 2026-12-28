@@ -155,7 +155,3 @@ def _seeded(*, refused: bool, unreadable: bool) -> FakeGitHubClient:
     if unreadable:
         github.pinned_failures.unreadable.add(_ISSUE)
     return github
-
-
-if __name__ == "__main__":
-    unittest.main()

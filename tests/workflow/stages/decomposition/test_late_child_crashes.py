@@ -395,7 +395,3 @@ class ChildBoundaryTest(LateSplitCase, unittest.TestCase):
         """
         with RecordedDelete(SnapshotOutcome.DELETED).answering():
             _issue_processing._process_issue(self.github, _TEST_SPEC, child)
-
-
-if __name__ == "__main__":
-    unittest.main()

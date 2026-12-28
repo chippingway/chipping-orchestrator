@@ -346,7 +346,3 @@ class RefusedRelabelTest(
         """One handoff whose every durable move lands but the label."""
         with patch.object(github, _support.SET_LABEL, _RefusesTheRelabel()):
             self._lands_a_collapse(github, issue)
-
-
-if __name__ == "__main__":
-    unittest.main()

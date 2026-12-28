@@ -653,7 +653,3 @@ class LateRecordBaseRefreshEndTest(_SkipCase, unittest.TestCase):
             head=_HEAD_PAST_THE_EXEMPTION,
             late_exempt_sha=_ACCEPTED_COMMIT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

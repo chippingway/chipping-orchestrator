@@ -158,7 +158,3 @@ class AdjudicatedSplitReleaseTest(unittest.TestCase):
             released,
             [WorkflowLabel.BLOCKED, WorkflowLabel.BLOCKED, WorkflowLabel.READY],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

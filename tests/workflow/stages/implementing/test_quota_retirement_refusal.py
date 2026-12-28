@@ -137,7 +137,3 @@ class QuotaRetirementRefusalTest(quota.QuotaTicks, unittest.TestCase):
             (_FRESH_LAUNCH, {_WATERMARK: answered, _PIN: _FRESH_SESSION}),
             "a fresh conversation answers the reply, and the reply is consumed",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

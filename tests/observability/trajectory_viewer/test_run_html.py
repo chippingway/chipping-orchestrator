@@ -200,7 +200,3 @@ class RunPickerLabelTest(unittest.TestCase):
         real = run()
         self.assertEqual(run_html.run_picker_label(real), real.detail_label())
         self.assertNotIn(real.repo, run_html.run_picker_label(real))
-
-
-if __name__ == "__main__":
-    unittest.main()

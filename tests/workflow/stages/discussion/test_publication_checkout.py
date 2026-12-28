@@ -242,7 +242,3 @@ class SwitchedPublicationCheckoutTest(unittest.TestCase):
             run_git("checkout", "-q", "-b", f"orchestrator/issue-{ISSUE}", cwd=self.checkout)
             self._has_switched = True
         return DEFAULT
-
-
-if __name__ == "__main__":
-    unittest.main()

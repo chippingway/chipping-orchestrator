@@ -243,7 +243,3 @@ class RecordedSplitRationaleTest(unittest.TestCase):
             with self.subTest(recorded=case):
                 state = PinnedState(state_data={KEY_SPLIT_RATIONALE: fields[_FIELD]})
                 self.assertEqual(_state._recorded_split_rationale(state), read)
-
-
-if __name__ == "__main__":
-    unittest.main()

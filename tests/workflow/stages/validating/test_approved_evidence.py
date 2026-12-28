@@ -271,7 +271,3 @@ class DocumentingEvidenceTest(_proof.ApprovedVerdictWorld, unittest.TestCase):
         return self._run(
             lambda: _documenting._handle_documenting(self.github, _TEST_SPEC, self.issue), run_agent=_agent(),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

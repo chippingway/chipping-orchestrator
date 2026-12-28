@@ -369,7 +369,3 @@ _BESIDE_NO_APPROVAL = (
     ("a relabel onto documenting", _relabels),
     ("a pull request read as carrying the squash", _reads_as_landed),
 )
-
-
-if __name__ == "__main__":
-    unittest.main()

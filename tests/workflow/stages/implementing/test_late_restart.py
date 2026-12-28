@@ -298,7 +298,3 @@ class ReceiptEvidenceTest(support._ConsentCase, unittest.TestCase):
         return next(
             seen.body for seen in self.issue.comments if seen.id == identified
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

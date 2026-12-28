@@ -125,7 +125,3 @@ class ResumedTransferRealGitTest(
         self.assertNotIn(
             (gate.issue.number, LABEL_DECOMPOSING), gate.gh.label_history,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

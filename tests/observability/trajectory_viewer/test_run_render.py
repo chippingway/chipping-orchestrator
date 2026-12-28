@@ -195,7 +195,3 @@ class RunCardTest(unittest.TestCase):
         self.assertIn("$1.50 (CLI-reported)", blob)
         self.assertIn("$0.0123 (Anthropic API token estimate)", blob)
         self.assertNotIn("$0.01 (", blob)
-
-
-if __name__ == "__main__":
-    unittest.main()

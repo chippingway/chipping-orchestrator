@@ -133,7 +133,3 @@ class RatesTextTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(cost_text.rates_text(stated), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

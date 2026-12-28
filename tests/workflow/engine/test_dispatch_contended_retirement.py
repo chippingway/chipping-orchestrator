@@ -68,7 +68,3 @@ class ContendedRetirementTest(ClosedOwnerCase, unittest.TestCase):
         state = self.github.read_pinned_state(owner)
         _umbrella_terminal._retired_cycle(state)
         self.github.write_pinned_state(owner, state)
-
-
-if __name__ == "__main__":
-    unittest.main()

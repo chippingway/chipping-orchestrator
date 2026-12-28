@@ -228,7 +228,3 @@ class WireClientReportTest(support.WireBackend, _ReportContract, unittest.TestCa
 
 class FakeClientReportTest(support.FakeBackend, _ReportContract, unittest.TestCase):
     """The contract, over the double stage tests publish through."""
-
-
-if __name__ == "__main__":
-    unittest.main()

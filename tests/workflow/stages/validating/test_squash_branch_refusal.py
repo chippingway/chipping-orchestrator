@@ -95,7 +95,3 @@ class SquashBranchRefusalTest(
         """The pinned comment, the label history, and the posted comments, as one reading."""
         labels = list(github.label_history)
         return github.pinned_data(_support.APPROVAL_ISSUE), labels, list(github.posted_comments)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -60,7 +60,3 @@ class ShutdownBudgetTest(unittest.TestCase):
                 self.assertGreater(reserve, 0)
                 self.assertLess(reserve, grace)
                 self.assertLessEqual(reserve, _support.WORKER_WAIT_SECONDS)
-
-
-if __name__ == "__main__":
-    unittest.main()

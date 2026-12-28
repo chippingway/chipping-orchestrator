@@ -197,7 +197,3 @@ class FrozenRevisionDivergenceTest(unittest.TestCase):
             return probes._branch_divergence(
                 _spec(remote_name="private"), WORKTREE, BRANCH, *named,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

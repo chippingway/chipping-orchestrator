@@ -216,7 +216,3 @@ class SettingsExampleTest(unittest.TestCase):
             if default is not None and setting:
                 with self.subTest(name=name):
                     self.assertEqual(setting, default.group(1))
-
-
-if __name__ == "__main__":
-    unittest.main()

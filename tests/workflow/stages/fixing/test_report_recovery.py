@@ -514,7 +514,3 @@ class PublishedCheckoutTest(unittest.TestCase, support.FixingReportCase):
                 self.assertEqual(
                     _recovery._published_checkout(self.ctx()), proved,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

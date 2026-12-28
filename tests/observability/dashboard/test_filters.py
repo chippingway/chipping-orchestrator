@@ -163,7 +163,3 @@ class ResolveStageFilterTest(unittest.TestCase):
             available=(*_STAGE_NAMES, _OTHER_STAGE),
         )
         self.assertEqual(resolved, list(_STAGE_NAMES))
-
-
-if __name__ == "__main__":
-    unittest.main()

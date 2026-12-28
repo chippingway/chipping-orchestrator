@@ -356,7 +356,3 @@ class SquashSkipsRewriteTest(
         self.assertEqual(self._head_sha(), original_head)
         self.assertTrue((self.work / SCRATCH_FILE).exists())
         squash_run.push_mock.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

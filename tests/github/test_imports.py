@@ -198,7 +198,3 @@ class PublicSurfaceTest(unittest.TestCase):
             _issue_polling.GitHubIssuePollingMixin,
             _github.GitHubClient.__mro__,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -76,7 +76,3 @@ class BreakdownNoteTest(unittest.TestCase):
 
     def test_a_panel_with_no_bar_notes_nothing(self) -> None:
         self.assertEqual(breakdown_text.breakdown_note(()), "")
-
-
-if __name__ == "__main__":
-    unittest.main()

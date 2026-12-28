@@ -295,7 +295,3 @@ class TurnUsageHtmlTest(unittest.TestCase):
         rendered = usage_html.turn_usage_html(_turn(model="<m>"))
         self.assertIn("&lt;m&gt;", rendered)
         self.assertNotIn("<m></span>", rendered)
-
-
-if __name__ == "__main__":
-    unittest.main()

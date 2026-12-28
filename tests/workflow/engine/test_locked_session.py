@@ -190,7 +190,3 @@ class LockedSessionReadTest(unittest.TestCase):
                     ),
                     session_id,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

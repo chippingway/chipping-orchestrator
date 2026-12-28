@@ -85,7 +85,3 @@ class LandedIdentityTest(unittest.TestCase):
         self.assertEqual(
             ReportLookup(ReportPresence.PRESENT, flaky).landed_id, _LANDED_ID,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

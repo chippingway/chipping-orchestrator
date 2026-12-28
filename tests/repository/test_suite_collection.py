@@ -81,7 +81,3 @@ class SuiteRootTest(unittest.TestCase):
             leaf.name for leaf in TESTS_ROOT.iterdir() if leaf.is_file()
         ))
         self.assertEqual(found, tuple(sorted(_ROOT_LEAVES)))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -263,7 +263,3 @@ class RecoveredSplitSummaryRationaleTest(_SummaryCase):
     def _recover(self, gh: FakeGitHubClient, issue: FakeIssue) -> None:
         """Run the next tick, which finalizes the split it finds without asking the decomposer again."""
         self._run_decomposing(gh, issue, run_agent=_agent())[RUN_AGENT].assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

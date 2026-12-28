@@ -313,7 +313,3 @@ class AgentValidatorTest(unittest.TestCase):
                     "agent 'codex' has no executable on PATH; install its CLI or add the "
                     "directory holding it to PATH",
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

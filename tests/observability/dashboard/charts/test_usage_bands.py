@@ -171,7 +171,3 @@ class DailyTotalTest(unittest.TestCase):
             usage_bands.daily_token_total(dict(_LOPSIDED_BUCKET)),
             float(cases.CLAUDE_TOTAL),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

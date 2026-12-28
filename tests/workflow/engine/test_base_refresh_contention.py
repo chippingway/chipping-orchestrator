@@ -273,7 +273,3 @@ class _RivalPollers:
         with _issue_processing._writer_claim(fixture.gh, fixture.spec, ISSUE) as dispatched:
             self.met.append((dispatched, reads.call_count))
         return True
-
-
-if __name__ == "__main__":
-    unittest.main()

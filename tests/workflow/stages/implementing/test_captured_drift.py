@@ -288,7 +288,3 @@ class UnreadStatusTest(unittest.TestCase, _HeldDrifts):
                 recovered = self.dispatch(*edited, MagicMock(), **_LEFT_A_COMMIT)
                 recovered[_held.RUN_AGENT].assert_not_called()
                 self._settled(self.published(edited[0]), handed)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -51,7 +51,3 @@ class WorktreeDirectoryTest(unittest.TestCase):
         self.assertEqual(
             checkout_attribution._colliding_worktree_slugs(specs), (),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

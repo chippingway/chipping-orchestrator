@@ -61,7 +61,3 @@ class LiveUsageEvidenceTest(unittest.TestCase):
                     live.overview_answers(self.database, issue),
                     (live.folded_answer(cohort),) * 3,
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -245,7 +245,3 @@ def _assert_untouched(case: ContendedRecoveryRealGitTest, record: dict) -> None:
     written = (case.gh.label_history, case.gh.posted_comments, case.gh.posted_pr_comments)
     case.assertEqual(written, ([], [], []))
     case.assertEqual(case.gh.recorded_events, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

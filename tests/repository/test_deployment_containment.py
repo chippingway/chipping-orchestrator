@@ -245,7 +245,3 @@ class ContainedServiceTest(unittest.TestCase):
         for path in paths:
             owner = path.stat()
             self.assertEqual((owner.st_uid, owner.st_gid), support.AGENT_IDS, path)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -72,7 +72,3 @@ class RepositoryFromUrlTest(unittest.TestCase):
         for url in _OTHER_URLS:
             with self.subTest(url=url):
                 self.assertIsNone(repository_from_url(url))
-
-
-if __name__ == "__main__":
-    unittest.main()

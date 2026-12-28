@@ -120,7 +120,3 @@ class ReplayProvenanceTest(unittest.TestCase):
                 _evidence._replayed(_TEST_SPEC, _FAKE_WT, head),
                 rebased, pr_number,
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

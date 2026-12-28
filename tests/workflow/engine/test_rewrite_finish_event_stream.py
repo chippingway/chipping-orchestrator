@@ -203,7 +203,3 @@ class UnloggedEventRecoveryTest(support.CapturedRunCase, unittest.TestCase):
             state.set(readings.KEY_ANNOUNCED_EVENT, self._head)
             self.gh.write_pinned_state(issue, state)
         return live(issue, staged, **options)
-
-
-if __name__ == "__main__":
-    unittest.main()

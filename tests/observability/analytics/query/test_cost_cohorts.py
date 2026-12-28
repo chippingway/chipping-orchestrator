@@ -187,7 +187,3 @@ class CohortFragmentTest(unittest.TestCase):
                 known_cell, unknown_cell = _top_level_cells(fragment)
                 self.assertEqual(known_cell, "COALESCE(SUM(total_tokens), 0)")
                 self.assertIn(unknown, unknown_cell)
-
-
-if __name__ == "__main__":
-    unittest.main()

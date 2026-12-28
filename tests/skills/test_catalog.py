@@ -374,7 +374,3 @@ class TickEmitsRepoSkillCatalogTest(unittest.TestCase):
                 patch.object(catalog, "_emit_repo_skill_catalog", emit):
             _engine_tick.tick(gh, _TEST_SPEC)
         emit.assert_called_once_with(_TEST_SPEC)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -55,7 +55,3 @@ class TargetRootLockRegistryTest(unittest.TestCase):
         locks._TARGET_ROOT_LOCKS.clear()
 
         self.assertIsNot(locks._target_root_lock(TARGET_ROOT), stale)
-
-
-if __name__ == "__main__":
-    unittest.main()

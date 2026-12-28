@@ -141,7 +141,3 @@ class ClearedSelectionTest(unittest.TestCase):
                     read(WindowFilters(stages=[]), connection=conn.as_read_connection)
                 scan_sql, _ = conn.executed[0]
                 self.assertIn(_FALSE_PREDICATE, scan_sql)
-
-
-if __name__ == "__main__":
-    unittest.main()

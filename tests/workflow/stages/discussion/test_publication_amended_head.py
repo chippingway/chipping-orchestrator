@@ -213,7 +213,3 @@ class DiscussionAmendedPlanHeadTest(unittest.TestCase):
         self._raced = _real_git._commit_file(
             self._upstream, RACED_FILE, RACED_TEXT,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

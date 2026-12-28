@@ -139,7 +139,3 @@ class DocsLineageTest(unittest.TestCase, final_support.FinalDocsCase):
         self.state = self.gh.read_pinned_state(self.issue)
         with self.seams():
             return _lineage.lineage_verdict(_TEST_SPEC, support.ISSUE_NUMBER, self.state, REBASED)
-
-
-if __name__ == "__main__":
-    unittest.main()

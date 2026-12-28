@@ -69,7 +69,3 @@ class OwedEventTest(unittest.TestCase):
         self.assertEqual(owing, [True, False])
         owed_events.pays(replacing, _REBASED, **_NAMED)
         self.assertFalse(owed_events.unfiled(later, _REBASED, **_NAMED))
-
-
-if __name__ == "__main__":
-    unittest.main()

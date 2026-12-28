@@ -190,7 +190,3 @@ class ResetRoundTest(unittest.TestCase, _PatchedWorkflowMixin):
             walked.pinned.get(_run_ledger_values.AGENT_RUN_ALLOWANCE),
             _lifetime_models.ALLOWANCE,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

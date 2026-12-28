@@ -48,7 +48,3 @@ class PinnedStateFieldPresenceTest(unittest.TestCase):
                 state = PinnedState(state_data={_FIELD: written})
 
                 self.assertTrue(state.carries(_FIELD))
-
-
-if __name__ == "__main__":
-    unittest.main()

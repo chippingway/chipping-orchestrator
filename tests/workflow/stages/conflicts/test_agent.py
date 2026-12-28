@@ -254,7 +254,3 @@ class ResolvingConflictReportedTest(unittest.TestCase, _debt_world._RewrittenRep
 
         resolved[RUN_AGENT].assert_called_once()
         self.assert_reported_before_review()
-
-
-if __name__ == "__main__":
-    unittest.main()

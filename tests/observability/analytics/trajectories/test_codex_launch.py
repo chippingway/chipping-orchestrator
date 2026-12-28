@@ -116,7 +116,3 @@ class ResumedLogCountTest(unittest.TestCase):
         with patch.object(request_scan, "MAX_LOG_BYTES", _FIVE_LINES):
             prior = _observed(resume_session_id=capture.SESSION_ID).prior
         self.assertEqual(prior.lines, _FIVE + 1)
-
-
-if __name__ == "__main__":
-    unittest.main()

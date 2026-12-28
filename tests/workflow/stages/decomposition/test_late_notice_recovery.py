@@ -65,7 +65,3 @@ class LostNoticeWriteTest(unittest.TestCase):
         _reconcile_notice_delivery(_LateContext(github, _TEST_SPEC, issue, github.read_pinned_state(issue), generation))
         recovered = github.read_pinned_state(issue)
         return recovered, [seen.id for seen in _unread_issue_thread(github, issue, recovered)]
-
-
-if __name__ == "__main__":
-    unittest.main()

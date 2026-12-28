@@ -190,7 +190,3 @@ class StageFigureTest(unittest.TestCase):
         )
         pinned = cost_stage.cost_by_stage((), height=_PINNED_HEIGHT)
         self.assertEqual(pinned.layout.height, _PINNED_HEIGHT)
-
-
-if __name__ == "__main__":
-    unittest.main()

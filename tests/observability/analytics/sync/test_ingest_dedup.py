@@ -82,7 +82,3 @@ class PreCheckTest(unittest.TestCase):
         self.assertEqual(len(_select_sqls(fake)), 1)
         self.assertEqual(sync_result.inserted, len(written))
         self.assertEqual(sync_result.skipped_duplicate, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -416,7 +416,3 @@ class GrantedRoundJourneyTest(_docs._ChangedDocsWalk, unittest.TestCase):
         self.assertEqual(self.completed(), retained)
         self.assert_only_documented()
         self.assert_told_once(DOCUMENTED_UNCHANGED, head)
-
-
-if __name__ == "__main__":
-    unittest.main()

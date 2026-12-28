@@ -248,9 +248,3 @@ class _BehindTheHandoff:
         if handed is not None and handed.stage is _captured.HANDED_OFF:
             self._moved()
         return sent
-
-
-if __name__ == "__main__":
-    import unittest
-
-    unittest.main()

@@ -434,7 +434,3 @@ class LineageDepthTest(SplitChildrenCase, unittest.TestCase):
 
         self.assertEqual(outcome.disposition, _LateDisposition.PARKED)
         self.assertEqual(self.github.created_child_issues, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -361,7 +361,3 @@ class UnreadStatusTest(unittest.TestCase, _held.HeldDriftTicks):
                     (len(self.published_reports()), self.github.label_history),
                     (1, [(ISSUE, LABEL_VALIDATING)]),
                 )
-
-
-if __name__ == "__main__":
-    unittest.main()

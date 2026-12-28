@@ -155,7 +155,3 @@ class ReadyFirstPinTest(unittest.TestCase, _PatchedWorkflowMixin, _support.Ready
 def _pins(record, gh: FakeGitHubClient, issue) -> None:
     """Post `record` as a pinned-state comment, the way a human with the token account would."""
     issue.create_comment(pinned_state_body(dict(record)))
-
-
-if __name__ == "__main__":
-    unittest.main()

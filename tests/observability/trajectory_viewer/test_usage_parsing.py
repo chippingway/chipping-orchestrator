@@ -408,7 +408,3 @@ class ProducedRecordParsingTest(unittest.TestCase):
             with self.subTest(request_usage=type(request_usage).__name__):
                 enriched = _usage_record(request_usage=request_usage)
                 self.assertEqual(_parsed(json.loads(json.dumps(enriched))), existing)
-
-
-if __name__ == "__main__":
-    unittest.main()

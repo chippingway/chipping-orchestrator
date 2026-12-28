@@ -283,7 +283,3 @@ class QuotaRetirementHostRecordTest(quota.QuotaTicks, unittest.TestCase):
             ([False, False, False], _FRESH_LAUNCH, {_PIN: _FRESH_SESSION, _RECORD: _retired(pending=False)}),
             "the second poller, the first, and the first once its record is written all hold; then it lands",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

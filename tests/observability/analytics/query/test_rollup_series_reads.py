@@ -216,7 +216,3 @@ class ThroughputReadTest(unittest.TestCase):
         self.assertIn(_DONE, bindings)
         self.assertNotIn(_REJECTED, bindings)
         self.assertNotIn(_STAGE_IMPLEMENTING, bindings)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1519,7 +1519,3 @@ class CollectionBoundTest(unittest.TestCase):
                 self.assertEqual(cases.column(collection.checkpoints, _POSITION), positions)
                 self.assertEqual(collection.coverage["observed_checkpoints"], 3)
                 self.assertEqual(collection.status, coverage.COMPLETE)
-
-
-if __name__ == "__main__":
-    unittest.main()

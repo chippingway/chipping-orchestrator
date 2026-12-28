@@ -100,7 +100,3 @@ class HardSkipControlLabelTest(unittest.TestCase):
                 issue = make_issue(_HARD_SKIP_ISSUE, label=_IMPLEMENTING_LABEL)
                 issue.labels.append(FakeLabel(label))
                 self.assertEqual(hard_skip_control_label(issue), label)
-
-
-if __name__ == "__main__":
-    unittest.main()

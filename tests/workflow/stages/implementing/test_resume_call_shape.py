@@ -85,7 +85,3 @@ class DevResumeOptionsTest(unittest.TestCase):
         # asked for.
         with self.assertRaises(TypeError):
             _request(Mock(), pause_gaurd=True)
-
-
-if __name__ == "__main__":
-    unittest.main()

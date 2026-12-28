@@ -304,7 +304,3 @@ class UnannouncedCompletionTest(GuardedLateCase, unittest.TestCase):
                 completion[_support.RUN], worktree=completion[_support.TREE],
             )
         return outcome
-
-
-if __name__ == "__main__":
-    unittest.main()

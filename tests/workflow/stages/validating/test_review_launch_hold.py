@@ -263,7 +263,3 @@ class HandedReplacementTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
     def _sessions_and_spend(self, runs) -> tuple:
         sessions = [call.kwargs["options"].resume_session_id for call in runs.call_args_list]
         return sessions, self.pinned()[_world.AGENT_RUNS_USED] - self.handed_at
-
-
-if __name__ == "__main__":
-    unittest.main()

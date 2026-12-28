@@ -535,7 +535,3 @@ class ReuseInstructionsTest(unittest.TestCase):
 
         self.assertEqual(named, {_support.SNAPSHOT_REF, _support.FOREIGN_MIRROR})
         self.assertEqual(_late_child_content._named_snapshots("refs/heads/main and refs/tags/v1"), frozenset())
-
-
-if __name__ == "__main__":
-    unittest.main()
