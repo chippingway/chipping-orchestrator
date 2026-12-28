@@ -116,6 +116,23 @@ def _pr_terminal_stops_the_tick(
     )
 
 
+def _terminal_stops_the_tick(
+    gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState,
+) -> bool:
+    """Both pull-request endings off one reading, then the closed issue behind
+    them, for a stage that has taken no reading of its pull request itself.
+
+    Returns True when the caller must return: the pull-request reading
+    finalized the issue, or `_finalize_if_issue_closed` finalized or deferred
+    a closed one. The closed issue is asked only of a pull request that read
+    open, could not be read, or is not recorded, so a merge still wins over
+    the rejection a closed issue earns.
+    """
+    if _pr_terminal_stops_the_tick(gh, spec, issue, state):
+        return True
+    return _finalize_if_issue_closed(gh, spec, issue, state)
+
+
 def _finalized_pr_terminal(
     context: _terminal_context._ReviewTerminalContext, pr_state: str,
 ) -> bool:

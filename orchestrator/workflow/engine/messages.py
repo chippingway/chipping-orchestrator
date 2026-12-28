@@ -28,11 +28,14 @@ owes an answer to and not a line it never saw.
 The write side is `_as_blockquote`, the one form every agent output an issue
 carries is quoted in -- a verdict body, a park's last message, the stderr the
 `agent_diagnostics` owner beside this one renders when there was no usable
-message at all.
+message at all -- and `_capped_paths`, the one way a notice or a prompt names a
+list of paths it cuts short. Each caller keeps its own cap, joiner, and closing
+words, because a reply reader may know a notice by them.
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 _DRIFT_ACK_RE = re.compile(r"^\s*ACK:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 
@@ -62,6 +65,21 @@ def _as_blockquote(text: str) -> str:
     """Render `text` as a Markdown blockquote (each line prefixed with `> `)."""
     prefixed = text.replace("\n", "\n> ")
     return f"> {prefixed}"
+
+
+def _capped_paths(
+    paths: Sequence[str], *, cap: int, joiner: str, closing: str, bullet: str = "",
+) -> str:
+    """The first `cap` of `paths`, each in backticks behind `bullet`, joined by
+    `joiner`; when more were given, `closing` with their count in its `{}` is
+    joined after them. A path is rendered as given, so a caller whose paths
+    may carry a backtick or a newline escapes them first. No paths render as
+    the empty string.
+    """
+    named = [f"{bullet}`{path}`" for path in paths[:cap]]
+    if len(paths) > cap:
+        named.append(closing.format(len(paths) - cap))
+    return joiner.join(named)
 
 
 def _drift_ack_reason(last_message: str) -> str | None:

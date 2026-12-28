@@ -33,6 +33,7 @@ from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
     guards as _guards,
+    messages as _messages,
     park_watermarks as _park_watermarks,
     report_refusal_notices,
 )
@@ -128,7 +129,7 @@ def _park_session_limit(
             failure.quota_reset, _agent_diagnostics._stderr_log_tail(agent_result),
         )
     else:
-        quoted = _session_read._as_blockquote(agent_result.last_message.strip())
+        quoted = _messages._as_blockquote(agent_result.last_message.strip())
         notice = (
             "agent hit a session/usage limit and stopped; retry with "
             f"`/orchestrator continue` once it resets:\n\n{quoted}"
@@ -158,7 +159,7 @@ def _park_provider_unavailable(
     Returns the distinct EVENT reason for observability; the pinned
     `park_reason` stays `agent_silent`.
     """
-    quoted = _session_read._as_blockquote(raw)
+    quoted = _messages._as_blockquote(raw)
     _comments._post_issue_comment(
         gh, issue, state,
         f"{config.HITL_MENTIONS} the model provider is temporarily "
@@ -175,7 +176,7 @@ def _park_real_question(
     gh: GitHubClient, issue: Issue, state: PinnedState, raw: str, note: str,
 ) -> str:
     """Park a genuine agent clarification question awaiting a human reply."""
-    quoted = _session_read._as_blockquote(raw)
+    quoted = _messages._as_blockquote(raw)
     _comments._post_issue_comment(
         gh, issue, state,
         f"{config.HITL_MENTIONS} agent needs your input to proceed:\n\n{quoted}{note}",

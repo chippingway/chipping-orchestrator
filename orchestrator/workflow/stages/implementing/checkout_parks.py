@@ -25,13 +25,10 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
+    messages as _messages,
     park_watermarks as _park_watermarks,
 )
-from orchestrator.workflow.stages.implementing import (
-    park_correlation as _park_correlation,
-    session_read as _session_read,
-    state as _state,
-)
+from orchestrator.workflow.stages.implementing import park_correlation as _park_correlation, state as _state
 from orchestrator.workflow.state import stage_name
 
 
@@ -169,7 +166,7 @@ def _unreadable_worktree_message(agent_result: AgentResult) -> str:
     last_msg = agent_result.last_message.strip()
     tail = ""
     if last_msg:
-        quoted = _session_read._as_blockquote(last_msg)
+        quoted = _messages._as_blockquote(last_msg)
         tail = f"\n\n_Last agent message:_\n\n{quoted}"
     return (
         f"{config.HITL_MENTIONS} agent committed but this worktree's state "
@@ -183,15 +180,11 @@ def _unreadable_worktree_message(agent_result: AgentResult) -> str:
 def _dirty_worktree_message(
     agent_result: AgentResult, dirty: list[str],
 ) -> str:
-    shown = dirty[:10]
-    files_md = "\n".join(f"- `{file_path}`" for file_path in shown)
-    if len(dirty) > len(shown):
-        elided = len(dirty) - len(shown)
-        files_md = f"{files_md}\n- … ({elided} more)"
+    files_md = _messages._capped_paths(dirty, cap=10, joiner="\n", closing="- … ({} more)", bullet="- ")
     last_msg = agent_result.last_message.strip()
     tail = ""
     if last_msg:
-        tail = f"\n\n_Last agent message:_\n\n{_session_read._as_blockquote(last_msg)}"
+        tail = f"\n\n_Last agent message:_\n\n{_messages._as_blockquote(last_msg)}"
     return (
         f"{config.HITL_MENTIONS} agent committed but left {len(dirty)} "
         f"uncommitted change(s); refusing to push an incomplete branch. "

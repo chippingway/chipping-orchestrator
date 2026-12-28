@@ -56,7 +56,6 @@ from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
-    comments as _comments,
     guards as _guards,
     messages as _messages,
     report_commits as _commits,
@@ -65,6 +64,7 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import (
     captured_report as _captured_report,
     checkout_parks as _checkout_parks,
+    drift_disposition as _dev_drift_disposition,
     parks as _dev_parks,
     session_read as _session_read,
 )
@@ -213,7 +213,7 @@ class FixRoad:
             return self._records_a_report_alone(gh, spec, issue, state, run)
         acknowledged = self.answers_an_edit and _messages._drift_ack_reason(run.agent_result.last_message or "")
         if acknowledged:
-            _post_drift_ack(gh, issue, state, acknowledged)
+            _dev_drift_disposition._post_drift_ack(gh, issue, state, acknowledged)
             return _ACK
         self._settles(state, run)
         self._parks_the_question(gh, issue, state, run)
@@ -320,16 +320,6 @@ def _owes_a_report_of_its_own(run: _models._DevFixRun) -> bool:
     if run.after_sha != run.before_sha:
         return True
     return _drift_reports._reports(run.agent_result)
-
-
-def _post_drift_ack(gh: GitHubClient, issue: Issue, state: PinnedState, reason: str) -> None:
-    quoted = _messages._as_blockquote(reason)
-    _comments._post_issue_comment(
-        gh, issue, state,
-        ":speech_balloon: dev session reports the existing work "
-        f"satisfies the edit:\n\n{quoted}",
-    )
-    state.set("silent_park_count", 0)
 
 
 # The plain road: a reply to a park, and a fixing round with no report left to record.

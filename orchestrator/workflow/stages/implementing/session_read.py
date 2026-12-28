@@ -17,9 +17,6 @@ arrives: the final message a Claude notice takes, and the failure record a
 backend that keeps one classified its failure channels into. They sit with the reads because all are
 about the same session and none of them may act: each returns a verdict its
 caller disposes.
-
-`_as_blockquote` is here because every one of those verdicts ends up quoted
-back to a human in the comment the park posts.
 """
 from __future__ import annotations
 
@@ -27,13 +24,6 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.stages.implementing import state as _state
-
-
-def _as_blockquote(text: str) -> str:
-    """Render `text` as a Markdown blockquote (each line prefixed with `> `)."""
-    prefixed = text.replace("\n", "\n> ")
-    return f"> {prefixed}"
-
 
 # The developer's own pair: a conversation id under any other key is neither
 # resumed nor given a backend.

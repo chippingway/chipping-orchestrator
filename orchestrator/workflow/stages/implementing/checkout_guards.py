@@ -54,7 +54,7 @@ from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.workflow.engine import guards as _guards
+from orchestrator.workflow.engine import guards as _guards, messages as _messages
 from orchestrator.workflow.stages.implementing import (
     late_approval_state as _late_approval_state,
     models as _models,
@@ -165,11 +165,7 @@ def _loose_work(tree: _worktree_status._WorktreeStatus) -> str:
             "its state could not be read (`git status` failed, or an index "
             "entry is marked `assume-unchanged`/`skip-worktree`)"
         )
-    shown = tree.paths[:_NAMED_PATHS]
-    named = ", ".join(f"`{path}`" for path in shown)
-    elided = len(tree.paths) - len(shown)
-    if elided:
-        named = f"{named}, … ({elided} more)"
+    named = _messages._capped_paths(tree.paths, cap=_NAMED_PATHS, joiner=", ", closing="… ({} more)")
     return f"it now carries uncommitted changes: {named}"
 
 
