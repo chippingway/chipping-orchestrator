@@ -99,7 +99,7 @@ _SHAPES = "|".join((
     rf"{_LEFT}\n\n{_FILES}",
     rf"{re.escape(_state._NOTICE_TIMED_OUT)}\d+{re.escape(_state._NOTICE_TIMED_OUT_TAIL)}",
     rf"{re.escape(_state._NOTICE_SILENT)}(?:{_DIAGNOSED})?",
-    rf"{re.escape(_state._NOTICE_RESPONDED)}{_QUOTED_REST}",
+    rf"{re.escape(_state._NOTICE_RESPONDED)}> {_QUOTED_REST}",
     re.escape(_state._NOTICE_COMMITTED),
 ))
 _NOTICE = re.compile(

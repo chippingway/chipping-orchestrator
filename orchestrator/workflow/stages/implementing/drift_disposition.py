@@ -7,8 +7,8 @@ possible answer. A fresh commit publishes, a commit-less timeout parks, a
 question parks -- and a dev that replies "the existing work already satisfies
 this" is ACKed rather than parked, which is what keeps a no-op edit from sitting
 awaiting a human who has nothing left to say. That ACK also clears the
-silent-park streak: the session answered, so it is not the poisoned one the
-streak is counting.
+silent-park streak (`_post_drift_ack`), and it is the one the validating
+stage's edit resume posts too.
 
 A commit-less reply has one more reading, and it is the same one the ordinary
 disposition makes: an issue still owing a report it could not deliver was never
@@ -47,6 +47,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
     guards as _guards,
+    messages as _messages,
 )
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
@@ -104,21 +105,28 @@ def _dispose_implementing_drift(
 def _answers_in_words(
     gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState, drift: _ImplementingDriftRun,
 ) -> None:
-    """Post the session's `ACK:` that the existing work satisfies the edit, or park the question it asked instead.
-
-    The ACK clears the silent-park streak: the session answered, so it is not
-    the poisoned one the streak is counting.
-    """
+    """Post the session's `ACK:` that the existing work satisfies the edit, or park the question it asked instead."""
     ack_reason = drift.ack_reason()
     if not ack_reason:
         _parks._on_question(gh, issue, state, _guards._ParkedRun(
             drift.agent_result, _guards._ROUTE_DEV_DRIFT_RESUME, before_sha=drift.before_sha,
         ))
         return
-    quoted = _session_read._as_blockquote(ack_reason)
+    _post_drift_ack(gh, issue, state, ack_reason)
+
+
+def _post_drift_ack(
+    gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState, reason: str,
+) -> None:
+    """Post a developer's `ACK:` that the existing work satisfies an edit, quoting
+    `reason`, and clear the silent-park streak, staged for the caller to write.
+
+    The streak is cleared because the session answered, so it is not the
+    poisoned one the streak is counting.
+    """
     _comments._post_issue_comment(
         gh, issue, state,
         ":speech_balloon: dev session reports the existing "
-        f"work satisfies the edit:\n\n{quoted}",
+        f"work satisfies the edit:\n\n{_messages._as_blockquote(reason)}",
     )
     state.set(_SILENT_PARK_COUNT, 0)

@@ -42,31 +42,6 @@ from orchestrator.workflow.stages.documenting import (
 )
 
 
-def _finalize_documenting_terminal(
-    gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState,
-) -> bool:
-    """Terminal issue/PR short-circuits before the docs pass runs.
-
-    Both PR endings come off ONE reading. External merge: if the PR was
-    merged before the docs pass ran, finalize to `done` rather than
-    fetching the branch and running the documenting agent against an
-    already-landed PR. Closed PR: one somebody closed without merging
-    leaves the ISSUE open, so the counterpart below never sees it -- flip
-    to `rejected` rather than running the docs agent against rejected
-    work and pushing onto a pull request that is gone. Closed-issue
-    counterpart: the
-    closed-`documenting` sweep yields issues a human closed without a
-    merged PR -- flip to `rejected` so the docs agent does not run
-    against a closed issue.
-
-    Returns True when the issue was routed to a terminal state and the
-    caller must return.
-    """
-    if _terminals._pr_terminal_stops_the_tick(gh, spec, issue, state):
-        return True
-    return _terminals._finalize_if_issue_closed(gh, spec, issue, state)
-
-
 def _documenting_parked_no_input(
     gh: GitHubClient, issue: Issue, state: PinnedState,
 ) -> bool:
@@ -168,7 +143,7 @@ def _documenting_preconditions_handled(
     `user_content_hash`, so the retryable resume later reruns the docs prompt
     without a spurious drift notice. See `_refuse_parked_continue_command`.
     """
-    if _finalize_documenting_terminal(gh, spec, issue, state):
+    if _terminals._terminal_stops_the_tick(gh, spec, issue, state):
         return True
     if pr_number is None:
         _parks._park_documenting_without_pr(gh, issue, state)

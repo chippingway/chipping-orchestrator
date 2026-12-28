@@ -70,7 +70,7 @@ _NOTICE_SILENT = (
     "manual intervention needed."
 )
 
-_NOTICE_RESPONDED = f"{_NOTICE_OPENING}responded:\n\n> "
+_NOTICE_RESPONDED = f"{_NOTICE_OPENING}responded:\n\n"
 
 _NOTICE_TIMED_OUT = f"{_NOTICE_OPENING}timed out after "
 

@@ -21,6 +21,7 @@ that stage then refuses.
 from __future__ import annotations
 
 from orchestrator import config
+from orchestrator.workflow.engine import messages as _messages
 from orchestrator.workflow.stages.discussion import models as _models, state as _state
 
 _PATHS_SHOWN = 10
@@ -28,12 +29,9 @@ _PATHS_SHOWN = 10
 
 def _paths_markdown(paths: tuple[str, ...]) -> str:
     """Render a bounded path list, naming how many it did not show."""
-    shown_paths = paths[:_PATHS_SHOWN]
-    display_lines = [f"- `{file_path}`" for file_path in shown_paths]
-    hidden_count = len(paths) - len(shown_paths)
-    if hidden_count:
-        display_lines.append(f"- ... ({hidden_count} more)")
-    return "\n".join(display_lines)
+    return _messages._capped_paths(
+        paths, cap=_PATHS_SHOWN, joiner="\n", closing="- ... ({} more)", bullet="- ",
+    )
 
 
 def _reset_target(run: _models._DiscussionRun) -> str:

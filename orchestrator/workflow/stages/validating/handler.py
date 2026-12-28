@@ -82,31 +82,6 @@ from orchestrator.workflow.stages.validating import (
 )
 
 
-def _finalize_validating_terminal(
-    gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState
-) -> bool:
-    """Terminal short-circuits checked before the reviewer runs; True when one
-    fired and the caller must return.
-
-    External merge: a human merged the PR while the reviewer was queued.
-    Finalize to `done` rather than running the reviewer against a branch that
-    already landed. Closed PR: one somebody closed without merging, which
-    leaves the ISSUE open and so is invisible to the counterpart below --
-    flip to `rejected` rather than spawning a reviewer against work a human
-    has already rejected. Both come off ONE reading, since two fetches are
-    two moments and a merge landing between them reads open to the first and
-    merged to the second -- which the closed arc is right to ignore, while
-    the reviewer spawns behind it. Closed-issue counterpart: the closed-`validating`
-    sweep yields issues a human closed without a merged PR; flip to `rejected`
-    so the reviewer does not spawn against a closed issue and the PR is not
-    relabeled back to `in_review`. The in_review / fixing handlers carry
-    equivalent terminal checks.
-    """
-    if _terminals._pr_terminal_stops_the_tick(gh, spec, issue, state):
-        return True
-    return _terminals._finalize_if_issue_closed(gh, spec, issue, state)
-
-
 def _ends_before_review(
     gh: GitHubClient,
     spec: _config_models.RepoSpec,
@@ -152,7 +127,7 @@ def _handle_validating(gh: GitHubClient, spec: _config_models.RepoSpec, issue: I
     # bound to is measured from: every road below stages its moves on `state`.
     read = copy.deepcopy(state.state_data)
 
-    if _finalize_validating_terminal(gh, spec, issue, state):
+    if _terminals._terminal_stops_the_tick(gh, spec, issue, state):
         return
 
     # A squash this issue began and did not finish is answered before any

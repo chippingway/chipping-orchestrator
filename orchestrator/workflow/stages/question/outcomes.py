@@ -42,6 +42,7 @@ from orchestrator.git.worktrees import creation as _worktree_creation, paths as 
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     guards as _guards,
+    messages as _messages,
     usage as _usage,
 )
 from orchestrator.workflow.stages.question import models as _models, run as _run, state as _state
@@ -112,14 +113,10 @@ def _park_dirty_question(
     # One line an item, and no backtick in it but an escaped one, a path git
     # hands back with either in it included, so the list keeps the shape the
     # reply reader knows the notice by.
-    shown_files = [
-        file_path.replace("\n", r"\n").replace("`", r"\`") for file_path in dirty_files[:10]
-    ]
-    display_lines = [f"- `{file_path}`" for file_path in shown_files]
-    hidden_count = len(dirty_files) - len(shown_files)
-    if hidden_count:
-        display_lines.append(f"- ... ({hidden_count} more)")
-    files_markdown = "\n".join(display_lines)
+    escaped = [file_path.replace("\n", r"\n").replace("`", r"\`") for file_path in dirty_files]
+    files_markdown = _messages._capped_paths(
+        escaped, cap=10, joiner="\n", closing="- ... ({} more)", bullet="- ",
+    )
     _run._park_question(
         run,
         f"{config.HITL_MENTIONS} {_state._NOTICE_LEFT}"
@@ -150,10 +147,9 @@ def _park_silent_question(
 
 
 def _park_answered_question(run: _models._QuestionRun, answer: str) -> None:
-    quoted_lines = answer.replace("\n", "\n> ")
     _run._park_question(
         run,
-        f"{config.HITL_MENTIONS} {_state._NOTICE_RESPONDED}{quoted_lines}",
+        f"{config.HITL_MENTIONS} {_state._NOTICE_RESPONDED}{_messages._as_blockquote(answer)}",
         reason=_state._QUESTION_ANSWER,
     )
 

@@ -179,11 +179,9 @@ def _build_fix_prompt(review_feedback: str) -> str:
 def _build_conflict_resolution_prompt(
     base_ref: str, files: list[str]
 ) -> str:
-    shown = files[:_MAX_FILES_SHOWN]
-    files_md = "\n".join(f"- `{file_path}`" for file_path in shown)
-    if len(files) > len(shown):
-        elided = len(files) - len(shown)
-        files_md = f"{files_md}\n- ... ({elided} more)"
+    files_md = _messages._capped_paths(
+        files, cap=_MAX_FILES_SHOWN, joiner="\n", closing="- ... ({} more)", bullet="- ",
+    )
     return (
         f"`git rebase {base_ref}` left {len(files)} conflicted "
         "file(s) in your worktree. Resolve each conflict and complete the "

@@ -96,10 +96,7 @@ def _dirty_detail(dirty_files: tuple[str, ...], named: str, unread: str) -> str:
     """
     if not dirty_files:
         return unread
-    files = ", ".join(f"`{file_path}`" for file_path in dirty_files[:10])
-    if len(dirty_files) > 10:
-        elided = len(dirty_files) - 10
-        files = f"{files}, … (+{elided} more)"
+    files = _messages._capped_paths(dirty_files, cap=10, joiner=", ", closing="… (+{} more)")
     return f"{named}: {files}"
 
 

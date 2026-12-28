@@ -197,8 +197,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     park_watermarks.py      the bounded answer to how far a park ending an agent run may record the thread read --
                             through the comments our id ledger names -- the `bounded_parks` scope that asks it, and
                             the refusal a bare `/orchestrator continue` earns on a park waiting for real guidance
-    messages.py             an agent's `ACK:` acknowledgement, the blockquote form for agent output, and the human
-                            commands `/orchestrator continue` and, syntax alone, `/orchestrator authorize-oversized`
+    messages.py             an agent's `ACK:` acknowledgement, the blockquote form for agent output, the capped path
+                            list notices and prompts name, and the human commands `/orchestrator continue` and, syntax
+                            alone, `/orchestrator authorize-oversized`
     pinned_commit_models.py
                             the vocabulary of a guarded pinned-state commit: capture, refusals, statuses, and outcome
     pinned_commit.py        the guarded commit itself: a candidate derived over a fresh reading of the captured comment
@@ -1096,7 +1097,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       session.py            the command pin every developer launch takes, the four session retirements, the plan of the
                             session a resume opens with, the post-run persistence, and the fresh-spawn prompt
       session_read.py       the locked session read (`dev_agent` and `dev_session_id` only), the pinned conversation id
-                            read, the stale / overflow / quota classifiers, and the blockquote they quote with
+                            read, and the stale / overflow / quota classifiers
       session_retirement.py
                             the record of a developer conversation retired as failed (`dev_session_retirement`): the
                             retirement that records it, the pin a fresh spawn's id goes through, and its guarded commit
@@ -1284,7 +1285,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and silent exits; retryable failures keep their reason and streak, a question clears both
       drift.py              a body edit mid-implementation: the resume it earns and the `ACK:` that answers it
       drift_disposition.py  what that resume's run is made into: a commit, or the commits an owed report covers,
-                            published, a timeout parked, and an `ACK:` or a question answered in words
+                            published, a timeout parked, and an `ACK:` or a question answered in words; the `ACK:`
+                            notice is also the one the validating stage's edit resume posts
       drift_models.py       the frozen record that route's resume hands its disposition: the checkout it ran in, the
                             run, the head before it and whether the run moved it, and the delivery record
       drift_preflight.py    a pre-session edit handed on rather than consumed, the refusal that records its own reason
