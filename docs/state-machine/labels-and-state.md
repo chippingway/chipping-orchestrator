@@ -902,7 +902,7 @@ publication and the recovery's retry ask it of every answer the gate holds (`rew
 `rewrite_retry.py`); its proof is what tells the hold that routed the replay from the parks the gate takes instead --
 a reading nobody could take, a refused entry, a moved publication -- none of which leaves a live measured adjudication
 of this replay, so each keeps the attempt pinned for the recovery its reply brings back. The dispatcher asks it again
-ahead of the anchor hold whenever an anchor stands beside a live adjudication (`dispatch_guards._anchor_holds_the_tick`,
+ahead of the anchor hold whenever an anchor stands beside a live adjudication (`dispatch_anchor._anchor_holds_the_tick`,
 see [Pinned state](#pinned-state)), which covers every write of the handoff a crash can interrupt -- the replay recorded
 and unmeasured is the retry's, the generation persisted with its relabel lost is put back on `workflow:decomposing` by
 the adjudication's own guard first, and the generation relabelled with the handoff lost is handed over there -- and a

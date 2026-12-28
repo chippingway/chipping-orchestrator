@@ -32,12 +32,15 @@ see, and is called out as such.
   `tests/workflow/engine/test_dispatch.py` pins that the handler is read off its owner per call rather than
   bound at import, and `tests/workflow/stages/test_imports.py` that every labelled target lands on a stage
   package here, which module and handler each label gets, that pickup reads the implementing handler off that same
-  owner, and that the cleanup sweep's target resolves and is no label's. The late size gate's own refusal is resolved
-  the same way and for the same reason — it lives on a stage owner, so the dispatcher imports it when it routes. The
-  implementing and validating stages' pinned keys (`stages/implementing/state.py`, `stages/validating/state.py`) and
-  the code-publication receipt's reader and soundness check (`late_publication_state.py`, `late_receipt_damage.py`)
-  import no engine module, so they close no such edge, and the engine owners that read them import them at module
-  scope.
+  owner, and that the cleanup sweep's target resolves and is no label's. The implementing and validating stages' pinned
+  keys (`stages/implementing/state.py`, `stages/validating/state.py`) and the code-publication receipt's reader and
+  soundness check (`late_publication_state.py`, `late_receipt_damage.py`) import no engine module, so they close no
+  such edge, and the engine owners that read them import them at module scope.
+- **No stage reaches the dispatch guards.** `dispatch_guards.py`, `dispatch_anchor.py`, `dispatch_closure.py`,
+  `run_limit_dispatch.py`, `cleanup_observation.py`, and `contended_closes.py` run only under the dispatcher, so they
+  import the stage owners they call at module scope and read each member off its module when they call it.
+  `tests/workflow/test_imports.py` reads every import statement under `stages/` and fails on one naming any of the
+  six, or an engine owner whose own imports lead to one.
 - **The engine's owners import one way.** No module under `engine/` reaches itself back through the engine owners its
   import statements name, whether the statement sits at module scope or inside a function: a helper whose call closes
   a ring moves to the owner the call ends on. `tests/workflow/test_imports.py` reads every import statement in the
@@ -156,6 +159,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             implementing plan PR does not prove that implementation work ended
     dispatch_guards.py      pinned-state admission, restart before cancellation, publication reconciliation, and
                             operator controls, with the holds and reconciliations answered ahead of the stage handler
+    dispatch_anchor.py      the hold a standing auto-rebase anchor puts on a dispatch, asked behind a captured completion
+                            and the replay's handoff to a live adjudication
     poll_reading.py         classify labels and hard-skip controls while admitting observed-close cleanup; drop open
                             blocked/umbrella dependency walks on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` skips
     dispatch_closure.py     persist poll and refetch closes and retain them across ordinary processing

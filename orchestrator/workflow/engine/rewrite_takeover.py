@@ -18,7 +18,7 @@ answer the gate holds: the proof below is what tells the hold that left a
 live adjudication of this very replay from every park the gate takes instead,
 none of which leaves one, so a parked hold keeps its attempt for the recovery
 its reply brings back. The dispatcher asks it ahead of the anchor hold on the
-adjudication's own road (`dispatch_guards`), so a pair whose handoff a crash
+adjudication's own road (`dispatch_anchor`), so a pair whose handoff a crash
 interrupted -- the generation persisted with the relabel or this write lost --
 or a pair an earlier build already stranded is handed over before the hold
 can park it again.

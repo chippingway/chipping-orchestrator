@@ -47,7 +47,6 @@ on `in_review`, is held.
 from __future__ import annotations
 
 import contextlib
-import importlib
 import unittest
 from unittest.mock import patch
 
@@ -61,6 +60,9 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
     verification_transaction as _verification_transaction,
 )
+from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel, late_reuse as _late_reuse
+from orchestrator.workflow.stages.implementing import late_reconcile as _late_reconcile
+from orchestrator.workflow.stages.validating import squash_approval as _squash_approval
 from tests.support.github.models import FakeLabel
 from tests.workflow.engine import report_transaction_test_support as support
 from tests.workflow.fixtures import (
@@ -83,23 +85,23 @@ _DISPATCH_SEAM = "_call_handler"
 # not this owner's own.
 _AGENT_TIMEOUT = "agent_timeout"
 
-# The stage-owned guards this one has to run between, named by the owner each
-# is read off and the step it stands for. Resolved when the case runs, exactly
-# as the dispatcher resolves them, so a stage owner that moves takes this table
-# with it rather than leaving it passing against a module nothing calls.
+# The stage-owned guards this one has to run between, each beside the step it
+# stands for and the stage module the dispatcher reads it off.
 _STAGE_CHAIN = (
-    ("adjudication", _stage_targets._LATE_RELABEL_OWNER, "_holds_the_label"),
-    ("squash", _stage_targets._VALIDATING_SQUASH_APPROVAL_OWNER, "holds_the_dispatch"),
-    ("publication", _stage_targets._LATE_RECONCILE_OWNER, "_reconciles_published_work"),
-    ("reuse", _stage_targets._LATE_REUSE_OWNER, "_refuses_reuse"),
+    ("adjudication", _late_relabel, "_holds_the_label"),
+    ("squash", _squash_approval, "holds_the_dispatch"),
+    ("publication", _late_reconcile, "_reconciles_published_work"),
+    ("reuse", _late_reuse, "_refuses_reuse"),
 )
 
-# The auto-rebase anchor, which belongs to this module rather than to a stage
+# The auto-rebase anchor, which belongs to the dispatcher rather than to a stage
 # and is asked TWICE -- once ahead of the publication reconciliation and once
 # behind it, because the late claim that released it may be the very record
 # that reconciliation spends. Recorded under one step name, so the sequence a
 # case asserts carries both calls and a guard moved between them is seen.
 _RECOVERY = "recovery"
+
+_ANCHOR_GUARD = "orchestrator.workflow.engine.dispatch_anchor._anchor_holds_the_tick"
 
 # Every step the dispatcher takes on a live `validating` issue, in the order it
 # has to take them. Spelled once because it is the whole of what this module
@@ -144,19 +146,13 @@ class _Recorder:
 def _stood_aside(called: list[str]):
     """Stand every neighbouring guard and the handler aside, in call order.
 
-    Each owner is resolved when the case runs, exactly as the dispatcher
-    resolves it, so a stage owner that moves takes this with it rather than
-    leaving the assertion passing against a module nothing calls.
+    Each guard is patched on the module the dispatcher reads it off when it
+    calls it, so the stand-in is what answers.
     """
     with contextlib.ExitStack() as chain:
         for step, owner, guard in _STAGE_CHAIN:
-            chain.enter_context(patch.object(
-                importlib.import_module(owner), guard, _Recorder(called, step),
-            ))
-        chain.enter_context(patch.object(
-            _dispatch_guards, "_anchor_holds_the_tick",
-            _Recorder(called, _RECOVERY),
-        ))
+            chain.enter_context(patch.object(owner, guard, _Recorder(called, step)))
+        chain.enter_context(patch(_ANCHOR_GUARD, _Recorder(called, _RECOVERY)))
         chain.enter_context(patch.object(
             _report_transaction, "_reconciles_pending_report",
             _Recorder(called, "report"),

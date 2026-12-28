@@ -3,7 +3,7 @@
 """Keep poll and refetch close readings durable across processing and refused submissions.
 
 The shared observation registry retains a close until its cycle is settled.
-Receipt recording is resolved on its stage owner, and a refused worker
+Receipt recording is its stage owner's, and a refused worker
 submission leaves the obligation as the enumeration's own reconciliation left
 it, for the next poll. A close on an issue whose pinned record admission
 refuses is retained with nothing written for it, since that record says
@@ -12,7 +12,6 @@ neither what a receipt would name nor that nothing is owed.
 from __future__ import annotations
 
 import contextlib
-import importlib
 import logging
 
 from github.Issue import Issue
@@ -27,8 +26,8 @@ from orchestrator.workflow.engine import (
     issue_processing as _issue_processing,
     observations,
     poll_models as _poll_models,
-    stage_targets as _stage_targets,
 )
+from orchestrator.workflow.stages.decomposition import late_close_observation as _late_close_observation
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -64,8 +63,7 @@ def _recorded_at_poll(
     """
     issue_number = int(issue.number)
     observations.observe_close(spec.slug, issue_number, read_at, fresh=read_at is not None)
-    late_close_observation = importlib.import_module(_stage_targets._LATE_CLOSE_OBSERVATION_OWNER)
-    if late_close_observation._record_observed_close(
+    if _late_close_observation._record_observed_close(
         gh, spec, issue_number, polled=issue,
     ):
         return True
@@ -192,8 +190,7 @@ def _kept_closed_reading(
     outlive a decision to keep it.
     """
     observations.observe_close(spec.slug, issue_number, read_at, fresh=True)
-    late_close_observation = importlib.import_module(_stage_targets._LATE_CLOSE_OBSERVATION_OWNER)
-    if not late_close_observation._record_observed_close(gh, spec, issue_number):
+    if not _late_close_observation._record_observed_close(gh, spec, issue_number):
         observations.settle_close(spec.slug, issue_number)
         return
     _said_deferred(spec, issue_number, _HELD_BY_A_WORKER)
@@ -233,8 +230,7 @@ def _deferred_cleanup(
     """
     observations.observe_close(spec.slug, issue_number)
     _said_deferred(spec, issue_number, reason)
-    late_close_observation = importlib.import_module(_stage_targets._LATE_CLOSE_OBSERVATION_OWNER)
-    late_close_observation._record_observed_close(gh, spec, issue_number)
+    _late_close_observation._record_observed_close(gh, spec, issue_number)
 
 
 def _said_deferred(

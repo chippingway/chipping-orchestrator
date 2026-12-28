@@ -25,7 +25,7 @@ from unittest.mock import patch
 
 from orchestrator.git.base_sync import replay_evidence, rewrite_facts
 from orchestrator.git.base_sync.rewrite_handoffs import _BaseStanding
-from orchestrator.workflow.engine import dispatch_guards, verification_records
+from orchestrator.workflow.engine import dispatch_anchor, verification_records
 from tests.support.fakes import FakeLabel
 from tests.support.git import run_git
 from tests.workflow.engine import (
@@ -253,6 +253,6 @@ class StrandedNoRoomTest(support.CapturedRunCase, unittest.TestCase):
         self.issue.labels = [FakeLabel("workflow:resolving_conflict")]
         label = self.gh.workflow_label(self.issue)
         state = self.gh.read_pinned_state(self.issue)
-        dispatch_guards._anchor_holds_the_tick(self.gh, self._spec, self.issue, label, state)
+        dispatch_anchor._anchor_holds_the_tick(self.gh, self._spec, self.issue, label, state)
         away.rename(self._wt)
         return head

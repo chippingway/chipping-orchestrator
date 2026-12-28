@@ -30,7 +30,7 @@ from unittest.mock import patch
 
 from orchestrator.git import branch_transport, commands
 from orchestrator.github.pinned_state import PinnedEdit
-from orchestrator.workflow.engine import base_refresh, dispatch_guards, verification_durable
+from orchestrator.workflow.engine import base_refresh, dispatch_anchor, verification_durable
 from tests.support.fakes import FakeLabel, FakePR, FakePRRef
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,
@@ -117,7 +117,7 @@ def _held_by_the_dispatcher(case: support.CapturedRunCase) -> None:
     """Have the dispatcher's anchor hold answer `case`'s issue under the label it now wears."""
     label = case.gh.workflow_label(case.issue)
     state = case.gh.read_pinned_state(case.issue)
-    dispatch_guards._anchor_holds_the_tick(case.gh, case._spec, case.issue, label, state)
+    dispatch_anchor._anchor_holds_the_tick(case.gh, case._spec, case.issue, label, state)
 
 
 # How the stranded park's record goes wrong behind its notice, as the client

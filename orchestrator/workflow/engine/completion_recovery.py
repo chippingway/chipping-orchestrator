@@ -13,7 +13,7 @@ handler (`dispatch_guards._record_stops_the_tick`, and on the adjudication's
 own road), and the in-tick handoff into `implementing` a `ready` decision or
 a single verdict makes asks the same question before that handler runs.
 Beside a standing auto-rebase anchor it is asked first of all, ahead of the
-anchor's hold (`dispatch_guards._anchor_holds_the_tick`): the refresh holds
+anchor's hold (`dispatch_anchor._anchor_holds_the_tick`): the refresh holds
 the branch for the capture there too, and on its own road the capture is
 retired before the anchor's recovery may reset or push the commit it reported
 on. Under a dependency hold it waits there as anywhere, and the anchor's hold
@@ -100,8 +100,8 @@ log = logging.getLogger("orchestrator.workflow")
 
 # The owner each road's admitted handoff is given to, as the defining module
 # and the function taking the one `AdmittedCompletion` and answering whether
-# the tick stops -- resolved when called, as every stage owner the engine
-# reaches is (`stage_targets`). The first implementation and an implementing
+# the tick stops -- resolved when called, as every owner `stage_targets` names
+# is. The first implementation and an implementing
 # resume are the implementing stage's, and a reviewer's change request and a
 # pull request's feedback round the fixing stage's, which every half of those
 # rounds runs under, a requirements-drift resume the stage it reported under
