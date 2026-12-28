@@ -532,8 +532,8 @@ orchestrator/
       mirrors.py        the repository-qualified local name, its hardened presence and commit probes, and the verified
                         mirror removal that remote reclamation requires
     verification/       what a verify run is, and the reads a checkout is judged by
-      models.py         the `VerifyResult` evidence record, when that record is reusable passing evidence, the context
-                        revision digest, the statuses, and the output budget
+      models.py         the `VerifyResult` evidence record and its per-command `VerifyCommandOutcome`, when that record
+                        is reusable passing evidence, the context revision digest, the statuses, and the output budget
       objects.py        what object an id names, read without peeling, and whether one commit's history contains another
                         (`_descends`)
       output.py         the redact-then-truncate pass over captured verify output, cut to the budget in UTF-8 bytes and
@@ -634,14 +634,22 @@ orchestrator/
 
 ## Inside `git/`
 
-The six subpackages bind their collaborators directly, so the dependency direction reads off the owner rather than
-off a facade:
+The root owners and the six subpackages bind their collaborators directly, so the dependency direction reads off the
+owner rather than off a facade:
 
+- the root — `commands`, `locks`, and `push_questions` import no other owner in the package; `credentials` and
+  `streaming` import `commands` alone; `ref_discovery` imports `commands` and `credentials`, since it takes no lock;
+  `ref_transport` imports those two and `locks`; and `branch_transport` imports those three, `ref_transport` for the
+  remote read a branch shares with a refname, and `push_questions` for the caller's question. Above the package,
+  stage and engine owners fetch and push through `branch_transport` and run plain and hardened git through
+  `commands`, and the discussion and implementing stages hand `push_questions` the question a push asks.
 - `publication/` — `pr_references` calls nothing; `commits` and `probes` each call `commands` and none calls
   another; `titles` calls `commands` and `pr_references`, for the tracked-issue strip its selection borrows;
   `planning` calls `commands`, `titles`, `pr_references`, and the verification probes. `rewrite` uses
   `worktrees/creation`, `commands`, `commits`, and the HEAD probe. `resume` reads checkout status and Git history.
   `standing` uses its ancestry check to locate the original commits. The validating stage calls these owners.
+  Above the package, the conflicts, documenting, and validating stages take the ahead/behind and fork-point reads
+  from `probes`, and the discussion and implementing stages title a fresh pull request through `titles`.
 - `verification/` — `objects` calls `commands` alone, `output` calls `models`, `process` calls `output`, `probes`, and
   `status`, and `runner` calls
   `process`, `probes`, `status`, and `models`: the baseline commit, tree, and clean status before the first command,
@@ -650,7 +658,8 @@ off a facade:
   Both subprocess owners reach the agent package for what a spawned child costs rather than keeping a second copy:
   `process` takes the bounded drain from `agents/process_groups.py`, and `runner` takes that same drain, the
   registry the shutdown sweep reads from `agents/processes.py`, and the stripped child environment a verify shell
-  is spawned under from `agents/environment.py`.
+  is spawned under from `agents/environment.py`. Above the package, stage leaves read a HEAD watermark, and the
+  paths a branch's commits change against base, off `probes`.
 - `measurement/` — `models` carries only data. `commits` calls `commands`, `branch_transport`, and the verification
   probes for the two object reads, and `commands` once more for the one line it keeps off a fetch that brought
   nothing back; `additions` calls `commands` and `commits`; `fingerprint` calls `commands`, `streaming` for the
@@ -702,7 +711,9 @@ off a facade:
   parks from `outcomes` and `replay_transfer_parks`. Its recovery of a head already published reads the same
   candidate, asks `replay_evidence` and `landed_recovery` why the landing may not be finished and parks through
   `replay_publication_parks` and `replay_transfer_parks`, asks `transfer_permits` ahead of the leased no-op an
-  outstanding permission is settled through, and observes anything else through `rewrite_transport`. `attempts` is
+  outstanding permission is settled through, and observes anything else through `rewrite_transport`. The retry and
+  that landed road ask `transfers` as well, and the workflow's finish reads the attempt through `attempts`,
+  `attempt_records`, `replay_evidence`, and `state`. `attempts` is
   under both: it owns the record one rebase attempt leaves of itself, and every owner
   that writes a member of that record or ends it calls through it rather than spelling a key of its own.
   `attempt_records` owns interrupted-replay validation, and `recovery_notices` names the commits a recovery's parks

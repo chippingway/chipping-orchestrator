@@ -1,6 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Shared agent dispatch: backend selection, result assembly, spawn logging."""
+"""Shared agent dispatch: backend selection, result assembly, spawn logging.
+
+`run_agent` reaches each backend owner directly, importing it when it
+dispatches rather than when this module loads.
+"""
 from __future__ import annotations
 
 import logging

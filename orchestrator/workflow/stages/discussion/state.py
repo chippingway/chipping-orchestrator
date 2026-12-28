@@ -149,6 +149,9 @@ can re-derive it. The stage on that record says which handler wrote the park,
 never whether the tick was opening the conversation or answering the humans in
 it -- and every ending of this stage is a park, so without the road the two
 kinds of tick are indistinguishable in the sink.
+
+Nothing here takes a client: what a park is called and what a round is
+identified by are decidable without one.
 """
 from __future__ import annotations
 

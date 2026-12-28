@@ -477,7 +477,10 @@ that holder intercepts every read the page makes. Together they read `TRAJECTORY
 record into a frozen `TrajectoryRun` (with a normalised `TrajectoryStepView` per step), and expose `read_trajectories`
 (newest first by `ts`, file order as the tie-break), `filter_options`, `filter_runs` (repo / backend / agent-role /
 stage / issue / free-text-search, each an optional keyword, every filter conjunctive and an empty multi-value meaning
-"no constraint", plus an opt-in `exclude_fixtures`), and `summarize`. Each run exposes a normalised `timeline` — the
+"no constraint", plus an opt-in `exclude_fixtures`), and `summarize`. The owners behind `filter_options`,
+`filter_runs`, and `summarize` name `TrajectoryRun` at import although none of them builds one: the functions
+annotated with it are a published surface, and a name bound only for a type checker would make `get_type_hints`
+raise for a caller reading them. Each run exposes a normalised `timeline` — the
 leading `user_input` prompt, then the ordered `steps[]`, then the final `output`, as one ordered `TimelineEntry`
 sequence — so a run whose steps are only `tool_call` / `tool_result` and one whose steps interleave
 `assistant_message` / `user_message` text turns render the same way; `tool_calls` still counts only `tool_call` steps,

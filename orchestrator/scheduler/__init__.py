@@ -1,22 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The package API a per-issue handler is submitted through.
-
-The typed submission ``submit`` takes and its field normalization live in the
-``models`` owner; the concrete
-``IssueScheduler`` -- caps, tracked claims, the family mutex, worker dispatch,
-and shutdown -- lives in the ``service`` owner. This initializer re-exports the
-narrow public surface (``__all__``): the scheduler and the caller-facing
-``SubmissionRequest``. The layers ``IssueScheduler`` is composed from belong to
-``service``, so nothing private is published here. The host-local issue writer
-claim is the ``writer_claims`` owner's, and what its holds tell the pollers
-sharing it the ``claim_notes`` owner's; neither is re-exported, and a caller
-imports the owner directly.
-
-Importing the ``service`` owner here pulls its sibling ``models`` import, which
-names a submodule rather than a name bound here; a submodule import binds on
-the parent package even while this initializer is still running, so importing
-either owner first never needs a name this module has not bound yet.
+"""The per-issue scheduling package: the scheduler a per-issue handler is
+submitted through, the typed submission it takes, and the host-local writer
+claim on one issue with what its holds tell the pollers sharing it.
+``__all__`` publishes ``IssueScheduler`` and the caller-facing
+``SubmissionRequest``, bound from their defining owners; the writer claim is
+not re-exported, so its callers import its owner directly.
 """
 from __future__ import annotations
 
