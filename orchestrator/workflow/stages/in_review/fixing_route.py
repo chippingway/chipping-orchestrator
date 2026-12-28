@@ -107,7 +107,6 @@ def _route_feedback_to_fixing(
     # If we were parked awaiting human, the comment that triggered this route is
     # the human signal -- clear the park flags so the fixing handler is not
     # greeted with stale awaiting_human state.
-    state.set("awaiting_human", False)
-    state.set("park_reason", None)
+    state.clear_park()
     ctx.gh.set_workflow_label(ctx.issue, WorkflowLabel.FIXING)
     ctx.gh.write_pinned_state(ctx.issue, state)

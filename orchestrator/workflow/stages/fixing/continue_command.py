@@ -277,8 +277,7 @@ def _handle_continue_command(
     preserved = batch.all_items
     if preserved:
         _dev_session._drop_poisoned_dev_session(ctx.state)
-        ctx.state.set(_state._AWAITING_HUMAN, False)
-        ctx.state.set(_state._PARK_REASON, None)
+        ctx.state.clear_park()
         log.info(
             "issue=#%s /orchestrator continue: replaying %d preserved feedback "
             "item(s) on a fresh dev session (park_reason=%s)",

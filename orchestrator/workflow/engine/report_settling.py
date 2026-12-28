@@ -272,5 +272,4 @@ def _settles_what_was_owed(
             state.set(owing, None)
     if state.get(_PARK_REASON) != _delivery.UNDELIVERABLE_REPORT:
         return
-    state.set(_PARK_REASON, None)
-    state.set(_AWAITING_HUMAN, False)
+    state.clear_park()

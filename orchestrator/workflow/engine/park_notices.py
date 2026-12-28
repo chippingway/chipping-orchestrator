@@ -109,9 +109,8 @@ def deliver(
     wrote on a parked issue -- and the circuit refused it before any agent read
     a word. Those replies sit below the notice, so the notice-id stamp would
     mark them answered by a run that never happened, and after the grant the
-    road that would have delivered them would find nothing to deliver. That
-    helper clears `park_reason` by contract, so the stable reason is re-stamped
-    after it.
+    road that would have delivered them would find nothing to deliver. The
+    park keeps the spec's reason, which is what a later tick knows it by.
     """
     message = spec.message(state)
     if message is None:
@@ -120,9 +119,9 @@ def deliver(
         gh, issue, state,
         f"{config.HITL_MENTIONS} {message}",
         reason=spec.reason,
+        keep_reason=True,
         bounded=spec.bounded,
     )
-    state.set(_park_notice_values._PARK_REASON, spec.reason)
     spec.settle(state)
     spec.emit(gh, issue, state, spec.phases.DELIVERED)
     return True

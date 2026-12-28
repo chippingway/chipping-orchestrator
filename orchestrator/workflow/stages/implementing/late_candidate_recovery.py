@@ -69,8 +69,7 @@ def _try_recover_late_measurement_park(
     if _late_evidence._holds_moved_candidate(gh, spec, issue, state, wt):
         gh.write_pinned_state(issue, state)
         return True
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     agent_result = AgentResult(
         session_id=_session_read._read_dev_session(state).session_id,
         last_message=(
@@ -115,8 +114,7 @@ def _try_recover_moved_candidate_park(
     restored = _checkout_recovery._restored_checkout(issue, state, wt)
     if not restored:
         return False
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     agent_result = AgentResult(
         session_id=_session_read._read_dev_session(state).session_id,
         last_message=(

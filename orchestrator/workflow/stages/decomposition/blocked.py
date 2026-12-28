@@ -146,8 +146,7 @@ def _complete_blocked_parent(
     current = _unheld(gh, issue)
     if current is None:
         return
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     gh.move_workflow_label(current, WorkflowLabel.READY)
     gh.write_pinned_state(issue, state)
 

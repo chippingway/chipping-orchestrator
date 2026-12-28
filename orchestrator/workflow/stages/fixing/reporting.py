@@ -518,8 +518,7 @@ def _hands_the_round_back(ctx: _models._FixingContext) -> None:
     if places:
         _round_marks._stamps_the_round_handed_back(ctx.state)
     if ctx.state.get(_state._PARK_REASON) in _PARKS_A_PUBLICATION_ANSWERS:
-        ctx.state.set(_state._AWAITING_HUMAN, False)
-        ctx.state.set(_state._PARK_REASON, None)
+        ctx.state.clear_park()
     ctx.state.set(_state._SETTLED_ROUND, None)
     ctx.state.set("pre_implement_sha", None)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)

@@ -624,9 +624,8 @@ def parks_an_undeliverable_report(
     _advance_consumed(state, consumed)
     if not _park_stands(issue, state):
         _guards._park_awaiting_human(
-            gh, issue, state, notice, reason=UNDELIVERABLE_REPORT, bounded=True,
+            gh, issue, state, notice, reason=UNDELIVERABLE_REPORT, keep_reason=True, bounded=True,
         )
-        state.set(_PARK_REASON, UNDELIVERABLE_REPORT)
     state.set(OWED_REPORT, True)
     gh.write_pinned_state(issue, state)
 
@@ -690,9 +689,8 @@ def parks_the_debt(
             return
         _guards._park_awaiting_human(
             commit.gh, commit.issue, staged, notice,
-            reason=UNDELIVERABLE_REPORT, bounded=True,
+            reason=UNDELIVERABLE_REPORT, keep_reason=True, bounded=True,
         )
-        staged.set(_PARK_REASON, UNDELIVERABLE_REPORT)
     landed = commit.lands(staged, parking)
     if landed.status is not CommitStatus.COMMITTED:
         log.error(

@@ -121,8 +121,7 @@ def _dispatch_continue_command(
         replay_items = _continue_command._carried_fresh_feedback(feedback)
     elif action != "replay":
         return None
-    ctx.state.set(_state._AWAITING_HUMAN, False)
-    ctx.state.set(_state._PARK_REASON, None)
+    ctx.state.clear_park()
     return _models._ParkedFixingDecision(stop=False, replay_batch=replay_items)
 
 
@@ -212,8 +211,7 @@ def _dispatch_validating_recovery(
     # The window past the receipt that push already wrote is the hand-back's
     # to close: it retires the same park off the record, so a tick dying
     # before the publication cannot be relabelled over one.
-    ctx.state.set(_state._AWAITING_HUMAN, False)
-    ctx.state.set(_state._PARK_REASON, None)
+    ctx.state.clear_park()
     if owes:
         return _settles_the_recovered_report(ctx, recovery)
 
@@ -419,6 +417,5 @@ def _dispatch_parked_fixing(
         # explicitly marks its no-commit reply with `ACK:`).
         return _HANDLED
 
-    ctx.state.set(_state._AWAITING_HUMAN, False)
-    ctx.state.set(_state._PARK_REASON, None)
+    ctx.state.clear_park()
     return _models._ParkedFixingDecision(stop=False)

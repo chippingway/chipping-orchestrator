@@ -93,9 +93,9 @@ def _handle_pre_session_drift(
             "to discard the recovered work (reset the branch) and "
             "let a fresh agent run, or accept it as-is.",
             reason=_state._STALE_RECOVERED_WORK,
+            keep_reason=True,
             bounded=True,
         )
-        state.set(_state._PARK_REASON, _state._STALE_RECOVERED_WORK)
         gh.write_pinned_state(issue, state)
         return _state._EDIT_OWNS_THE_TICK
     if state.get(_state._AWAITING_HUMAN):
@@ -104,8 +104,7 @@ def _handle_pre_session_drift(
             ":pencil2: issue content changed; clearing the park and "
             "spawning a fresh dev run against the updated requirements.",
         )
-        state.set(_state._AWAITING_HUMAN, False)
-        state.set(_state._PARK_REASON, None)
+        state.clear_park()
     return _state._EDIT_OWED_BY_THE_SPAWN
 
 

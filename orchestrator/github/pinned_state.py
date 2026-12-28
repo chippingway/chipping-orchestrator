@@ -207,6 +207,15 @@ class PinnedState:
         """Set one workflow-state field."""
         self.state_data[key] = state_value
 
+    def clear_park(self) -> None:
+        """Take down whatever park this state records: `awaiting_human` False, and `park_reason` None.
+
+        Both keys are written even where the record carried neither. What else
+        a park staged -- its watermark, a notice it owes -- stays as it stands.
+        """
+        self.set("awaiting_human", False)
+        self.set("park_reason", None)
+
     def copied(self, state_data: dict | None = None) -> PinnedState:
         """A new state carrying every field this one declares but its payload, over `state_data`.
 

@@ -56,7 +56,6 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.state import (
     _AUTO_REBASE_PARK_REASONS,
     _ERROR_SNIPPET_LEN,
-    _PARK_REASON,
     log,
 )
 from orchestrator.github.client import GitHubClient
@@ -99,8 +98,8 @@ def _park_auto_rebase_failure(
     parks identically: `awaiting_human=True`, the HITL message lands
     on the issue thread (NOT the PR -- the resume-on-human-reply
     scan reads from the issue), `last_action_comment_id` is ratcheted
-    forward by `_park_awaiting_human`, and the durable
-    `park_reason` is re-set after the helper clears it by contract.
+    forward by `_park_awaiting_human`, and `reason` is kept as the
+    durable `park_reason`.
     The record is landed here so the caller can return immediately, as the
     attempt's checkpoint (`checkpoints._lands_the_checkpoint`): over the reading
     the tick last confirmed, with everything the tick staged for the park
@@ -121,8 +120,7 @@ def _park_auto_rebase_failure(
         f"_park_auto_rebase_failure called with reason={reason!r}, "
         f"which is not in _AUTO_REBASE_PARK_REASONS"
     )
-    _guards._park_awaiting_human(gh, issue, state, message, reason=reason)
-    state.set(_PARK_REASON, reason)
+    _guards._park_awaiting_human(gh, issue, state, message, reason=reason, keep_reason=True)
     checkpoints._lands_the_checkpoint(gh, issue, state, "recording its park")
 
 

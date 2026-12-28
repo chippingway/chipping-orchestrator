@@ -131,9 +131,9 @@ def _parked_for_authorization(
             candidate=generation.candidate_sha,
         ) + _decided_by(gate, generation.candidate_sha) + f"\n\n{receipt}",
         reason=_command.PARK_UNAUTHORIZED_EXEMPTION,
+        keep_reason=True,
         bounded=True,
     )
-    gate.state.set(_state._PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION)
     gate.state.set(_state._HELD_RECEIPT, None)
     gate.gh.write_pinned_state(gate.issue, gate.state)
     return True
@@ -201,8 +201,7 @@ def _recorded_authorization(
         gate.issue.number, generation.candidate_sha, answer.comment_id,
     )
     _consent_state._consumed(gate, answer)
-    gate.state.set(_state._AWAITING_HUMAN, False)
-    gate.state.set(_state._PARK_REASON, None)
+    gate.state.clear_park()
     gate.state.set(_state._HELD_RECEIPT, None)
     gate.gh.write_pinned_state(gate.issue, gate.state)
     return True

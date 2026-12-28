@@ -66,10 +66,9 @@ def _park_conflict(
     if _says_nothing_new(ctx.state, reason, once=once):
         ctx.gh.write_pinned_state(ctx.issue, ctx.state)
         return
-    _guards._park_awaiting_human(ctx.gh, ctx.issue, ctx.state, message, reason=reason)
-    # `_park_awaiting_human` clears the durable field on purpose, so every
-    # caller that needs one re-sets it. This stage needs one on all of them.
-    ctx.state.set(_state._PARK_REASON, reason)
+    _guards._park_awaiting_human(
+        ctx.gh, ctx.issue, ctx.state, message, reason=reason, keep_reason=True,
+    )
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)
 
 
@@ -225,5 +224,4 @@ def _left_unparked(ctx: _models._ConflictContext) -> None:
     successfully. Left set, `validating` is handed an issue that reads as
     waiting on somebody nobody is waiting for.
     """
-    ctx.state.set(_state._AWAITING_HUMAN, False)
-    ctx.state.set(_state._PARK_REASON, None)
+    ctx.state.clear_park()

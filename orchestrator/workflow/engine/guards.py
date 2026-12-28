@@ -281,31 +281,32 @@ def _safe_int(candidate: object) -> int | None:
 
 
 def _park_awaiting_human(
-    gh: GitHubClient,
-    issue: Issue,
-    state: PinnedState,
-    message: str,
+    *park: *tuple[GitHubClient, Issue, PinnedState, str],
+    reason: str | None = None,
+    bounded: bool = False,
+    keep_reason: bool = False,
     **correlation: Any,
 ) -> None:
-    """Post `message` and mark the issue as awaiting a human reply.
+    """Post a message and mark the issue as awaiting a human reply.
 
-    Caller is responsible for `gh.write_pinned_state` afterwards (mirrors the
-    existing _on_question / _on_dirty_worktree contract). Clears any stale
-    `park_reason` -- a transient park (e.g. in_review `unmergeable`)
-    followed by a follow-up question/timeout park would otherwise leave
-    the transient reason behind. Callers that re-park for a transient
-    reason re-set `park_reason` immediately after this call.
+    `park` is the client, the issue, its pinned state, and the message, in
+    that order. Caller is responsible for `gh.write_pinned_state` afterwards
+    (mirrors the existing _on_question / _on_dirty_worktree contract).
 
-    `reason` is recorded only in the emitted `park_awaiting_human` audit
-    event; the durable `park_reason` field in pinned state is still cleared
-    here (callers that need a transient reason re-set it themselves -- see
-    above), so passing a reason does not change observable behavior.
-    Explicit bounded correlation fields passed via keyword arguments
-    (`correlation`) forward to the emitted event and fan out to the analytics
-    sink, sharing the same correlation payload across audit and analytics.
-    They go through `_screened_correlation` above, so an unsupported field
-    raises `TypeError` before anything is posted or emitted -- and so a park
-    that emits for itself carries the same vocabulary this one does.
+    `reason` is what the emitted `park_awaiting_human` event says the park is
+    for. `keep_reason=True` records it as the durable `park_reason` as well,
+    for a park a later tick tells apart by that field. Left False,
+    `park_reason` is cleared, so a transient park's reason (e.g. in_review
+    `unmergeable`) never outlives a question or timeout park that follows it.
+    The event is the same either way.
+
+    Explicit bounded correlation fields passed via the remaining keyword
+    arguments (`correlation`) forward to the emitted event and fan out to the
+    analytics sink, sharing the same correlation payload across audit and
+    analytics. They go through `_screened_correlation` above, so an
+    unsupported field raises `TypeError` before anything is posted or emitted
+    -- and so a park that emits for itself carries the same vocabulary this
+    one does.
 
     The watermark is the id of the notice this call POSTED, not the id the
     thread happens to end on afterwards. The two differ in exactly one case
@@ -330,22 +331,23 @@ def _park_awaiting_human(
     by the question. So a bounded park records the thread read only as far as
     `park_watermarks` can walk it -- through our own identified comments and
     no further, and nowhere at all where the walk has no floor, the post was
-    never identified, or the thread cannot be re-read. It is popped like
-    `reason` rather than admitted as a correlation field: it decides a WRITE,
-    so it belongs to neither the event nor the analytics payload. A park taken
-    inside `park_watermarks.bounded_parks` is bounded without asking, which is
-    how a disposition bounds a park several owners below the run it follows.
-    Only a bounded park reads the ledger before posting: the walk needs it, and the
+    never identified, or the thread cannot be re-read. Like `keep_reason` it is
+    no correlation field: each decides a WRITE, so neither belongs to the event
+    or the analytics payload. A park taken inside
+    `park_watermarks.bounded_parks` is bounded without asking, which is how a
+    disposition bounds a park several owners below the run it follows. Only a
+    bounded park reads the ledger before posting: the walk needs it, and the
     ordinary park appends to that ledger without parsing what it already holds.
     """
-    reason = correlation.pop("reason", None)
-    bounded = correlation.pop("bounded", False) or _park_watermarks._parks_bounded()
     _screened_correlation(correlation)
-    said_before = _comments._orchestrator_ids(state) if bounded else None
-    posted = _comments._post_issue_comment(gh, issue, state, message)
+    gh, issue, state, _ = park
+    said_before = None
+    if bounded or _park_watermarks._parks_bounded():
+        said_before = _comments._orchestrator_ids(state)
+    posted = _comments._post_issue_comment(*park)
     state.set("awaiting_human", True)
-    state.set("park_reason", None)
-    if bounded:
+    state.set("park_reason", reason if keep_reason else None)
+    if said_before is not None:
         _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
     elif getattr(posted, "id", None) is not None:
         state.set("last_action_comment_id", posted.id)

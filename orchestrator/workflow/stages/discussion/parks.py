@@ -11,9 +11,8 @@ wrote and earn a second round over the top of the first. Stamping it here
 rather than at each ending is what makes that structural instead of a rule the
 three park owners beside this module have to remember.
 
-The funnel exists because the shared park helper clears `park_reason`: the
-stage-specific reason has to be restored after it and persisted, which is also
-where the round's staged records finally land.
+The write that persists the reason is also where the round's staged records
+finally land.
 
 It is where the record a park emits picks up its identifiers too, and for the
 same reason the reason is stamped here: the endings differ in what they say and
@@ -41,12 +40,12 @@ def _park_discussion(
 ) -> None:
     """Park the issue awaiting human under the discussion-stage reason.
 
-    The shared park helper clears `park_reason`, so this funnel restores the
-    stage-specific one and persists the completed state mutation -- the single
-    durable write every route in this stage reaches the issue through.
+    Keeps that reason as the durable `park_reason` and persists the completed
+    state mutation -- the single durable write every route in this stage
+    reaches the issue through.
 
-    It also stamps `last_action_comment_id` at the id of the notice it just
-    posted, which this funnel restores for the same kind of reason. That stamp
+    The shared park helper stamps `last_action_comment_id` at the id of the
+    notice it just posted, and this funnel puts back what stood there. That stamp
     is right for a stage whose park ENDS the exchange, but a discussion's park
     is an invitation to answer it, and minutes of agent run separate the thread
     the round read from the thread the notice lands on top of. Anything posted in that
@@ -61,9 +60,9 @@ def _park_discussion(
     _guards._park_awaiting_human(
         run.gh, run.issue, run.state, message,
         reason=reason,
+        keep_reason=True,
         **_discussion_correlation(run),
     )
-    run.state.set(_state._PARK_REASON, reason)
     run.state.set(_state._LAST_ACTION_COMMENT_ID, consumed_through)
     # A park IS the report a round owes, so it is what ends the window the
     # open flag marks. Cleared here rather than at each ending, because every

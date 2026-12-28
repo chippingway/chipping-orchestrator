@@ -134,8 +134,7 @@ def _retire_park(context: _LateContext) -> bool:
     if _late_notice._owed_notice(context) is None:
         context.retired_park = standing
     _late_notice._notice_settled(context)
-    context.state.set(_late_park_state._AWAITING_HUMAN, False)
-    context.state.set(_late_park_state._PARK_REASON, None)
+    context.state.clear_park()
     return True
 
 
@@ -156,8 +155,7 @@ def _answer_park(context: _LateContext) -> None:
     already given.
     """
     _late_notice._notice_settled(context)
-    context.state.set(_late_park_state._AWAITING_HUMAN, False)
-    context.state.set(_late_park_state._PARK_REASON, None)
+    context.state.clear_park()
 
 
 def _retire_outlived_park(context: _LateContext) -> None:

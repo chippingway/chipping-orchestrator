@@ -16,12 +16,12 @@ returned session id is the last thing a run does, not a disposition its caller
 is trusted to make: a CLI that fails after handing one back still has to leave
 the next resume pointed at the same conversation.
 
-`_park_question` is the funnel every exit lands on, and it exists because the
-shared park helper clears `park_reason`: the stage-specific reason has to be
-restored after it, or the implementing relabel guard loses the `question_`
-prefix it refuses on. It is also where the record every park emits picks up the
-identifiers beside its reason, for the same structural reason the reason itself
-is stamped here: one funnel is what keeps five endings reporting the same shape.
+`_park_question` is the funnel every exit lands on, and it is what keeps the
+stage-specific reason on each park: without it the implementing relabel guard
+loses the `question_` prefix it refuses on. It is also where the record every
+park emits picks up the identifiers beside its reason, for the same structural
+reason the reason itself is kept here: one funnel is what keeps five endings
+reporting the same shape.
 """
 from __future__ import annotations
 
@@ -142,15 +142,15 @@ def _park_question(
     """Park the issue awaiting human and emit the `park_awaiting_human`
     audit event with the question-stage reason tag.
 
-    The shared park helper clears `park_reason`, so this funnel restores the
-    stage-specific reason and persists the completed state mutation.
+    Keeps that reason as the durable `park_reason`, and persists the completed
+    state mutation.
     """
     _guards._park_awaiting_human(
         run.gh, run.issue, run.state, message,
         reason=reason,
+        keep_reason=True,
         **_question_correlation(run),
     )
-    run.state.set("park_reason", reason)
     run.gh.write_pinned_state(run.issue, run.state)
 
 

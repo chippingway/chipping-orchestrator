@@ -94,8 +94,7 @@ def _begin_documenting_drift_unwind(ctx: _models._DocumentingContext) -> None:
     """
     state = ctx.state
     state.set(_state._UNWIND_PENDING, True)
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     state.set("review_round", 0)
 
 

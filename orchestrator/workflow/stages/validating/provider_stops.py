@@ -218,7 +218,7 @@ def _says(
     park: tuple[str, str],
     correlation: dict,
 ) -> None:
-    """Post `park`'s notice under the operator mention, the park's event carrying `correlation`.
+    """Post `park`'s notice under the operator mention and keep its reason, the park's event carrying `correlation`.
 
     A cyber-policy notice whose post this orchestrator identified is recorded
     as said (`_records_the_notice`); one it could not identify stays owed, for
@@ -227,7 +227,9 @@ def _says(
     reason, notice = park
     mentioned = f"{config.HITL_MENTIONS} {notice}"
     before = _comments._orchestrator_ids(state)
-    _guards._park_awaiting_human(gh, issue, state, mentioned, reason=reason, bounded=True, **correlation)
+    _guards._park_awaiting_human(
+        gh, issue, state, mentioned, reason=reason, keep_reason=True, bounded=True, **correlation,
+    )
     if reason == _state._REASON_REVIEWER_CYBER_POLICY:
         _records_the_notice(state, _comments._orchestrator_ids(state) - before)
 
@@ -276,5 +278,4 @@ def _delivers_the_notice(context: _models._AwaitingValidation, owed: str) -> Non
         _says(
             context.gh, context.issue, state, (_state._REASON_REVIEWER_CYBER_POLICY, owed), {"agent_role": "reviewer"},
         )
-        state.set(_state._PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)
     context.gh.write_pinned_state(context.issue, state)

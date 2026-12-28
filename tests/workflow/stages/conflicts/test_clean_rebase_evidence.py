@@ -34,9 +34,8 @@ AWAITING_HUMAN = "awaiting_human"
 CONFLICT_ROUND = "conflict_round"
 LABEL_VALIDATING = "workflow:validating"
 
-# The reason a `resolving_conflict` refusal records. It rides the
-# `park_awaiting_human` audit event rather than the pinned comment, which
-# `_park_awaiting_human` deliberately clears.
+# The reasons a `resolving_conflict` refusal records, read here off its
+# `park_awaiting_human` audit event.
 EVENT_PARKED = "park_awaiting_human"
 PARK_UNREADABLE_WORKTREE = "unreadable_worktree"
 PARK_UNREADABLE_HEAD = "unreadable_head"

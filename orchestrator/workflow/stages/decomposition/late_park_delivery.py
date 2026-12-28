@@ -60,8 +60,8 @@ def _release_staged_park(context: _LateContext) -> None:
         context.state,
         f"{config.HITL_MENTIONS} {delivered}",
         reason=staged.reason,
+        keep_reason=True,
     )
-    context.state.set(_late_park_state._PARK_REASON, staged.reason)
     _late_notice._notice_settled(context)
     _audit_retry_cap(context, staged, _retry_values.RetryCapPhase.DELIVERED)
     _late_park_state._persist(context)

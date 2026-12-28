@@ -326,8 +326,7 @@ class _AwaitingValidation:
         the disposition behind it writes it again where the edit is still
         unanswered.
         """
-        self.state.set("awaiting_human", False)
-        self.state.set(_state._PARK_REASON, None)
+        self.state.clear_park()
         if self.state.get(_state._OPEN_DRIFT):
             self.state.set(_state._OPEN_DRIFT, None)
 

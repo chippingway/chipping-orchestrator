@@ -195,9 +195,9 @@ class ParkAutoRebaseFailureTest(unittest.TestCase):
         )
         published = context.gh.pinned_data(fixtures.ISSUE)
         self.assertTrue(published.get(fixtures.KEY_AWAITING_HUMAN))
-        # `_park_awaiting_human` clears `park_reason` by contract; the reason
-        # has to survive that, because the refresh-time retry scan keys off it
-        # to tell an auto-rebase park from every other awaiting-human park.
+        # The reason has to be on the record, because the refresh-time retry
+        # scan keys off it to tell an auto-rebase park from every other
+        # awaiting-human park.
         self.assertEqual(
             published.get(fixtures.KEY_PARK_REASON), fixtures.PARK_PUSH_FAILED,
         )

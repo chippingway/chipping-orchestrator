@@ -317,8 +317,8 @@ def _parks_the_damage(
             mentions=config.HITL_MENTIONS, detail=detail,
         ),
         reason=_DAMAGED_RECORD,
+        keep_reason=True,
     )
-    state.set(_PARK_REASON, _DAMAGED_RECORD)
     gh.write_pinned_state(issue, state)
     return True
 
@@ -406,6 +406,5 @@ def _retires_damage_park(state: PinnedState) -> bool:
     """
     if state.get(_PARK_REASON) != _DAMAGED_RECORD:
         return False
-    state.set(_AWAITING_HUMAN, False)
-    state.set(_PARK_REASON, None)
+    state.clear_park()
     return True

@@ -160,10 +160,10 @@ def _park_reviewer_no_verdict(
     """Park `validating` when the reviewer produced no VERDICT line, with what its run returned.
 
     `_reviewer_no_verdict_park` splits the transient failures from the one
-    that needs a human; the reason it returns is set back on the pinned state
-    because `_park_awaiting_human` clears the field by contract. stderr
-    diagnostics ride along only when there was no model output at all -- a
-    human reading real reviewer text does not need the subprocess tail too.
+    that needs a human, and only a transient reason is kept on the pinned
+    state; the park's event carries either. stderr diagnostics ride along only
+    when there was no model output at all -- a human reading real reviewer
+    text does not need the subprocess tail too.
     Enriches the emitted park event with typed correlation fields
     (`agent_role`, `session_id`, `review_round`, `retry_count`, `pr_number`)
     drawn from the reviewer run and state. The run's records and the park
@@ -448,10 +448,9 @@ def _park_review_cap(
         "`/orchestrator add-review-rounds N` "
         "(N = additional rounds, e.g. `1`).",
         reason=_state._REASON_REVIEW_CAP,
+        # The awaiting-human branch needs this transient reason to route the
+        # operator's `/orchestrator add-review-rounds` command.
+        keep_reason=True,
         bounded=True,
     )
-    # `_park_awaiting_human` clears `park_reason` by contract; the
-    # awaiting-human branch needs this transient reason to route the
-    # operator's `/orchestrator add-review-rounds` command.
-    state.set(_state._PARK_REASON, _state._REASON_REVIEW_CAP)
     gh.write_pinned_state(issue, state)

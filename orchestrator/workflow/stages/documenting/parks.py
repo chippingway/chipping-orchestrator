@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The five ways a documenting tick stops and waits for a human, and one hold.
 
-Two of them go through `_park_documenting`, which re-stamps `park_reason`
-after the shared HITL park cleared it: the tag is what a later tick branches on
--- the awaiting-human resume reads it to tell a stale flag from a live park,
+Two of them go through `_park_documenting`, which keeps their reason as the
+durable `park_reason`: the tag is what a later tick branches on --
 `/orchestrator continue` keys its retry-or-refuse decision off it, and the
 refresh loop recognizes its own auto-rebase reasons in it. The
 missing-`pr_number` park is the one that must not repeat: it fires on a label
@@ -55,13 +54,13 @@ _AGENT_SILENT = "agent_silent"
 def _park_documenting(
     ctx: _models._DocumentingContext, message: str, reason: str,
 ) -> None:
-    """Park the docs pass awaiting a human and re-stamp the durable
+    """Park the docs pass awaiting a human, `reason` kept as the durable
     `park_reason`.
 
-    `_park_awaiting_human` clears `park_reason` by contract; re-set the
-    durable tag so future ticks / dashboards can branch on it -- documenting's
-    awaiting-human resume also reads it to distinguish stale park flags after
-    a relabel. Writes pinned state; the caller returns unconditionally.
+    Later ticks decide on that field: whether a bare `/orchestrator continue`
+    reruns the docs pass or is refused, and whether the base refresh leaves
+    the park alone or reads a reply to it as its own retry. Writes pinned
+    state; the caller returns unconditionally.
 
     A park taken while a drift UNWIND is pending holds the reply boundary
     back instead of carrying it, because that road runs no agent at all: the
@@ -73,9 +72,8 @@ def _park_documenting(
     """
     boundary = ctx.state.get(_state._LAST_ACTION_COMMENT_ID)
     _guards._park_awaiting_human(
-        ctx.gh, ctx.issue, ctx.state, message, reason=reason,
+        ctx.gh, ctx.issue, ctx.state, message, reason=reason, keep_reason=True,
     )
-    ctx.state.set(_state._PARK_REASON, reason)
     if ctx.state.get(_state._UNWIND_PENDING):
         _holds_the_reply_boundary(ctx.state, boundary)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)

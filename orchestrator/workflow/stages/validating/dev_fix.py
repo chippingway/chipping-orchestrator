@@ -67,9 +67,9 @@ def _park_dev_fix_timeout(
         f"{config.HITL_MENTIONS} agent timed out after {config.AGENT_TIMEOUT}s, "
         "manual intervention needed.",
         reason=_state._REASON_AGENT_TIMEOUT,
+        keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._REASON_AGENT_TIMEOUT)
     state.set(_state._PRE_DEV_FIX_SHA, before_sha or "")
 
 
@@ -251,7 +251,7 @@ def _publish_dev_fix(
         gh, issue, state,
         f"{config.HITL_MENTIONS} git push failed; see orchestrator logs.",
         reason=_state._REASON_PUSH_FAILED,
+        keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PARK_REASON, _state._REASON_PUSH_FAILED)
     return False

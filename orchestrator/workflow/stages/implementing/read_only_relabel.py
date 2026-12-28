@@ -198,8 +198,7 @@ def _clear_stale_read_only_park(
     reviewed_sha: str,
     inherited_sha: str | None,
 ) -> None:
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
     # The round anchor is retired here -- the branch is the dev's from now on,
     # so nothing is holding that tip still any more -- but it is handed over
     # rather than dropped. What it certified is exactly what the fresh-spawn

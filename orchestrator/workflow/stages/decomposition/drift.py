@@ -119,8 +119,7 @@ def _clear_decomposition_manifest(state: PinnedState) -> None:
     """Retire the decomposer session and forget the split and the park, keeping the locked spec and baseline."""
     _session._retire_decomposer_session(state)
     _drop_split(state)
-    state.set(_state._AWAITING_HUMAN, False)
-    state.set(_state._PARK_REASON, None)
+    state.clear_park()
 
 
 def _drop_split(state: PinnedState) -> None:
