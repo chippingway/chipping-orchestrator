@@ -43,11 +43,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    final_docs_records as _final_docs,
     report_records as _report_records,
     report_rewrite_debt as _rewrite_debt,
     verification_records as _evidence_records,
@@ -64,7 +64,7 @@ from orchestrator.workflow.state import WorkflowLabel
 # debt it answers, the code-publication receipt whole, and the settled report
 # pair the debt is owed a refresh over.
 FROZEN = (
-    "pr_number",
+    _pinned_keys.PR_NUMBER,
     _rewrite_debt.REWRITE_DEBT,
     _frozen.PUBLISHED_COMMIT,
     _frozen.PUBLISHED_LEASE,
@@ -78,10 +78,10 @@ FROZEN = (
 # history -- and the final docs pass's completion.
 LINEAGE = (
     *FROZEN,
-    _evidence_records.PENDING_EVIDENCE,
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
     _evidence_records.CURRENT_EVIDENCE,
     _evidence_records.EVIDENCE_HISTORY,
-    _final_docs.FINAL_DOCS,
+    _pinned_keys.DOCS_FINAL_PROVENANCE,
 )
 
 

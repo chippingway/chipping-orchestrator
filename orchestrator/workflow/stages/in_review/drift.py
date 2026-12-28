@@ -83,6 +83,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -203,7 +204,7 @@ def _resume_dev_for_drift(
             checkout,
         ),
     ))
-    ctx.state.set("last_agent_action_at", _usage._now_iso())
+    ctx.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     return _models._DriftResume(
         worktree=wt, dev_result=dev_result, paused=paused, before_sha=checkout.before_sha,
         delivery=answered.delivery,
@@ -434,7 +435,7 @@ def _handle_user_content_drift(ctx: _models._InReviewContext) -> bool:
     new_hash = _engine_drift._detect_user_content_change(ctx.gh, ctx.issue, ctx.state)
     if new_hash is None:
         return False
-    ctx.state.set("user_content_hash", new_hash)
+    ctx.state.set(_pinned_keys.USER_CONTENT_HASH, new_hash)
     # Staged beside the hash, because the two may never become durable apart.
     # Every write the disposition below makes persists the whole comment, the
     # refreshed hash included, and from the moment that hash lands no later

@@ -59,6 +59,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.discussion.state import (
     _PLAN_PATH,
     _PLAN_SHA,
@@ -97,9 +98,9 @@ def _parked_read_only_stage(state: PinnedState) -> str | None:
     """
     if _discussion_in_flight(state):
         return str(WorkflowLabel.DISCUSSION)
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return None
-    park_reason = state.get(_state._PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     if not isinstance(park_reason, str):
         return None
     for stage in _READ_ONLY_PARK_STAGES:
@@ -211,9 +212,9 @@ def _clear_stale_read_only_park(
     _retire_plan_records(state, reviewed_sha)
     latest = gh.latest_comment_id(issue)
     if isinstance(latest, int):
-        prior = state.get(_state._LAST_ACTION_COMMENT_ID)
+        prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         if not isinstance(prior, int) or latest > prior:
-            state.set(_state._LAST_ACTION_COMMENT_ID, latest)
+            state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, latest)
 
 
 def _retire_plan_records(state: PinnedState, reviewed_sha: str) -> None:

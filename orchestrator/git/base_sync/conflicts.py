@@ -21,10 +21,9 @@ from orchestrator.git.base_sync.handed_claim import _CONFLICT_HANDED_SHA
 from orchestrator.git.base_sync.models import _ConflictRouteContext
 from orchestrator.git.base_sync.state import (
     _CONFLICT_RESUME_KEYS,
-    _CONFLICT_ROUND,
-    _REVIEW_ROUND,
     log,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.state import WorkflowLabel, stage_name
 
 
@@ -55,15 +54,15 @@ def _post_conflict_route_notice(context: _ConflictRouteContext) -> None:
 def _emit_conflict_route_event(context: _ConflictRouteContext) -> None:
     """Emit the `conflict_round` "entered" record for this route."""
     context.gh.emit_event(
-        _CONFLICT_ROUND,
+        "conflict_round",
         issue_number=context.issue.number,
         stage=stage_name(context.label),
         pr_number=context.pr_number,
         sha=context.pr_head_sha or None,
         action="entered",
-        conflict_round=int(context.state.get(_CONFLICT_ROUND) or 0),
-        review_round=int(context.state.get(_REVIEW_ROUND) or 0),
-        retry_count=context.state.get("retry_count"),
+        conflict_round=int(context.state.get(_pinned_keys.CONFLICT_ROUND) or 0),
+        review_round=int(context.state.get(_pinned_keys.REVIEW_ROUND) or 0),
+        retry_count=context.state.get(_pinned_keys.RETRY_COUNT),
     )
 
 
@@ -91,8 +90,8 @@ def _route_pr_worktree_to_resolving_conflict(
     # Match `_handle_in_review`'s seeding: only initialize `conflict_round`
     # when absent, so a re-entry preserves the cap counter and a
     # perpetually-stuck PR can't ping-pong between handlers indefinitely.
-    if context.state.get(_CONFLICT_ROUND) is None:
-        context.state.set(_CONFLICT_ROUND, 0)
+    if context.state.get(_pinned_keys.CONFLICT_ROUND) is None:
+        context.state.set(_pinned_keys.CONFLICT_ROUND, 0)
     # A head the last episode's counted round handed on, left by a write that
     # never landed, describes that episode's move rather than this one: read
     # here it would hand the conflicted head straight back to review. The

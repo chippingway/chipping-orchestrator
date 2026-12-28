@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.discussion import (
     models as _models,
     plan_pr as _plan_pr,
@@ -158,8 +159,8 @@ def _record_published_plan(
     records now answer.
     """
     run.state.set(_state._PLAN_PATH, artifact.plan_path)
-    run.state.set(_state._BRANCH, artifact.branch)
-    run.state.set(_state._PR_NUMBER, pr_number)
+    run.state.set(_pinned_keys.BRANCH, artifact.branch)
+    run.state.set(_pinned_keys.PR_NUMBER, pr_number)
     run.state.set(_state._PLAN_SHA, artifact.head_sha)
     run.state.set(_state._ROUND_BRANCH, artifact.branch)
     run.state.set(_state._ROUND_SHA, artifact.head_sha)

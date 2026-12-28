@@ -13,9 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.agents import models as _agent_models
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     run_budget_models as _run_budget_models,
 )
+
+
+def developer_attempt(state: PinnedState) -> tuple[int | None, int | None]:
+    """The review round and the retry count `state` records, which a developer launch over it is charged at."""
+    return state.get(_pinned_keys.REVIEW_ROUND, 0), state.get(_pinned_keys.RETRY_COUNT)
 
 
 @dataclass(frozen=True)

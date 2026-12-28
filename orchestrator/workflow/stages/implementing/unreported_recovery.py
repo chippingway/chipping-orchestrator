@@ -26,8 +26,8 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
@@ -119,7 +119,7 @@ def _waives_an_incomplete_run(
     if not (stranded or work.agent_result.invoked):
         return
     outcome = _report_outcomes._report_outcome_of_run(work.agent_result)
-    if not (stranded or outcome in _report_delivery.INCOMPLETE_RUNS):
+    if not (stranded or outcome in _report_outcomes.INCOMPLETE_RUNS):
         if state.get(_state._INCOMPLETE_RUN_SHA):
             state.set(_state._INCOMPLETE_RUN_SHA, None)
         return
@@ -224,7 +224,7 @@ def _attributable_failed_run_commit(
     ahead-of-base commit attributable to the failed run is published through
     the normal report, size, push, and PR gates.
     """
-    if state.get(_state._PARK_REASON) not in _FLOOR_PARK_REASONS:
+    if state.get(_pinned_keys.PARK_REASON) not in _FLOOR_PARK_REASONS:
         return False
     pre_sha = state.get(_state._PRE_IMPLEMENT_SHA)
     if not isinstance(pre_sha, str) or not pre_sha or head == pre_sha:

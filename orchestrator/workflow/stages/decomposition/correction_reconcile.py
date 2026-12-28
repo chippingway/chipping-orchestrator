@@ -74,6 +74,7 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import park_watermarks as _park_watermarks, run_ledger_values as _run_ledger_values
 from orchestrator.workflow.stages.decomposition import (
     correction_live as _live,
@@ -112,7 +113,7 @@ _HOLDING = frozenset((_live.Live.HELD, _live.Live.UNREAD))
 # The parent's markers of a split transaction begun: the count written before
 # its first child, and the children recorded as each lands
 # (`recovery._recover_stale_manifest`).
-_SPLIT_BEGUN_MARKERS = ("expected_children_count", "children")
+_SPLIT_BEGUN_MARKERS = (_pinned_keys.EXPECTED_CHILDREN_COUNT, "children")
 
 # Why an attempt was never answered, by what its reading says of it -- an
 # exhausted one by whether a correction of it returned.

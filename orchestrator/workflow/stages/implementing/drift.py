@@ -43,6 +43,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -62,7 +63,7 @@ from orchestrator.workflow.stages.implementing import (
 )
 from orchestrator.workflow.stages.implementing.drift_models import _ImplementingDriftRun
 from orchestrator.workflow.stages.implementing.resume_request import _DevResumeRequest
-from orchestrator.workflow.stages.implementing.state import _BRANCH, _DEV_AGENT, _EDIT_OWNS_THE_TICK
+from orchestrator.workflow.stages.implementing.state import _DEV_AGENT, _EDIT_OWNS_THE_TICK
 from orchestrator.workflow.state import WorkflowLabel
 
 
@@ -155,8 +156,8 @@ def _resume_dev_on_implementing_drift(
     drift = _run_implementing_drift_resume(
         gh, spec, issue, state, _drift_road.launched_in(spec, issue.number, state, worktree),
     )
-    state.set("last_agent_action_at", _usage._now_iso())
-    state.set(_BRANCH, branch)
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    state.set(_pinned_keys.BRANCH, branch)
     _drift_disposition._dispose_implementing_drift(gh, spec, issue, state, drift)
 
 

@@ -51,6 +51,7 @@ round this road's own publication spends (`captured_drift`).
 from __future__ import annotations
 
 from orchestrator.git.base_sync import state as _base_sync_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
@@ -126,7 +127,7 @@ def _stops_after_the_run(
     """
     if attempt is None:
         return True
-    context.state.set("last_agent_action_at", _usage._now_iso())
+    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     return attempt.paused
 
 

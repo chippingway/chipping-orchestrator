@@ -62,7 +62,7 @@ from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import evidence as _evidence, naming as _naming, paths as _paths
 from orchestrator.git.worktrees.models import ProbeAnswer
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -73,8 +73,6 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_NUMBER = "pr_number"
 
 _OPEN = "open"
 
@@ -114,9 +112,9 @@ def pull_request_head(
     gh: _client.GitHubClient, state: _pinned_state.PinnedState, capture: _records.CompletionCapture,
 ) -> _models.Decision | str | None:
     """The head the recorded pull request stands on, None where none is recorded, or why it refuses the capture."""
-    if state.get(_PR_NUMBER) is None:
+    if state.get(_pinned_keys.PR_NUMBER) is None:
         return None
-    reading = _pull_request_reading(gh, state.get(_PR_NUMBER))
+    reading = _pull_request_reading(gh, state.get(_pinned_keys.PR_NUMBER))
     if reading is None:
         return _UNREAD
     return _reading_refusal(gh, state, capture, reading) or reading.head

@@ -17,6 +17,7 @@ from types import MappingProxyType
 
 from orchestrator.github.comments import authored_by_us
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split.models import LateVerdict
 from orchestrator.workflow.stages.decomposition import (
     late_notice_fences as _notice_fences,
@@ -56,9 +57,8 @@ _ESCAPED_COMMENT_OPEN = r"<\!--"
 _CUT_QUOTE = "\n\n(cut: no rendering of the whole explanation fits one comment)"
 
 # The one park whose sentence names that record. Spelled here rather than
-# imported for the reason `_PARK_REASON` below is: reaching back into the
-# owner that stages parks would make this leaf part of the cycle it sits
-# under.
+# imported, since reaching back into the owner that stages parks would make
+# this leaf part of the cycle it sits under.
 _NAMES_THE_EXPLANATION = "late_single_decision"
 
 # The parks that wait on a human deciding about one recorded verdict, each
@@ -68,15 +68,6 @@ _VERDICT_PARKS = MappingProxyType({
     _NAMES_THE_EXPLANATION: LateVerdict.SINGLE,
     "late_question": LateVerdict.QUESTION,
 })
-
-# The shared park flag this field is the missing half of. Spelled here rather
-# than imported for the reason its neighbours spell it.
-_PARK_REASON = "park_reason"
-
-# The consumed-comment watermark a park's own mention ratchets, and only ever
-# on a write that landed. That is what makes it the right window to look for
-# an undelivered notice in.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 _REASON = "reason"
 
@@ -97,7 +88,7 @@ def _owed_notice(context: _LateContext) -> _StagedPark | None:
     if not isinstance(owed, dict):
         return None
     reason = owed.get(_REASON)
-    if not reason or reason != context.state.get(_PARK_REASON):
+    if not reason or reason != context.state.get(_pinned_keys.PARK_REASON):
         return None
     message = owed.get(_MESSAGE)
     if not isinstance(message, str) or not message:
@@ -283,10 +274,13 @@ def _delivered_id(context: _LateContext, owed: _StagedPark) -> int | None:
     delivered = _filled(context, owed)
     if delivered is None:
         return None
+    # The mark is ratcheted by a park's own mention, and only on a write that
+    # landed, which makes what stands above it the window an undelivered notice
+    # is looked for in.
     try:
         thread = context.gh.comments_after(
             context.issue,
-            context.state.get(_LAST_ACTION_COMMENT_ID),
+            context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             state_comment_id=context.state.comment_id,
         )
     except Exception:

@@ -29,8 +29,8 @@ Watermarks may only go FORWARD, which is what makes replaying a settlement safe
 is one no later comment is ever fresh against.
 
 The watermark half of the table is not spelled here at all: it is BUILT from
-`delivery_fields`' own `WATERMARK_FIELDS` and `PINNED_USER_CONTENT_HASH`, the
-vocabulary the settlement that produces the pairs a transaction freezes
+`delivery_fields`' own `WATERMARK_FIELDS` and the requirements baseline's key,
+the vocabulary the settlement that produces the pairs a transaction freezes
 (`delivery_settlement`) writes them under. Two lists would be two lists, and
 the failure a drifted one causes is silent at exactly the wrong moment: a
 producer surface this table had never heard of makes one member unreadable,
@@ -44,7 +44,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from types import MappingProxyType
 
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import delivery_fields as _delivery_fields
 
 # How many members a recorded pair has: the field, and what it is set to.
@@ -89,7 +93,7 @@ def _digest(consumed: object) -> bool:
 # the commit that adds it rather than on the tick that refuses a record for it.
 _CONSUMABLE_FIELDS = MappingProxyType({
     **dict.fromkeys(_delivery_fields.WATERMARK_FIELDS, _counted),
-    _delivery_fields.PINNED_USER_CONTENT_HASH: _digest,
+    _pinned_keys.USER_CONTENT_HASH: _digest,
 })
 
 

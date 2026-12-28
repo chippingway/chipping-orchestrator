@@ -18,6 +18,7 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import messages as _messages
 from orchestrator.workflow.stages.implementing import (
     resume_batch as _resume_batch,
@@ -101,7 +102,7 @@ class ParkedReplyRouteTest(_support._ParkedThread, unittest.TestCase):
         # the developer is handed what was classified, the mark stops below
         # the late command, and the next poll retries on it as the command it
         # is rather than as prose.
-        self._seed(**_SESSION, **{_state._PARK_REASON: _state._AGENT_TIMEOUT})
+        self._seed(**_SESSION, **{_pinned_keys.PARK_REASON: _state._AGENT_TIMEOUT})
         self._they_say(_consent_payloads.CONTINUE)
         guided = self._they_say(_support.GUIDANCE)
         landing = _ClassifiedAsOneLands(self)
@@ -145,7 +146,7 @@ class ParkedReplyRouteTest(_support._ParkedThread, unittest.TestCase):
         return polled[_RUN_AGENT].call_args.args[_PROMPT_ARGUMENT]
 
     def _pinned_watermark(self):
-        return self.github.pinned_data(_support.ISSUE_NUMBER)[_state._LAST_ACTION_COMMENT_ID]
+        return self.github.pinned_data(_support.ISSUE_NUMBER)[_pinned_keys.LAST_ACTION_COMMENT_ID]
 
 
 class AuthorizationReplyRouteTest(_consent_case._ParkedCase, unittest.TestCase):

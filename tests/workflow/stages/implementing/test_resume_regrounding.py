@@ -22,6 +22,7 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import content_hash, prompt_notes as _prompt_notes
 from orchestrator.workflow.stages.implementing import resume_request, session as _session, state as _state
 from tests.workflow.fixtures import _TEST_SPEC, _agent
@@ -122,7 +123,7 @@ class FreshSpawnRegroundingTest(_support._ParkedThread, unittest.TestCase):
         self.assertLess(spoke, landing.landed)
         self.assertEqual(
             self.github.pinned_data(_support.ISSUE_NUMBER).get(
-                _state._LAST_ACTION_COMMENT_ID,
+                _pinned_keys.LAST_ACTION_COMMENT_ID,
             ),
             spoke,
         )
@@ -135,7 +136,7 @@ class FreshSpawnRegroundingTest(_support._ParkedThread, unittest.TestCase):
         self._seed(**_RETIRED_SESSION)
         settled = self._they_say(_SAID_BEFORE)
         self._seed(**{
-            _state._LAST_ACTION_COMMENT_ID: settled,
+            _pinned_keys.LAST_ACTION_COMMENT_ID: settled,
             **_RETIRED_SESSION,
         })
         self._they_say(_support.FORGED)
@@ -193,9 +194,9 @@ class FreshSpawnRegroundingTest(_support._ParkedThread, unittest.TestCase):
         conversation, and one lands at the session read -- the window between
         the freeze and the prompt -- while the retry is being built.
         """
-        pinned = {_state._PARK_REASON: _state._AGENT_TIMEOUT, **session}
+        pinned = {_pinned_keys.PARK_REASON: _state._AGENT_TIMEOUT, **session}
         if settled:
-            pinned[_state._LAST_ACTION_COMMENT_ID] = self._they_say(settled)
+            pinned[_pinned_keys.LAST_ACTION_COMMENT_ID] = self._they_say(settled)
         self._seed(**pinned)
         self._commanded = self._they_say(_consent_payloads.CONTINUE)
         self._landing = _ResolvesAfterOneLands(self, _LATE_REPLY)
@@ -203,7 +204,7 @@ class FreshSpawnRegroundingTest(_support._ParkedThread, unittest.TestCase):
 
     def _pinned_watermark(self):
         return self.github.pinned_data(_support.ISSUE_NUMBER).get(
-            _state._LAST_ACTION_COMMENT_ID,
+            _pinned_keys.LAST_ACTION_COMMENT_ID,
         )
 
     def _prompt_of_one_tick(self, landing: _ResolvesAfterOneLands) -> str:

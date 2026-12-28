@@ -87,6 +87,7 @@ from orchestrator.git.verification import probes as _verification_probes, status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     late_push as _late_push,
@@ -103,8 +104,6 @@ from orchestrator.workflow.stages.validating import (
 # when the pinned write that was supposed to record it never landed. An HTML
 # comment, so it is invisible in the rendered issue thread.
 _RECOVERY_FOLLOWUP_MARKER = "<!--orchestrator-recovery-followup-->"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 # The clause each (park reason, recovery outcome) pair earns in the follow-up.
 # Keyed by both because the same word means different work depending on what
@@ -426,7 +425,7 @@ def _try_recover_validating_transient_park(
     refusal (`naming.BranchRefused`) leaves the park, the record, and the
     thread as they stand; a checkout that is gone is stuck.
     """
-    park_reason = state.get(_state._PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     if park_reason in (_state._REASON_REVIEWER_TIMEOUT, _state._REASON_REVIEWER_FAILED):
         return _state._OUTCOME_CLEARED
     if park_reason not in (_state._REASON_PUSH_FAILED, _state._REASON_AGENT_TIMEOUT):
@@ -452,7 +451,7 @@ def _episode_already_announced(
     filed with -- so an older follow-up sitting below it cannot silence a
     later park's.
     """
-    watermark = state.get(_LAST_ACTION_COMMENT_ID)
+    watermark = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     return any(
         _RECOVERY_FOLLOWUP_MARKER in (issue_comment.body or "")
         for issue_comment in gh.comments_after(issue, watermark)
@@ -482,7 +481,7 @@ def _recovery_followup_comment(
     already posted. The thread read runs last, so only a tick that has both a
     mention to retire and words for what healed pays for it.
     """
-    if state.get(_LAST_ACTION_COMMENT_ID) is None:
+    if state.get(_pinned_keys.LAST_ACTION_COMMENT_ID) is None:
         return None
     detail = _RECOVERY_DETAILS.get((park_reason, outcome))
     if detail is None:

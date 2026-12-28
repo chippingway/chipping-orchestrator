@@ -112,7 +112,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit_models as _commit_models,
@@ -125,7 +125,7 @@ from orchestrator.workflow.stages.documenting import (
     models as _models,
     state as _state,
 )
-from orchestrator.workflow.stages.implementing.state import _APPROVED_LEASE, _APPROVED_SHA
+from orchestrator.workflow.stages.implementing.state import _APPROVED_SHA
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
     review_comment as _review_comment,
@@ -136,8 +136,6 @@ from orchestrator.workflow.stages.validating import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_LAST_COMMENT_ID = "pr_last_comment_id"
 
 # The verdict a pass that published nothing is stamped with.
 _NO_CHANGE = "no_change"
@@ -150,10 +148,10 @@ _NO_CHANGE = "no_change"
 # the comment carries by then.
 _STAMPED = frozenset((
     _state._CHECKED_DOCS_SHA,
-    _state._DOCS_VERDICT,
+    _pinned_keys.DOCS_VERDICT,
     "silent_park_count",
-    _state._AWAITING_HUMAN,
-    _state._PARK_REASON,
+    _pinned_keys.AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON,
     _state._SETTLED_DOCS_SHA,
     _state._SETTLED_DOCS_LEASE,
     _state._LAUNCHED_DOCS_SHA,
@@ -168,14 +166,14 @@ _STAMPED = frozenset((
 # an unpublished candidate; and on every record the opening read the approval
 # over, with the verdict and squash handoff only `validating` answers.
 _COMPLETION = _commits.ReportWrite(
-    owned=_STAMPED | {_PR_LAST_COMMENT_ID, _comments._ORCH_COMMENT_IDS},
+    owned=_STAMPED | {_pinned_keys.PR_LAST_COMMENT_ID, _comments._ORCH_COMMENT_IDS},
     decided_on=frozenset((
         *_STAMPED,
         *_review_comment._IN_HAND_RECORDS,
-        _verdicts.RETURNED_VERDICT,
+        _pinned_keys.REVIEW_RETURNED_VERDICT,
         _late_handoffs.LATE_COLLAPSE_HANDOFF,
         _APPROVED_SHA,
-        _APPROVED_LEASE,
+        _pinned_keys.LATE_APPROVED_LEASE,
     )),
 ).on_the_publication()
 
@@ -218,7 +216,7 @@ def _in_review_watermark(
     Only read: the walk requests the pull request and both threads, and
     the caller stages what it reached where its completion is to land.
     """
-    pr_number = state.get("pr_number")
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
     if pr_number is None:
         return None
     try:
@@ -234,7 +232,7 @@ def _in_review_watermark(
     candidate, _ = _validating_watermarks._latest_pr_comment_ids(
         gh, issue, pr, state,
     )
-    prev_wm = state.get(_PR_LAST_COMMENT_ID)
+    prev_wm = state.get(_pinned_keys.PR_LAST_COMMENT_ID)
     if isinstance(prev_wm, int):
         candidate = (
             prev_wm if candidate is None
@@ -401,7 +399,7 @@ def _completes(
     """
     commit = _commits.ReportCommit(ctx.gh, ctx.issue, ctx.state)
     reserved = commit.staging()
-    reserved.set(_PR_LAST_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
+    reserved.set(_pinned_keys.PR_LAST_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
     if _stops(ctx, commit.prepares(reserved, write, ledger_entry=True), "announcing"):
         return
     try:
@@ -414,7 +412,7 @@ def _completes(
     if walks:
         walked = _in_review_watermark(ctx.gh, ctx.issue, ctx.state)
         if walked is not None:
-            ctx.state.set(_PR_LAST_COMMENT_ID, walked)
+            ctx.state.set(_pinned_keys.PR_LAST_COMMENT_ID, walked)
     if _stops(ctx, commit.lands(ctx.state, write), "relabelling"):
         return
     ctx.gh.set_workflow_label(ctx.issue, label)
@@ -452,12 +450,12 @@ def _stamp_docs_verdict(
     is not given the key.
     """
     state.set(_state._CHECKED_DOCS_SHA, checked_sha)
-    state.set(_state._DOCS_VERDICT, verdict)
+    state.set(_pinned_keys.DOCS_VERDICT, verdict)
     state.set("silent_park_count", 0)
     state.set(_state._SETTLED_DOCS_SHA, None)
-    if state.get(_state._AWAITING_HUMAN):
-        state.set(_state._AWAITING_HUMAN, False)
-    for carried in (_state._SETTLED_DOCS_LEASE, _state._PARK_REASON):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
+        state.set(_pinned_keys.AWAITING_HUMAN, False)
+    for carried in (_state._SETTLED_DOCS_LEASE, _pinned_keys.PARK_REASON):
         if state.get(carried) is not None:
             state.set(carried, None)
     _failed_pass._forget(state)

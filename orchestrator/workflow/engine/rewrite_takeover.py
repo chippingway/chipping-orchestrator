@@ -80,7 +80,7 @@ from orchestrator.git.base_sync import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -96,7 +96,7 @@ _ANCHOR = _base_sync_state._PENDING_PUSH_SHA
 
 # The flags a park the attempt's own road left goes down as, which the handoff
 # retires with the attempt.
-_PARK = (_base_sync_state._AWAITING_HUMAN, _base_sync_state._PARK_REASON)
+_PARK = (_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON)
 
 
 class TakeoverOutcome(StrEnum):

@@ -33,7 +33,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from orchestrator.github.pinned_state import PinnedState, last_synced
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import pinned_commit_models as _commit_models
 from orchestrator.workflow.late_split import keys as _late_keys, state as _late_state
 from orchestrator.workflow.stages.implementing import (
@@ -54,9 +54,6 @@ _SHAPES = frozenset((0, _ENDS, 2 * _ENDS))
 PUBLISHED_COMMIT = _implementing_state._PUBLISHED_SHA
 PUBLISHED_LEASE = _implementing_state._PUBLISHED_LEASE
 PUBLISHED_PULL_REQUEST = _implementing_state._PUBLISHED_PR
-
-# The pull request the issue records.
-_PR_NUMBER = "pr_number"
 
 
 def frozen_over(state: PinnedState, fields: Iterable[str]) -> tuple:
@@ -118,7 +115,7 @@ def late_published_over(state: PinnedState, frozen: tuple) -> tuple[str, ...]:
     if _late_keys.PUBLISHED_SHA not in dict(frozen):
         return ()
     publication = _late_state.read_late_generation(state).publication
-    recorded = _pinned_values.as_recorded_number(state.get(_PR_NUMBER))
+    recorded = _pinned_values.as_recorded_number(state.get(_pinned_keys.PR_NUMBER))
     named = publication.is_complete and publication.published_pr_number == recorded
     return (publication.published_sha,) if named else ()
 

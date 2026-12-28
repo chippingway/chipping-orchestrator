@@ -11,10 +11,9 @@ from __future__ import annotations
 import copy
 import logging
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
@@ -69,8 +68,8 @@ def _records_the_replay_debt(context: _LateContext) -> bool:
     carried = _rewrite_debt.records_rewrite(context.state, rewrite)
     if not carried and _rewrite_room.outgrows_the_comment(context.state, rewrite):
         return _parked_for_room(context, rewrite)
-    if context.state.get(_base_sync_state._REVIEW_ROUND):
-        context.state.set(_base_sync_state._REVIEW_ROUND, 0)
+    if context.state.get(_pinned_keys.REVIEW_ROUND):
+        context.state.set(_pinned_keys.REVIEW_ROUND, 0)
     if _recorded(context.state) != standing:
         _late_park_state._persist(context)
     if carried:
@@ -89,7 +88,7 @@ def _records_the_replay_debt(context: _LateContext) -> bool:
 
 def _recorded(state: _pinned_state.PinnedState) -> tuple:
     """What a published replay settles on the comment: the report debt standing, and the rounds the reviewer spent."""
-    return state.get(_rewrite_debt.REWRITE_DEBT), state.get(_base_sync_state._REVIEW_ROUND)
+    return state.get(_rewrite_debt.REWRITE_DEBT), state.get(_pinned_keys.REVIEW_ROUND)
 
 
 def _published_replay(context: _LateContext) -> _rewrite_debt.RewriteDebt | None:
@@ -160,8 +159,8 @@ def _the_park_fits(context: _LateContext) -> bool:
     measured = _pinned_state.PinnedState(state_data=copy.deepcopy(context.state.state_data))
     _late_state.write_late_generation(measured, context.generation)
     measured.state_data.pop(_late_notice.PARK_NOTICE, None)
-    measured.set(_late_park_state._AWAITING_HUMAN, True)
-    measured.set(_late_park_state._PARK_REASON, _late_park_state.PARK_PR_UNRECONCILED)
+    measured.set(_pinned_keys.AWAITING_HUMAN, True)
+    measured.set(_pinned_keys.PARK_REASON, _late_park_state.PARK_PR_UNRECONCILED)
     _comments._reserve_comment_slot(measured, _pinned_values.MAX_RECORDED_NUMBER)
-    measured.set(_late_park_state._LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
+    measured.set(_pinned_keys.LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
     return _report_record_state.fits_the_comment(measured.state_data)

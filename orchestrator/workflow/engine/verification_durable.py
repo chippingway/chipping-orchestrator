@@ -58,8 +58,8 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
-    final_docs_records as _final_docs,
     pinned_adoption as _adoption,
     pinned_commit as _commit,
     pinned_commit_models as _commit_models,
@@ -80,14 +80,14 @@ from orchestrator.workflow.engine.report_evidence_models import ReportEvidence, 
 # answers for the approved subject through (`final_docs_records`), and this
 # domain's own four records and the revision floor beside them.
 _BOUND_RECORDS = (
-    "pr_number",
+    _pinned_keys.PR_NUMBER,
     *_report_delivery.REPORT_DEBT,
     _report_records.CURRENT_REPORT,
     _report_records.REPORT_HANDOFF,
     _review_subjects.REVIEW_SUBJECT,
     _review_subjects.RETURNED_SUBJECT,
     _review_subjects.APPROVED_SUBJECT,
-    _final_docs.FINAL_DOCS,
+    _pinned_keys.DOCS_FINAL_PROVENANCE,
     *_records.EVIDENCE_RECORDS,
 )
 

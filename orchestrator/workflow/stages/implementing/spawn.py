@@ -61,13 +61,13 @@ from pathlib import Path
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import (
     creation as _worktree_creation,
     naming as _naming,
 )
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
     prompt_context as _prompt_context,
@@ -91,18 +91,6 @@ from orchestrator.workflow.stages.implementing import (
 from orchestrator.workflow.stages.implementing.completion_roads import RoadCheckout, implementation_road
 
 log = logging.getLogger("orchestrator.workflow")
-
-
-def _recovered_dev_result(state: _pinned_state.PinnedState) -> AgentResult:
-    return AgentResult(
-        session_id=_session_read._read_dev_session(state).session_id,
-        last_message="(orchestrator restart: pushing previously committed work)",
-        exit_code=0,
-        timed_out=False,
-        stdout="",
-        stderr="",
-        invoked=False,
-    )
 
 
 def _spawn_implementer(
@@ -232,7 +220,7 @@ def _ensure_dev_worktree(
     a ref to ask for once a PR exists, so `pr_number` decides.
     """
     branch = _naming._resolve_branch_name(state, spec, issue.number)
-    if state.get("pr_number") is None:
+    if state.get(_pinned_keys.PR_NUMBER) is None:
         return _worktree_creation._ensure_worktree(
             spec, issue.number, branch=branch,
         )
@@ -270,7 +258,7 @@ def _prepare_active_dev_run(
             issue.number,
         )
         return _models._PreparedDevRun(
-            _recovered_dev_result(state), before_sha, False, worktree,
+            _session_read._recovered_dev_result(state), before_sha, False, worktree,
             recovered=True,
         )
     checkout = RoadCheckout(worktree, _naming._resolve_branch_name(state, spec, issue.number), before_sha)
@@ -304,7 +292,7 @@ def _prepare_dev_run(
     `batch` is the tick's frozen reply batch, which an awaiting-human run is
     resumed on; a caller holding none has one frozen here.
     """
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         prepared = _drift_preflight._prepare_awaiting_dev_run(
             gh, spec, issue, state,
             batch or _resume_batch._freeze(gh, issue, state),
@@ -313,7 +301,7 @@ def _prepare_dev_run(
         prepared = _prepare_active_dev_run(gh, spec, issue, state)
     if prepared is not None:
         state.set(
-            _state._BRANCH,
+            _pinned_keys.BRANCH,
             _naming._resolve_branch_name(state, spec, issue.number),
         )
     return prepared

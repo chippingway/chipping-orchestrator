@@ -53,6 +53,7 @@ from dataclasses import replace
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import events as _github_events
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     owed_events as _owed_events,
     pinned_commit as _commit,
@@ -119,7 +120,7 @@ def files(finish: LandedFinish, staged: PinnedState) -> FinishOutcome | None:
         sha=finish.head,
         method=method(finish),
         review_round=0,
-        retry_count=finish.state.get("retry_count"),
+        retry_count=finish.state.get(_pinned_keys.RETRY_COUNT),
     )
     _owed_events.pays(finish.gh, _REBASED, **named)
     return None

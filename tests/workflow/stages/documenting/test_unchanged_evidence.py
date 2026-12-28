@@ -170,7 +170,7 @@ _RERUN_EDITS = (
     (
         "a round a reply bought",
         lambda _pinned: {
-            _validating_state._REVIEWER_OWES_A_ROUND: _validating_state._ROUND_BOUGHT_BY_A_REPLY,
+            "validating_reviewer_owes_a_round": _validating_state._ROUND_BOUGHT_BY_A_REPLY,
             _validating_state._ROUND_BOUGHT_THROUGH: _ANOTHER_BASELINE,
         },
         (_HANDED_BACK, _INVALIDATED),

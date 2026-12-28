@@ -9,18 +9,6 @@ a `question` -> `implementing` relabel by matching the `question_` prefix, and
 the `question_agent` / `question_session_id` pair is what keeps a multi-turn
 Q&A locked to the backend that answered its first round.
 
-`_PR_NUMBER` is the one key here this stage never writes. An issue arrives at a
-question carrying whatever the stage before it recorded, so it is read to
-correlate a park with the pull request the conversation is about -- and absent
-on every issue that has never had one, which is why nothing here may infer it.
-
-`_LAST_ACTION_COMMENT_ID` is the issue-wide reply watermark, shared with every
-stage that waits on a human. A first round moves it past the trusted comments of
-the thread read its prompt was built from -- the excerpt quotes only the tail of
-a long thread, so that can include older history the prompt cut -- a resume
-only past the replies its prompt delivers, and a park only through the stage's
-own notices, so a comment written after that read stays above it.
-
 `_UNSAFE_QUESTION_PARKS` is the set that decides a tick's cleanup policy before
 it runs anything: those three are the outcomes where the agent left something on
 disk, so the worktree has to survive for an operator to inspect.
@@ -45,10 +33,6 @@ _ROUTE_QUESTION_RESUME = "question_resume"
 _QUESTION_AGENT_KEY = "question_agent"
 
 _QUESTION_SESSION_KEY = "question_session_id"
-
-_PR_NUMBER = "pr_number"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 # What every park notice of this stage opens on, after the HITL mentions, and
 # the fixed wording each of the five carries around its free parts: the two

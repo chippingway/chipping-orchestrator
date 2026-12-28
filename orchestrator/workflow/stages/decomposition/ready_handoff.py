@@ -79,7 +79,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -104,7 +104,7 @@ PICKUP_NOTICE = ":robot: orchestrator picking this up; starting implementation."
 # says whether a missing one may stand in, and the reroute a crash may have
 # left owed. Each has to read as the claimed reading did for either to land.
 DECIDED_ON = frozenset((
-    _content_hash.USER_CONTENT_HASH,
+    _pinned_keys.USER_CONTENT_HASH,
     _content_hash.OBSERVED_USER_CONTENT_HASH,
     _state._PARENT_NUMBER,
     _state._READY_REROUTE,
@@ -115,10 +115,10 @@ DECIDED_ON = frozenset((
 # which says whether a pickup is owed at all.
 _HANDING_OFF = _commits.ReportWrite(
     owned=frozenset((
-        _content_hash.USER_CONTENT_HASH,
+        _pinned_keys.USER_CONTENT_HASH,
         _PICKUP_COMMENT_ID,
         _state._CREATED_AT,
-        _state._LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         _comments._ORCH_COMMENT_IDS,
     )),
     decided_on=DECIDED_ON | {_PICKUP_COMMENT_ID},
@@ -277,11 +277,11 @@ def _starts(
     """
     state = commit.state
     latest = max((posted.id for posted in consumed), default=None)
-    prior = state.get(_state._LAST_ACTION_COMMENT_ID)
+    prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if isinstance(prior, int) and isinstance(latest, int):
         latest = max(latest, prior)
     if isinstance(latest, int):
-        state.set(_state._LAST_ACTION_COMMENT_ID, latest)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, latest)
     if not lands(issue, commit, _HANDING_OFF, "handoff"):
         return None
     current, moved = _readings.compared(gh, issue, state, consumed)

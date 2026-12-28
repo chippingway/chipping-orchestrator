@@ -19,10 +19,10 @@ import unittest
 
 from orchestrator.github.comments import RECEIPT_MARKER_PREFIX
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_handoff as _handoff,
     completion_spelling as _spelling,
-    issue_usage as _issue_usage,
     report_record_room as _room,
     usage_checkpoint as _usage_checkpoint,
 )
@@ -189,7 +189,7 @@ class IndependentAccountingTest(unittest.TestCase):
         return (
             refused.status,
             accounted.status,
-            record.get(_issue_usage.AGENT_RUNS),
+            record.get(_pinned_keys.ISSUE_AGENT_RUNS),
             support.FIELD in record,
         )
 

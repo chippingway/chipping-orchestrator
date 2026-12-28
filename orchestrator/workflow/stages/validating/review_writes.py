@@ -82,10 +82,9 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    delivery_fields as _delivery_fields,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     review_subjects as _review_subjects,
@@ -102,8 +101,6 @@ from orchestrator.workflow.stages.validating import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-_AWAITING_HUMAN = "awaiting_human"
-
 # What a returned run leaves on the comment: the session it ran as, when it
 # returned, and the subject it was handed. Its usage is the accounting
 # checkpoint's to write, and is accounted before any of these.
@@ -118,9 +115,9 @@ _RETURNED = frozenset((
 # the notice a continue answering it has to postdate, and the notice it owes
 # until that one is recorded.
 _PARKED = frozenset((
-    _AWAITING_HUMAN,
-    _state._PARK_REASON,
-    _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID,
+    _pinned_keys.AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON,
+    _pinned_keys.LAST_ACTION_COMMENT_ID,
     _comments._ORCH_COMMENT_IDS,
     _state._CYBER_POLICY_FLOOR,
     _state._CYBER_POLICY_NOTICE,
@@ -131,7 +128,7 @@ _PARKED = frozenset((
 # reading already spelled them, so the commit carries no change of them a
 # conflict could be told by, and a park another road cleared meanwhile would
 # survive it. Every write that sets them is decided on them as well.
-_PARK_FLAGS = frozenset((_AWAITING_HUMAN, _state._PARK_REASON))
+_PARK_FLAGS = frozenset((_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON))
 
 # What a returned verdict stands on: the developer report's records, the pull
 # request the issue points at, the verdict itself, and the verification
@@ -166,7 +163,7 @@ _FLAGGABLE_REVIEWER = "codex"
 _LAUNCH_BESIDE_A_PARK = _LAUNCH.owning(
     *_RETURNED,
     *_PARKED,
-    _state._REVIEWER_OWES_A_ROUND,
+    _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND,
     _state._ROUND_BOUGHT_THROUGH,
     _run_ledger_values.AGENT_RUNS_USED,
     _run_ledger_values.AGENT_RUN_RESERVATION,
@@ -184,8 +181,8 @@ _RETURN_PARK = _commits.ReportWrite(owned=_RETURNED | _PARKED, decided_on=_RETUR
 # transaction retired into history and the revision floor raised.
 _VERDICT = _commits.ReportWrite(
     owned=_RETURNED | {
-        _verdicts.RETURNED_VERDICT,
-        _evidence_records.PENDING_EVIDENCE,
+        _pinned_keys.REVIEW_RETURNED_VERDICT,
+        _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
         _evidence_records.EVIDENCE_HISTORY,
         _evidence_records.REVISION_FLOOR,
     },
@@ -193,12 +190,12 @@ _VERDICT = _commits.ReportWrite(
 )
 
 # The end of a verdict held.
-DROP = _commits.ReportWrite(owned=frozenset((_verdicts.RETURNED_VERDICT,)), decided_on=VERDICT_STANDS_ON)
+DROP = _commits.ReportWrite(owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)), decided_on=VERDICT_STANDS_ON)
 
 # A verdict's park: its own fields, the verdict it drops, and the records of
 # the run it parks where they ride it.
 PARK = _commits.ReportWrite(
-    owned=_RETURNED | _PARKED | {_verdicts.RETURNED_VERDICT},
+    owned=_RETURNED | _PARKED | {_pinned_keys.REVIEW_RETURNED_VERDICT},
     decided_on=VERDICT_STANDS_ON | _PARK_FLAGS | {_review_subjects.RETURNED_SUBJECT},
 )
 
@@ -218,11 +215,11 @@ PARK = _commits.ReportWrite(
 # over an anchor another road repointed would have that continue replay
 # another comment, or none.
 ANSWERED = _commits.ReportWrite(
-    owned=frozenset((_verdicts.RETURNED_VERDICT,)),
+    owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)),
     decided_on=_PARK_FLAGS | {
-        _verdicts.RETURNED_VERDICT,
-        _review_comment._PR_NUMBER,
-        _verdicts._FEEDBACK_ANCHOR,
+        _pinned_keys.REVIEW_RETURNED_VERDICT,
+        _pinned_keys.PR_NUMBER,
+        _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID,
         *_run_ledger_values.OWED_START_FIELDS,
     },
 )
@@ -336,12 +333,12 @@ def parks_the_return(
     if prepared.status is not _commit_models.CommitStatus.PREPARED:
         return
     if reason == _state._REASON_REVIEWER_CYBER_POLICY:
-        state.set(_AWAITING_HUMAN, True)
-        state.set(_state._PARK_REASON, reason)
+        state.set(_pinned_keys.AWAITING_HUMAN, True)
+        state.set(_pinned_keys.PARK_REASON, reason)
         if not lands(gh, issue, state, _RETURN_PARK):
             return
     posts()
-    state.set(_state._PARK_REASON, reason)
+    state.set(_pinned_keys.PARK_REASON, reason)
     lands(gh, issue, state, _RETURN_PARK)
 
 
@@ -437,8 +434,8 @@ def _prepares_the_park(
     """
     staged = commit.staging()
     _verdicts.drops_the_verdict(staged, only=held)
-    staged.set(_AWAITING_HUMAN, True)
-    staged.set(_state._PARK_REASON, reason)
+    staged.set(_pinned_keys.AWAITING_HUMAN, True)
+    staged.set(_pinned_keys.PARK_REASON, reason)
     if reason == _state._REASON_REVIEWER_CYBER_POLICY:
         staged.set(_state._CYBER_POLICY_FLOOR, _pinned_values.MAX_RECORDED_NUMBER)
     prepared = commit.prepares(staged, write, notice=True)

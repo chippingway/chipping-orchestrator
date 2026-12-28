@@ -44,6 +44,7 @@ already on the comment.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_settlement_state as _settlement,
@@ -52,10 +53,11 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.fixing import state as _state
 from orchestrator.workflow.state import WorkflowLabel
 
-# The validating route's own record of the round it opened. It and
-# `pending_fix_at` are what a settlement CLEARS, so either one standing over a
-# raised mark says a newer round opened after that settlement.
-_REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
+# What records that a round was opened: when the in_review route opened one, and
+# the reviewer feedback the validating route opened one over. Both are what a
+# settlement CLEARS, so either one standing over a raised mark says a newer
+# round opened after that settlement.
+_OPENED_BY = (_pinned_keys.PENDING_FIX_AT, _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)
 
 
 def _places_the_round_in_hand(state: PinnedState) -> bool:
@@ -113,7 +115,7 @@ def _places_the_round_in_hand(state: PinnedState) -> bool:
         return False
     return not any(
         state.get(recorded) is not None
-        for recorded in (_state._PENDING_FIX_AT, _REVIEWER_ANCHOR)
+        for recorded in _OPENED_BY
     )
 
 
@@ -188,7 +190,7 @@ def _hand_back_left_unlanded(state: PinnedState) -> bool:
         return False
     if any(
         state.get(recorded) is not None
-        for recorded in (_state._PENDING_FIX_AT, _REVIEWER_ANCHOR)
+        for recorded in _OPENED_BY
     ):
         return False
     handed = _review_subjects.ReviewSubject.identity_recorded_in(

@@ -296,17 +296,12 @@ class _AwaitingValidation:
     def build(
         cls, gh: _client.GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: _pinned_state.PinnedState,
     ) -> _AwaitingValidation:
-        # A reason is a word as its writers spell it. Anything else -- a hand
-        # edit leaving a list or an object -- names no park a route knows,
-        # exactly as an unknown word does, and is read as none rather than
-        # asked about a set it cannot be a member of.
-        reason = state.get(_state._PARK_REASON)
         return cls(
             gh,
             spec,
             issue,
             state,
-            reason if isinstance(reason, str) else None,
+            _state._standing_park_reason(state),
             _resume_batch._freeze(gh, issue, state),
         )
 
@@ -419,14 +414,8 @@ class _AwaitingValidation:
         recorded, so the round is due the drift baseline alone and is held
         for the developer to answer the words first.
         """
-        self.state.set(
-            _state._REVIEWER_OWES_A_ROUND, _state._ROUND_BOUGHT_BY_A_REPLY,
-        )
         through = self.batch.delivery.requirements_revision
-        if through and not carries_requirements:
-            self.state.set(_state._ROUND_BOUGHT_THROUGH, through)
-        elif self.state.get(_state._ROUND_BOUGHT_THROUGH) is not None:
-            self.state.set(_state._ROUND_BOUGHT_THROUGH, None)
+        _state._records_the_bought_round(self.state, None if carries_requirements else through)
 
 
 @dataclass(frozen=True)

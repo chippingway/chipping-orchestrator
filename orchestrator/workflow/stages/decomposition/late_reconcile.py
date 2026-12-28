@@ -19,7 +19,7 @@ import logging
 
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import pull_request_reads as _pr_reads
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import LateFailure
 from orchestrator.workflow.stages.decomposition import (
     late_hold_release as _late_hold_release,
@@ -35,15 +35,6 @@ from orchestrator.workflow.stages.implementing import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-# Whichever pull request this issue currently records, and the one state in
-# which keeping it is safe. Shared with every other stage that reads it, which
-# is why what it names has to be true by the time this hands the issue on.
-_PR_NUMBER = "pr_number"
-
-# The branch a recorded pull request is open on, pinned beside the number
-# because the live resolver refuses a record naming one without the other.
-_BRANCH = "branch"
 
 _OPEN_PR_STATE = "open"
 
@@ -180,8 +171,8 @@ def _reconciled_pr(context: _LateContext) -> bool:
         context.issue.number, context.generation.candidate_sha,
         carrying.number,
     )
-    context.state.set(_PR_NUMBER, carrying.number)
-    context.state.set(_BRANCH, branch)
+    context.state.set(_pinned_keys.PR_NUMBER, carrying.number)
+    context.state.set(_pinned_keys.BRANCH, branch)
     return True
 
 
@@ -223,10 +214,10 @@ def _reconciled_publication(context: _LateContext) -> bool:
         return False
     # Resolved before the number is recorded, while the record still reads
     # as the one the ref was proved against.
-    context.state.set(_BRANCH, _naming._resolve_branch_name(
+    context.state.set(_pinned_keys.BRANCH, _naming._resolve_branch_name(
         context.state, context.spec, context.issue.number,
     ))
-    context.state.set(_PR_NUMBER, number)
+    context.state.set(_pinned_keys.PR_NUMBER, number)
     return True
 
 
@@ -322,7 +313,7 @@ def _dropped_settled_pr(context: _LateContext) -> bool:
     A read that failed is neither answer, and it parks: publishing on the
     strength of it is the one thing this exists to prevent.
     """
-    pr_number = _pinned_values.as_identity(context.state.get(_PR_NUMBER))
+    pr_number = _pinned_values.as_identity(context.state.get(_pinned_keys.PR_NUMBER))
     if pr_number is None:
         return True
     try:
@@ -343,5 +334,5 @@ def _dropped_settled_pr(context: _LateContext) -> bool:
             "accepted candidate; dropping it from the handoff",
             context.issue.number, pr_number,
         )
-        context.state.set(_PR_NUMBER, None)
+        context.state.set(_pinned_keys.PR_NUMBER, None)
     return True

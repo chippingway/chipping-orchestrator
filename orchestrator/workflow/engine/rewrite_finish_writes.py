@@ -76,29 +76,27 @@ from types import MappingProxyType
 
 from orchestrator.git.base_sync import attempts as _attempts, state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
-    delivery_fields as _delivery_fields,
     guards as _guards,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     report_rewrite_debt as _rewrite_debt,
     rewrite_finish_debt as _debt,
+    rewrite_finish_failures as _failures,
     verification_durable as _durable,
     verification_records as _evidence_records,
 )
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence, ReportEvidenceVerdict
-from orchestrator.workflow.engine.rewrite_finish_failures import FAILED_VERIFICATION
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome, LandedFinish
 from orchestrator.workflow.engine.verification_carries import ABANDONS
 from orchestrator.workflow.engine.verification_proof import ProofReading
 
 log = logging.getLogger("orchestrator.workflow")
 
-_ROUND = _base_sync_state._REVIEW_ROUND
-
 _ATTEMPT = frozenset(_attempts._ATTEMPT_KEYS)
 
-_PARK_FLAGS = frozenset((_base_sync_state._AWAITING_HUMAN, _base_sync_state._PARK_REASON))
+_PARK_FLAGS = frozenset((_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON))
 
 # Why a debt with no room parks.
 _FOR_THE_DEBT = _base_sync_state._REASON_AUTO_BASE_REBASE_UNRECORDED_DEBT
@@ -115,20 +113,20 @@ _EVIDENCE_RECORDS = frozenset(_evidence_records.EVIDENCE_RECORDS)
 CHECKPOINT = _commits.ReportWrite(
     owned=frozenset((
         _rewrite_debt.REWRITE_DEBT,
-        _ROUND,
+        _pinned_keys.REVIEW_ROUND,
         _base_sync_state._PENDING_ANNOUNCED_SHA,
         _base_sync_state._PENDING_ANNOUNCED_EVENT,
     )),
-    decided_on=_CLAIM | _ATTEMPT | _PARK_FLAGS | {_ROUND} | _EVIDENCE_RECORDS,
+    decided_on=_CLAIM | _ATTEMPT | _PARK_FLAGS | {_pinned_keys.REVIEW_ROUND} | _EVIDENCE_RECORDS,
 )
 
 EVIDENCE = _commits.ReportWrite(
     owned=frozenset((
-        _evidence_records.PENDING_EVIDENCE,
+        _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
         _evidence_records.CURRENT_EVIDENCE,
         _evidence_records.EVIDENCE_HISTORY,
         _evidence_records.REVISION_FLOOR,
-        FAILED_VERIFICATION,
+        _failures.FAILED_VERIFICATION,
         _base_sync_state._PENDING_EVIDENCE_RECEIPT,
     )),
     decided_on=frozenset(_durable._BOUND_RECORDS) | _ATTEMPT | {_rewrite_debt.REWRITE_DEBT},
@@ -140,7 +138,7 @@ EVIDENCE = _commits.ReportWrite(
 # which a comment carrying another refuses as the conflict it is.
 ABANDONMENT = _commits.ReportWrite(
     owned=frozenset((*ABANDONS, _base_sync_state._PENDING_REWRITE_BASE)),
-    decided_on=frozenset((_evidence_records.PENDING_EVIDENCE, _evidence_records.EVIDENCE_HISTORY)) | _ATTEMPT,
+    decided_on=frozenset((_pinned_keys.VERIFICATION_EVIDENCE_PENDING, _evidence_records.EVIDENCE_HISTORY)) | _ATTEMPT,
 )
 
 # The record of the `base_rebased` event a finish is filing, landed on its own
@@ -153,14 +151,16 @@ ANNOUNCED_EVENT = _commits.ReportWrite(
 
 FINISH = _commits.ReportWrite(
     owned=_ATTEMPT | _PARK_FLAGS | {
-        _ROUND, _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, FAILED_VERIFICATION,
+        _pinned_keys.REVIEW_ROUND, _pinned_keys.LAST_ACTION_COMMENT_ID, _failures.FAILED_VERIFICATION,
     },
-    decided_on=frozenset(_durable._BOUND_RECORDS) | _ATTEMPT | _PARK_FLAGS | {_ROUND, _rewrite_debt.REWRITE_DEBT},
+    decided_on=_ATTEMPT | _PARK_FLAGS | {
+        *_durable._BOUND_RECORDS, _pinned_keys.REVIEW_ROUND, _rewrite_debt.REWRITE_DEBT,
+    },
 )
 
 PARK = _commits.ReportWrite(
-    owned=_PARK_FLAGS | {_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID},
-    decided_on=_CLAIM | _ATTEMPT | _PARK_FLAGS | {_ROUND},
+    owned=_PARK_FLAGS | {_pinned_keys.LAST_ACTION_COMMENT_ID},
+    decided_on=_CLAIM | _ATTEMPT | _PARK_FLAGS | {_pinned_keys.REVIEW_ROUND},
 )
 
 # The records a transaction recorded for the landed head is bound through.
@@ -199,12 +199,12 @@ def retirement(finish: LandedFinish) -> PinnedState:
     """
     staged = staging(finish)
     if finish.retry is not None:
-        staged.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, finish.retry)
+        staged.set(_pinned_keys.LAST_ACTION_COMMENT_ID, finish.retry)
         staged.clear_park()
     _attempts._clears_the_attempt(staged)
-    staged.set(_ROUND, 0)
-    if staged.carries(FAILED_VERIFICATION):
-        staged.set(FAILED_VERIFICATION, None)
+    staged.set(_pinned_keys.REVIEW_ROUND, 0)
+    if staged.carries(_failures.FAILED_VERIFICATION):
+        staged.set(_failures.FAILED_VERIFICATION, None)
     return staged
 
 
@@ -263,8 +263,8 @@ def parks(finish: LandedFinish) -> FinishOutcome:
     land posts nothing.
     """
     staged = staging(finish)
-    staged.set(_base_sync_state._AWAITING_HUMAN, True)
-    staged.set(_base_sync_state._PARK_REASON, _FOR_THE_DEBT)
+    staged.set(_pinned_keys.AWAITING_HUMAN, True)
+    staged.set(_pinned_keys.PARK_REASON, _FOR_THE_DEBT)
     stopped = prepares(finish, staged, PARK, notice=True)
     if stopped is not None:
         return stopped

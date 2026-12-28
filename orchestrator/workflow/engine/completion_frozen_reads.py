@@ -45,7 +45,7 @@ from functools import partial
 from types import MappingProxyType
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     report_records as _report_records,
@@ -55,7 +55,6 @@ from orchestrator.workflow.engine import (
     verification_settlement_state as _evidence_settlement,
 )
 from orchestrator.workflow.engine.delivery_fields import (
-    PINNED_PR_LAST_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_SUMMARY_ID,
 )
@@ -64,17 +63,11 @@ from orchestrator.workflow.engine.report_replay_guards import companions_disagre
 from orchestrator.workflow.engine.verification_current import handoff_describes
 from orchestrator.workflow.stages.implementing import late_receipt_damage as _late_receipt_damage
 
-_FEEDBACK_ANCHOR = "pending_fix_reviewer_comment_id"
-
-_PENDING_FIX_AT = "pending_fix_at"
-
 _CURRENT_REPORT = _report_records.CURRENT_REPORT
 
 _REPORT_HANDOFF = _report_records.REPORT_HANDOFF
 
 _CURRENT_EVIDENCE = _evidence_records.CURRENT_EVIDENCE
-
-_PENDING_EVIDENCE = _evidence_records.PENDING_EVIDENCE
 
 _EVIDENCE_HISTORY = _evidence_records.EVIDENCE_HISTORY
 
@@ -87,25 +80,22 @@ _REVISION_FLOOR = _evidence_records.REVISION_FLOOR
 _BATCH_IDS = ("pending_fix_issue_ids", "pending_fix_review_ids", "pending_fix_review_summary_ids")
 
 # The readers of the pull request's three surfaces.
-_PR_READERS = (PINNED_PR_LAST_COMMENT_ID, PINNED_PR_LAST_REVIEW_COMMENT_ID, PINNED_PR_LAST_REVIEW_SUMMARY_ID)
+_PR_READERS = (_pinned_keys.PR_LAST_COMMENT_ID, PINNED_PR_LAST_REVIEW_COMMENT_ID, PINNED_PR_LAST_REVIEW_SUMMARY_ID)
 
-# The rounds a requirements-drift resume's outcome counts or resets, as the
-# validating and conflict stages spell them.
-_ROUNDS = ("review_round", "conflict_round")
+# The rounds a requirements-drift resume's outcome counts or resets.
+_ROUNDS = (_pinned_keys.REVIEW_ROUND, _pinned_keys.CONFLICT_ROUND)
 
 # The claims a requirements-drift resume is allowed on and settles beside its
 # report: the report debt and the undescribed work it names, the fresh review
 # budget an `in_review` hand-back reset, as `report_delivery` spells them, the
 # drift the validating stage holds open across a park, and the round it stood
-# down for, as `stages/validating/state` does.
-_STOOD_DOWN_FOR = "validating_reviewer_owes_a_round"
-
+# down for.
 _DRIFT_FLAGS = (
     "developer_report_owed",
     "developer_report_unreported_work",
     "developer_report_owed_round_reset",
     "requirements_drift_open",
-    _STOOD_DOWN_FOR,
+    _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND,
 )
 
 # What else the round `validating` stood down for may hold, as that stage
@@ -179,7 +169,8 @@ def _drift_reads(field: str, state: PinnedState) -> bool:
         return True
     if field in _ROUNDS:
         return _pinned_values.whole_number(recorded) and recorded >= 0
-    return isinstance(recorded, bool) or (field == _STOOD_DOWN_FOR and recorded == _BOUGHT_BY_A_REPLY)
+    bought = field == _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND and recorded == _BOUGHT_BY_A_REPLY
+    return bought or isinstance(recorded, bool)
 
 
 def _reader_reads(field: str, state: PinnedState) -> bool:
@@ -212,18 +203,19 @@ def _reader_reads(field: str, state: PinnedState) -> bool:
 # pull request surface's reader is left unset where nothing initialized it, so
 # both read `null` as gone, as a drift resume's rounds and claims do.
 READS = MappingProxyType({
-    _FEEDBACK_ANCHOR: lambda state: (
-        state.get(_FEEDBACK_ANCHOR) is None
-        or _pinned_values.as_recorded_number(state.get(_FEEDBACK_ANCHOR)) is not None
+    _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID: lambda state: (
+        state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID) is None
+        or _pinned_values.as_recorded_number(state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)) is not None
     ),
-    _PENDING_FIX_AT: lambda state: isinstance(state.get(_PENDING_FIX_AT), str | None),
+    _pinned_keys.PENDING_FIX_AT: lambda state: isinstance(state.get(_pinned_keys.PENDING_FIX_AT), str | None),
     **dict.fromkeys(
         (_frozen.PUBLISHED_COMMIT, _frozen.PUBLISHED_LEASE, _frozen.PUBLISHED_PULL_REQUEST),
         lambda state: not _late_receipt_damage._damaged_receipt(state),
     ),
     **dict.fromkeys((_CURRENT_REPORT, _REPORT_HANDOFF), settled_report_reads),
-    _PENDING_EVIDENCE: lambda state: (
-        state.get(_PENDING_EVIDENCE) is None or _evidence_state.read_pending_evidence(state) is not None
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING: lambda state: (
+        state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING) is None
+        or _evidence_state.read_pending_evidence(state) is not None
     ),
     _EVIDENCE_HISTORY: lambda state: _evidence_settlement.read_evidence_history(state) is not None,
     **dict.fromkeys((_CURRENT_EVIDENCE, _EVIDENCE_HANDOFF), _settled_evidence_reads),

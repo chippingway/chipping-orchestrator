@@ -96,7 +96,7 @@ def _persists_a_later_verdict(github, issue) -> None:
         state.get(_review_subjects.APPROVED_SUBJECT),
         "A later round's feedback.",
     )
-    state.set(_verdicts.RETURNED_VERDICT, later.recorded())
+    state.set("review_returned_verdict", later.recorded())
     github.write_pinned_state(issue, state)
 
 
@@ -127,7 +127,7 @@ class RelabelRaceTest(
         # so the move lands over it. The documenting tick behind it neither
         # acts on it nor ends it: the issue goes back with it intact, and no
         # docs pass runs.
-        observed = self._handed_back(_persists_a_later_verdict, _verdicts.RETURNED_VERDICT)[2]
+        observed = self._handed_back(_persists_a_later_verdict, "review_returned_verdict")[2]
 
         self.assertEqual(observed, _HANDED_BACK_UNTOUCHED)
 

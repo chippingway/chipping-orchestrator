@@ -55,7 +55,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import is_trusted_author
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
@@ -232,10 +232,10 @@ def reads_through(state: PinnedState, through: int) -> None:
     carries the stretch itself (`DeliveredThread.carry`).
     """
     delivered = DeliveredThread.read(state)
-    boundary = _whole(state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID))
+    boundary = _whole(state.get(_pinned_keys.LAST_ACTION_COMMENT_ID))
     if boundary is not None and delivered.reaches(boundary, None, None, state):
         state.set(DELIVERED_THROUGH, max(through, delivered.through))
-    state.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, through)
+    state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, through)
 
 
 def known_through(first_read: list, *recorded) -> int | None:

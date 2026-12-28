@@ -29,6 +29,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import attribution, cleanup, naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # The channel is named for the worktree-lifecycle domain rather than for
 # this module's path: operators filter the rendered
@@ -55,7 +56,7 @@ def _recorded_branch(
     is spelled as the empty name so `_owned_branch` refuses it and no derived
     name is deleted in its place.
     """
-    pinned = state.get(_naming._PINNED_BRANCH)
+    pinned = state.get(_pinned_keys.BRANCH)
     if pinned is None:
         return _naming._admitted_branch(state, spec, issue_number) or ""
     return pinned if isinstance(pinned, str) else repr(pinned)

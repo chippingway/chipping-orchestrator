@@ -28,6 +28,7 @@ from dataclasses import replace
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     report_records as _report_records,
@@ -124,7 +125,7 @@ class FinalDocsReadingTest(unittest.TestCase):
         final = replace(_COMPLETIONS[1], evidence=None)
 
         self.assertFalse(_final_docs.record_final_docs(state, final))
-        self.assertFalse(state.carries(_final_docs.FINAL_DOCS))
+        self.assertFalse(state.carries(_pinned_keys.DOCS_FINAL_PROVENANCE))
 
 
 class FinalHeadLicenseTest(unittest.TestCase):
@@ -164,7 +165,7 @@ class FinalHeadLicenseTest(unittest.TestCase):
 
     def test_no_license_without_its_completion(self) -> None:
         moves = (
-            ("no completion", lambda state: state.set(_final_docs.FINAL_DOCS, None)),
+            ("no completion", lambda state: state.set(_pinned_keys.DOCS_FINAL_PROVENANCE, None)),
             ("no settled report", lambda state: state.set(_report_records.CURRENT_REPORT, None)),
             ("a completion resting on no run", lambda state: _final_docs.record_final_docs(state, _COMPLETIONS[2])),
             ("the approval retired", lambda state: state.set(_review_subjects.APPROVED_SUBJECT, None)),

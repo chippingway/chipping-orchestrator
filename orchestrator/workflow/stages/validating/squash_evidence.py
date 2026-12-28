@@ -109,6 +109,7 @@ from dataclasses import dataclass, replace
 from orchestrator.git.verification import models as _verify_models
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_evidence_models as _evidence_models,
     verification_carries as _carries,
@@ -123,7 +124,6 @@ from orchestrator.workflow.engine.review_subjects import APPROVED_SUBJECT
 from orchestrator.workflow.engine.verification_records import (
     CURRENT_EVIDENCE,
     EVIDENCE_HISTORY,
-    PENDING_EVIDENCE,
     REVISION_FLOOR,
     CurrentEvidence,
     PendingEvidence,
@@ -166,7 +166,10 @@ INVALIDATES = (CURRENT_EVIDENCE, EVIDENCE_HISTORY, APPROVED_SUBJECT, _late_hando
 # an earlier one it retires into history, the revision floor it raises, and the
 # approval's claim pointed at it -- or, where the comment has no room for it,
 # what invalidating the evidence writes instead.
-CARRIES = (PENDING_EVIDENCE, EVIDENCE_HISTORY, REVISION_FLOOR, _approved_evidence.APPROVED_EVIDENCE, *INVALIDATES)
+CARRIES = (
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING, EVIDENCE_HISTORY, REVISION_FLOOR,
+    _approved_evidence.APPROVED_EVIDENCE, *INVALIDATES,
+)
 
 # The record beyond those the evidence is bound through that whether a carry
 # still answers is read off (`carry_unanswered`): the approval's claim on it.

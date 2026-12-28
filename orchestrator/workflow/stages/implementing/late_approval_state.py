@@ -14,6 +14,7 @@ from __future__ import annotations
 from orchestrator.github import (
     pinned_state as _pinned_state,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     state as _late_state,
@@ -44,7 +45,7 @@ def _approve(
     (`_unreadable_approval`).
     """
     state.set(_state._APPROVED_SHA, candidate_sha)
-    state.set(_state._APPROVED_LEASE, lease or None)
+    state.set(_pinned_keys.LATE_APPROVED_LEASE, lease or None)
     state.set(_state._APPROVED_BASIS, None if basis is None else str(basis))
 
 

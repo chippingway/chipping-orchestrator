@@ -80,6 +80,7 @@ dispatcher's recovery through `_disposes` itself on that exact lease
 from __future__ import annotations
 
 from orchestrator.git.verification import probes as _verification_probes
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_delivery as _report_delivery,
@@ -91,7 +92,6 @@ from orchestrator.workflow.stages.conflicts import (
     models as _models,
     outcomes as _outcomes,
     resume_records as _resume_records,
-    state as _state,
     transitions as _transitions,
 )
 from orchestrator.workflow.stages.implementing import (
@@ -199,7 +199,7 @@ def _disposes(
     )
     if _drift_reports._reports(run.dev_result) and _refuses_the_report(ctx, run, before_sha, after_sha):
         return
-    pr_number = ctx.state.get("pr_number")
+    pr_number = ctx.state.get(_pinned_keys.PR_NUMBER)
     _resume_records._stages_the_candidate(ctx.state, lease, after_sha, pr_number)
     alone = _resume_records._saved_by_a_report_alone(ctx.state, lease, after_sha, pr_number)
     outcome = _drift_outcomes._post_user_content_change_result(
@@ -219,7 +219,7 @@ def _disposes(
         # Pushed branch diff -> hand straight back to validating; the single
         # docs pass runs after final reviewer approval.
         _transitions._hand_resolved_round_to_validating(
-            ctx, int(ctx.state.get(_state._CONFLICT_ROUND) or 0), pr_number,
+            ctx, int(ctx.state.get(_pinned_keys.CONFLICT_ROUND) or 0), pr_number,
             outcome=_DRIFT_RESOLVED,
             sha=after_sha,
         )
@@ -288,7 +288,7 @@ def _holds_the_saved_report(ctx: _models._ConflictContext) -> bool:
     `/orchestrator continue` retries -- into the report's; the recovered push,
     the hold ahead of the rebase, and the reply road each refuse it already.
     """
-    if ctx.state.get(_state._PARK_REASON) == _report_delivery.UNDELIVERABLE_REPORT:
+    if ctx.state.get(_pinned_keys.PARK_REASON) == _report_delivery.UNDELIVERABLE_REPORT:
         return False
     recorded = _resume_records._read_candidate(ctx.state)
     published = _late_publication_state._published_commit(ctx.state)

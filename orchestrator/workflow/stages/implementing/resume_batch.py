@@ -47,6 +47,7 @@ from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     conversation_prompts as _conversation_prompts,
     delivery_fields as _delivery_fields,
@@ -60,7 +61,6 @@ from orchestrator.workflow.stages.implementing import (
     late_command as _late_command,
     late_measurement_reply as _late_measurement_reply,
     parked_replies as _parked_replies,
-    state as _state,
 )
 
 # The excerpt bound this surface does not have. The followup quotes every reply
@@ -182,7 +182,7 @@ class _ReplyBatch:
             regrounding,
             retrying=retrying,
             read=read.comments,
-            floor=state.get(_state._LAST_ACTION_COMMENT_ID),
+            floor=state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         )
 
     @classmethod
@@ -270,7 +270,7 @@ def _freeze(
         empty = read.delivery(entries=())
         return _ReplyBatch(
             state, _DELIVERED_NOTHING, (), empty, empty, reserved=True,
-            read=read.comments, floor=state.get(_state._LAST_ACTION_COMMENT_ID),
+            read=read.comments, floor=state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         )
     return _ReplyBatch.delivering(
         state, delivery, quoted, read=read,
@@ -279,7 +279,7 @@ def _freeze(
 
 def _since(thread: list, state: PinnedState) -> list:
     """The slice of one whole-thread read that is past the park's watermark."""
-    watermark = state.get(_state._LAST_ACTION_COMMENT_ID)
+    watermark = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(watermark, int):
         return list(thread)
     return [seen for seen in thread if seen.id > watermark]
@@ -296,7 +296,7 @@ def _reserved_elsewhere(
     replies = list(quoted)
     if _late_measurement_reply._reserved_for_the_measurement_park(replies, state):
         return True
-    park_reason = state.get(_state._PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     if not continue_claimed or park_reason in _base_sync_state._AUTO_REBASE_PARK_REASONS:
         return False
     return _messages._continue_command_action(replies, park_reason) != _PASSTHROUGH

@@ -75,7 +75,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.verification_evidence import EvidenceSource
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -88,13 +88,6 @@ from orchestrator.workflow.engine import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-# The pull request this issue records as its own, the canonical identity every
-# piece of evidence has to name.
-_PR_NUMBER = "pr_number"
-
-# The requirements baseline the drift check holds the issue to.
-_BASELINE = "user_content_hash"
 
 # The recorded review subject each witness's evidence answers for.
 _APPLICABLE_SUBJECT = MappingProxyType({
@@ -125,7 +118,7 @@ def subject_verdict(
 
 def _issue_refusal(state: PinnedState, binding: _records.EvidenceBinding) -> str:
     """Why this issue's own records leave the evidence nothing to answer for yet, or ""."""
-    if _pinned_values.as_identity(state.get(_PR_NUMBER)) != binding.target.publication.pr_number:
+    if _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER)) != binding.target.publication.pr_number:
         return "the evidence names another pull request than the one this issue records"
     if _report_delivery.owes_a_report(state):
         return "a developer report the review subject would describe is still owed"
@@ -212,7 +205,7 @@ def _handing_refusal(state: PinnedState, subject: _review_subjects.ReviewSubject
     if review_report._outran_the_drift_check(state, subject):
         return "the review subject's requirements are not the revision its reviewer was due"
     refusal = review_report._stale_refusal(state, subject)
-    settled_onto = subject.requirements_revision == state.get(_BASELINE)
+    settled_onto = subject.requirements_revision == state.get(_pinned_keys.USER_CONTENT_HASH)
     if refusal == review_report._MOVED_REQUIREMENTS and settled_onto:
         return ""
     return refusal

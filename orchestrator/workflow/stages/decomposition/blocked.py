@@ -52,9 +52,9 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.labels import hard_skip_control_label
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -93,7 +93,7 @@ def _handle_ready(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue)
 def _handle_empty_blocked_parent(
     gh: GitHubClient, issue: Issue, state: PinnedState,
 ) -> None:
-    if state.get(_state._PARENT_NUMBER) or state.get(_state._AWAITING_HUMAN):
+    if state.get(_state._PARENT_NUMBER) or state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _guards._park_awaiting_human(
         gh, issue, state,

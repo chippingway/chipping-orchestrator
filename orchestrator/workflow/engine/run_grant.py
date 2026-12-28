@@ -58,6 +58,7 @@ from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import carries_own_marker, filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     park_notices as _park_notices,
@@ -105,8 +106,6 @@ _GRANT_NOTICE = (
     "it.\n\n{marker}"
 )
 
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
-
 
 def _lifts_the_park(
     gh: GitHubClient, issue: Issue, state: PinnedState,
@@ -146,7 +145,7 @@ def _lifts_the_park(
         return False
     try:
         thread = gh.comments_after(
-            issue, state.get(_LAST_ACTION_COMMENT_ID),
+            issue, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             state_comment_id=state.comment_id,
         )
     except Exception:
@@ -320,10 +319,10 @@ def _consumed(
     pinned comment. A grant that is not durable by then is a park the next
     read puts straight back.
     """
-    consumed = state.get(_LAST_ACTION_COMMENT_ID)
+    consumed = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     through = _answered_through(gh, issue, state, *answered)
     if through is not None and (not isinstance(consumed, int) or through > consumed):
-        state.set(_LAST_ACTION_COMMENT_ID, through)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, through)
     _run_limit_state.RUN_LIMIT_PARK.emit(gh, issue, state, phase)
     gh.write_pinned_state(issue, state)
 
@@ -374,7 +373,7 @@ def _answered_through(
     if said and any(
         read.id < max(said) and not _ours(read, ours) for read in thread
     ):
-        answered = state.get(_LAST_ACTION_COMMENT_ID)
+        answered = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         if not isinstance(answered, int):
             return None
     try:

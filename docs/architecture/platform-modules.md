@@ -22,7 +22,8 @@ last is held by the loader itself rather than by a check.
   facts. `settings/` sits beside it and names nothing else in the package at all, so every layer, `service/` included,
   can read the agent backend names off it without resolving a setting — `tests/settings/test_imports.py` holds each of
   its owners to the settings package alone. `typed_values/` sits beside them and names nothing else in the package
-  either, so `git/`, `github/`, and `workflow/` type a recorded field with one reader —
+  either, so `git/`, `github/`, and `workflow/` type a recorded field with one reader and name a shared pinned-state
+  key from one owner —
   `tests/typed_values/test_imports.py` holds each of its owners to itself and the package marker. `github/`, `git/`,
   `agents/`, `scheduler/`, and `skills/` sit above them and below `workflow/`; `runtime/` and the two launch forms
   compose the lot, and `service/` sits beside them at the top, where no domain reaches it but
@@ -276,10 +277,14 @@ orchestrator/
   settings/             the settings formats every layer reads without resolving a setting, `service/` included
     agent_backends.py   the agent backend names and `UnknownAgentBackendError`, the refusal the runner and the usage
                         dispatchers give any other name
-  typed_values/         the generic readers a recorded field is typed with; no owner loads anything else in the package
+  typed_values/         the generic readers a recorded field is typed with, and the pinned-state keys several modules
+                        bind; no owner loads anything else in the package
     pinned_formats.py   what a hex pinned value has to look like and reads back as: a whole git object id or digest
                         (`is_hex_of`, `COMMIT_LENGTHS`, `DIGEST_LENGTHS`, `as_hex`, `optional_commit_id`), the
                         late split's refusal (`InvalidLateValue`), and its placeholder name (`UNNAMED`)
+    pinned_keys.py      the pinned-state keys several modules would otherwise each bind to a constant, as constants
+                        alone, read off the module as `_pinned_keys.<KEY>`; a key one module binds stays with that
+                        module, whoever else reads or writes it
     pinned_text.py      what a free-text pinned value has to be and reads back as: one bounded line and the diagnostic
                         reducer to it, text UTF-8 can carry, a string whole-matching a pattern (`shaped`), and the
                         fail-closed free-text reader (`as_text`)
@@ -418,7 +423,8 @@ orchestrator/
       eligibility.py    the label, park, open-PR, and clean-tree gates one PR sync clears, the clear or park an anchor
                         under a label the refresh does not drive takes, and whether a park a stage left still owes a
                         standing anchor its recovery
-      pre_pr.py         the hardened rebase and rebase-state probes and the aborting pre-PR local rebase
+      pre_pr.py         the hardened rebase and rebase-state probes, the check that a checkout holds uncommitted work,
+                        and the aborting pre-PR local rebase
       startup.py        the pre-rebase HEAD guard, and the anchor, the attempt's terms, and the base tip the rebase will
                         replay onto, persisted before git runs
       attempts.py       the replay checkpoint, the announcement mark's presence checks, and the whole-record clear that

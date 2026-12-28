@@ -15,6 +15,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     delivery_fields as _delivery_fields,
@@ -94,7 +95,7 @@ class PromptDeliverySnapshotTest(unittest.TestCase):
         self.assertTrue(any(entry.is_partially_omitted for entry in omitted))
         self.assertTrue(all(entry.is_delivered for entry in delivered))
         pairs = dict(_delivery_settlement.consumed_pairs(snap))
-        self.assertNotIn(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, pairs)
+        self.assertNotIn(_pinned_keys.LAST_ACTION_COMMENT_ID, pairs)
 
     def test_trust_filtering_and_forged_markers(self) -> None:
         with patch.object(config, _ATTR_ALLOWED_AUTHORS, (_TRUSTED_USER,)):
@@ -179,7 +180,7 @@ class PromptDeliverySnapshotTest(unittest.TestCase):
         state = PinnedState(state_data={})
         consumed = dict(_delivery_settlement.settle(snap, state))
         self.assertEqual(
-            consumed[_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID], _ID_FIRST,
+            consumed[_pinned_keys.LAST_ACTION_COMMENT_ID], _ID_FIRST,
         )
         self.assertEqual(
             consumed[_delivery_fields.PINNED_PR_LAST_REVIEW_COMMENT_ID], _ID_TEN,
@@ -426,7 +427,7 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap1, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID), _ID_TEN,
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID), _ID_TEN,
         )
         self.assertEqual(
             state.get(_delivery_fields.PINNED_PR_LAST_REVIEW_COMMENT_ID),
@@ -445,7 +446,7 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap2, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID),
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             _ID_FIFTEEN,
         )
         self.assertEqual(
@@ -479,11 +480,11 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         consumed = dict(_delivery_settlement.settle(snap, state))
         self.assertEqual(
-            consumed[_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID],
+            consumed[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _ID_FIVE_HUNDRED,
         )
         self.assertEqual(
-            consumed[_delivery_fields.PINNED_PR_LAST_COMMENT_ID],
+            consumed[_pinned_keys.PR_LAST_COMMENT_ID],
             _ID_FIVE_HUNDRED,
         )
         self.assertEqual(
@@ -509,11 +510,11 @@ class DeliverySettlementTest(unittest.TestCase):
             _ID_HIGH_REVIEW,
         )
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID),
+            state.get(_pinned_keys.PR_LAST_COMMENT_ID),
             _ID_FIVE_HUNDRED,
         )
         self.assertNotIn(
-            _delivery_fields.PINNED_PR_LAST_COMMENT_ID, consumed_high,
+            _pinned_keys.PR_LAST_COMMENT_ID, consumed_high,
         )
 
     def test_unseen_pr_comment_bounds_issue_watermark(self) -> None:
@@ -531,16 +532,16 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         pairs = dict(_delivery_settlement.consumed_pairs(snap))
         self.assertEqual(
-            pairs[_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID], _ID_HUNDRED,
+            pairs[_pinned_keys.LAST_ACTION_COMMENT_ID], _ID_HUNDRED,
         )
         self.assertEqual(
-            pairs[_delivery_fields.PINNED_PR_LAST_COMMENT_ID], _ID_FIFTY,
+            pairs[_pinned_keys.PR_LAST_COMMENT_ID], _ID_FIFTY,
         )
 
     def test_settlement_idempotent_and_monotonic(self) -> None:
         state = PinnedState(
             state_data={
-                _delivery_fields.PINNED_PR_LAST_COMMENT_ID: _ID_TWO_HUNDRED,
+                _pinned_keys.PR_LAST_COMMENT_ID: _ID_TWO_HUNDRED,
             },
         )
         snap_lower = prompt_delivery.create_prompt_delivery_snapshot(
@@ -552,7 +553,7 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap_lower, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID),
+            state.get(_pinned_keys.PR_LAST_COMMENT_ID),
             _ID_TWO_HUNDRED,
         )
 
@@ -565,7 +566,7 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap_same, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID),
+            state.get(_pinned_keys.PR_LAST_COMMENT_ID),
             _ID_TWO_HUNDRED,
         )
 
@@ -576,7 +577,7 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), _HASH_V1,
+            state.get(_pinned_keys.USER_CONTENT_HASH), _HASH_V1,
         )
 
         snap_v2 = prompt_delivery.create_prompt_delivery_snapshot(
@@ -584,13 +585,13 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         _delivery_settlement.settle(snap_v2, state)
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), _HASH_V2,
+            state.get(_pinned_keys.USER_CONTENT_HASH), _HASH_V2,
         )
 
     def test_consumed_history_omissions_do_not_block(self) -> None:
         state = PinnedState(
             state_data={
-                _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID: _ID_FIRST,
+                _pinned_keys.LAST_ACTION_COMMENT_ID: _ID_FIRST,
             },
         )
         comments_list = [
@@ -625,19 +626,19 @@ class DeliverySettlementTest(unittest.TestCase):
 
         consumed = dict(_delivery_settlement.settle(snap, state))
         self.assertEqual(
-            consumed[_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID],
+            consumed[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _ID_SECOND,
         )
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID),
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             _ID_SECOND,
         )
 
     def test_mixed_cursor_bounded_excerpt_settlement(self) -> None:
         state = PinnedState(
             state_data={
-                _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID: _ID_HUNDRED,
-                _delivery_fields.PINNED_PR_LAST_COMMENT_ID: _ID_FIFTY,
+                _pinned_keys.LAST_ACTION_COMMENT_ID: _ID_HUNDRED,
+                _pinned_keys.PR_LAST_COMMENT_ID: _ID_FIFTY,
             },
         )
         snap = prompt_delivery.create_prompt_delivery_snapshot(
@@ -672,16 +673,16 @@ class DeliverySettlementTest(unittest.TestCase):
         )
         consumed = dict(_delivery_settlement.settle(snap, state))
         self.assertNotIn(
-            _delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, consumed,
+            _pinned_keys.LAST_ACTION_COMMENT_ID, consumed,
         )
         self.assertEqual(
-            consumed[_delivery_fields.PINNED_PR_LAST_COMMENT_ID], _ID_EIGHTY,
+            consumed[_pinned_keys.PR_LAST_COMMENT_ID], _ID_EIGHTY,
         )
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_PR_LAST_COMMENT_ID), _ID_EIGHTY,
+            state.get(_pinned_keys.PR_LAST_COMMENT_ID), _ID_EIGHTY,
         )
         self.assertEqual(
-            state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID),
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
             _ID_HUNDRED,
         )
 

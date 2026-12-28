@@ -47,6 +47,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import decomposition as _worktree_decomposition
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
     locked_session as _locked_session,
@@ -143,7 +144,7 @@ def _spawn_fresh_decomposer(
         cwd=wt,
         agent_spec=session.spec,
         extra_args=session.extra_args,
-        retry_count=state.get("retry_count"),
+        retry_count=state.get(_pinned_keys.RETRY_COUNT),
     )
     if decomposer_result.session_id:
         state.set("decomposer_session_id", decomposer_result.session_id)
@@ -194,9 +195,9 @@ def _resume_decomposer_on_human_reply(
         agent_spec=session.spec,
         resume_session_id=session.session_id,
         extra_args=session.extra_args,
-        retry_count=state.get("retry_count"),
+        retry_count=state.get(_pinned_keys.RETRY_COUNT),
     )
-    state.set(_state._AWAITING_HUMAN, False)
+    state.set(_pinned_keys.AWAITING_HUMAN, False)
     return _DecomposerRunPlan(agent_result=decomposer_result, replies=replies)
 
 

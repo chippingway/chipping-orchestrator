@@ -27,10 +27,10 @@ from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.observability.analytics.observations.assessments import DeliveredFindings
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow import state as _workflow_state
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
-    delivery_fields as _delivery_fields,
     delivery_records as _delivery_records,
 )
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
@@ -92,7 +92,7 @@ class _DevResumeRequest:
             return self.delivery.requirements_revision
         if self.completion is not None:
             return self.completion.handoff.requirements_revision or None
-        baseline = self.state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+        baseline = self.state.get(_pinned_keys.USER_CONTENT_HASH)
         return baseline if isinstance(baseline, str) else None
 
     @property

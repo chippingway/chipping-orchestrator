@@ -84,7 +84,7 @@ from github.Issue import Issue
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     report_records as _records,
@@ -140,8 +140,6 @@ _MOVED_REQUIREMENTS = (
     "the report this issue last settled was written against requirements the "
     "issue has since moved past"
 )
-
-_USER_CONTENT_HASH = "user_content_hash"
 
 # What each reading short of PRESENT refuses the review for. UNCONFIRMED is
 # absent on purpose: a reading nobody could take holds instead.
@@ -291,9 +289,9 @@ def _outran_the_drift_check(
     """
     if subject.report is None:
         return False
-    due = state.get(_USER_CONTENT_HASH)
+    due = state.get(_pinned_keys.USER_CONTENT_HASH)
     through = state.get(_validating_state._ROUND_BOUGHT_THROUGH)
-    owed = state.get(_validating_state._REVIEWER_OWES_A_ROUND)
+    owed = state.get(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND)
     if owed == _validating_state._ROUND_BOUGHT_BY_A_REPLY and through:
         due = through
     return subject.requirements_revision != due
@@ -312,7 +310,7 @@ def _stale_refusal(
         return ""
     if report.source_sha != subject.commit:
         return _MOVED_COMMIT.format(reported=report.source_sha, head=subject.commit)
-    if report.requirements_revision != state.get(_USER_CONTENT_HASH):
+    if report.requirements_revision != state.get(_pinned_keys.USER_CONTENT_HASH):
         return _MOVED_REQUIREMENTS
     return ""
 

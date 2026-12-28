@@ -110,10 +110,9 @@ from github.Issue import Issue
 
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.pinned_state import last_synced
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
-    delivery_fields as _delivery_fields,
     pinned_adoption as _adoption,
     pinned_commit as _commit,
     pinned_commit_models as _models,
@@ -174,7 +173,7 @@ class ReportWrite:
         another one.
         """
         publication = {
-            _implementing_state._PR_NUMBER, _implementing_state._BRANCH,
+            _pinned_keys.PR_NUMBER, _pinned_keys.BRANCH,
             _implementing_state._PUBLISHED_SHA, _implementing_state._PUBLISHED_PR,
             _implementing_state._PUBLISHED_LEASE,
         }
@@ -221,7 +220,7 @@ class ReportCommit:
         """
         reserved = staged.copied()
         if notice:
-            reserved.set(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
+            reserved.set(_pinned_keys.LAST_ACTION_COMMENT_ID, _pinned_values.MAX_RECORDED_NUMBER)
         guard, kept = self._guarded(reserved, write, notice=notice or ledger_entry)
         prepared = _commit.prepare(self.gh, self.issue, guard, reserved.state_data, kept)
         self.withholds(prepared)

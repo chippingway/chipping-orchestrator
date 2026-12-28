@@ -18,6 +18,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     park_notices as _park_notices,
     run_ledger_values as _run_ledger_values,
@@ -60,8 +61,8 @@ def _stage_park(state: PinnedState, ledger: AgentRunLedger) -> bool:
             _run_limit_values.AGENT_RUN_LIMIT_DISPLACED,
             _run_limit_values.DisplacedPark.standing(state).as_record(),
         )
-        state.set(_run_limit_values._AWAITING_HUMAN, True)
-        state.set(_run_limit_values._PARK_REASON, _run_limit_values.PARK_AGENT_RUN_LIMIT)
+        state.set(_pinned_keys.AWAITING_HUMAN, True)
+        state.set(_pinned_keys.PARK_REASON, _run_limit_values.PARK_AGENT_RUN_LIMIT)
         _owe_notice(state, ledger)
         return True
     owed = _owed_notice(state)
@@ -85,8 +86,8 @@ def _restore_displaced(state: PinnedState) -> None:
     displaced = _run_limit_values.DisplacedPark.recorded(
         state.state_data.pop(_run_limit_values.AGENT_RUN_LIMIT_DISPLACED, None),
     )
-    state.set(_run_limit_values._AWAITING_HUMAN, displaced.awaiting)
-    state.set(_run_limit_values._PARK_REASON, displaced.reason)
+    state.set(_pinned_keys.AWAITING_HUMAN, displaced.awaiting)
+    state.set(_pinned_keys.PARK_REASON, displaced.reason)
 
 
 def _owed_notice(state: PinnedState) -> _run_limit_values.OwedNotice | None:

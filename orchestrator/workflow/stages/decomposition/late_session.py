@@ -17,6 +17,7 @@ from pathlib import Path
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     usage as _usage,
@@ -41,8 +42,6 @@ log = logging.getLogger("orchestrator.workflow")
 # its own, so an analytics row reads `decomposing` exactly as the initial
 # decomposer's does.
 _DECOMPOSING_STAGE = "decomposing"
-
-_RETRY_COUNT = "retry_count"
 
 # What a completed run recorded, and therefore what a fresh one has to drop.
 _RESULT_KEYS = (
@@ -232,5 +231,5 @@ def _spawn_late_adjudicator(
         agent_spec=run.spec,
         resume_session_id=run.session_id,
         extra_args=run.extra_args,
-        retry_count=context.state.get(_RETRY_COUNT),
+        retry_count=context.state.get(_pinned_keys.RETRY_COUNT),
     )

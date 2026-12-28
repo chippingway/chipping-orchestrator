@@ -49,6 +49,7 @@ import logging
 from orchestrator import config as _config
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_binding as _report_binding,
@@ -90,7 +91,7 @@ _SETTLES_THE_ROUND = ((_state._SETTLED_ROUND, True),)
 # park another road or an operator records meanwhile -- a spent run ledger's
 # among them -- refuses the record, and the publication and the round behind
 # it, rather than being taken down by the write that hands the report on.
-_PARK_FLAGS = frozenset((_state._AWAITING_HUMAN, _state._PARK_REASON))
+_PARK_FLAGS = frozenset((_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON))
 
 # The parks a landed publication is itself the answer to. Two reasons rather
 # than the transient set, because what membership claims here is narrower than
@@ -517,7 +518,7 @@ def _hands_the_round_back(ctx: _models._FixingContext) -> None:
     places = _round_marks._places_the_round_in_hand(ctx.state)
     if places:
         _round_marks._stamps_the_round_handed_back(ctx.state)
-    if ctx.state.get(_state._PARK_REASON) in _PARKS_A_PUBLICATION_ANSWERS:
+    if ctx.state.get(_pinned_keys.PARK_REASON) in _PARKS_A_PUBLICATION_ANSWERS:
         ctx.state.clear_park()
     ctx.state.set(_state._SETTLED_ROUND, None)
     ctx.state.set("pre_implement_sha", None)
@@ -651,7 +652,7 @@ def _holds_a_stalled_report(ctx: _models._FixingContext) -> None:
     already waiting on a human, which is what this would have asked for, and
     replacing the reason would answer their question on their behalf.
     """
-    if ctx.state.get(_state._AWAITING_HUMAN):
+    if ctx.state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _report_delivery.parks_an_undeliverable_report(
         ctx.gh, ctx.issue, ctx.state,

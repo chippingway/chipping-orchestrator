@@ -35,8 +35,8 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import thread_delivery as _thread_delivery
-from orchestrator.workflow.stages.in_review import state as _state
 
 
 def _unread_issue_thread(
@@ -66,7 +66,7 @@ def _unread_issue_thread(
     return [
         comment
         for comment in gh.comments_after(
-            issue, state.get(_state._PR_LAST_COMMENT_ID), comments=comments,
+            issue, state.get(_pinned_keys.PR_LAST_COMMENT_ID), comments=comments,
         )
         if not delivered.covers(comment.id)
     ]
@@ -84,7 +84,7 @@ def _unread_pr_conversation(gh: GitHubClient, pr, state: PinnedState) -> list:
     """
     return list(
         gh.pr_conversation_comments_after(
-            pr, state.get(_state._PR_LAST_COMMENT_ID),
+            pr, state.get(_pinned_keys.PR_LAST_COMMENT_ID),
         ),
     )
 

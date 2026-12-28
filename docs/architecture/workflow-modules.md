@@ -103,7 +103,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the implement, respawn, documentation, review, question, discussion, decompose, and late
                             adjudication prompts open on, and the read for recorded prompt deliveries
     delivery_fields.py      the names a prompt's delivery is spelled in: the four input surfaces, input statuses,
-                            refusal reasons, and the pinned watermark fields a settlement writes
+                            refusal reasons, and the pinned watermark fields a settlement writes, two of them named
+                            from `typed_values/pinned_keys.py`
     delivery_records.py     the record of which inputs entered a developer prompt, each under its own surface and status
                             (`PromptDeliverySnapshot`, `IssuePromptDelivery`), and the `apply_bounds` excerpt bound
     prompt_delivery.py      the classification of the raw inputs a caller hands it, the delivery snapshot built over
@@ -221,8 +222,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             line -- and the marker spellings the developer reply framing shares
     task_snapshots.py       returns the public developer result to its stage and hands supplied attachment spans, by
                             kind, to their recorders for an identified, completed invocation
-    report_outcomes.py      `DeveloperResult`, the public reply and its report outcome carried into disposition, and
-                            whether a run finished on an outcome or reached for the contract at all
+    report_outcomes.py      `DeveloperResult`, the public reply and its report outcome carried into disposition,
+                            whether a run finished on an outcome or reached for the contract at all, and the refusals
+                            of a run that never completed (`INCOMPLETE_RUNS`)
     report_fences.py        which lines of an agent's message a code fence may enclose, a doubt reading as fenced, and
                             `definite_fences`, the closed fences that are fences however the text is read
     report_prose.py         what of a description is certainly prose, for the closing keywords GitHub does not act on
@@ -566,8 +568,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     locked_session.py       the agent session a role's conversation is locked to (`LockedSession`), read off the role's
                             own pinned keys (`SessionPins`) with its configured agent as the fallback; the developer,
                             decomposer, question, discussion, and late adjudication reads all go through it
-    run_requests.py         agent invocation requests, stable logical-round fingerprints, launch identities, and
-                            optional runner arguments
+    run_requests.py         agent invocation requests, stable logical-round fingerprints, launch identities, the review
+                            round and retry count a developer launch is made under, and optional runner arguments
     run_reporting.py        agent-exit audit and analytics records, configured-model fallback, the launch a tracked
                             spawn hands its exit, and triggered-skill emissions
     issue_usage.py          cumulative per-issue usage totals and their terminal receipt: the cost evidence, the
@@ -680,7 +682,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             push left
       models.py             frozen conflict context, checkout and resume results, live replay pairs, and recorded replay
                             values handed between the stage's owners
-      state.py              the counter keys they share, the settled pair one held round is named by, and the
+      state.py              the transient park reasons, the settled pair one held round is named by, and the
                             `conflict_replay_*` and `conflict_resume_*` groups a rebase and a body edit's resume write
     decomposition/          `workflow:decomposing`, `workflow:ready`, `workflow:blocked`, and `workflow:umbrella`
       run.py                one `decomposing` tick: the drift / recovery / kill-switch order before the agent, the
@@ -804,7 +806,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       late_outcome.py       what every completion leaves on the record: the write that closes one, the answer a crashed
                             tick reads back, and the verdict, typed late failure, and cancellation emissions
       late_parks.py         the decisions that take, stage, retire, or answer a late park
-      late_park_state.py    the park reasons, pinned keys, standing-claim predicates, and shared generation write every
+      late_park_state.py    the park reasons, standing-claim predicates, and shared generation write every
                             late writer uses; the reply boundary and every consumed content reading are recorded here
       late_park_delivery.py
                             the release, redelivery, and reconciliation of a persisted park's notice
@@ -1104,7 +1106,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       session.py            the command pin every developer launch takes, the four session retirements, the plan of the
                             session a resume opens with, the post-run persistence, and the fresh-spawn prompt
       session_read.py       the locked session read (`dev_agent` and `dev_session_id` only), the pinned conversation id
-                            read, and the stale / overflow / quota classifiers
+                            read, the result a recovered worktree stands in for, and the stale / overflow / quota
+                            classifiers
       session_retirement.py
                             the record of a developer conversation retired as failed (`dev_session_retirement`): the
                             retirement that records it, the pin a fresh spawn's id goes through, and its guarded commit
@@ -1339,8 +1342,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             mark found unset
       models.py             the per-tick handles and the drift-resume record, which carries the delivery its prompt was
                             built from
-      state.py              the issue-side watermark key they share, the marker of a `workflow:validating` label move
-                            this issue owes, the predicate reading it, and the hand-back's staged write
+      state.py              the marker of a `workflow:validating` label move this issue owes, the predicate reading it,
+                            and the hand-back's staged write
     question/               `question`
       handler.py            the order one tick asks its questions in, the closed-issue finalize that outranks them, and
                             both worktree teardowns

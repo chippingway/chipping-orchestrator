@@ -27,7 +27,7 @@ from orchestrator.github import (
     pinned_wire_format as _pinned_wire_format,
     verification_evidence as _verification_evidence,
 )
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     verification_record_fields as _fields,
@@ -176,7 +176,7 @@ class AbsentRecordsTest(unittest.TestCase):
     def test_damage_reads_as_nothing_to_rely_on(self) -> None:
         damaged = {_RECEIPT: "issue-7-verification-1"}
         state = PinnedState(comment_id=1, state_data={
-            _records.PENDING_EVIDENCE: damaged,
+            _pinned_keys.VERIFICATION_EVIDENCE_PENDING: damaged,
             _records.CURRENT_EVIDENCE: damaged,
             _records.EVIDENCE_HISTORY: {"not": "a list"},
             _records.EVIDENCE_HANDOFF: damaged,
@@ -255,7 +255,7 @@ class AbsentRecordsTest(unittest.TestCase):
             "unreadable floor": (PinnedState(state_data=settled.state_data | {_records.REVISION_FLOOR: "1"}), later),
             "floor missing beside a record": (PinnedState(state_data=floorless), later),
             "floor missing beside a null record": (
-                PinnedState(state_data={_records.PENDING_EVIDENCE: None}), first,
+                PinnedState(state_data={_pinned_keys.VERIFICATION_EVIDENCE_PENDING: None}), first,
             ),
             "null floor": (PinnedState(state_data={_records.REVISION_FLOOR: None}), first),
             # Its empty stand-in reads exactly as an issue that recorded nothing.
@@ -307,7 +307,9 @@ class RoundTripTest(unittest.TestCase):
         for damaged in (None, "", 7, "a receipt nobody spells"):
             with self.subTest(copied_from=damaged):
                 self.assertIsNone(
-                    _fields.pending_from(state.get(_records.PENDING_EVIDENCE) | {_COPIED_FROM: damaged}),
+                    _fields.pending_from(
+                        state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING) | {_COPIED_FROM: damaged},
+                    ),
                 )
 
     def test_the_settling_label_is_optional(self) -> None:
@@ -677,8 +679,8 @@ class HistoryTest(unittest.TestCase):
         state = _issue()
         damaged = support.recorded(state)
         state.set(
-            _records.PENDING_EVIDENCE,
-            state.get(_records.PENDING_EVIDENCE) | {"tree": _ABBREVIATED_TREE},
+            _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
+            state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING) | {"tree": _ABBREVIATED_TREE},
         )
         later = support.minted(state)
 

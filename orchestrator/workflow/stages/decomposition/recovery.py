@@ -80,7 +80,7 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
@@ -237,7 +237,7 @@ def _markers_not_ours(issue: Issue, state: PinnedState) -> bool:
             issue.number,
         )
         return True
-    return bool(state.get(_state._AWAITING_HUMAN))
+    return bool(state.get(_pinned_keys.AWAITING_HUMAN))
 
 
 def _release_an_empty_split(gh: GitHubClient, issue: Issue, state: PinnedState) -> None:
@@ -265,7 +265,7 @@ def _release_an_empty_split(gh: GitHubClient, issue: Issue, state: PinnedState) 
     attempt = state.get(_state._SPLIT_ATTEMPT)
     counted = (
         not state.get(_state._CHILDREN)
-        and _pinned_values.whole_number(state.get("expected_children_count"))
+        and _pinned_values.whole_number(state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT))
     )
     minted = isinstance(attempt, str) and _split_receipts._ATTEMPT.fullmatch(attempt) is not None
     if not (counted and minted) or _late_relabel._adjudication_is_live(_late_state.read_late_generation(state)):
@@ -311,7 +311,7 @@ def _recover_stale_manifest(
     be adopted -> park awaiting human. Markers with no whole count among
     them park too (`_parked_uncounted`), before any child is touched.
     """
-    expected_raw = state.get("expected_children_count")
+    expected_raw = state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT)
     children_recorded = state.get(_state._CHILDREN) or []
     if expected_raw is None and not children_recorded:
         return False

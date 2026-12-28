@@ -38,8 +38,8 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.discussion.state import (
-    _PR_NUMBER,
     _ROUND_SHA,
     _plan_published,
 )
@@ -102,7 +102,7 @@ def _reviewed_plan(
     """
     if not _plan_published(state):
         return _ReviewedPlan()
-    return _read_plan_pr(gh, issue, state.get(_PR_NUMBER))
+    return _read_plan_pr(gh, issue, state.get(_pinned_keys.PR_NUMBER))
 
 
 def _read_plan_pr(

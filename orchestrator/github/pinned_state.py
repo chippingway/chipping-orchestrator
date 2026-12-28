@@ -19,6 +19,8 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
+
 SUPPORTED_SCHEMA_VERSION = 1
 SCHEMA_VERSION_KEY = "schema_version"
 
@@ -213,8 +215,8 @@ class PinnedState:
         Both keys are written even where the record carried neither. What else
         a park staged -- its watermark, a notice it owes -- stays as it stands.
         """
-        self.set("awaiting_human", False)
-        self.set("park_reason", None)
+        self.set(_pinned_keys.AWAITING_HUMAN, False)
+        self.set(_pinned_keys.PARK_REASON, None)
 
     def copied(self, state_data: dict | None = None) -> PinnedState:
         """A new state carrying every field this one declares but its payload, over `state_data`.

@@ -47,6 +47,7 @@ import logging
 from functools import partial
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_commits as _commits,
     report_consumed_values as _consumed,
@@ -60,17 +61,13 @@ from orchestrator.workflow.engine.pinned_commit_models import CommitOutcome, Com
 
 log = logging.getLogger("orchestrator.workflow")
 
-_PARK_REASON = "park_reason"
-
-_AWAITING_HUMAN = "awaiting_human"
-
 # What every settlement writes, beside the pairs its own record froze: the two
 # settled records, the drop of the pending one, the fixing mark it replaces,
 # the debt, and the undeliverable-report park where that park is this domain's.
 _SETTLES = frozenset((
     _records.CURRENT_REPORT, _records.REPORT_HANDOFF, _records.PENDING_REPORT,
     _records.SETTLED_ROUND, _delivery.OWED_REPORT, _delivery.OWED_ROUND_RESET,
-    _PARK_REASON, _AWAITING_HUMAN,
+    _pinned_keys.PARK_REASON, _pinned_keys.AWAITING_HUMAN,
 ))
 
 # What a settlement is decided on, beside the publication: every report record,
@@ -78,7 +75,7 @@ _SETTLES = frozenset((
 # report describes that decide what it retires.
 _DECIDED_ON = _commits.REPORT_RECORDS | {
     _records.REPORT_HANDOFF, _delivery.OWED_REPORT, _delivery.OWED_ROUND_RESET,
-    _delivery.UNREPORTED_WORK, _PARK_REASON,
+    _delivery.UNREPORTED_WORK, _pinned_keys.PARK_REASON,
 }
 
 # What the measurement answers for a settlement it cannot build, or one that
@@ -270,6 +267,6 @@ def _settles_what_was_owed(
     for owing in (_delivery.OWED_REPORT, _delivery.OWED_ROUND_RESET):
         if state.get(owing):
             state.set(owing, None)
-    if state.get(_PARK_REASON) != _delivery.UNDELIVERABLE_REPORT:
+    if state.get(_pinned_keys.PARK_REASON) != _delivery.UNDELIVERABLE_REPORT:
         return
     state.clear_park()

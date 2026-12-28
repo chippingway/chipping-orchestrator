@@ -76,6 +76,7 @@ from enum import StrEnum
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import (
     pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
     pinned_text as _pinned_text,
     pinned_values as _pinned_values,
 )
@@ -89,9 +90,6 @@ from orchestrator.workflow.engine import (
     verification_records as _records,
 )
 from orchestrator.workflow.stages.validating import review_records as _review_records
-
-# The verdict a returned reviewer left and no disposition has dropped yet.
-RETURNED_VERDICT = "review_returned_verdict"
 
 # The two verdicts a returned reviewer's record is written for; a reviewer
 # that named neither parks where it returns.
@@ -124,9 +122,6 @@ _COVERS = "covers"
 _HANDED = "handed"
 
 _ANCHOR = "anchor"
-
-# The replay anchor a change request's handoff records beside it.
-_FEEDBACK_ANCHOR = "pending_fix_reviewer_comment_id"
 
 _VERDICT_MEMBERS = frozenset((_ROUND, _VERDICT, _SUBJECT, _FEEDBACK, _EVIDENCE, _HANDED))
 
@@ -348,7 +343,7 @@ class ReturnedVerdict:
         if self.verdict == CHANGES_REQUESTED:
             widest = _pinned_values.MAX_RECORDED_NUMBER
             written = replace(self, handed=widest, anchor=widest)
-            reserved.set(_FEEDBACK_ANCHOR, widest)
+            reserved.set(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, widest)
             if self.anchor is None:
                 _comments._reserve_comment_slot(reserved, widest)
             else:
@@ -357,13 +352,13 @@ class ReturnedVerdict:
             reserved.set(_run_ledger_values.AGENT_RUNS_USED, widest - 1)
             _run_ledger._reserve_run(reserved, _review_records._WIDEST_FINGERPRINT)
             _run_ledger._start_reserved_run(reserved, widest)
-        reserved.set(RETURNED_VERDICT, written.recorded())
+        reserved.set(_pinned_keys.REVIEW_RETURNED_VERDICT, written.recorded())
         return reserved
 
 
 def read_returned_verdict(state: PinnedState) -> ReturnedVerdict | None:
     """The verdict this issue has waiting, or None for none readable."""
-    return ReturnedVerdict.read(state.get(RETURNED_VERDICT))
+    return ReturnedVerdict.read(state.get(_pinned_keys.REVIEW_RETURNED_VERDICT))
 
 
 def records_the_verdict(
@@ -389,7 +384,7 @@ def records_the_verdict(
         return False
     if pending is not None and not _record_state.record_pending_evidence(state, pending):
         return False
-    state.set(RETURNED_VERDICT, returned.recorded())
+    state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
     return True
 
 
@@ -403,8 +398,9 @@ def hands_off(state: PinnedState, runs_used: int, anchor: int) -> None:
     """
     waiting = read_returned_verdict(state)
     if waiting is not None:
-        state.set(RETURNED_VERDICT, replace(waiting, handed=runs_used, anchor=anchor).recorded())
-        state.set(_FEEDBACK_ANCHOR, anchor)
+        handed_over = replace(waiting, handed=runs_used, anchor=anchor)
+        state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, handed_over.recorded())
+        state.set(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID, anchor)
 
 
 def drops_the_verdict(state: PinnedState, *, only: object = _WHICHEVER) -> bool:
@@ -419,9 +415,9 @@ def drops_the_verdict(state: PinnedState, *, only: object = _WHICHEVER) -> bool:
     take, which reads as none too, but is another road's all the same, or a
     hand edit's, and is left exactly as it stands. The caller writes.
     """
-    if not state.carries(RETURNED_VERDICT) or only is None:
+    if not state.carries(_pinned_keys.REVIEW_RETURNED_VERDICT) or only is None:
         return False
     if only is not _WHICHEVER and read_returned_verdict(state) != only:
         return False
-    state.set(RETURNED_VERDICT, None)
+    state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, None)
     return True

@@ -63,8 +63,8 @@ from github.Issue import Issue
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -80,7 +80,6 @@ from orchestrator.workflow.stages.decomposition import (
     correction_records as _records,
     correction_source as _source,
     correction_standing as _standing,
-    state as _state,
 )
 from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan
 
@@ -165,7 +164,7 @@ def bounds(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records.
     """
     if _park_watermarks._parks_bounded():
         return True
-    floor = state.get(_state._LAST_ACTION_COMMENT_ID)
+    floor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(floor, int):
         return False
     try:

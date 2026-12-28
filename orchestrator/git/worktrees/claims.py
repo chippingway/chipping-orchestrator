@@ -48,6 +48,7 @@ from orchestrator.git.worktrees.models import Retention, RetentionReason
 from orchestrator.github import issues as github_issues
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.label_reading import label_for_name
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -255,7 +256,7 @@ def _recorded_pull_request(
     than as no pull request at all, which is what the conversion sitting
     inside the boundary is for.
     """
-    recorded = state.get("pr_number")
+    recorded = state.get(_pinned_keys.PR_NUMBER)
     if recorded is None:
         return ()
     try:
@@ -312,7 +313,7 @@ def _open_pull_request_retentions(
     the operator has to be told which branch nobody could answer for.
     """
     asked = set(branches) | {_naming._branch_name(spec, issue_number)}
-    pinned = state.get(_naming._PINNED_BRANCH)
+    pinned = state.get(_pinned_keys.BRANCH)
     if isinstance(pinned, str) and pinned:
         asked.add(pinned)
     retentions = _recorded_pull_request(gh, state)

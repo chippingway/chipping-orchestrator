@@ -43,9 +43,6 @@ from orchestrator.agents.models import AgentInvocation
 from orchestrator.workflow.engine import completion_routes as _routes
 from orchestrator.workflow.state import WorkflowLabel
 
-# The one pinned field a capture lives in, whichever stage it is at.
-DEVELOPER_COMPLETION = "developer_completion"
-
 
 class CaptureStage(StrEnum):
     """Where one capture is in its bounded lifecycle."""

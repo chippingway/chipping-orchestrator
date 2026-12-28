@@ -53,10 +53,10 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import retry_hold as _retry_hold
 from orchestrator.workflow.stages.implementing import (
     session as _session,
-    state as _state,
 )
 
 
@@ -119,7 +119,7 @@ def _retire_with_the_park(
     says which words bought them land in the one write the hold persists.
     """
     state.set(
-        _state._LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         max(reply.id for reply in answered),
     )
     _session._drop_poisoned_dev_session(state)
@@ -130,7 +130,7 @@ def _trusted_replies(
 ) -> tuple[list, None]:
     """What trusted humans have said since this park consumed the thread."""
     thread = _retry_hold.read_or_hold(issue, partial(
-        gh.comments_after, issue, state.get(_state._LAST_ACTION_COMMENT_ID),
+        gh.comments_after, issue, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
     ))
     if thread is None:
         return [], None

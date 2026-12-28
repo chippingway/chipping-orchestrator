@@ -31,7 +31,6 @@ from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.github.labels import BACKLOG_LABEL, PAUSED_LABEL
 from orchestrator.github.pull_request_reports import ReportLookup, ReportPresence
 from orchestrator.workflow.engine import (
-    completion_records as _records,
     completion_spelling as _spelling,
     issue_processing as _issue_processing,
     report_records as _report_records,
@@ -41,7 +40,7 @@ from tests.support.fakes import FakeLabel
 from tests.workflow import drift_reports as _drift_world, fix_reports as world
 from tests.workflow.fixtures import _TEST_SPEC, _agent
 
-CAPTURED = _records.DEVELOPER_COMPLETION
+CAPTURED = "developer_completion"
 CURRENT_REPORT = _report_records.CURRENT_REPORT
 REPORT_HANDOFF = _report_records.REPORT_HANDOFF
 STAGE = "stage"

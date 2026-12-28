@@ -32,6 +32,7 @@ import logging
 from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github import pull_request_reads as _pr_reads
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.discussion import (
     artifact as _artifact,
     models as _models,
@@ -65,7 +66,7 @@ def _finish_interrupted_publication(run: _models._DiscussionRun) -> bool:
     spends the reply -- so what reaches here still carrying the failure is a
     publication nobody has taken up yet, and nothing else.
     """
-    if run.state.get(_state._PARK_REASON) == _state._DISCUSSION_PUSH_FAILED:
+    if run.state.get(_pinned_keys.PARK_REASON) == _state._DISCUSSION_PUSH_FAILED:
         return False
     return _settle_pending_publication(run)
 
@@ -253,7 +254,7 @@ def _refuse_stale_publication(
     published: bool,
 ) -> None:
     """Say once that the publication in flight can no longer be finished."""
-    if run.state.get(_state._PARK_REASON) == _state._DISCUSSION_STALE_PUBLISH:
+    if run.state.get(_pinned_keys.PARK_REASON) == _state._DISCUSSION_STALE_PUBLISH:
         return
     _publication_parks._park_stale_publication(
         run, artifact, in_flight, published,

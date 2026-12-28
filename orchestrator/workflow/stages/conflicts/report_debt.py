@@ -47,7 +47,7 @@ from __future__ import annotations
 import logging
 
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_rewrite_debt as _rewrite_debt,
     report_rewrite_room as _rewrite_room,
@@ -96,7 +96,7 @@ def _records_the_owed_preamble(ctx: _models._ConflictContext, tip: str) -> bool:
     log.info(
         "issue=#%d resolving_conflict: PR #%s has moved off %s, which an "
         "earlier push published; it owes that head no report",
-        ctx.issue.number, ctx.state.get("pr_number"), owed[:8],
+        ctx.issue.number, ctx.state.get(_pinned_keys.PR_NUMBER), owed[:8],
     )
     ctx.state.set(_state._PREAMBLE_SHA, None)
     ctx.gh.write_pinned_state(ctx.issue, ctx.state)

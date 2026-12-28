@@ -113,12 +113,12 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _PushOutcome
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.git.worktrees import naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_commits as _commits,
     rewrite_finish_captured as _captured,
     rewrite_landing_records as _landing_records,
     verification_carries as _carries,
-    verification_records as _records,
 )
 from orchestrator.workflow.engine.rewrite_evidence_proof import LEFT_THE_LANDING, last_word
 from orchestrator.workflow.engine.rewrite_finish_models import FinishRoad, LandedFinish
@@ -160,7 +160,7 @@ def abandons_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryCon
         context.issue.number, pending.revision, head, why,
     )
     if not _carries.abandons(context.state, pending):
-        context.state.set(_records.PENDING_EVIDENCE, None)
+        context.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, None)
         context.state.set(_base_sync_state._PENDING_REWRITE_BASE, None)
 
 

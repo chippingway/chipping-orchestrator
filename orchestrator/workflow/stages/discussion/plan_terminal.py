@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     terminal_context as _terminal_context,
     terminal_effects as _terminal_effects,
@@ -76,7 +77,7 @@ def _plan_pr(run: _models._DiscussionRun) -> object | None:
     caller holds the tick on it, since every ending below the fetch is a claim
     about a pull request nobody could look at.
     """
-    pr_number = int(run.state.get(_state._PR_NUMBER))
+    pr_number = int(run.state.get(_pinned_keys.PR_NUMBER))
     try:
         return run.gh.get_pr(pr_number)
     except Exception:

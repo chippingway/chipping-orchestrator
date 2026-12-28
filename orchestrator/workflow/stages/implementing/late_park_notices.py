@@ -17,6 +17,7 @@ import logging
 from types import MappingProxyType
 
 from orchestrator.git.measurement.models import MeasurementFailure
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
 )
@@ -151,7 +152,7 @@ def _already_parked(gate: _late_gate_models._Gate) -> bool:
     the notice reached the thread, and a park whose write did not land is not
     seen and the next tick announces again.
     """
-    return gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED
+    return gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED
 
 
 def _emit(

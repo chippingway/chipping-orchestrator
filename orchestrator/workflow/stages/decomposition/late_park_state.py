@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The durable claim a late park and its generation make together.
 
-Park reasons and pinned keys belong beside the predicates that read them.
-`_persist` attempts one pinned write of the generation a tick reached and
-whatever the step staged beside it, a park included, without checking the
-writer's answer. Notice delivery follows that attempt; its own recovery owner
-reads the same state predicates.
+Park reasons belong beside the predicates that read them; the pinned keys those
+predicates read are in `typed_values/pinned_keys`. `_persist` attempts one
+pinned write of the generation a tick reached and whatever the step staged
+beside it, a park included, without checking the writer's answer. Notice
+delivery follows that attempt; its own recovery owner reads the same state
+predicates.
 
 The consumed-comment watermark is shared with later workflow stages, and a
 malformed or older reading must never lower it.
@@ -17,25 +18,12 @@ retires, are under "Late generation state" and "The late run" at
 """
 from __future__ import annotations
 
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import retry_values as _retry_values, thread_delivery as _thread_delivery
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import late_content as _late_content, late_notice as _late_notice
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
-
-# The issue-wide record of what the workflow has already acted on, shared with
-# every other stage.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
-
-# The issue-wide requirements baseline every stage's drift check compares
-# against. Written here only from a reading this mode consumed, never from one
-# it merely observed -- which `late_issue_baseline` records beside it instead.
-_USER_CONTENT_HASH = "user_content_hash"
 
 # Every way this mode hands an issue back, spelled once because each is a
 # durable pinned value and because the set below is read against them.
@@ -110,15 +98,15 @@ def _stands_for(context: _LateContext, reason: str) -> bool:
     the steps that RETIRE a park -- which is owed to a park either way -- as
     against the ones that decide whether to repeat its notice.
     """
-    if not context.state.get(_AWAITING_HUMAN):
+    if not context.state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return context.state.get(_PARK_REASON) == reason
+    return context.state.get(_pinned_keys.PARK_REASON) == reason
 
 
 def _stands_parked(context: _LateContext) -> bool:
     """Whether this issue is already stopped waiting on a human.
     """
-    return bool(context.state.get(_AWAITING_HUMAN))
+    return bool(context.state.get(_pinned_keys.AWAITING_HUMAN))
 
 
 def _consume_reading(
@@ -136,7 +124,9 @@ def _consume_reading(
     context.generation = _late_content._rebaselined(
         context.generation, signal.fingerprint,
     )
-    context.state.set(_USER_CONTENT_HASH, signal.requirements_hash)
+    # Written only from a reading this mode consumed, never from one it merely
+    # observed, which `late_issue_baseline` records beside it instead.
+    context.state.set(_pinned_keys.USER_CONTENT_HASH, signal.requirements_hash)
 
 
 def _mark_replies_read(context: _LateContext, through) -> None:
@@ -148,9 +138,9 @@ def _mark_replies_read(context: _LateContext, through) -> None:
     """
     if not _pinned_values.whole_number(through):
         return
-    prior = context.state.get(_LAST_ACTION_COMMENT_ID)
+    prior = context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not _pinned_values.whole_number(prior) or through > prior:
-        context.state.set(_LAST_ACTION_COMMENT_ID, through)
+        context.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, through)
         _thread_delivery.DeliveredThread.read(context.state).carry(
             through, context.gh, context.issue, context.state,
         )

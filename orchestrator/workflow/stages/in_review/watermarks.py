@@ -52,6 +52,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_records as _delivery_records,
@@ -60,7 +61,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.in_review import (
     models as _models,
-    state as _state,
     surfaces as _surfaces,
 )
 from orchestrator.workflow.stages.validating import (
@@ -198,7 +198,7 @@ def _bump_in_review_watermarks(
     itself (it routes them to `fixing`), so there is nothing to carry past on
     those surfaces.
     """
-    watermark = ctx.state.get(_state._PR_LAST_COMMENT_ID)
+    watermark = ctx.state.get(_pinned_keys.PR_LAST_COMMENT_ID)
     if not isinstance(watermark, int):
         watermark = None
     try:
@@ -222,7 +222,7 @@ def _bump_in_review_watermarks(
             break
         watermark = comment.id
     if watermark is not None:
-        ctx.state.set(_state._PR_LAST_COMMENT_ID, watermark)
+        ctx.state.set(_pinned_keys.PR_LAST_COMMENT_ID, watermark)
     return True
 
 
@@ -285,13 +285,13 @@ def _initialize_issue_side(
     delivered lands on both writers at once. `_ratchet_watermark` turns a
     walk that crossed nothing into 0.
     """
-    if state.get(_state._PR_LAST_COMMENT_ID) is not None:
+    if state.get(_pinned_keys.PR_LAST_COMMENT_ID) is not None:
         return False
     walked, _ = _validating_watermarks._latest_pr_comment_ids(
         gh, issue, pr, state,
     )
     state.set(
-        _state._PR_LAST_COMMENT_ID,
+        _pinned_keys.PR_LAST_COMMENT_ID,
         _validating_watermarks._ratchet_watermark(None, walked),
     )
     return True

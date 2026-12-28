@@ -19,19 +19,6 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
-
-# The consumed-comment watermark, and the floor an undelivered notice is looked
-# for above. An unbounded delivery whose post came back with an id ratchets it
-# to the notice, so a sentence whose write failed sits ABOVE the mark its post
-# should have moved. Even a completed delivery can leave its notice above the
-# mark: an unbounded post that returned no id leaves the mark where it was,
-# and a bounded delivery walks it only through our own identified comments, so
-# it stops below a reply nobody read.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
-
 # What a thread read answers when the request itself failed. A sentinel rather
 # than None, because None is the answer for a thread that was read and does
 # not carry the notice -- and only that one may be posted over.

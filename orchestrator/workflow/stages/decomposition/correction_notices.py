@@ -44,6 +44,7 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -175,7 +176,7 @@ def parks_once(
     announced on the event stream: one recorded over an earlier notice was
     announced as that notice went out.
     """
-    floor = state.get(_state._LAST_ACTION_COMMENT_ID)
+    floor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     try:
         thread = list(gh.comments_after(issue, floor, state_comment_id=state.comment_id))
     except Exception:
@@ -194,7 +195,7 @@ def parks_once(
             reason="decomposer_invalid_manifest",
             agent_role="decomposer",
             session_id=attempt.source.session,
-            retry_count=_guards._safe_int(state.get("retry_count")),
+            retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
         )
     else:
         _recorded_over(gh, issue, state, said, bounded=bounded)
@@ -206,12 +207,12 @@ def _recorded_over(gh: GitHubClient, issue: Issue, state: PinnedState, said: int
     """Stage the park the notice `said` already announced: the notice taken into our ledger, and the boundary moved."""
     before = _comments._orchestrator_ids(state)
     _comments._track_orchestrator_comment(state, said)
-    state.set(_state._AWAITING_HUMAN, True)
-    state.set(_state._PARK_REASON, None)
+    state.set(_pinned_keys.AWAITING_HUMAN, True)
+    state.set(_pinned_keys.PARK_REASON, None)
     if bounded:
         _park_watermarks._stamp_read_this_far(gh, issue, state, before)
     else:
-        state.set(_state._LAST_ACTION_COMMENT_ID, said)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, said)
 
 
 def _receipt(attempt: _records.CorrectionAttempt) -> str:

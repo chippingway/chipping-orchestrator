@@ -28,7 +28,7 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.git.publication.models import _SquashOutcome
 from orchestrator.git.verification import models as _verify_models
-from orchestrator.workflow.engine import final_docs_records as _final_docs
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow import review_world as _world
 from tests.workflow.fixtures import MEASURED_CANDIDATE_SHA
@@ -98,7 +98,7 @@ class _DiesOnTheCompletion:
         self._lands = lands
 
     def __call__(self, issue, state, **options):
-        if state.get(_final_docs.FINAL_DOCS) is None:
+        if state.get(_pinned_keys.DOCS_FINAL_PROVENANCE) is None:
             return self._edits(issue, state, **options)
         if self._lands:
             self._edits(issue, state, **options)

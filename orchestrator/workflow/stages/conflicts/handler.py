@@ -31,6 +31,7 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import record_admission as _record_admission, terminals as _terminals
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
@@ -66,7 +67,7 @@ def _handle_resolving_conflict(
     """
     state = _record_admission.admitted_state(gh, issue)
     ctx = _models._ConflictContext(gh, spec, issue, state)
-    pr_number = state.get("pr_number")
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
 
     if pr_number is None:
         _park_conflict_missing_pr_number(ctx)
@@ -96,7 +97,7 @@ def _park_conflict_missing_pr_number(ctx: _models._ConflictContext) -> None:
     rebase / push paths all need the PR. An already-parked issue is left alone
     so the park comment is not re-posted every tick.
     """
-    if ctx.state.get("awaiting_human"):
+    if ctx.state.get(_pinned_keys.AWAITING_HUMAN):
         return
     _conflict_parks._park_conflict(
         ctx,

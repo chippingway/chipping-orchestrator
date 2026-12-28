@@ -187,7 +187,8 @@ orchestrator/
   typed_values/         beside them at the bottom, the generic readers a
                         recorded field is typed with -- object ids and digests,
                         counts, identities, flags, members, and free text --
-                        each owner loading nothing else from the package
+                        and the pinned-state keys several modules bind, each
+                        owner loading nothing else from the package
   github/               the composed `GitHubClient` and the pinned durable-
                         state model over one owner per GitHub surface: issue
                         operations and the one walk over them a tick is served
@@ -254,15 +255,15 @@ rather than on something answering for it.
 Imports run one way through four layers — `config/` at the bottom, with `settings/` beside it importing nothing else
 from the package, so `service/` can read the agent backend names where importing `config/` would exit, and
 `typed_values/` beside both, importing nothing else either, so `git/`, `github/`, and `workflow/` type a recorded field
-with one reader without loading the GitHub client; the domains that do the work above them, `workflow/` deciding
-with them, and `cli.py` / `__main__.py` / `runtime/` / `apps/` composing the lot, with `service/` beside them at the
-top. The direction is read twice, because deferring an import weakens where it lands but not whether it belongs.
-At module scope, where an import decides what a package costs to load and whether it can be loaded at all, only
-`github/` and `git/` may reach the workflow vocabulary: `state.py`, `label_reading.py`, `transitions.py`, and
-`transition_guard.py`, each named exactly. Only `config/` may reach the service's install facts, at any scope:
-`service/checkouts.py` and `service/paths.py`, the git-checkout check every target passes and the source-checkout
-versus installed layout that picks the `.env`, which a setup asks before any configuration exists and which import
-nothing beyond each other.
+with one reader, and name a shared pinned-state key from one owner, without loading the GitHub client; the domains that
+do the work above them, `workflow/` deciding with them, and `cli.py` / `__main__.py` / `runtime/` / `apps/` composing
+the lot, with `service/` beside them at the top. The direction is read twice, because deferring an import weakens where
+it lands but not whether it belongs. At module scope, where an import decides what a package costs to load and whether
+it can be loaded at all, only `github/` and `git/` may reach the workflow vocabulary: `state.py`, `label_reading.py`,
+`transitions.py`, and `transition_guard.py`, each named exactly. Only `config/` may reach the service's install facts,
+at any scope: `service/checkouts.py` and `service/paths.py`, the git-checkout check every target passes and the
+source-checkout versus installed layout that picks the `.env`, which a setup asks before any configuration exists and
+which import nothing beyond each other.
 Over every scope, the only other reaches
 left are declared one by one in `tests/repository/test_layering.py`: three base-sync owners posting a notice or a park
 through the workflow's comment and guard owners, the attempt's checkpoint owner landing a park's record through

@@ -258,7 +258,7 @@ class UnprovedEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
 
         The subject's requirements are then due only where they are `through`.
         """
-        self.state.set(_validating_state._REVIEWER_OWES_A_ROUND, _validating_state._ROUND_BOUGHT_BY_A_REPLY)
+        self.state.set("validating_reviewer_owes_a_round", _validating_state._ROUND_BOUGHT_BY_A_REPLY)
         self.state.set(_validating_state._ROUND_BOUGHT_THROUGH, through)
         if baseline is not None:
             self.state.set(_report.BASELINE, baseline)

@@ -52,6 +52,7 @@ from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_recovery_models as _recovery_models,
@@ -71,8 +72,6 @@ from orchestrator.workflow.stages.implementing import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-_LAST_AGENT_ACTION = "last_agent_action_at"
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -138,12 +137,12 @@ def _settles_the_input(state: PinnedState, capture: _records.CompletionCapture) 
         _thread_delivery.records_delivery(state, _thread_delivery.DeliveredThread(*handoff.delivered))
     _consumed.advance_consumed(state, handoff.watermarks)
     resumed = handoff.route is _routes.CompletionRoute.RESUME
-    if state.get(_state._AWAITING_HUMAN) and not resumed:
-        state.set(_state._PARK_REASON, None)
-    if resumed or state.get(_state._AWAITING_HUMAN):
-        state.set(_state._AWAITING_HUMAN, False)
-    state.set(_LAST_AGENT_ACTION, _usage._now_iso())
-    state.set(_state._BRANCH, capture.run.branch)
+    if state.get(_pinned_keys.AWAITING_HUMAN) and not resumed:
+        state.set(_pinned_keys.PARK_REASON, None)
+    if resumed or state.get(_pinned_keys.AWAITING_HUMAN):
+        state.set(_pinned_keys.AWAITING_HUMAN, False)
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    state.set(_pinned_keys.BRANCH, capture.run.branch)
 
 
 def _rebuilt_result(capture: _records.CompletionCapture) -> AgentResult:

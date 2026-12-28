@@ -92,9 +92,12 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
-    delivery_fields as _delivery_fields,
     record_round_trips as _round_trips,
     report_record_keys as _keys,
     report_record_state as _report_record_state,
@@ -108,9 +111,6 @@ from orchestrator.workflow.engine import (
 REWRITE_DEBT = "developer_report_rewrite_debt"
 
 _MEMBERS = frozenset((_keys.PR, _keys.BRANCH, _keys.PREVIOUS_HEAD, _keys.REWRITTEN_HEAD))
-
-# The pull request the issue pins, which is the one a reviewer is handed.
-_PINNED_PR = "pr_number"
 
 
 @dataclass(frozen=True)
@@ -231,7 +231,7 @@ class RewriteDebt:
             return False
         if settled.source_sha in {self.previous_head, self.rewritten_head}:
             return True
-        return squashed and settled.requirements_revision == state.get(_delivery_fields.PINNED_USER_CONTENT_HASH)
+        return squashed and settled.requirements_revision == state.get(_pinned_keys.USER_CONTENT_HASH)
 
     def _settled_subject(self, state: PinnedState) -> _records.ReportSubject | None:
         """What the report `state` last settled is about, on this debt's pull request and branch, or None."""
@@ -284,7 +284,7 @@ def records_rewrite(state: PinnedState, rewrite: RewriteDebt) -> bool:
 
 def pinned_pull_request(state: PinnedState) -> int | None:
     """The pull request this issue pins, or None where it pins none readable."""
-    return _pinned_values.as_identity(state.get(_PINNED_PR))
+    return _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
 
 
 def pays_the_debt(state: PinnedState, head: str) -> bool:
@@ -310,7 +310,7 @@ def pays_the_debt(state: PinnedState, head: str) -> bool:
     subject = settled.subject
     return (subject.pr_number, subject.source_sha, subject.requirements_revision, settled.mode) == (
         pinned_pull_request(state), head,
-        state.get(_delivery_fields.PINNED_USER_CONTENT_HASH), _records.ReportMode.PUBLISH,
+        state.get(_pinned_keys.USER_CONTENT_HASH), _records.ReportMode.PUBLISH,
     )
 
 

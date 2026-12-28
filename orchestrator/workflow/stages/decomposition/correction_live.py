@@ -49,10 +49,10 @@ from enum import StrEnum
 
 from github.Issue import Issue
 
-from orchestrator.github.client import GitHubClient
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.labels import hard_skip_control_label
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -62,7 +62,6 @@ from orchestrator.workflow.stages.decomposition import (
     correction_commits as _commits,
     correction_records as _records,
     correction_standing as _standing,
-    state as _state,
 )
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -135,7 +134,7 @@ def _revisions(fresh: Issue, state: PinnedState, thread: list) -> frozenset[str]
     """
     ours = _comments._orchestrator_ids(state)
     whole = _content_hash._compute_user_content_hash(fresh, ours, comments=thread)
-    floor = state.get(_state._LAST_ACTION_COMMENT_ID)
+    floor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(floor, int):
         return frozenset((whole,))
     read = [seen for seen in thread if seen.id <= floor]

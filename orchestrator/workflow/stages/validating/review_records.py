@@ -49,7 +49,7 @@ from uuid import UUID
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,
     run_ledger as _run_ledger,
@@ -135,10 +135,12 @@ def beside_a_park(state: PinnedState) -> PinnedState:
     """
     reserved = state.copied()
     _reserves_the_run(reserved)
-    reserved.set("awaiting_human", True)
-    reserved.set(_state._PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)
+    reserved.set(_pinned_keys.AWAITING_HUMAN, True)
+    reserved.set(_pinned_keys.PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)
     reserved.set(_state._CYBER_POLICY_FLOOR, _pinned_values.MAX_RECORDED_NUMBER)
-    for dropped in (_state._CYBER_POLICY_NOTICE, _state._REVIEWER_OWES_A_ROUND, _state._ROUND_BOUGHT_THROUGH):
+    for dropped in (
+        _state._CYBER_POLICY_NOTICE, _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND, _state._ROUND_BOUGHT_THROUGH,
+    ):
         reserved.set(dropped, None)
     return reserved
 

@@ -119,7 +119,7 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.github import PinnedState, client as _client
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     pinned_commit as _pinned_commit,
@@ -131,7 +131,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
-    review_verdicts as _verdicts,
     state as _state,
 )
 
@@ -147,18 +146,14 @@ _REPORT_RECORDS = (
     _records.REPORT_HANDOFF,
 )
 
-# The pull request the issue points at, which every road posting or pushing
-# for it reads off the pinned comment.
-_PR_NUMBER = "pr_number"
-
 # What a subject is bound to beyond the report when it is resolved: the pull
 # request the issue points at, which it was resolved at.
-_BOUND_RECORDS = (*_REPORT_RECORDS, _PR_NUMBER)
+_BOUND_RECORDS = (*_REPORT_RECORDS, _pinned_keys.PR_NUMBER)
 
 # What a persisted verdict stands on in the comment beyond the report: the
 # pull request the issue points at, and the returned verdict itself. The
 # evidence it claims is judged by the claim.
-_VERDICT_RECORDS = (*_BOUND_RECORDS, _verdicts.RETURNED_VERDICT)
+_VERDICT_RECORDS = (*_BOUND_RECORDS, _pinned_keys.REVIEW_RETURNED_VERDICT)
 
 # The records an approval and the evidence it rests on answer through: the
 # review subject the latest reviewer was handed, the one the reviewer that
@@ -187,7 +182,7 @@ _WATCHED = MappingProxyType({False: _BOUND_RECORDS, True: _VERDICT_RECORDS})
 _ABSENT = object()
 
 # A park as the pinned comment records it: whether one stands, and why.
-_PARK = ("awaiting_human", "park_reason")
+_PARK = (_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON)
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine.run_ledger_models import AgentRunLedger
 
 # The durable reason a spent lifetime ledger parks under. It is a wire string
@@ -44,10 +45,6 @@ _NOTICE_ALLOWANCE = "allowance"
 _NOTICE_SPENT = "spent"
 
 _RUN_LIMIT_EVENT = "agent_run_limit"
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_PARK_REASON = "park_reason"
 
 
 class RunLimitPhase(StrEnum):
@@ -109,10 +106,10 @@ class DisplacedPark:
     @classmethod
     def standing(cls, state) -> DisplacedPark:
         """The park this state is waiting on right now."""
-        reason = state.get(_PARK_REASON)
+        reason = state.get(_pinned_keys.PARK_REASON)
         if reason == PARK_AGENT_RUN_LIMIT or not isinstance(reason, str):
             reason = None
-        return cls(awaiting=bool(state.get(_AWAITING_HUMAN)), reason=reason)
+        return cls(awaiting=bool(state.get(_pinned_keys.AWAITING_HUMAN)), reason=reason)
 
     @classmethod
     def recorded(cls, record) -> DisplacedPark:

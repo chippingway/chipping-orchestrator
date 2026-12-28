@@ -44,6 +44,7 @@ from orchestrator.observability.usage import (
     token_evidence as _usage_tokens,
 )
 from orchestrator.observability.usage.metrics import UsageMetrics
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     issue_usage as _issue_usage,
     pinned_commit_models as _commit_models,
@@ -75,7 +76,7 @@ def usage_folds(usage: UsageMetrics, record: Mapping[str, Any]) -> dict[str, _co
     run_tokens = _usage_tokens.non_overlapping_total(written)
     earlier = _issue_usage.EarlierUsage.of(record)
     return {
-        _issue_usage.AGENT_RUNS: functools.partial(_added, 1, spelled=_WHOLE),
+        _pinned_keys.ISSUE_AGENT_RUNS: functools.partial(_added, 1, spelled=_WHOLE),
         _issue_usage.TOTAL_TOKENS: functools.partial(_added, run_tokens, spelled=_WHOLE),
         _issue_usage.TOKENS_UNKNOWN_RUNS: functools.partial(
             _added, 1 if run_tokens is None else None, spelled=_WHOLE,
@@ -114,7 +115,7 @@ def miscounted(record: Mapping[str, Any]) -> bool:
     they were counted beside, so either one carried without it is damage too.
     """
     held = {
-        _issue_usage.AGENT_RUNS: _WHOLE,
+        _pinned_keys.ISSUE_AGENT_RUNS: _WHOLE,
         _issue_usage.TOTAL_TOKENS: _WHOLE,
         _issue_usage.TOKENS_UNKNOWN_RUNS: _WHOLE,
         _issue_usage.TOTAL_COST: _AMOUNT,

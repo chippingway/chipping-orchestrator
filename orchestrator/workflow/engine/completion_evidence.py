@@ -19,7 +19,8 @@ import json
 from dataclasses import dataclass
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import completion_commits as _commits, completion_records as _records
+from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.engine import completion_commits as _commits
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,6 @@ def _beside_the_capture(state: PinnedState) -> str:
     """`state` as the comment's JSON spells it, its capture left out."""
     beside = {
         field: held for field, held in state.state_data.items()
-        if field != _records.DEVELOPER_COMPLETION
+        if field != _pinned_keys.DEVELOPER_COMPLETION
     }
     return json.dumps(beside, sort_keys=True)

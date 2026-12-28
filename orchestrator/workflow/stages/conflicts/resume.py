@@ -47,11 +47,10 @@ base.
 """
 from __future__ import annotations
 
-from dataclasses import replace
-
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -204,15 +203,14 @@ def _run_drift_resume(
     retried = None if reply is None else reply.retried
     answered = _drift_delivery._drift_resume_prompt(ctx.gh, ctx.issue, ctx.state, answering=retried)
     prompt = f"{_CONTINUE_RETRY_PROMPT}\n\n{answered.text}" if retried else answered.text
-    consumed = (("last_action_comment_id", reply.through),) if retried else ()
-    settled = _drift_road.DriftReading.settled_by(answered.delivery, ctx.state)
+    consumed = ((_pinned_keys.LAST_ACTION_COMMENT_ID, reply.through),) if retried else ()
     return _run_conflict_resume(
         ctx, prompt,
         delivered=answered.delivery,
         completion=_drift_road.road(
             WorkflowLabel.RESOLVING_CONFLICT,
             ctx.state,
-            replace(settled, watermarks=(*consumed, *settled.watermarks)),
+            _drift_road.DriftReading.settled_by(answered.delivery, ctx.state, consumed),
             _completion_roads.RoadCheckout(
                 _worktree_paths._worktree_path(ctx.spec, ctx.issue.number),
                 _naming._resolve_branch_name(ctx.state, ctx.spec, ctx.issue.number),
@@ -295,7 +293,7 @@ def _resume_awaiting_human(
     # standing as.
     owes = _report_delivery.owes_a_report(ctx.state)
     if reply.retried or not owes:
-        ctx.state.set("last_action_comment_id", reply.through)
+        ctx.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, reply.through)
     before_sha = _verification_probes._head_sha(
         _conflict_guards._ensure_conflict_worktree(ctx),
     )
@@ -347,7 +345,9 @@ def _awaiting_human_followup(
     # watermark, and read as a reply it would resume the developer with nobody
     # having said anything.
     thread = IssueRequirements.read(ctx.issue, ctx.state)
-    new_comments = thread.trusted_after(ctx.gh, ctx.issue, ctx.state.get("last_action_comment_id"))
+    new_comments = thread.trusted_after(
+        ctx.gh, ctx.issue, ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
+    )
     if not new_comments:
         return None  # no human reply yet
     # `/orchestrator continue` on a parked rebase, BEFORE the generic comment
@@ -359,8 +359,8 @@ def _awaiting_human_followup(
     # those (and command-plus-guidance / normal replies) to the resume below.
     continue_action = (
         "passthrough"
-        if ctx.state.get("park_reason") in _base_sync_state._AUTO_REBASE_PARK_REASONS
-        else _messages._continue_command_action(new_comments, ctx.state.get("park_reason"))
+        if ctx.state.get(_pinned_keys.PARK_REASON) in _base_sync_state._AUTO_REBASE_PARK_REASONS
+        else _messages._continue_command_action(new_comments, ctx.state.get(_pinned_keys.PARK_REASON))
     )
     if continue_action == "refuse":
         _park_watermarks._refuse_parked_continue(
@@ -406,7 +406,7 @@ def _run_conflict_resume(
         regrounding=reply.grounding if reply else None,
         completion=completion,
     ))
-    ctx.state.set("last_agent_action_at", _usage._now_iso())
+    ctx.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     return _models._ConflictResumeRun(
         worktree=wt, dev_result=conflict_result, paused=paused,
         delivered=delivered,

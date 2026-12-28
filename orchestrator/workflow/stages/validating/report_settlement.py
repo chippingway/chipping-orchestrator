@@ -35,6 +35,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_binding as _report_binding,
     report_delivery as _report_delivery,
@@ -49,8 +50,6 @@ from orchestrator.workflow.stages.implementing import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_NUMBER = "pr_number"
 
 _UNDELIVERED_PARK = (
     "{mentions} the developer report this issue owes PR #{pr} cannot be "
@@ -205,7 +204,7 @@ def _parks(
     )
     _report_delivery.parks_an_undeliverable_report(
         gh, issue, state, _UNDELIVERED_PARK.format(
-            mentions=config.HITL_MENTIONS, pr=state.get(_PR_NUMBER),
+            mentions=config.HITL_MENTIONS, pr=state.get(_pinned_keys.PR_NUMBER),
             detail=detail,
         ),
     )

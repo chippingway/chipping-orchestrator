@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import prompt_context as _prompt_context, review_subjects as _review_subjects
 from orchestrator.workflow.stages.validating import (
     awaiting as _awaiting,
@@ -60,9 +61,9 @@ def settles_a_granted_round(case) -> _review_subjects.ReviewSubject:
 
 def _grants_a_round(case) -> _models._AwaitingValidation:
     """Park `case` on the review cap and answer it with a bare grant, as the operator does."""
-    case.state.set(_state._PARK_REASON, _state._REASON_REVIEW_CAP)
+    case.state.set(_pinned_keys.PARK_REASON, _state._REASON_REVIEW_CAP)
     case.state.set("awaiting_human", True)
-    case.state.set(_state._REVIEW_ROUND, config.MAX_REVIEW_ROUNDS)
+    case.state.set(_pinned_keys.REVIEW_ROUND, config.MAX_REVIEW_ROUNDS)
     case.gh.write_pinned_state(case.issue, case.state)
     author = FakeUser(case.issue.user.login)
     case.issue.comments.append(

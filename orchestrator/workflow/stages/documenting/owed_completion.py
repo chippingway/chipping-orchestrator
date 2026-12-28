@@ -42,7 +42,7 @@ import logging
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import final_docs_records as _final_docs
 from orchestrator.workflow.stages.documenting import (
     final_completion as _final_completion,
@@ -76,7 +76,7 @@ def _finishes_an_owed_completion(ctx: _models._DocumentingContext) -> bool:
     else is left to the ordinary road.
     """
     settled = _formats.as_hex(ctx.state.get(_state._SETTLED_DOCS_SHA), _formats.COMMIT_LENGTHS)
-    unparked = not ctx.state.get(_state._AWAITING_HUMAN)
+    unparked = not ctx.state.get(_pinned_keys.AWAITING_HUMAN)
     if settled and unparked and _publication_proved(ctx.state, settled):
         wt = _worktree_creation._ensure_pr_worktree(ctx.spec, ctx.issue.number, branch=ctx.branch)
         if not _standing_on(wt, settled):
@@ -147,12 +147,12 @@ def _established(state: PinnedState) -> bool:
     stands beside them. Read off the pinned comment alone.
     """
     final = _final_docs.read_final_docs(state)
-    if final is None or state.get(_state._AWAITING_HUMAN):
+    if final is None or state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     if state.get(_state._SETTLED_DOCS_SHA) is not None:
         return False
     verdict = _handoff._NO_CHANGE if final.final_head == final.entry_head else _final_completion._UPDATED
-    stamped = (state.get(_state._CHECKED_DOCS_SHA), state.get(_state._DOCS_VERDICT))
+    stamped = (state.get(_state._CHECKED_DOCS_SHA), state.get(_pinned_keys.DOCS_VERDICT))
     return stamped == (final.final_head, verdict) and final.follows(state)
 
 

@@ -80,9 +80,8 @@ from dataclasses import dataclass
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.github import labels as _labels
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState, labels as _labels
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import observations as _observations
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
@@ -389,7 +388,7 @@ def _activate_ready_children(
         found = map(activation.consider, range(len(scan.children)), scan.children)
         activation.release([releasable for releasable in found if releasable is not None])
     # Parked once: a parent already awaiting a human is held, not re-parked.
-    if activation.refusal is not None and not state.get(_state._AWAITING_HUMAN):
+    if activation.refusal is not None and not state.get(_pinned_keys.AWAITING_HUMAN):
         _replacement_lineage.park_unproved(gh, issue, state, activation.refusal)
     elif activation.relabeled:
         gh.write_pinned_state(issue, state)

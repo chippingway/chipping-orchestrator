@@ -40,6 +40,7 @@ from types import MappingProxyType, SimpleNamespace
 from typing import NamedTuple
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_records as _records,
@@ -49,7 +50,6 @@ from orchestrator.workflow.stages.implementing import resume_batch as _resume_ba
 from orchestrator.workflow.stages.validating import (
     models as _models,
     review_comment as _review_comment,
-    review_verdicts as _verdicts,
     review_writes as _review_writes,
 )
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser, seeded
@@ -522,8 +522,8 @@ _COMMITTED = MappingProxyType({**_BOTH_KEPT, LEDGER: [100, 120], REVIEW_ROUND: 2
 _REFUSING = (
     ("a later report", _roads.Writes({_records.CURRENT_REPORT: {REVISION: SETTLED}})),
     ("a repointed pull request", _roads.Writes({"pr_number": OTHER_PR})),
-    ("another round's verdict", _roads.Writes({_verdicts.RETURNED_VERDICT: {"round": 3}})),
-    ("a verdict written null", _roads.Writes({_verdicts.RETURNED_VERDICT: None})),
+    ("another round's verdict", _roads.Writes({_pinned_keys.REVIEW_RETURNED_VERDICT: {"round": 3}})),
+    ("a verdict written null", _roads.Writes({_pinned_keys.REVIEW_RETURNED_VERDICT: None})),
     ("the report's revision spelled true", _roads.Writes({_records.CURRENT_REPORT: {REVISION: True}})),
     ("the round this tick moved", _roads.Writes({REVIEW_ROUND: 3})),
     ("an unparsed comment", _roads.unparses),

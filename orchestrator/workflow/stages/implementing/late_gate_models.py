@@ -59,7 +59,8 @@ class _Spends:
     """The route bookkeeping a hold closes on its caller's behalf.
 
     Spelled as pinned fields rather than as a call into the route's own
-    owner, for the reason `late_split/spends` spells its keys as literals.
+    owner, for the reason `late_split/spends` spells a route's own keys as
+    literals.
     """
 
     fields: tuple = ()

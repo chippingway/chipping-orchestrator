@@ -47,10 +47,10 @@ from contextlib import contextmanager
 from functools import partial
 
 from orchestrator.github import edit_questions as _questions
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_admission as _admission,
     completion_effect as _effect,
-    completion_records as _records,
     completion_recovery_models as _recovery_models,
     completion_spelling as _spelling,
 )
@@ -93,9 +93,9 @@ def _stands(
     request the question makes (`_held_behind`).
     """
     every_edit, also = asked
-    captured = read.get(_records.DEVELOPER_COMPLETION)
+    captured = read.get(_pinned_keys.DEVELOPER_COMPLETION)
     pending = _spelling.read_record(captured) == admitted.capture
-    if not every_edit and (captured == candidate.get(_records.DEVELOPER_COMPLETION) or not pending):
+    if not every_edit and (captured == candidate.get(_pinned_keys.DEVELOPER_COMPLETION) or not pending):
         return True
     held = _held_behind(admitted, pending, read, also)
     if held is None:

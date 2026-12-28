@@ -35,6 +35,7 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import prompts as _prompts
 from orchestrator.workflow.stages.conflicts import (
     evidence as _evidence,
@@ -309,8 +310,8 @@ def _flip_base_up_to_date(
 def _stages_the_no_op_round(ctx: _models._ConflictContext, conflict_round: int) -> None:
     """Stage the round a no-op rebase counts: no replay left to finish, review restarted, the round spent."""
     _replay_records._forgets_the_replay(ctx.state)
-    ctx.state.set(_state._REVIEW_ROUND, 0)
-    ctx.state.set(_state._CONFLICT_ROUND, conflict_round + 1)
+    ctx.state.set(_pinned_keys.REVIEW_ROUND, 0)
+    ctx.state.set(_pinned_keys.CONFLICT_ROUND, conflict_round + 1)
 
 
 def _resolve_conflicts_with_agent(

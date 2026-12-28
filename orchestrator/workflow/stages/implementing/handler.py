@@ -37,8 +37,8 @@ import logging
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_recovery as _completion_recovery,
     drift as _engine_drift,
@@ -67,7 +67,6 @@ from orchestrator.workflow.stages.implementing.resume_batch import _ReplyBatch
 from orchestrator.workflow.stages.implementing.state import (
     _EDIT_OWED_BY_THE_SPAWN,
     _EDIT_OWNS_THE_TICK,
-    _PR_NUMBER,
 )
 from orchestrator.workflow.state import WorkflowLabel
 
@@ -110,7 +109,7 @@ def _recorded_pr_is_the_plan(
     asked about, and a second read is a second moment. Given the head it
     holds, the answer is about that read and there is nothing left to fail.
     """
-    if state.get(_PR_NUMBER) is None:
+    if state.get(_pinned_keys.PR_NUMBER) is None:
         return False
     if state.get(_DISCUSSION_PLAN_PATH):
         return True
@@ -342,7 +341,7 @@ def _handle_implementing(gh: GitHubClient, spec: _config_models.RepoSpec, issue:
     if prepared is None:
         return
 
-    state.set("last_agent_action_at", _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
 
     # Shutdown-sweep interruption: a run the orchestrator killed mid-flight
     # has no trustworthy result, so ignore it and return WITHOUT writing

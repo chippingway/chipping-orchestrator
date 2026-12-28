@@ -65,7 +65,7 @@ from types import MappingProxyType
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     guards as _guards,
@@ -253,8 +253,8 @@ def _reruns_the_pass(state: PinnedState) -> bool:
     the commit to the docs pass it resumes, and the bare continue is retried
     rather than refused, since that pass is what the park waits on.
     """
-    parked = bool(state.get(_state._AWAITING_HUMAN))
-    return parked and state.get(_state._PARK_REASON) in _FAILED_RUN_PARKS
+    parked = bool(state.get(_pinned_keys.AWAITING_HUMAN))
+    return parked and state.get(_pinned_keys.PARK_REASON) in _FAILED_RUN_PARKS
 
 
 def _holds(ctx: _models._DocumentingContext, checked_sha: str, route: _final_verification.FinalRoute) -> None:

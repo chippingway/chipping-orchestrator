@@ -33,6 +33,7 @@ import logging
 
 from orchestrator.git.publication import titles as _titles
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.stages.discussion import (
     models as _models,
@@ -147,7 +148,7 @@ def _attributable_plan(
     if _locked_session.recorded_session_id(run.state, _session._DISCUSSION_PINS) is not None:
         return True
     if run.state.get(
-        _state._PARK_REASON,
+        _pinned_keys.PARK_REASON,
     ) != _state._DISCUSSION_PLAN_UNATTRIBUTED:
         _publication_parks._park_unattributed_plan(run, artifact)
     return False

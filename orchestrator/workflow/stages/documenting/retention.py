@@ -75,6 +75,7 @@ from __future__ import annotations
 
 import logging
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_commits as _commits,
@@ -95,9 +96,6 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The requirements baseline the settled report is held to beside the subject.
-_BASELINE = "user_content_hash"
-
 # Every record the proof reads off the pinned comment: those the evidence is
 # bound through, the report debt among them (`verification_durable`), the
 # approval's claim on that evidence, the requirements baseline, the round a
@@ -108,8 +106,8 @@ _BASELINE = "user_content_hash"
 _READ = (
     *_durable._BOUND_RECORDS,
     _approved_evidence.APPROVED_EVIDENCE,
-    _BASELINE,
-    _validating_state._REVIEWER_OWES_A_ROUND,
+    _pinned_keys.USER_CONTENT_HASH,
+    _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND,
     _validating_state._ROUND_BOUGHT_THROUGH,
     _comments._ORCH_COMMENT_IDS,
 )
@@ -196,7 +194,7 @@ def _retains(ctx: _models._DocumentingContext, checked: str) -> bool:
     proof = _proved(ctx, checked)
     if proof.proved:
         if walked is not None:
-            ctx.state.set(_handoff._PR_LAST_COMMENT_ID, walked)
+            ctx.state.set(_pinned_keys.PR_LAST_COMMENT_ID, walked)
         return True
     if proof.holds or proof.ended:
         _holds(ctx, checked, proof.refusal)

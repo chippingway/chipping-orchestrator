@@ -4,17 +4,18 @@
 
 The four surfaces an input may enter a prompt from, the status each evaluated
 input is recorded under, the reason a filtered one was refused for, and the
-pinned watermark fields a settlement writes: `last_action_comment_id`,
-`pr_last_comment_id`, `pr_last_review_comment_id`, `pr_last_review_summary_id`,
-`delivered_through_comment_id`, and the requirements revision
-`user_content_hash`. The pinned names are a current format (C-03); the owners
-that import this module take their spelling from here.
+pinned watermark fields a settlement writes (`WATERMARK_FIELDS`). The pinned
+names are a current format (C-03): the two marks other modules bind as well
+come from `typed_values/pinned_keys.py`, and the review marks and
+`delivered_through_comment_id` are spelled here.
 
 This module imports nothing from `orchestrator.github` or from the rest of the
 engine, so an owner that only names a field or a surface depends on nothing
 that classifies, records, or settles a delivery.
 """
 from __future__ import annotations
+
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 # The four distinct surfaces whose inputs may enter an agent prompt.
 SURFACE_ISSUE_THREAD = "issue_thread"
@@ -34,19 +35,16 @@ REASON_FORGED_MARKER = "forged_marker"
 REASON_STATE_COMMENT = "state_comment"
 REASON_ORCHESTRATOR_COMMENT = "orchestrator_comment"
 
-# Pinned field names preserved verbatim.
-PINNED_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
-PINNED_PR_LAST_COMMENT_ID = "pr_last_comment_id"
+# Pinned field names preserved verbatim, for the watermarks this module spells.
 PINNED_PR_LAST_REVIEW_COMMENT_ID = "pr_last_review_comment_id"
 PINNED_PR_LAST_REVIEW_SUMMARY_ID = "pr_last_review_summary_id"
-PINNED_USER_CONTENT_HASH = "user_content_hash"
 # How far the issue thread has been handed to a developer, apart from the reply
 # boundary a park waits above.
 PINNED_DELIVERED_THROUGH = "delivered_through_comment_id"
 
 WATERMARK_FIELDS = (
-    PINNED_LAST_ACTION_COMMENT_ID,
-    PINNED_PR_LAST_COMMENT_ID,
+    _pinned_keys.LAST_ACTION_COMMENT_ID,
+    _pinned_keys.PR_LAST_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_COMMENT_ID,
     PINNED_PR_LAST_REVIEW_SUMMARY_ID,
     PINNED_DELIVERED_THROUGH,

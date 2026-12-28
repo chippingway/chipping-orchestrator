@@ -63,6 +63,7 @@ from orchestrator.github.issues import (
     _ISSUE_STATE_OPEN,
     _STATE_ATTR,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     terminal_context as _terminal_context,
     terminal_effects as _terminal_effects,
@@ -220,8 +221,8 @@ def _record_recovered_pr(
     inspected one; the issue is ending either way, and a claim nobody checked
     would outlive it in the pinned comment.
     """
-    run.state.set(_state._BRANCH, branch)
-    run.state.set(_state._PR_NUMBER, plan_pr.number)
+    run.state.set(_pinned_keys.BRANCH, branch)
+    run.state.set(_pinned_keys.PR_NUMBER, plan_pr.number)
     run.state.set(_state._PUBLISHING_SHA, None)
 
 

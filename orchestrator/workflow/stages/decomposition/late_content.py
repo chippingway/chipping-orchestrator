@@ -28,7 +28,7 @@ from dataclasses import replace
 from github.Issue import Issue
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -41,10 +41,6 @@ from orchestrator.workflow.stages.decomposition import (
     late_content_replies as _replies,
 )
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal, _LateFingerprint
-
-# The shared response boundary (`docs/state-machine.md#pinned-state`), read
-# here as the floor a REPLY has to clear and never written.
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 
 def _read_content_signal(
@@ -200,7 +196,8 @@ def _partitioned(
     watermark = generation.comment_watermark_id
     held_from = watermark or 0
     floor = held_from
-    acted = state.get(_LAST_ACTION_COMMENT_ID)
+    # The shared response boundary is the floor a REPLY has to clear.
+    acted = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if _pinned_values.whole_number(acted) and acted > floor:
         floor = acted
     if generation.title_body_hash is None or generation.comment_hash is None:

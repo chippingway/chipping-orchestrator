@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_authorship as _authorship,
@@ -243,7 +244,7 @@ class LostWriteLedgerRepairTest(_SaidCase, unittest.TestCase):
         self._run_tick()
 
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -301,7 +302,7 @@ class LostWriteLedgerRepairTest(_SaidCase, unittest.TestCase):
         self.assertNotIn(spoken, self._attributed())
         mocks[_consent_payloads.RUN_AGENT].assert_called_once()
         self.assertGreaterEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], spoken,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], spoken,
         )
 
 
@@ -341,7 +342,7 @@ class RestartedParkNoticeTest(_SaidCase, unittest.TestCase):
             self.assertEqual(self._attributed(), [said])
 
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
         # The other half of recording it: the thread already carries the
@@ -361,7 +362,7 @@ class RestartedParkNoticeTest(_SaidCase, unittest.TestCase):
 
         self.assertEqual(self._attributed(), self._sentences())
         self.assertEqual(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID],
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID],
             _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
 
@@ -375,11 +376,11 @@ class RestartedParkNoticeTest(_SaidCase, unittest.TestCase):
         owing = self._state()
         owing.set(_state._HELD_RECEIPT, _consent_payloads.PARK_RECEIPT)
         owing.set(
-            _state._LAST_ACTION_COMMENT_ID, _consent_payloads.PRIOR_ACTION_COMMENT_ID,
+            _pinned_keys.LAST_ACTION_COMMENT_ID, _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         )
-        owing.set(_state._AWAITING_HUMAN, True)
+        owing.set(_pinned_keys.AWAITING_HUMAN, True)
         owing.set(
-            _state._PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.github.write_pinned_state(self.issue, owing)
 

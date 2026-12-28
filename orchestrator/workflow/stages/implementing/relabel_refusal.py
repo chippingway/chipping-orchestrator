@@ -24,13 +24,13 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.discussion.state import (
     _PUBLISHING_SHA,
     _ROUND_BRANCH,
     _ROUND_SHA,
 )
-from orchestrator.workflow.stages.implementing import state as _state
 from orchestrator.workflow.stages.implementing.relabel_hazard import (
     _ReadOnlyRelabelHazard,
 )
@@ -55,7 +55,7 @@ def _refuse_read_only_relabel(
     of the things this tick may have settled.
     """
     unsafe_reason = f"{stage}{_UNSAFE_RELABEL_SUFFIX}"
-    if state.get(_state._PARK_REASON) != unsafe_reason:
+    if state.get(_pinned_keys.PARK_REASON) != unsafe_reason:
         _park_unsafe_read_only_relabel(gh, issue, state, stage, hazard)
     gh.write_pinned_state(issue, state)
     return True
@@ -95,7 +95,7 @@ def _unsafe_relabel_finding(state: PinnedState, stage: str) -> str:
     """
     if state.get(_PUBLISHING_SHA):
         return f"a {stage}-stage publication that never finished"
-    park_reason = state.get(_state._PARK_REASON)
+    park_reason = state.get(_pinned_keys.PARK_REASON)
     if isinstance(park_reason, str) and park_reason:
         return f"the prior {stage}-stage park (`{park_reason}`)"
     return f"a {stage}-stage round that never reported"

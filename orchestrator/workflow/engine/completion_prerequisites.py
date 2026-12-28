@@ -72,7 +72,11 @@ from types import MappingProxyType
 
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -84,15 +88,12 @@ from orchestrator.workflow.engine import (
     usage_receipts as _usage_receipts,
 )
 from orchestrator.workflow.engine.completion_frozen_reads import READS as _ROAD_READS
-from orchestrator.workflow.engine.final_docs_records import FINAL_DOCS, read_final_docs
+from orchestrator.workflow.engine.final_docs_records import read_final_docs
 from orchestrator.workflow.late_split import keys as _late_keys, ledgers as _ledgers
 from orchestrator.workflow.state import WorkflowLabel
 
-_PR_NUMBER = "pr_number"
-
-# The returned reviewer verdict a change request is handed over, as its
-# owner spells it, and that owner, resolved when asked.
-_RETURNED_VERDICT = "review_returned_verdict"
+# The owner of the returned reviewer verdict a change request is handed over,
+# resolved when asked.
 _VERDICTS_OWNER = _stage_targets._VALIDATING_REVIEW_VERDICTS_OWNER
 
 # The anchor an auto rebase pins before git runs, spelled by the base sync.
@@ -124,15 +125,17 @@ _READS = MappingProxyType({
     _rewrite_debt.REWRITE_DEBT: lambda state: (
         not _rewrite_debt.carries_rewrite_debt(state) or _rewrite_debt.read_rewrite_debt(state) is not None
     ),
-    FINAL_DOCS: lambda state: (
-        state.get(FINAL_DOCS) is None or read_final_docs(state) is not None
+    _pinned_keys.DOCS_FINAL_PROVENANCE: lambda state: (
+        state.get(_pinned_keys.DOCS_FINAL_PROVENANCE) is None or read_final_docs(state) is not None
     ),
-    _PR_NUMBER: lambda state: (
-        state.get(_PR_NUMBER) is None or _rewrite_debt.pinned_pull_request(state) is not None
+    _pinned_keys.PR_NUMBER: lambda state: (
+        state.get(_pinned_keys.PR_NUMBER) is None or _rewrite_debt.pinned_pull_request(state) is not None
     ),
-    _RETURNED_VERDICT: lambda state: (
-        state.get(_RETURNED_VERDICT) is None
-        or importlib.import_module(_VERDICTS_OWNER).ReturnedVerdict.read(state.get(_RETURNED_VERDICT)) is not None
+    _pinned_keys.REVIEW_RETURNED_VERDICT: lambda state: (
+        state.get(_pinned_keys.REVIEW_RETURNED_VERDICT) is None
+        or importlib.import_module(_VERDICTS_OWNER).ReturnedVerdict.read(
+            state.get(_pinned_keys.REVIEW_RETURNED_VERDICT),
+        ) is not None
     ),
     _late_keys.COMMENT_WATERMARK_ID: lambda state: (
         state.get(_late_keys.COMMENT_WATERMARK_ID) is None
@@ -175,7 +178,7 @@ def accounting_refusal(state: PinnedState, capture: _records.CompletionCapture) 
 
 def _pull_request_refusal(state: PinnedState, capture: _records.CompletionCapture) -> _models.Decision | None:
     """A report under a pull-request stage on a record naming no pull request: gone; naming one nobody reads: held."""
-    if state.get(_PR_NUMBER) is None:
+    if state.get(_pinned_keys.PR_NUMBER) is None:
         return _GONE if capture.handoff.origin in _PULL_REQUEST_STAGES else None
     return _UNREAD if _rewrite_debt.pinned_pull_request(state) is None else None
 

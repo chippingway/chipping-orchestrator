@@ -104,21 +104,18 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
     pinned_wire_format as _pinned_wire_format,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_commits as _commits,
+    report_consumed_values as _consumed_values,
     report_delivery_state as _delivery_state,
     report_minting as _minting,
-    report_outcome_models as _outcome_models,
     report_outcomes as _outcomes,
     report_record_state as _record_state,
     report_records as _records,
 )
 from orchestrator.workflow.engine.pinned_commit_models import CommitOutcome, CommitRefusal, CommitStatus
-from orchestrator.workflow.engine.report_consumed_values import (
-    CONSUMABLE_FIELDS as _CONSUMABLE_FIELDS,
-    advance_consumed as _advance_consumed,
-)
 from orchestrator.workflow.engine.report_record_room import (
     CommentOverflow,
     LaterWrites,
@@ -133,10 +130,6 @@ from orchestrator.workflow.engine.report_refusal_notices import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PARK_REASON = "park_reason"
-
-_AWAITING_HUMAN = "awaiting_human"
 
 # The debt of a report this workflow could not deliver, kept apart from the park
 # that announced it: the flags are single, so a later park -- a resumed run that
@@ -157,7 +150,7 @@ UNDELIVERABLE_REPORT = "report_undeliverable"
 REPORT_DEBT = (
     _records.DELIVERED_REPORT,
     _records.PENDING_REPORT,
-    _PARK_REASON,
+    _pinned_keys.PARK_REASON,
     OWED_REPORT,
 )
 
@@ -193,7 +186,7 @@ OWED_ROUND_RESET = "developer_report_owed_round_reset"
 # from.
 _RECORDING = _commits.ReportWrite(
     owned=frozenset((
-        _records.DELIVERED_REPORT, _PARK_REASON, OWED_REPORT, UNREPORTED_WORK,
+        _records.DELIVERED_REPORT, _pinned_keys.PARK_REASON, OWED_REPORT, UNREPORTED_WORK,
     )),
     decided_on=_minting.MINTED_FROM,
 )
@@ -207,8 +200,8 @@ _RECORDING = _commits.ReportWrite(
 # the record it parks over.
 PARKING = _commits.ReportWrite(
     owned=frozenset((
-        _AWAITING_HUMAN, _PARK_REASON, OWED_REPORT, UNREPORTED_WORK,
-        *_CONSUMABLE_FIELDS,
+        _pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON, OWED_REPORT, UNREPORTED_WORK,
+        *_consumed_values.CONSUMABLE_FIELDS,
     )),
     decided_on=_minting.MINTED_FROM,
 )
@@ -239,23 +232,6 @@ _NOTHING_ADDED = (
 _UNDER_REVIEW = frozenset((
     WorkflowLabel.VALIDATING, WorkflowLabel.IN_REVIEW, WorkflowLabel.FIXING,
     WorkflowLabel.RESOLVING_CONFLICT,
-))
-
-# The refusals that are not a contract violation: no process produced the
-# result at all, or the one that did never got to the end of its own run. Each
-# is a failure answered elsewhere, and none of them is a developer declining to
-# report, so the recorder returns early on them, recording and parking nothing.
-# Public for the implementing stage, which remembers which commit such a run
-# left, since its own recovery of that commit later is owed no report either.
-# The recovery of a handed change request parks a commit such a run may have
-# left for the report it owes only where its branch reading returned and found
-# that commit missing from the pull request (`parks_the_unreported_work`).
-INCOMPLETE_RUNS = frozenset((
-    _outcome_models._ReportRefusal.NOT_INVOKED,
-    _outcome_models._ReportRefusal.INTERRUPTED,
-    _outcome_models._ReportRefusal.TIMED_OUT,
-    _outcome_models._ReportRefusal.PROVIDER_FAILURE,
-    _outcome_models._ReportRefusal.NONZERO_EXIT,
 ))
 
 _UNREPORTED_PARK = (
@@ -298,7 +274,7 @@ def owes_a_report(state: _pinned_state.PinnedState) -> bool:
     return (
         _delivery_state.carries_delivered_report(state)
         or _record_state.carries_pending_report(state)
-        or state.get(_PARK_REASON) == UNDELIVERABLE_REPORT
+        or state.get(_pinned_keys.PARK_REASON) == UNDELIVERABLE_REPORT
         or bool(state.get(OWED_REPORT))
     )
 
@@ -400,7 +376,7 @@ def recording_stops_the_tick(
     commit = _commits.ReportCommit(gh, issue, state)
     delivered = _minting.delivered_report(gh, issue, state, agent_result, handed)
     if delivered is None:
-        if _outcomes._report_outcome_of_run(agent_result) in INCOMPLETE_RUNS:
+        if _outcomes._report_outcome_of_run(agent_result) in _outcomes.INCOMPLETE_RUNS:
             return False
         log.error(
             "issue=#%d finished a developer run with committed work and no "
@@ -472,8 +448,8 @@ def records_the_report(
     staged = commit.staging()
     staged.set(_records.DELIVERED_REPORT, alone.get(_records.DELIVERED_REPORT))
     handed.retired_onto(staged)
-    if staged.get(_PARK_REASON) == UNDELIVERABLE_REPORT:
-        staged.set(_PARK_REASON, None)
+    if staged.get(_pinned_keys.PARK_REASON) == UNDELIVERABLE_REPORT:
+        staged.set(_pinned_keys.PARK_REASON, None)
     for owing in (OWED_REPORT, UNREPORTED_WORK):
         if staged.get(owing):
             staged.set(owing, None)
@@ -621,7 +597,7 @@ def parks_an_undeliverable_report(
     answered lets it cross our notice too. Raised afterwards it could not, and
     the notice would be handed to the next prompt as somebody's guidance.
     """
-    _advance_consumed(state, consumed)
+    _consumed_values.advance_consumed(state, consumed)
     if not _park_stands(issue, state):
         _guards._park_awaiting_human(
             gh, issue, state, notice, reason=UNDELIVERABLE_REPORT, keep_reason=True, bounded=True,
@@ -676,11 +652,11 @@ def parks_the_debt(
     (`stages/fixing/report_recovery.py`), so a newer record another road wrote
     since refuses it with no notice posted.
     """
-    _advance_consumed(staged, consumed)
+    _consumed_values.advance_consumed(staged, consumed)
     staged.set(OWED_REPORT, True)
     if not _park_stands(commit.issue, staged):
-        staged.set(_AWAITING_HUMAN, True)
-        staged.set(_PARK_REASON, UNDELIVERABLE_REPORT)
+        staged.set(_pinned_keys.AWAITING_HUMAN, True)
+        staged.set(_pinned_keys.PARK_REASON, UNDELIVERABLE_REPORT)
         if commit.prepares(staged, parking, notice=True).reading is None:
             log.error(
                 "issue=#%d could not prepare the park over the developer "
@@ -703,7 +679,7 @@ def parks_the_debt(
 def _park_stands(issue: Issue, state: _pinned_state.PinnedState) -> bool:
     """Whether this owner's park is still standing, which a second notice says nothing new about."""
     standing = bool(
-        state.get(_PARK_REASON) == UNDELIVERABLE_REPORT and state.get(_AWAITING_HUMAN),
+        state.get(_pinned_keys.PARK_REASON) == UNDELIVERABLE_REPORT and state.get(_pinned_keys.AWAITING_HUMAN),
     )
     if standing:
         log.warning(

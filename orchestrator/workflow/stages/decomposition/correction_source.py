@@ -49,17 +49,17 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.config import environment as _environment, models as _config_models
 from orchestrator.git.worktrees import decomposition as _worktree_decomposition
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
-    content_hash as _content_hash,
     decomposition_prompts as _prompts,
     run_requests as _run_requests,
 )
 from orchestrator.workflow.stages.decomposition import (
     correction_records as _records,
     manifest as _manifest,
+    models as _models,
     state as _state,
 )
-from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -73,7 +73,7 @@ STAGE = "decomposing"
 _ROLE = "decomposer"
 
 
-def earned(issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> _records.CorrectionSource | None:
+def earned(issue: Issue, state: PinnedState, run_plan: _models._DecomposerRunPlan) -> _records.CorrectionSource | None:
     """The rejected run `run_plan` describes, as the attempt it earns is armed for; None where it earns none."""
     run = run_plan.agent_result
     if run_plan.correction is not None or not _completed(run):
@@ -85,7 +85,7 @@ def earned(issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> _r
     if saved is None:
         log.info("issue=#%d its rejected manifest saved no conversation to correct; parking it", issue.number)
         return None
-    return _records.CorrectionSource(run.invocation, state.get(_content_hash.USER_CONTENT_HASH), *saved, diagnostic)
+    return _records.CorrectionSource(run.invocation, state.get(_pinned_keys.USER_CONTENT_HASH), *saved, diagnostic)
 
 
 def resumable(command: str) -> tuple[str, tuple[str, ...]] | None:

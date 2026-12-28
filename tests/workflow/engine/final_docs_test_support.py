@@ -50,7 +50,7 @@ DOCS_SHA = _world.DOCS_SHA
 
 DOCS_TREE = _world.DOCS_TREE
 
-FINAL_DOCS = _final_docs.FINAL_DOCS
+FINAL_DOCS = "docs_final_provenance"
 
 APPROVED_EVIDENCE = _approved_evidence.APPROVED_EVIDENCE
 

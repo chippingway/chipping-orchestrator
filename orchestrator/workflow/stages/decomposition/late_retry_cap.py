@@ -28,6 +28,7 @@ import logging
 from functools import partial
 
 from orchestrator.github.comments import filter_trusted
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     retry_hold as _retry_hold,
     retry_ledger as _retry_ledger,
@@ -46,8 +47,6 @@ from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 log = logging.getLogger("orchestrator.workflow")
 
 _DECOMPOSING_STAGE = "decomposing"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 
 def _park_owns_the_tick(context: _LateContext) -> bool:
@@ -194,7 +193,7 @@ def _read_replies(
     read = list(context.issue.get_comments())
     thread = context.gh.comments_after(
         context.issue,
-        context.state.get(_LAST_ACTION_COMMENT_ID),
+        context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         comments=read,
     )
     return filter_trusted(thread), _late_content._signal_of(

@@ -1567,12 +1567,13 @@ The keys that matter for the state machine fall into a few groups:
   landed push settles it in the write that carries the receipt, so the fields go down with the publication rather
   than in a write behind it that a crash can take.
   Read back as ONE group, and bounded on both ends: the key has to name a field this workflow's routes actually
-  close (`late_split/spends.py` spells that vocabulary as literals so the domain does not import the four stage
-  packages that own the keys, and a guard test proves the two agree), and the value has to be one the pinned comment
-  can carry. A single member that fails either refuses the whole group and `late_claims` parks on the raw key still
-  being there — half-applied is worse than none, since the caller restoring the hold cannot tell which half it got:
-  the round advances, the bookmark it was spent for stays pending, the record is discarded as paid, and the next
-  re-entry reruns a developer over feedback that was already answered. On the allowed road the
+  close (`late_split/spends.py` names the shared keys from `typed_values/pinned_keys.py` and spells the rest as
+  literals, so the domain does not import the four stage packages that own them, and a guard test proves the two
+  agree), and the value has to be one the pinned comment can carry. A single member that fails either refuses the whole
+  group and `late_claims` parks on the raw key still being there — half-applied is worse than none, since the caller
+  restoring the hold cannot tell which half it got: the round advances, the bookmark it was spent for stays pending, the
+  record is discarded as paid, and the next re-entry reruns a developer over feedback that was already answered.
+  On the allowed road the
   retirement drops this key in the same write that grants the approval, so the recovery reads it BEFORE its own push
   and the fields ride the receipt that push writes — one write, so no window exists in which the publication is
   recorded and the round it spent is not.
@@ -2096,12 +2097,12 @@ The keys that matter for the state machine fall into a few groups:
   (`workflow/engine/report_refusal_notices.py`), and it is gone once that park is announced.
 
   The watermark fields a record may advance are not spelled in this domain at all: they are read off
-  `workflow/engine/delivery_fields.py`, the vocabulary the settlement producing the consumed pairs a transaction freezes
-  (`workflow/engine/delivery_settlement.py`) writes them under. Two lists would be two lists, and a drifted one fails
-  silently at exactly the wrong moment — a producer surface the record reader had never heard of makes one member
-  unreadable, which refuses the whole group, which holds a transaction whose report is written and whose feedback is
-  already answered. What each field may HOLD is still bounded here, because a key names a shape this domain has to
-  prove.
+  `workflow/engine/delivery_fields.py` and `typed_values/pinned_keys.py`, the vocabulary the settlement producing the
+  consumed pairs a transaction freezes (`workflow/engine/delivery_settlement.py`) writes them under. Two lists would be
+  two lists, and a drifted one fails silently at exactly the wrong moment — a producer surface the record reader had
+  never heard of makes one member unreadable, which refuses the whole group, which holds a transaction whose report is
+  written and whose feedback is already answered. What each field may HOLD is still bounded here, because a key names a
+  shape this domain has to prove.
 - **A captured developer completion.** `developer_completion` is one nested object holding at most one developer
   return a report-producing road finished, so a later tick can hand its report to the transaction above instead of
   asking an agent to write it again. The implementing stage's shared developer coordinator takes one as the first
@@ -3101,7 +3102,7 @@ The keys that matter for the state machine fall into a few groups:
   next scan to deliver — the thread is read once more where the pull request carries a comment above what the first read
   proves, so a delivered PR comment is not held under the cap round after round. The pairs come from
   `workflow/engine/delivery_settlement.py` (a recovered report transaction's watermark fields are read against the
-  names `workflow/engine/delivery_fields.py` spells), over a record built by `workflow/engine/prompt_delivery.py`, whose
+  names `workflow/engine/delivery_fields.py` lists), over a record built by `workflow/engine/prompt_delivery.py`, whose
   classifier the `fixing` scan asks of the two review surfaces, so no item is prompted that the settlement would then
   refuse to record; and a run that was never invoked, a shutdown-killed run, and a live-paused run settle nothing at all
   — delivery is what the field records, and none of those delivered anything. A round that finished on a report outcome

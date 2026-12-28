@@ -47,8 +47,8 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
@@ -63,8 +63,6 @@ from orchestrator.workflow.stages.validating import (
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
-
-_USER_CONTENT_HASH = "user_content_hash"
 
 _MOVED_REQUIREMENTS = (
     "the issue's requirements have moved since the run that wrote it"
@@ -175,7 +173,7 @@ def _refusal_before_settling(state: PinnedState) -> str:
     else:
         pending = _record_state.read_pending_report(state)
         written_against = None if pending is None else pending.subject.requirements_revision
-    if written_against is None or written_against == state.get(_USER_CONTENT_HASH):
+    if written_against is None or written_against == state.get(_pinned_keys.USER_CONTENT_HASH):
         return ""
     return _MOVED_REQUIREMENTS
 

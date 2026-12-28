@@ -27,10 +27,10 @@ from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
-    delivery_fields as _delivery_fields,
     delivery_records as _delivery_records,
     prompt_delivery as _prompt_delivery,
     prompt_inputs,
@@ -248,7 +248,7 @@ def _delivered_thread(
         thread = [seen for seen in thread if seen.id not in answering]
     read = IssueRequirements.read(issue, state, comments=thread)
     if answering is not None:
-        cursor = state.get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
+        cursor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         replies = read.comments
         if isinstance(cursor, int):
             replies = [seen for seen in read.comments if seen.id > cursor]

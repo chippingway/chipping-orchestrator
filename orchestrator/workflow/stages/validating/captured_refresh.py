@@ -72,6 +72,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_effect as _effect,
@@ -94,8 +95,6 @@ from orchestrator.workflow.stages.validating import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-_LAST_AGENT_ACTION = "last_agent_action_at"
-
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     """Record and settle the admitted capture's report as the refresh's own tick would have; True, since it is its.
@@ -115,7 +114,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
         admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce,
     )
     _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_LAST_AGENT_ACTION, _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     refresh = _models._ReportRefresh(
         admitted.gh, admitted.spec, admitted.issue, state, _rewrite_debt.read_rewrite_debt(state),
         requirements=capture.handoff.requirements_revision,

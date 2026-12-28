@@ -29,6 +29,7 @@ from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
@@ -71,14 +72,14 @@ def _mark_retryable_park(
     on it.
     """
     count = int(state.get(_state._SILENT_PARK_COUNT) or 0)
-    state.set(_state._AWAITING_HUMAN, True)
-    state.set(_state._PARK_REASON, reason)
+    state.set(_pinned_keys.AWAITING_HUMAN, True)
+    state.set(_pinned_keys.PARK_REASON, reason)
     state.set(_state._SILENT_PARK_COUNT, count + 1)
     if parked is None:
         return
     if (
         parked.route != _guards._ROUTE_DEV_FIX
-        and not state.get("pr_number")
+        and not state.get(_pinned_keys.PR_NUMBER)
         and parked.before_sha
         and not state.get(_state._PRE_IMPLEMENT_SHA)
     ):
@@ -181,12 +182,12 @@ def _park_real_question(
         gh, issue, state,
         f"{config.HITL_MENTIONS} agent needs your input to proceed:\n\n{quoted}{note}",
     )
-    state.set(_state._AWAITING_HUMAN, True)
+    state.set(_pinned_keys.AWAITING_HUMAN, True)
     # Real question parks are not transient: they need a human reply before the
     # in_review ready-ping gates should run again. Clear any stale
     # `park_reason` left behind by a prior in_review unmergeable park, and reset
     # the silent-park streak.
-    state.set(_state._PARK_REASON, None)
+    state.set(_pinned_keys.PARK_REASON, None)
     state.set(_state._SILENT_PARK_COUNT, 0)
     return "agent_question"
 

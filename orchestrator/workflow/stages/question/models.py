@@ -30,6 +30,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import record_admission as _record_admission
 from orchestrator.workflow.stages.question import state as _state
 
@@ -55,11 +56,11 @@ class _QuestionRun:
             issue=issue,
             state=state,
             keep_worktree=(
-                state.get("park_reason") in _state._UNSAFE_QUESTION_PARKS
+                state.get(_pinned_keys.PARK_REASON) in _state._UNSAFE_QUESTION_PARKS
             ),
             route=(
                 _state._ROUTE_QUESTION_RESUME
-                if state.get("awaiting_human")
+                if state.get(_pinned_keys.AWAITING_HUMAN)
                 else _state._ROUTE_QUESTION_ROUND
             ),
         )

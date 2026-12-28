@@ -67,7 +67,7 @@ import uuid
 
 from orchestrator.github import verification_artifacts as _artifacts, verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     record_round_trips as _round_trips,
@@ -79,7 +79,7 @@ from orchestrator.workflow.engine import (
 
 # Every record whose presence says this issue has recorded a transaction.
 _RECORDS = (
-    _records.PENDING_EVIDENCE,
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
     _records.CURRENT_EVIDENCE,
     _records.EVIDENCE_HISTORY,
     _records.EVIDENCE_HANDOFF,
@@ -92,12 +92,12 @@ def carries_pending_evidence(state: PinnedState) -> bool:
     `null` is the resting state a settlement leaves, so only a payload that is
     there is a claim.
     """
-    return state.get(_records.PENDING_EVIDENCE) is not None
+    return state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING) is not None
 
 
 def read_pending_evidence(state: PinnedState) -> _records.PendingEvidence | None:
     """The transaction this issue has outstanding, or None for none readable."""
-    recorded = state.get(_records.PENDING_EVIDENCE)
+    recorded = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     if not isinstance(recorded, dict):
         return None
     return _fields.pending_from(recorded)
@@ -152,7 +152,7 @@ def record_pending_evidence(
     # A readable earlier record has to go into history; nothing stored, or one
     # nobody can read, is simply replaced.
     retired = _settlement.retire_pending_evidence(composed, standing) or standing is None
-    composed.set(_records.PENDING_EVIDENCE, _fields.pending_object(pending))
+    composed.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, _fields.pending_object(pending))
     composed.set(_records.REVISION_FLOOR, pending.revision)
     settled = settled_payload(composed, pending)
     written = (composed.state_data, settled) if retired and settled is not None else ()

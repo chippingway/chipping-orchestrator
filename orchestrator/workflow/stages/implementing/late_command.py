@@ -16,14 +16,13 @@ from github.Issue import Issue
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_authorship as _authorship,
     late_command_reading as _late_command_reading,
     late_gate_models as _late_gate_models,
     parked_replies as _parked_replies,
-    state as _state,
 )
 
 # The park an adjudicated candidate takes when nothing on the record says a
@@ -108,9 +107,9 @@ def _read_the_park(
     None for an issue not standing on this park, and wherever the last fresh
     trusted reply that is not ours is anything but the whole command.
     """
-    if state.get(_state._PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
+    if state.get(_pinned_keys.PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
         return None
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return None
     return _reads_the_thread(gh, issue, state).answer
 
@@ -135,7 +134,7 @@ def _reads_the_thread(
     """
     examined = gh.comments_after(
         issue,
-        state.get(_state._LAST_ACTION_COMMENT_ID),
+        state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         state_comment_id=state.comment_id,
     )
     replies = _parked_replies._answering(
@@ -143,7 +142,7 @@ def _reads_the_thread(
     )
     furthest = _late_command_reading._furthest_read(
         examined, _pinned_values.as_identity(
-            state.get(_state._LAST_ACTION_COMMENT_ID),
+            state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         ) or 0,
     )
     if not replies:
@@ -172,9 +171,9 @@ def _reserved_for_the_park(reply, state: PinnedState) -> bool:
     prose like anything else, and a reply nothing may ever consume is one
     that would sit in every later batch forever.
     """
-    if state.get(_state._PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
+    if state.get(_pinned_keys.PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
         return False
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
     return _late_command_reading._is_the_command(reply)
 

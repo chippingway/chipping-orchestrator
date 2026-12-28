@@ -82,10 +82,10 @@ from dataclasses import dataclass
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_receipts as _receipts,
-    final_docs_records as _final_docs,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     report_delivery as _report_delivery,
@@ -120,9 +120,9 @@ _MARKER = "<!--orchestrator-ready-ping:receipt={receipt}-->"
 _DECIDED_ON = frozenset((
     *_review_comment._IN_HAND_RECORDS,
     *_report_delivery.REPORT_DEBT,
-    _final_docs.FINAL_DOCS,
+    _pinned_keys.DOCS_FINAL_PROVENANCE,
     "docs_checked_sha",
-    "docs_verdict",
+    _pinned_keys.DOCS_VERDICT,
     _READY_PING_SHA,
     _PENDING,
 ))

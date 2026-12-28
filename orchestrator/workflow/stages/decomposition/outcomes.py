@@ -66,6 +66,7 @@ from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
@@ -103,7 +104,6 @@ _ELIDED = "..."
 
 # The role every park here is attributed to, and the budget count it correlates with.
 _ROLE = "decomposer"
-_RETRY_COUNT = "retry_count"
 
 
 def _park_unparsed_manifest(
@@ -147,7 +147,7 @@ def _park_unparsed_manifest(
         reason=reason,
         agent_role=_ROLE,
         session_id=run_plan.agent_result.session_id,
-        retry_count=_guards._safe_int(state.get(_RETRY_COUNT)),
+        retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
     )
     if _correction_notices.recorded(gh, issue, state, over):
         _correction_settlement.spends_behind_park(gh, issue, state, run_plan, given_up)
@@ -223,7 +223,7 @@ def _park_dirty_worktree(gh: GitHubClient, issue: Issue, state: PinnedState, run
         reason="decomposer_dirty",
         agent_role=_ROLE,
         session_id=run_plan.agent_result.session_id,
-        retry_count=_guards._safe_int(state.get(_RETRY_COUNT)),
+        retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
     )
     if _correction_notices.recorded(gh, issue, state, run_plan.correction):
         _correction_settlement.spends_behind_park(gh, issue, state, run_plan)
@@ -355,7 +355,7 @@ def _settle_decomposer_run(
 
     if run_plan.replies is not None and run_plan.correction is None:
         run_plan.replies.settle(state, decomposer_result)
-    state.set("last_agent_action_at", _usage._now_iso())
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
 
     if decomposer_result.timed_out:
         if not _correction_settlement.parks(gh, issue, state, run_plan):
@@ -372,7 +372,7 @@ def _settle_decomposer_run(
             reason="decomposer_timeout",
             agent_role=_ROLE,
             session_id=decomposer_result.session_id,
-            retry_count=_guards._safe_int(state.get(_RETRY_COUNT)),
+            retry_count=_guards._safe_int(state.get(_pinned_keys.RETRY_COUNT)),
         )
         if _correction_notices.recorded(gh, issue, state, run_plan.correction):
             _correction_settlement.spends_behind_park(gh, issue, state, run_plan)

@@ -44,6 +44,7 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -123,8 +124,8 @@ def compare_requirements_revision(
     prior = _content_hash.recorded_revision(state)
     if prior is not None and prior != requirements_revision:
         return requirements_revision
-    if state.get(_content_hash.USER_CONTENT_HASH) != requirements_revision:
-        state.set(_content_hash.USER_CONTENT_HASH, requirements_revision)
+    if state.get(_pinned_keys.USER_CONTENT_HASH) != requirements_revision:
+        state.set(_pinned_keys.USER_CONTENT_HASH, requirements_revision)
         if persist:
             gh.write_pinned_state(issue, state)
     return None

@@ -20,15 +20,14 @@ import logging
 from github.Issue import Issue
 
 from orchestrator import config
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments, completion_recovery as _completion_recovery
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     late_park_state as _late_park_state,
     late_reconcile as _late_reconcile,
     late_relabel as _late_relabel,
-    state as _state,
 )
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.implementing import handler as _implementing
@@ -103,9 +102,9 @@ def _route_disabled_to_implementing(
     # prior value is never lowered.
     latest = gh.latest_comment_id(issue)
     if isinstance(latest, int):
-        prior = state.get(_state._LAST_ACTION_COMMENT_ID)
+        prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         if not isinstance(prior, int) or latest > prior:
-            state.set(_state._LAST_ACTION_COMMENT_ID, latest)
+            state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, latest)
     gh.set_workflow_label(issue, WorkflowLabel.IMPLEMENTING)
     gh.write_pinned_state(issue, state)
     _hand_on_to_implementing(gh, spec, issue, state)

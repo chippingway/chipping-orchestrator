@@ -40,7 +40,7 @@ from tests.workflow.fixtures import (
 from tests.workflow.repo_values import HEAD_AFTER_RUN, HEAD_BEFORE_RUN
 
 ISSUE = 730
-CAPTURED = _completion_records.DEVELOPER_COMPLETION
+CAPTURED = "developer_completion"
 RUN_AGENT = "run_agent"
 
 # The two controls an operator holds an issue with.

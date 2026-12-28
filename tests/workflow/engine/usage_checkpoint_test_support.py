@@ -33,7 +33,7 @@ from tests.support.fakes import FakeGitHubClient, FakeIssue, make_issue
 ISSUE = 1650
 REPO = "chippingway/chipping-orchestrator"
 
-RUNS = _issue_usage.AGENT_RUNS
+RUNS = "issue_agent_runs"
 TOKENS = _issue_usage.TOTAL_TOKENS
 COST = _issue_usage.TOTAL_COST
 SOURCES = _issue_usage.COST_SOURCES

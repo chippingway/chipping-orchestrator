@@ -63,6 +63,7 @@ from __future__ import annotations
 import operator
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     record_round_trips as _round_trips,
     report_record_state as _report_record_state,
@@ -139,7 +140,7 @@ def settled_state(
     what this domain records -- so the caller installs nothing and the
     transaction stays owed rather than half-settled.
     """
-    stored = state.get(_records.PENDING_EVIDENCE)
+    stored = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     if not isinstance(stored, dict) or _record_fields.pending_from(stored) != pending:
         return None
     current = _records.CurrentEvidence(
@@ -172,7 +173,7 @@ def settled_state(
         ))
     composed.set(_records.CURRENT_EVIDENCE, _settled_fields.current_object(current))
     composed.set(_records.EVIDENCE_HANDOFF, _settled_fields.HANDOFF.recorded(handoff))
-    composed.set(_records.PENDING_EVIDENCE, None)
+    composed.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, None)
     return composed
 
 
@@ -218,7 +219,7 @@ def retire_pending_evidence(
     result the comment could not carry leave the state untouched and answer
     False. The caller writes.
     """
-    stored = state.get(_records.PENDING_EVIDENCE)
+    stored = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     if stored is None:
         return False
     standing = _record_fields.pending_from(stored) if isinstance(stored, dict) else None
@@ -229,7 +230,7 @@ def retire_pending_evidence(
         _appends_history(composed, _records.HistoricalEvidence.of(
             pending, _records.Retirement.ABANDONED,
         ))
-    composed.set(_records.PENDING_EVIDENCE, None)
+    composed.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, None)
     if not _report_record_state.fits_the_comment(composed.state_data):
         return False
     state.state_data = composed.state_data

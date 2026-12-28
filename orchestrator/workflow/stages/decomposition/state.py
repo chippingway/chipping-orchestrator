@@ -1,10 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The pinned-state fields this stage reads and writes, and how it names children.
+"""The pinned-state keys this stage alone binds, and how it names children.
 
 Every owner in the package keys the same durable fields, so they are spelled
-once here: a typo in a key is a silently-lost park or a parent that forgets its
-children, and neither surfaces until an issue is already stuck. `_issue_ref_list`
+once here: a typo in `_CHILDREN` is a parent that forgets its children, and that
+does not surface until an issue is already stuck. `_issue_ref_list`
 sits with them because it is the one rendering of those recorded numbers -- the
 held-dependency log line, the rejected- and closed-child parks, and the drift
 notice all quote children the same way. `_links_to` sits with them because a
@@ -20,6 +20,9 @@ because two owners key it: `ready` writes it with its reset, and the
 `_DECOMPOSER_CORRECTION` is spelled here beside the two decomposer pins it is
 held to, since its record, the room it needs, what a reading grants it, and the
 writes over it are separate owners.
+
+The shared keys this stage reads and writes too, the park flags among them, are
+in `typed_values/pinned_keys`.
 """
 from __future__ import annotations
 
@@ -28,10 +31,6 @@ from typing import Any
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.stages.decomposition import late_result_payloads as _late_result_payloads
-
-_AWAITING_HUMAN = "awaiting_human"
-
-_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
 
 _CHILDREN = "children"
 
@@ -54,8 +53,6 @@ _SPLIT_LEDGER_SEALED = "split_ledger_sealed"
 # and the closed-owner sweep reads it to tell an umbrella whose label a crash
 # took away from one a human closed mid-cycle.
 _UMBRELLA_RESOLVED_AT = "umbrella_resolved_at"
-
-_PARK_REASON = "park_reason"
 
 _PARENT_NUMBER = "parent_number"
 

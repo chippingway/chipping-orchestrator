@@ -14,10 +14,10 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
-    state as _state,
 )
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.fixtures import MEASURED_CANDIDATE_SHA
@@ -106,8 +106,8 @@ class UnreadReplyTest(_consent_case._ParkedCase, unittest.TestCase):
         # and a command written under either of the others is not an answer
         # to this one.
         for described, seeded in (
-            ("another reason", {_state._PARK_REASON: "late_measurement_failed"}),
-            ("nobody waiting", {_state._AWAITING_HUMAN: False}),
+            ("another reason", {_pinned_keys.PARK_REASON: "late_measurement_failed"}),
+            ("nobody waiting", {_pinned_keys.AWAITING_HUMAN: False}),
         ):
             with self.subTest(park=described):
                 self.setUp()

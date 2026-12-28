@@ -183,7 +183,7 @@ class SquashHandoffTest(
             github.read_pinned_state(issue).get(APPROVED_SUBJECT),
             "A later round's feedback.",
         )
-        self._pins(github, _verdicts.RETURNED_VERDICT, later.recorded())
+        self._pins(github, "review_returned_verdict", later.recorded())
         self._pins(github, REVIEW_ROUND, 1)
 
         self._lands_a_collapse(github, issue)

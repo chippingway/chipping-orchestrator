@@ -49,6 +49,7 @@ from orchestrator.agents.models import AgentResult, TerminalFailure, is_signal_i
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.client import GitHubClient
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards, record_admission as _record_admission, usage as _usage
 from orchestrator.workflow.stages.documenting import (
     drift as _drift,
@@ -80,7 +81,7 @@ def _drive_documenting_pass(ctx: _models._DocumentingContext):
     if run is None:
         return None
 
-    ctx.state.set("last_agent_action_at", _usage._now_iso())
+    ctx.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
 
     # Shutdown-sweep interruption: a docs run the orchestrator killed
     # mid-flight has no trustworthy result (the recovered `ahead > 0` shape
@@ -155,7 +156,7 @@ def _documenting_run(ctx: _models._DocumentingContext, wt):
 
 def _handle_documenting(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue) -> None:
     state = _record_admission.admitted_state(gh, issue)
-    pr_number = state.get("pr_number")
+    pr_number = state.get(_pinned_keys.PR_NUMBER)
 
     if _preconditions._documenting_preconditions_handled(
         gh, spec, issue, state, pr_number,

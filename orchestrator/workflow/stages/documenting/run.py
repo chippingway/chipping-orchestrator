@@ -42,6 +42,7 @@ from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github.comments import filter_trusted
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     prompt_context as _prompt_context,
@@ -177,12 +178,12 @@ def _answered_reply(ctx: _models._DocumentingContext) -> _delivery_records.Issue
     # an all-untrusted batch reads as "no new reply".
     new_comments = filter_trusted(
         ctx.gh.comments_after(
-            ctx.issue, ctx.state.get(_state._LAST_ACTION_COMMENT_ID),
+            ctx.issue, ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
         ),
     )
     if not new_comments:
         return None
-    ctx.state.set(_state._LAST_ACTION_COMMENT_ID, max(comment.id for comment in new_comments))
+    ctx.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, max(comment.id for comment in new_comments))
     return _prompt_context._delivered_thread(ctx.gh, ctx.issue, ctx.state)
 
 
@@ -302,7 +303,7 @@ def _fresh_documenting_run(
     wt, documentation_result, paused = _dev_resume._resume_dev_with_text(_documentation_request(
         ctx, _prompt_context.IssueRequirements.read(ctx.issue, ctx.state).conversation(),
     ))
-    ctx.state.set("branch", ctx.branch)
+    ctx.state.set(_pinned_keys.BRANCH, ctx.branch)
     return _models._DocumentingRun(
         wt, documentation_result, before_sha, False, paused, ahead,
         remote_head,
@@ -340,9 +341,9 @@ def _run_documenting_dev(
     Asked before it is dropped, so an issue that has never carried one is not
     given the key to carry a null under.
     """
-    if ctx.state.get(_state._DOCS_VERDICT) is not None:
-        ctx.state.set(_state._DOCS_VERDICT, None)
-    if ctx.state.get(_state._AWAITING_HUMAN):
+    if ctx.state.get(_pinned_keys.DOCS_VERDICT) is not None:
+        ctx.state.set(_pinned_keys.DOCS_VERDICT, None)
+    if ctx.state.get(_pinned_keys.AWAITING_HUMAN):
         return _resume_documenting_dev(ctx, wt, ahead, remote_head)
     if _failed_pass._unfinished_pass_owed(ctx):
         _parks._park_documenting_unvouched(ctx, ahead)

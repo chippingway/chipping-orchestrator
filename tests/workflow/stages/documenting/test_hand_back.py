@@ -22,6 +22,7 @@ from __future__ import annotations
 import unittest
 from types import MappingProxyType
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import review_subjects as _review_subjects
 from orchestrator.workflow.late_split import handoffs as _late_handoffs
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
@@ -57,7 +58,7 @@ _LATER_VERDICT = _verdicts.ReturnedVerdict(
 # What `validating` can leave standing here, by the key it stands under.
 _OWED = MappingProxyType({
     HANDOFF_KEY: DEFAULT_PR_HEAD_SHA,
-    _verdicts.RETURNED_VERDICT: _LATER_VERDICT,
+    _pinned_keys.REVIEW_RETURNED_VERDICT: _LATER_VERDICT,
 })
 
 # The seams a documenting tick reaches past the hand-back: a push that lands

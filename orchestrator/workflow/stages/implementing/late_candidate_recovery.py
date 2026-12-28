@@ -21,6 +21,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming, paths as _worktree_paths
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
     checkout_recovery as _checkout_recovery,
@@ -58,7 +59,7 @@ def _try_recover_late_measurement_park(
         return False
     wt = _admitted_checkout(spec, issue, state)
     state.set(
-        _state._LAST_ACTION_COMMENT_ID,
+        _pinned_keys.LAST_ACTION_COMMENT_ID,
         max(reply.id for reply in replies),
     )
     if wt is None:
@@ -106,7 +107,7 @@ def _try_recover_moved_candidate_park(
     before it is read (`_admitted_checkout`): a tree on the flat branch at the
     approved commit is no restoration.
     """
-    if state.get(_state._PARK_REASON) != _state._CANDIDATE_MOVED:
+    if state.get(_pinned_keys.PARK_REASON) != _state._CANDIDATE_MOVED:
         return False
     wt = _admitted_checkout(spec, issue, state)
     if wt is None:

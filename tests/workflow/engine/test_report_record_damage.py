@@ -19,9 +19,8 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
-    content_hash as _content_hash,
     delivery_fields as _delivery_fields,
     report_consumed_values as _consumed,
     report_record_reading as _reading,
@@ -30,7 +29,6 @@ from orchestrator.workflow.engine import (
     report_records as _records,
     report_settlement_state as _settlement,
 )
-from orchestrator.workflow.stages.in_review import state as _in_review_state
 from tests.workflow.engine import (
     report_delivery_test_support as delivery_support,
     report_record_test_support as support,
@@ -313,7 +311,7 @@ class BookkeepingVocabularyTest(unittest.TestCase):
         # member unreadable -- which refuses the whole group and holds a
         # transaction whose report is written and whose feedback is answered.
         self.assertEqual(_consumed.CONSUMABLE_FIELDS, frozenset((
-            *_delivery_fields.WATERMARK_FIELDS, _delivery_fields.PINNED_USER_CONTENT_HASH,
+            *_delivery_fields.WATERMARK_FIELDS, _pinned_keys.USER_CONTENT_HASH,
         )))
         for field_name, allowed in (
             (support.PR_WATERMARK, _BEHIND),
@@ -326,15 +324,8 @@ class BookkeepingVocabularyTest(unittest.TestCase):
         # The other half of the binding: the producer's spellings are the keys
         # the stages that scan and ratchet them already carry on live issues,
         # so neither list can move without the other being wrong here.
-        self.assertEqual(
-            _delivery_fields.PINNED_PR_LAST_COMMENT_ID,
-            _in_review_state._PR_LAST_COMMENT_ID,
-        )
-        self.assertEqual(
-            _delivery_fields.PINNED_USER_CONTENT_HASH, _content_hash.USER_CONTENT_HASH,
-        )
-        self.assertEqual(support.PR_WATERMARK, _delivery_fields.PINNED_PR_LAST_COMMENT_ID)
-        self.assertEqual(support.BASELINE, _delivery_fields.PINNED_USER_CONTENT_HASH)
+        self.assertEqual(support.PR_WATERMARK, _pinned_keys.PR_LAST_COMMENT_ID)
+        self.assertEqual(support.BASELINE, _pinned_keys.USER_CONTENT_HASH)
 
 
 class ConsumedWatermarkTest(unittest.TestCase):

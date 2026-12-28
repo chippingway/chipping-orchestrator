@@ -74,11 +74,9 @@ from typing import Any
 
 from orchestrator.github import developer_reports as _reports, verification_evidence as _evidence
 from orchestrator.github.verification_artifacts import VerificationArtifact
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import report_records as _report_records, review_subjects as _review_subjects
 from orchestrator.workflow.state import WorkflowLabel
-
-# The transaction this issue has outstanding, `null` once it has settled.
-PENDING_EVIDENCE = "verification_evidence_pending"
 
 # The evidence the pull request carries now, `null` once it was invalidated.
 CURRENT_EVIDENCE = "verification_evidence_current"
@@ -94,7 +92,9 @@ REVISION_FLOOR = "verification_evidence_revision"
 
 # Every record a verification transaction, its settlement, or its retirement
 # writes: the four records and the revision floor beside them.
-EVIDENCE_RECORDS = (PENDING_EVIDENCE, CURRENT_EVIDENCE, EVIDENCE_HISTORY, EVIDENCE_HANDOFF, REVISION_FLOOR)
+EVIDENCE_RECORDS = (
+    _pinned_keys.VERIFICATION_EVIDENCE_PENDING, CURRENT_EVIDENCE, EVIDENCE_HISTORY, EVIDENCE_HANDOFF, REVISION_FLOOR,
+)
 
 # How a transaction's receipt is spelled: the issue, the revision it was minted
 # under, and a fresh nonce.

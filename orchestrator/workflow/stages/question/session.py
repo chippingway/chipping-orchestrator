@@ -59,6 +59,7 @@ from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import authored_by_us, filter_trusted
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
@@ -148,7 +149,7 @@ def _consume_new_human_replies(
     argument a command line takes (`_deliverable`); the rest stay above the
     mark for the next tick.
     """
-    new_comments = _replies_in(gh, issue, state, state.get(_state._LAST_ACTION_COMMENT_ID))
+    new_comments = _replies_in(gh, issue, state, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID))
     if not new_comments:
         return None
     batch = _deliverable(
@@ -244,9 +245,9 @@ def _read_through(state: PinnedState, replies: list) -> None:
     if not replies:
         return
     newest = max(reply.id for reply in replies)
-    prior = state.get(_state._LAST_ACTION_COMMENT_ID)
+    prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(prior, int) or newest > prior:
-        state.set(_state._LAST_ACTION_COMMENT_ID, newest)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, newest)
 
 
 def _build_question_resume_prompt(
@@ -317,7 +318,7 @@ def _build_question_resume_prompt(
     )
     if shown:
         run.state.set(
-            _state._LAST_ACTION_COMMENT_ID, unread[len(shown) - 1].id,
+            _pinned_keys.LAST_ACTION_COMMENT_ID, unread[len(shown) - 1].id,
         )
     return _conversation_prompts._build_question_prompt(
         run.spec,

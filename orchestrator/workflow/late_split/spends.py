@@ -10,10 +10,11 @@ could have recorded at all.
 The table is per KEY rather than per type, because what comes back is APPLIED
 to the pinned comment: an arbitrary key is a write into any field the workflow
 has, and a known key with the wrong shape fails later at the owner that reads
-it. The keys are literals that `tests/workflow/test_spend_vocabulary.py` holds
-to the stage packages' own lists.
+it. A key `typed_values/pinned_keys.py` does not hold is a literal here, which
+`tests/workflow/test_spend_vocabulary.py` holds to the stage packages' own
+lists.
 
-Why they are literals, and the spends' lifecycle, are in
+Why those are literals, and the spends' lifecycle, are in
 `docs/state-machine.md#pinned-state` ("A held pair's continuation").
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from typing import Any
 
 from orchestrator.typed_values import (
     pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
     pinned_text as _pinned_text,
     pinned_values as _pinned_values,
 )
@@ -69,15 +71,15 @@ def _raised(spent: Any) -> bool:
 # Every pinned field a hold's route bookkeeping may close, with what each one
 # may be set TO.
 _SPENDABLE_FIELDS = MappingProxyType({
-    "review_round": _counted,
-    "pending_fix_at": _cleared,
+    _pinned_keys.REVIEW_ROUND: _counted,
+    _pinned_keys.PENDING_FIX_AT: _cleared,
     "pending_fix_issue_max_id": _cleared,
     "pending_fix_review_max_id": _cleared,
     "pending_fix_review_summary_max_id": _cleared,
     "pending_fix_issue_ids": _cleared,
     "pending_fix_review_ids": _cleared,
     "pending_fix_review_summary_ids": _cleared,
-    "pending_fix_reviewer_comment_id": _cleared,
+    _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID: _cleared,
     "fixing_round_settled": _raised,
     "conflict_settled_outcome": _named_outcome,
     "conflict_settled_sha": _settled_commit,

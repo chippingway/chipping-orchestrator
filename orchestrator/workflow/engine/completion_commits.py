@@ -48,6 +48,7 @@ from github.Issue import Issue
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github import client as _client, pinned_wire_format as _pinned_wire_format
 from orchestrator.github.pinned_state import PinnedState, last_synced
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_state as _state,
@@ -64,7 +65,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 # What every write over a capture is decided on: the capture itself, and the
 # workflow cycle its invocation is bound to.
-DECIDED_ON = (_records.DEVELOPER_COMPLETION, _late_keys.CYCLE_ID)
+DECIDED_ON = (_pinned_keys.DEVELOPER_COMPLETION, _late_keys.CYCLE_ID)
 
 
 class CheckpointStatus(enum.Enum):
@@ -156,7 +157,7 @@ class CompletionCommit:
         self,
         reading: PinnedState,
         stage: _records.CaptureStage | None,
-        fields: tuple[str, ...] = (_records.DEVELOPER_COMPLETION,),
+        fields: tuple[str, ...] = (_pinned_keys.DEVELOPER_COMPLETION,),
     ) -> CheckpointOutcome:
         """A record already reading as asked: what it carries in `fields` laid back, and nothing sent.
 

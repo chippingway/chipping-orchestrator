@@ -38,6 +38,7 @@ from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.documenting import (
     failed_pass as _failed_pass,
@@ -70,7 +71,7 @@ def _park_documenting(
     every tick a pending unwind stands on, so no docs-pass park ever reaches
     that branch.
     """
-    boundary = ctx.state.get(_state._LAST_ACTION_COMMENT_ID)
+    boundary = ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     _guards._park_awaiting_human(
         ctx.gh, ctx.issue, ctx.state, message, reason=reason, keep_reason=True,
     )
@@ -96,7 +97,7 @@ def _asked_since(state: PinnedState) -> int | None:
     asked_at = state.get(_state._UNWIND_ASKED_AT)
     if isinstance(asked_at, int):
         return asked_at
-    return state.get(_state._LAST_ACTION_COMMENT_ID)
+    return state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
 
 
 def _holds_the_reply_boundary(state: PinnedState, boundary) -> None:
@@ -121,10 +122,10 @@ def _holds_the_reply_boundary(state: PinnedState, boundary) -> None:
     beside it, and a gate that then falls back to the reply boundary and
     waits for a comment nobody has any reason to write.
     """
-    asked_at = state.get(_state._LAST_ACTION_COMMENT_ID)
+    asked_at = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if isinstance(asked_at, int):
         state.set(_state._UNWIND_ASKED_AT, asked_at)
-    state.set(_state._LAST_ACTION_COMMENT_ID, boundary)
+    state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, boundary)
 
 
 def _park_documenting_without_pr(
@@ -139,7 +140,7 @@ def _park_documenting_without_pr(
     by `awaiting_human` mirrors `_handle_in_review`'s missing-pr-number
     guard.
     """
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return
     # The relabel instruction names the label verbatim: it is what the human
     # reading this has to type into GitHub, so it carries the namespace even

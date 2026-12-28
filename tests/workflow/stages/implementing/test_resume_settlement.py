@@ -35,6 +35,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.git.worktrees import paths as _worktree_paths
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     issue_processing as _issue_processing,
     poll_models as _poll_models,
@@ -228,7 +229,7 @@ class ResumeSettlementTest(_support._ParkedThread, unittest.TestCase):
         for described, reason, thread, claimed, delivered in _OWNED:
             with self.subTest(thread=described):
                 self.setUp()
-                self._seed(**{_state._PARK_REASON: reason})
+                self._seed(**{_pinned_keys.PARK_REASON: reason})
                 self._assert_owned(thread, claimed, delivered)
 
     def _assert_owned(self, thread: tuple, claimed: bool, delivered) -> None:
@@ -280,7 +281,7 @@ class ContinueReservationTest(_support._ParkedThread, unittest.TestCase):
         # settles nothing: a body anybody may paste reaches no prompt, so it
         # may not decide who owns the batch either.
         self._seed(**{
-            _state._PARK_REASON: _state._AGENT_TIMEOUT,
+            _pinned_keys.PARK_REASON: _state._AGENT_TIMEOUT,
             _state._DEV_AGENT: _BACKEND,
             _state._DEV_SESSION_ID: _SESSION,
         })
@@ -315,8 +316,8 @@ class ContinueReservationTest(_support._ParkedThread, unittest.TestCase):
             has_new_commits=False,
         )
         pinned = self.github.pinned_data(_support.ISSUE_NUMBER)
-        self.assertEqual(pinned[_state._PARK_REASON], _state._AGENT_TIMEOUT)
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], guided)
+        self.assertEqual(pinned[_pinned_keys.PARK_REASON], _state._AGENT_TIMEOUT)
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], guided)
 
     def _prompt_of_the_next_tick(self) -> str:
         """The one prompt the poll after that park hands an agent."""
@@ -461,7 +462,7 @@ class RunLimitCycleTest(_support._ParkedThread, unittest.TestCase):
 
     def _pinned_watermark(self):
         return self.github.pinned_data(_support.ISSUE_NUMBER).get(
-            _state._LAST_ACTION_COMMENT_ID,
+            _pinned_keys.LAST_ACTION_COMMENT_ID,
         )
 
 
@@ -498,7 +499,7 @@ class RunLimitAuthorizationTest(_consent_case._ParkedCase, unittest.TestCase):
             resumed[_consent_payloads.RUN_AGENT].call_args.args[_PROMPT_ARGUMENT],
         )
         self._assert_still_parked()
-        self.assertLess(self._pinned()[_state._LAST_ACTION_COMMENT_ID], granted)
+        self.assertLess(self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], granted)
         read = _late_command._reads_the_thread(self.github, self.issue, self._state())
         self.assertFalse(read.spoke)
         self._reply(_consent_payloads.AUTHORIZE)
@@ -644,7 +645,7 @@ class CommittedRunParkTest(_support._ParkedThread, unittest.TestCase):
 
                 self._assert_kept(landed)
                 self.assertEqual(
-                    self.github.pinned_data(_support.ISSUE_NUMBER)[_state._PARK_REASON],
+                    self.github.pinned_data(_support.ISSUE_NUMBER)[_pinned_keys.PARK_REASON],
                     _report_delivery.UNDELIVERABLE_REPORT,
                 )
 
@@ -652,8 +653,8 @@ class CommittedRunParkTest(_support._ParkedThread, unittest.TestCase):
         """The tick read the guidance it ran on, and stopped below the rest."""
         spoke, landing = landed
         pinned = self.github.pinned_data(_support.ISSUE_NUMBER)
-        self.assertEqual(pinned[_state._LAST_ACTION_COMMENT_ID], spoke)
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertEqual(pinned[_pinned_keys.LAST_ACTION_COMMENT_ID], spoke)
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertLess(spoke, landing.landed)
 
     def _commits_over_guidance(self, answers=None, **run_options) -> tuple:

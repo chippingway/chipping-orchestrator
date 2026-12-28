@@ -37,13 +37,12 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.state import (
     _AUTO_REBASE_PARK_REASONS,
-    _AWAITING_HUMAN,
-    _PARK_REASON,
     _PR_REFRESH_DETOUR_LABELS,
     log,
 )
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.comments import filter_trusted
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 
 
 def _auto_rebase_label_is_eligible(
@@ -79,10 +78,10 @@ def _auto_rebase_retry_decision(
     context: _AutoRebaseContext,
 ) -> _AutoRebaseDecision:
     """Keep stage-owned parks intact and recognize a trusted retry reply."""
-    if not context.state.get(_AWAITING_HUMAN):
+    if not context.state.get(_pinned_keys.AWAITING_HUMAN):
         return _AutoRebaseDecision(should_continue=True)
 
-    park_reason = context.state.get(_PARK_REASON)
+    park_reason = context.state.get(_pinned_keys.PARK_REASON)
     if park_reason not in _AUTO_REBASE_PARK_REASONS:
         log.debug(
             "issue=#%d behind %s/%s by %d but awaiting_human=True "
@@ -96,7 +95,7 @@ def _auto_rebase_retry_decision(
         )
         return _AutoRebaseDecision(should_continue=False)
 
-    last_action_id = context.state.get("last_action_comment_id")
+    last_action_id = context.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     new_comments = filter_trusted(
         context.gh.comments_after(context.issue, last_action_id)
     )
@@ -143,7 +142,7 @@ def _answers_only_the_anchor(context: _AutoRebaseContext) -> bool:
     and say so again, on every tick.
     """
     return bool(context.pending_pre_rebase_sha) and (
-        context.state.get(_PARK_REASON) not in _AUTO_REBASE_PARK_REASONS
+        context.state.get(_pinned_keys.PARK_REASON) not in _AUTO_REBASE_PARK_REASONS
     )
 
 

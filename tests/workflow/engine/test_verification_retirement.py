@@ -30,6 +30,7 @@ import unittest
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_records as _report_records,
     review_subjects as _review_subjects,
@@ -186,16 +187,18 @@ class _OwedRetirement(evidence.VerificationEvidenceCase):
     def restores_an_indexed_record(self) -> list[tuple]:
         """Bring back a record a later one replaced and settled past; dropped, the history stays as it was."""
         stale = self.record()
-        restored = self.gh.pinned_data(support.ISSUE_NUMBER)[_records.PENDING_EVIDENCE]
+        restored = self.gh.pinned_data(support.ISSUE_NUMBER)[_pinned_keys.VERIFICATION_EVIDENCE_PENDING]
         self.record()
         self.reconcile()
-        self.state.set(_records.PENDING_EVIDENCE, restored)
+        self.state.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, restored)
         self.gh.write_pinned_state(self.issue, self.state)
         return [(stale.receipt, _ABANDONED)]
 
     def damages_the_record(self) -> list[tuple]:
         """Owe a record nobody can read; dropped, it leaves no history."""
-        self.state.set(_records.PENDING_EVIDENCE, {"receipt": f"issue-{support.ISSUE_NUMBER}-verification-1"})
+        self.state.set(
+            _pinned_keys.VERIFICATION_EVIDENCE_PENDING, {"receipt": f"issue-{support.ISSUE_NUMBER}-verification-1"},
+        )
         self.gh.write_pinned_state(self.issue, self.state)
         return []
 

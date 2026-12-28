@@ -23,6 +23,7 @@ from functools import partial
 from types import MappingProxyType
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.validating import review_parks as _parks, review_verdicts as _verdicts
 from tests.workflow.stages.validating import (
@@ -216,7 +217,7 @@ class ParkLandsTest(_parked.ParkedVerdictWorld, unittest.TestCase):
         # posted, written, or reported, and that verdict waits as it was.
         self.awaits(UNVERIFIED)
         state = self.github.read_pinned_state(self.issue)
-        later = dict(state.get(_verdicts.RETURNED_VERDICT), round=1)
+        later = dict(state.get(_pinned_keys.REVIEW_RETURNED_VERDICT), round=1)
         _parked.replaces_the_verdict(self, later)
         before = (self.pinned(), len(self.github.posted_comments))
 

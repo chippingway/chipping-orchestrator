@@ -16,12 +16,11 @@ can still change while a candidate is frozen").
 from __future__ import annotations
 
 from orchestrator.git.worktrees import paths as _worktree_paths
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
-    delivery_fields as _delivery_fields,
 )
 from orchestrator.workflow.late_split import keys as _late_keys
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
@@ -54,7 +53,7 @@ FROZEN = (
     _late_keys.SOURCE_STAGE,
     _late_keys.PUBLISHED_PR_NUMBER,
     _late_keys.PUBLISHED_SHA,
-    "pr_number",
+    _pinned_keys.PR_NUMBER,
     _frozen.PUBLISHED_COMMIT,
     _frozen.PUBLISHED_LEASE,
     _frozen.PUBLISHED_PULL_REQUEST,
@@ -83,14 +82,14 @@ def road(context: _LateContext, signal: _LateContentSignal) -> _completion_roads
 
 def read_through(capture: _records.CompletionCapture) -> int | None:
     """The newest trusted comment the reading `capture`'s revision was handed counted; None where it froze none."""
-    through = dict(capture.handoff.watermarks).get(_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID)
+    through = dict(capture.handoff.watermarks).get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     return through if _pinned_values.whole_number(through) else None
 
 
 def _consumed(signal: _LateContentSignal) -> tuple:
     """The reading's consumption, as pairs: the newest trusted comment it counted, and the requirements it hashed to."""
-    hashed = ((_delivery_fields.PINNED_USER_CONTENT_HASH, signal.requirements_hash),)
+    hashed = ((_pinned_keys.USER_CONTENT_HASH, signal.requirements_hash),)
     through = signal.fingerprint.comment_watermark_id
     if not _pinned_values.whole_number(through):
         return hashed
-    return ((_delivery_fields.PINNED_LAST_ACTION_COMMENT_ID, through), *hashed)
+    return ((_pinned_keys.LAST_ACTION_COMMENT_ID, through), *hashed)

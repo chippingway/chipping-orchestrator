@@ -73,6 +73,7 @@ from functools import partial
 
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     rewrite_finish_writes as _writes,
     rewrite_landing_records as _landing_records,
@@ -296,6 +297,6 @@ def _abandons(finish: LandedFinish, staged: PinnedState, pending: _records.Pendi
         "verification evidence revision %d (%s); dropping it with the base tip it rests on instead",
         finish.issue.number, finish.head, pending.revision, why,
     )
-    staged.set(_records.PENDING_EVIDENCE, None)
+    staged.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, None)
     staged.set(_base_sync_state._PENDING_REWRITE_BASE, None)
     return False

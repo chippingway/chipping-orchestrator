@@ -153,6 +153,7 @@ from orchestrator.git.base_sync import (
 )
 from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_rewrite_debt as _rewrite_debt,
@@ -303,7 +304,7 @@ def _checkpoints(finish: LandedFinish, *, announced: bool) -> FinishOutcome | No
             return None
         return _writes.lands(finish, staged, _writes.CHECKPOINT)
     staged.set(_base_sync_state._PENDING_ANNOUNCED_EVENT, finish.head)
-    staged.set(_base_sync_state._REVIEW_ROUND, 0)
+    staged.set(_pinned_keys.REVIEW_ROUND, 0)
     staged.set(_base_sync_state._PENDING_ANNOUNCED_SHA, finish.head)
     stopped = _writes.prepares(finish, staged, _writes.CHECKPOINT, ledger_entry=True)
     if stopped is None:

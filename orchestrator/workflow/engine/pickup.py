@@ -38,8 +38,8 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -108,7 +108,7 @@ def _record_pickup_comment(state: PinnedState, pickup) -> None:
     pickup_id = getattr(pickup, "id", None)
     if pickup_id is not None:
         state.set("pickup_comment_id", int(pickup_id))
-        state.set("last_action_comment_id", int(pickup_id))
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, int(pickup_id))
 
 
 def _start(
@@ -118,7 +118,7 @@ def _start(
     pickup = _comments._post_issue_comment(gh, issue, state, start.greeting)
     _record_pickup_comment(state, pickup)
     state.set(
-        "user_content_hash",
+        _pinned_keys.USER_CONTENT_HASH,
         _content_hash._compute_user_content_hash(issue, _comments._orchestrator_ids(state)),
     )
     gh.set_workflow_label(issue, start.label)

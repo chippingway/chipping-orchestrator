@@ -58,11 +58,14 @@ from typing import Any
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.typed_values import (
+    pinned_formats as _formats,
+    pinned_keys as _pinned_keys,
+    pinned_values as _pinned_values,
+)
 from orchestrator.workflow.engine import (
     completion_spelling as _spelling,
     completion_values as _bounds,
-    content_hash as _content_hash,
     invocations as _invocations,
     run_ledger_values as _run_ledger_values,
     usage_receipts as _usage_receipts,
@@ -144,7 +147,7 @@ class CorrectionSource:
         digest.
         """
         pins = [self._pin_moved(reading, pin) for pin in _PINS]
-        recorded = reading.get(_content_hash.USER_CONTENT_HASH)
+        recorded = reading.get(_pinned_keys.USER_CONTENT_HASH)
         baseline = _formats.as_hex(recorded, _formats.DIGEST_LENGTHS)
         if True in pins or baseline not in {None, self.requirements}:
             return False

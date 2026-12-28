@@ -72,8 +72,8 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming, paths as _worktree_paths
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow import transitions as _transitions
 from orchestrator.workflow.engine import review_subjects as _review_subjects
 from orchestrator.workflow.late_split import collapses as _collapses
@@ -91,8 +91,6 @@ from orchestrator.workflow.stages.validating import (
 )
 
 log = logging.getLogger("orchestrator.workflow")
-
-_AWAITING_HUMAN = "awaiting_human"
 
 # What the park asks of a human, worded as the notices of the squash's own
 # refusals are.
@@ -162,8 +160,8 @@ def allowance(
             "rests on; holding its publication for a later tick", issue.number,
         )
         return None
-    parked = state.get(_state._PARK_REASON) == _state._REASON_SQUASH_FAILED
-    if not (parked and state.get(_AWAITING_HUMAN)):
+    parked = state.get(_pinned_keys.PARK_REASON) == _state._REASON_SQUASH_FAILED
+    if not (parked and state.get(_pinned_keys.AWAITING_HUMAN)):
         log.warning(
             "issue=#%d records a squash no approval stands behind publishing; "
             "parking rather than publishing it", issue.number,

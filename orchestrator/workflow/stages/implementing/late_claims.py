@@ -19,6 +19,7 @@ from types import MappingProxyType
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow import transitions as _transitions
 from orchestrator.workflow.late_split import (
     keys as _late_keys,
@@ -280,7 +281,7 @@ def _claims_an_approval(state: PinnedState) -> bool:
     """
     claimed = any(
         state.get(key) is not None
-        for key in (_state._APPROVED_SHA, _state._APPROVED_LEASE)
+        for key in (_state._APPROVED_SHA, _pinned_keys.LATE_APPROVED_LEASE)
     )
     if not claimed:
         return False
@@ -348,7 +349,7 @@ def _parks_the_damage(gate: _late_gate_models._Gate, refusal: str) -> bool:
     repair is behind it; a park standing for the same reading is left exactly
     as it is.
     """
-    if gate.state.get(_state._PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
         log.warning(
             "issue=#%d still carries a record nothing can read (%s); holding "
             "the tick without a second notice",

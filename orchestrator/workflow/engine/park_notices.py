@@ -24,6 +24,7 @@ from github.Issue import Issue
 from orchestrator import config
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_receipts as _receipts,
@@ -41,9 +42,9 @@ def stands(state: PinnedState, spec: _park_notice_values.ParkSpec) -> bool:
     Both halves are asked. The flag alone is every stage's park, and the
     reason alone outlives a park something has already taken down.
     """
-    if not state.get(_park_notice_values._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return state.get(_park_notice_values._PARK_REASON) == spec.reason
+    return state.get(_pinned_keys.PARK_REASON) == spec.reason
 
 
 def reconcile(
@@ -195,9 +196,9 @@ def _repair_watermark(
         _comments._track_orchestrator_comment(state, delivered)
         _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
         return
-    prior = state.get(_park_notice_values._LAST_ACTION_COMMENT_ID)
+    prior = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     if not isinstance(prior, int) or delivered > prior:
-        state.set(_park_notice_values._LAST_ACTION_COMMENT_ID, delivered)
+        state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, delivered)
 
 
 def _delivered_id(
@@ -231,8 +232,15 @@ def _delivered_id(
     failed inside the very window where the sentence is already on the thread
     would post it a second time.
     """
+    # The response boundary is the floor an undelivered notice is looked for
+    # above. An unbounded delivery whose post came back with an id ratchets it
+    # to the notice, so a sentence whose write failed sits ABOVE the mark its
+    # post should have moved. Even a completed delivery can leave its notice
+    # above the mark: an unbounded post that returned no id leaves the mark
+    # where it was, and a bounded delivery walks it only through our own
+    # identified comments, so it stops below a reply nobody read.
     try:
-        thread = gh.comments_after(issue, state.get(_park_notice_values._LAST_ACTION_COMMENT_ID))
+        thread = gh.comments_after(issue, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID))
     except Exception:
         log.exception(
             "issue=#%d could not be read for %s %s notice already posted; "

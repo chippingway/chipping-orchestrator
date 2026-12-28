@@ -21,6 +21,7 @@ from github.IssueComment import IssueComment
 from orchestrator.github.comments import is_trusted_author
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import PINNED_STATE_MARKER
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
@@ -28,13 +29,12 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.prompt_inputs import Comment
 
-USER_CONTENT_HASH = "user_content_hash"
 OBSERVED_USER_CONTENT_HASH = "observed_user_content_hash"
 
 
 def recorded_revision(state: PinnedState) -> str | None:
     """The fingerprint the issue settled, or the observed one until its first settlement."""
-    for key in (USER_CONTENT_HASH, OBSERVED_USER_CONTENT_HASH):
+    for key in (_pinned_keys.USER_CONTENT_HASH, OBSERVED_USER_CONTENT_HASH):
         revision = state.get(key)
         if isinstance(revision, str):
             return revision

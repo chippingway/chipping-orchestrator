@@ -56,6 +56,7 @@ from orchestrator.git.snapshots import namespace as _snapshot_namespace
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import authored_by_us
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import lineage as _lineage
 from orchestrator.workflow.late_split.ancestry import LateAncestry
 from orchestrator.workflow.stages.decomposition import (
@@ -119,7 +120,7 @@ def holds_unseeded(gh: GitHubClient, issue: Issue, label: str | None, state: Pin
     lapse = _lapse(state, owed, issue.number)
     if lapse is None:
         return False
-    if not state.get(_state._AWAITING_HUMAN):
+    if not state.get(_pinned_keys.AWAITING_HUMAN):
         notice = _UNSEEDED.format(parent=owed.parent_issue, lapse=lapse)
         _replacement_lineage.park_unproved(gh, issue, state, notice)
     return True

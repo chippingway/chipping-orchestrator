@@ -17,6 +17,7 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     overrides as _overrides,
@@ -225,7 +226,7 @@ class LandedTransferTest(_SettlementCase):
         self.assertEqual(pinned[KEY_RECEIPT_SHA], REWRITTEN_SHA)
         self.assertEqual(pinned[KEY_RECEIPT_LEASE], LEASED_SHA)
         self.assertIsNone(pinned.get(_state._APPROVED_SHA))
-        self.assertIsNone(pinned.get(_state._APPROVED_LEASE))
+        self.assertIsNone(pinned.get(_pinned_keys.LATE_APPROVED_LEASE))
 
     def _assert_the_push_was_named_and_leased(self) -> None:
         """The one request the grant licensed, as it went out.

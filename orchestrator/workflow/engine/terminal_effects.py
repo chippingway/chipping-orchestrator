@@ -23,6 +23,7 @@ from orchestrator.github.issues import (
     _ISSUE_STATE_OPEN,
     _STATE_ATTR,
 )
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     issue_usage as _issue_usage,
     terminal_context as _terminal_context,
@@ -116,7 +117,7 @@ def _emit_terminal_event(
     `extras` are the event's own fields (`pr_merged`'s `merge_method`),
     recorded between the head and the round counts.
     """
-    conflict_round = context.state.get("conflict_round") if round_as_recorded else context.conflict_round
+    conflict_round = context.state.get(_pinned_keys.CONFLICT_ROUND) if round_as_recorded else context.conflict_round
     context.gh.emit_event(
         event,
         issue_number=context.issue.number,
@@ -124,7 +125,7 @@ def _emit_terminal_event(
         pr_number=context.pr_number,
         sha=getattr(context.pr.head, _terminal_reading._HEAD_SHA_ATTR, None) or None,
         **extras,
-        review_round=int(context.state.get("review_round") or 0),
+        review_round=int(context.state.get(_pinned_keys.REVIEW_ROUND) or 0),
         conflict_round=conflict_round,
-        retry_count=context.state.get("retry_count"),
+        retry_count=context.state.get(_pinned_keys.RETRY_COUNT),
     )

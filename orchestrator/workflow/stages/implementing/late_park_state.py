@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 
 from orchestrator.github import pinned_state as _pinned_state
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
@@ -45,7 +45,7 @@ def _spends_a_held_reading(state: _pinned_state.PinnedState) -> None:
     if boundary is None:
         return
     reached = _pinned_values.as_identity(
-        state.get(_state._LAST_ACTION_COMMENT_ID),
+        state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
     ) or 0
     if boundary <= reached:
         return
@@ -54,7 +54,7 @@ def _spends_a_held_reading(state: _pinned_state.PinnedState) -> None:
         "read; consuming the thread to %d so the command is not taken for "
         "fresh feedback on the stage this issue moves to", boundary,
     )
-    state.set(_state._LAST_ACTION_COMMENT_ID, boundary)
+    state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, boundary)
 
 
 def _persisted(
@@ -84,7 +84,7 @@ def _unbound_park(
     """
     if not generation.candidate_sha:
         return
-    if state.get(_state._PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
         return
     if _late_state.read_late_generation(state).candidate_sha == (
         generation.candidate_sha

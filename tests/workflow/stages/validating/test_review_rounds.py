@@ -31,7 +31,7 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_record_state as _record_state,
@@ -40,7 +40,7 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
 )
-from orchestrator.workflow.stages.validating import rounds as _rounds, state as _state
+from orchestrator.workflow.stages.validating import rounds as _rounds
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.engine import report_record_test_support as _record_support
 
@@ -63,7 +63,7 @@ _REPORT_TEXT = "Answered the review in the report."
 
 # The bookkeeping a fixing round freezes onto its record, so that the write
 # completing its publication is the only thing that ever spends it.
-_FROZEN = ((_state._REVIEW_ROUND, 3), ("pending_fix_at", None))
+_FROZEN = ((_pinned_keys.REVIEW_ROUND, 3), ("pending_fix_at", None))
 
 # Where the counter stands before any of these roads runs.
 _SPENT_ROUNDS = 2
@@ -106,7 +106,7 @@ class OwedPublicationRoundTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.state = PinnedState(
-            state_data={_state._REVIEW_ROUND: _SPENT_ROUNDS},
+            state_data={_pinned_keys.REVIEW_ROUND: _SPENT_ROUNDS},
         )
 
     def test_a_frozen_round_counts_nothing(self) -> None:
@@ -167,5 +167,5 @@ class OwedPublicationRoundTest(unittest.TestCase):
     def _the_next_round(self) -> _late_gate_models._Spends:
         """The round this counter lands on, frozen as a caller carries it."""
         return _late_gate_models._Spends(
-            fields=((_state._REVIEW_ROUND, _SPENT_ROUNDS + 1),),
+            fields=((_pinned_keys.REVIEW_ROUND, _SPENT_ROUNDS + 1),),
         )

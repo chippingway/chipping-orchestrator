@@ -46,9 +46,9 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
-    content_hash as _content_hash,
     drift as _drift,
     guards as _guards,
     terminals as _terminals,
@@ -100,7 +100,7 @@ def _route_parent_drift(
         return False
     orphans = _decomposition_drift._account_discarded(gh, issue, state)
     _comments._post_issue_comment(gh, issue, state, _ready_notice.changed(orphans))
-    state.set(_content_hash.USER_CONTENT_HASH, new_hash)
+    state.set(_pinned_keys.USER_CONTENT_HASH, new_hash)
     _decomposition_drift._clear_decomposition_manifest(state)
     gh.set_workflow_label(issue, WorkflowLabel.DECOMPOSING)
     gh.write_pinned_state(issue, state)
@@ -153,7 +153,7 @@ def _park_rejected_children(
     ]
     if not rejected:
         return False
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return True
     rejected_refs = _state._issue_ref_list(rejected)
     _guards._park_awaiting_human(
@@ -238,7 +238,7 @@ def _park_manually_closed_children(
     manually_closed = [number for number in candidates if _closed_by_hand(gh, spec, issue, scan, number)]
     if not manually_closed:
         return False
-    if state.get(_state._AWAITING_HUMAN):
+    if state.get(_pinned_keys.AWAITING_HUMAN):
         return True
     closed_refs = _state._issue_ref_list(manually_closed)
     _guards._park_awaiting_human(

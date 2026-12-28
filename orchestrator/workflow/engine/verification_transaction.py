@@ -85,6 +85,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_publication_evidence as _publication,
     verification_current as _current,
@@ -97,7 +98,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence
 from orchestrator.workflow.engine.verification_carries import abandons_afresh, abandons_on_refusal
-from orchestrator.workflow.engine.verification_records import PENDING_EVIDENCE, PendingEvidence
+from orchestrator.workflow.engine.verification_records import PendingEvidence
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -271,8 +272,8 @@ def _retires(
         return abandons_afresh(reading, pending)
     durable, refused = _durable.durable_comment(gh, issue, reading.state, reading.rests_on)
     if refused is None:
-        guard = _durable.guarded(durable, (PENDING_EVIDENCE,), reading.rests_on)
-        durable.set(PENDING_EVIDENCE, None)
+        guard = _durable.guarded(durable, (_pinned_keys.VERIFICATION_EVIDENCE_PENDING,), reading.rests_on)
+        durable.set(_pinned_keys.VERIFICATION_EVIDENCE_PENDING, None)
         refused = _durable.lands(gh, issue, reading.state, guard, durable)
     if refused is None:
         return False

@@ -23,6 +23,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from orchestrator.git.verification.models import VerifyResult
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import verification_settlement_state as _settlement
 from orchestrator.workflow.stages.implementing import late_records as _late_records
 from orchestrator.workflow.stages.validating import (
@@ -123,7 +124,7 @@ class ApprovedVerdictWorld(_world.ReviewVerdictWorld):
         state = self.github.read_pinned_state(self.issue)
         subject = self.run.subject.recorded()
         returned = _verdicts.ReturnedVerdict(self.run.round_n, _verdicts.APPROVED, subject, "", claim)
-        state.set(_verdicts.RETURNED_VERDICT, returned.recorded())
+        state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
         self.github.write_pinned_state(self.issue, state)
 
     def waits_on_settled_evidence(self) -> None:

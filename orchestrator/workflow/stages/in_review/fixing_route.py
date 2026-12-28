@@ -24,6 +24,7 @@ back to `in_review`, undoing the route this owner just took.
 from __future__ import annotations
 
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     content_hash as _content_hash,
@@ -96,12 +97,12 @@ def _route_feedback_to_fixing(
     moment a human relabels the issue back to `in_review`, undoing the route.
     """
     state = ctx.state
-    state.set("pending_fix_at", _usage._now_iso())
+    state.set(_pinned_keys.PENDING_FIX_AT, _usage._now_iso())
     _record_pending_fix_bookmarks(
         state, issue_space_new, review_space_new, review_summary_new,
     )
     state.set(
-        "user_content_hash",
+        _pinned_keys.USER_CONTENT_HASH,
         _content_hash._compute_user_content_hash(ctx.issue, _comments._orchestrator_ids(state)),
     )
     # If we were parked awaiting human, the comment that triggered this route is

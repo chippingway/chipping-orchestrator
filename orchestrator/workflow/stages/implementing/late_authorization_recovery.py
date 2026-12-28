@@ -20,6 +20,7 @@ from orchestrator.git.verification import status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming, paths as _worktree_paths
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
     checkout_recovery as _checkout_recovery,
     late_approval_reading as _late_approval_reading,
@@ -78,8 +79,8 @@ def _try_recover_unauthorized_exemption_park(
 def _stands_on_the_park(state: PinnedState) -> bool:
     """Whether somebody is waiting on this issue for an authorization."""
     return (
-        bool(state.get(_state._AWAITING_HUMAN))
-        and state.get(_state._PARK_REASON) == _AUTHORIZATION_PARK
+        bool(state.get(_pinned_keys.AWAITING_HUMAN))
+        and state.get(_pinned_keys.PARK_REASON) == _AUTHORIZATION_PARK
     )
 
 

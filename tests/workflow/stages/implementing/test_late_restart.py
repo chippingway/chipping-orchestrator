@@ -15,6 +15,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
@@ -67,9 +68,9 @@ class RestartedParkTest(support._ConsentCase, unittest.TestCase):
         self._crashes_past_the_notice()
 
         pinned = self._pinned()
-        self.assertTrue(pinned[_state._AWAITING_HUMAN])
+        self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_state._PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_notice_that_never_landed_is_still_owed(self) -> None:
@@ -150,7 +151,7 @@ class StrandedSentenceTest(support._ConsentCase, unittest.TestCase):
 
         self.assertEqual(self._said(), 1)
         self.assertLess(
-            self._pinned()[_state._LAST_ACTION_COMMENT_ID], spoke,
+            self._pinned()[_pinned_keys.LAST_ACTION_COMMENT_ID], spoke,
         )
 
     def test_a_stranded_refusal_is_said_once(self) -> None:

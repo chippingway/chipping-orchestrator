@@ -26,6 +26,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.github import pinned_refusal as _pinned_refusal
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.decomposition import (
     activation as _activation,
     child_creation as _child_creation,
@@ -53,7 +54,7 @@ _UNSUPPORTED_REUSE = (
 def _prepare_split_plan(
     gh: GitHubClient, issue: Issue, state: PinnedState, plan: _SplitPlan,
 ) -> None:
-    state.set("expected_children_count", len(plan.children_manifest))
+    state.set(_pinned_keys.EXPECTED_CHILDREN_COUNT, len(plan.children_manifest))
     state.set(_state._UMBRELLA, plan.is_umbrella)
     state.set(_state._SPLIT_ATTEMPT, plan.attempt)
     state.set(_state._SPLIT_RATIONALE, plan.rationale)

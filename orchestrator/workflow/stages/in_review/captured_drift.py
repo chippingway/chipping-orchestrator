@@ -53,6 +53,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
     delivery_records as _delivery_records,
@@ -62,8 +63,6 @@ from orchestrator.workflow.stages.implementing import captured_drift as _capture
 from orchestrator.workflow.stages.in_review import drift as _drift, models as _models, state as _state
 
 log = logging.getLogger("orchestrator.workflow")
-
-_PR_NUMBER = "pr_number"
 
 # The ends one delivered stretch is spelled as: the issue thread's comes
 # first, and a pull request conversation's after it.
@@ -93,7 +92,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
 
 def _context(admitted: _recovery_models.AdmittedCompletion) -> _models._InReviewContext | None:
     """The in_review tick's handles over the admitted reading, its pull request fetched; None where none read."""
-    number = int(admitted.state.get(_PR_NUMBER))
+    number = int(admitted.state.get(_pinned_keys.PR_NUMBER))
     try:
         pull_request = admitted.gh.get_pr(number)
     except Exception:  # noqa: BLE001 - a pull request nobody could fetch holds the capture, never invalidates it

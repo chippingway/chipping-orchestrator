@@ -25,6 +25,7 @@ import logging
 from orchestrator import config
 from orchestrator.agents import models as _agent_models, provider_failures as _provider_failures
 from orchestrator.git.worktrees import paths as _worktree_paths
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_records as _delivery_records,
@@ -37,6 +38,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.prompt_inputs import IssueText
 from orchestrator.workflow.stages.decomposition import (
+    late_models as _late_models,
     late_owner as _late_owner,
     late_park_state as _late_park_state,
     late_parks as _late_parks,
@@ -45,7 +47,6 @@ from orchestrator.workflow.stages.decomposition import (
     late_revision_road as _late_revision_road,
 )
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSettlement, _LateContentSignal
-from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition
 from orchestrator.workflow.stages.implementing import (
     resume as _dev_resume,
@@ -56,8 +57,6 @@ from orchestrator.workflow.stages.implementing import (
 log = logging.getLogger("orchestrator.workflow")
 
 _DECOMPOSING_STAGE = "decomposing"
-
-_LAST_AGENT_ACTION_AT = "last_agent_action_at"
 
 _REVISING_NOTICE = (
     ":pencil2: resuming the developer against your guidance; the committed "
@@ -100,7 +99,7 @@ _REVISION_PROMPT = (
 
 
 def _revise_from_guidance(
-    context: _LateContext, signal: _LateContentSignal,
+    context: _late_models._LateContext, signal: _LateContentSignal,
 ) -> _LateContentSettlement:
     """Resume the locked developer session with this guidance, then remeasure.
 
@@ -123,7 +122,7 @@ def _revise_from_guidance(
 
 
 def _resumed(
-    context: _LateContext, signal: _LateContentSignal,
+    context: _late_models._LateContext, signal: _LateContentSignal,
 ) -> _LateContentSettlement:
     """Start the developer this guidance bought, then read what it left.
 
@@ -138,7 +137,7 @@ def _resumed(
         return _LateContentSettlement(
             disposition=_LateDisposition.DEFERRED,
         )
-    context.state.set(_LAST_AGENT_ACTION_AT, _usage._now_iso())
+    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     latched = _latched_close(context)
     if latched is not None:
         return latched
@@ -155,7 +154,7 @@ def _resumed(
 
 
 def _read_by(
-    context: _LateContext,
+    context: _late_models._LateContext,
     signal: _LateContentSignal,
     agent_result: _agent_models.AgentResult,
 ) -> bool:
@@ -195,7 +194,7 @@ def _read_by(
 
 
 def _latched_close(
-    context: _LateContext,
+    context: _late_models._LateContext,
 ) -> _LateContentSettlement | None:
     """Whether a poll's own reading ends this revision instead of running it.
 
@@ -211,7 +210,7 @@ def _latched_close(
 
 
 def _retry_revision(
-    context: _LateContext, signal: _LateContentSignal,
+    context: _late_models._LateContext, signal: _LateContentSignal,
 ) -> _LateContentSettlement:
     """What a human's reply to a stalled revision earns.
 
@@ -238,7 +237,9 @@ def _retry_revision(
     )
 
 
-def _revision_request(context: _LateContext, signal: _LateContentSignal) -> _dev_resume_request._DevResumeRequest:
+def _revision_request(
+    context: _late_models._LateContext, signal: _LateContentSignal,
+) -> _dev_resume_request._DevResumeRequest:
     issue_text = IssueText(context.issue.number, *signal.text)
     return _dev_resume_request._DevResumeRequest(
         context.gh,

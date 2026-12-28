@@ -38,6 +38,7 @@ from orchestrator.git import branch_transport as _branch_transport, push_questio
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github import pull_request_reads as _pr_reads
+from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.discussion import (
     artifact as _artifact,
     models as _models,
@@ -221,11 +222,11 @@ def _marked_publication(
         return False
     marked = run.state.get(_state._PUBLISHING_SHA) == artifact.head_sha
     if marked and run.state.get(
-        _state._PARK_REASON,
+        _pinned_keys.PARK_REASON,
     ) == _state._DISCUSSION_PUBLISHING:
         return True
     run.state.set(_state._PUBLISHING_SHA, artifact.head_sha)
-    run.state.set(_state._PARK_REASON, _state._DISCUSSION_PUBLISHING)
+    run.state.set(_pinned_keys.PARK_REASON, _state._DISCUSSION_PUBLISHING)
     run.gh.write_pinned_state(run.issue, run.state)
     return True
 

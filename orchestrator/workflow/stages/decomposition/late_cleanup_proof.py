@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.late_split.models import (
     LateGeneration,
 )
@@ -24,12 +24,6 @@ from orchestrator.workflow.stages.decomposition import (
     state as _state,
 )
 from orchestrator.workflow.stages.decomposition.models import _ChildScan
-
-# The count the split transaction writes before it creates its first child,
-# in the same write as `splitting`. It is the stage's own key rather than this
-# domain's, and it is read here for one reason: it is durable evidence that a
-# transaction began which no later write of the PHASE can erase.
-_EXPECTED_CHILDREN = "expected_children_count"
 
 # The phases that come BEFORE the split loop, where the whole account of the
 # children cut from this generation's ref is "there are none yet": `splitting`
@@ -151,7 +145,7 @@ def _replacements_unaccounted(state: PinnedState, generation: LateGeneration) ->
     """
     if state.get(_state._SPLIT_ATTEMPT) is None:
         return False
-    expected = state.get(_EXPECTED_CHILDREN)
+    expected = state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT)
     recorded = state.get(_state._CHILDREN)
     if not isinstance(recorded, list):
         return True
@@ -189,7 +183,7 @@ def _every_child_recorded(
     is a field this binary cannot act on, and a register short of it is the
     window this whole question exists for.
     """
-    expected = state.get(_EXPECTED_CHILDREN)
+    expected = state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT)
     if not _pinned_values.whole_number(expected) or expected <= 0:
         return False
     return len(generation.split_children) >= expected
@@ -211,7 +205,7 @@ def _split_began(state: PinnedState, generation: LateGeneration) -> bool:
     left that count exactly where it was, so this is what upgrades such a
     record rather than believing the boundary it now wears.
     """
-    if state.get(_EXPECTED_CHILDREN) is not None:
+    if state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT) is not None:
         return True
     return bool(generation.obligations.consumers or generation.split_children)
 
