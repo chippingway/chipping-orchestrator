@@ -462,8 +462,8 @@ clean tree around it. What that park leaves standing is the whole approval group
 candidate a receipt or an exemption admitted reaches this refusal with nothing recorded yet, since the intent that
 would have written it is never reached — it goes down through the same owner the publication mints one with, so the
 two of them leave one debt rather than two. The lease inside it is what the side of the gate it was taken on can
-promise: an INITIAL publication leaves it empty, since its push is the one that opens the pull request and reads the
-remote for itself, while a push onto a pull request the remote already carries writes the commit AND the head to pin
+promise: an INITIAL publication leaves it empty, since it froze no publication head and its publication chooses the
+push's lease itself, while a push onto a pull request the remote already carries writes the commit AND the head to pin
 the republication against — both being the commit that just landed, which is where that push left the branch. Half a
 pair there is not a smaller debt but a claim the reconciliation refuses as damage, under a reason only a human clears,
 so restoring the worktree would never finish the retry this park documents.
@@ -917,14 +917,16 @@ is looked up and no provenance is derived. Failing both, there is only `pr_numbe
 currently records, which is an implementation as often as a plan — so the hold reads the discussion provenance through
 the implementing stage's own `_recorded_pr_is_the_plan`, about the one snapshot it read, since past the handoff a plan
 is told from an implementation by the commit its head is on and two reads would leave a window for a human push. That
-snapshot is read whole where the fetch is guarded, because a PyGithub pull request is lazy and the request that can
-fail is the first attribute access rather than the fetch itself; anything unreadable parks rather than escaping. An
-implementation PR that no entry says the candidate was measured against is left alone — rewriting its description
-would replace a human's account of a change under review with a notice about a different one. A provenance that could
-not be established is not the same answer and fails closed. Past that gate, the identity, the head the pull request is
-standing on, and the original body are written to pinned state in one write BEFORE the pull request is edited, so a
-crash can lose the edit — which the next tick re-applies, since every branch is idempotent — but never the only copy
-of the description. Two of three is not that record: a head no reading could name refuses the hold while nothing has
+snapshot is read whole inside the guard around its fetch, so a read that raises parks rather than escaping, while a
+head that is not a whole object id reads as empty and, past the handoff, matches no plan commit. An implementation PR
+that no entry says the candidate was measured against is left alone — rewriting its description would replace a
+human's account of a change under review with a notice about a different one — and so is a pull request whose empty
+head matched no plan, with no refusal reported. Past that gate, the identity, the head the pull request is
+standing on, and the original body are written to pinned state in one write attempted BEFORE the pull request is
+edited, so a crash between the two loses the edit — which the next tick re-applies, since every branch is idempotent —
+rather than the only copy of the description; a write the pinned writer declines without raising does not stop the
+edit, so there the copy can be missing.
+Two of three is not that record: a head no reading could name refuses the hold while nothing has
 been touched, because the write drops an empty one and a notice already on somebody's change would be left with
 nothing on the issue saying which change it was written over. The head is a reading rather than a claim: it says which
 change wore the notice, so a pull request somebody pushes to while the adjudication runs is reported and left wearing
@@ -955,8 +957,9 @@ is not the same as being *held*, though, and the answer says so: an open pull re
 change they can merge with nothing on it saying an adjudication is running, so the reconciliation reports it
 **displaced** and no late decomposer is started under it. An answer already recorded may still be settled — settling
 releases a hold that is already gone, and only a NEW run would leave a human free to merge under one. A write
-that *refuses* is the same rule read the other way: with no preserved copy there is no hold to take, so nothing is
-edited and the issue parks. A description too long to preserve beside the record the run itself still has to write is
+that *raises* an ordinary exception is the same rule read the other way: with no preserved copy there is no hold to
+take, so nothing is edited and the issue parks; a `RecordRefused` propagates instead.
+A description too long to preserve beside the record the run itself still has to write is
 refused while nothing has been touched ([the late run][late-run]). A hold that cannot be reconciled
 parks WITHOUT spawning — once, since the retry that changes nothing repeats no notice — and the park it leaves is
 retired the moment a later attempt reconciles it — a stale `awaiting_human` would otherwise silence a question, whether
@@ -968,32 +971,41 @@ role, locked spec, session, cycle, source commit, generation, and the whole of w
 
 ## The owner read a finished run has to pass
 
-Everything above is about the candidate. This is about the issue the candidate belongs to, and it exists because of
-how long a late run takes: the issue was fetched when the tick began, an agent then ran for minutes to hours, and
-everything a completed run leads to — publishing an accepted candidate, taking a snapshot, superseding the pull
-request its work is on, activating children, even announcing a question — lands on an issue somebody may have closed
-in between. So
-after **every** completed late run, the adjudicator's and the developer revision's alike, the result is persisted and
-then the owner is read again, once, before any of that happens (`late_owner.py`).
+Everything above is about the candidate. This is about the issue the candidate belongs to, and it exists because of how
+long a late run takes: the issue was fetched when the tick began, an agent then ran for minutes to hours, and everything
+a completed run leads to — publishing an accepted candidate, taking a snapshot, superseding the pull request its work is
+on, activating children, even announcing a question — lands on an issue somebody may have closed in between. So after
+**every** completed late run, the adjudicator's and the developer revision's alike, the result's write is attempted and
+then the owner is read again before any of that happens (`late_owner.py`); a captured-revision recovery asks again for
+an open, unheld issue before it posts.
 
-Every completion, not only the ones that decided something. A `question`, a timeout, an unusable reply, a candidate
-the adjudicator moved, an outcome too large to record, and a developer reconciliation that could not be made are all
-runs the issue paid for, and a closure during any of them strands the same generation and the same hold as a
-closure during a `single` would. The one exception is a
-run the tick *declined* — an operator's `paused` label, a shutdown sweep — which is not a completion at all and must
-leave durable state exactly as the prior tick left it.
+Every completion, not only the ones that decided something. A `question`, a timeout, an unusable reply, a candidate the
+adjudicator moved, an outcome too large to record, and a developer reconciliation that could not be made are all runs
+the issue paid for, and a closure during any of them strands the same generation and the same hold as a closure during a
+`single` would. A run the tick *declined* and returned as deferred — one an operator's `paused` label met, for example —
+is not a completion at all and writes nothing more: which adjudications are deferred, and what their accounts keep, is
+under [the late run](../state-machine/labels-and-state.md#the-late-run). A developer revision during which a poll
+latched a close does not reach that write either: the latch asked as it returns cancels the cycle (`late_revision`)
+before anything it left is reconciled, leaving its candidate and guidance where they stood.
 
-The ordering is the same at every one of them: **persist, then read, then speak.** What the run produced — a recorded
-verdict, a re-measured candidate, the park a failed reconciliation earns — is durable before the read; the read
-decides whether anything is said at all; and the sentence goes out only past an open answer. So a closed or
-unreadable owner receives no completion notice, and no comment failure can cost a run that already finished.
+The ordering is the same at every one of them: **write, then read, then speak.** What the run produced — a recorded
+verdict, a re-measured candidate, the park a failed reconciliation earns — is staged and its write attempted before the
+read (a plain write whose answer is not checked or, while a developer revision's captured report is pending, a guarded
+commit that can refuse and stop the tick, `late_revision_landing`); the read decides whether anything is said at all;
+and a completion's sentence goes out only past an open answer — for a captured-revision recovery, an open and unheld one
+read again behind the settlement's write
+([what the humans can still change](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — except for an
+unsuperseded stalled-revision notice an unreadable owner still releases (below). The unreadable owner's own park notice
+is the read's, not a completion's announcement, and is governed below. So a closed owner receives no completion notice,
+and where the write landed, no comment failure can cost a run that already finished.
 
-Three answers, and each is a different obligation.
+Three answers, and each is a different obligation. A captured-revision recovery's read has a fourth, `HELD`, for an
+issue it fetched that carries a control or a relabel: that writes and says nothing more.
 
 - **Open** lets the tick carry on, and is also where a check owed from an earlier tick is retired.
-- **Closed** ends the cycle rather than the tick. The generation is marked cancelled — irreversibly within the cycle,
-  so a human who reopens the issue gets a fresh cycle rather than this one resumed — the mark is durable before the
-  `late_cancellation` record of it is emitted, and nothing is reclaimed here: what the remote is owed stays on the
+- **Closed** ends the cycle rather than the tick. The generation is marked cancelled — irreversibly within the cycle, so
+  a human who reopens the issue gets a fresh cycle rather than this one resumed — the mark's write is attempted before
+  the `late_cancellation` record of it is emitted, and nothing is reclaimed here: what the remote is owed stays on the
   generation's ledgers for the cleanup path to settle. Nothing is announced either: a question recorded on an issue
   whose owner has just closed it is not asked.
 - **Unreadable** leaves the check owed on the generation itself (`late_owner_check_pending`), and fails
@@ -1002,9 +1014,10 @@ Three answers, and each is a different obligation.
 
 That marker is the load-bearing half, because nothing else would bring a tick back to the read. A revision that came
 back under the ceiling is not adjudicable and an issue parked for a human is not adjudicating, so a retry hanging off
-either would never run — which is why reconciling a pending check is the **first** thing a tick does, ahead of the
-size gate, the hold, and any spawn. The retry costs no agent: the run has already been paid for and its
-result is already recorded, so the recorded answer is what settles the candidate once the read succeeds.
+either would never run — which is why reconciling a pending check is the **first** gate a tick asks, behind only
+the park-notice reconciliation against the thread, and ahead of the size gate, the hold, and any spawn. The retry
+costs no agent: the run has already been paid for and its result is already recorded, so the recorded answer is what
+settles the candidate once the read succeeds.
 
 It is written **before** the read rather than derived from its failure, because a read that fails is not the only one
 that does not come back: a process killed mid-read would leave nothing at all behind, on exactly the two routes above
@@ -1020,18 +1033,18 @@ before the write that records it — so the phase is the only thing left that sa
 cancellation observed there keeps exactly what it found. The guard reads a kept boundary back as the standing claim
 it is, so a re-entered transaction pays for no second write of the claim it already made.
 
-And it is written by the **completion**, not by the guard — in the one write that records what the run left. That is
-the same rule for a verdict, a re-measured candidate, a timeout, an unusable reply, an outcome too large to record, a
-worktree the read-only agent moved, and a developer reconciliation nobody could make: each is a finished run the
-issue has already paid for, and each is durable, park and claim together, before the tick does anything that might
-not come back. Taking the claim on the way into the read instead would leave a tick that died in between with no
-park, no claim, and a generation still reading as `adjudicating` — so the next tick would pay for another agent
-against a candidate this one had answered, and a human who closed the issue in that window would never be found out
-about. The guard asks whether the claim is standing and reads only past it; a caller whose own write did not carry
-one gets it there rather than a read nothing would bring a tick back to. Everything a completion staged rides that
-same write — which is what puts the durable half of a
-park out ahead of any comment, so a comment GitHub refuses can no longer take a finished run's result with it and buy
-a second run of an agent that had already answered.
+And it is written by the **completion**, not by the guard — in the one write that records what the run left. That is the
+same rule for a verdict, a re-measured candidate, a timeout, an unusable reply, an outcome too large to record, a
+worktree the read-only agent moved, and a developer reconciliation nobody could make: each is a finished run the issue
+has already paid for, and each goes out in that write, park and claim together, before the tick does anything that might
+not come back. Where that write lands, a tick that dies behind it leaves both standing; taking the claim on the way into
+the read instead would leave a tick that died in between with no park, no claim, and a generation still reading as
+`adjudicating` — so the next tick would pay for another agent against a candidate this one had answered, and a human who
+closed the issue in that window would never be found out about. The guard asks whether the claim is standing and reads
+only past it; a caller whose own write did not carry one gets it there rather than a read nothing would bring a tick
+back to. Everything a completion staged rides that same write — which is what puts the recorded half of a park out ahead
+of any comment, so where that write landed, a comment GitHub refuses can no longer take a finished run's result with it
+and buy a second run of an agent that had already answered.
 
 The park beside the marker is the visible half, and it is taken only when the issue is not **already** stopped on
 something a human has to answer. Replacing a question, a timeout, or a stalled revision with "the owner could not be
@@ -1299,7 +1312,10 @@ candidate goes on to.
 
 The order is chosen so every window a crash can land in is one the next tick repairs. The hold is released first,
 while nothing else has moved; the exemption and the identity beside it are written next, with the generation still
-live behind them; only then is `workflow:implementing` handed back; and only after that is the generation retired
+live behind them; a verdict taken past a publication then makes its push, and records the report debt a taken-over
+auto-rebase replay leaves; only then is the label handed back (`workflow:implementing` for a candidate nothing had
+published, `workflow:validating` for a taken-over replay, and otherwise the stage the gate took the issue out of); and
+only after that is the generation retired
 (`late_handback.py` owns that half) — behind the one comment naming the accepted commit, the additions measured and
 the ceiling they were judged against, the human operator who authorized it, and the exemption's scope (that commit
 only; anything committed on top of it is measured again), with the decomposer's rationale quoted beneath under its
@@ -1362,10 +1378,13 @@ rather than a convention:
 - **Exact SHA, proved twice.** The remote has to answer with the exact frozen candidate, and then the ref is fetched
   back into the clone the worktrees share and resolved locally — a namespace a token can write and not read would
   otherwise pass every check here and fail the first child that tried to use it.
-- **The obligation is durable on both sides of the push.** The intended ref is written to `late_resources` as
+- **The obligation is recorded on both sides of the push.** The intended ref is written to `late_resources` as
   `pending` before anything is pushed (a push that landed and a process that died a statement later look identical
-  from the outside) and moved to `retained` once proved. Every failure writes `failed` and parks with the recorded
-  verdict standing, so the retry costs a GitHub read rather than an agent.
+  from the outside) and moved to `retained` once proved. Each write is attempted, not read back: one the pinned
+  writer declines without raising goes unnoticed, and one admission refuses propagates to the dispatcher. A create or
+  proof that fails behind that entry writes it `failed`; a ref that cannot be named or recorded leaves no entry.
+  Every other snapshot failure parks with the recorded verdict standing, so the retry costs a GitHub read rather than
+  an agent.
 
 **The owner, again, before every step the remote keeps.** Past the snapshot the transaction re-reads the owner
 before each child it creates and before each step of the publication behind them — because a ref is an object a later
@@ -1660,21 +1679,20 @@ after it owes its humans. And it is stamped **only on an umbrella a post-publica
 the others past their sentence, so the initial decomposer's umbrellas and plan-PR splits keep the stamp as their
 sole gate, spend no comment listing per completion, and carry no receipt anything would read.
 
-**Then the label, the retirement, and the activation, in that order.** The generation is retired in the same write
-that hands the issue to `workflow:umbrella`: identity, both commits, both ledgers, and the publication group kept,
-the measurement dropped,
-and the recorded `pr_number` cleared. Dropping the measurement is what makes the label stick — a parent that has
-become an umbrella has no candidate to measure, and a record still answering "oversized" is exactly what pins
-`workflow:decomposing` and would have the relabel guard put the umbrella label back on every dispatch. Activation
-runs after that write for the reason the initial split's does: a crash between them must not leave a runnable child
-under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the umbrella's own
-walk as the retry. What that write does *not* do is read the thread again. The issue-wide `user_content_hash` it
-carries is the one the last reply this mode consumed already made durable, off the reading that reply came in on
-([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first drift check meets
-guidance a developer revision already answered as its baseline rather than as an edit, and does not orphan the children
-this split just made to decompose the same work again. A crash between the label and the write changes nothing about
-that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the recorded verdict and
-adopts the children it already made, and the baseline was durable before any of it.
+**Then the label, the retirement, and the activation, in that order.** The issue is handed to `workflow:umbrella`, and
+the pinned write after that retires the generation: identity, both commits, both ledgers, and the publication group
+kept, the measurement dropped, and the recorded `pr_number` cleared. Dropping the measurement is what makes the label
+stick — a parent that has become an umbrella has no candidate to measure, and a record still answering "oversized" is
+exactly what pins `workflow:decomposing`, which the relabel guard would put back in place of the umbrella label on every
+dispatch. Activation runs after that write for the reason the initial split's does: a crash between them must not leave
+a runnable child under a parent still labelled `decomposing`, and a child this pass could not flip is picked up by the
+umbrella's own walk as the retry. What that write does *not* do is read the thread again. The issue-wide
+`user_content_hash` it carries is the one the last reply this mode consumed already made durable, off the reading that
+reply came in on ([below](#what-the-humans-can-still-change-while-a-candidate-is-frozen)) — so the umbrella's first
+drift check meets guidance a developer revision already answered as its baseline rather than as an edit, and does not
+orphan the children this split just made to decompose the same work again. A crash between the label and the write
+changes nothing about that: the relabel guard puts `workflow:decomposing` back, the transaction is re-entered from the
+recorded verdict and adopts the children it already made, and the baseline was durable before any of it.
 
 It runs *through* that walk rather than through the initial split's one-shot flip, and the difference is the
 supersession above it: that step can park for as long as a human takes to settle a pull request, so by the time

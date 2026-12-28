@@ -6,7 +6,9 @@ The obligation remains failed until both the remote branch and local
 checkout and branch are gone. Only the issue's exact current-layout branch is
 owned, and only where no other configured repository derives it too; any other
 recorded name, the flat `orchestrator/issue-<n>` included, is never deleted,
-and the checkout is removed only where it is proven the issue's own.
+and the checkout is removed only where it is proven the issue's own. The
+rules are in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What a cleared split actually does").
 """
 from __future__ import annotations
 
@@ -36,23 +38,8 @@ def _ours(
 ) -> bool:
     """Whether a recorded target is THIS issue's own branch.
 
-    Asked before anything is deleted by it, because the target comes off a
-    ledger a human can edit and the call it is spent on is destructive: an
-    entry naming `main` would otherwise delete an unprotected `main`.
-
     An exact match against the one name the current layout derives for this
-    spec and issue, not a namespace test. `orchestrator/` with an
-    `/issue-<n>` tail is also the shape of ANOTHER repository's branch for
-    another issue that shares the number -- `orchestrator/other-repository/
-    issue-41` passes a prefix-and-tail reading -- and two specs sharing one
-    `target_root` is the ordinary case, not a contrived one. The flat
-    `orchestrator/issue-<n>` carries no repository at all, so it is no proof
-    either. Nor is the exact name where another configured repository derives
-    it identically, or shares the checkout directory it lives beside: that
-    name could be the other repository's issue of the same number. The number
-    comes from the issue being walked rather than from the record, so a
-    hand-edited identity cannot point the delete at a branch of somebody
-    else's.
+    spec and issue, and only where no other configured repository claims it.
     """
     if not isinstance(branch, str) or branch != _naming._branch_name(spec, issue_number):
         return False
@@ -68,24 +55,8 @@ def _reclaim_branch(
 ) -> LateGeneration:
     """Take down every surface this branch exists on, and record the answer.
 
-    Three surfaces, one obligation: the remote ref, the checkout holding the
-    branch, and the local ref itself. A remote delete that succeeded beside a
-    worktree that would not come down is not settled -- what is left is a
-    checkout on a superseded branch that the per-tick base refresh treats as a
-    pre-PR tree and goes on merging into.
-
     The two halves are attempted independently, and the entry is what BOTH
-    said. A remote that refuses is a permission or ruleset problem only an
-    operator can clear, so a local teardown conditioned on it is one that
-    waits for a human to take down a checkout the refresh is merging into
-    every tick meanwhile -- and the local half needs nothing from the remote
-    to succeed. The identity check is the one thing that does gate it: a
-    target this issue is not published under aims both deletes at somebody
-    else's branch, so nothing is attempted at all.
-
-    The local half is verified rather than trusted. Its two helpers are
-    best-effort by design and report nothing, so what decides the entry is a
-    read taken afterwards, and that read fails closed.
+    said; a target that is not this issue's own attempts neither.
 
     Recorded whichever way it went: a `failed` obligation is still an
     obligation, and writing it is what keeps the retry pointed at the same

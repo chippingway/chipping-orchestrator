@@ -6,14 +6,9 @@ Resumed creation looks for the cycle receipt before opening an issue.
 Ambiguous, closed, or already-started orphans are refused, and the close
 latch is checked again after the repository lookup.
 
-A child this pass creates leaves here with the drift baseline its seed
-records, hashed off what its create answered before anything else is asked
-of it (`child_baseline.at_creation`). A child an earlier pass recorded, or one
-adopted by its receipt, leaves with none: the create's answer died with that
-pass, and nothing retained replaces it -- the manifest renders a body that
-also names the configured base branch, remote, and mirror, which no record
-keeps, so a child reading as its manifest renders it now is no proof of what
-it was created saying.
+Adoption by receipt, and the drift baseline each child leaves with, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -70,10 +65,6 @@ def _child_issue(
 ) -> Issue | None:
     """Adopt the child this index already has, or create it exactly once.
 
-    Adoption is what keeps a retry from opening a second issue for a slice
-    that already has one: the parent's own recorded list is the register, and
-    it is written in the same durable step the creation is.
-
     None is "create nothing further", and the record says which of the two
     reasons it was: a park this step could not get past, or a cancellation a
     latched close earned while the lookup was running.
@@ -101,22 +92,16 @@ def _adopted_or_created(
 ) -> Issue | None:
     """Return the child at this index, opening one only where none exists.
 
-    Three answers in order, and the middle one is the whole point. A number
-    this generation already recorded is the ordinary resume. A marker still
-    on GitHub with no number beside it is the crash between the create and
-    the write that would have recorded it -- adopted rather than duplicated,
-    which is the only recovery for a create nothing outside GitHub knows
-    about. Only past both is an issue actually opened.
+    A recorded number first, then an orphan carrying this slice's receipt;
+    only past both is an issue actually opened.
 
-    None is a fourth answer and it belongs to the create alone: the lookup
+    None belongs to the create alone: the lookup
     above walks the repository, so the latch is asked again against the step
     that would open a real issue somebody then works. The mark it leaves is
     what tells the loop this was a cancellation rather than a park.
 
     Only an issue opened here leaves a drift baseline on the plan for its
-    seed: the create's own answer, the one proof of what it was created
-    saying. A recorded or adopted one is seeded without, keeping whatever its
-    record already carries.
+    seed.
     """
     if index < len(walk.known):
         return context.gh.get_issue(walk.known[index])
@@ -153,17 +138,10 @@ def _orphan_for(
 ) -> Issue | None:
     """The issue an earlier pass created for this slice and never recorded.
 
-    Asked only on a resumed pass. The lookup is a walk over the repository's
-    issues in every state, which is what a marker nobody indexed costs -- and
-    a first pass has nothing to find, since no earlier one has run. What says
-    an earlier one did is the expected count already standing on the parent
-    before this pass wrote its own.
+    Asked only on a resumed pass.
 
     A candidate a human has since closed, or moved off the label a child is
-    born on, is refused rather than adopted. Reopening or re-labelling it
-    would undo a deliberate act on an issue this orchestrator had not even
-    attributed yet, and creating a second one beside it would be worse -- so
-    the transaction parks and lets them say which they meant.
+    born on, is refused rather than adopted.
     """
     if not walk.resumed:
         return None
@@ -186,17 +164,7 @@ def _orphan_for(
 def _sole_receipt(orphan: Issue, marker: str) -> bool:
     """Whether this candidate carries THIS receipt and no other slice's.
 
-    The lookup that found it matches a marker as a substring, which is all a
-    body search can do -- and a body carries agent-declared scope above the
-    marker this transaction stamped in. An issue whose body holds two child
-    receipts answers the search for either slice, so adopting on the strength
-    of the match alone lets one issue be recorded as two children of the same
-    split, each seeded with the other's scope.
-
-    Declared scope carrying a receipt is refused where it is declared, so this
-    can only be an issue an older binary created or a human edited. It is
-    still asked, because those are exactly the issues nothing else vouches
-    for. A body that could not be read carries no receipt this can point at
+    A body that could not be read carries no receipt this can point at
     and is refused the same way.
     """
     body = getattr(orphan, "body", "") or ""

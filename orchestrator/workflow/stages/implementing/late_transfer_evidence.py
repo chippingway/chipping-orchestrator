@@ -4,7 +4,9 @@
 
 The recorded PR, frozen PR, and lease must name the same publication.
 A remote already on the rewrite is admitted only when an outstanding
-permission accounts for that exact rewritten commit.
+permission accounts for that exact rewritten commit. The permit these terms
+belong to is on `docs/state-machine.md#pinned-state` ("Exemption identity
+and rotation").
 """
 from __future__ import annotations
 
@@ -56,19 +58,14 @@ def _unusable_evidence(
 ) -> str:
     """Why this evidence names no rewrite at all, or "".
 
-    The kind is bounded because what a member licenses is a commit the
-    orchestrator produced itself, out of commits it can name both ends of; a
-    spelling this build does not authorize describes a rewrite nothing here
-    made. The STAGE beside it is held to that kind rather than merely to being
-    a stage a publication is entered from: the two are one claim about which
-    rewrite this workflow made and where, so a `conflict_rebase` offered from
-    `validating` or a `squash` from `resolving_conflict` describes a rewrite
-    that stage does not make -- and checked a field at a time each half passes
-    while the pair is evidence nothing here produced. Every other field is
-    held to the shape it claims for the reason each pinned end is: an
-    abbreviation is not a commit and a value that cannot name a pull request
-    is not one, so a permit granted over either would rest on evidence no
-    later reader could check.
+    The kind is bounded to rewrites this build authorizes, and the STAGE is
+    held to that kind as one pair; why, with the pairings, is in
+    `docs/state-machine.md#pinned-state` ("Late generation state", the
+    accepted candidate's entry).
+    Every other field is held to the shape it claims: an abbreviation is not
+    a commit and a value that cannot name a pull request is not one, so a
+    permit granted over either would rest on evidence no later reader could
+    check.
     """
     if rewrite.kind not in _rewrite_values.LateRewriteKind:
         return _UNKNOWN_KIND.format(kind=rewrite.kind)
@@ -97,11 +94,11 @@ def _disagreeing_publication(
     """Why the rewrite is not against the publication this call froze, or "".
 
     The entry is this call's own fresh reading of that pull request, taken
-    before any effect and refused unless it came back open and standing on the
-    head the caller established -- so a rewrite whose every term matches it is
-    one made against a pull request confirmed open and unmoved this tick. Read
-    a second time here, the answer could only be a later one than the head the
-    force-push is already leased against.
+    before any effect; which heads it admits is
+    `late_overflow._PublicationReading.standing_head`'s rule, and which of
+    them this permit accounts for is `_standing_where_the_permit_left_it`'s.
+    Read a second time here, the answer could only be a later one than the
+    head the force-push is already leased against.
 
     The pull request the ISSUE records is asked beside it, because the entry
     proves the pull request was read and not that it is still the one this
@@ -142,12 +139,7 @@ def _standing_where_the_permit_left_it(
     The REWRITTEN commit is the other, and only while the permission is still
     outstanding. A pull request standing there is this permit's own push
     having landed -- nothing else force-pushes that object under that lease --
-    and what is missing is the receipt behind it. Refused as a moved remote,
-    the recovery would remeasure a squash the pull request already carries and
-    route an oversized one straight back into adjudication with the work
-    already published. Admitted, the permit re-proves everything else and the
-    republication is the leased no-op it should be, which is what lets the
-    receipt behind it settle the debt the grant made durable.
+    and what is missing is the receipt behind it.
 
     Phase-aware, because that is the whole of what makes it safe: a spent
     permission accounts for no outstanding push, so past the receipt this head

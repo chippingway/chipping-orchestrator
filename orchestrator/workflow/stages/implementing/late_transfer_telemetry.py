@@ -1,37 +1,17 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a settled transfer says on the streams, once it is durable.
+"""What a settled transfer says on the streams, after the write carrying it.
 
 The observability half of the far end of the transfer. `late_rotation` decides
 what a landed publication does to the permission that licensed it -- spend it,
 drop it, or leave it standing -- and this owner says what the stream is told
-once that decision is on the comment. Split because they answer to different
+once the write carrying that decision has returned. Split because they answer to different
 readers: the decision is a claim about the pinned state, held to the permit and
 to the rollback's rule, while the record is a claim about work that moved, held
 to a field list two sinks and every query over them are written against.
-
-Reached from the push tail rather than from the rotation, and only on the far
-side of the pinned write it stages, which is what makes the order a property of
-the call site rather than an instruction one owner is trusted to honour. A
-record of a verdict that moved is worth nothing if the write carrying the move
-was refused -- and a refused write ends the tick, so there is no road on which
-the transfer stands reported and unsettled.
-
-One record, and one family. A transfer carries a decision a human already made
-onto the object that replaced the one they made it about, so a second
-`late_verdict` on the stream would read as a second adjudication of work nobody
-was asked about twice -- and a rotation that moved no verdict says nothing at
-all, because a permission left standing and one this publication went past
-both leave the exemption exactly where the adjudication put it.
-
-Once is also what the write behind the record is for. The settlement keeps the
-proof it was taken on -- which reading showed the push had landed, the one fact
-nothing later could re-derive -- on the comment precisely so a process lost
-between the settlement and this record leaves the next reader something to
-report from. A comment still carrying one therefore MEANS a report is owed, so
-the drop is this owner's own last step rather than a caller's: left standing,
-it would say a settled transfer had never been announced for as long as the
-issue lives.
+The record, and why there is one, is in
+`docs/observability.md#audit-event-log-event_log_path` ("Late-split records
+(both sinks)").
 """
 from __future__ import annotations
 
@@ -61,12 +41,12 @@ log = logging.getLogger("orchestrator.workflow")
 def _reports_the_transfer(
     gate: _late_gate_models._Gate, rotation: _rotation._Rotation,
 ) -> None:
-    """Write the one record a settled transfer leaves on both sinks.
+    """Attempt the one record a settled transfer leaves on both sinks, then drop its proof.
 
-    Reported once the move is durable rather than beside it, because a record
-    of a verdict that moved is worth nothing if the write carrying the move
-    was refused -- and a refused write ends this tick, so there is no road on
-    which the transfer stands unreported.
+    Reported after the write carrying the move returns rather than beside it,
+    so a write that raised reports nothing; one the pinned writer declined
+    without raising is not told apart. The emission fails open, so the proof
+    is dropped behind it whether or not either sink took the record.
 
     The pair the record carries is the pair the exemption moved ONTO, since
     that is what a later measurement of this same work would be joined on, and
@@ -77,11 +57,7 @@ def _reports_the_transfer(
     reason -- the rewrite names the stage it was entered from, which a tail
     reached from anywhere cannot re-derive.
 
-    Silent where nothing moved, which is both roads the rotation stages
-    without a rewrite behind it: a permission no permit vouched for and one
-    the publication went past each leave the exemption where the adjudication
-    put it, and a stream told about them would be describing a transfer that
-    did not happen.
+    Silent where nothing moved (`_Rotation.is_reportable`).
     """
     if not rotation.is_reportable:
         return
@@ -104,17 +80,16 @@ def _reports_the_transfer(
 def _reports_a_settled_transfer(gate: _late_gate_models._Gate) -> bool:
     """Make the record a settled transfer is still owed, where it owes one.
 
-    The window the proof on the comment exists for: the settlement is durable,
-    the record behind it never reached the sinks, and which reading proved the
-    push is the one fact nothing later could re-derive. The record is made from
-    what the comment carries and the proof is dropped behind it, through the
-    same two steps a settlement's own tail takes -- so a tick that finds the
-    proof gone has nothing left to say, which is what stops every later poll
-    reporting the same move again.
+    Why a standing proof owes a record is `late_rewrite_proof` under
+    `docs/state-machine.md#pinned-state`. The record is attempted from what
+    the comment carries and the proof is dropped behind it, through the same
+    two steps a settlement's own tail takes -- so a tick that finds the proof
+    gone reports nothing, while a drop that did not land can let a later poll
+    report the same move again.
 
-    Answers whether it reported anything. Silent where nothing is owed, a
-    proof this build cannot read included: that one is damage, and the roads
-    that ask park on it rather than reaching here.
+    True where it made that attempt, whether or not either sink took the
+    record. False, with nothing emitted, where nothing is owed, a proof this
+    build cannot read included.
     """
     proof = _rewrite_reading.unreported_transfer(gate.state)
     if proof is None:
@@ -134,24 +109,21 @@ def _reports_a_settled_transfer(gate: _late_gate_models._Gate) -> bool:
 def _forgets_the_reported_proof(
     gate: _late_gate_models._Gate, rewrite: _rewrite_values.LateRewrite,
 ) -> None:
-    """Drop the proof the record above was made from, durably.
+    """Drop the proof the record above was made from, and write the drop.
 
-    Ordered strictly after the record, and made durable HERE rather than left
-    for the caller, because the caller's next write is not guaranteed: the push
+    Ordered strictly after the record, and written HERE rather than left for
+    the caller, because the caller's next write is not guaranteed: the push
     tail's own write is the one that settles the transfer and it is already
-    behind this call. A proof left standing is not inert -- it is what says a
-    report is still owed -- so every later tick that reads it would announce
-    the same transfer again.
+    behind this call.
 
     It is the one write in this domain that carries nothing but the fact that
     something has already been said, and it costs a request on the rare tick a
     verdict actually moves.
 
-    A write GitHub refuses leaves the proof on the COMMENT, which is the safe
-    way round: the record has been made and a later tick reading that comment
-    may make it again, rather than a settled transfer nobody ever announced.
-    So it is logged and the tick carries on -- this call is the last thing the
-    push tail does, so the staged drop it leaves behind reaches no reader.
+    A write that raises an ordinary exception is logged and the tick carries
+    on with the drop still staged for a later write; nothing reads the comment
+    back, so a later tick that still finds the proof may report the move
+    again. `RecordRefused` propagates instead.
     """
     _rewrites.forget_transfer_proof(gate.state)
     try:

@@ -4,7 +4,11 @@
 
 The wire values identify persisted steps. In-flight boundaries protect the
 window where a child exists before its ledger entry, and settled-split
-boundaries distinguish completed work from a candidate still awaiting a count."""
+boundaries distinguish completed work from a candidate still awaiting a count.
+
+What each boundary means on the record is in
+`docs/state-machine.md#pinned-state` ("Late generation state").
+"""
 from __future__ import annotations
 
 from enum import StrEnum
@@ -31,10 +35,11 @@ class LatePhase(StrEnum):
 
 
 # The boundaries a split TRANSACTION owns. A record standing at one of them
-# has begun creating children and may be mid-loop, and that is the only thing
-# saying so in the window where nothing is recorded yet -- a child is created
-# before the write that records it, so the ledger is empty and the phase is
-# the whole evidence.
+# is inside that transaction, which may have created a child it has not
+# recorded yet -- a child is created before the write that records it, so the
+# register can be short of the children on GitHub. The phase, with the
+# expected-children count written beside `splitting`, is what says the
+# transaction got that far (`late_cleanup_proof._split_began`).
 IN_FLIGHT_PHASES = frozenset((
     LatePhase.SNAPSHOTTING,
     LatePhase.SPLITTING,

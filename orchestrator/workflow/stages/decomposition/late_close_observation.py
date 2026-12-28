@@ -6,12 +6,8 @@ Receipt claims serialize posts and scans. A later reopen cannot erase a
 close already observed, and a receipt over a retired cycle reconstructs its
 cancellation before any new work can start.
 
-Each of them answers as a pass under the issue's writer claim: a close is tied
-to the cycle a read confirms, a receipt memo names the cycle it was posted
-for, and a close another poller on this host -- or this process -- restarted
-the cycle past ends nothing. A record admission refuses ties a close to no
-cycle and is owed no receipt: the reading is kept, as a read that failed
-keeps it, and nothing is posted or remembered for it.
+The receipts, their claims, and the cycle each close is tied to are in
+`docs/state-machine.md#stage-handlers` ("Closed-owner cleanup sweep").
 """
 from __future__ import annotations
 
@@ -67,63 +63,17 @@ def _record_observed_close(
 ) -> bool:
     """Write down, on the thread, a close no pass could be handed.
 
-    The durable half of an observation the polling thread is holding, and a
-    COMMENT rather than a pinned write for the reason the observation had to
-    be held in the first place: the pinned comment is written whole, and a
-    second writer racing the worker that owns the issue would drop whatever
-    that worker recorded in between. A comment is added, so it races nothing.
-
-    What reads it back is the process AFTER this one. The latch covers every
-    observation this process makes -- the run holding the issue asks it before
-    every step the remote keeps -- and what no latch survives is a restart, so
-    the receipt is here for the tick that comes up against a cycle a dead
-    process was already ending.
-
     Skipped where there is nothing to end: an owner with no cycle, and one
     whose record already carries the mark. Skipped too where the thread
-    already says it, since a receipt is one sentence rather than one per poll
-    that observes the same close -- and where this reading already put one
-    there for the cycle the record still names, which costs no thread walk.
-    A receipt it put there for another cycle says nothing of this one.
-
-    Retried, though, for as long as the thread does not have one. Raising
-    here would cost the tick that was posting it, so a refusal is logged and
-    the latch carries the observation meanwhile -- but a latch is memory, and
-    an observation whose receipt never landed is one a restart takes away
-    entirely. So the memo that suppresses the second attempt is written by
-    the attempt that SUCCEEDED, and every later poll tries again until one
-    does. One that posted nothing -- its close tied to no cycle the record
-    names, or nothing for it to end -- writes no memo either: it would send
-    the next poll that reads a fresh close straight past the receipt that
-    close is owed.
-
-    Under a claim, because asking and posting cannot be made one operation.
-    The claim is what stops two polls in that gap -- a worker's failed pass
-    and the next tick's enumeration meet there -- from walking the same
-    receipt-less thread and posting one apiece, and it carries the GENERATION
-    of the reading it was taken for: a cleanup settling the observation
-    mid-post has already dropped the memo on purpose, and re-creating it
-    would suppress the next close's receipt for a reading nobody holds. Handed
-    back either way, since a claim over an attempt that ended would suppress
-    every later poll's receipt for good.
+    already says it, or where this reading already put one there for the
+    cycle the record still names, which costs no thread walk. An attempt
+    that fails is logged, not raised, and the reading is kept.
 
     Answers whether the reading is one a later pass still has to be handed,
-    off the SAME record read the receipt was written from. The two questions
-    were once asked of two reads, and two reads of a record a worker is
-    writing can disagree: one saw a cycle and kept the observation while the
-    other saw the retirement behind it and left the thread saying nothing, so
-    the reading survived in memory alone and a restart took it. One read
-    answers both, and a read that established nothing keeps the reading --
-    which is the answer a request that failed is entitled to give, and the
-    one a record admission refuses gets: it names no cycle and discharges
-    nothing, so no receipt is posted or remembered and the reading is kept.
+    off the SAME record read the receipt was written from. A read that
+    established nothing, or a record admission refuses, keeps the reading.
 
-    `polled` is the object the caller already has, where it has one. The
-    enumeration writes the receipt from the issue it just listed rather than
-    fetching the same one again, which is the whole of what asking at poll
-    time costs over asking at the end of a pass: one pinned read -- and the
-    issue and record reads behind it that confirm the close where the record
-    names a cycle it would end.
+    `polled` is the object the caller already has, where it has one.
     """
     claim = _observation_receipts.claim_receipt_post(spec.slug, issue_number)
     if claim is None:
@@ -165,22 +115,12 @@ def _observed_close_posted(
     (`landed`), or there is nothing for it to say -- an owner with no cycle a
     close would end, which is a state no later reader needs a receipt for and
     the caller drops the reading on. A record admission refuses names no cycle
-    and discharges nothing (`None, False`): it is no record of an owner with
-    nothing to end, whatever this process holds about the cycle it does not
-    name, so nothing is scoped or posted and the caller keeps the reading.
+    and discharges nothing (`None, False`).
 
     A close that is not this cycle's to post for is answered for and NOT
-    discharged, since a later close may yet be. The scope is taken
-    only off a close standing between two record reads naming this cycle, so
-    the issue is always read again behind the record, and the record again
-    behind that: a `polled` issue is older than the claim, and a caller
-    alongside this process's own writer can have that writer reopen and
-    restart the issue between any two of its reads. A record that moved there
-    ties the close to neither cycle -- nothing is scoped, posted, or
-    remembered off it, and the next poll reads again. Anything else -- a close
-    latched earlier, or one reopened before it could be confirmed -- is posted
-    for only where the latch already ends that cycle (`close_ends`), since a
-    receipt would end it for a close that may predate it.
+    discharged, since a later close may yet be: one whose record moved
+    between the two record reads that confirm it, or one the latch does not
+    end (`close_ends`).
     """
     issue = gh.get_issue(issue_number) if polled is None else polled
     state = gh.read_pinned_state(issue)
@@ -217,23 +157,11 @@ def _mark_observed_close(
 ) -> bool:
     """Mark a live cycle on an issue the POLL read closed, and say if the tick stops.
 
-    The dispatcher's own reading, applied where it can still change
-    something. It is BOUND to the task rather than re-derived because the
-    worker refetches the issue after the poll classified it: a human who
-    reopens in that window would have the fresh object say open, and the
-    close the poll saw would be gone with nothing left to end the cycle.
-
     Nothing to do where the record carries no cycle or already carries the
     mark, which is every closed issue but the narrow window this exists for.
 
-    The poll is older than this pass's writer claim, and another poller on
-    this host may have settled the cycle its close ended and started a fresh
-    one in between. So the close is tied to the cycle first: an issue the
-    refetch still finds closed ends whatever cycle the record names; a latch
-    scoped to a cycle ends that one; and an unscoped close ends the record's
-    cycle where no other poller has held the issue since `read_at`, the moment
-    the poll read before listing -- latched here as a fresh reading, merged
-    into the enumeration's latch. Anywhere else the cycle is left live, but
+    `read_at` is the moment the poll read before listing. A close that cannot
+    be tied to the record's cycle leaves the cycle live, but
     the handler is not run either, since its barriers would read the latch as
     a close of this cycle: the tick stops, and the cleanup pass the latch
     routes the issue to settles it.
@@ -271,25 +199,9 @@ def _closed_under_a_label(
 ) -> _late_models.LateGeneration:
     """Mark a live cycle whose owner this dispatch can see is already closed.
 
-    The cleanup route takes a closed owner on either label an adjudication
-    runs under, so what reaches HERE closed is one whose label names an
-    ordinary terminal instead: the `implementing` an authorized settlement
-    hands the issue to a moment before it retires the cycle. A close landing in
-    that window is one nothing else would ever end -- the terminal arc that
-    label names drains a merged pull request or a human close and writes the
-    late record off nowhere, and the relabel guard beside it merely puts
-    `decomposing` back, which a reopen before the next tick takes away again.
-
-    An observed close ends the cycle, so it is marked here and the ending
-    below runs from the mark like any other. Costs no request: the reading is
-    the issue this guard was handed, and the record is the one it already
-    read.
-
     This is the FRESH reading, taken of the issue the worker refetched. The
     poll's own is bound to the task and applied by `_mark_observed_close`
-    ahead of this guard, because a human who reopens between the two would
-    otherwise take it away -- so the two together cover a close whichever
-    side of the refetch it landed on.
+    ahead of this guard.
     """
     if generation.cancelled or not _issues.issue_is_closed(issue):
         return generation
@@ -310,29 +222,8 @@ def _inherited_close(
 ) -> _late_models.LateGeneration:
     """Adopt a close a process that is gone observed and never settled.
 
-    An in-memory latch dies with the process holding it, and a close observed
-    against a worker is exactly the reading no tick after that process has any
-    other way to take: the issue may well be open again, and its record still
-    says the cycle is live. So the thread is asked, and a receipt there is as
-    good as the reading that produced it -- the cycle is marked cancelled
-    here, and the ending below runs from the mark like any other.
-
-    Asked ONCE per owner and cycle, which is what keeps it off the wire in
-    the steady state. What it recovers is an observation a DEAD process was
-    holding; every observation this one makes is in the latch already, and the
-    latch costs no request at all. So a thread that carries no receipt is
-    walked on the first tick that sees this owner on this cycle, and again only
-    once another poller on this host has held the issue since: that poller
-    posts its receipts under its claim, and may have died before marking what
-    it observed.
-
-    Once it has actually ANSWERED and what it found is durable, that is. A
-    claim standing over a walk that raised -- or over a receipt whose mark
-    the write below never landed -- would send every later tick straight past
-    the receipt and on to the live stage handler, which is the one thing this
-    exists to prevent: so the mark is written inside the claim, an exception
-    leaving it hands the claim back, and the tick fails where it stands,
-    exactly as the pinned read above it does.
+    The mark is written inside the walk's claim, so a walk or a mark that
+    raises hands the claim back and fails the tick where it stands.
     """
     if generation.cancelled:
         return generation
@@ -360,25 +251,12 @@ def _latched_close_ends(
 ) -> bool:
     """Mark a latched close on this owner, and say whether the walk stops.
 
-    The barrier a handler already inside its own walk takes. The dispatcher's
-    guard asked the same question before the label became this call, but a
-    dependency-graph scan is a request per child and the poll runs beside it:
-    a close latched in the middle of one reaches no other pass, and what the
-    walk would otherwise do next is reclaim a remote, hand the issue its
-    terminal, or start an agent on a child.
-
-    Marking is the whole of what happens here, which is the same bargain the
-    post-agent guard makes: the mark says the cycle is over, every gate below
-    reads it, and what the remote is still owed is settled by the ending --
-    from the closed-owner sweep if the issue is closed by then, and from the
-    dispatcher's own guard if a human has reopened it. Doing that work HERE
-    would be doing it on a reading this walk cannot trust.
+    Marking is the whole of what happens here: every gate below reads the
+    mark, and the ending settles what the remote is still owed.
 
     True only where there is a cycle to end, and where the latched close ends
-    THIS one (`close_ends`): one scoped to a cycle another poller on this
-    host, or this process, restarted from is no close of the cycle this walk
-    holds. An umbrella the initial decomposer made carries no generation, and
-    a latched close against one is a closed issue the ordinary terminals own.
+    THIS one (`close_ends`). An umbrella the initial decomposer made carries
+    no generation, and the ordinary terminals own a close latched against it.
     """
     generation = _late_state.read_late_generation(state)
     if not generation.is_present or not _observations.close_ends(
@@ -402,24 +280,8 @@ def _retired_close_adopted(
 ) -> _late_models.LateGeneration | None:
     """Put back a cycle a retirement dropped, if a close was seen inside it.
 
-    The one window the reinstatement behind the retirement write cannot cover
-    for itself: that barrier is this process's memory, and a process that dies
-    between the write and it leaves a record with no cycle identity and a
-    receipt on the thread naming one. Nothing else would ever look at that
-    receipt -- the guard above returns on a record with no cycle, and the
-    closed-owner sweep reads the same field to decide anything is owed.
-
-    So the retirement records which cycle it dropped, and this is what reads
-    it back. The thread is asked once per owner and cycle, and again once
-    another poller on this host has held the issue since, under the same
-    claim the inherited-close scan takes and for the same reason: what it
-    recovers is an observation a DEAD process was holding, and one this
-    process makes is in the latch already.
-
-    The latch answers first, and costs nothing: a close held scoped to the
-    very cycle the record says it retired was read while that cycle was live,
-    or inside a retirement another poller noted on the claim, whose barrier
-    never saw it -- a close of that cycle, adopted as a receipt would be.
+    The latch answers first, and costs nothing, for a close held scoped to
+    the very cycle the record says it retired.
     Only its SCOPE answers: the record keeps the correlation long after its
     window closed, so a close nothing tied to a cycle would reconstruct a
     split that already finished.
@@ -435,10 +297,8 @@ def _retired_close_adopted(
     like any other.
 
     None wherever there is nothing to adopt: a record no retirement wrote, a
-    thread that carries no receipt for the cycle it names, and a walk that
-    could not answer -- which hands its claim back and leaves the tick to the
-    dispatcher's own per-issue isolation. So does a mark that could not be
-    written, which is made inside the walk's claim for that reason.
+    thread that carries no receipt for the cycle it names, or a walk this
+    process no longer owes. A walk or a mark that raises hands the claim back.
     """
     retired = _endings.read_retired_cycle(state)
     if retired is None:

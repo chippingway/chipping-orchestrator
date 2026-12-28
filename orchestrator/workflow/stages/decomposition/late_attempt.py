@@ -2,9 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """A late agent attempt and the retry accounting its pre-spawn write must omit.
 
-The attempt identity is durable before the process starts, while its retry
-charge stays in memory until a completion is recorded. Close-latch checks
+The attempt identity's pinned write is attempted before the process starts,
+while its retry charge stays in memory until a completion is recorded.
+Close-latch checks
 restore the unspent counters before cancellation can write them.
+
+The persisted run and its retry accounting are in `docs/state-machine.md#pinned-state`
+("The late run" and "The retry budget").
 """
 from __future__ import annotations
 
@@ -18,13 +22,14 @@ from orchestrator.workflow.stages.decomposition import (
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition, _LateRun
 
-# The per-issue accounting the pre-spawn write leaves exactly as it found it:
-# every field the shared gate charges a fresh spawn against, which is what
-# this has to mirror rather than a subset of. They move together -- an expired
-# window is reopened at zero before the count is incremented, and the attempt
-# a continuation bought is decremented beside that same count -- so a set
-# missing one of them refunds half a spend: the run this tick then declines
-# would cost the issue a human's continuation while handing its counters back.
+# The per-issue accounting the pre-spawn write leaves as it found it (a null
+# field read as absent): every field the shared gate charges a fresh spawn
+# against, which is what this has to mirror rather than a subset of. They move
+# together -- an expired window is reopened at zero before the count is
+# incremented, and the attempt a continuation bought is decremented beside
+# that same count -- so a set missing one of them refunds half a spend: the
+# run this tick then declines would cost the issue a human's continuation
+# while handing its counters back.
 _ACCOUNTING_FIELDS = (
     "retry_count", "retry_window_start", "retry_cap_continued",
 )
@@ -34,15 +39,6 @@ def _latched_stop(
     context: _LateContext, unspent: dict,
 ) -> _LateDisposition | None:
     """Ask the close latch with the retry accounting handed back.
-
-    The latch is asked twice on the way to a spawn, and both times the slot
-    this tick charged is sitting in memory: the gate takes it before the
-    first, and `_begin` puts it back on after the write it holds it out of.
-    A latch that fires ends the cycle with a write of its own -- and what
-    that write would carry is a spend for an agent that never started, which
-    is the one thing a declined run may not leave behind. The attempt a
-    continuation bought is spent by the same gate, so it is handed back by
-    the same move.
 
     Put on again only where the tick goes on to spawn. Where it stops, the
     accounting stays as the issue had it and the cancellation records exactly
@@ -61,16 +57,8 @@ def _begin(
 ) -> None:
     """Record what this run IS, and the phase it reached, before it starts.
 
-    Deliberately NOT the accounting. The identity of the attempt has to be
-    durable before the agent starts -- it is what a crashed tick reads back
-    instead of paying for a second run -- but the retry slot this run holds
-    must not be, because a run the tick then declines is one every other stage
-    drops by returning without writing. Flushing the slot here would spend the
-    issue's daily budget on a run whose outcome nothing kept, so a shutdown
-    sweep landing on late adjudication over and over could exhaust the cap
-    without ever producing an answer. So the write goes out with the counters
-    as they stood, and the increment becomes durable only on a path that
-    records what the run decided.
+    Deliberately NOT the accounting: the write goes out with the counters
+    as they stood, and the in-memory increment is put back behind it.
     """
     # Past this point the tick has an agent's answer to report, so a park it
     # takes is news even when it carries the reason the last one did: a second
@@ -91,10 +79,11 @@ def _accounting(state: PinnedState) -> dict:
 
 
 def _apply_accounting(state: PinnedState, accounting: dict) -> None:
-    """Put the retry accounting back to exactly the values captured.
+    """Put the retry accounting back to the values captured.
 
-    A field that was absent is dropped rather than written as null, so a
-    round trip through here leaves the pinned comment as it found it.
+    A field captured as None -- absent or explicitly null -- is dropped
+    rather than written as null, so a round trip keeps every value while
+    an explicit null comes back absent.
     """
     for name, counted in accounting.items():
         if counted is None:

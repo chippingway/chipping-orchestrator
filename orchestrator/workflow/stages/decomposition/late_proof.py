@@ -8,14 +8,11 @@ published road alone: a candidate nothing had published has no head to be
 compared against, and the search that finds its pull request belongs to the
 reconciliation above.
 
-Two heads qualify and every other one is external movement. The frozen head is
-the ordinary answer -- nothing has touched the pull request since the reading
-the verdict was taken over, and the push that verdict earns is still owed. The
-other is the accepted candidate WHERE THE RECORD vouches for having put it
-there, which is this settlement's own push having landed before the tick died.
-Read as movement, that one would refuse the very publication this verdict made,
-forever; recognized, the retry finishes the label and the retirement it never
-reached and pushes nothing a second time.
+Which heads qualify, and the records that vouch for this settlement's own
+push having landed before a crash, are in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`
+("An authorized settlement publishes, then continues at the stage it came
+from").
 
 The refusal is owned here as well. Every reconciliation that could not confirm
 what it read ends in the same park -- publishing on the strength of a reading
@@ -64,22 +61,6 @@ def _reconciled_head(
 
     The other is the ACCEPTED CANDIDATE where the RECORD says this road put
     it there, and it is this settlement's own push having already landed.
-    That push happens before the relabel and the retirement, so a tick that
-    died in between comes back to a live generation over a pull request the
-    commit is already on -- and read as movement, the one thing that would be
-    refused forever is the publication this very verdict made. Recognized,
-    the tick carries on from where it stopped: nothing is pushed a second
-    time, and the label and the retirement it never reached are what it
-    finishes.
-
-    The record is what qualifies it, and asking for one is the whole of the
-    safety. On a FRESH pass this call runs before the exemption, the approval,
-    and the push behind them, so nothing of this workflow's has touched the
-    remote yet: a pull request that moved off the frozen head onto the
-    candidate moved because something else -- an agent that pushed its own
-    commit is the plain case -- put it there, and taking that for a landed
-    settlement would publish and hand on a candidate the adjudication was
-    never allowed to release. It refuses with every other moved head instead.
     """
     head = _formats.as_hex(observed, _formats.COMMIT_LENGTHS)
     if head and head == _this_settlements_own_push(context):
@@ -97,30 +78,8 @@ def _reconciled_head(
 def _this_settlements_own_push(context: _LateContext) -> str:
     """The accepted candidate where a record vouches for its push, or "".
 
-    The two halves of the one window this road opens, and each is durable
-    where the candidate on its own is not. The approval is written with the
-    exemption in the write immediately ahead of the push and says this
-    settlement owes exactly that commit a publication; the receipt is written
-    by the push itself, in the same write that drops the approval, and says
-    the commit reached the remote. A crash anywhere past that write leaves one
-    of the two on the pinned comment, so the retry recognizes the publication
-    it made -- and a pass that has written neither has made no push to
-    recognize.
-
-    The receipt is read with the head it REPLACED, which is what dates it to
-    this settlement. It is never cleared, so on its own it goes on naming a
-    commit this issue published rounds ago -- and where the accepted candidate
-    IS that commit, a pull request somebody rewound onto it would read as this
-    settlement's push having landed. The head this verdict was measured over
-    is the one this settlement's push was pinned to, so a receipt recording
-    any other head belongs to some earlier publication and answers for
-    nothing.
-
-    The pull request the receipt names is read with them, because the head
-    cannot supply it: a branch pushed from that head before, onto a publication
-    since closed and REPLACED by another on the same ref, dates a receipt to
-    this settlement while the push it records went somewhere else. Held to the
-    number the verdict was frozen on, the three together name one publication.
+    Vouched for by the approval, or by the publication receipt read with the
+    head this verdict was measured over and the pull request it was frozen on.
     """
     candidate = context.generation.candidate_sha
     vouched = (

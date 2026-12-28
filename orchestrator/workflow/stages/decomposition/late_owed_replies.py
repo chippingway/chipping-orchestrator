@@ -2,26 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The trusted replies an adjudication still owes a whole quote.
 
-The late adjudicator reads the conversation through the bounded excerpt every
-conversation-carrying prompt shares, and that excerpt keeps the thread's TAIL.
-Two roads consume a reply on the adjudicator's behalf -- the answer that
-reopens a categorized question, and the words beside the continue that lifts
-a spent budget -- and both consume it ahead of the spawn gates, into every
-baseline, `user_content_hash` included. A reply longer than the excerpt, or
-one followed by enough conversation, would then be recorded as answered while
-the agent it was spent on read only its end; a run a gate refused would have
-read nothing of it at all.
-
-So those roads record what they spent as OWED, by comment id, on the
-generation itself. Every late run quotes the owed replies whole beside the
-excerpt until one has actually answered them: an adjudicator whose verdict is
-recorded over them, or a developer revision whose reconciliation re-measures
-a candidate off a run that neither timed out nor stopped before it worked.
-Nothing short of that repays them -- a run refused at a spawn gate, paused,
-or killed; one stopped by its timeout; one whose CLI stopped on its quota
-before it said a word; a reply nothing could parse; a revision whose
-reconciliation parked, a question over an unchanged commit among them -- so
-the replies stay owed for the run that does.
+Replies consumed on an adjudication's behalf are recorded as OWED, by
+comment id, on the generation itself, and every late run quotes them whole
+beside the bounded excerpt until one has actually answered them. Which roads
+owe a reply and which runs repay it are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 
@@ -59,9 +45,7 @@ def _repaid(context: _LateContext) -> None:
 
     In memory as well: it lands with the write that records that answer, so a
     run nobody reconciles -- one a pause or a shutdown ended -- leaves the debt
-    exactly where it was. A run that answered nothing is never asked about
-    here -- a timeout, a quota stop, a refused verdict, a revision that
-    parked -- so its debt stands too.
+    exactly where it was.
     """
     if context.generation.owed_replies:
         context.generation = replace(context.generation, owed_replies=())

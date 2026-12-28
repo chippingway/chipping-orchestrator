@@ -2,51 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a late developer revision freezes before its launch, for the capture of the report it finishes on.
 
-The developer a human's guidance buys under a late adjudication
-(`late_revision`) finishes on a report outcome when it committed a change or
-its report had to change, and that return is the one thing that answers the
-guidance: a live hold, a lost write, or a restart that discards it would leave
-the guidance unread and the paid run lost. So the launch carries this road
-(`road`), and the shared coordinator captures a return that finished on a
-READY or VERIFIED report as it comes back
-(`implementing/completion_roads.CompletionRoad.captures`), for the
-dispatcher's recovery to finish with no developer run (`captured_revision`).
-An `ACK:`, a question, and a run that failed or did not finish earn none: they
-keep their accounting alone, as before.
-
 The road is `late_revision`, recorded under `workflow:decomposing`, and it
 settles its own input (`completion_routes.RouteContract.settles_input`): the
 guidance the run was handed is consumed by the reconciliation that answers it,
 in the late baselines, the shared reply boundary, and the issue-wide
-requirements baseline alike, never by the report's later settlement. What it
-freezes is the reading the revision's prompt was cut from -- the conversation
-a fresh or replacement spawn is re-grounded with included, rendered off that
-same reading (`late_revision._resumed`) -- its requirements
-revision, and its consumption as the two pairs a recovery holds a reading of
-the thread to again (`_consumed`) -- the newest trusted comment the reading
-counted, which a cut of the thread at that comment fingerprints exactly as the
-launch did, and the requirements it hashed to. Its handoff is frozen over the
-records that say which candidate the run answered, what its prompt quoted, and
-where that candidate stands (`FROZEN`): the cycle and generation, the frozen
-candidate and base, the phase, the late baseline's comment watermark and the
-replies owed a whole quote -- which, with the thread cut where the reading
-counted, select every guidance comment the prompt quoted -- the route
-bookkeeping a hold on the pair still owes (`late_spends`), the publication
-group a post-publication generation was entered on, the pull request, and the
-code-publication receipt, through which a pull request still standing on the
-commit last published there -- the head a post-publication candidate was built
-on -- is admitted (`completion_frozen.published_over`). None of those moves
-while a capture holds the stage, so one moved since is another road's or a
-human's -- an obligation an operator added among them, which the run was never
-quoted, or a handoff the pair now owes -- and the run no longer the answer the
-cycle is owed. The measurement
-taken over the pair is not among them: the reconciliation measures the
-candidate again from scratch, whatever the record says it measured before.
-
-What becomes of the capture once the reconciliation answers the run -- handed
-to the delivery in the very commit that re-measures the candidate, kept
-pending where the comment has no room for that commit, withdrawn behind a park
--- is `late_revision_landing`'s.
+requirements baseline alike, never by the report's later settlement. None of
+the `FROZEN` records moves while a capture holds the stage, so one moved since
+is another road's or a human's, and the run no longer the answer the cycle is
+owed. Why the return is captured, and how a held capture is finished, are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 

@@ -2,33 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The immutable copy every child of a split is cut from, taken before any.
 
-Snapshot-first is the whole ordering rule of the split transaction, and it is
-not a preference. A split ends with the parent's branch superseded, its pull
-request closed, and the parent itself an umbrella that implements nothing --
-so once children exist, the only thing standing between them and the work they
-were told to reuse is this ref. A child created ahead of it would be a child
-pointed at a branch a merge, a force-push, or an auto-delete may already have
-taken away.
-
-Three steps, and each is durable before the one after it:
-
-**The intent goes down first.** The ref this generation will write is derived
-from its own identity and recorded on the obligation ledger BEFORE anything is
-pushed, because a push that landed and a process that died a statement later
-are indistinguishable from the outside. What the ledger holds is what a
-reclamation walks, and an obligation nobody recorded is a ref nothing on the
-issue can ever name again.
-
-**The create is create-or-verify.** The transport asks the remote first, so a
-retry finds the ref it already pushed and spends a read instead of a write.
-There is no overwrite: a ref already carrying another commit is reported as a
-mismatch and the transaction parks, because the automatic alternative is
-destroying the only copy of somebody else's candidate.
-
-**Proof is a fetch, not a read.** Every child is about to be told it can obtain
-this candidate, so the ref is fetched back into the clone the worktrees share
-and resolved there. A namespace a token may write and not read would otherwise
-pass every check here and fail the first child that tried to use it.
+Three steps in order: the intent on the obligation ledger, the
+create-or-verify, and the proof by fetch, with the ledger written again once
+the proof holds. Each ledger write is attempted rather than proved
+(`_recorded`). Why, and what each refuses, is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What a cleared split actually does").
 
 All of it runs against `target_root` rather than the candidate's worktree.
 The object being preserved is in the store the linked worktrees share, so the
@@ -36,11 +15,12 @@ push has it either way -- and the clone is the operator-owned one, which is
 where the verifying fetch has to land anyway and is there whether or not this
 host still has the developer's checkout.
 
-Every failure is the same shape: the ledger entry is written `failed`, a typed
-`snapshot_failed` is emitted, and the issue parks. Nothing is created,
-superseded, or activated on the strength of a snapshot nobody could prove, and
-the retry costs no agent -- the verdict is already recorded, so the next
-eligible tick reconciles this same step against the same frozen commit.
+Each refusal handled here -- a ref that cannot be named, an obligation an
+opaque ledger cannot record, a create or a proof that did not establish the
+frozen commit -- parks the issue and emits a typed `snapshot_failed` wherever
+telemetry accepts the generation as a late record; a `RecordRefused` from the
+pinned writer propagates instead. What each leaves on the ledger, and the
+retry, are in the section linked above.
 """
 from __future__ import annotations
 
@@ -108,9 +88,9 @@ _REASONS = MappingProxyType({
 def _snapshot_for_split(context: _LateContext) -> str | None:
     """Preserve this generation's candidate, and name the ref that holds it.
 
-    Answers the ref on success and None on every failure, having already
-    parked the issue and emitted the typed failure -- so a caller reads one
-    value and creates nothing when it is absent.
+    Answers the ref on success and None on every refusal this module
+    handles, having already parked the issue -- so a caller reads one value
+    and creates nothing when it is absent.
     """
     ref = _intended_ref(context)
     if ref is None:
@@ -161,15 +141,15 @@ def _recorded(
 ) -> bool:
     """Write what this generation owes the remote for the snapshot.
 
-    Ahead of the push for `pending` and after the proof for `retained`, so the
-    ledger is never behind the remote: an obligation recorded for a ref that
-    was never created costs a reclamation one read, while a ref created with
-    no obligation recorded is an object nothing on the issue can name.
+    Attempted ahead of the push for `pending` and after the proof for
+    `retained`, so a write that lands never leaves the ledger behind the
+    remote: an obligation recorded for a ref that was never created costs a
+    reclamation one read, while a ref created with no obligation recorded is
+    an object nothing on the issue can name. The pinned writer's answer is not
+    checked: a write it declines without raising still answers True, and a
+    `RecordRefused` it raises propagates.
 
-    Refused outright when the ledger is opaque. An entry this binary cannot
-    type is preserved verbatim by the write, so an update merged into the
-    typed view would be dropped at the next one -- and a snapshot obligation
-    that quietly disappears is a ref nobody reclaims.
+    Refused outright, with a park, when the ledger is opaque.
     """
     try:
         updated = replace(
@@ -196,10 +176,10 @@ def _recorded(
 def _retained(context: _LateContext, ref: str) -> bool:
     """Record the proved snapshot as one the remote is deliberately holding.
 
-    `retained` rather than `reconciled`, because the obligation is not over: a
-    snapshot is kept exactly as long as its direct consumers are live, and the
-    entry has to say the difference between one being held on purpose and one
-    whose reclamation was refused.
+    `retained` rather than `reconciled`, because the obligation is not over:
+    the entry has to say the difference between one being held on purpose and
+    one whose reclamation was refused. When a retained snapshot may go is
+    `late_cleanup_proof`'s.
     """
     if not _recorded(context, ref, LateResourceState.RETAINED):
         return False

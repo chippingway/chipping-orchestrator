@@ -4,7 +4,10 @@
 
 Owner checks surround the announcement and supersession. Retirement and
 branch reclamation each require the publication to remain superseded, so
-a reopened or changed pull request leaves those effects owed.
+a reopened or changed pull request leaves those effects owed. Why the order
+is what it is, and what a refusal costs on either side of the retirement, are
+in `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+cleared split actually does").
 """
 from __future__ import annotations
 
@@ -59,20 +62,8 @@ def _published_split(
 ) -> _LateAdjudicationRun:
     """Finish a transaction whose children exist: announce, supersede, hand.
 
-    Every step here is one the remote keeps: a comment saying what the parent
-    became, the pull request its work is on closed over a supersession notice,
-    the umbrella label, and the children this walk lets start. A cycle a close
-    ended takes none of them -- what it has already put on the remote is on
-    the ledger, and the cleanup path is what settles it, closing that same
-    pull request over a cancellation instead.
-
-    So the owner is read BETWEEN them and not once for all of them, on the
-    same rule the child loop above runs on: publication is three separate
-    moments, each of which is a GitHub round-trip a human can close the issue
-    inside. Reading once would let a close observed during the announcement
-    or the supersession still hand the parent to `umbrella` and let its
-    children loose -- which is the one effect of the whole transaction that
-    puts an agent on somebody's repository.
+    The owner is read before each step, so a cycle a close ended takes none
+    of the steps after it.
 
     Each of the three checks leaves the record where the interruption
     actually happened, and the cancellation reads it from there: an ending
@@ -101,29 +92,9 @@ def _retired_split(
     """Hand the parent on, let its children run, and take its branch back.
 
     Entered with the pull request settled and the children still `blocked`,
-    which is the state the third and last owner read is asked from: past it
-    an agent runs on somebody's repository, so a close observed anywhere
-    between the supersession and here ends the cycle instead.
-
-    The publication is asked again on the same rule and at the same barriers,
-    because the supersession is one round-trip and each step below is another:
-    a human can reopen, merge, or push to the change between any two of them.
-    Every effect here is one nothing takes back -- the children run, the
-    pointer is cleared, and the branch behind the pull request is deleted --
-    and the supersession is what licenses all three, so each is asked for
-    afresh rather than once for the lot.
-
-    What a refusal costs differs by which barrier takes it, and that is the
-    retirement's doing. Before it, the answer is a park: the record is still
-    live, so the issue stays on `decomposing` with the children blocked and
-    the branch intact, and the next tick supersedes the pull request again.
-    Past it there is no record left to park -- the write drops the generation
-    and hands the issue to `umbrella` -- so what the later barriers do is
-    decline the step in front of them and leave it to the retry that owns it:
-    the umbrella's own walk for the children, its terminal for the branch.
-    Narrower than a park and the strongest thing still available, which is why
-    the pre-retirement barrier is placed as the very last thing before that
-    write, with the branch resolved ahead of it rather than between.
+    which is the state this transaction's third claimed owner read is asked
+    from, so a close observed between the supersession and here ends the
+    cycle before anything is retired.
     """
     stopped = _stopped_publishing(context)
     if stopped is not None:
@@ -192,10 +163,8 @@ def _stopped_publishing(
 ) -> _LateAdjudicationRun | None:
     """Ask the owner whether the next publication step may happen at all.
 
-    None is the only answer that lets one run, and it is the same guard the
-    child loop takes between two creates -- a closed owner ends the cycle
-    where it stands, an unreadable one parks with the read owed on the
-    record, and neither is a state anything below may publish over.
+    None lets it run; a stopping disposition from `late_owner._still_wanted`
+    comes back as the finished run that disposition ends.
     """
     still_wanted = _late_owner._still_wanted(context)
     if still_wanted is None:

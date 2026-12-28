@@ -2,56 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a late developer revision's reconciliation writes, and what becomes of the report its run captured.
 
-The run a human's guidance buys is captured as it returns on a READY or
-VERIFIED report (`late_revision_road`), so by the time its reconciliation
-(`late_revision_reconciliation`) answers it, the capture holds the one copy
-of that report. Every write the reconciliation makes decides what becomes of
-it, and this owner makes those writes.
+Every write the reconciliation makes decides what becomes of the captured
+report, and this owner makes those writes.
 
-What the reconciliation writes once it re-measures the candidate -- the
-advanced generation, the guidance consumed on every baseline, the owed replies
-repaid, the park answered, the operator's authorization withdrawn, and the
-owner read it now owes -- lands in the very commit that hands the captured
-report to the delivery (`lands_the_revision`), each field the tick dropped
-carried as a removal, so a write GitHub never confirmed leaves all of it or
-none: the guidance is never consumed beside a report nothing owns, nor a
-report recorded beside a generation that never advanced. That commit is
-decided on every record the handoff was frozen over -- the split's children
-and ledgers among them -- so an obligation recorded since the launch, while the
-candidate was measured included, refuses it rather than being left against a
-generation it no longer names. A transfer refused for
-the report itself -- a verification this orchestrator cannot hold against its
-own repository, or a record the report records' reader refuses, neither of
-which any later attempt changes -- withdraws the capture. Any other refusal
-keeps the capture pending and writes nothing of the reconciliation: a comment
-with no room for the transfer, which a human freeing room answers, as much as
-one that moved or a write never confirmed. The dispatcher's recovery then
-hands the capture on again on every later reading, so the report is never
-discarded while the guidance it answers is consumed.
-
-A run that finished on a report no capture holds -- one whose capture the
-comment had no room for as it returned, or one withdrawn above -- has that
-report recorded by the delivery's own recording, the reconciliation riding
-the same commit (`report_delivery.recording_stops_the_tick`): recorded where
-the comment takes it, and otherwise parked for a human with the refusal named
-and the report owed, so a successful report is never silently dropped either.
-
-A reconciliation that parks over a clean commit it only could not measure
-keeps that report: the commit it is about is the one a bare `/orchestrator
-continue` measures again as it stands, with no developer run and so no report
-of its own, so the park lands in the very commit that hands the report to the
-delivery, as a re-measured candidate's does (`lands_the_park`). Every other
-park hands the report to nobody, so the capture is withdrawn -- behind the
-park's own write, which records the consumption and the owed read with the
-capture still pending, so a write lost between the two leaves that capture for
-the recovery to finish again rather than unread guidance beside a retired one
-(`withdraws`). That write is a guarded commit while the capture is pending,
-decided on every record the capture's handoff was frozen over as its transfer
-is, and landed by the strict edit, which asks a recovery's question behind its
-own walk to the comment: a hold, a close, an edit, or a move landing while the
-recovery read, or while that walk did, keeps it from going out at all, and a
-generation another road or a human advanced meanwhile never has the guidance
-it is owed consumed under the old one.
+Which write hands the report on, what each is decided on, and what a refused
+transfer leaves are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 
@@ -89,14 +46,15 @@ _PARK = _report_commits.ReportWrite(
 
 
 def lands_the_revision(context: _LateContext, agent_result: AgentResult | None) -> bool:
-    """Write the re-measured generation, handing the run's report to the delivery in that very commit; whether it did.
+    """Write the re-measured generation, handing the run's report on in that commit; False where that stops the tick.
 
     A captured report is transferred, the reconciliation riding it
     (`_handed_on`); one the capture still has to hold answers False, the
     state withheld with nothing more written. A run that finished on a
     report no capture holds has it recorded by the delivery's own recording,
     a park for a report that recording refuses answering False. Every other
-    run is written whole, as every revision was before any road captured.
+    run is written whole in a write whose answer is not checked, and answers
+    True.
     """
     state = context.state
     _late_state.write_late_generation(state, context.generation)
@@ -120,7 +78,7 @@ def withdraws(context: _LateContext, agent_result: AgentResult | None) -> bool:
 
 
 def lands_the_park(context: _LateContext, agent_result: AgentResult | None, *, keeps_the_report: bool) -> bool:
-    """Write the staged park with the owner read it now owes, as one thing; whether it landed.
+    """Write the staged park with the owner read it now owes, as one thing; False where that stops the tick.
 
     The read is claimed as `late_outcome._completed` claims it. A park that
     `keeps_the_report` lands as a re-measured candidate does
@@ -131,9 +89,10 @@ def lands_the_park(context: _LateContext, agent_result: AgentResult | None, *, k
     watermark another road or a human moved since refuses it, so guidance a
     later candidate is owed is never consumed under the old one -- and a
     recovery's question is asked by the strict edit behind its own walk to the
-    comment. A write refused or held, or one that never landed, leaves the
-    state withheld with nothing written. With no capture pending it is the
-    whole-state write every park was.
+    comment. A commit not confirmed as landed answers False -- an edit whose
+    answer was lost may still have landed -- and which outcomes withhold the
+    state is `ReportCommit.withholds`'s rule. With no capture pending it is a
+    plain whole-state write whose answer is not checked, answering True.
     """
     context.generation = replace(
         context.generation.at_phase(_late_phases.LatePhase.OWNER_CHECK),

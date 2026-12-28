@@ -5,6 +5,9 @@
 The cycle receipt deduplicates announcements after a crash. A label put
 on by another writer is reapplied so its provenance separates the restart
 from the predecessor terminal.
+
+Why a restart's own label application is what separates the cycles is under
+"Late generation state" at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -72,18 +75,11 @@ def _announced(
 
     Proved from the thread rather than from a record, because the comment and
     the write that would record it cannot be made one operation: a crash
-    between them would say it twice. The marker is scoped to the cycle being
-    minted, so a later restart of the same issue still gets its own sentence.
+    between them would say it twice.
 
-    A notice a PREVIOUS pass posted is adopted rather than merely recognized,
-    and that is the whole reason this reads the comment rather than a boolean.
-    Posting tracks the id on the in-memory record alone; the write that would
-    make it durable is the retirement two steps below, so a pass whose relabel
-    or retirement then failed left the id nowhere at all -- and the marker
-    suppresses the repost that would have tracked it again. The bounded id
-    ledger is what every later "is this comment ours" reading is taken
-    against, and the projection keeps exactly that list, so a fresh cycle
-    would otherwise wake up unable to recognize the comment announcing it.
+    A notice a PREVIOUS pass posted is adopted onto the id ledger rather
+    than merely recognized (`_tracked`); why a restart needs that is under
+    `docs/state-machine.md#pinned-state` ("Late generation state").
     """
     marker = _restart_marker(issue.number, generation.restart_cycle_id)
     said = _comments.said_under(gh, issue, marker)
@@ -101,10 +97,7 @@ def _announced(
 def _tracked(state: _pinned_state.PinnedState, said: Any) -> None:
     """Put a notice an earlier pass posted back on the bounded id ledger.
 
-    Guarded on the ledger it is joining, because the tracker appends: a pass
-    that adopted the same notice and then failed at the label again would
-    otherwise spend one of the ledger's bounded slots per visit, evicting the
-    ids of real comments to record one id repeatedly.
+    A notice with no id, or one the ledger already tracks, is skipped.
     """
     said_id = getattr(said, "id", None)
     if said_id is None:
@@ -123,18 +116,11 @@ def _relabelled(gh: _client.GitHubClient, issue: Issue, target: str) -> None:
     opens.
 
     An issue already wearing the target is left alone where THIS orchestrator
-    is the one that applied it -- a re-set costs a write and a second
-    `stage_enter` on a state the issue never re-entered, and that is exactly
-    the state a crash between the label and the retirement leaves behind.
+    is the one that applied it (what a re-set records is
+    `github/issues.set_workflow_label`'s), and that is exactly the state a
+    crash between the label and the retirement leaves behind.
 
-    Where somebody else applied it, the label is not what this write is for.
-    A restart's own application is the bot-authored event that separates one
-    cycle's terminal from the next's, and the ending beside this owner reads
-    the newest such application as its last-resort proof that a `rejected` it
-    has no record of ever landed. A cycle minted over a hand-applied target
-    leaves the PREVIOUS cycle's `rejected` standing as the newest, so the next
-    unlabeled cancellation would adopt a terminal it never reached and restart
-    on a removal nobody made. The name is therefore re-applied rather than
+    Where somebody else applied it, the name is re-applied rather than
     accepted, and the label history is asked ONLY here -- a paginated walk,
     reached on the one pass that finds the target already in place.
     """
@@ -153,12 +139,13 @@ def _reapplied(gh: _client.GitHubClient, issue: Issue, target: str) -> None:
     EVENT rather than the label: GitHub records an application only for a name
     that arrives, so writing the one already there would separate nothing.
 
-    Nothing is lost in the window between the two writes. The marker is
-    durable and answers the authorization for itself, so a tick that dies with
-    the issue unlabeled re-enters this restart and applies the target from the
-    ordinary side. A history that could not be read falls here too, for the
-    same reason every other reading of it fails closed: one pair of label
-    writes is what an answer nothing could establish costs.
+    Nothing is lost in the window between the two writes, provided the
+    marker's attempted write landed: it answers the authorization for itself,
+    so a tick that dies with the issue unlabeled re-enters this restart and
+    applies the target from the ordinary side. A history that could not be
+    read falls here too, for the same reason every other reading of it fails
+    closed: one pair of label writes is what an answer nothing could
+    establish costs.
     """
     log.warning(
         "issue=#%d already wears %r, and this orchestrator is not what "

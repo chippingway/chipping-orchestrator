@@ -2,43 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a late record proves its own split made, and the snapshot it still holds.
 
-Two readings the provenance of an ordinary decomposition asks of an issue's
-late record before naming the lineage its replacement children inherit, and a
-third the replacement lineage asks before it seeds them with no pointer.
-
 Whether the record's own split made children is proved only by what children
 leave behind: the ordered register, or a consumer or child entry on the
-ledgers. No phase proves one. `splitting` is written before the first child is
-created, and `cleaning_up` is also where a cancelled cycle that created none is
-rebuilt to; a caller that has to tell a split still in flight from a settled
-one asks the phase for that and nothing more. A snapshot entry is not that
-evidence either -- the ref is recorded before any child exists, so a split that
-failed at the snapshot or ahead of its first child leaves one behind with
-nothing cut from it -- and a ledger this binary cannot type may or may not name
-a child. The flag a split raises once it has announced its children's links is
-the opposite case: it says children were made and names none of them, so a
-record carrying it beside no child record has lost which ones. Each of those
-alone is ambiguous, which the caller refuses rather than reading as a split or
-as none. And a child that is no other issue -- a child entry whose target is
-not an issue number, or any entry naming the issue itself -- is evidence of
-nothing but damage, which the caller refuses too.
+ledgers. No phase proves one; why, and what each other leftover proves, is
+in `docs/state-machine.md#pinned-state` ("Late generation state").
 
-The snapshot a proved split entitles a replacement child to is the one ref its
-own identity mints, and only while the ledger names that ref exactly once and
-at `retained`. The ledger reader carries every entry it could type, so a ref
-recorded twice -- held in one entry and reconciled in another -- is a ledger
-disagreeing with itself, and it entitles nothing. An issue whose record never
-split offers the pointer its ancestry carries instead, and only where that
-pointer is the ref the ancestry's own identity mints.
-
-Entitling nothing is two different answers, though, and the replacement
-lineage a split seeds its children from has to tell them apart. A ref
-whose entry a reclamation has taken past `retained` is settled: nothing new
-may be pointed at it, and a child seeded without it loses nothing it was
-owed. Every other refusal -- a ledger this binary cannot read or add a
-consumer to, an entry never proved or proved twice, a held ref no identity
-names -- is a record that cannot say whether the ref is still there for the
-child, which that caller refuses rather than reads as the settled answer.
+What each reading refuses, and which snapshot a replacement child may be
+pointed at, is in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What an ordinary re-decomposition holds its children to").
 """
 from __future__ import annotations
 
@@ -116,14 +87,14 @@ def split_evidence(generation: LateGeneration, issue_number: int) -> SplitEviden
 def unsettled_snapshot(generation: LateGeneration, issue_number: int) -> str | None:
     """Why this record cannot say whether its own split's snapshot is there for a new consumer, or None.
 
-    Asked only of a record that proves its split made children, since that
-    split recorded its snapshot before its first one; any other record holds
-    no snapshot of its own to be asked about. None is either settled answer:
-    the ref is held -- `SnapshotEntitlement.preserved_by` names it -- or its
-    one entry has passed to a reclamation. An identity no ref can be minted
-    from, which is what a retirement leaves, is judged by every snapshot entry
-    the ledger carries, since none of them can be told apart as its own, and
-    each ref among them has to be recorded once.
+    Asked only of a record whose split evidence is PROVED; every other
+    record, ambiguous and invalid evidence included, answers None. None is
+    also either settled answer: the ref is held --
+    `SnapshotEntitlement.preserved_by` names it -- or its one entry has
+    passed to a reclamation. An identity no ref can be minted from, which is
+    what a retirement leaves, is judged by every snapshot entry the ledger
+    carries, since none of them can be told apart as its own, and each ref
+    among them has to be recorded once.
     """
     if split_evidence(generation, issue_number) is not SplitEvidence.PROVED:
         return None
@@ -209,11 +180,9 @@ class SnapshotEntitlement:
         """The snapshot this issue's own split still holds, or None.
 
         Held means the ledger's one entry for the ref this generation's
-        identity mints is `retained`: proved at the candidate and kept on
-        purpose. A pending or failed entry was never proved, a reclaiming or
-        reconciled one is on its way out, a second entry for the same ref
-        contradicts the first, and an opaque ledger is one nobody can add the
-        next consumer to -- so none of them entitles anything.
+        identity mints is `retained`, at a recorded candidate. Any other state,
+        a second entry for the same ref, or an opaque ledger -- one nobody can
+        add the next consumer to -- entitles nothing.
         """
         if not generation.candidate_sha or generation.obligations.is_opaque:
             return None
