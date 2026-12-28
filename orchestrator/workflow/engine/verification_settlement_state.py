@@ -164,9 +164,7 @@ def settled_state(
     # The copy is handed back to be written, so it keeps the comment it was
     # read from: written without one, it would land as a second state comment
     # beside the one still recording the transaction as owed.
-    composed = PinnedState(
-        comment_id=state.comment_id, state_data=dict(state.state_data), parsed=state.parsed, supported=state.supported,
-    )
+    composed = state.copied()
     superseded = read_current_evidence(composed)
     if superseded is not None:
         _appends_history(composed, _records.HistoricalEvidence.of(

@@ -27,7 +27,7 @@ settle anything, and each carries what the comment it settled on says of the
 attempt (`correction_standing.read`).
 
 What a write landed, or a read-back found, is laid back onto the caller's
-state as the comment's (`pinned_commit.takes_in`), so the caller's own
+state as the comment's (`pinned_adoption.lays_back`), so the caller's own
 whole-state write keeps it rather than putting back a record without it -- a
 spent attempt armed again. A write sent and never confirmed withholds the
 caller's state from every whole-state write instead, since that write would
@@ -39,7 +39,6 @@ that move, and the caller, which does not hold it, would write it away.
 """
 from __future__ import annotations
 
-import copy
 import dataclasses
 import enum
 import logging
@@ -52,6 +51,7 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     completion_commits as _completion_commits,
     invocations as _invocations,
+    pinned_adoption as _adoption,
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
 )
@@ -174,7 +174,7 @@ class CorrectionCommit:
 
     def standing(self, reading: PinnedState) -> CorrectionOutcome:
         """A record already reading as asked: the attempt field laid back, and nothing sent."""
-        self._laid_back(reading)
+        _adoption.lays_back(self.state, reading, (_FIELD,))
         return CorrectionOutcome(CorrectionStatus.STANDING, _standing.read(reading, self.issue.number))
 
     def lands(
@@ -203,7 +203,7 @@ class CorrectionCommit:
             # repository its source is bound to.
             carried = dataclasses.replace(fresh, state_data=landed.reading.state_data)
             self._withholds_behind(fresh, carried)
-            self._laid_back(carried)
+            _adoption.lays_back(self.state, carried, (_FIELD,))
             return CorrectionOutcome(CorrectionStatus.LANDED, _standing.read(carried, self.issue.number))
         if landed.status is _commit_models.CommitStatus.UNCONFIRMED:
             log.warning(
@@ -267,11 +267,3 @@ class CorrectionCommit:
         """
         if set(_completion_commits._moved(fresh, landed)).difference((_FIELD,)):
             self.state.withheld = True
-
-    def _laid_back(self, reading: PinnedState) -> None:
-        """Lay `reading`'s attempt field onto the caller's state, as the comment's rather than its own move."""
-        if reading.carries(_FIELD):
-            self.state.set(_FIELD, copy.deepcopy(reading.get(_FIELD)))
-        else:
-            self.state.state_data.pop(_FIELD, None)
-        _pinned_commit.takes_in(self.state, reading.state_data, (_FIELD,))

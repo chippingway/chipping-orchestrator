@@ -65,6 +65,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.engine import verification_records as _evidence_records
 from orchestrator.workflow.stages.validating import (
     approval as _approval,
     approved_evidence as _approved_evidence,
@@ -146,7 +147,7 @@ def _held_to_the_comment(gh: GitHubClient, issue: Issue, state: PinnedState) -> 
     reread = _review_comment._records_stand(gh, issue, state, read, persisted=True)
     if reread is None:
         return None
-    if reread.stood and not _review_comment._moved(reread.read, read, _review_comment._EVIDENCE_RECORDS):
+    if reread.stood and not _review_comment._moved(reread.read, read, _evidence_records.EVIDENCE_RECORDS):
         return ""
     return f"{_approved_evidence.MOVED}: {_RECORDS_MOVED}"
 

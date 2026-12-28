@@ -110,13 +110,7 @@ _CLAIM = frozenset((*_commits.REPORT_RECORDS, _rewrite_debt.REWRITE_DEBT))
 # The evidence records a landed head's evidence step resolves before the
 # announcement: one that reads otherwise than the step left it is evidence the
 # announcement would otherwise go out over unresolved.
-_EVIDENCE_RECORDS = frozenset((
-    _evidence_records.PENDING_EVIDENCE,
-    _evidence_records.CURRENT_EVIDENCE,
-    _evidence_records.EVIDENCE_HISTORY,
-    _evidence_records.EVIDENCE_HANDOFF,
-    _evidence_records.REVISION_FLOOR,
-))
+_EVIDENCE_RECORDS = frozenset(_evidence_records.EVIDENCE_RECORDS)
 
 CHECKPOINT = _commits.ReportWrite(
     owned=frozenset((

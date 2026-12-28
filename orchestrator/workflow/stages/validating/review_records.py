@@ -44,7 +44,6 @@ makes room for spawns the flagged reviewer again without a continue.
 """
 from __future__ import annotations
 
-import copy
 import hashlib
 from uuid import UUID
 
@@ -134,12 +133,7 @@ def beside_a_park(state: PinnedState) -> PinnedState:
     or not: the notice owed, and the owed round and the requirements it was
     bought through, which the return discharges.
     """
-    reserved = PinnedState(
-        comment_id=state.comment_id,
-        state_data=copy.deepcopy(state.state_data),
-        parsed=state.parsed,
-        supported=state.supported,
-    )
+    reserved = state.copied()
     _reserves_the_run(reserved)
     reserved.set("awaiting_human", True)
     reserved.set(_state._PARK_REASON, _state._REASON_REVIEWER_CYBER_POLICY)

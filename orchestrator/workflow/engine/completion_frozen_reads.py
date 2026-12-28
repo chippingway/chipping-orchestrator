@@ -82,9 +82,6 @@ _EVIDENCE_HANDOFF = _evidence_records.EVIDENCE_HANDOFF
 
 _REVISION_FLOOR = _evidence_records.REVISION_FLOOR
 
-# Every verification evidence record a claim is judged over.
-_EVIDENCE = (_CURRENT_EVIDENCE, _PENDING_EVIDENCE, _EVIDENCE_HISTORY, _EVIDENCE_HANDOFF, _REVISION_FLOOR)
-
 # The id lists the in_review route bookmarks its batch under, one per id
 # space, as `stages/fixing/bookmarks` spells them.
 _BATCH_IDS = ("pending_fix_issue_ids", "pending_fix_review_ids", "pending_fix_review_summary_ids")
@@ -248,5 +245,5 @@ def evidence_unread(state: PinnedState) -> bool:
     (`verification_record_state._latest_revision`) is damage: what a claim's
     standing reads as settled or lost over it is no proof either way.
     """
-    damaged = not all(READS[field](state) for field in _EVIDENCE)
+    damaged = not all(READS[field](state) for field in _evidence_records.EVIDENCE_RECORDS)
     return damaged or _evidence_state._latest_revision(state) is None

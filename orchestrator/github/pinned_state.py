@@ -3,21 +3,28 @@
 """The pinned durable-state model.
 
 `PinnedState` is one issue's record and the identity of the comment carrying
-it, `AdmissionStatus` what admission made of that comment, and `PinnedEdit`
-what a strict rewrite of it came to. The model reads nothing from PyGithub or
-from the rest of `orchestrator.github`: how the comment is spelled is the wire
-format's (`pinned_wire_format`), and how one is authenticated and admitted is
-admission's (`pinned_admission`).
+it, `last_synced` the record that comment carried when a state last read or
+wrote it, `AdmissionStatus` what admission made of that comment, and
+`PinnedEdit` what a strict rewrite of it came to. The model reads nothing from
+PyGithub or from the rest of `orchestrator.github`: how the comment is spelled
+is the wire format's (`pinned_wire_format`), and how one is authenticated and
+admitted is admission's (`pinned_admission`).
 """
 from __future__ import annotations
 
+import copy
 import enum
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import Any
 
 SUPPORTED_SCHEMA_VERSION = 1
 SCHEMA_VERSION_KEY = "schema_version"
+
+# How each container a decoder builds lists its members, each behind the place
+# it is held at: a dict's key, a list's index.
+_MEMBERS = MappingProxyType({dict: dict.items, list: enumerate})
 
 
 class AdmissionStatus(enum.Enum):
@@ -199,3 +206,65 @@ class PinnedState:
     def set(self, key: str, state_value: Any) -> None:
         """Set one workflow-state field."""
         self.state_data[key] = state_value
+
+    def copied(self, state_data: dict | None = None) -> PinnedState:
+        """A new state carrying every field this one declares but its payload, over `state_data`.
+
+        `state_data` is taken as given; left None, the copy carries a deep
+        copy of this state's own payload, however deep that nests, so nothing
+        staged on either reaches the other. ``synced`` and ``withheld`` are a
+        new state's -- None and False -- whatever this one holds.
+        """
+        if state_data is None:
+            state_data = _deep_copied(self.state_data)
+        return replace(self, state_data=state_data)
+
+
+def last_synced(state: PinnedState) -> dict:
+    """The record `state`'s comment carried when it was last read or written, nothing staged since.
+
+    A fresh dict parsed from ``synced``; for a state nothing was read into,
+    its own payload itself, not a copy.
+    """
+    return state.state_data if state.synced is None else json.loads(state.synced)
+
+
+def _deep_copied(payload: dict) -> dict:
+    """A copy of `payload` sharing no dict or list with it, however deep an admitted record nests.
+
+    Dicts and lists are copied a level at a time off a worklist, since
+    `copy.deepcopy` recurses twice a level and so overflows at half the
+    nesting the reader admits (`pinned_admission.PinnedAdmission.spellable`).
+    One the payload holds twice is copied once. Any other value -- a tuple,
+    one staged and not yet spelled -- is `copy.deepcopy`'s.
+    """
+    top = [payload]
+    copies: dict[int, Any] = {}
+    unplaced = [(top, 0, payload)]
+    while unplaced:
+        held = unplaced.pop()
+        unplaced.extend(_placed(*held, copies))
+    return top[0]
+
+
+def _placed(
+    holder: Any, place: Any, member: Any, copies: dict[int, Any],
+) -> list[tuple]:
+    """Put the copy of `member` at `place` in `holder`, and list what that copy still holds uncopied.
+
+    A dict or a list is copied one level deep, and each member it holds comes
+    back as the holder, place, and member this is to be called with next.
+    `copies` is every such copy made so far, by the id of what it copies.
+    """
+    members = _MEMBERS.get(type(member))
+    if members is None:
+        holder[place] = copy.deepcopy(member)
+        return []
+    known = copies.get(id(member))
+    if known is not None:
+        holder[place] = known
+        return []
+    copied = member.copy()
+    copies[id(member)] = copied
+    holder[place] = copied
+    return [(copied, *held) for held in members(member)]

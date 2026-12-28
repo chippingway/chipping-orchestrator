@@ -160,16 +160,6 @@ _BOUND_RECORDS = (*_REPORT_RECORDS, _PR_NUMBER)
 # evidence it claims is judged by the claim.
 _VERDICT_RECORDS = (*_BOUND_RECORDS, _verdicts.RETURNED_VERDICT)
 
-# Every record a verification transaction, its settlement, or its retirement
-# writes.
-_EVIDENCE_RECORDS = (
-    _evidence_records.CURRENT_EVIDENCE,
-    _evidence_records.PENDING_EVIDENCE,
-    _evidence_records.EVIDENCE_HISTORY,
-    _evidence_records.EVIDENCE_HANDOFF,
-    _evidence_records.REVISION_FLOOR,
-)
-
 # The records an approval and the evidence it rests on answer through: the
 # review subject the latest reviewer was handed, the one the reviewer that
 # returned was handed, the one the approval covers, and the evidence claim the
@@ -185,7 +175,7 @@ _APPROVAL_RECORDS = (
 )
 
 # What `_records_in_hand` holds a road acting on an approval to.
-_IN_HAND_RECORDS = (*_BOUND_RECORDS, *_EVIDENCE_RECORDS, *_APPROVAL_RECORDS)
+_IN_HAND_RECORDS = (*_BOUND_RECORDS, *_evidence_records.EVIDENCE_RECORDS, *_APPROVAL_RECORDS)
 
 # What `_records_stand` watches: the report's records and the pull request
 # the issue points at, or -- for a caller holding a persisted verdict -- the

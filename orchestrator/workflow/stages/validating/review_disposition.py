@@ -406,7 +406,7 @@ def prepares_the_verdict(
     if stands is None:
         return Prepared()
     _review_writes.stages_the_return(state, run)
-    evidence_moved = _review_comment._moved(state.state_data, run.resolved_over, _review_comment._EVIDENCE_RECORDS)
+    evidence_moved = _review_comment._moved(state.state_data, run.resolved_over, _records.EVIDENCE_RECORDS)
     if run.subject_moved or not stands or evidence_moved:
         _review_writes.lands(gh, issue, state, _review_writes.RETURN)
         return Prepared()

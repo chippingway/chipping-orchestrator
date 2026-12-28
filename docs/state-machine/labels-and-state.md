@@ -1228,7 +1228,9 @@ lays them onto the tick's state as the comment's, so every one of these writes k
 them. A road that lays another road's moves over a tick's state without writing — the
 validating reread, the run circuit's merge — advances that reading for the fields it laid, and one that replaces the
 state with what its own commit landed — the verification settlement and the evidence retirements — advances it to that
-reading whole (`pinned_commit.takes_in`), so none of it counts as the tick's own move. A refused report write leaves the
+reading whole (`pinned_commit.takes_in`), so none of it counts as the tick's own move. What a commit landed is taken
+over as a copy (`workflow/engine/pinned_adoption.py`), so nothing the tick stages afterwards moves the reading the
+commit answered with. A refused report write leaves the
 tick's state as it was and marks it withheld (`PinnedState.withheld`): the state was decided on a comment that has since
 moved, and written whole it would put back every record the refusal kept, so the whole-state writer writes nothing for
 it for the rest of the tick, until a guarded commit lands. A write sent and never confirmed is withheld the same way; a

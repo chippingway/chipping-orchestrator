@@ -24,7 +24,7 @@ refusal, the report's or the comment room's (`report_record_room`), or this
 domain's (`CheckpointRefusal`). Only the first two settle anything.
 
 What a write landed, or a read-back found, is laid back onto the caller's
-state as the comment's (`pinned_commit.takes_in`), so the caller's own
+state as the comment's (`pinned_adoption.lays_back`), so the caller's own
 whole-state write keeps it rather than putting back a record without it -- for
 a handoff, the delivery that owns the report as well as the capture, so a
 caller that confirms one holds what it confirmed. A
@@ -39,9 +39,7 @@ would put back as it read it, so it writes nothing until a fresh reading.
 """
 from __future__ import annotations
 
-import copy
 import enum
-import json
 import logging
 from dataclasses import dataclass
 
@@ -49,11 +47,12 @@ from github.Issue import Issue
 
 from orchestrator.agents.models import AgentInvocation
 from orchestrator.github import client as _client, pinned_wire_format as _pinned_wire_format
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github.pinned_state import PinnedState, last_synced
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_state as _state,
     invocations as _invocations,
+    pinned_adoption as _adoption,
     pinned_commit as _pinned_commit,
     pinned_commit_models as _commit_models,
     report_record_room as _room,
@@ -164,12 +163,12 @@ class CompletionCommit:
         `fields` are the capture's own by default; an answer confirming a
         handoff lays back the delivery that owns the report beside it.
         """
-        self.laid_back(reading, fields)
+        _adoption.lays_back(self.state, reading, fields)
         return CheckpointOutcome(CheckpointStatus.STANDING, stage)
 
     def took(self, fresh: PinnedState, landed: PinnedState, stage: _records.CaptureStage) -> CheckpointOutcome:
         """A write that landed `landed` over `fresh`: every field it moved laid back onto the caller's state."""
-        self.laid_back(landed, _moved(fresh, landed))
+        _adoption.lays_back(self.state, landed, _moved(fresh, landed))
         return CheckpointOutcome(CheckpointStatus.LANDED, stage)
 
     def landed(
@@ -225,14 +224,6 @@ class CompletionCommit:
         )
         return CheckpointOutcome(CheckpointStatus.REFUSED, refusal=refusal, fields=fields)
 
-    def laid_back(self, reading: PinnedState, fields: tuple[str, ...]) -> None:
-        """Lay `reading`'s `fields` onto the caller's state, as the comment's rather than its own moves."""
-        for field in fields:
-            if reading.carries(field):
-                self.state.set(field, copy.deepcopy(reading.get(field)))
-            else:
-                self.state.state_data.pop(field, None)
-        _pinned_commit.takes_in(self.state, reading.state_data, fields)
 
 
 def _stale(reading: PinnedState | _commit_models.CommitOutcome, state: PinnedState) -> bool:
@@ -243,8 +234,7 @@ def _stale(reading: PinnedState | _commit_models.CommitOutcome, state: PinnedSta
     """
     if isinstance(reading, _commit_models.CommitOutcome):
         return True
-    read_as = state.state_data if state.synced is None else json.loads(state.synced)
-    return not reading.reads_as(read_as)
+    return not reading.reads_as(last_synced(state))
 
 
 def _unbound(fresh: PinnedState, invocation: AgentInvocation, issue_number: int) -> CheckpointRefusal | None:

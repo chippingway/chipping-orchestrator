@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 from orchestrator.github import client as _github_client, comments as _github_comments
 from orchestrator.github.pinned_admission import admit_pinned_comment
-from orchestrator.github.pinned_state import SUPPORTED_SCHEMA_VERSION, AdmissionStatus, PinnedState
+from orchestrator.github.pinned_state import SUPPORTED_SCHEMA_VERSION, AdmissionStatus, PinnedState, last_synced
 from orchestrator.github.pinned_wire_format import (
     MAX_PINNED_BODY,
     PINNED_STATE_MARKER,
@@ -37,6 +37,10 @@ _DEV_AGENT_KEY = "dev_agent"
 _PINNED_COMMENT_ID = 200
 _SCHEMA_VERSION = "schema_version"
 _REPO = "chippingway/chipping-orchestrator"
+_SESSIONS = "sessions"
+# A developer agent as a record was read with it, and as a caller staged it since.
+_READ_AGENT = "codex"
+_STAGED_AGENT = "gemini"
 
 # An integer longer than the interpreter's default digit limit of 4300, and
 # arrays nested inside a record: one level short of the recursion limit, so the
@@ -496,6 +500,111 @@ class PinnedStatePayloadTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             PinnedState(_PINNED_COMMENT_ID, {})
         self.assertFalse(hasattr(PinnedState(), "data"))
+
+
+class PinnedStateCopyTest(unittest.TestCase):
+    """A copy keeps everything a state declares, and shares no payload object with it unless handed one."""
+
+    def test_a_copy_owns_its_payload(self) -> None:
+        # A refused reading carries every declared field a caller reports
+        # with; its copy compares equal on all of them, holds a payload of its
+        # own at every depth, and has the synced reading and withheld mark of
+        # a state just built.
+        source = PinnedState(
+            comment_id=_PINNED_COMMENT_ID,
+            state_data={_DEV_AGENT_KEY: {_SESSIONS: [1]}},
+            parsed=True,
+            supported=False,
+            admission_status=AdmissionStatus.UNSUPPORTED,
+            found_version=2,
+            refusal_reason="unsupported schema_version 2 (supported: 1)",
+            issue_number=5,
+            repo_slug=_REPO,
+        )
+        source.synced = json.dumps(source.state_data, sort_keys=True)
+        source.withheld = True
+
+        copied = source.copied()
+        kept = copied == source
+        copied.get(_DEV_AGENT_KEY)[_SESSIONS].append(2)
+
+        self.assertTrue(kept, "every declared field is the source's")
+        self.assertEqual(source.state_data, {_DEV_AGENT_KEY: {_SESSIONS: [1]}}, "the source's payload is its own")
+        self.assertEqual((copied.synced, copied.withheld), (None, False))
+
+    def test_a_record_nested_to_the_bound_is_copied(self) -> None:
+        # A record the reader admits at its nesting bound is copied like any
+        # other: the copy spells the record as read, and an entry appended to
+        # its innermost array is the copy's alone.
+        nested = bot_comment(
+            _PINNED_COMMENT_ID,
+            PINNED_STATE_TEMPLATE.format(payload=f'{{"schema_version": 1, "x": {_LIMIT_ARRAY}}}'),
+        )
+        source = state_client().read_pinned_state(make_issue(5, comments=[nested]))
+
+        copied = source.copied()
+        spelled = (json.dumps(source.state_data), json.dumps(copied.state_data))
+        innermost = copied.get("x")
+        while innermost:
+            innermost = innermost[0]
+        innermost.append(_PINNED_COMMENT_ID)
+
+        self.assertTrue(source.supported)
+        self.assertEqual(spelled[1], spelled[0], "the copy is the record as read")
+        self.assertEqual(json.dumps(source.state_data), spelled[0], "the source's payload is its own")
+        self.assertNotEqual(json.dumps(copied.state_data), spelled[0], "the entry is the copy's")
+
+    def test_staged_values_are_copied_as_staged(self) -> None:
+        # What a caller staged and no comment has spelled yet is copied as it
+        # stands: a tuple stays a tuple, the list inside it a list of the
+        # copy's own, and one list staged under two fields is one list in the
+        # copy too.
+        staged = [_READ_AGENT]
+        source = PinnedState(state_data={
+            _DEV_AGENT_KEY: staged,
+            _SESSIONS: staged,
+            _BRANCH_KEY: ([REAL_BRANCH],),
+        })
+
+        copied = source.copied()
+        copied.get(_DEV_AGENT_KEY).append(_STAGED_AGENT)
+        copied.get(_BRANCH_KEY)[0].append(_ATTACKER_BRANCH)
+
+        self.assertEqual(copied.state_data, {
+            _DEV_AGENT_KEY: [_READ_AGENT, _STAGED_AGENT],
+            _SESSIONS: [_READ_AGENT, _STAGED_AGENT],
+            _BRANCH_KEY: ([REAL_BRANCH, _ATTACKER_BRANCH],),
+        })
+        self.assertEqual(source.state_data, {
+            _DEV_AGENT_KEY: [_READ_AGENT],
+            _SESSIONS: [_READ_AGENT],
+            _BRANCH_KEY: ([REAL_BRANCH],),
+        })
+
+    def test_a_given_payload_is_taken_as_given(self) -> None:
+        source = PinnedState(comment_id=_PINNED_COMMENT_ID, state_data={_DEV_AGENT_KEY: _READ_AGENT})
+        given = {_DEV_AGENT_KEY: _STAGED_AGENT}
+
+        copied = source.copied(state_data=given)
+
+        self.assertIs(copied.state_data, given)
+        self.assertEqual((copied.comment_id, source.get(_DEV_AGENT_KEY)), (_PINNED_COMMENT_ID, _READ_AGENT))
+
+    def test_last_synced_is_the_comment_as_last_read(self) -> None:
+        # Read from a comment, a state's last synced record is that comment's,
+        # whatever was staged on it since, and parsed afresh each time it is
+        # asked; a state nothing was read into answers with its own payload.
+        record = {_SCHEMA_VERSION: 1, _DEV_AGENT_KEY: _READ_AGENT}
+        issue = make_issue(5, comments=[bot_comment(_PINNED_COMMENT_ID, marker(record))])
+        read = state_client().read_pinned_state(issue)
+        read.set(_DEV_AGENT_KEY, _STAGED_AGENT)
+        built = PinnedState(state_data={_DEV_AGENT_KEY: _READ_AGENT})
+
+        last_synced(read)[_DEV_AGENT_KEY] = None
+        synced = last_synced(read)
+
+        self.assertEqual((synced, read.get(_DEV_AGENT_KEY)), (record, _STAGED_AGENT))
+        self.assertIs(last_synced(built), built.state_data)
 
 
 class PinnedAdmissionMatrixTest(unittest.TestCase):

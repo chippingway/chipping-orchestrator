@@ -83,11 +83,7 @@ FROZEN = (
     _frozen.PUBLISHED_PULL_REQUEST,
     _report_records.CURRENT_REPORT,
     _report_records.REPORT_HANDOFF,
-    _evidence_records.CURRENT_EVIDENCE,
-    _evidence_records.PENDING_EVIDENCE,
-    _evidence_records.EVIDENCE_HISTORY,
-    _evidence_records.EVIDENCE_HANDOFF,
-    _evidence_records.REVISION_FLOOR,
+    *_evidence_records.EVIDENCE_RECORDS,
 )
 
 

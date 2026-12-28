@@ -99,6 +99,7 @@ from orchestrator.github import labels as _labels, pull_request_reports as _pr_r
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     comments as _comments,
+    pinned_adoption as _adoption,
     pinned_commit as _commit,
     verification_comments as _verification_comments,
     verification_durable as _durable,
@@ -118,14 +119,7 @@ log = logging.getLogger("orchestrator.workflow")
 # beside them -- left as the transaction's own record raised it, and held to
 # that as a bound record -- and the ledger entry its artifact takes. The
 # publication prepares the same commit ahead of the post.
-SETTLES = (
-    _records.PENDING_EVIDENCE,
-    _records.CURRENT_EVIDENCE,
-    _records.EVIDENCE_HISTORY,
-    _records.EVIDENCE_HANDOFF,
-    _records.REVISION_FLOOR,
-    *_verification_comments.MERGED_LEDGER,
-)
+SETTLES = (*_records.EVIDENCE_RECORDS, *_verification_comments.MERGED_LEDGER)
 
 # What abandoning a carry whose binding was refused may write: the
 # abandonment's own fields, and the ledger entry its artifact takes.
@@ -274,10 +268,10 @@ def _commits(
 ) -> bool:
     """Make `pending` current in one guarded commit composed over `latest`; True where the tick holds.
 
-    Where it lands, the reading it landed as becomes the state in hand, for
-    the stage behind the reconciliation to read, and the reading that state is
-    synced with (`pinned_commit.takes_in`), so a guarded commit behind it counts
-    none of it as the tick's own move. Where it does not, the
+    Where it lands, a copy of the reading it landed as becomes the state in
+    hand, for the stage behind the reconciliation to read, and the reading that
+    state is synced with (`pinned_adoption.adopts`), so a guarded commit behind
+    it counts none of it as the tick's own move. Where it does not, the
     transaction stays owed and the artifact's ledger entry is committed
     alone; a carry is never abandoned for a commit that did not land, since
     nothing refused its binding. One that went out and was never confirmed
@@ -299,8 +293,7 @@ def _commits(
     )
     refused = _durable.refusal_of(outcome)
     if refused is None:
-        reading.state.state_data = outcome.reading.state_data
-        _commit.takes_in(reading.state, outcome.reading.state_data)
+        _adoption.adopts(reading.state, outcome.reading)
         log.info(
             "issue=#%d settled verification evidence revision %d on PR #%d",
             reading.issue.number, pending.revision,
@@ -347,8 +340,8 @@ def _leaves_it_owed(
     the binding, so the carry stays owed for the next tick to decide over
     what the comment carries then, with the ledger entry committed alone --
     as it is wherever the abandonment does not land over a comment that still
-    reads. Where it lands, the reading it landed as becomes the state in
-    hand, and the reading that state is synced with (`pinned_commit.takes_in`).
+    reads. Where it lands, a copy of the reading it landed as becomes the state
+    in hand, and the reading that state is synced with (`pinned_adoption.adopts`).
     """
     moved = _durable.guarded(reading.state, (), reading.rests_on).moved(latest.state_data)
     if refused.holds or moved or not abandons_on_refusal(pending, anchored=reading.anchored is not None):
@@ -362,8 +355,7 @@ def _leaves_it_owed(
     )
     abandoned = _durable.refusal_of(outcome)
     if abandoned is None:
-        reading.state.state_data = outcome.reading.state_data
-        _commit.takes_in(reading.state, outcome.reading.state_data)
+        _adoption.adopts(reading.state, outcome.reading)
         return False
     log.info(
         "issue=#%d is not abandoning the refused carry of verification evidence "
