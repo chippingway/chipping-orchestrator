@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finding and posting the verification artifacts on a pull request.
 
-The road is the developer report's, and deliberately the same one: every
-reading is present, absent, changed, or unconfirmed, and only ABSENT licenses
-a post. That is what keeps publication idempotent and append-only -- a retry
-finds what an earlier attempt landed instead of repeating it, an artifact once
-posted is never edited, and the description is never written at all.
+The road is the developer report's own, `pull_request_reports`' `find_once` and
+`publish_once`, which state when a post is licensed and why publication stays
+idempotent and append-only.
 
 What a retry finds is an artifact, not a body. A comment carrying the
 transaction's receipt is this transaction's only when it is ours, reads back
@@ -26,13 +24,6 @@ which proves a report by the digest of its body: an artifact is ours only as
 an exact rendering, and what it is about is read off that rendering rather
 than off a digest.
 
-The readings themselves are `pull_request_reports`' own types rather than a
-second vocabulary saying the same thing. A reading is one moment on one pull
-request's conversation, and the identity of what it found is resolved once
-when it is taken, for a reason that does not change with what the comment
-carries: the id is a member of an object GitHub handed back, so it is a
-request that can fail once and succeed the next time it is made.
-
 What is separate is the thread request and the post, which are this owner's
 own seams: the shared in-memory double answers them for artifacts without
 inheriting whatever a case has arranged for reports.
@@ -50,17 +41,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from functools import partial
 from typing import Any
 
 from github.IssueComment import IssueComment
 from github.PullRequest import PullRequest
 
-from orchestrator.github import (
-    comments as _comments,
-    verification_artifacts as _artifacts,
-    verification_evidence as _evidence,
-)
-from orchestrator.github.pull_request_reports import ReportLookup, ReportPresence
+from orchestrator.github import pull_request_evidence as _pr_evidence, verification_artifacts as _artifacts
+from orchestrator.github.pull_request_reports import ReportLookup, ReportPresence, find_once, publish_once
 
 log = logging.getLogger("orchestrator.github")
 
@@ -71,72 +59,40 @@ class GitHubPullRequestVerification:
     def find_verification_artifact(
         self, pr: PullRequest, artifact: _artifacts.VerificationArtifact,
     ) -> ReportLookup:
-        """Whether `artifact` is already on this pull request's conversation.
+        """Whether `artifact` is already on this pull request's conversation, as `find_once` answers.
 
-        Scoped by the artifact's receipt, so what a retry finds is its own
-        transaction's comment and never a later artifact on the same commit.
         PRESENT needs a comment of ours that reads back, in the compact format,
         as an artifact equal to this one: the whole identity, every command with
         its status and transcript, and so the evidence digest taken over them.
         Its body is not compared with the one the writer would post now, and
-        the writer is not asked here. A comment of ours carrying the receipt
-        that reads back as anything else, or as no artifact at all, is
-        CHANGED, which a caller holds on rather than posts past, since a
-        second comment under one receipt would leave two claims to one
-        transaction. A copy anybody else pasted is neither: it is not ours, so
-        it is not there.
-
-        UNCONFIRMED is a thread nobody could read, or one whose comments would
-        not say who wrote them: an author is a request on a worker that has
-        not completed it, and one that raised decides nothing about a comment.
+        the writer is not asked here.
         """
-        _refuse_another_pull_request(pr, artifact)
-        try:
-            lookup = _artifact_on_thread(
-                self._verification_thread(pr), artifact,
-                bot_login=self.bot_login,
-            )
-        except Exception:
-            log.warning(
-                "could not read PR #%s, or who wrote what is on it, for "
-                "verification artifact revision %s",
-                artifact.pr_number, artifact.artifact_revision, exc_info=True,
-            )
-            lookup = ReportLookup(ReportPresence.UNCONFIRMED)
-        return lookup
+        return find_once(
+            pr,
+            _pr_evidence.artifact_comment(artifact, bot_login=self.bot_login),
+            read=self._verification_thread,
+        )
 
     def publish_verification_artifact(
         self, pr: PullRequest, artifact: _artifacts.VerificationArtifact,
     ) -> ReportLookup:
-        """Post `artifact` onto this pull request once, and say where it stands.
+        """Post `artifact` onto this pull request once, as `publish_once` does.
 
         `ArtifactRefusedError` before any request when the artifact names
-        another pull request. Then the thread is read, and only ABSENT is
-        posted onto; every other reading is handed back as it came.
-
-        The body is rendered only after that read, on the way to a post. A
-        comment an earlier attempt landed is recovered by the read alone, so a
-        writer that would now render the same artifact otherwise, or past what
-        one comment holds, neither rewrites it nor posts it again. A body that
-        would not fit is `ArtifactRefusedError` there, before the post.
-
-        A post that raised is UNCONFIRMED whatever raised it: a timeout after
-        GitHub accepted the comment and a refusal before it did look alike
-        from here, and the next call's read tells them apart.
+        another pull request. The body is rendered only once the thread was
+        read without it: a comment an earlier attempt landed is recovered by
+        the read alone, so a writer that would now render the same artifact
+        otherwise, or past what one comment holds, neither rewrites it nor
+        posts it again. A body that would not fit is `ArtifactRefusedError`
+        there, before the post.
         """
-        lookup = self.find_verification_artifact(pr, artifact)
-        if lookup.presence is not ReportPresence.ABSENT:
-            return lookup
-        body = _artifacts.render_verification_artifact(artifact)
-        try:
-            posted = self._post_verification_artifact(pr, body)
-        except Exception:
-            log.warning(
-                "could not confirm verification artifact revision %s on PR #%s",
-                artifact.artifact_revision, artifact.pr_number, exc_info=True,
-            )
-            return ReportLookup(ReportPresence.UNCONFIRMED)
-        return ReportLookup(ReportPresence.PRESENT, posted)
+        return publish_once(
+            pr,
+            _pr_evidence.artifact_comment(artifact, bot_login=self.bot_login),
+            read=self._verification_thread,
+            render=partial(_artifacts.render_verification_artifact, artifact),
+            post=self._post_verification_artifact,
+        )
 
     def reread_verification_artifact(
         self, pr: PullRequest, comment_id: int,
@@ -178,55 +134,6 @@ class GitHubPullRequestVerification:
     ) -> IssueComment:
         """Append one conversation comment to one pull request."""
         return pr.create_issue_comment(body)
-
-
-def _refuse_another_pull_request(
-    pr: PullRequest, artifact: _artifacts.VerificationArtifact,
-) -> None:
-    """Refuse looking for an artifact on a pull request it does not name.
-
-    The rendering says which pull request it is evidence for, so on another
-    thread it is evidence about somewhere else -- and found there, a retry
-    would take it as having landed where it belongs.
-    """
-    if pr.number != artifact.pr_number:
-        raise _evidence.ArtifactRefusedError(
-            f"a verification artifact for PR #{artifact.pr_number} "
-            f"cannot go onto PR #{pr.number}",
-        )
-
-
-def _artifact_on_thread(
-    thread: Iterable[Any],
-    artifact: _artifacts.VerificationArtifact,
-    *,
-    bot_login: str | None,
-) -> ReportLookup:
-    """What one read thread holds for `artifact`'s transaction.
-
-    A claimant is a comment of ours carrying the receipt. The first one that
-    reads back as exactly `artifact` is PRESENT wherever it stands among the
-    others, since it is the transaction landed; with none, the first claimant
-    is the CHANGED one a caller is shown.
-    """
-    claimants = [
-        posted for posted in thread
-        if _comments.carries_own_marker(
-            (posted,), artifact.receipt_scope, bot_login=bot_login,
-        )
-    ]
-    landed = next(
-        (
-            posted for posted in claimants
-            if _artifacts.verification_artifact_from_comment(posted, bot_login=bot_login) == artifact
-        ),
-        None,
-    )
-    if landed is not None:
-        return ReportLookup(ReportPresence.PRESENT, landed)
-    if claimants:
-        return ReportLookup(ReportPresence.CHANGED, claimants[0])
-    return ReportLookup(ReportPresence.ABSENT)
 
 
 def _artifact_at(

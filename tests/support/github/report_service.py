@@ -1,12 +1,15 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Developer-report requests for the in-memory GitHub client.
+"""Developer-report requests for the in-memory GitHub client, and the append both kinds of evidence share.
 
 The policy is the real client's, inherited: which reading licenses a post, what
 a request that raised is answered with, that a report goes only onto the pull
 request it names, and that nothing is ever edited. What this supplies is the
 three requests, answered from the pull requests the client holds -- and the ways
 GitHub leaves them unanswered, named per pull request on `report_failures`.
+
+`_append_evidence_comment` is what a report and a verification artifact are both
+posted by; `verification_service` reaches it for the artifacts.
 """
 from __future__ import annotations
 
@@ -42,10 +45,15 @@ class _PullReportService(GitHubPullRequestReports):
         return list(pr.issue_comments)
 
     def _post_report(self, pr: FakePR, body: str) -> FakeComment:
-        """Append one comment under this client's login, as any PR comment is.
+        return self._append_evidence_comment(pr, body)
 
-        A lost response lands the comment and raises afterwards, which is the
-        accepted write a retry has to find rather than post again.
+    def _append_evidence_comment(self, pr: FakePR, body: str) -> FakeComment:
+        """Append one report or artifact comment under this client's login.
+
+        Recorded in `posted_pr_comments`, this client's history of the
+        pull-request comments it posted. A lost response lands the comment and
+        raises afterwards, which is the accepted write a retry has to find
+        rather than post again.
         """
         if pr.number in self.report_failures.refused:
             raise RuntimeError(_POST_REFUSED)

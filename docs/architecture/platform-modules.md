@@ -330,18 +330,22 @@ orchestrator/
                         the pinned comment's parser and schema-admission contract (`admit_pinned_comment`)
     pinned_comments.py  `GitHubStateMixin`: the read of the first authenticated record on an issue, the comment
                         watermarks, the whole-state write, and the strict edit a guarded commit lands through
+    pull_request_evidence.py
+                        what tells a developer report's or a verification artifact's comment apart on a thread: the
+                        receipt it is searched by, what it has to read back as, and the refusal its kind raises
     pull_request_reads.py
                         PR status, open and commit-pinned lookup, branch enumeration, and unreadable-publication
                         evidence; a caller choosing its publication thread can narrow to a base
     pull_request_reports.py
-                        finding, posting, and rereading developer reports on a pull request's conversation; every
-                        reading is present, absent, changed, or unconfirmed, and only absent is posted onto
+                        the search and the post a developer report and a verification artifact share (`find_once`,
+                        `publish_once`), every reading present, absent, changed, or unconfirmed and only absent posted
+                        onto; the client's report operations over them, and the report reread
     pull_request_retirement.py
                         idempotent supersession notices followed by closure; an authenticated marker read can travel
                         from the caller so no extra request intervenes between its final proof and the write
     pull_request_verification.py
-                        finding and posting the workflow verification artifacts on a pull request's conversation, every
-                        reading present, absent, changed, or unconfirmed, plus `reread_verification_artifact`
+                        the client's verification-artifact operations over `find_once` and `publish_once`, plus
+                        `reread_verification_artifact`
     pull_requests.py    PR creation, comments, body edits, labels, and remote-branch deletion; the mutation mixin
                         includes the read, retirement, and both evidence owners
     reviews.py          current-head review aggregation: approval verdicts and unread-feedback watermarks, and the pull
