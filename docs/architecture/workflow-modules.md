@@ -521,7 +521,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     run_ledger_models.py    immutable allowance, used-count, and reservation snapshots; the reserved/started vocabulary
                             and predicates for unlimited, spent, and reusable launch charges
     run_ledger_values.py    the pinned ledger field names and validated readings
-    run_ledger.py           ledger snapshots and the reserve/start/settle mutations; PROJECTED_KEYS retains the
+    run_ledger.py           ledger snapshots and the reserve/start mutations; PROJECTED_KEYS retains the
                             allowance and count across state projection
     run_limit_values.py     the lifetime-limit notice record, the audit phases, the pinned park fields, and
                             `DisplacedPark`, the park a run-limit park goes up in front of

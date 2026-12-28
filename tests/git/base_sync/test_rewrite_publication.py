@@ -64,8 +64,13 @@ _BASE_SINCE_LANDED = (
 def _publishes(
     repository: RewriteRepository, candidate: _RewriteCandidate,
 ) -> _LandedRewrite:
-    """Publish `candidate` from the repository's worktree."""
-    return rewrite_transport._publishes_the_candidate(
+    """Read `candidate` again from the repository's worktree, and push it where nothing refuses it."""
+    refused = rewrite_transport._refused_before_the_push(
+        repository.spec, repository.worktree, candidate,
+    )
+    if refused is not None:
+        return refused
+    return rewrite_transport._pushes_the_candidate(
         repository.spec, repository.worktree, candidate,
     )
 
