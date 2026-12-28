@@ -942,7 +942,9 @@ group.
 - `charts/heatmap.py` — `hour_weekday_heatmap`, the grid: a faint-to-saturated accent gradient over per-cell token
   totals, Sunday-first, with a `tz_label` parameter that annotates the x-axis — the caller passes the matching offset to
   `get_hourly_heatmap` so cells already reflect that zone. It draws its own empty-state annotation over the grid rather
-  than routing through the shared placeholder, because an empty heatmap is still legible.
+  than routing through the shared placeholder, because an empty heatmap is still legible. Its layout retunes the
+  page's shared one for a grid of square cells: a fixed short height keeps the 7x24 cells close to compact squares
+  rather than tall rectangles.
 - `charts/throughput.py` — `done_per_day_bars`, the per-day strip: resolved-per-day bars with explicit `window_start` /
   `window_end` for zero-day backfill. It names the shared placeholder for the case that reaches it -- a caller who
   passed no rows and not both window bounds, since only both of them turn the window into a calendar to draw zero bars

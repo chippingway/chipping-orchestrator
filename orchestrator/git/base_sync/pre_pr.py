@@ -14,6 +14,9 @@ switches the checkout back onto the branch the rebase was rewriting and
 discards what the index holds, so the caller hands in the question it asks
 first -- whose checkout this still is -- and a tree switched while the
 rebase or its conflict read ran keeps its branch and its staged content.
+
+Importing this owner loads no PyGithub type: it names only the hardened
+envelope, the repository spec, and the base-sync logger `state` spells.
 """
 from __future__ import annotations
 

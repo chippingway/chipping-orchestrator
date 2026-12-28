@@ -1,34 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
 """Configuration package: the public settings surface over resolved env values.
-
-This initializer is a binding / re-export surface, not a resolver. On every
-import (and every reload) it invokes `environment._SettingsResolver`, which
-loads the non-secret `.env`, reads each `os.environ` key, validates it, and
-returns the resolved mapping; this module then binds each value as a
-module-level attribute so callers and tests keep patching them on
-`orchestrator.config` itself. The resolution lives in the leaves: `_dotenv`
-owns the `.env` loader, `environment` the env-value parsers and the resolver,
-`credentials` the token resolver and the secret redactor every stderr /
-verify-output / trajectory consumer masks with, `layout` the worktree root's
-default, `models` the repository-config data types (`RepoSpec`,
-`RepoEnvEntry`), and `repositories` the `REPOS` parsing, the choice of
-targets, and the refusal of any target that is not a checkout.
-`default_repo_specs` here returns a copy of the resolved list. Two answers the
-resolution turns on are read from `orchestrator.service`, where a setup asks
-them on a host with no configuration: `service.checkouts` whether a
-directory is the top of a git checkout, as git itself answers, and
-`service.paths` the source-checkout versus installed distinction and where an
-installed package keeps its `.env`.
-
-Secrets are deliberately NOT loaded from any .env. The implementer agent runs
-in a sibling worktree with sandbox bypass, so anything readable inside
-REPO_ROOT (including .env) is recoverable by a prompt-injected agent via a
-relative-path read like `cat ../chipping-orchestrator/.env`. GITHUB_TOKEN is
-only read from the process environment or from a token file outside REPO_ROOT:
-one per configured repository, at `~/.config/<owner>/<repo>/token` derived
-from that repository's slug, unless ORCHESTRATOR_TOKEN_FILE names a single
-file for all of them.
+This initializer binds rather than resolves: the first import and each explicit
+reload run the resolver its leaves own and bind each resolved setting here as
+a module attribute, so callers read and tests patch it on this package.
+`__all__` publishes those settings, the repository specs as the copy
+`default_repo_specs` returns, beside `REPO_ROOT` and `RepoSpec`; no GitHub
+token is ever loaded from a `.env`.
 """
 from __future__ import annotations
 

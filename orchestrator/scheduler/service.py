@@ -20,6 +20,11 @@ submission is whether it has gone quiet, and it answers it only while holding
 admission closed: a caller that has to act on the absence of work needs the
 absence to still be true one line later. What such a caller then DOES under
 that hold is not one of the responsibilities either.
+
+This module imports its sibling ``models`` as a submodule rather than as a
+name the package initializer binds, and a submodule import binds on the parent
+package even while that initializer is still running, so the initializer may
+import either owner first.
 """
 from __future__ import annotations
 

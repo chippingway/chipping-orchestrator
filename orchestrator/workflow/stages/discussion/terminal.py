@@ -48,6 +48,9 @@ An OPEN issue is not asked any of that. Its unfinished publication belongs to
 carrying the commit, and records what it found -- and which refuses to publish
 over one the humans have decided, so the terminal above sees it on the tick
 after.
+
+The verdict and the close are both said off the thread, where no round would
+ever read them, which is why this stage records them for itself.
 """
 from __future__ import annotations
 

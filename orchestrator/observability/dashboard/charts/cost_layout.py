@@ -31,6 +31,10 @@ reads as a measured cache charge, and adds the unsplit one to the legend only
 where some group has an amount left in it -- the count of lines the series adds
 to a legend, which `TokenShareBars` reports so a panel can reserve them.
 
+The frame names no chart family -- only the shared primitives and the page's
+style owners -- so the dependency runs one way and a family importing it
+cannot close a cycle.
+
 Plotly lives in the optional `dashboard` dependency group, so the helper that
 builds a trace imports it at call time: importing this owner has to work in the
 default install, which does not carry it.

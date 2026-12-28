@@ -271,10 +271,11 @@ reader, deferred to a call because at module scope they would be a cycle. An
 undeclared hop fails wherever it is written, and a declared one fails if it is bound at module scope after all. The
 launch forms compose each other and are reached from nothing below them at any scope but those two install facts,
 and no import anywhere is relative, because a relative target names its module by position and no layer can be read
-off it. Most package initializers are markers that import and bind nothing. The declared public packages retain
-their explicit `__all__` surfaces, including the root's version, reloadable `config` bindings, and the lazy
-`workflow.tick` entry point. Other operations are imported from their defining modules. The source and namespace
-checks distinguish these deliberate publishers from marker packages; the policy is described under
+off it. Most package initializers are markers that import and bind nothing, so a marker adds no import of its own
+to an import of an owner beneath it. The declared public packages retain their explicit `__all__` surfaces,
+including the root's version, reloadable `config` bindings, and the lazy `workflow.tick` entry point. Other
+operations are imported from their defining modules. The source and namespace checks distinguish these deliberate
+publishers from marker packages; the policy is described under
 [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration).
 
 Every module also imports alone. `tests/repository/test_clean_imports.py` imports each one in a fresh interpreter of

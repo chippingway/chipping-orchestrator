@@ -7,6 +7,9 @@ reasons are already written into pinned-state comments on live issues, and the
 logger name is what operator log filters select on. Both are spelled out
 literally here rather than derived from the module path so that moving this
 owner cannot rename either one.
+
+Importing this owner loads none of the PyGithub types the attempt's context
+models annotate their fields with.
 """
 from __future__ import annotations
 
