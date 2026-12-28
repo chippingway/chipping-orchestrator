@@ -24,7 +24,7 @@ from orchestrator.observability.analytics.invocation_identity import RecordedInv
 from orchestrator.observability.trajectory_viewer import timeline_views, usage_views
 from orchestrator.observability.trajectory_viewer.models import (
     RunUsageView,
-    TrajectoryStepView,
+    TimelineEntry,
     TurnUsageView,
 )
 
@@ -55,7 +55,7 @@ class TrajectoryRun:
     tools: tuple[str, ...] = ()
     skills_triggered: tuple[str, ...] = ()
     skills_available: tuple[str, ...] = ()
-    steps: tuple[TrajectoryStepView, ...] = ()
+    steps: tuple[TimelineEntry, ...] = ()
     run_usage: RunUsageView | None = None
     turns: tuple[TurnUsageView, ...] = ()
     truncated: bool = False

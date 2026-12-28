@@ -46,9 +46,9 @@ class TimelineAssemblyTest(unittest.TestCase):
             user_input=_ASKED,
             output=_ANSWERED,
             steps=(
-                step(ASSISTANT_MESSAGE, step_content="let me look"),
-                step(TOOL_CALL, name=TOOL_BASH, tool_id=_TOOL_ID, step_content="ls"),
-                step(TOOL_RESULT, tool_id=_TOOL_ID, step_content="calc.py"),
+                step(ASSISTANT_MESSAGE, entry_content="let me look"),
+                step(TOOL_CALL, name=TOOL_BASH, tool_id=_TOOL_ID, entry_content="ls"),
+                step(TOOL_RESULT, tool_id=_TOOL_ID, entry_content="calc.py"),
             ),
         )
         self.assertEqual(
@@ -57,6 +57,11 @@ class TimelineAssemblyTest(unittest.TestCase):
         )
         self.assertEqual(bracketed.timeline[0].content, _ASKED)
         self.assertEqual(bracketed.timeline[-1].content, _ANSWERED)
+        # A step already is an entry, so the timeline carries the run's own
+        # steps between its brackets rather than copies of them.
+        between = bracketed.timeline[1:-1]
+        for entry, parsed in zip(between, bracketed.steps, strict=True):
+            self.assertIs(entry, parsed)
 
     def test_a_bracket_carries_no_step_fields(self) -> None:
         # The entry keeps the producing step's turn so the page can render the
@@ -97,7 +102,7 @@ class FixtureDetectionTest(unittest.TestCase):
             {"user_input": _FIXTURE_PROMPT},
             {"user_input": "  IGNORED "},
             {"session_id": "sess-dev"},
-            {"steps": (step(TOOL_CALL, name=TOOL_SKILL, step_content=_SKILL_DEVELOP),)},
+            {"steps": (step(TOOL_CALL, name=TOOL_SKILL, entry_content=_SKILL_DEVELOP),)},
         ):
             with self.subTest(fields=sorted(fields)):
                 self.assertTrue(run(**fields).is_fixture)
@@ -109,8 +114,8 @@ class FixtureDetectionTest(unittest.TestCase):
             user_input="please fix issue 7",
             session_id="0f9a3c2e-1b4d-4a77-9c12-abcdef012345",
             steps=(
-                step(TOOL_CALL, name=TOOL_SKILL, step_content=_SKILL_DEVELOP),
-                step(TOOL_CALL, name=TOOL_BASH, step_content="pytest"),
+                step(TOOL_CALL, name=TOOL_SKILL, entry_content=_SKILL_DEVELOP),
+                step(TOOL_CALL, name=TOOL_BASH, entry_content="pytest"),
                 step(TOOL_RESULT, tool_id=_TOOL_ID),
             ),
         )

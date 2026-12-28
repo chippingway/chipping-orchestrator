@@ -94,9 +94,9 @@ def cost(completeness: str, *parts: tuple[str, float]) -> usage_cost.CostEvidenc
     ))
 
 
-def step(kind: str, **fields: Any) -> models.TrajectoryStepView:
+def step(kind: str, **fields: Any) -> models.TimelineEntry:
     """One normalized step, defaulted the way a parsed record leaves it."""
-    return models.TrajectoryStepView(kind=kind, **fields)
+    return models.TimelineEntry(kind=kind, **fields)
 
 
 def run(**fields: Any) -> runs.TrajectoryRun:

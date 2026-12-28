@@ -43,7 +43,7 @@ from orchestrator.observability.analytics import invocation_identity
 from orchestrator.observability.trajectory_viewer import coercion, constants
 from orchestrator.observability.trajectory_viewer.models import (
     RunUsageView,
-    TrajectoryStepView,
+    TimelineEntry,
     TurnUsageView,
 )
 from orchestrator.observability.trajectory_viewer.runs import TrajectoryRun
@@ -54,17 +54,17 @@ from orchestrator.observability.usage import (
 )
 
 
-def parse_step(raw_step: Any) -> TrajectoryStepView | None:
+def parse_step(raw_step: Any) -> TimelineEntry | None:
     if not isinstance(raw_step, dict):
         return None
     kind = coercion.coerce_str(raw_step.get("kind"))
     if not kind:
         return None
-    return TrajectoryStepView(
+    return TimelineEntry(
         kind=kind,
         name=coercion.coerce_str(raw_step.get("name")),
         tool_id=coercion.coerce_str(raw_step.get("tool_id")),
-        step_content=coercion.coerce_str(raw_step.get("content")),
+        entry_content=coercion.coerce_str(raw_step.get("content")),
         turn=coercion.coerce_int(raw_step.get("turn")),
     )
 

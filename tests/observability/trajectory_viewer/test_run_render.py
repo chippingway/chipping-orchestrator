@@ -150,7 +150,7 @@ class TimelineTest(unittest.TestCase):
     def test_every_entry_is_drawn_under_the_header(self) -> None:
         st = Mock()
         drawn = run(steps=(
-            step(ASSISTANT_MESSAGE, step_content="a"),
+            step(ASSISTANT_MESSAGE, entry_content="a"),
             step(TOOL_CALL, name=TOOL_BASH),
         ))
         run_render.render_timeline(st, drawn)
@@ -189,7 +189,7 @@ class RunCardTest(unittest.TestCase):
                 usage_cost.COMPLETE,
                 (usage_cost.ANTHROPIC_API_ESTIMATE, _TURN_COST),
             )),),
-            steps=(step(ASSISTANT_MESSAGE, turn=_FIRST_TURN, step_content="a"),),
+            steps=(step(ASSISTANT_MESSAGE, turn=_FIRST_TURN, entry_content="a"),),
         ))
         blob = _markup(st)
         self.assertIn("$1.50 (CLI-reported)", blob)

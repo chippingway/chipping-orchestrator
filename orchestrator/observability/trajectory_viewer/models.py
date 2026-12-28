@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The immutable pieces one trajectory record is read back as.
 
-A step, a timeline entry, and the two usage summaries are frozen dataclasses,
-so the page can hand the same object to a filter, a table, and a detail card
-without any of them being able to edit the record underneath the others.
+A timeline entry and the two usage summaries are frozen dataclasses, so the
+page can hand the same object to a filter, a table, and a detail card without
+any of them being able to edit the record underneath the others.
 
-The two that carry a body are built with it as ``step_content`` /
-``entry_content`` -- a dataclass cannot hold a field and a property of the same
-name -- and read it back as ``content``, which is the spelling the sink writes a
-step's body under and the one every reader here names.
+A step is a timeline entry, and so are the prompt and the final output a
+timeline brackets the steps with, which carry a body and nothing else. The body
+is built as ``entry_content`` -- a dataclass cannot hold a field and a property
+of the same name -- and read back as ``content``, which is the spelling the
+sink writes a step's body under and the one every reader here names.
 
 The two usage summaries keep the raw counters as the sink wrote them and,
 beside them, what the record states they mean: the ``cost_evidence`` its money
@@ -48,48 +49,24 @@ _UNSTATED_TURN_TOKENS = usage_tokens.TokenEvidence(_TURN_COUNTERS, usage_tokens.
 _UNSTATED_RUN_TOKENS = usage_tokens.TokenEvidence(usage_tokens.COUNTERS, usage_tokens.UNKNOWN)
 
 
-def public_step_content(step: TrajectoryStepView) -> str:
-    """Return a step body through its public `content` name."""
-    return step.step_content
-
-
 def public_entry_content(entry: TimelineEntry) -> str:
-    """Return a timeline body through its public `content` name."""
+    """Return an entry's body through its public `content` name."""
     return entry.entry_content
 
 
 @dataclass(frozen=True)
-class TrajectoryStepView:
-    """One normalized step from a trajectory record."""
+class TimelineEntry:
+    """One normalized step, or the prompt or output a timeline brackets the steps with."""
 
     kind: str
     name: str = ""
     tool_id: str = ""
-    step_content: str = ""
+    entry_content: str = ""
     turn: int | None = None
 
     @property
     def is_call(self) -> bool:
         return self.kind == "tool_call"
-
-    @property
-    def is_result(self) -> bool:
-        return self.kind == "tool_result"
-
-
-@dataclass(frozen=True)
-class TimelineEntry:
-    """One normalized prompt, step, or output timeline entry."""
-
-    kind: str
-    entry_content: str = ""
-    name: str = ""
-    tool_id: str = ""
-    turn: int | None = None
-
-    @property
-    def is_prompt(self) -> bool:
-        return self.kind == constants.TIMELINE_PROMPT
 
     @property
     def is_output(self) -> bool:
@@ -152,5 +129,4 @@ class RunUsageView:
         return self.token_evidence.total(self.token_counts)
 
 
-setattr(TrajectoryStepView, CONTENT_FIELD, property(public_step_content))
 setattr(TimelineEntry, CONTENT_FIELD, property(public_entry_content))

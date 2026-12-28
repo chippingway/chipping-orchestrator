@@ -5,7 +5,9 @@
 The timeline is what makes every run readable the same way. A run whose steps
 are only tool calls and their results and one that interleaves assistant and
 user turns among them are both read back as the prompt, then the steps in the
-order they were streamed, then the final output. Each bracket is dropped when its field is empty, so a run that
+order they were streamed, then the final output. The steps between the
+brackets are the run's own entries rather than copies, so only the two brackets
+are built here. Each bracket is dropped when its field is empty, so a run that
 was never answered is its prompt alone rather than a trailing blank.
 
 The fixture tells are what an inherited file's synthetic records carry -- the
@@ -44,16 +46,7 @@ def timeline(run: TrajectoryRun) -> tuple[TimelineEntry, ...]:
                 entry_content=run.user_input,
             )
         )
-    for step in run.steps:
-        entries.append(
-            TimelineEntry(
-                kind=step.kind,
-                entry_content=step.content,
-                name=step.name,
-                tool_id=step.tool_id,
-                turn=step.turn,
-            )
-        )
+    entries.extend(run.steps)
     if run.output:
         entries.append(
             TimelineEntry(
