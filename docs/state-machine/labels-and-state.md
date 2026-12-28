@@ -4332,20 +4332,22 @@ The keys that matter for the state machine fall into a few groups:
   [`run_ledger_values.py`](../../orchestrator/workflow/engine/run_ledger_values.py) and mutated by
   [`run_ledger.py`](../../orchestrator/workflow/engine/run_ledger.py). The
   [`run_ledger_models.py`](../../orchestrator/workflow/engine/run_ledger_models.py) owner supplies the typed
-  `AgentRunLedger` snapshot (the configured ceiling, the allowance in force, the count spent, the launch
-  outstanding, and what is left of the allowance). `agent_run_allowance` is the ceiling this issue is held to; absent
+  `AgentRunLedger` snapshot (the configured ceiling, the allowance in force, the count spent, the standing
+  reservation, and what is left of the allowance). `agent_run_allowance` is the ceiling this issue is held to; absent
   — which is every issue nobody decided anything special about — `MAX_AGENT_RUNS_PER_ISSUE` governs and is read live,
   and a recorded `0` says unlimited exactly as a configured `0` does. `agent_runs_used` is monotonic: it is charged
   upward and never decremented, zeroed, or rolled over, it goes on counting while the ceiling is off (an unlimited
   setting stops nothing turning runs away, not the runs), and it is never read below the `issue_agent_runs` meter
   above — every exit that meter counts was a launch charged here first, so the larger of the pair is what a read
   answers, and a count that is missing or unreadable refunds nothing the meter saw.
-  `agent_run_reservation` is the launch currently holding a charge, as one of two stable phases: `reserved` (charged,
-  not yet spawned) and `started` (the spawn happened), with `agent_run_fingerprint` naming which launch that is — the
-  digest of the request's own identity (role, stage, backend, spec, resumed session, review round, retry count), never
-  of its prompt, which is rebuilt every tick and would make one launch look like a new one every poll. The charge is
-  taken before the spawn, so a run that crashed, timed out, or was killed mid-flight is still spent; settling a
-  reservation drops the phase and the fingerprint together, never the charge. `agent_run_owed_started` is the count
+  `agent_run_reservation` is the launch the latest charge was taken for, as one of two stable phases: `reserved`
+  (charged, not yet spawned) and `started` (the spawn happened), with `agent_run_fingerprint` naming which launch that
+  is — the digest of the request's own identity (role, stage, backend, spec, resumed session, review round, retry
+  count), never of its prompt, which is rebuilt every tick and would make one launch look like a new one every poll. The
+  charge is taken before the spawn, so a run that crashed, timed out, or was killed mid-flight is still spent. A run
+  that returns drops neither field: the phase stays `started`, beside the fingerprint, so a later tick can still tell
+  that the launch may have run, until the next charge replaces both or a restarted cycle's projection leaves them out.
+  `agent_run_owed_started` is the count
   the last launch owed exactly once was owed at — a persisted change request's developer, at its `handed` count, or a
   decomposer manifest correction's, at its source's charge — written in the
   very write that moves that launch to `started` and by nothing else, so it says that launch reached a process whatever
