@@ -40,84 +40,69 @@ _CACHED_TOKENS = 9
 
 
 class ConstructionSignatureTest(unittest.TestCase):
-    """Both bodied views are built in their field order and read their body back as `content`."""
+    """An entry is built in a step's field order and reads its body back as `content`."""
 
-    def test_a_step_takes_its_fields_positionally(self) -> None:
-        step = models.TrajectoryStepView(TOOL_CALL, TOOL_BASH, _TOOL_ID, _BODY, 0)
+    def test_an_entry_takes_its_fields_positionally(self) -> None:
+        entry = models.TimelineEntry(TOOL_CALL, TOOL_BASH, _TOOL_ID, _BODY, 0)
         self.assertEqual(
-            (step.kind, step.name, step.tool_id, step.content, step.turn),
+            (entry.kind, entry.name, entry.tool_id, entry.content, entry.turn),
             (TOOL_CALL, TOOL_BASH, _TOOL_ID, _BODY, 0),
         )
-
-    def test_an_entry_takes_its_body_second(self) -> None:
-        # The timeline entry orders its fields body-first because a bracket
-        # carries a body and nothing else.
-        entry = models.TimelineEntry(_PROMPT, _BODY)
-        self.assertEqual((entry.kind, entry.content), (_PROMPT, _BODY))
 
     def test_a_body_is_read_back_as_content(self) -> None:
         # `content` is the key the sink writes and the attribute the page
         # reads; the field behind it is named apart so the dataclass can hold
-        # both it and the property that answers with it.
-        step = models.TrajectoryStepView(kind=TOOL_CALL, step_content=_BODY)
-        entry = models.TimelineEntry(kind=_OUTPUT, entry_content=_BODY)
-        self.assertEqual((step.content, step.step_content), (_BODY, _BODY))
-        self.assertEqual((entry.content, entry.entry_content), (_BODY, _BODY))
+        # both it and the property that answers with it. A bracket carries a
+        # body and nothing else, so it names its body by keyword.
+        entry = models.TimelineEntry(_PROMPT, entry_content=_BODY)
+        self.assertEqual(
+            (entry.kind, entry.content, entry.entry_content), (_PROMPT, _BODY, _BODY),
+        )
 
     def test_an_omitted_field_takes_its_default(self) -> None:
-        step = models.TrajectoryStepView(TOOL_CALL)
-        named = (step.name, step.tool_id, step.content)
+        entry = models.TimelineEntry(TOOL_CALL)
+        named = (entry.name, entry.tool_id, entry.content)
         self.assertEqual(named, ("", "", ""))
-        self.assertIsNone(step.turn)
+        self.assertIsNone(entry.turn)
 
     def test_reported_signature_is_field_order(self) -> None:
         # The read-only `content` answers for the body but is no constructor
         # keyword: the body is built under the field that holds it.
-        for view, fields in (
-            (models.TrajectoryStepView, ("kind", "name", "tool_id", "step_content", "turn")),
-            (models.TimelineEntry, ("kind", "entry_content", "name", "tool_id", "turn")),
-        ):
-            with self.subTest(view=view.__name__):
-                self.assertEqual(tuple(inspect.signature(view).parameters), fields)
-                with self.assertRaises(TypeError):
-                    view(kind=TOOL_CALL, **{_BODY_KEYWORD: _BODY})
+        self.assertEqual(
+            tuple(inspect.signature(models.TimelineEntry).parameters),
+            ("kind", "name", "tool_id", "entry_content", "turn"),
+        )
+        with self.assertRaises(TypeError):
+            models.TimelineEntry(kind=TOOL_CALL, **{_BODY_KEYWORD: _BODY})
 
 
 class ModelBehaviorTest(unittest.TestCase):
-    """The pieces are frozen, and each answers what kind of thing it is."""
+    """The pieces are frozen, and an entry answers what kind of thing it is."""
 
     def test_a_view_cannot_be_edited(self) -> None:
         # The page hands one object to a filter, a table, and a detail card,
         # so none of them can edit the record underneath the others.
         for view in (
-            models.TrajectoryStepView(TOOL_CALL),
-            models.TimelineEntry(_PROMPT),
+            models.TimelineEntry(TOOL_CALL),
             models.TurnUsageView(),
             models.RunUsageView(),
         ):
             with self.subTest(view=type(view).__name__), self.assertRaises(FrozenInstanceError):
                 view.turn = 1
 
-    def test_a_step_reports_which_half_it_is(self) -> None:
-        # A message turn is a step too, so neither half claims it.
+    def test_an_entry_reports_a_call_and_the_output(self) -> None:
+        # Only a tool call is a call, and only the closing bracket is the
+        # output: a result, a message turn, and the prompt are neither.
         for kind, expected in (
             (TOOL_CALL, (True, False)),
-            (TOOL_RESULT, (False, True)),
+            (TOOL_RESULT, (False, False)),
             (ASSISTANT_MESSAGE, (False, False)),
-        ):
-            with self.subTest(kind=kind):
-                step = models.TrajectoryStepView(kind)
-                self.assertEqual((step.is_call, step.is_result), expected)
-
-    def test_an_entry_reports_which_bracket_it_is(self) -> None:
-        for kind, expected in (
-            (_PROMPT, (True, False)),
+            (_PROMPT, (False, False)),
             (_OUTPUT, (False, True)),
-            (TOOL_CALL, (False, False)),
         ):
             with self.subTest(kind=kind):
                 entry = models.TimelineEntry(kind)
-                self.assertEqual((entry.is_prompt, entry.is_output), expected)
+                self.assertEqual((entry.is_call, entry.is_output), expected)
 
 
 class UsageTotalTest(unittest.TestCase):

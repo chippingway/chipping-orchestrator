@@ -86,10 +86,10 @@ class RecordShapeTest(unittest.TestCase):
             "truncated": True,
         })
         # A result step's absent name narrows to "" so the page never has to
-        # guard against None, and each half of the pair still reports itself.
+        # guard against None, and only the call half of the pair reports a call.
         self.assertEqual(run.steps[1].name, "")
         self.assertEqual(
-            (run.steps[0].is_call, run.steps[1].is_result), (True, True),
+            (run.steps[0].is_call, run.steps[1].is_call), (True, False),
         )
         # The record's annotations are a published surface, so a caller
         # resolving them reads the identity's type rather than a NameError.

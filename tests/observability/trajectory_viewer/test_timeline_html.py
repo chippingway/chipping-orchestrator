@@ -39,10 +39,10 @@ def _run_with_turns() -> runs.TrajectoryRun:
     """A run whose second turn opens after a tool call and its result."""
     return run(
         steps=(
-            step(ASSISTANT_MESSAGE, step_content="a", turn=_FIRST_TURN),
+            step(ASSISTANT_MESSAGE, entry_content="a", turn=_FIRST_TURN),
             step(TOOL_CALL, name=TOOL_EDIT, tool_id=_T1, turn=_FIRST_TURN),
             step(TOOL_RESULT, tool_id=_T1),
-            step(ASSISTANT_MESSAGE, step_content="b", turn=_SECOND_TURN),
+            step(ASSISTANT_MESSAGE, entry_content="b", turn=_SECOND_TURN),
         ),
         turns=(
             models.TurnUsageView(turn=_FIRST_TURN),

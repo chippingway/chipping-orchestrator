@@ -90,7 +90,7 @@ class _FilterRunsSupport(unittest.TestCase):
         return [
             _developer_run(
                 output="resolved the bug",
-                steps=(step(TOOL_CALL, name=TOOL_BASH, step_content="grep needle file.py"),),
+                steps=(step(TOOL_CALL, name=TOOL_BASH, entry_content="grep needle file.py"),),
                 skills_triggered=(_SKILL_DEVELOP,),
             ),
             _reviewer_run(output="looks good"),
@@ -138,7 +138,7 @@ class FilterRunSelectionTest(_FilterRunsSupport):
         # so the free-text search reaches their content like any tool payload.
         runs = [
             _developer_run(steps=(
-                step(ASSISTANT_MESSAGE, step_content="I will refactor the cache layer"),
+                step(ASSISTANT_MESSAGE, entry_content="I will refactor the cache layer"),
             )),
             _reviewer_run(),
         ]
@@ -203,6 +203,6 @@ class FilterRunFixtureTest(unittest.TestCase):
             run(issue=_REVIEWER_ISSUE, user_input=_FIXTURE_PROMPT),
             run(issue=3, session_id="sess-7"),
             run(issue=4, steps=(
-                step(TOOL_CALL, name=TOOL_SKILL, step_content=_SKILL_DEVELOP),
+                step(TOOL_CALL, name=TOOL_SKILL, entry_content=_SKILL_DEVELOP),
             )),
         ]

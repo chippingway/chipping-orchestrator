@@ -474,7 +474,7 @@ file-backed analogue of `observability/analytics/query/`). Its owners take the a
 argument rather than resolving one themselves — the page hands down the one it resolves at call time, so a patch on
 that holder intercepts every read the page makes. Together they read `TRAJECTORY_LOG_PATH`, parse each
 `agent_trajectory`
-record into a frozen `TrajectoryRun` (with a normalised `TrajectoryStepView` per step), and expose `read_trajectories`
+record into a frozen `TrajectoryRun` (with a normalised `TimelineEntry` per step), and expose `read_trajectories`
 (newest first by `ts`, file order as the tie-break), `filter_options`, `filter_runs` (repo / backend / agent-role /
 stage / issue / free-text-search, each an optional keyword, every filter conjunctive and an empty multi-value meaning
 "no constraint", plus an opt-in `exclude_fixtures`), and `summarize`. The owners behind `filter_options`,
@@ -482,7 +482,8 @@ stage / issue / free-text-search, each an optional keyword, every filter conjunc
 annotated with it are a published surface, and a name bound only for a type checker would make `get_type_hints`
 raise for a caller reading them. Each run exposes a normalised `timeline` — the
 leading `user_input` prompt, then the ordered `steps[]`, then the final `output`, as one ordered `TimelineEntry`
-sequence — so a run whose steps are only `tool_call` / `tool_result` and one whose steps interleave
+sequence that carries the run's own step entries between the two it builds for the brackets — so a run whose steps
+are only `tool_call` / `tool_result` and one whose steps interleave
 `assistant_message` / `user_message` text turns render the same way; `tool_calls` still counts only `tool_call` steps,
 so neither the text turns nor an `unsupported_item` placeholder inflates the tally, and a codex plan or patch counts
 once — as the single call its frames fold into — rather than once per frame. A step kind the timeline has no
@@ -496,7 +497,7 @@ any other shape, never an identity guessed from its session id or round. Each ru
 `run_usage` (`RunUsageView`) run
 summary and a claude-only per-turn `turns` tuple (`TurnUsageView`), with convenience accessors `model` (first of
 `run_usage.models`), `cost_evidence` (the run's own cost), `total_tokens`, and an O(1)
-`usage_for_turn(idx)` lookup so a `TimelineEntry` (which now carries the producing step's `turn` index) can find its
+`usage_for_turn(idx)` lookup so a step's `TimelineEntry`, which carries the step's `turn` index, can find its
 turn's usage while walking the timeline. Both usage views keep the raw counters beside the `cost_evidence` and
 `token_evidence` the record states, read through the usage owner's `recorded_cost` and `recorded_tokens` — the same
 readers every serialized usage record goes through — so the basis, the `rates_verified_on` dates, each basis's amount,
