@@ -6,6 +6,9 @@ One pass keeps its issue and scan together. Resource updates retain failed
 readings, and a close is made durable once before reclamation continues
 with the cancelled generation. Every decision the pass records lands before
 the delete it orders: one the pinned comment did not take stops the pass.
+The reclamation it records is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -70,13 +73,7 @@ class _Reclamation:
     saying so on each of them is what makes an unreclaimable object visible.
 
     `moved` is the subset whose recorded state this visit actually CHANGED,
-    and it is what the sinks and the pinned write are drawn from instead. The
-    two differ exactly where a retry keeps giving the same answer -- a remote
-    that goes on refusing one delete, a consumer that goes on being live --
-    and that is the shape a per-visit record would repeat forever: one
-    `late_cleanup`, one `late_failure`, and one comment write per sweep, for
-    as long as the refusal lasts. The transition is the news; the standing
-    state is what the log and the held terminal already say.
+    and it is what the sinks and the pinned write are drawn from instead.
     """
 
     generation: LateGeneration
@@ -101,8 +98,7 @@ def _observed_close(
 
     Cancellation state is persisted by its independent owner; reclamation
     keeps the same generation and outstanding obligations through that write.
-    Only a close that ends this cycle marks it: one scoped to a cycle another
-    poller on this host settled and restarted from is not this pass's to end.
+    Only a close that ends this cycle (`observations.close_ends`) marks it.
     """
     if generation.cancelled:
         return generation

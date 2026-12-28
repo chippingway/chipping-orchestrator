@@ -5,6 +5,9 @@
 A changed candidate starts a fresh miss count. An inherited child keeps its
 recorded root and depth, and a generation must pass domain validation and
 name this issue before its identity can be reported.
+
+The identity, miss count, and lineage fields are in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -64,8 +67,8 @@ def _unusable_identity(gate: _late_gate_models._Gate, recorded: LateGeneration) 
     exactly the identity a record of it may be WRITTEN under -- a rule spelled
     twice would let the pinned comment publish what the sinks refuse.
 
-    The issue is the one part that gate cannot ask, because it does not know
-    which issue is being decided. A positive `late_current_issue` is not the
+    The issue is the one part that gate leaves to its caller
+    (`check_generation`). A positive `late_current_issue` is not the
     same claim as one naming this one: a record carrying somebody else's
     number describes a reading taken over there, and both sinks would file
     this issue's failure against that one.

@@ -2569,9 +2569,9 @@ The keys that matter for the state machine fall into a few groups:
   first names alone — one whose authorization went with the answer it was given for, or was hand-edited or
   half-written — is measured like any other: at or below the ceiling it publishes on its count, and past it this
   park holds it. It is a HOLD rather than a route back to an adjudication that has already answered ([authorizing one
-  oversized candidate](../workflow/roles.md#authorizing-one-oversized-candidate-to-publish)). Nothing is deleted,
-  migrated, or repaired to take it — the exemption, its identity, the approval naming the commit a push is owed for, and
-  every other field are left exactly as found, since the record is what an authorization would be checked against.
+  oversized candidate](../workflow/roles.md#authorizing-one-oversized-candidate-to-publish)). Taking it writes the
+  park's own fields and repairs nothing else — the exemption, its identity, and the approval naming the commit a push
+  is owed for are left exactly as found, since the record is what an authorization would be checked against.
 
   What it does **not** make durable is the count, and that is the difference between it and an adjudication. A
   generation carrying a reading past its ceiling is what this workflow means by *an adjudication in flight*: the
@@ -2630,11 +2630,11 @@ The keys that matter for the state machine fall into a few groups:
   prose, consumed past `last_action_comment_id`, and paid for — and the park goes on standing over a decision
   nothing can ever read again.
 
-  Which commit the park stands over is read **before** the pair in hand is frozen, and that ordering is the whole of
-  what makes the announce-once guard mean anything. The freeze persists the candidate being measured, so a record
-  read after it answers with that candidate and every park compares equal to itself: a park taken over one commit,
-  re-entered after a resumed developer committed another, would hold the new one in silence and the human waiting on
-  the issue would never be told about the candidate now in hand.
+  Which commit the park stands over is read off the pinned state after the freeze has staged the pair in hand onto it
+  and attempted its write, so what the announce-once guard compares is the commit the park is about. A park a resumed
+  developer's fresh commit has moved past never reaches that comparison: the road in is an exemption naming the
+  candidate in hand, and a hold routes the issue to the adjudication, which clears whatever park it supersedes on the
+  way.
 
   What answers it is a trusted whole-comment `/orchestrator authorize-oversized <commit>` naming the parked
   candidate, read by `implementing/late_command.py` and acted on by `late_consent`. It is acted on where a READING
@@ -4557,13 +4557,14 @@ the budget never sees, which is the late adjudication and its live generation.
 
 - **The accounting.** `retry_window_start` + `retry_count`, against the bound `MAX_RETRIES_PER_DAY` sets. The window
   opens at the first counted attempt and reopens once 24h have elapsed. Only fresh spawns count: a resume on a human
-  reply and a recovered worktree's push are an unblock signal and carry-over work. A decomposer manifest
-  correction's launch counts as one: it resumes a session, but nobody asked for it, so it is the automatic retry the
-  budget bounds, and a spent budget takes the `retry_cap` park in its place, the attempt left pending for the
-  continuation's retirement of its session to retire. An unbounded budget (`0`) counts
-  nothing and drops the pair as it passes, so turning the budget off is not a pause on a window — turning it back on
-  opens a fresh one rather than refusing out of a count nobody could spend while there was no budget to spend it
-  against.
+  reply and a recovered worktree's push are an unblock signal and carry-over work. The late adjudication is the
+  exception: every run it launches passes the gate, including one resuming its session on an answered question, and when
+  that charge is written is under [The late run](#the-late-run). A decomposer manifest correction's launch counts as
+  one: it resumes a session, but nobody asked for it, so it is the automatic retry the budget bounds, and a spent budget
+  takes the `retry_cap` park in its place, the attempt left pending for the continuation's retirement of its session to
+  retire. An unbounded budget (`0`) counts nothing and drops the pair as it passes, so turning the budget off is not a
+  pause on a window — turning it back on opens a fresh one rather than refusing out of a count nobody could spend while
+  there was no budget to spend it against.
 - **The park.** `awaiting_human` + `park_reason="retry_cap"` + `retry_cap_stage` (the stage whose spawn ran out; the
   budget is shared, so the flag alone cannot say what the human is being asked about). The gate asks that park before
   it asks anything else, and while it stands nothing gets past it that is not a human — not the clock reaching the
@@ -4895,8 +4896,10 @@ rather than preserving.
   candidate frozen inside a cycle — which is what keeps a verdict recorded against an earlier commit from reading as
   an answer to this one. The lineage beside them comes off `late_ancestry_*` wherever a split wrote one, so the bound
   applies at the depth the issue was really born at.
-  `late_cycle_id` and `late_generation` are monotonic and never reused, so a record naming cycle 2
-  always names the same attempt; `late_root_issue` and `late_current_issue` place the issue in its lineage; and
+  `late_cycle_id` is never reused and `late_generation` starts over in each cycle, so on one issue a persisted
+  generation naming cycle 2 and generation 1 always names one attempt — an identity derived for a report and never
+  persisted can share that pair with a later freeze, and a restart's predecessor link names a cycle alone;
+  `late_root_issue` and `late_current_issue` place the issue in its lineage; and
   `late_lineage_depth` is 0 at the root and bounded by `MAX_LINEAGE_DEPTH` (5, a safety invariant no configuration
   reads). A depth at or past the bound — including one an edit put there — reads as "may not split", so the deepest
   child a split can create must resolve as one change or ask a human. A depth that cannot be read *at all* is the
@@ -4914,9 +4917,11 @@ rather than preserving.
   `measuring`, `holding_plan_pr`, `adjudicating`, `owner_check`, `snapshotting`, `splitting`, `superseding`,
   `cleaning_up`, `cancelling`, `restarting` — so a tick that crashed mid-step reconciles that step rather than
   starting a new one. It is a boundary marker rather than a resume token: the owner-read claim every retry passes
-  through rewrites it to `owner_check`, so a step that has to know whether it already ran keys on its own durable
-  fact instead — the ledger entry for the snapshot and the branch, the recorded `children` for the children, and
-  `decomposed_at` for the one comment a split owes its parent.
+  through rewrites it to `owner_check` short of a transaction in flight, and a record an earlier binary wrote may carry
+  `owner_check` over one, so a step that has to know whether it already ran keys on its own durable
+  fact instead — the ledger entry for the snapshot and the branch, the generation's `late_split_children` register for
+  the children, and `late_links_announced` with the generation's own thread marker for the one comment a split owes its
+  parent.
 - **Measurement retries.** `late_measurement_miss_count` and `late_measurement_failure` are the record of a reading
   that did *not* happen: how many consecutive readings this CANDIDATE has lost — across generations, since a base the
   remote would not name records none and the next reading of that same commit freezes afresh under a new one — and the
@@ -4931,10 +4936,9 @@ rather than preserving.
   names the step THAT reading stopped at. A stream is read by somebody counting causes, so it reports every reading;
   the pinned field is read by the guard deciding whether to speak, so it reports what was said
   ([`../observability/event-streams.md`](../observability/event-streams.md#late-split-records-both-sinks)).
-  They are durable because nothing else remembers a miss — every tick is a fresh process, so a gate counting in memory
-  would either re-read a permanently broken pair forever or spend a human on the first reading a fetch happened to
-  interrupt — and the ceiling a bounded retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3),
-  spelled on
+  They are durable because each tick decides from the pinned comment it reads, and a count held only in memory is lost
+  to a restart or a crash, which would leave a permanently broken pair re-read without bound — and the ceiling a bounded
+  retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3), spelled on
   [`orchestrator/workflow/stages/implementing/state.py`](../../orchestrator/workflow/stages/implementing/state.py)
   beside the silent-park bound. Only the two steps that name the TRANSPORT are counted against it — `base_unreadable`
   and `base_absent`, a remote that would not answer for the base branch and a fetch that did not bring the object back
@@ -5044,7 +5048,8 @@ rather than preserving.
   The trusted continue that lifts a `retry_cap` park consumes its reading whole — the words beside the command are owed
   the adjudicator it buys (below), and a generation whose first late baseline is still to be taken takes it here, over
   what the issue-wide baseline covers — unless the reading shows drift under a baseline that exists, withholds guidance,
-  or is one the recorded hash no longer reproduces, where it moves the shared watermark alone. What counts as a *reply*
+  or is one the recorded hash no longer reproduces, where it moves the shared watermark alone, and for the last still
+  owes the adjudicator the words beside the command. What counts as a *reply*
   is a third reading again, taken against the higher of `late_comment_watermark_id` and the shared
   `last_action_comment_id` above — which every announced park advances past the notice it posted, making it the response
   boundary a park needs. A comment written before a park is not an answer to it, so a park that fires while somebody is
@@ -5059,7 +5064,7 @@ rather than preserving.
   comparisons affect the next run.
 - **Owed replies.** `late_owed_replies` is the ordered list of trusted comment ids this generation consumed on an
   adjudication's behalf — the answer that reopened a categorized question, and the words beside a retry-cap continue —
-  that no run has yet been handed whole. The adjudicator reads the thread through the bounded excerpt of its tail every
+  that no run has yet repaid. The adjudicator reads the thread through the bounded excerpt of its tail every
   conversation-carrying prompt shares, and both consumptions land ahead of its spawn gates, so without the list a long
   reply would be recorded as read — `user_content_hash` included — while the agent it was spent on saw only its end, or
   nothing if a gate refused the run. Every late run quotes the owed replies whole after that excerpt until one has
@@ -5125,10 +5130,10 @@ rather than preserving.
   the adjudication runs under `decomposing` rather than the label it came from, so a stage that was not recorded is
   not one anything could recover. Being a label is not enough: the group is written and read as context only while
   this field names one of the five that publish onto a pull request the remote already carries. `workflow:ready`,
-  `workflow:blocked`, and `workflow:umbrella` each own an edge to the adjudication for reasons of their own and have
-  no pull request behind them, and `workflow:implementing`'s own push is what *opens* the pull request — so a group
-  naming one of them is refused at the write and reads back as no publication context, rather than sending a later
-  reconciliation to measure and push a candidate no post-publication stage committed.
+  `workflow:blocked`, and `workflow:umbrella` have no pull request behind them, and `workflow:implementing`'s seam
+  freezes no publication entry, as above — so a group naming one of them is refused at the write and reads back as no
+  publication context, rather than sending a later reconciliation to measure and push a candidate no post-publication
+  stage committed.
   The five `workflow:decomposing → <published state>` edges let an authorized settlement return the issue
   to its source stage after the push. The
   [size gate][published-gate] describes the exception for auto-rebase replays. `late_published_pr_number` identifies
@@ -5317,10 +5322,10 @@ rather than preserving.
 - **Pending owner check.** `late_owner_check_pending` says a completed run's outcome has not yet been cleared by a
   fresh read of the issue it belongs to. It is written *before* that read is taken and dropped when one succeeds or
   the cycle is cancelled, and while it is set no later tick may treat the generation as settled, however small,
-  decided, or parked it looks: reconciling it is the FIRST thing a tick does, ahead of the size gate, the hold, and
-  any spawn — and while it is set the generation counts as live for the kill switch and the hand-relabel
-  guard too, since an undersized revision is exactly the state a size-keyed gate would route out of this mode with
-  the read still owed.
+  decided, or parked it looks: reconciling it comes ahead of the size gate, the hold, and any spawn, behind only the
+  park-notice reconciliation — and while it is set the generation counts as live for the kill switch and the
+  hand-relabel guard too, since an undersized revision is exactly the state a size-keyed gate would route out of this
+  mode with the read still owed.
   Each completion records the claim, result and any park together before the read starts. A crash on the way to the
   guard thus leaves the read pending, with no need to run the agent again. [The post-run owner
   check](../workflow/roles.md#the-owner-read-a-finished-run-has-to-pass) covers recovery and the order of notices.
@@ -5407,7 +5412,8 @@ rather than preserving.
   so it parks `late_measurement_failed` with nothing pushed. The one exception is a pull request already standing ON
   the approved commit: the push it licenses has already been made, so there is nothing left to pin and the debt is
   settled instead of parked. Empty is the ordinary answer for a pre-publication approval — which is what every
-  implementing-seam approval is, and whose push correctly takes its own reading of the remote. After that the
+  implementing-seam approval is, since that seam freezes no publication head; what its push is leased against is
+  `implementing/publication._leased_against`'s. After that the
   exemption is what is left, saying *an adjudication ruled this commit one coherent change* for every later tick that
   finds the branch where the verdict left it — a claim the gate goes on reading and the base refresh stops honouring,
   since past the handoff the branch is review's. It is not on its own a reason to skip a reading: that takes the
@@ -5542,8 +5548,9 @@ rather than preserving.
   Being unreadable is not being absent, and the difference is what a WRITER asks. A grant replaces the whole group
   rather than adding beside it, so a group that CLAIMS the commit currently exempt and cannot be read back is
   evidence a transfer may not overwrite to repair: the permit refuses, the exemption stays where the adjudication
-  put it, and the rewrite is measured by the ordinary gate until a human settles the comment. A group whose
-  `late_rewrite_to_sha` names some other commit is the one exception, and it is not a claim about anything a
+  put it, and the rewrite publishes on no permit until a human settles the comment. A group whose
+  phase-bound end (`late_rewrite_to_sha` once `published`, `late_rewrite_from_sha` before) names some other commit
+  is the one exception, and it is not a claim about anything a
   transfer is doing — the exemption moved on since, which dropped the identity and left this group describing a
   commit nothing exempts — so it is replaced without ceremony. Read as a claim it would refuse every transfer the
   issue could ever earn again.
@@ -5714,8 +5721,9 @@ rather than preserving.
   it standing — it is what a generation is cleared AGAINST, so a clear that took it would send an authorized
   candidate back into the adjudication a human already answered — and so does a crash, since the terms are on the
   pinned comment rather than in the tick that proved them. A **`late_restart`** is neither: its projection
-  (`late_restart._projected`) is a whitelist keeping only the orchestrator's own comment ids, the cumulative
-  spend and run-ledger counters, and the developer conversations retired as failed — beside a split child's own seed,
+  (`late_restart_state._projected`) is a whitelist keeping only the orchestrator's own comment ids, the cumulative
+  spend and run-ledger counters with the usage receipts they already cover, and the developer conversations retired
+  as failed — beside a split child's own seed,
   none of which is a claim about any candidate — so this group goes with `late_exempt_sha`, the generation, the
   parks, and everything else the cancelled cycle wrote. That is the right answer rather than an oversight — the fresh
   cycle has adjudicated nothing, so there is no verdict for an authorization to be half of, and a bypass carried
@@ -5761,11 +5769,12 @@ rather than preserving.
   what the handoff's `:package: squashed N commits` notice is worded from — the notice being owed only where history
   was replaced by less of it, so a recorded count of `1` announces nothing.
 
-  Read whole or not at all, like every other late record: a missing member, an end that is not a whole object id,
-  and a count no squash replaces (zero replaces nothing, so it describes no rewrite anybody made) each read back as
-  no pending collapse. Being unreadable is not being absent here either, and the caller asks both — a comment
-  CARRYING one of those members is claiming a rewrite it cannot produce, and the branch behind that claim is exactly
-  the one commit that reads as having nothing left to rewrite, so the squash refuses rather than reporting success.
+  Read whole or not at all, like every other late record, so no reader has to decide what half of one means: a missing
+  member, an end that is not a whole object id, and a count no squash replaces (zero replaces nothing, so it describes
+  no rewrite anybody made) each read back as no pending collapse. Being unreadable is not being absent here either, and
+  the caller asks both — a comment CARRYING one of those members is claiming a rewrite it cannot produce, and the branch
+  behind that claim is exactly the one commit that reads as having nothing left to rewrite, so the squash refuses rather
+  than reporting success.
 
   Shape is not enough to ACT on either. Before a resumed publication runs, four things the record claims are proved
   against the objects — both recorded ends, the base's place in the head's history, the count, and the tree and one
@@ -6062,8 +6071,9 @@ rather than preserving.
   `cancelling` and that answers nothing: whether the consumer ledger accounts for every child cut from this
   generation's snapshot is read off the phase whenever the record cannot prove that for itself, so a record that
   forgot where it was cancelled from could never prove a ref reclaimable again. A cancelled record carrying no such
-  boundary — one an older binary marked, or one whose own field was damaged — reads as unprovable and keeps the
-  ref. The record itself prevents a retry from overwriting `snapshotting`, `splitting` or `superseding` with a
+  boundary — one an older binary marked, or one whose own field was damaged — keeps the ref unless the record proves
+  the ledger whole without it: a seal for its cycle, or a child register it shows finished. The record itself
+  prevents a retry from overwriting `snapshotting`, `splitting` or `superseding` with a
   pre-split phase. A recorded consumer, split child or `expected_children_count` can still reveal a split whose
   phase an earlier binary rewound. No migration repairs those records. The [umbrella
   handler](delivery-stages.md#_handle_umbrella-label-workflowumbrella) checks for a complete register before
@@ -6356,13 +6366,19 @@ cannot leave the next tick resuming the run this one replaced. Which it is takes
 carrying an answer, and the record says that session really ran against this cycle, generation, and commit, since a
 session opened before a revision replaced the candidate holds a conversation about work nobody is adjudicating.
 
-The identity fields are written before the agent starts, and that write deliberately carries the retry accounting
-unchanged. `retry_count` and `retry_window_start` are incremented in memory to gate the spawn, but they become
-durable only on a path that records what the run decided — so a run the tick then declines (an operator's `paused`
-label, a shutdown sweep, an accounting left unresolved) costs the issue's daily budget nothing, exactly as a declined
-run in every other stage does. Its usage is counted all the same, as it returned, and buys its verdict no replay.
-The session id is pinned at the two exits that persist, a timeout and a completed reply, and at neither of the two
-that do not.
+The identity fields go out in an attempted write before the agent starts (`late_attempt._begin`), and that write
+deliberately carries the retry accounting unchanged. The gate's in-memory changes to `retry_count` and
+`retry_window_start` — a window opened or renewed, the count incremented, or a granted attempt spent (`retry_ledger`) —
+are put back for that write and ride the attempted completion write that follows the run instead: a verdict's, or a
+park's that carries none, such as a timeout's or a moved candidate's. A run `late_completion` returns as `DEFERRED` —
+one a pause met, a launch that never became a process, an interruption that left the candidate where it was, or a usage
+checkpoint that did not settle — makes no completion write, so its retry charge stays unspent; an interrupted run that
+moved the candidate parks as a moved candidate instead, and pays. Usage is a separate account: the tracked spawn
+attempts one checkpoint per result a process returned (`usage_checkpoint`), which settles, writes nothing on a refusal,
+or leaves an unconfirmed write to be read back. The lifetime agent-run charge is a third, made durable by the tracked
+spawn before the process starts. A session id the run surfaced, within `MAX_SESSION_ID`
+(`late_session._record_late_session`), is staged at the two parks that go through `late_outcome._parked_run` — a timeout
+and a moved candidate — and on a reply read for its verdict, and at none of the deferred exits.
 
 The three identities beside the result are what makes a recorded verdict believable. A run's answer decides the
 candidate it names — its own cycle, its own generation, AND its own source commit. The cycle is required because the

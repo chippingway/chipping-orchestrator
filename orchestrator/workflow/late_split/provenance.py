@@ -2,47 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What an ordinary decomposition inherits from the late lineage it runs in.
 
-An ordinary decomposer re-deriving a manifest for an issue a late split made,
-or for one whose own late split it is replacing, is creating children inside a
-lineage the bound already counts. Children it created as ordinary issues would
-each be a fresh root at depth 0, which is exactly how a lineage buys itself
-generations past `MAX_LINEAGE_DEPTH`. So before any of them is created the
-issue's own record is asked what it is, and it answers one of three things.
-
-An ordinary issue carries no lineage: no ancestry key, no child receipt in its
-body, and no late record with any evidence of a split. Its children are
-ordinary too.
-
-An inherited lineage names the root, the depth late splits have already
-charged this issue at -- its replacement children are born one past it -- and
-the one snapshot, if any, they could be pointed at. The depth comes off the
-ancestry wherever one is recorded, because that is the record the split that
-made this issue wrote; an issue with none whose own late record proves a split
-made children is that lineage's root at depth 0. Which snapshot that is, and
-what proves the split, are the `entitlement` owner's. Recording who else now
-consumes the snapshot is the caller's, as is everything it creates.
-
-Every other reading is a refusal with the reason, never a guess: a pinned
-comment that would not parse, an ancestry with no readable parent and cycle or
-carrying any field its reader would drop, a `null` one included, one whose
-root or depth is missing or disagrees with itself, a body claiming a split
-made the issue while no ancestry landed, a late record carrying an identity or
-a piece of split evidence -- its phase or the one a cancellation kept, its
-register, its announcement, a ledger -- that its reader would drop, a live
-cycle missing its root, issue, or depth, a record whose cycle is gone beside
-fields it still carries, one still creating children or cancelled while it
-was, one naming a child that is no other issue, one whose split cannot be told
-from a failed one or whose announced children it no longer names, one written
-for another issue, one naming a lineage no ancestry carries, one naming a root
-its ancestry does not, and a split whose depth disagrees with the ancestry's.
-Each of those could hide a depth already charged, and reading one as an
-ordinary issue would start the lineage over at 0.
-
 Read-only and local: the pinned comment and the body the caller already holds
-are the whole of the evidence, and nothing here writes either. The ordinary
-split asks it through `stages/decomposition/replacement_lineage.py` before it
-creates a child, again before a recovered split is finalized, and again
-before any of its children is released.
+are the whole of the evidence, and nothing here writes either.
+
+Why an ordinary issue's children may not start the lineage over is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What an ordinary
+re-decomposition holds its children to"); every shape refused is listed in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 

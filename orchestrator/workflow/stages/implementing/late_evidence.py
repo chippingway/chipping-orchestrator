@@ -8,13 +8,9 @@ the worktree has to be there, both recorded commits readable in it, and the
 head actually ON the candidate -- because nothing here produced the work, so
 anything else in the checkout is not this issue's answer to substitute in.
 
-The head is what every one of these proves, never the object on its own. An
-object store outlives the branch that put a commit in it: a worktree rebuilt
-from the base or reset onto it, on the very host that made the commit, still
-holds the object while standing somewhere else entirely. So "is it here" is a
-question that answers yes about a checkout carrying none of the work -- which
-reads downstream as a branch with nothing to publish, and buys a second
-developer run for an implementation that is already written.
+The head is what every one of these proves, never the object on its own.
+Why is in `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The
+size gate a committed candidate passes").
 """
 from __future__ import annotations
 
@@ -104,24 +100,11 @@ def _holds_missing_candidate(
 ) -> bool:
     """Say the recorded candidate is not on this host, and stay parked.
 
-    The answer a trusted continue earns where the checkout the commit lives in
-    is gone. It is still late-measurement reconciliation and it still owns the
-    tick: handing it to the generic parked-continue classifier would refuse
-    the command as one carrying no guidance -- which is the wrong thing to
-    tell an operator whose command is exactly the right one, and which
-    consumes their reply against a question nobody asked.
-
-    What it may not do is re-run the developer. The recorded commit is the
-    evidence, a fresh run would produce different work, and the way back is
-    the worktree -- so the park says so and is retried by the next continue.
-
     What it says depends on whether a commit was ever frozen. A refusal taken
     before the first freeze -- the candidate would not prove, so there was
     nothing to record -- reaches the same park through the same retry, and a
     sentence naming a commit that was recorded would be describing a record
-    the issue does not carry. The identity is minted for the report either
-    way, so the failure is on both sinks in both cases rather than refused for
-    a generation the sinks cannot correlate.
+    the issue does not carry.
     """
     gate = _records._gate(gh, spec, issue, state, worktree)
     recorded = _late_state.read_late_generation(state)
@@ -151,31 +134,11 @@ def _holds_moved_candidate(
 ) -> bool:
     """Refuse a no-agent retry whose checkout is not the recorded commit.
 
-    What a trusted bare continue buys is a re-reading of the EXACT pair that
-    was recorded, and nothing else: no agent ran, so a head that is somewhere
-    else is not work this workflow produced. Measuring it would answer the
-    size question about a commit nobody froze, and publishing it -- which is
-    what the switch being off would do -- would push a branch no reading
-    covers.
-
-    A park that named NO commit is refused for the same reason and more
-    flatly: there is no pair to re-read, so what a retry would take is a
-    FIRST reading, of whatever the checkout points at by then. Nothing ties
-    that head to this issue -- a rebase, a reset, a rebuilt worktree all leave
-    one -- so a base with no work on it, or somebody else's, would be measured
-    and published as this implementation. The way on from there is the
-    developer, which is what guidance buys; a bare continue is answered by
-    saying no reading exists to take again.
-
     The comparison is by NAME rather than by proof, because "is the checkout
     still on it" and "can this host read it" are two questions and only the
     first is this one's. A head naming the recorded commit is handed on even
     where the object cannot be peeled, so the refusal that follows says the
     object is missing rather than that the checkout moved.
-
-    The ordinary disposition is deliberately not held to any of this. There a
-    head that moved past the record IS a developer who was resumed and
-    committed again, and a fresh candidate is exactly the right reading of it.
     """
     recorded = _late_state.read_late_generation(state)
     head = _measurement_commits._prove_candidate_commit(worktree, _HEAD)
@@ -220,16 +183,7 @@ def _holds_absent_candidate(
 ) -> bool:
     """Park a recorded candidate whose object this checkout cannot show.
 
-    The pre-spawn question, and the one window that needs it: a tick that
-    persisted the frozen pair and died before counting it leaves a record with
-    no park beside it, so nothing stops the next tick from treating the issue
-    as ordinary work. On the host that froze it that is harmless -- the
-    commits are there and the gate measures them again. On another one the
-    checkout is rebuilt at base, the recorded commit is nowhere, and the
-    ordinary flow would pay for a SECOND developer against an issue whose
-    first one already finished.
-
-    So the object is proved before anything spawns, and a host that does not
+    The object is proved before anything spawns, and a host that does not
     hold it parks rather than starting over. What the park asks for is the
     worktree, not another run: the recorded commit is the evidence, and a
     fresh one would be different work.
@@ -261,24 +215,13 @@ def _holds_absent_base(
 ) -> bool:
     """Park a recorded base whose object this checkout cannot show.
 
-    The other end of the pre-spawn proof, and it fails differently from the
-    candidate: the candidate is what a publication would push, and the base is
-    what the count is taken against. A host holding one and not the other can
-    neither measure the pair nor defend a verdict over it, and asking the
-    remote for a base instead would answer with wherever the branch has moved
-    to -- measuring a different pair under the same generation.
-
     False where no base is recorded at all. A freeze that got as far as the
     candidate and no further has nothing to prove here, and the reconciliation
     behind this takes a fresh one.
 
     A record too damaged to act on, or one recorded against another issue,
     parks here rather than having its base retried, and the proof that says so
-    is the reused pair's own. It matters most on this road: nothing has
-    checked the record yet -- the gate that would is behind the spawn this
-    call exists to come before -- and the retry is durable, so a record
-    adopted here would be publishable under this issue's identity as soon as
-    the base came back.
+    is the reused pair's own.
     """
     recorded = _late_state.read_late_generation(state)
     if not recorded.base_sha:
@@ -292,39 +235,9 @@ def _holds_unpublished_commit(
 ) -> bool:
     """Prove the commit this issue owes a publication is here, or park.
 
-    The last window the recorded pair cannot cover, and the one every
-    approval opens. Anything that lets a candidate publish drops the record
-    that named it -- the retirement a small candidate earns, and the
-    exemption an authorized settlement writes -- and the push comes after
-    that write. A tick that died in between leaves committed work on the
-    branch with nothing on the issue waiting for anything, so the ordinary
-    flow runs: on a replacement host the checkout is rebuilt from the base or
-    the plan pull request, and the head it lands on is published as the
-    implementation or handed to a second developer over work the first one
-    already finished.
-
-    The approved commit is what closes it, and the proof is taken AFTER the
-    checkout has been restored rather than before. That order is what tells
-    the two hosts apart: a branch whose commit was already pushed carries it
-    back with it and passes, while one whose commit never left the dead host
-    cannot -- and only the second is a park.
-
-    What is proved is the HEAD, not the object. Holding the commit says only
-    that the store was never pruned, and the store outlives the branch: a
-    worktree rebuilt from the base or from the plan pull request on the very
-    host that made the commit still has the object sitting in the shared
-    object store it was fetched into. Asking for the object there answers yes
-    while the checkout stands on something else entirely -- and a branch with
-    no commits ahead of base reads as an issue with nothing to publish, so the
-    tick would go on to buy a second developer run for an implementation that
-    is already written.
-
-    What the park asks for is the worktree, never another run. Nothing here
-    produced the commit, a fresh run would produce different work, and the
-    recovery that answers it is the checkout coming back: it is the same park
-    the handoff takes on a checkout that moved, and the same quiet
-    republication settles it -- while a human who wants the work changed
-    instead replies with guidance, exactly as they would to that one.
+    The proof is taken AFTER the checkout has been restored rather than
+    before. What is proved is the HEAD, not the object, and what the park
+    asks for is the worktree, never another run.
     """
     approved = _formats.as_hex(
         state.get(_state._APPROVED_SHA), _formats.COMMIT_LENGTHS,

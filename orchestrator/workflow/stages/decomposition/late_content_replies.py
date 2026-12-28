@@ -2,14 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which of a human's fresh replies is a requirement, and which is a control.
 
-The classification half of the late content read. `late_content` decides who
-is counted and what a fingerprint is taken over -- the trust filter, the two
-floors a reply has to clear, the ratcheting watermark, the digests -- and this
-owner reads the comments that survive all of that, one at a time. They are
-split because they are answerable from different things: the reading above is
-about the thread and is held to a trust policy and a watermark, while this one
-is about a single body and is held to the command vocabulary the whole
-workflow shares.
+The classification half of the late content read: this owner reads the
+comments `late_content` lets through, one at a time.
 
 Nothing is parsed here. The controls are recognized by the owners that act on
 them, asked through those rather than re-read: `engine/messages` for
@@ -18,17 +12,9 @@ them, asked through those rather than re-read: `engine/messages` for
 command MEANS is spelled in one place, and a late reading cannot drift from the
 gate that acts on it -- nor from the drift hash, which filters the same three.
 
-Only the WHOLE comment is a command, which is the same rule read in both
-directions. Prose around the authorization is prose -- that is what keeps a
-paragraph mentioning the command from becoming a bypass of the size gate --
-and the same paragraph is still guidance, because a human who wrote a
-sentence about a command wrote a sentence to act on.
-
-What this owner does NOT decide is whether a comment counts toward a digest.
-The controls are trusted comments on the thread, so their bodies are
-fingerprinted beside everyone else's by the owner above; being no requirement
-is a statement about what an agent may be handed, not about what an edit after
-the fact is allowed to hide.
+What each kind of reply earns is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What the humans
+can still change while a candidate is frozen").
 """
 from __future__ import annotations
 
@@ -43,9 +29,7 @@ def _authorization(fresh: list) -> _LateAuthorization | None:
     and a human who wrote the command twice meant the second -- a corrected
     commit below a mistyped one is the request, not the line it corrects.
 
-    Whatever was written is carried forward, a malformed commit included: a
-    command nobody could act on is one this workflow owes an answer to, and a
-    reader handed nothing at all could not tell it from a line nobody typed.
+    Whatever was written is carried forward, a malformed commit included.
     What is required here is only that the comment can be NAMED, because the
     record made from it names that comment and an authorization nothing can
     attribute is the one thing that record may not become.

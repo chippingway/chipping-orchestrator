@@ -4,7 +4,9 @@
 
 The recorded adjudication must reproduce on this host. A different
 claimed base must preserve that contribution too, and the rewritten pair
-receives a permit only when its fingerprint is equal.
+receives a permit only when its fingerprint is equal. The permit this proof
+belongs to is on `docs/state-machine.md#pinned-state` ("Exemption identity
+and rotation").
 """
 from __future__ import annotations
 
@@ -56,8 +58,8 @@ class _Permit:
     """Whether the rewrite may carry the exemption, and what it carries.
 
     The digest travels with the grant because the write behind it records what
-    the rewritten commit contributes, and re-taking the reading to find out
-    would fingerprint a checkout that has been writable in between. A refusal
+    the rewritten commit contributes; why it is never re-taken is
+    `late_split.rewrites.record_rewrite_publication`'s. A refusal
     carries no digest for the same reason a failed measurement carries no
     count: nothing was established, and an empty value is not an answer.
     """
@@ -109,20 +111,10 @@ def _accepted_contribution(
     """What the adjudication accepted, as the digest a transfer is held to.
 
     Fingerprinted over the pair the RECORD names, never over the one the
-    caller hands in. The record is the whole account of what a human ruled on
-    -- the base the adjudication was measured from, the commit it accepted,
-    and the digest between them -- and reading that digest back against some
-    other base would leave the base itself unchecked: a hand-edited
-    `late_exempt_base_sha` would sit there naming a pair nothing ever compared
-    anything to, while a permit was granted on the strength of the record it
-    belongs to. Taken over its own pair, the record either proves itself or
-    refuses -- and proves along the way that the objects the adjudication
-    named are still ones this host can hand back in full, which no comparison
-    of stored values could.
-
-    The pair the CALLER claims it rewrote is then held to the same digest,
-    because a rewrite is a claim about what it replaced and this owner may not
-    take that on trust either.
+    caller hands in, so the record either proves itself, base included, or
+    refuses. The pair the CALLER claims it rewrote is then held to the same
+    digest. Why is under "The size gate a committed candidate passes" on
+    `docs/workflow.md#the-size-gate-and-the-late-adjudication`.
     """
     accepted = _fingerprinted(
         gate, _ACCEPTED, identity.base_sha, identity.candidate_sha,

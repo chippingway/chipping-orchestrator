@@ -2,8 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Record supersession obligations and park publications whose proof or effects failed.
 
-Resource state is persisted before the failure park, retaining enough
-evidence for the next tick to resume the same split without another run.
+Resource state is staged and its write attempted before the failure park,
+unless the ledger refuses the update (`_recorded_resource`).
+
+The supersession step is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+cleared split actually does"), and its ledger in `docs/state-machine.md#pinned-state`
+("Late generation state").
 """
 from __future__ import annotations
 
@@ -37,7 +42,7 @@ _SUPERSESSION_FAILED_PARK = (
 def _parked_publication(
     context: _LateContext, number: int, disagreement: str, park: str,
 ) -> bool:
-    """Park with the children durable and the pull request left alone.
+    """Park with the children kept and the pull request left alone.
 
     Nothing is activated and nothing is reclaimed, so the retry finds the same
     world: the snapshot and the children are on the remote, the pull request
@@ -45,13 +50,8 @@ def _parked_publication(
     once the disagreement is reconciled.
 
     Parked with the disagreement in the notice rather than with the write
-    failure's sentence, because this is not a supersession that failed. It is
-    one this transaction refuses to finish -- and past the close it is one it
-    already MADE -- so telling the human it "could not be superseded" would
-    send them looking for a write that never went wrong. Which of the two the
-    human is reading is `park`: a pull request that may not be superseded and
-    one whose supersession came undone are different things to reconcile, and
-    only the caller knows which side of the close it is on.
+    failure's sentence; `park` is the caller's, since only the caller knows
+    which side of the close it is on.
     """
     log.error(
         "issue=#%d was adjudicated as a split against PR #%d and %s; "
@@ -80,7 +80,7 @@ def _recorded_resource(
     target: str,
     resource_state: LateResourceState,
 ) -> None:
-    """Move one obligation to the state this step left it in, durably.
+    """Move one obligation to the state this step left it in, and attempt its write.
 
     A ledger update this binary cannot apply is logged and stepped over rather
     than raised: by the time most of these run the children are already live,

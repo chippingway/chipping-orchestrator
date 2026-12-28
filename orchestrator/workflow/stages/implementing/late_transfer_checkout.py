@@ -4,7 +4,9 @@
 
 The owner is re-read after the close latch and must retain its stage and
 controls. A clean checkout names the rewritten commit, and the remote
-base must contain the base used for its contribution.
+base must contain the base used for its contribution. The permit these
+terms belong to is on `docs/state-machine.md#pinned-state` ("Exemption
+identity and rotation").
 """
 from __future__ import annotations
 
@@ -29,7 +31,6 @@ from orchestrator.workflow.state import WorkflowLabel
 log = logging.getLogger("orchestrator.workflow")
 
 
-# The revision a checkout's own head is named by.
 _HEAD = "HEAD"
 
 # The state a GitHub issue has to report for a transfer to be granted.
@@ -85,11 +86,11 @@ def _unproven_checkout(
     """Why the checkout is not provably the rewritten commit, or "".
 
     Both halves, because a transfer is a claim about what the checkout will
-    publish. A tree carrying anything loose is one whose contribution is not
-    the contribution a push would send, and a `git status` that established
-    nothing names no paths -- which is what a clean tree names too. And a head
-    that is not the rewritten commit, or one this host cannot peel, is a
-    checkout the rewrite's own before-and-after says nothing about.
+    publish. A tree carrying anything loose, or one `git status` could not
+    establish as clean, is one whose contribution may not be the one a push
+    would send. And a head that is not the rewritten commit, or one this host
+    cannot peel, is a checkout the rewrite's own before-and-after says nothing
+    about.
     """
     if not _worktree_status._worktree_status(gate.worktree).is_clean:
         return _UNPROVABLE_TREE
@@ -123,9 +124,8 @@ def _unproven_lease(
     produce, and a permit resting on it would skip the measurement on evidence
     nobody can check.
 
-    Proved rather than looked up, for the reason every other commit in this
-    domain is: git resolves a full object id to itself whether or not the
-    store has ever seen it, so only peeling tells the two apart.
+    Peeled rather than looked up, for the reason
+    `_measurement_commits._prove_candidate_commit` gives.
     """
     proved = _measurement_commits._prove_candidate_commit(
         gate.worktree, rewrite.lease,
@@ -140,29 +140,15 @@ def _unconfirmed_owner(
 ) -> str:
     """Why this issue is not the one the rewrite was made on, or "".
 
-    The issue in hand was fetched when the tick began and a squash-on-approval
-    runs minutes later, so the snapshot says nothing about whether anybody
-    still wants this work or has taken it somewhere else. A transfer is the
-    one answer here that carries a human's verdict forward without re-asking a
-    human anything, so the issue is re-read for it rather than assumed -- and
-    the latch is asked first, because a close a poll observed while this
-    worker holds the issue is one no request of this tick's would ever show.
+    The issue is re-read rather than taken off the tick's snapshot, latch
+    first, as every owner read in this domain is
+    (`docs/workflow.md#the-size-gate-and-the-late-adjudication`, "The owner
+    read a finished run has to pass"). Refused where it is closed, carries
+    `paused` or `backlog`, or is no longer on the stage the rewrite recorded;
+    why is under "The size gate a committed candidate passes" there.
 
-    The three things asked of that read are one question: is this still the
-    issue the rewrite was entered on. Its STATE, since a closed one wants none
-    of it. Its CONTROL labels, since `paused` and `backlog` are how an
-    operator says stop and a transfer that pushed past one would be the
-    orchestrator carrying on where it was told not to. And its WORKFLOW label,
-    against the stage the rewrite recorded -- the entry read that stage off
-    the issue the tick opened with, so a relabel during the rewrite is
-    invisible to every reading but this one, and a permit granted under it
-    would publish onto a pull request whose stage no longer owns the branch.
-
-    Fails closed twice over, like every other owner read in this domain: an
-    exception is unreadable -- the fetch and every attribute behind it, since
-    a fetched issue is lazy -- and so is a state that is neither of the two
-    GitHub reports, which would otherwise default to open and grant a permit
-    on a read that established nothing.
+    It fails closed like those reads: an exception -- the fetch and every
+    attribute behind it -- or a state GitHub does not report is unreadable.
     """
     if _observations.close_observed(gate.spec.slug, gate.issue.number):
         return _LATCHED_CLOSE
@@ -181,10 +167,8 @@ def _unconfirmed_owner(
 def _moved_issue(fetched: Issue, source_stage: WorkflowLabel | None) -> str:
     """Why this reading is not the open, unpaused issue that stage owns.
 
-    Read off the FETCHED issue rather than the one the tick opened with, which
-    is the whole point of taking it: the state, the control labels, and the
-    workflow label are three things a human moves while an agent runs, and the
-    snapshot in hand is as old as the run that has just finished.
+    Read off the FETCHED issue, never the one the tick opened with
+    (`_unconfirmed_owner` says why).
     """
     owner_state = getattr(fetched, "state", "")
     if owner_state != _OPEN:
@@ -203,42 +187,19 @@ def _unproven_base(
 ) -> str:
     """Why the base the rewrite was read over is not the branch's, or "".
 
-    The one end of the evidence the digests cannot prove for themselves, and
-    the reason is what equality of the two fingerprints actually says: the
-    rewritten pair contributes what the accepted pair did. Over WHICH base it
-    contributes it is the caller's claim, and a rewrite that moves the base --
-    which is what a rebase is -- is free to name one that is not the branch's
-    at all. A base carrying work the remote does not have subtracts that work
-    from the rewritten contribution, so the pair fingerprints to the digest a
-    human ruled on while the object it names carries that change AND the bulk
-    the forged base swallowed. Granted, the exemption moves onto it and the
-    gate publishes it without a reading.
+    The base branch is frozen from the REMOTE and the recorded base is held
+    to being a commit that tip's history contains -- reachability rather than
+    equality; why is under "The size gate a committed candidate passes" on
+    `docs/workflow.md#the-size-gate-and-the-late-adjudication`.
 
-    That claim is not the caller's to make good either, and it is not enough
-    that the caller read the base off `refs/remotes/<remote>/<base>`. That ref
-    lives in the object store the issue's agent writes to and any worktree
-    sharing it can repoint -- after this tick's fetch, at that -- so a fork
-    point taken against it and the branch the remote really carries are two
-    different answers whenever something in that checkout wants them to be.
-
-    So the base branch is frozen from the REMOTE, the way every other reading
-    that has to mean something off this host freezes it, and the recorded base
-    is held to being a commit that tip's history contains. Reachability rather
-    than equality, because the base moves on its own: a rebase replays onto
-    the tip it fetched a moment ago and a squash collapses over the fork point
-    the branch has had for days, and both are commits the branch really
-    carries. What is not one is a commit nobody but this host has ever seen.
-
-    Asked of the REWRITTEN pair alone. The accepted pair's base is the one the
-    adjudication froze, and it is proved where it is used: the record either
-    fingerprints to the digest it recorded over its own pair or refuses, which
-    no reading of the base branch could add to.
+    Asked of the REWRITTEN pair alone; the accepted pair proves itself where
+    it is fingerprinted (`late_transfer_contribution._accepted_contribution`).
 
     A tip this host cannot establish refuses like everything else here, and
-    what it costs is the transfer rather than the decision -- the exemption
-    stays where it is and the ordinary cumulative gate measures the rewritten
-    commit. So does a base this store cannot read, since a commit nothing can
-    walk has not been shown to be on the branch whatever it is really named.
+    what it costs is the transfer rather than the decision: the exemption
+    stays where it is. A base this store cannot read refuses the same way,
+    since a commit nothing can walk has not been shown to be on the branch
+    whatever it is really named.
 
     One authenticated read, on a tick that has an exemption to carry and a
     rewrite claiming to carry it. A caller that froze the same branch for

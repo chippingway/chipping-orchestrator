@@ -2,31 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The hold and the pull request a candidate owes before it is handed on.
 
-Two reconciliations, run in that order, and the second is the one a search by
-branch and open state cannot make. The hold comes off the pull request this
-generation marked, and the pull request the issue RECORDS is settled against
-the measured commit, so what the handoff names is a change that commit is
-actually in.
+Two reconciliations, run in that order. The hold comes off the pull request
+this generation marked, and then the pull request the issue RECORDS is
+settled. A complete publication is proved still open, on this repository's
+branch, at a head the push may stand on; otherwise the pull request carrying
+the measured commit is recorded, and an open recorded one that does not carry
+it yet is kept.
 
-Two roads out of the gate reach this owner: the settlement a decision to
-publish an oversized candidate unsplit licenses, and the handoff of a candidate
-a remeasurement put back under the ceiling without any adjudication at all.
-Neither may hand the issue on with a "do not merge" notice nobody will reclaim,
-or with `pr_number` naming a change the candidate is not in -- the retirement a
-moment later reads a record about SIZE and knows nothing about either.
-
-The hold is RESTORED rather than rewritten: the held pull request gets back the
-description this generation replaced, and what happens to it afterwards is the
-ordinary publication's -- that one reuses it and rewrites its body when the
-push lands on it, and leaves it alone when it does not.
-
-Which reconciliation the pull request gets splits on the side of publication
-the candidate was measured on. A candidate nothing had published is SEARCHED
-for by commit, because nothing on the record names where it went. One measured
-against a pull request the remote already carries is PROVED instead: the entry
-the gate froze names that pull request and the head it was standing on, neither
-can be re-derived, and a check that fails refuses rather than dropping what it
-could not confirm.
+What each reconciliation checks, and why, is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("Authorizing one
+oversized candidate to publish").
 """
 from __future__ import annotations
 
@@ -145,8 +130,8 @@ def _released_hold(context: _LateContext) -> bool:
     """Give the held pull request its description back, or park unpublished.
 
     Run before anything else this reconciliation does, so a release that fails
-    leaves the generation exactly as it arrived: live, oversized, and carrying
-    the same recorded verdict, which is what makes the retry free.
+    leaves the generation exactly as it arrived, which is what makes the retry
+    free.
     """
     release = _late_hold_release._release_hold(
         context.gh, context.issue, context.generation,
@@ -162,37 +147,18 @@ def _released_hold(context: _LateContext) -> bool:
 
 
 def _reconciled_pr(context: _LateContext) -> bool:
-    """Point this issue at the pull request the MEASURED commit is on.
+    """Point this issue at the pull request the measured commit publishes onto.
 
-    A generation entered on the PUBLISHED side is not searched for at all:
-    the record already names the pull request the work is on and the head it
-    was standing on when the reading was taken, and neither can be re-derived.
-    What that one owes is a proof rather than a lookup, and it is asked one
-    function over.
-
-    The exact-commit half, and the one a search by branch and open state
-    cannot do. `pr_number` is whatever the issue recorded when it entered the
-    gate -- most often the plan pull request a design discussion opened -- and
-    what it names by the time a verdict is settled may be neither the change
-    being published nor a change at all: a human can merge or close it, and a
-    publication that pushed and died before recording its number leaves the
-    accepted commit sitting on a pull request nothing points at.
-
-    Handing either of those on is not cosmetic. `implementing` asks its
-    recorded pull request first, and a MERGED one that is no longer the plan
-    ends the issue as `done` -- with the adjudicated candidate never
-    published; a commit already on a pull request nobody records is published
-    a second time, since the ordinary reuse looks for an OPEN one on the
-    branch and finds none.
-
-    So the commit is what the pull request is found by, in any state. One that
-    carries it is recorded, whatever state it is in, because that is the pull
-    request this candidate landed on, and the branch it was looked up on is
-    pinned beside it, since a recorded number with no branch is a record the
-    live resolver refuses on every later tick. Nothing carrying it leaves the
-    recorded number alone -- the commit is simply not published yet, and an
-    open plan PR is exactly what the ordinary publication reuses -- unless the
-    recorded one is settled, which is the pointer that would end the issue.
+    A complete publication is proved instead (`_reconciled_publication`).
+    Otherwise the commit is what the pull request is found by, in any state.
+    One that carries it is recorded, whatever state it is in, because that is
+    the pull request this candidate landed on, and the branch it was looked up
+    on is pinned beside it, since a recorded number with no branch is a record
+    the live resolver refuses on every later tick. Nothing carrying it leaves
+    the recorded number alone -- the commit is simply not published yet, and
+    an open plan PR is exactly what the ordinary publication reuses -- unless
+    the recorded one is settled, which is the pointer that would end the
+    issue.
     """
     if context.generation.publication.is_complete:
         return _reconciled_publication(context)
@@ -221,35 +187,6 @@ def _reconciled_pr(context: _LateContext) -> bool:
 
 def _reconciled_publication(context: _LateContext) -> bool:
     """Prove the publication this candidate was measured against is still it.
-
-    The pre-publication road searches for a pull request because it does not
-    know of one. This road knows: the entry the gate froze names the pull
-    request the work is already on and the head it was standing on, and the
-    verdict a human reached is a claim about what THAT pull request would come
-    to with the candidate in it. So the two are checked rather than looked up,
-    and a check that fails refuses instead of dropping what it could not
-    confirm.
-
-    A settled pull request is a refusal here where the pre-publication road
-    drops it, and the asymmetry is the point: there, a merged or closed number
-    is a stale pointer at a change the candidate is not in, and losing it
-    costs nothing because the publication opens the pull request this work
-    needs. Here it IS the change -- the branch is on the remote and a human
-    settled the pull request carrying it -- so dropping the number would push
-    onto that branch and open a second pull request for a change adjudicated
-    against the first.
-
-    A head that moved is the same refusal one field over, and the owner that
-    tells it apart from this settlement's own landed push is asked for it.
-
-    The REF is checked beside it, because a head alone is not a publication:
-    a commit is the tip of a ref in a repository. The number and the branch
-    are separate fields on one pinned comment and this road pushes the branch
-    it resolves for itself, and a fork carries this repository's ref names
-    over its commits -- so a pull request standing at the frozen head in
-    somebody else's copy, or on a ref this issue never publishes to, would
-    pass every check above while the push grew a branch that pull request
-    never carried and the handoff named it as the change the candidate is in.
 
     The number is recorded on the way out for the reason the road above
     records one: the publication asks its recorded pull request first, and the
@@ -296,14 +233,6 @@ def _reconciled_publication(context: _LateContext) -> bool:
 def _reconciled_receipt(context: _LateContext) -> bool:
     """Prove the record this settlement's own push will write over is sound.
 
-    Asked before the remote is read, because it costs nothing and because what
-    it protects is the write rather than the reading: this road reaches the
-    transport directly, and the receipt its push leaves puts a fresh group
-    down over whatever was there. A group this build cannot read whole is the
-    one record that write destroys rather than corrects -- so it is refused
-    here, where the size gate's own door refuses it for every road that goes
-    through the gate.
-
     The park leaves everything: the verdict, the exemption, the approval and
     the damaged group all stand for the retry once a human has repaired the
     record.
@@ -328,15 +257,6 @@ def _reconciled_ref(
     number: int,
 ) -> bool:
     """Prove the publication is the ref this settlement will actually push.
-
-    Asked before the head, because it is what makes the head mean anything: a
-    commit is the tip of a ref in a repository, and a pull request standing at
-    the frozen SHA anywhere else is somebody else's publication that happens
-    to agree.
-
-    The REPOSITORY comes first. A fork carries this repository's ref names
-    over its commits, so one agrees on the branch and the head together while
-    naming a ref no push of this issue's has ever touched.
 
     Refused rather than preferred either way -- neither field is evidence the
     other is wrong -- and the record is left exactly as it stands for the

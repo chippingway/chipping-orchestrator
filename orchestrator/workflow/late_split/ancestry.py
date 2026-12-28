@@ -4,7 +4,9 @@
 
 An ancestry describes the split that created an issue. Snapshot transforms
 return a new record, and a body supplies lineage only when it carries one
-well-formed child receipt. The persisted key reader lives on lineage.
+well-formed child receipt. The persisted key reader lives on lineage. What
+the `late_ancestry_*` group and the child receipt each record is in
+`docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
@@ -46,12 +48,7 @@ class LateAncestry:
         """Whether a surviving local copy of the ref proves anything here.
 
         False for every pointer written before the reclamation put this
-        host's copy ahead of the remote ref, and that is not a detail of an
-        upgrade: an orchestrator that deleted the remote first and dropped the
-        mirror afterwards could leave a copy standing beside a ref that is
-        gone, which is exactly the world the shortcut would misread. The
-        stamp is what separates the two, and an unstamped ancestry pays one
-        read-only ask instead.
+        host's copy ahead of the remote ref.
         """
         return self.mirror_first and self.has_snapshot
 
@@ -59,11 +56,9 @@ class LateAncestry:
     def has_snapshot(self) -> bool:
         """Whether a usable pointer to the preserved candidate survived.
 
-        Both halves or neither: a ref with no commit beside it cannot be
-        verified against anything, and a commit with no ref names work nothing
-        can fetch. A child that reads False here has lost the artifact it was
-        meant to reuse, which is a thing to say out loud rather than to
-        reconstruct.
+        Both halves or neither. A child that reads False here has lost the
+        artifact it was meant to reuse, which is a thing to say out loud
+        rather than to reconstruct.
         """
         return bool(self.snapshot_ref) and bool(self.snapshot_sha)
 
@@ -110,23 +105,13 @@ class LateAncestry:
 
 
 # Stamped into every child's body so the create that returned into a crash can
-# be recognized again. It names the ISSUE as well as the adjudication and the
-# slice, because a cycle identity is minted per issue and repeats across them:
-# two parents adjudicating their first candidate are both cycle 1, generation
-# 1, and their first slices would otherwise carry the same marker -- while the
-# lookup that reads it is scoped to no parent at all, walking the repository's
-# issues in every state and under no label, so one parent would adopt, reseed,
-# and activate the other's child. An HTML comment, so it is invisible in the
-# rendered issue.
+# be recognized again. An HTML comment, so it is invisible in the rendered
+# issue.
 #
 # It lives beside the ancestry rather than with the transaction that writes it
 # because it is the only durable record of a child's lineage the split writes
 # OUTSIDE the pinned comment -- which is what makes it readable when the pinned
-# write that would have recorded the same thing never landed. The prefix is its
-# own name because three readings need it: the marker is built from it, a
-# candidate the orphan lookup returns is checked for carrying exactly one, and
-# an ordinary decomposition's provenance refuses a body carrying one beside no
-# recorded ancestry.
+# write that would have recorded the same thing never landed.
 CHILD_RECEIPT = "<!--orchestrator-late-child:"
 
 _CHILD_MARKER = CHILD_RECEIPT + (
@@ -152,21 +137,12 @@ def child_marker(
 def child_lineage(body: Any) -> LateAncestry | None:
     """The lineage a child's own body claims, or None when it claims none.
 
-    The one reading of a child that costs nothing and survives everything. A
-    split records a child on the parent's ledger BEFORE it seeds that child's
-    ancestry -- a child on GitHub the parent does not record is a child
-    nothing would come back to -- so the window between the two is durable:
-    an ancestry write that failed leaves an issue whose BODY says which split
-    made it and whose pinned comment says nothing at all.
-
     Identity only. The snapshot the child was pointed at is not in the marker,
     and deriving it here would be inventing a fact the failed write is exactly
     what did not record. What this answers is "whose child is this", which is
     all a receipt has to be matched against.
 
-    A body carrying two receipts answers no. That is an issue an older binary
-    created or a human edited, and a lineage read off one of two claims is a
-    lineage nothing vouches for.
+    A body carrying two receipts answers no.
     """
     if not isinstance(body, str) or body.count(CHILD_RECEIPT) != 1:
         return None

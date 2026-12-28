@@ -3,12 +3,14 @@
 """Read outstanding branches, held snapshots, consumer issues, and snapshot ownership.
 
 Opaque obligations remain blocking, unreadable consumers retain their refs --
-a lazy issue's state or labels failing past the lookup included -- and only
+a consumer whose state or labels fail past the lookup included -- and only
 the snapshot derived from this generation's identity belongs to it.
 Consumers are the ones the ledger records, never the manifest the caller
 tracks, so an umbrella whose edit replaced its children still reads the
 originals its ref was preserved for, beside every replacement it pointed at
-that ref.
+that ref. The reclamation rules these readings serve are in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared
+split actually does").
 """
 from __future__ import annotations
 
@@ -42,13 +44,6 @@ def _owed_branches(generation: LateGeneration) -> tuple[str, ...]:
     """The superseded branches this generation has not seen reclaimed.
 
     Everything but `reconciled`, rather than the states this binary writes.
-    A branch is owed until the remote is known to have let it go, and the
-    ledger takes any state the vocabulary defines from any writer -- so an
-    entry a newer binary, an older one, or a human left as `retained` is a
-    branch nothing would ever retry and nothing would report as outstanding,
-    which is a terminal closing over a branch still on the remote. The one
-    reading that cannot do that is the one that treats every state except the
-    settled one as unfinished.
     """
     return tuple(
         entry.target
@@ -106,22 +101,11 @@ def _consumer_scan(
     that consumer out of both maps, which the reclamation rule already reads
     as "not proved ended" and answers by keeping the ref -- while the branch
     half, which owes nothing to any consumer, is still settled on this visit.
-    Abandoning the whole pass would instead let one unreadable child hold a
-    superseded branch on the remote for as long as it stayed unreadable.
 
     `taken` is a scan this visit already took, and a consumer it was asked
     about keeps the answer it got rather than costing a second request. Every
-    other consumer is read here, and that is the half that matters: the
-    umbrella's scan is of the children it tracks NOW, which are this ledger's
-    consumers only while the manifest that made them stands. A genuine edit
-    re-decomposes the parent, the children it tracks after that are
-    replacements, and the originals it orphaned are still ones the ref was
-    preserved for. So the ledger decides who is read, never the manifest
-    beside it, and an original that is open, was reopened, or cannot be read
-    keeps the ref however finished its replacements are. A replacement that
-    re-decomposition pointed at this ref was recorded here in the write that
-    tracked it, so the scan the caller took answers for it the way it does
-    for any child it tracks.
+    other consumer is read here, since the ledger decides who is read, never
+    the manifest beside it.
 
     Shaped as the parent scan the umbrella hands over, because the rule it
     feeds is the same rule and may not learn a second shape to ask it in.
@@ -191,13 +175,10 @@ class _ConsumerReading:
     def _fetched(self, consumer: int) -> tuple[Issue, str | None]:
         """Fetch one consumer and take every read the proof will ask of it.
 
-        The lookup is not the only request. The issue it hands back can be a
-        lazy one, whose first attribute read IS the fetch -- so a consumer
-        whose state or labels cannot be read fails past the lookup, and has
-        to fail here, inside the one guard, rather than raise out of the pass
-        and take the branch half down with it. The state is asked first for
-        that reason alone: it is what the proof reads, and asking it here is
-        what leaves the proof reading an issue that already answered.
+        Every read the proof asks of the consumer is taken here, inside the
+        one guard, so a consumer whose state or labels cannot be read fails
+        here rather than raising out of the pass and taking the branch half
+        down with it, and the proof reads an issue that already answered.
         """
         fetched = self.gh.get_issue(consumer)
         issue_is_closed(fetched)
@@ -208,12 +189,8 @@ def _unwritable(generation: LateGeneration) -> bool:
     """Whether the RESOURCE ledger is one this binary may not update at all.
 
     Distinct from `LateObligations.is_opaque`, which folds in the consumer ledger
-    beside it. The two are preserved and written independently, and they stop
-    different things: an entry this binary cannot type on the RESOURCE ledger
-    means no reclamation can be recorded, while one on the consumer ledger
-    means no snapshot's proof can be taken. Reading them as one would leave a
-    superseded branch on the remote because somebody hand-edited a list of
-    issue numbers.
+    beside it; why the two are refused separately is in
+    `docs/state-machine.md#pinned-state` ("Late generation state").
     """
     return generation.obligations.opaque_resources is not None
 
@@ -221,24 +198,13 @@ def _unwritable(generation: LateGeneration) -> bool:
 def _blocking(generation: LateGeneration) -> tuple[str, ...]:
     """What may not be left behind when this umbrella closes.
 
-    Every obligation that is not `reconciled`, branch and ref alike. There is
-    no reading under which a ref still on the remote is settled: one kept
-    because a consumer could not be proved ended is an object this repository
-    is holding, and an umbrella closed over it is an object nothing would ever
-    come back for -- the parent is `done` by then and no pass revisits it. The
-    label staying put IS the retry, and it is also the only thing that makes
-    an unreclaimable ref visible to a human.
-
-    An opaque RESOURCE ledger blocks whatever the typed view says, and it has
-    to: the entries this binary could not read are still obligations, and the
-    typed entries beside them are not the whole of what is owed. Closing on
-    the strength of a projection is exactly the reading the verbatim copy
-    exists to prevent.
+    Every obligation that is not `reconciled`, branch and ref alike, and the
+    whole of an opaque RESOURCE ledger.
 
     An opaque CONSUMER ledger needs no clause of its own. It is what a
     snapshot's proof is taken from, so a ref it covers is never reclaimed and
     is therefore already here as an unreconciled entry -- while a branch,
-    which owes no consumer anything, is settled and closes as it always did.
+    which owes no consumer anything, is still settled and blocks only while owed.
     """
     if _unwritable(generation):
         return (_OPAQUE,)

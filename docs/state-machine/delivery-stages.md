@@ -1258,15 +1258,16 @@ because there it is the claim that this stage has already rerouted rather than a
   as above, reports only what it actually did, and leaves the park itself untouched: still `awaiting_human`, still
   open, still on `umbrella`.
 - **Whether the ledger names every consumer is asked first**, off the record's own phase, because the proof above is
-  only as complete as the list it walks: while `splitting` stands the list may be short by a child that already exists,
-  so its length decides nothing there and nothing on the ref is reclaimed
-  ([`../workflow/roles.md`](../workflow/roles.md#what-a-cleared-split-actually-does)).
-  Either side of the loop the list is whole — before the split nothing has been created, and past it the loop ran to
-  the end — which is also what lets an *empty* list settle a ref no child was ever cut from, the snapshot being
-  retained ahead of the first child. A restarted cycle, or a phase this binary cannot type, proves nothing and keeps
-  the ref. Nor does any phase while a replacement split of the same owner (its `split_attempt` still on the record) is
-  short of its own count or records a child the list lost: that replacement is off the list, so every pass keeps the
-  ref.
+  only as complete as the list it walks: while `splitting` stands the list may be short by a child that already
+  exists, so the phase alone cannot show it complete and the ref is reclaimed there only where a sealed ledger or a
+  finished child register does, as the boundaries below explain
+  ([`../workflow/roles.md`](../workflow/roles.md#what-a-cleared-split-actually-does)). Either side of the loop the
+  list is whole — before the split nothing has been created, and past it the loop ran to the end — which is also what
+  lets an *empty* list settle a ref no child was ever cut from, the snapshot being retained ahead of the first child.
+  A restarted cycle, or a phase this binary cannot type, proves nothing on its own and keeps the ref unless a ledger
+  sealed for its cycle, or a child register the record shows finished, proves the list whole. Nor does any phase while
+  a replacement split of the same owner (its `split_attempt` still on the record) is short of its own count or records
+  a child the list lost: that replacement is off the list, so every pass keeps the ref.
 - **The boundary an interrupted transaction stood at is kept, and a phase before the loop is believed only as far as
   the record bears it out.** A phase is not written only forwards: a transaction re-entered after a crash comes back
   through the whole coordinator, so the hold reconciled before anything spawns, the spawn itself, and the
@@ -1279,8 +1280,9 @@ because there it is the claim that this stage has already rerouted rather than a
   has been cut from this ref" only on a record that shows no split ever started — a consumer or a split child on
   the ledgers, or the `expected_children_count` the transaction writes in the same durable step as `splitting`,
   ahead of its first create ([phase recovery](labels-and-state.md#late-generation-state)). That same count is then
-  asked of *every* boundary, ahead of the
-  phase, because a record the count proves finished is whole wherever it happens to be standing — and more than
+  asked of any boundary that neither a settled phase nor a sealed ledger has already answered, ahead of the
+  pre-split phases, because a record the count proves finished is whole wherever it happens to be standing — and
+  more than
   one boundary needs it. `splitting` is two answers rather than one: the phase goes down before the first create
   *and again beside every child recorded*, the last one included, so a crash between that final write and the
   announcement leaves a complete ledger wearing a mid-loop boundary. `snapshotting` is the same question one retry
@@ -2658,7 +2660,8 @@ and handed off -- and this is what it guarantees and what stops it.
   child nothing would come back to — so a seed that failed leaves an issue whose **body** carries the split's own
   marker and whose pinned comment carries nothing, while the reclamation still counts it as a consumer and still
   leaves its receipt. The body is what decides whether to look, and it costs nothing: the dispatcher already has the
-  issue, and every issue no split created stops there without a request.
+  issue, and a body with no parseable marker stops there without a request. A parseable marker is looked into whether
+  a split wrote it or not.
 - **A body marker is corroborated, never believed.** It is the one lineage claim in this workflow that comes out of a
   field the world can write, while everything it competes with is authenticated — a pinned comment only the
   orchestrator writes, a receipt checked against its author. So the **owner's own generation is read fresh** and has
@@ -2730,9 +2733,9 @@ and handed off -- and this is what it guarantees and what stops it.
   Where they do not, what is left is an umbrella whose terminal is due and whose label never landed: that state is
   `umbrella` and closed — exactly what this sweep queries — and the record says which terminal it
   earned (`umbrella_resolved_at`), so `done` is written here. A write GitHub refuses keeps the label, which is the
-  retry, so the pass after it writes what this one could not. Anything else with no cycle is left alone: every
-  umbrella the initial decomposer made carries no generation and no stamp, and a hand-back writes no
-  `umbrella_resolved_at` to finish.
+  retry, so the pass after it writes what this one could not. Anything else with no cycle is left alone: an owner
+  with no `umbrella_resolved_at` — an umbrella not yet resolved, or a hand-back, which writes none — has no terminal
+  to finish.
 - **A pinned record admission refuses is neither, and this pass does nothing over it.** It reads back empty, which is
   exactly what an owner no cycle touched reads as, so every answer here would be given for a record nobody read. The
   pass's one read is taken under the issue's writer claim, and a refused record stops it there: nothing is marked,
@@ -4263,7 +4266,8 @@ request when an issue that has one is relabelled to `workflow:implementing`, and
 - and the final documentation pass `documenting/publication._push_docs_and_advance`.
 
 One more seam pushes without measuring, and it skips the reading for a reason and nothing else beside it.
-`decomposition/late_verdict_push`'s `_publishes_approved` ships a commit a human's adjudication already accepted:
+`decomposition/late_verdict_push`, through `implementing/late_accepted._publishes_approved`, ships a commit a
+human's adjudication already accepted:
 the checkout is re-proved — proven the issue's own last before the push, again before the handoff, and once more
 immediately before the label, behind the report debt a taken-over replay writes, since one switched onto the flat
 branch at the accepted commit stands on it cleanly — the push is named and leased from the record, and the debt is
@@ -4566,13 +4570,13 @@ after the freeze leaves a record about the wrong commit and one after the push l
 request.
 
 The approval a crash left owed a push names its commit too, off the record rather than off a read: a debt is a claim
-about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named,
-that proof and the gate's own reading are about the same approval — a commit landing between them is refused rather
-than published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams
-that genuinely read no commit (the reconciliation answering a recorded pair, the failed-push retry whose commit that
-approval already identifies), where the head this gate proves is the whole of the answer. A seam that publishes a
-checkout it did not just write is not one of those: nothing in that checkout is its own output, so the commit its
-reading placed is exactly the one a head moving under it would be measured and pushed in place of.
+about ONE commit, and the checkout is proved to be standing on it before the gate is entered. Read once and named, that
+proof and the gate's own reading are about the same approval — a commit landing between them is refused rather than
+published under a decision taken about another one, with the debt dropped as paid. Empty only for the seams that
+genuinely read no commit (the reconciliation answering a recorded pair), where the head this gate proves is the whole of
+the answer. A seam that publishes a checkout it did not just write is not one of those: nothing in that checkout is its
+own output, so the commit its reading placed is exactly the one a head moving under it would be measured and pushed in
+place of.
 
 **The head a round began at is named too, and it is the PUBLICATION's rather than the checkout's.** A fix or docs
 round opens with the branch in sync with its pull request — the reviewer just read that head — so the head the run
@@ -4622,20 +4626,22 @@ adjudication on evidence already overtaken. A caller-named head that is not a wh
 reason one step earlier, rather than falling back to the read: a caller that established a head made its own
 decision on it, and a fallback would pin the push to a fact that decision was never taken over.
 
-The *stage* is the caller's on the one route that relabels remotely and then publishes in the same tick (the
-reviewer's `CHANGES_REQUESTED`, which flips to `fixing` before the dev spawn): read off an issue object that flip did
-not go through, the label would freeze the state the issue has left and a settled verdict would continue there.
-Whatever the caller names is still checked, and against the five states that publish onto a pull request the
-remote already carries rather than against the transition graph. Where the switch kept the candidate out of the gate
-no entry was frozen, so this owner read no pull request and has no head of its own — but the push is neither unnamed
-nor unleased. The COMMIT is named off the checkout, because the switch keeps candidates out of the measurement and
-not out of a push that knows what it is publishing. The LEASE is whatever the CALLER established: the conflict and
-base-sync publications each read the remote for themselves, and dropping that would make `DECOMPOSE=off` the setting
-that turns a force-with-lease into a blind force-push. Only a caller that established none leaves the push to lease
-against git's own `ls-remote`. Both steps behind the push are claims about that one object id:
-the receipt that records what reached the remote, and the proof that the checkout is still standing on it. Handed an
-empty name they read a checkout that never moved as one that did, so a landed push would record an empty receipt and
-then park the issue for a head sitting exactly where it was left.
+The *stage* is the caller's on the one route that relabels remotely and then publishes in the same tick (the reviewer's
+`CHANGES_REQUESTED`, which flips to `fixing` before the dev spawn): read off an issue object that flip did not go
+through, the label would freeze the state the issue has left and a settled verdict would continue there. Whatever the
+caller names is still checked, and against the five states that publish onto a pull request the remote already carries
+rather than against the transition graph. Where the switch kept the candidate out of the gate no entry was frozen, so
+this owner read no pull request and has no head of its own — but the push is not unleased, and goes out unnamed only
+where the checkout cannot name its own head. The COMMIT is named off the checkout, because the switch keeps candidates
+out of the measurement and not out of a push that knows what it is publishing; a checkout
+`late_publication._checkout_head` cannot prove standing on a commit pushes the branch as it stands. The LEASE is
+whatever the CALLER established: the conflict and base-sync publications each read the remote for themselves, and
+dropping that would make `DECOMPOSE=off` the setting that turns a force-with-lease into a blind force-push. Only a
+caller that established none leaves the push to lease against git's own `ls-remote`. Both steps behind the push are
+claims about that one object id: the receipt that records what reached the remote, and the proof that the checkout is
+still standing on it. An unnamed push gives them no id, so the receipt is not recorded and the proof asks only whose
+checkout it is: compared against an empty name, a checkout that never moved would read as one that did, so a landed push
+would record an empty receipt and then park the issue for a head sitting exactly where it was left.
 
 **What the caller established is applied before the switch is asked, not after.** *Answering a recorded reading* is
 one of the states `DECOMPOSE=off` has nothing left to say about, so such a call is entered, named, and leased
@@ -4736,8 +4742,8 @@ its storage contract is in [`labels-and-state.md`](labels-and-state.md#the-late-
 
 **An authorized settlement proves its publication before it hands the candidate back.** A pre-publication verdict
 searches for the pull request its commit is on and drops a recorded pointer that turns out settled, because losing it
-costs nothing: the publication opens the pull request the work needs. A post-publication verdict knows which pull
-request the reading was about, so it checks rather than searches, and a check that fails **parks**
+costs nothing: the publication finds or opens the pull request the work needs. A post-publication verdict knows
+which pull request the reading was about, so it checks rather than searches, and a check that fails **parks**
 (`late_pr_unreconciled`) instead of dropping what it could not confirm. Dropping the number there would push onto a
 branch whose pull request a human settled and open a second one for a change that was adjudicated against the first;
 publishing over a head that moved would publish on a reading the branch has already overtaken.
@@ -4918,11 +4924,12 @@ back as no publication context at all.
   the *measurement* nor parks over one. The terminal-safety barrier immediately before the push reads it regardless,
   on every install: what the switch decides is what enters the reading, not whether a pull request somebody merged may
   be force-moved. As at the implementing seam the switch decides only what ENTERS the gate: a record naming the commit
-  in hand, or a commit an approval owes a push for, is measured either way — while a record naming some other
-  candidate is one this commit supersedes, so it is retired and the fresh commit publishes unmeasured. The squash asks
-  it for itself, because `reconciling` cannot answer it there — that seam sets the flag to say no developer ran, and
-  the gate reads it as *answering a reading the gate recorded*, which a squash never is: the commit it publishes is
-  one it makes itself. Nor does the switch reach the naming. A caller that named its candidate is still proved against
+  in hand, or a commit an approval owes a push for, enters it either way — the ordinary approval then publishes on its
+  record without a reading — while a record naming some other candidate is one this commit supersedes, so it is
+  retired and the fresh commit publishes unmeasured. The squash asks
+  it for itself, ahead of the pull-request read the switch exists to save, over a subject whose `answering` is false
+  — the flag the switch is asked against, and one a squash never sets: the commit it publishes is one it makes
+  itself. Nor does the switch reach the naming. A caller that named its candidate is still proved against
   the checkout, because the proof is local and what it buys is the one comparison the naming exists for — the switch
   keeps candidates out of the measurement, not out of a push that knows which commit it is sending.
 
@@ -4932,27 +4939,32 @@ stage it was entered on would go back for that by itself. So the dispatcher asks
 beside its other late-domain guards and ahead of every handler: a generation carrying a whole publication group, no
 count, and a `late_source_stage` equal to the label the issue is wearing — and one of the five that publish onto an
 existing pull request, since a group naming any other state is no context to measure from — is measured *first*. Small
-retires the record PUBLISHES it -- named against the commit that was measured and pinned to the head the pair froze --
-and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler does not
-run; a refusal parks, durably, since nothing runs behind it to write the flags, and so does a push that was allowed
-and did not land. The publication is the reconciliation's own because nothing goes back for it: the reading is settled
-and the record is gone, so a handler run behind an unpublished candidate spawns a reviewer over a pull request that
-never received it — and an approval past that finds one commit on the branch, squashes nothing, and hands an unpushed
-head to the docs pass, which reads it as recovered work and skips the pass it was relabelled for.
+retires the record and PUBLISHES it -- named against the commit that was measured and pinned to the head the pair
+froze -- and the handler runs behind that push; past the ceiling routes the issue to the adjudication and the handler
+does not run; a refusal parks and attempts the write of its flags itself, its answer not checked, since nothing runs
+behind it to write them, and so does a push that was allowed and did not land. The publication is the reconciliation's
+own because nothing goes back for it: the reading is settled and the record is gone, so a handler run behind an
+unpublished candidate spawns a reviewer over a pull request that never received it — and an approval past that finds
+one commit on the branch, squashes nothing, and hands an unpushed head to the docs pass, which reads it as recovered
+work and skips the pass it was relabelled for.
 
 **An approval with no generation behind it is the same window one step on.** The write that approves a candidate
 retires its generation in the same breath, deliberately and before the push, so a tick that dies past that write
-leaves nothing for the frozen-pair reading to answer — only `late_approved_sha` naming a commit the pull request
-never received. So the dispatcher pays it too, ahead of every handler, under the id the gate decided about and the
+leaves nothing for the frozen-pair reading to answer — only `late_approved_sha` naming a commit the pull request never
+received. So the dispatcher pays it too, ahead of every handler, under the id the gate decided about and the
 `late_approved_lease` it decided against: both live only on the approval by then. The **lease** is what says the
-approval was taken on the published side at all, so an implementing-seam one — whose push opens the pull request and
-reads the remote for itself — is left to the publication that owns it, and an issue under `workflow:decomposing` is
-left to the settlement that is still reconciling it. It is paid only from a checkout still standing on that commit,
-because an approval is a claim about ONE commit — and a checkout that is absent, unreadable, or standing elsewhere
-**parks** rather than standing down. The debt says a commit the pull request does not carry was measured and allowed
-to join it, so a handler run behind any of those works from a publication the approved work is not on: the reviewer
-votes on a head nobody adjudicated, the merge gate offers a human that head, and the docs pass commits on top of it.
-Announced once, since an operator has to put the checkout back before anything changes.
+approval was taken on the published side at all, so an implementing-seam one — which froze no publication head —
+is left to the publication that owns it and chooses its push's lease, and an issue under
+`workflow:decomposing` is left to the settlement that is still reconciling it. The same approval also stands
+after a push that landed over a checkout it could not prove (below), naming the landed commit on both halves, so
+paying it is a no-op push and the
+proof again. It is paid only from a checkout still standing on that commit, because an approval is a claim about ONE
+commit — and a checkout that is absent, unreadable, or standing elsewhere **parks** rather than standing down. The
+debt says a commit was allowed to join the pull request — measured or not, as its basis records — with its push or its
+checkout proof still owed, so a handler run behind any of those works from a publication or checkout nobody showed the
+approved work is on: the reviewer votes on a head nobody adjudicated, the merge gate offers a human that head, and the
+docs pass commits on top of it. Announced once, since an operator has to put the checkout back before anything
+changes.
 
 A branch some owner deliberately moved OFF the approved commit never reaches that refusal, because an approval whose
 commit was abandoned is superseded and the owner doing the abandoning drops it: the auto rebase's reset — which puts
@@ -4980,8 +4992,8 @@ nothing discarded. None of the pieces is recoverable from anywhere else, so the 
 once, since a fresh notice every poll is a mention nobody can answer any faster. Those five are named off the
 transition graph's
 own set rather than derived from it: `workflow:implementing` has an edge to the adjudication too and is **not** one
-of them, because its approval carries no pull-request head by design — its push is the one that opens the pull
-request — so a crash between the two leaves exactly the shape this would otherwise call damaged and park instead of
+of them, because its approval carries no pull-request head by design — the implementing seam freezes no publication
+head — so a crash between the two leaves exactly the shape this would otherwise call damaged and park instead of
 finishing. `workflow:decomposing` is asked only the publication group and the transfer proof, because the settlement
 there holds the reading and the approval half-decided, while a group or a proof it did not write is one it cannot
 repair.
@@ -5080,10 +5092,10 @@ request is on, and the two are compared: a receipt naming `C` beside a pull requ
 records a publication that is over, so `C` goes back through the ordinary road, measured against the base as it is now
 and pushed leased against what was frozen. The pull request it froze is compared with that head and on the same terms:
 a head says the work is *there* and nothing about how it got there, so a receipt naming some other publication vouches
-for nothing and the candidate goes back through the reading too. The implementing seam froze neither — its push is
-what *opens* a pull request — so there the same question goes to the **remote**, and anything short of an open pull
-request of this repository's, on the branch that seam would push, standing on this exact commit, over a receipt
-recording no LEASE, **parks** rather than
+for nothing and the candidate goes back through the reading too. The implementing seam froze neither, whether its
+push opens a pull request or joins an open one, so there the same question goes to the **remote**, and anything
+short of an open pull request of this repository's, on the branch that seam would push, standing on this exact
+commit, over a receipt recording no LEASE, **parks** rather than
 falling back to the reading: measured and found small the commit would simply be published, which force-pushes a
 branch nothing could confirm and opens a second pull request over work the first may already carry.
 
@@ -5150,10 +5162,13 @@ It is the same pair of questions the initial publication asks past its own push,
 is a whole approval, both halves the commit that just landed — that being the head the pull request stands on now —
 and it goes down with the receipt rather than one write behind it. Settled the other way round, a process dying
 between the two comes back to a published branch, a paid debt, and nothing on the record owing the checkout a proof:
-the stage below reads a dirty worktree as no stranded work and relabels to `workflow:validating`, handing a reviewer
-a checkout nobody read. The window that remains is the one BEFORE that write, and it is recoverable rather than
-silent — every push that moves its publication records the debt for it beforehand, so a crash there leaves an
-approval the reconciliation ahead of the next handler pays as a leased no-op and then re-proves.
+the stage below reads a dirty worktree as no stranded work and relabels to `workflow:validating`, handing a reviewer a
+checkout nobody read. The window that remains is the one BEFORE that write, and it is recoverable rather than silent
+wherever the push that moves its publication recorded the debt for it beforehand: a crash there leaves an approval the
+reconciliation ahead of the next handler pays as a leased no-op and then re-proves. A gated push onto a published pull
+request records its approval against the head the gate froze itself, whether or not its caller named one; only a push
+the switch keeps out of the gate, handed no lease by its caller and leased on a head git reads just before it, records
+no such debt.
 
 ## `_handle_validating` (label `workflow:validating`)
 - **Trigger**: each tick while label is `workflow:validating`. Set by `_handle_implementing` after `_on_commits` opens

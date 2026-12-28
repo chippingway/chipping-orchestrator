@@ -4,7 +4,8 @@
 
 Child payloads retain declared estimates and only their persisted fields.
 A rationale is cut to its fixed bound before anything is measured, and the
-size check uses the actual pinned-state serialization.
+size check uses the actual pinned-state serialization. What a result records
+is in `docs/state-machine.md#pinned-state` ("The late run").
 """
 from __future__ import annotations
 
@@ -39,13 +40,7 @@ def _result_payload(adjudication: _LateAdjudication) -> dict:
     """The pinned fields one completed adjudication is written as.
 
     The children are rewritten from the fields a child issue is created out of
-    rather than copied, so nothing an agent put beside them travels into the
-    pinned comment a human reads and every other stage shares. The declared
-    budget is one of them: the child issue states the size its slice was
-    proposed at, so a manifest recorded without it would leave a tick that
-    crashed between the verdict and the transaction creating children that say
-    nothing about their own size -- and the only way back to the number would
-    be a second adjudication free to propose a different split entirely.
+    rather than copied, the declared budget among them.
 
     The explanation goes only where the reply gave one, and so does the
     budget. A stand-in written here would put this binary's own words or
@@ -53,11 +48,9 @@ def _result_payload(adjudication: _LateAdjudication) -> dict:
     comment budget saying nothing; a record missing either is read back as no
     answer instead (`late_run_reading`).
 
-    The rationale is the one field shortened, and it is cut here, before the
-    comment is measured, so what the preflight measures is what gets written.
-    Only a `single` and a `split` keep one. Every field a verdict is acted on
-    through reaches the measurement whole: a truncated question, explanation,
-    or manifest would say something nobody did.
+    The rationale, kept only beside a `single` or a `split`, is cut here
+    (`_bounded_rationale`) before the comment is measured; every other field
+    goes in whole.
     """
     recorded = {_late_run_reading._LATE_RESULT_VERDICT: str(adjudication.verdict)}
     if adjudication.category is not None:
@@ -80,9 +73,8 @@ def _result_payload(adjudication: _LateAdjudication) -> dict:
 def _bounded_rationale(rationale: str) -> str:
     """The rationale as a record keeps it: whole, or a prefix and the marker.
 
-    Cut on characters of the value rather than on its serialized length, so
-    the same argument keeps the same words whatever it escapes to; the marker
-    takes its room out of the bound rather than past it.
+    Never longer than `MAX_RATIONALE` characters of the value, the marker
+    included.
     """
     if len(rationale) <= MAX_RATIONALE:
         return rationale
