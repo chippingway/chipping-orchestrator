@@ -1,34 +1,39 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Finding, posting, and rereading the developer reports on a pull request.
+"""Finding and posting evidence comments once, and the developer reports among them.
+
+`find_once` and `publish_once` are the one road a developer report and a
+verification artifact are both published by; what tells either apart on a
+thread is `pull_request_evidence`'s. The client operations for reports are
+here beside them, and those for artifacts are `pull_request_verification`'s.
 
 Every reading answers one of four ways, and only one of them licenses a post.
-PRESENT is the expected report where it was looked for. ABSENT is a place that
-was read and holds no such report. CHANGED is a report identity something else
-now occupies: our receipt on a comment that no longer renders as the report, or
-a location whose content moved off the revision somebody verified. UNCONFIRMED
+PRESENT is the expected evidence where it was looked for. ABSENT is a place that
+was read and holds no such evidence. CHANGED is an identity something else now
+occupies: our receipt on a comment that is not the evidence it names, or a
+location whose content moved off the revision somebody verified. UNCONFIRMED
 is every reading nobody could take -- including a post whose response never
 came back, since GitHub may well hold that comment and only a later read can
 say.
 
 A post is made only on ABSENT, which is what keeps publication idempotent and
 append-only: a retry finds what an earlier attempt landed instead of repeating
-it, a report once posted is never edited, and the description is never written
-at all. The requests themselves sit behind three small methods, so the shared
+it, a comment once posted is never edited, and the description is never written
+at all. The requests themselves sit behind small client methods, so the shared
 in-memory double answers them while inheriting everything decided here.
 """
 from __future__ import annotations
 
 import enum
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
 from github.IssueComment import IssueComment
 from github.PullRequest import PullRequest
 
-from orchestrator.github import comments as _comments, developer_reports as _reports
+from orchestrator.github import developer_reports as _reports, pull_request_evidence as _pr_evidence
 
 log = logging.getLogger("orchestrator.github")
 
@@ -113,60 +118,35 @@ class GitHubPullRequestReports:
     def find_developer_report(
         self, pr: PullRequest, report: _reports.DeveloperReport,
     ) -> ReportLookup:
-        """Whether `report` is already on this pull request's conversation.
+        """Whether `report` is already on this pull request's conversation, as `find_once` answers.
 
-        Scoped by the report's receipt, so what a retry finds is its own
-        transaction's comment and never a later report on the same commit.
         PRESENT needs a comment of ours carrying exactly the rendering. A
-        comment of ours carrying the receipt in any other shape is CHANGED,
-        which a caller holds on rather than posts past, since a second comment
-        under one receipt would leave two claims to one transaction. A copy
-        anybody else pasted is neither: it is not ours, so it is not there.
-
-        UNCONFIRMED is a thread nobody could read, or one whose comments would
-        not say who wrote them: an author is a request on a worker that has
-        not completed it, and one that raised decides nothing about a comment.
+        report that would not fit in one comment is therefore UNCONFIRMED here,
+        even on a thread that holds nothing.
         """
-        _refuse_another_pull_request(pr, report)
-        try:
-            lookup = _report_on_thread(
-                self._report_thread(pr), report,
-                bot_login=self.bot_login,
-            )
-        except Exception:
-            log.warning(
-                "could not read PR #%s, or who wrote what is on it, for "
-                "developer report revision %s",
-                report.pr_number, report.report_revision, exc_info=True,
-            )
-            lookup = ReportLookup(ReportPresence.UNCONFIRMED)
-        return lookup
+        return find_once(
+            pr,
+            _pr_evidence.report_comment(report, bot_login=self.bot_login),
+            read=self._report_thread,
+        )
 
     def publish_developer_report(
         self, pr: PullRequest, report: _reports.DeveloperReport,
     ) -> ReportLookup:
-        """Post `report` onto this pull request once, and say where it stands.
+        """Post `report` onto this pull request once, as `publish_once` does.
 
-        `ReportRefusedError` before any request when the report names another
-        pull request or would not fit in one comment. Then the thread is read,
-        and only ABSENT is posted onto; every other reading is handed back as
-        it came. A post that raised is UNCONFIRMED whatever raised it: a
-        timeout after GitHub accepted the comment and a refusal before it did
-        look alike from here, and the next call's read tells them apart.
+        Rendered before the thread is read, so a report that would not fit in
+        one comment is `ReportRefusedError` before any request, as one naming
+        another pull request is.
         """
         body = _reports.render_developer_report(report)
-        lookup = self.find_developer_report(pr, report)
-        if lookup.presence is not ReportPresence.ABSENT:
-            return lookup
-        try:
-            posted = self._post_report(pr, body)
-        except Exception:
-            log.warning(
-                "could not confirm developer report revision %s on PR #%s",
-                report.report_revision, report.pr_number, exc_info=True,
-            )
-            return ReportLookup(ReportPresence.UNCONFIRMED)
-        return ReportLookup(ReportPresence.PRESENT, posted)
+        return publish_once(
+            pr,
+            _pr_evidence.report_comment(report, bot_login=self.bot_login),
+            read=self._report_thread,
+            render=lambda: body,
+            post=self._post_report,
+        )
 
     def reread_report_location(
         self, location: ReportLocation, *, content_sha256: str,
@@ -216,42 +196,86 @@ class GitHubPullRequestReports:
         return pr.create_issue_comment(body)
 
 
-def _refuse_another_pull_request(
-    pr: PullRequest, report: _reports.DeveloperReport,
-) -> None:
-    """Refuse looking for a report on a pull request it does not name.
+def find_once(
+    pr: PullRequest,
+    evidence: _pr_evidence.EvidenceComment,
+    *,
+    read: Callable[[PullRequest], Iterable[Any]],
+) -> ReportLookup:
+    """Whether `evidence` is already on the conversation `read` answers for this pull request.
 
-    The rendering says which pull request it reports on, so on another thread
-    it is a report about somewhere else -- and found there, a retry would take
-    it as having landed where it belongs.
+    `evidence.refused` before any request when it names another pull request:
+    the comment says which one it is about, so on another thread it is about
+    somewhere else, and found there a retry would take it as having landed
+    where it belongs.
+
+    Scoped by the receipt, so what a retry finds is its own transaction's
+    comment and never later evidence on the same commit. The evidence is
+    PRESENT wherever it stands among our comments under the receipt. Where there
+    are some and none is the evidence, the answer is CHANGED with the first of
+    them, which a caller holds on rather than posts past, since a second comment
+    under one receipt would leave two claims to one transaction.
+
+    Ours is decided against `evidence.bot_login`: a copy anybody else pasted,
+    or one with no author, is not ours, so it is not there. With no login there
+    is nothing to compare, and any comment under the receipt counts as ours.
+
+    UNCONFIRMED is a thread nobody could read, one where that comparison raised
+    as it read an author, or evidence that could not be compared with it: an
+    author is a request on a worker that has not completed it, and one that
+    raised decides nothing about a comment.
     """
-    if pr.number != report.pr_number:
-        raise _reports.ReportRefusedError(
-            f"a developer report for PR #{report.pr_number} "
+    if pr.number != evidence.pr_number:
+        raise evidence.refused(
+            f"a {evidence.kind} for PR #{evidence.pr_number} "
             f"cannot go onto PR #{pr.number}",
         )
-
-
-def _report_on_thread(
-    thread: Iterable[Any],
-    report: _reports.DeveloperReport,
-    *,
-    bot_login: str | None,
-) -> ReportLookup:
-    """What one read thread holds for `report`'s transaction."""
-    expected = _reports.render_developer_report(report)
-    claimants = [
-        posted for posted in thread
-        if _comments.carries_own_marker(
-            (posted,), report.receipt_scope, bot_login=bot_login,
+    try:
+        claimants, landed = evidence.on_thread(read(pr))
+    except Exception:
+        log.warning(
+            "could not read PR #%s, or who wrote what is on it, for %s",
+            evidence.pr_number, evidence.named, exc_info=True,
         )
-    ]
-    exact = next((posted for posted in claimants if posted.body == expected), None)
-    if exact is not None:
-        return ReportLookup(ReportPresence.PRESENT, exact)
+        return ReportLookup(ReportPresence.UNCONFIRMED)
+    if landed is not None:
+        return ReportLookup(ReportPresence.PRESENT, landed)
     if claimants:
         return ReportLookup(ReportPresence.CHANGED, claimants[0])
     return ReportLookup(ReportPresence.ABSENT)
+
+
+def publish_once(
+    pr: PullRequest,
+    evidence: _pr_evidence.EvidenceComment,
+    *,
+    read: Callable[[PullRequest], Iterable[Any]],
+    render: Callable[[], str],
+    post: Callable[[PullRequest, str], IssueComment],
+) -> ReportLookup:
+    """Post `evidence` onto this pull request once, and say where it stands.
+
+    The thread is read as `find_once` reads it, and only ABSENT is posted onto;
+    every other reading is handed back as it came. `render` is asked for the
+    body only then, and what it raises leaves here before the post.
+
+    A post that raised is UNCONFIRMED whatever raised it: a timeout after
+    GitHub accepted the comment and a refusal before it did look alike from
+    here, and the next call's read tells them apart.
+    """
+    lookup = find_once(pr, evidence, read=read)
+    if lookup.presence is not ReportPresence.ABSENT:
+        return lookup
+    body = render()
+    try:
+        posted = post(pr, body)
+    except Exception:
+        log.warning(
+            "could not confirm %s on PR #%s",
+            evidence.named, evidence.pr_number, exc_info=True,
+        )
+        return ReportLookup(ReportPresence.UNCONFIRMED)
+    return ReportLookup(ReportPresence.PRESENT, posted)
 
 
 def _report_at(found: Any, body: str | None, content_sha256: str) -> ReportLookup:

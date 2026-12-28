@@ -130,6 +130,16 @@ class _RecoveryContract:
                 _publish(self, report)
         self.assertEqual(self.pull_request.issue_comments, [])
 
+    def test_an_oversized_report_is_never_absent(self) -> None:
+        # Looked up rather than published, on a thread that reads and holds
+        # nothing: with no rendering to compare, whether it landed is unknown.
+        oversized = make_developer_report(support.PR_NUMBER, text="x" * MAX_PINNED_BODY)
+
+        with self.assertLogs(_GITHUB_LOG, _WARNING):
+            found = self.gh.find_developer_report(self.pull_request, oversized)
+
+        self.assertEqual(found, _UNCONFIRMED)
+
     def test_unanswered_is_unconfirmed_until_reread(self) -> None:
         # (how the request went unanswered, comments GitHub holds afterwards)
         for failure, landed in (
