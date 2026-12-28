@@ -40,7 +40,7 @@ _CACHED_TOKENS = 9
 
 
 class ConstructionSignatureTest(unittest.TestCase):
-    """Both bodied views are built through their declared public shape."""
+    """Both bodied views are built in their field order and read their body back as `content`."""
 
     def test_a_step_takes_its_fields_positionally(self) -> None:
         step = models.TrajectoryStepView(TOOL_CALL, TOOL_BASH, _TOOL_ID, _BODY, 0)
@@ -51,17 +51,16 @@ class ConstructionSignatureTest(unittest.TestCase):
 
     def test_an_entry_takes_its_body_second(self) -> None:
         # The timeline entry orders its fields body-first because a bracket
-        # carries a body and nothing else, and the two orders are why each
-        # view declares a signature of its own.
+        # carries a body and nothing else.
         entry = models.TimelineEntry(_PROMPT, _BODY)
         self.assertEqual((entry.kind, entry.content), (_PROMPT, _BODY))
 
-    def test_a_body_is_passed_and_read_as_content(self) -> None:
-        # `content` is the keyword the sink writes and the attribute the page
+    def test_a_body_is_read_back_as_content(self) -> None:
+        # `content` is the key the sink writes and the attribute the page
         # reads; the field behind it is named apart so the dataclass can hold
         # both it and the property that answers with it.
-        step = models.TrajectoryStepView(kind=TOOL_CALL, content=_BODY)
-        entry = models.TimelineEntry(kind=_OUTPUT, content=_BODY)
+        step = models.TrajectoryStepView(kind=TOOL_CALL, step_content=_BODY)
+        entry = models.TimelineEntry(kind=_OUTPUT, entry_content=_BODY)
         self.assertEqual((step.content, step.step_content), (_BODY, _BODY))
         self.assertEqual((entry.content, entry.entry_content), (_BODY, _BODY))
 
@@ -71,22 +70,17 @@ class ConstructionSignatureTest(unittest.TestCase):
         self.assertEqual(named, ("", "", ""))
         self.assertIsNone(step.turn)
 
-    def test_the_reported_signature_is_the_public_one(self) -> None:
-        # The generated `__init__` takes `*args, **kwargs`, so what a caller
-        # or a doc tool reads the shape off is the declared signature.
-        for view, declared in (
-            (models.TrajectoryStepView, models.STEP_VIEW_SIGNATURE),
-            (models.TimelineEntry, models.TIMELINE_ENTRY_SIGNATURE),
+    def test_reported_signature_is_field_order(self) -> None:
+        # The read-only `content` answers for the body but is no constructor
+        # keyword: the body is built under the field that holds it.
+        for view, fields in (
+            (models.TrajectoryStepView, ("kind", "name", "tool_id", "step_content", "turn")),
+            (models.TimelineEntry, ("kind", "entry_content", "name", "tool_id", "turn")),
         ):
             with self.subTest(view=view.__name__):
-                self.assertEqual(inspect.signature(view), declared)
-                self.assertIn(_BODY_KEYWORD, declared.parameters)
-
-    def test_the_field_behind_a_body_is_not_a_keyword(self) -> None:
-        # Binding the call against the declared signature is what keeps the
-        # internal field name out of the public shape.
-        with self.assertRaises(TypeError):
-            models.TrajectoryStepView(kind=TOOL_CALL, step_content=_BODY)
+                self.assertEqual(tuple(inspect.signature(view).parameters), fields)
+                with self.assertRaises(TypeError):
+                    view(kind=TOOL_CALL, **{_BODY_KEYWORD: _BODY})
 
 
 class ModelBehaviorTest(unittest.TestCase):

@@ -44,17 +44,16 @@ it depends back.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 from orchestrator.observability.analytics import config as analytics_config, invocation_identity
 from orchestrator.observability.analytics.recording import events
 from orchestrator.observability.analytics.recording.catalog import discover_codex_catalog
 from orchestrator.observability.analytics.recording.models import (
-    AGENT_EXIT_SIGNATURE,
     AgentExitContext,
     AgentExitSkillFields,
     CodexCatalog,
-    bind_agent_exit,
 )
 from orchestrator.observability.analytics.recording.skills import parse_agent_exit_skills
 from orchestrator.observability.analytics.recording.usage import parse_agent_exit_usage
@@ -164,7 +163,7 @@ def persist_agent_exit(
     trajectory owner is named directly rather than reached back through the
     sink, so its write rides its own guard and a trajectory failure never
     costs the baseline record. The two are built from the same inputs -- the
-    bound context, the parsed metrics, and the run's one request usage
+    context, the parsed metrics, and the run's one request usage
     collection, which the baseline reads only its compaction count off before
     the trajectory draws the collection under its budget.
     """
@@ -192,9 +191,12 @@ def collected_usage(
     return request_usage, parse_agent_exit_usage(context, request_usage, span)
 
 
-def record_agent_exit(*args: Any, **kwargs: Any) -> list[str] | None:
-    """Collect, parse, persist, and return triggered skills for one completed run."""
-    context = bind_agent_exit(args, kwargs)
+def record_agent_exit(context: AgentExitContext) -> list[str] | None:
+    """Collect, parse, persist, and return triggered skills for one completed run.
+
+    Every step reads the context with its issue number coerced to `int`.
+    """
+    context = dataclasses.replace(context, issue=int(context.issue))
     request_usage, metrics = collected_usage(context)
     if metrics is None:
         trajectory_persistence.maybe_record_trajectory(context, None, CodexCatalog(), request_usage)
@@ -203,6 +205,3 @@ def record_agent_exit(*args: Any, **kwargs: Any) -> list[str] | None:
     skill_fields = parse_agent_exit_skills(context, codex_catalog)
     persist_agent_exit(context, metrics, skill_fields, codex_catalog, request_usage)
     return skill_fields.skills_triggered
-
-
-record_agent_exit.__signature__ = AGENT_EXIT_SIGNATURE

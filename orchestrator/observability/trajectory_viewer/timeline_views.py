@@ -41,14 +41,14 @@ def timeline(run: TrajectoryRun) -> tuple[TimelineEntry, ...]:
         entries.append(
             TimelineEntry(
                 kind=constants.TIMELINE_PROMPT,
-                content=run.user_input,
+                entry_content=run.user_input,
             )
         )
     for step in run.steps:
         entries.append(
             TimelineEntry(
                 kind=step.kind,
-                content=step.content,
+                entry_content=step.content,
                 name=step.name,
                 tool_id=step.tool_id,
                 turn=step.turn,
@@ -58,7 +58,7 @@ def timeline(run: TrajectoryRun) -> tuple[TimelineEntry, ...]:
         entries.append(
             TimelineEntry(
                 kind=constants.TIMELINE_OUTPUT,
-                content=run.output,
+                entry_content=run.output,
             )
         )
     return tuple(entries)

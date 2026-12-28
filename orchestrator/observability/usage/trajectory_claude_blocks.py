@@ -52,7 +52,7 @@ def message_step(
     message = block.get(TEXT)
     if not isinstance(message, str) or not message:
         return None
-    return TrajectoryStep(kind=kind, turn=turn, content=message)
+    return TrajectoryStep(kind=kind, turn=turn, step_payload=message)
 
 
 def tool_call_step(
@@ -74,7 +74,7 @@ def tool_call_step(
         name=name,
         tool_id=tool_id,
         turn=turn,
-        content=block.get(protocol.INPUT),
+        step_payload=block.get(protocol.INPUT),
     )
 
 
@@ -116,5 +116,5 @@ def tool_result_step(
     return TrajectoryStep(
         kind=TOOL_RESULT,
         tool_id=tool_id,
-        content=block.get(skills_claude.CONTENT_KEY),
+        step_payload=block.get(skills_claude.CONTENT_KEY),
     )

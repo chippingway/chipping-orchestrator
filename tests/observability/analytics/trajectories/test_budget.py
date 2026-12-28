@@ -122,12 +122,12 @@ _NO_ACCOUNTING_TRAJECTORY = _usage_records.AgentTrajectory(
             name=_BASH_TOOL_NAME,
             tool_id=_STEP_TOOL_ID,
             turn=0,
-            content="ls",
+            step_payload="ls",
         ),
         _usage_records.TrajectoryStep(
             kind=_TOOL_RESULT_KIND,
             tool_id=_STEP_TOOL_ID,
-            content="ok",
+            step_payload="ok",
         ),
     ),
 )
@@ -175,7 +175,7 @@ def _metadata_only_trajectory(step_count: int) -> _usage_records.AgentTrajectory
                 kind=_TOOL_CALL_KIND,
                 name="command_execution",
                 tool_id=f"id{index}",
-                content=None,
+                step_payload=None,
             )
             for index in range(step_count)
         ),

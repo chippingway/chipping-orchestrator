@@ -42,7 +42,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_TODO_LIST_NAME,
                     tool_id=_tool_events.PLAN_ITEM_ID,
-                    content=_tool_events.plan_steps(
+                    step_payload=_tool_events.plan_steps(
                         (_tool_events.TODO_TEXT, False),
                         (_tool_events.DOCS_TODO_TEXT, False),
                     ),
@@ -50,7 +50,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.PLAN_ITEM_ID,
-                    content=_tool_events.plan_steps(
+                    step_payload=_tool_events.plan_steps(
                         (_tool_events.TODO_TEXT, True),
                         (_tool_events.DOCS_TODO_TEXT, True),
                     ),
@@ -61,7 +61,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_FILE_CHANGE_NAME,
                     tool_id=_tool_events.PATCH_ITEM_ID,
-                    content=_tool_events.change_list(
+                    step_payload=_tool_events.change_list(
                         _tool_events.CHANGED_PATH,
                         _tool_events.UPDATE_CHANGE_KIND,
                     ),
@@ -69,13 +69,13 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.PATCH_ITEM_ID,
-                    content=_usage_cases.COMPLETED_STATUS,
+                    step_payload=_usage_cases.COMPLETED_STATUS,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_FILE_CHANGE_NAME,
                     tool_id=_tool_events.FAILED_PATCH_ITEM_ID,
-                    content=_tool_events.change_list(
+                    step_payload=_tool_events.change_list(
                         _tool_events.DOCS_PATH,
                         _tool_events.ADD_CHANGE_KIND,
                     ),
@@ -83,7 +83,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.FAILED_PATCH_ITEM_ID,
-                    content=_usage_cases.FAILED_STATUS,
+                    step_payload=_usage_cases.FAILED_STATUS,
                 ),
                 # What the stream stopped on: a plan and a patch the run never
                 # reported an outcome for, each an invocation with nothing
@@ -92,7 +92,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_TODO_LIST_NAME,
                     tool_id=_tool_events.ABANDONED_PLAN_ITEM_ID,
-                    content=_tool_events.plan_steps(
+                    step_payload=_tool_events.plan_steps(
                         (_tool_events.RETRY_TODO_TEXT, False),
                     ),
                 ),
@@ -100,7 +100,7 @@ class CodexPlanAndPatchLifecycleTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_FILE_CHANGE_NAME,
                     tool_id=_tool_events.ABANDONED_PATCH_ITEM_ID,
-                    content=_tool_events.change_list(
+                    step_payload=_tool_events.change_list(
                         _tool_events.DOCS_PATH,
                         _tool_events.ADD_CHANGE_KIND,
                     ),

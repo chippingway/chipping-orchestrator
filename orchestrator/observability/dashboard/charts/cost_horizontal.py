@@ -14,11 +14,6 @@ and then to the page's, so a ranking is one hue rather than a striped chart,
 and a row that words no figure is labelled by its amount on the shared money
 label.
 
-The builder takes `*args` / `**kwargs` and binds them through a pinned
-`Signature`, so `items` stays the name the rows may be passed by, the four
-options stay keyword-only with their defaults, and `inspect.signature` reports
-that call shape rather than the pair the body actually receives.
-
 Plotly lives in the optional `dashboard` dependency group, so the figure is
 built with an import inside the call: importing this owner has to work in the
 default install, which does not carry it.
@@ -27,8 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from inspect import Parameter, Signature
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from orchestrator.observability.dashboard.charts.cost_layout import (
     HorizontalCostLayout,
@@ -74,17 +68,6 @@ class HorizontalBars:
     notes: Sequence[str]
 
 
-@dataclass(frozen=True)
-class HorizontalBarRequest:
-    """One call to the builder, after its pinned signature is bound."""
-
-    rows: Sequence[tuple]
-    title: str | None
-    accent: str | None
-    preserve_order: bool
-    height: int | None
-
-
 def horizontal_bars_data(
     rows: Sequence[tuple],
     accent: str | None,
@@ -115,29 +98,23 @@ def cost_item_sort_key(row: tuple) -> tuple[bool, float]:
     return cost is None, -(cost or 0)
 
 
-def cost_horizontal_bars(*args: Any, **kwargs: Any) -> go.Figure:
-    """Render generic horizontal cost bars through the stable call shape."""
+def cost_horizontal_bars(
+    rows: Sequence[tuple],
+    *,
+    title: str | None = None,
+    accent: str | None = None,
+    preserve_order: bool = False,
+    height: int | None = None,
+) -> go.Figure:
+    """Render generic horizontal cost bars, or the empty placeholder for no rows."""
     from plotly import graph_objects as go
 
-    bound = HORIZONTAL_BAR_SIGNATURE.bind(*args, **kwargs)
-    bound.apply_defaults()
-    request = HorizontalBarRequest(
-        rows=bound.arguments["items"],
-        title=bound.arguments["title"],
-        accent=bound.arguments["accent"],
-        preserve_order=bound.arguments["preserve_order"],
-        height=bound.arguments["height"],
-    )
-    if not request.rows:
+    if not rows:
         return empty_figure(
             "No data matches the current filters.",
-            height=request.height or DEFAULT_CHART_HEIGHT,
+            height=height or DEFAULT_CHART_HEIGHT,
         )
-    bars = horizontal_bars_data(
-        request.rows,
-        request.accent,
-        request.preserve_order,
-    )
+    bars = horizontal_bars_data(rows, accent, preserve_order)
     worded = any(bars.notes)
     figure = go.Figure(
         go.Bar(
@@ -156,24 +133,9 @@ def cost_horizontal_bars(*args: Any, **kwargs: Any) -> go.Figure:
     apply_horizontal_cost_layout(
         figure,
         HorizontalCostLayout(
-            title=request.title,
+            title=title,
             row_count=len(bars.costs),
-            height=request.height,
+            height=height,
         ),
     )
     return figure
-
-
-# The call shape the builder answers for. `items` is positional-or-keyword and
-# the four options are keyword-only, which is how every caller and adapter above
-# has always spelled a ranking.
-HORIZONTAL_BAR_SIGNATURE = Signature(
-    (
-        Parameter("items", Parameter.POSITIONAL_OR_KEYWORD),
-        Parameter("title", Parameter.KEYWORD_ONLY, default=None),
-        Parameter("accent", Parameter.KEYWORD_ONLY, default=None),
-        Parameter("preserve_order", Parameter.KEYWORD_ONLY, default=False),
-        Parameter("height", Parameter.KEYWORD_ONLY, default=None),
-    ),
-)
-cost_horizontal_bars.__signature__ = HORIZONTAL_BAR_SIGNATURE

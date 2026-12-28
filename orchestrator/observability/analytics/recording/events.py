@@ -30,14 +30,13 @@ envelope and the channel off ``sink`` instead, and the layering check under
 
 from __future__ import annotations
 
+import dataclasses
 import typing
 
 from orchestrator.observability.analytics import config as analytics_config, sink
 from orchestrator.observability.analytics.recording.models import (
-    PARK_AWAITING_HUMAN_SIGNATURE,
-    REPO_SKILL_CATALOG_SIGNATURE,
-    STAGE_EVALUATION_SIGNATURE,
-    bind_stage_evaluation,
+    ParkAwaitingHumanFields,
+    RepoSkillCatalogFields,
 )
 
 # The envelope and the log channel are the shared sink owner's, republished
@@ -74,60 +73,45 @@ def record_stage_enter(*, repo: str, issue: int, stage: str) -> None:
     )
 
 
-def record_stage_evaluation(*args: typing.Any, **kwargs: typing.Any) -> None:
-    """Append one stage-evaluation event through the typed request model."""
-    request = bind_stage_evaluation(args, kwargs)
+def record_stage_evaluation(
+    *,
+    repo: str,
+    issue: int,
+    stage: str | None,
+    duration_s: float,
+    evaluation_result: str,
+) -> None:
+    """Append one `stage_evaluation` record; `evaluation_result` is written under the record's `result` key."""
     append_record(
         build_record(
-            repo=request.repo,
-            issue=request.issue,
+            repo=repo,
+            issue=int(issue),
             event="stage_evaluation",
-            stage=request.stage,
-            duration_s=request.duration_s,
-            result=request.evaluation_result,
+            stage=stage,
+            duration_s=duration_s,
+            result=evaluation_result,
         ),
     )
 
 
-record_stage_evaluation.__signature__ = STAGE_EVALUATION_SIGNATURE
-
-
-def record_park_awaiting_human(
-    *args: typing.Any,
-    **kwargs: typing.Any,
-) -> None:
+def record_park_awaiting_human(park: ParkAwaitingHumanFields) -> None:
     """Append one `park_awaiting_human` analytics record for an issue.
 
-    Carries the already-classified reason, bare stage tag, and bounded
-    structured correlation fields, dropping any whose value is None. Exposes
-    no input for comments, prompts, report bodies, command output, or secrets.
-    Disabled-sink behavior is inherited from `append_record` (no-op when the
-    sink is off).
+    Carries the request's fields in declaration order with the issue number
+    coerced to `int`, dropping any whose value is None. Disabled-sink behavior
+    is inherited from `append_record` (no-op when the sink is off).
     """
-    park_fields = PARK_AWAITING_HUMAN_SIGNATURE.bind(*args, **kwargs)
-    park_fields.apply_defaults()
-    arguments = dict(park_fields.arguments)
-    repo = arguments.pop("repo")
-    issue = int(arguments.pop("issue"))
-    stage = arguments.pop("stage", None)
+    park_fields = _request_fields(park)
+    park_fields["issue"] = int(park.issue)
     append_record(
         build_record(
-            repo=repo,
-            issue=issue,
             event="park_awaiting_human",
-            stage=stage,
-            **arguments,
+            **park_fields,
         )
     )
 
 
-record_park_awaiting_human.__signature__ = PARK_AWAITING_HUMAN_SIGNATURE
-
-
-def record_repo_skill_catalog(
-    *args: typing.Any,
-    **kwargs: typing.Any,
-) -> None:
+def record_repo_skill_catalog(catalog: RepoSkillCatalogFields) -> None:
     """Append one `repo_skill_catalog` analytics record for a spec.
 
     Repo-level, not issue-scoped: `issue` is the sentinel `0` so the
@@ -143,18 +127,18 @@ def record_repo_skill_catalog(
     the sink is off). Centralized here so the producer in
     `orchestrator.skills.catalog` does not re-inline the record shape.
     """
-    # This family renames nothing, so the keywords a caller binds are already
-    # the record's own fields -- `repo` included, and both maps defaulted to
-    # the None `build_record` drops.
-    catalog_fields = REPO_SKILL_CATALOG_SIGNATURE.bind(*args, **kwargs)
-    catalog_fields.apply_defaults()
     append_record(
         build_record(
             issue=0,
             event="repo_skill_catalog",
-            **catalog_fields.arguments,
+            **_request_fields(catalog),
         )
     )
 
 
-record_repo_skill_catalog.__signature__ = REPO_SKILL_CATALOG_SIGNATURE
+def _request_fields(request: ParkAwaitingHumanFields | RepoSkillCatalogFields) -> dict[str, typing.Any]:
+    """Each field of a request under its own name, in declaration order, values as given rather than copied."""
+    return {
+        request_field.name: getattr(request, request_field.name)
+        for request_field in dataclasses.fields(request)
+    }

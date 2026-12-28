@@ -72,22 +72,26 @@ class CodexTrajectoryStepsTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="command_execution",
                     tool_id=_usage_cases.ITEM_ONE_ID,
-                    content=_usage_cases.DEVELOP_SKILL_READ_COMMAND,
+                    step_payload=_usage_cases.DEVELOP_SKILL_READ_COMMAND,
                 ),
                 _records.TrajectoryStep(
-                    kind=_usage_cases.TOOL_RESULT_STEP, tool_id=_usage_cases.ITEM_ONE_ID, content="# Developer skill\n"
+                    kind=_usage_cases.TOOL_RESULT_STEP,
+                    tool_id=_usage_cases.ITEM_ONE_ID,
+                    step_payload="# Developer skill\n",
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="command_execution",
                     tool_id=_usage_cases.ITEM_TWO_ID,
-                    content="/bin/bash -lc 'git diff -- calc.py'",
+                    step_payload="/bin/bash -lc 'git diff -- calc.py'",
                 ),
                 _records.TrajectoryStep(
-                    kind=_usage_cases.TOOL_RESULT_STEP, tool_id=_usage_cases.ITEM_TWO_ID, content="diff --git ...\n"
+                    kind=_usage_cases.TOOL_RESULT_STEP,
+                    tool_id=_usage_cases.ITEM_TWO_ID,
+                    step_payload="diff --git ...\n",
                 ),
                 _records.TrajectoryStep(
-                    kind=_usage_cases.ASSISTANT_MESSAGE_STEP, content=_usage_cases.APPROVAL_MESSAGE
+                    kind=_usage_cases.ASSISTANT_MESSAGE_STEP, step_payload=_usage_cases.APPROVAL_MESSAGE
                 ),
             ),
         )
@@ -129,7 +133,7 @@ class CodexTrajectoryStepsTest(unittest.TestCase):
         trajectory = _trajectory.parse_codex_trajectory(stdout)
         self.assertEqual(
             trajectory.steps,
-            (_records.TrajectoryStep(kind=_usage_cases.ASSISTANT_MESSAGE_STEP, content="final text"),),
+            (_records.TrajectoryStep(kind=_usage_cases.ASSISTANT_MESSAGE_STEP, step_payload="final text"),),
         )
         self.assertEqual(trajectory.final_output, "final text")
 
@@ -186,29 +190,29 @@ class CodexToolItemStepsTest(unittest.TestCase):
             (
                 _records.TrajectoryStep(
                     kind=_usage_cases.ASSISTANT_MESSAGE_STEP,
-                    content=_tool_events.OPENING_MESSAGE,
+                    step_payload=_tool_events.OPENING_MESSAGE,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="web_search",
                     tool_id=_tool_events.SEARCH_CALL_ID,
-                    content=_tool_events.SEARCH_QUERY,
+                    step_payload=_tool_events.SEARCH_QUERY,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.SEARCH_CALL_ID,
-                    content={"type": "search", "query": _tool_events.SEARCH_QUERY},
+                    step_payload={"type": "search", "query": _tool_events.SEARCH_QUERY},
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_tool_events.SEARCH_DOCS_NAME,
                     tool_id=_tool_events.MCP_ITEM_ID,
-                    content={"query": _tool_events.SEARCH_QUERY, "limit": 5},
+                    step_payload={"query": _tool_events.SEARCH_QUERY, "limit": 5},
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.MCP_ITEM_ID,
-                    content={
+                    step_payload={
                         "content": [{"type": "text", "text": '{"hits":[]}'}],
                         "structured_content": None,
                     },
@@ -217,38 +221,38 @@ class CodexToolItemStepsTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="command_execution",
                     tool_id=_tool_events.COMMAND_ITEM_ID,
-                    content=_tool_events.LIST_COMMAND,
+                    step_payload=_tool_events.LIST_COMMAND,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.COMMAND_ITEM_ID,
-                    content=_tool_events.LIST_OUTPUT,
+                    step_payload=_tool_events.LIST_OUTPUT,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="file_change",
                     tool_id=_tool_events.FILE_CHANGE_ITEM_ID,
-                    content=[{"path": _tool_events.CHANGED_PATH, "kind": "update"}],
+                    step_payload=[{"path": _tool_events.CHANGED_PATH, "kind": "update"}],
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.FILE_CHANGE_ITEM_ID,
-                    content=_usage_cases.COMPLETED_STATUS,
+                    step_payload=_usage_cases.COMPLETED_STATUS,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="todo_list",
                     tool_id=_tool_events.TODO_ITEM_ID,
-                    content=_tool_events.plan_steps((_tool_events.TODO_TEXT, False)),
+                    step_payload=_tool_events.plan_steps((_tool_events.TODO_TEXT, False)),
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.TODO_ITEM_ID,
-                    content=_tool_events.plan_steps((_tool_events.TODO_TEXT, True)),
+                    step_payload=_tool_events.plan_steps((_tool_events.TODO_TEXT, True)),
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.ASSISTANT_MESSAGE_STEP,
-                    content=_tool_events.CLOSING_MESSAGE,
+                    step_payload=_tool_events.CLOSING_MESSAGE,
                 ),
             ),
         )
@@ -290,12 +294,12 @@ class CodexToolItemStepsTest(unittest.TestCase):
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name="web_search",
                     tool_id=_tool_events.SEARCH_CALL_ID,
-                    content=_tool_events.SEARCH_QUERY,
+                    step_payload=_tool_events.SEARCH_QUERY,
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_tool_events.SEARCH_CALL_ID,
-                    content={"type": "search", "query": _tool_events.SEARCH_QUERY},
+                    step_payload={"type": "search", "query": _tool_events.SEARCH_QUERY},
                 ),
             ),
         )

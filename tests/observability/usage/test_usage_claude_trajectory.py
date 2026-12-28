@@ -78,26 +78,26 @@ class ClaudeTrajectoryTest(unittest.TestCase):
                 _records.TrajectoryStep(
                     kind=_usage_cases.ASSISTANT_MESSAGE_STEP,
                     turn=0,
-                    content="let me look",
+                    step_payload="let me look",
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_usage_cases.BASH_TOOL,
                     tool_id=_usage_cases.TOOL_USE_A_ID,
                     turn=0,
-                    content={_usage_cases.COMMAND_FIELD: _usage_cases.LIST_COMMAND},
+                    step_payload={_usage_cases.COMMAND_FIELD: _usage_cases.LIST_COMMAND},
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_RESULT_STEP,
                     tool_id=_usage_cases.TOOL_USE_A_ID,
-                    content="calc.py\n",
+                    step_payload="calc.py\n",
                 ),
                 _records.TrajectoryStep(
                     kind=_usage_cases.TOOL_CALL_STEP,
                     name=_usage_cases.SKILL_TOOL,
                     tool_id=_usage_cases.TOOL_USE_B_ID,
                     turn=1,
-                    content={"skill": _usage_cases.DEVELOP},
+                    step_payload={"skill": _usage_cases.DEVELOP},
                 ),
             ),
         )

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from orchestrator.observability.analytics.recording import events as _recording_events
+from orchestrator.observability.analytics.recording import events as _recording_events, models as _recording_models
 from orchestrator.skills import catalog
 from orchestrator.workflow.engine import issue_processing as _issue_processing, tick as _engine_tick
 from tests.skills.skills_test_support import (
@@ -129,10 +129,9 @@ class RecordRepoSkillCatalogShapeTest(unittest.TestCase):
     """
 
     def test_keyword_contract_is_enforced(self) -> None:
-        # The recorder binds through a declared signature rather than a
-        # parameter list, so a producer's spelling stays the contract: a
-        # required keyword left out and a keyword the record has no field
-        # for both still fail at the call.
+        # The request a producer builds is the record's own field list: a
+        # required field left out and a keyword the record has no field for
+        # both fail where the request is built, before anything is written.
         catalog_call = {
             "repo": _TEST_REPO_SLUG,
             "base_branch": _TEST_BASE_BRANCH,
@@ -146,7 +145,7 @@ class RecordRepoSkillCatalogShapeTest(unittest.TestCase):
                 if extra is not None:
                     call_kwargs[extra] = {}
                 with self.assertRaises(TypeError):
-                    _recording_events.record_repo_skill_catalog(**call_kwargs)
+                    _recording_models.RepoSkillCatalogFields(**call_kwargs)
 
     def test_record_shape(self) -> None:
         captured = _capture_analytics_records(self)
@@ -162,16 +161,18 @@ class RecordRepoSkillCatalogShapeTest(unittest.TestCase):
             ],
         }
         _recording_events.record_repo_skill_catalog(
-            repo=_TEST_REPO_SLUG,
-            base_branch=_TEST_BASE_BRANCH,
-            remote_name=_TEST_REMOTE_NAME,
-            skills_available=[_DECOMPOSE_SKILL, _DEVELOP_SKILL, _REVIEW_SKILL],
-            skill_paths=catalog_paths,
-            skill_levels={
-                _DECOMPOSE_SKILL: _PROJECT_LEVEL,
-                _DEVELOP_SKILL: _PROJECT_LEVEL,
-                _REVIEW_SKILL: _PROJECT_LEVEL,
-            },
+            _recording_models.RepoSkillCatalogFields(
+                repo=_TEST_REPO_SLUG,
+                base_branch=_TEST_BASE_BRANCH,
+                remote_name=_TEST_REMOTE_NAME,
+                skills_available=[_DECOMPOSE_SKILL, _DEVELOP_SKILL, _REVIEW_SKILL],
+                skill_paths=catalog_paths,
+                skill_levels={
+                    _DECOMPOSE_SKILL: _PROJECT_LEVEL,
+                    _DEVELOP_SKILL: _PROJECT_LEVEL,
+                    _REVIEW_SKILL: _PROJECT_LEVEL,
+                },
+            ),
         )
         self.assertEqual(len(captured), 1)
         record = captured[0]
@@ -209,12 +210,14 @@ class RecordRepoSkillCatalogShapeTest(unittest.TestCase):
         # when None.
         captured = _capture_analytics_records(self)
         _recording_events.record_repo_skill_catalog(
-            repo=_TEST_REPO_SLUG,
-            base_branch=_TEST_BASE_BRANCH,
-            remote_name=_TEST_REMOTE_NAME,
-            skills_available=[],
-            skill_paths=None,
-            skill_levels=None,
+            _recording_models.RepoSkillCatalogFields(
+                repo=_TEST_REPO_SLUG,
+                base_branch=_TEST_BASE_BRANCH,
+                remote_name=_TEST_REMOTE_NAME,
+                skills_available=[],
+                skill_paths=None,
+                skill_levels=None,
+            ),
         )
         record = captured[0]
         self.assertEqual(record[_SKILLS_AVAILABLE_FIELD], [])
@@ -299,21 +302,23 @@ class EmitRepoSkillCatalogTest(unittest.TestCase):
         ):
             catalog._emit_repo_skill_catalog(spec)
         record_mock.assert_called_once_with(
-            repo="acme/widgets",
-            base_branch="trunk",
-            remote_name="upstream",
-            skills_available=[_DEVELOP_SKILL, _REVIEW_SKILL],
-            skill_paths={
-                _DEVELOP_SKILL: [_AGENT_DEVELOP_SKILL_PATH],
-                _REVIEW_SKILL: [
-                    _AGENT_REVIEW_SKILL_PATH,
-                    _CLAUDE_REVIEW_SKILL_PATH,
-                ],
-            },
-            skill_levels={
-                _DEVELOP_SKILL: _PROJECT_LEVEL,
-                _REVIEW_SKILL: _PROJECT_LEVEL,
-            },
+            _recording_models.RepoSkillCatalogFields(
+                repo="acme/widgets",
+                base_branch="trunk",
+                remote_name="upstream",
+                skills_available=[_DEVELOP_SKILL, _REVIEW_SKILL],
+                skill_paths={
+                    _DEVELOP_SKILL: [_AGENT_DEVELOP_SKILL_PATH],
+                    _REVIEW_SKILL: [
+                        _AGENT_REVIEW_SKILL_PATH,
+                        _CLAUDE_REVIEW_SKILL_PATH,
+                    ],
+                },
+                skill_levels={
+                    _DEVELOP_SKILL: _PROJECT_LEVEL,
+                    _REVIEW_SKILL: _PROJECT_LEVEL,
+                },
+            ),
         )
 
     def test_empty_catalog_passes_none_per_name_maps(self) -> None:
@@ -325,10 +330,10 @@ class EmitRepoSkillCatalogTest(unittest.TestCase):
             _recording_events, _RECORD_CATALOG_METHOD, record_mock,
         ):
             catalog._emit_repo_skill_catalog(spec)
-        _, kwargs = record_mock.call_args
-        self.assertEqual(kwargs[_SKILLS_AVAILABLE_FIELD], [])
-        self.assertIsNone(kwargs["skill_paths"])
-        self.assertIsNone(kwargs["skill_levels"])
+        catalog_fields = record_mock.call_args.args[0]
+        self.assertEqual(catalog_fields.skills_available, [])
+        self.assertIsNone(catalog_fields.skill_paths)
+        self.assertIsNone(catalog_fields.skill_levels)
 
     def test_unavailable_tree_records_nothing(self) -> None:
         spec = _spec()

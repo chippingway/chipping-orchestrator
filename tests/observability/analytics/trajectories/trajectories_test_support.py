@@ -20,7 +20,10 @@ from unittest.mock import patch
 
 from orchestrator.agents.models import AgentInvocation, AgentResult
 from orchestrator.observability.analytics import settings as analytics_settings
-from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
+from orchestrator.observability.analytics.recording import (
+    agent_exit as _agent_exit_records,
+    models as _recording_models,
+)
 from tests.observability.analytics.analytics_jsonl_helpers import read_records
 from tests.observability.analytics.analytics_reload_helpers import reload_analytics as _reload
 
@@ -208,26 +211,28 @@ class RecordAgentExitTrajectorySupport(unittest.TestCase):
             patch.object(analytics_settings, TRACK_SKILL_TRIGGERS, case.track),
         ):
             return _agent_exit_records.record_agent_exit(
-                repo=REPO,
-                issue=AGENT_EXIT_ISSUE_NUMBER,
-                stage=STAGE_IMPLEMENTING,
-                agent_role=DEVELOPER,
-                backend=case.backend,
-                agent_spec=case.backend,
-                resume_session_id=case.resume_session_id,
-                result=AgentResult(
-                    session_id=case.session_id,
-                    last_message="",
-                    exit_code=case.exit_code,
-                    timed_out=case.timed_out,
-                    stdout=case.stdout,
-                    stderr="",
-                    invocation=case.identity,
+                _recording_models.AgentExitContext(
+                    repo=REPO,
+                    issue=AGENT_EXIT_ISSUE_NUMBER,
+                    stage=STAGE_IMPLEMENTING,
+                    agent_role=DEVELOPER,
+                    backend=case.backend,
+                    agent_spec=case.backend,
+                    resume_session_id=case.resume_session_id,
+                    agent_result=AgentResult(
+                        session_id=case.session_id,
+                        last_message="",
+                        exit_code=case.exit_code,
+                        timed_out=case.timed_out,
+                        stdout=case.stdout,
+                        stderr="",
+                        invocation=case.identity,
+                    ),
+                    duration_s=float(0),
+                    review_round=TRAJECTORY_REVIEW_ROUND,
+                    retry_count=TRAJECTORY_RETRY_COUNT,
+                    fallback_model=case.fallback_model,
+                    prompt=case.prompt,
+                    launch_observation=case.launch_observation,
                 ),
-                duration_s=float(0),
-                review_round=TRAJECTORY_REVIEW_ROUND,
-                retry_count=TRAJECTORY_RETRY_COUNT,
-                fallback_model=case.fallback_model,
-                prompt=case.prompt,
-                launch_observation=case.launch_observation,
             )

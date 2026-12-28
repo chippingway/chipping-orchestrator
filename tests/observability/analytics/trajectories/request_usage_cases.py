@@ -54,8 +54,10 @@ _STDOUT = "\n".join((
 ))
 _TOOL = MappingProxyType({"name": stream.TOOL_NAME, "parameters": {"CommandLine": TOOL_TEXT}, "output": TOOL_OUTPUT})
 _STEPS = (
-    trajectory_models.TrajectoryStep("assistant_message", content="first answer"),
-    trajectory_models.TrajectoryStep("tool_call", name=stream.TOOL_NAME, tool_id="2", content={"CommandLine": "ls"}),
+    trajectory_models.TrajectoryStep("assistant_message", step_payload="first answer"),
+    trajectory_models.TrajectoryStep(
+        "tool_call", name=stream.TOOL_NAME, tool_id="2", step_payload={"CommandLine": "ls"},
+    ),
 )
 _SOURCE_ITEMS = (
     trajectory_models.SourceItem("item_0", "command_execution", "stored"),

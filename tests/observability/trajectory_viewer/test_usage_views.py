@@ -59,10 +59,10 @@ class RunTallyTest(unittest.TestCase):
         # The text turns a newer record interleaves must not inflate the tool
         # tally the overview table ranks runs by.
         counted = run(steps=(
-            step(ASSISTANT_MESSAGE, content="thinking"),
+            step(ASSISTANT_MESSAGE, step_content="thinking"),
             step(TOOL_CALL, name=TOOL_BASH),
             step(TOOL_RESULT, tool_id="t1"),
-            step("user_message", content="go on"),
+            step("user_message", step_content="go on"),
             step(TOOL_CALL, name="Edit"),
         ))
         self.assertEqual((counted.step_count, counted.tool_calls), (5, 2))

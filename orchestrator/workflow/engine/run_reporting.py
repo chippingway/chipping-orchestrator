@@ -16,7 +16,10 @@ from dataclasses import dataclass
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.client import GitHubClient
-from orchestrator.observability.analytics.recording import agent_exit as _agent_exit_records
+from orchestrator.observability.analytics.recording import (
+    agent_exit as _agent_exit_records,
+    models as _recording_models,
+)
 from orchestrator.observability.analytics.trajectories import codex_launch as _codex_launch
 from orchestrator.workflow.engine import (
     run_requests as _run_requests,
@@ -75,21 +78,23 @@ def _record_tracked_agent_exit(
         retry_count=request.retry_count,
     )
     return _agent_exit_records.record_agent_exit(
-        repo=getattr(gh, "_repo_slug", None) or "",
-        issue=issue_number,
-        stage=request.stage,
-        agent_role=request.agent_role,
-        backend=request.backend,
-        agent_spec=request.agent_spec,
-        resume_session_id=request.resume_session_id,
-        result=agent_result,
-        duration_s=duration_s,
-        review_round=request.review_round,
-        retry_count=request.retry_count,
-        fallback_model=_configured_model(request.backend, request.extra_args),
-        prompt=request.prompt,
-        cwd=request.cwd,
-        launch_observation=launch.observation,
+        _recording_models.AgentExitContext(
+            repo=getattr(gh, "_repo_slug", None) or "",
+            issue=issue_number,
+            stage=request.stage,
+            agent_role=request.agent_role,
+            backend=request.backend,
+            agent_spec=request.agent_spec,
+            resume_session_id=request.resume_session_id,
+            agent_result=agent_result,
+            duration_s=duration_s,
+            review_round=request.review_round,
+            retry_count=request.retry_count,
+            fallback_model=_configured_model(request.backend, request.extra_args),
+            prompt=request.prompt,
+            cwd=request.cwd,
+            launch_observation=launch.observation,
+        ),
     )
 
 

@@ -175,9 +175,9 @@ class DeltaPillTest(unittest.TestCase):
             with self.subTest(delta=delta_value):
                 self.assertEqual(summary_html.delta_pill(delta_value), "")
 
-    def test_the_historical_keyword_still_binds(self) -> None:
+    def test_the_move_binds_by_keyword(self) -> None:
         self.assertEqual(
-            summary_html.delta_pill(value=_MOVE),
+            summary_html.delta_pill(delta=_MOVE),
             summary_html.delta_pill(_MOVE),
         )
 

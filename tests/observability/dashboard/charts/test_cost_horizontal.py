@@ -107,15 +107,13 @@ class RankingTest(unittest.TestCase):
 
 
 class PinnedCallShapeTest(unittest.TestCase):
-    """The builder answers for the call shape, not for `*args`."""
+    """The builder's call shape: the rows, then four options with their defaults."""
 
     def test_the_reported_signature_is_pinned(self) -> None:
-        # `inspect.signature` is what a caller and any adapter above read, so
-        # the pinned shape rather than the pair the body receives is reported.
         bound = signature(cost_horizontal.cost_horizontal_bars).parameters
         self.assertEqual(
             tuple(bound),
-            ("items", "title", "accent", "preserve_order", "height"),
+            ("rows", "title", "accent", "preserve_order", "height"),
         )
         self.assertFalse(bound["preserve_order"].default)
         self.assertIsNone(bound["height"].default)
@@ -126,8 +124,7 @@ class RankingFigureTest(unittest.TestCase):
     """What the builder draws, including the window that ranked nothing."""
 
     def test_rows_may_be_passed_by_name(self) -> None:
-        # `items` is the keyword the pinned signature binds the rows through.
-        figure = cost_horizontal.cost_horizontal_bars(items=_ROWS)
+        figure = cost_horizontal.cost_horizontal_bars(rows=_ROWS)
         self.assertEqual(tuple(figure.data[0].x), _RANKED_COSTS)
 
     def test_bars_are_labelled_and_ticked(self) -> None:

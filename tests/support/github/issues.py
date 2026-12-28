@@ -16,7 +16,7 @@ from orchestrator.github import (
     pinned_wire_format as _pinned_wire_format,
 )
 from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, AdmissionStatus, PinnedState
-from orchestrator.observability.analytics.recording import events as _recording_events
+from orchestrator.observability.analytics.recording import events as _recording_events, models as _recording_models
 from orchestrator.workflow import (
     label_reading as _label_reading,
     state as _workflow_state,
@@ -293,10 +293,12 @@ class _WorkflowStateService:
         if event == _PARK_AWAITING_HUMAN:
             try:
                 _recording_events.record_park_awaiting_human(
-                    repo=self._repo_slug,
-                    issue=issue_number,
-                    stage=stage,
-                    **extras,
+                    _recording_models.ParkAwaitingHumanFields(
+                        repo=self._repo_slug,
+                        issue=issue_number,
+                        stage=stage,
+                        **extras,
+                    ),
                 )
             except Exception as error:  # noqa: BLE001 - analytics recording failure must never break event emission
                 _events.log.warning(

@@ -17,7 +17,6 @@ breakdown rather than an empty one.
 
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -41,15 +40,6 @@ ITEM_STORED = "stored"
 ITEM_UNSUPPORTED = "unsupported"
 ITEM_EXCLUDED = "excluded"
 ITEM_EMPTY = "empty"
-STEP_SIGNATURE = inspect.Signature(
-    parameters=(
-        inspect.Parameter(KIND_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD),
-        inspect.Parameter(NAME_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TOOL_ID_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=""),
-        inspect.Parameter(TURN_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None),
-        inspect.Parameter(CONTENT_FIELD, inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None),
-    )
-)
 
 
 def public_step_content(step: TrajectoryStep) -> Any:
@@ -57,24 +47,20 @@ def public_step_content(step: TrajectoryStep) -> Any:
     return step.step_payload
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class TrajectoryStep:
-    """One ordered message, tool call, or tool result in an agent run."""
+    """One ordered message, tool call, or tool result in an agent run.
+
+    The payload is built as `step_payload` -- a dataclass cannot hold a field
+    and a property of the same name -- and read back as `content`, the key
+    `to_dict` serializes it under.
+    """
 
     kind: str
     name: str = ""
     tool_id: str = ""
     turn: int | None = None
     step_payload: Any = None
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        bound = STEP_SIGNATURE.bind(*args, **kwargs)
-        bound.apply_defaults()
-        object.__setattr__(self, KIND_FIELD, bound.arguments[KIND_FIELD])
-        object.__setattr__(self, NAME_FIELD, bound.arguments[NAME_FIELD])
-        object.__setattr__(self, TOOL_ID_FIELD, bound.arguments[TOOL_ID_FIELD])
-        object.__setattr__(self, TURN_FIELD, bound.arguments[TURN_FIELD])
-        object.__setattr__(self, "step_payload", bound.arguments[CONTENT_FIELD])
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -185,4 +171,3 @@ class AgentTrajectory:
 
 
 setattr(TrajectoryStep, CONTENT_FIELD, property(public_step_content))
-TrajectoryStep.__signature__ = STEP_SIGNATURE

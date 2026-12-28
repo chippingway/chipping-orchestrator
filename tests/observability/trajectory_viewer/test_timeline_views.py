@@ -46,9 +46,9 @@ class TimelineAssemblyTest(unittest.TestCase):
             user_input=_ASKED,
             output=_ANSWERED,
             steps=(
-                step(ASSISTANT_MESSAGE, content="let me look"),
-                step(TOOL_CALL, name=TOOL_BASH, tool_id=_TOOL_ID, content="ls"),
-                step(TOOL_RESULT, tool_id=_TOOL_ID, content="calc.py"),
+                step(ASSISTANT_MESSAGE, step_content="let me look"),
+                step(TOOL_CALL, name=TOOL_BASH, tool_id=_TOOL_ID, step_content="ls"),
+                step(TOOL_RESULT, tool_id=_TOOL_ID, step_content="calc.py"),
             ),
         )
         self.assertEqual(
@@ -97,7 +97,7 @@ class FixtureDetectionTest(unittest.TestCase):
             {"user_input": _FIXTURE_PROMPT},
             {"user_input": "  IGNORED "},
             {"session_id": "sess-dev"},
-            {"steps": (step(TOOL_CALL, name=TOOL_SKILL, content=_SKILL_DEVELOP),)},
+            {"steps": (step(TOOL_CALL, name=TOOL_SKILL, step_content=_SKILL_DEVELOP),)},
         ):
             with self.subTest(fields=sorted(fields)):
                 self.assertTrue(run(**fields).is_fixture)
@@ -109,8 +109,8 @@ class FixtureDetectionTest(unittest.TestCase):
             user_input="please fix issue 7",
             session_id="0f9a3c2e-1b4d-4a77-9c12-abcdef012345",
             steps=(
-                step(TOOL_CALL, name=TOOL_SKILL, content=_SKILL_DEVELOP),
-                step(TOOL_CALL, name=TOOL_BASH, content="pytest"),
+                step(TOOL_CALL, name=TOOL_SKILL, step_content=_SKILL_DEVELOP),
+                step(TOOL_CALL, name=TOOL_BASH, step_content="pytest"),
                 step(TOOL_RESULT, tool_id=_TOOL_ID),
             ),
         )
