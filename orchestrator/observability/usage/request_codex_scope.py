@@ -3,46 +3,9 @@
 """Which lines of a Codex native session log one invocation wrote, whether the log is the session's own at all, and
 the turn each of them settles usage in.
 
-A fresh `codex exec` opens its session log with a `session_meta` line naming the thread it started (`id`), and every
-`exec resume` of the session appends to that same file -- under the date the session began, whatever date it is
-resumed on -- writing no new `session_meta`, only a `task_started` for the turn it runs. Nothing in the log says
-where one process's lines end and the next one's begin, so the log is held to two proofs before anything in it is
-attributed to an invocation.
-
-Its identity: the first line has to be a `session_meta` naming the session the run returned as its own thread. A log
-found under another name, or one whose first line was unreadable, is never adopted, and nor is any where the run
-returned an empty id, which names no session.
-
-Its boundary: nothing in the log says where one process's lines end, so the caller hands over what the log held when
-the process was launched (`Invocation`). A fresh run's log did not exist yet, so every line of it is the run's own. A
-resumed run's held some number of whole lines, counted at the launch, and the log only ever grows by appending, so the
-invocation's lines are exactly the ones past that count -- however its lines are stamped, a line stamped in the
-launch's own millisecond, or one with no stamp at all, included. A resumed run with no such count, or one below a
-single line -- a log that held none, which no resume continues, or a count no log holds -- is placed by nothing, and
-so is one whose log, read whole, holds fewer lines than the count: the log the count was taken of is not the one
-read.
-
-The CLI also stamps every line with the time it wrote it, to the millisecond, off the host clock the launch moment is
-read from, and every stamp is held against that placement: a line of the invocation's stamped more than a millisecond
-before the launch, or an earlier line stamped more than a millisecond after it, means the clock moved under the log --
-an earlier invocation's line, say, stamped later than a launch the clock stepped back to -- so nothing in the log is
-attributed; so does a stamp earlier than the one before it, anywhere in the log. Where stdout was read whole, the log
-may open no more root turns from the boundary on than stdout counts `turn.started` lines -- none, where stdout printed
-none -- so a turn some other process appended meanwhile is never taken for one of this run's, whatever the log's read
-left out, since a line left unread hides a turn rather than adds one; and where the log was read whole too, no fewer, a
-turn whose parentage is unproven counted either way. A stdout with a line the scan could not read could have printed one
-more, so it is held to nothing. Stdout is read for its `turn.started` lines alone: the running sum its `turn.completed`
-prints is no evidence of any request. Usage the invocation's lines settle in no turn they opened, where the turns open
-are known, was written by another process past the count (`request_codex_turns`), and nothing is attributed either.
-
-`NativeScope` reads the log a line at a time as its reader hands it over, never holding more than one: it decodes each
-line strictly into the scan it shares with that reader, places it, and follows the turns it opens or closes and the
-turn each usage line settles in, so which lines are the invocation's and which turns they settle in are known without
-reading the usage they report. Its `refusal` is the admission: why nothing in the log can be attributed to the
-invocation, or None where both proofs hold. Where either fails, nothing is attributed; no suffix of the log is ever
-guessed. Only the process that created the log wrote its `session_meta`, so only a fresh run is the one whose CLI
-version it names. The scope reads only the lines it is handed and does no I/O of its own: only the collector in
-`request_codex` calls it, over the lines the trajectory sink's native reader hands that collector.
+The log is held to two proofs, its identity and the invocation's boundary in it, and where either fails nothing is
+attributed. Both are in the "Codex requests" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -68,13 +31,13 @@ _TURN_STARTED = "turn.started"
 _CLOSES = frozenset(("task_complete", "turn_aborted"))
 # Where a usage record names the turn it settles in.
 _RECORD_TURN = ((TURN_ID,),)
-# The kinds of line whose payload a reading of the log takes; every other kind is read for its kind alone.
+# The kinds of line an `Envelope` holds the payload of; every other kind's is its kind alone.
 _READ = frozenset((SESSION_META, TURN_CONTEXT, EVENT_MSG))
 # How far either side of the launch moment a stamp contradicts nothing: the CLI stamps its lines to the millisecond, so
 # a line stamped that close to the launch could have been written just before it or just after.
 _LAUNCH_WINDOW = timedelta(milliseconds=1)
-# The gaps that leave a read short of the whole log, so the turns it found are not all the invocation opened, and the
-# lines it reached are not all the log holds -- a reader passing an overlong line over hands it to no one, so a last one
+# The gaps that leave a read short of the whole log, so the turns it found may not be all the invocation opened, nor
+# the lines it reached all the log holds -- a reader passing an overlong line over hands it to no one, so a last one
 # goes uncounted.
 _CUT = frozenset((coverage.SCAN_LIMIT, coverage.NATIVE_READ_INTERRUPTED, coverage.OVERSIZE_LINES))
 
@@ -85,8 +48,8 @@ class Invocation:
 
     `session_id` is the thread the run returned, `resumed` whether it resumed one rather than starting it,
     `launched_at` a moment just before the process was launched, in UTC, off the clock the CLI stamps its lines by --
-    None where none was read -- and `prior_lines` the whole lines a resumed run's log held at that moment -- None where
-    nothing counted them.
+    None where none was read -- and `prior_lines` the launch's count of a resumed run's log (`PriorLog.lines`) --
+    None where there is none.
     """
 
     session_id: str | None
@@ -150,7 +113,8 @@ class Timeline:
     def start(self) -> int | None:
         """The line the invocation's own begin at: the first, for a fresh run's log, else the first past the count.
 
-        A resumed run's count has to be of one line or more: none taken, or one below that, places no line.
+        A resumed run's count has to be of one line or more, since no resume continues an empty log: none taken, or one
+        below that, places no line.
         """
         if not self.invocation.resumed:
             return 0
@@ -204,7 +168,7 @@ class Timeline:
         return bool(session_id) and payload.get("id") == session_id
 
     def _short(self, partial: bool) -> bool:
-        """Whether a log read whole holds fewer lines than the count its launch took of it."""
+        """Whether a log read whole holds fewer lines than the count its launch took, so is not the log counted."""
         return not partial and self.extent < (self.start or 0)
 
     def _stamped(self, own: bool, moment: datetime) -> None:
@@ -235,8 +199,7 @@ class Envelope(NamedTuple):
     def of(cls, event: dict[str, Any]) -> Envelope | None:
         """A line's envelope, or None where nothing of it can be read: no kind, no payload object, or no event name.
 
-        A line of a kind whose payload is not read -- a `compacted` line, a `response_item`, a usage record -- is its
-        kind alone.
+        One of a kind outside `_READ` -- a `compacted` line, a `response_item`, a usage record -- is its kind alone.
         """
         kind = event.get(TYPE)
         payload = event.get(PAYLOAD)
@@ -255,9 +218,7 @@ class Line(NamedTuple):
 
     `event` is what it decoded to and `envelope` what that is read as -- None where nothing of it can be read -- and
     `lost` whether turn knowledge was lost at it: its envelope unreadable, or a line before it the scan left unread.
-    `settled` is the turn a usage line settles in -- `UNPLACED` where it settles in none: nothing tells overlapping
-    turns apart, its record names a turn by an id this reading refused, or which turns are open is lost -- and None for
-    one settling in the thread with no turn open, as for any line settling no usage.
+    `settled` is the turn a usage line settles in, as `Turns.current` says, and None for a line settling no usage.
     """
 
     position: int
@@ -275,7 +236,7 @@ class NativeScope:
 
     `scan` is shared with the reader handing the lines over, which records in it any bound that stopped its read, so
     the lines are decoded and counted where the reader's own gaps are; `unread` is how many lines the scan had left
-    unread when the last line was read, and `own_malformed` how many of the scan's malformed lines are placed at or
+    unread when the last event was read, and `own_malformed` how many of the scan's malformed lines are placed at or
     past the invocation's boundary, so could have been any line of its own.
     """
 
@@ -299,8 +260,8 @@ class NativeScope:
         """Read in one line the reader hands over, numbered by its place in the log; None where it holds no event.
 
         Every line handed over extends how far the log reached, decoded or not. A line no reading could place -- one
-        the scan left unread, or whose envelope nothing can be read off -- could have opened or closed any turn, so
-        turn knowledge is lost at it; a line the scan left unread is noticed once the line after it is placed, before
+        the scan left unread, or whose envelope nothing can be read off -- marks the turns `lost`
+        (`request_codex_turns.Turns`); a line the scan left unread is noticed once the line after it is placed, before
         that one is read as anything.
         """
         self.timeline.extent = max(self.timeline.extent, position + 1)
@@ -354,10 +315,8 @@ class NativeScope:
     def _settled(self, line: Line, envelope: Envelope) -> Turn | None:
         """Open or close the turn a line names, and the turn a usage line settles in.
 
-        A usage record is still a request settled where its payload is no object, so it settles in the innermost open
-        turn, as one naming no turn does, while one naming a turn by an id this reading refused names one nothing can
-        tell. A `token_count` whose `info` is null is a notification carrying no usage, such as a rate-limit update,
-        and settles nothing.
+        A usage record whose payload is no object names no turn, and is a request settled all the same. A `token_count`
+        whose `info` is null is a notification carrying no usage, such as a rate-limit update, and settles nothing.
         """
         if envelope.kind == USAGE_RECORD:
             named = self.metadata.first_text(line.event.get(PAYLOAD), _RECORD_TURN)

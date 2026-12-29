@@ -2,26 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a usage cost means: the basis each amount is stated on, how complete it is, and the reduction over many.
 
-A cost is a set of monetary contributions, at most one per basis, beside a completeness. A basis names what an amount
-is, never what anybody was billed:
-
-- `cli-reported` is the USD figure the agent CLI printed for the run. Its origin is the CLI; nothing verifies it
-  against an invoice, a subscription, or a credit balance.
-- `anthropic-api-estimate`, `openai-api-estimate`, and `gemini-api-estimate` are token-only list-price equivalents:
-  the run's observable usage priced at that provider's Standard first-party API rates from active rows of the price
-  catalogue, naming the dates those rows were verified on.
-- `unknown` files an amount stated with no basis. No parser writes it: a reader assigns it to the amount of a record
-  that states no cost evidence, and a reduction over such a record carries it on.
-
-Completeness says how much of the observable usage the contributions cover: `complete` (all of it), `incomplete`
-(some of it carries no amount, so the contributions are at most a subtotal), `no-usage` (the stream showed nothing to
-price), and `unknown` (nothing states it: a record with no cost evidence, whatever amount it carries, or a reduction
-over one). Missing basis information therefore stays apart from every state a parser writes, and nothing is inferred
-in its place.
-
-A reduction sums each basis's amounts on their own and keeps the weakest completeness any input states -- a known
-incomplete one ahead of an unknown one -- so a total holding unpriced usage, or an amount with no basis, never reads
-as complete spend. A zero is a contribution like any other: a complete zero is spend of zero, not an absence.
+A basis names what an amount is, never what anybody was billed, and nothing is inferred where a record states none.
+What each basis and completeness means is in the "Cost basis and completeness" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -79,7 +62,7 @@ class CostContribution:
 
     @classmethod
     def from_dict(cls, raw: Any) -> CostContribution | None:
-        """Read one serialized contribution, or None when it is not one this representation serializes."""
+        """Read one serialized contribution, or None where its basis, amount, or dates are no valid ones."""
         if not isinstance(raw, dict) or raw.get(BASIS) not in BASES:
             return None
         amount = _amount(raw.get(AMOUNT_USD))
@@ -121,10 +104,10 @@ class CostEvidence:
 
     @classmethod
     def from_dict(cls, raw: Any) -> CostEvidence | None:
-        """Read serialized evidence, or None when it is not evidence this representation serializes.
+        """Read serialized evidence, or None when it is no current evidence.
 
-        Serialized evidence names each basis once, at least one for a complete cost, and none for a stream with no
-        usage; anything else is no current evidence.
+        Serialized evidence names each basis once, at least one and never `unknown` for a complete cost, and none for a
+        stream with no usage; anything else is no current evidence.
         """
         if not isinstance(raw, dict) or raw.get(COMPLETENESS) not in _COMPLETENESS_ORDER:
             return None
@@ -199,8 +182,8 @@ def reduce_costs(costs: Iterable[CostEvidence]) -> CostEvidence:
 def recorded_cost(record: Mapping[str, Any]) -> CostEvidence:
     """The cost one serialized usage record states.
 
-    A record whose `cost_evidence` is missing, or is not evidence this representation serializes, states no basis and
-    no completeness: its cost is `unknown`, holding whatever `cost_usd` it carries under the `unknown` basis. Nothing
+    A record whose `cost_evidence` is missing, or is not evidence `CostEvidence.from_dict` reads, states no basis and
+    no completeness: its cost is `unknown`, holding any valid `cost_usd` it carries under the `unknown` basis. Nothing
     is inferred from its `cost_source`, its backend, or its models.
     """
     evidence = CostEvidence.from_dict(record.get(COST_EVIDENCE))

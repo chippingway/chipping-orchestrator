@@ -3,23 +3,11 @@
 """Read the scores a developer's reply gives the numbered items of the change request its prompt delivered.
 
 A prompt delivering a change request (`DeliveredFindings`) asks for one
-`finding-assessments v1` line above the report outcome: a JSON object keyed
-by item number, each entry an object of an integer `score` from 1 to 5 on
-rubric `RUBRIC_VERSION` and a non-blank `explanation`. The line is placed,
+`finding-assessments v1` line. The line is placed,
 bounded, and versioned as a task snapshot's is (`AttachmentLines.placed`); a
-payload that is no single object is `malformed`, no line where items were
-delivered `missing`, one line where none were `unrequested`, and two lines a
-`duplicate` either way. A request numbering no item is still delivered, its
-line an empty object. Beside such a problem nothing is scored.
-
-Otherwise each valid entry is kept (`Assessment`) whatever its neighbours
-hold, and each other item the line writes is unscored with its `Category`:
-no delivered item, disagreeing entries for one item, a shape other than those
-two members, or a score or explanation that is missing or invalid -- a
-boolean, string, or float is never converted into a score. A delivered item
-the line leaves out is unscored too, its score missing. A kept explanation
-names the span of the reply its JSON string is written in, quotes aside, for
-the redaction.
+payload that is no single object is `malformed`. What each entry holds, and
+what leaves one unscored, is the Finding assessment records section behind
+`docs/observability.md#analytics-sink-analytics_log_path`.
 """
 from __future__ import annotations
 
@@ -40,13 +28,11 @@ SCORE = "score"
 
 EXPLANATION = "explanation"
 
-# What a prompt asks an explanation to stay within. The telemetry copy is
-# bounded more generously (`bounds.EXPLANATION_CHARS`).
 EXPLANATION_REQUEST_CHARS = 200
 
 SCORES = range(1, 6)
 
-# The line a prompt teaches, spelled from the vocabulary it is read by.
+# The line a prompt teaches.
 TEMPLATE = (
     f"{attachments.PREFIX} {attachments.FINDING_ASSESSMENTS} v{attachments.FINDING_ASSESSMENTS_VERSION} "
     f'{{"1": {{"{SCORE}": <1 to 5>, "{EXPLANATION}": "<one sentence>"}}, "2": ...}}'
@@ -72,7 +58,7 @@ _ACCEPTED = sorted(_MEMBERS)
 class DeliveredFindings:
     """The change request one developer prompt delivered: its review reference and how many items it numbered.
 
-    `head` and `report` are what it was reviewed over, None where the road read only its post.
+    `head` and `report` are what it was reviewed over, None where the caller reads none.
     """
 
     review_ref: str

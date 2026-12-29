@@ -462,8 +462,10 @@ foundation layer for the Postgres aggregation step.
 **Retention pruning.** `retention.prune_old_records(*, now=None)` reads the file and removes records whose `ts` is older
 than `ANALYTICS_RETENTION_DAYS`. No-op (returns `0`) when the sink is disabled, retention is non-positive, or the file
 does not exist. The rewrite goes through a temp file in the sink's own directory followed by `os.replace` so a crash
-mid-prune cannot truncate the analytics file. Records with a missing / non-string / unparseable `ts` (and any line that
-is not valid JSON) are preserved verbatim so the prune step never silently drops data it cannot interpret.
+mid-prune cannot truncate the analytics file. Records with a missing / non-string / unparseable `ts` (and any nonblank
+line with a JSON syntax error) are kept, a rewrite normalizing at most their line endings, so the prune step never
+silently drops data it cannot interpret. A line that nests past the JSON decoder's depth, or holds an integer past
+Python's digit limit, raises out of the prune before anything is rewritten.
 
 **Append/prune serialization.** Append and prune share one process-local `threading.Lock`, minted on
 `observability/analytics/sink.py` — one mint per process, so every reference to `append_record` takes the object the
@@ -529,7 +531,7 @@ every tracked agent run whose stdout the usage parser accepted, distinct from (a
   established no complete amount: one `{"model", "reason"}` object per reason, each beside the model it concerns, as
   [`usage.md`](usage.md#usage-parser) lists them; a Codex floor, where one is stated, is the estimate's contribution
   to that `incomplete` cost, beside them. Every other record leaves the field off, and the database keeps it
-  verbatim in `extras`; an unpriced record without it — every one an earlier build wrote, v0.15.0's included — gives
+  verbatim in `extras`; an unpriced record without it gives
   no reason, and nothing re-estimates it.
 - **Context compactions (opt-in)** — only while the
   [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) is on, read off the run's request usage:
@@ -896,11 +898,11 @@ written raw inside the JSON leaves the line as malformed as it was written.
   Dropped where the repository or that revision is unknown.
 
 `task_snapshot` adds `attachment_version` (`1`, the attachment format it was read from) and `description`.
-`observation_diagnostic` adds `item` (`task-snapshot`), `category`, `counts` — `found`, the attachment lines in the
-reply, and `readable`, how many of them read as a snapshot (`0` or `1`), which says nothing about what reached the
-sink; empty where the recording failed before it read any — an `excerpt` of the refused lines where there are any, and
-`error`, the failed step's exception type, where the recorder itself failed. A reply yields either one snapshot or one
-diagnostic:
+`observation_diagnostic` adds `item` (`task-snapshot`), `category`, `counts` — `found`, the task snapshot and
+unknown-kind lines in the reply, and `readable`, how many of them read as a snapshot (`0` or `1`), which says nothing
+about what reached the sink; empty where the recording failed before it read any — an `excerpt` of the refused lines
+where there are any, and `error`, the failed step's exception type, where the recorder itself failed. A reply yields
+either one snapshot or one diagnostic:
 
 | `category` | What it means |
 | --- | --- |

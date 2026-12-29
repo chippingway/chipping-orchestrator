@@ -86,9 +86,9 @@ usage as cumulative across the session: the *last* non-zero usage record is the 
 on `turn.completed` alone, and its block sums every API request of the thread — each request the turn made, and on
 `exec resume` the requests of the invocations before it too, so a resumed run's counters include theirs. No frame names
 the model, so the configured `-m` model the caller passes as `fallback_model` is what an estimate is priced as.
-`requests` is the run's request usage collection, read off its native session log: where it sizes every request the
-block sums, the estimate prices each at its own tier, as the Codex request tiers below describe, and the token totals
-stay the block's either way.
+`requests` is the run's request usage collection, read off its native session log: where it is `complete` and
+sizes every request the block sums, the estimate prices each at its own tier, as the Codex request tiers below describe,
+and the token totals stay the block's either way.
 `parse_agent_usage(backend, stdout, fallback_model=None, span=None, requests=None)` dispatches by backend string the
 same way `agents.runner.run_agent` does, handing an Antigravity parse the `span` its dated Gemini rows are resolved
 over, as the Antigravity usage span below describes, and a Codex parse its `requests`.
@@ -187,7 +187,8 @@ of its input may have been a cheaper cache hit, and so does a run some of whose 
 is indeterminate.
 
 **Codex request tiers.** A usage block sums the thread's requests, so it sizes none of them, and neither does a
-difference between two blocks: repeated and cumulative blocks are priced once, on the last. The native session log
+difference between two blocks: repeated and cumulative blocks are priced once, on the last non-zero one.
+The native session log
 sizes them instead, one `token_count` per request ([request usage observations](#request-usage-observations)), and
 `codex_requests.sized_requests` reads each as a row of the classes the block counts, a write count of zero no count,
 where they are every request the block sums: the collection `complete`, every sample observing its request's input and
@@ -298,8 +299,8 @@ price catalogue below and produces an estimate (`"estimated"`, on that provider'
 its model resolves to no active row — or, for Claude, a cache write carries no lifetime, a lifetime split contradicts
 its aggregate, or a request-tiered model's row establishes no prompt, as the Claude paragraphs above describe, and for
 Codex, a GPT-5.6 or later run's cache writes carry no lifetime or no count, its reads and writes exceed its input, or a
-request-tiered model's run passes 272,000 input tokens with nothing sizing its requests, as the Codex paragraphs
-describe, and for Antigravity, a run's
+request-tiered model's run passes 272,000 input tokens and its requests are not priced one by one, as the Codex
+paragraphs describe, and for Antigravity, a run's
 models are mixed or unnamed, a step spawned a subagent or reports no count or a negative one, or the run has no span
 one dated row covers throughout, as the Antigravity paragraphs describe — the parser returns
 `cost_source="unknown-price"` and `cost_usd=None` — an `incomplete` cost, a Codex floor its only amount — rather than
@@ -307,7 +308,7 @@ guess at zero, bill cached tokens at the input rate, or choose a rate the usage 
 or one with no usage frames at all — yields `"no-usage"`. One selection, `event_stream.select_cost`, builds the run's
 cost evidence, and `UsageMetrics.apply_cost` reads `cost_usd` and `cost_source` off it, so the three never disagree.
 
-**Why a run is unpriced.** Each estimator answers an `unpriced.Pricing`: its estimate, or every reason no estimate is
+**Why a run is unpriced.** Each estimator answers an `unpriced.Pricing`: its estimate, or the reasons no estimate is
 established, each an `UnpricedReason` naming the model the usage was priced as (`unknown` where the run named none).
 An estimator evaluates every check that applies rather than stopping at the first, so a run can give several reasons,
 and a Claude run gives each of its rows' reasons, a row on an unknown model stopping none of the others from being
@@ -315,15 +316,17 @@ read. The vocabulary is closed:
 
 - `missing-model-price` — no active catalogue row answers to the model: an unknown, unnamed, or dormant one, or an
   Antigravity slug no Gemini API model is mapped for.
-- `indeterminate-request-tier` — a request-tiered row, and usage sizing no request: a Codex input past 272,000 whose
-  native session log sizes no request, or a Claude row that is not one message's whole prompt.
+- `indeterminate-request-tier` — a request-tiered row, and usage sizing no request: a Codex input past 272,000, or not
+  reported, whose requests are not priced one by one, or a Claude row that is not one message's whole prompt.
 - `missing-cache-write-count` — a row charging cache writes by lifetime, and no whole write count, such as the zero or
   missing count the Codex CLI prints.
 - `missing-cache-write-lifetime` — cache writes of no reported lifetime on a row charging each lifetime its own rate.
 - `unrated-token-class` — tokens of a class the row publishes no rate for, such as cached input on a model whose page
   lists no cached rate.
-- `invalid-token-counts` — a negative count, reads and writes past the input, or a lifetime split larger than its
-  aggregate.
+- `invalid-token-counts` — a negative input, cache, or output count on a Codex or Antigravity run, a Codex run's reads
+  and writes past its
+  input, or a Claude lifetime split larger than its write aggregate, a negative aggregate included. A Claude run's
+  negative input, output, or cache-read count is not refused: it is priced as reported.
 - `missing-token-count` — an Antigravity step reporting no count.
 - `indeterminate-rate-period` — no one dated Gemini row in effect throughout the run's span: no span, one crossing
   a scheduled change, or one reaching past the last date a model's rows cover.
@@ -334,7 +337,7 @@ A Codex row with no active row gives `missing-model-price` alone, since nothing 
 the tier, a record's counts are read at the row's base rates, which publish the classes its tier's rates do. The
 observed GPT-6 Astra runs give two at once where nothing sizes their requests, as GPT-6.2 and GPT-6.3 runs with the
 same counts do: a cumulative input past 272,000 leaves the tier indeterminate, and the CLI's zero or missing write count
-leaves the cache-write count missing. Where the native log sizes them, each request gives its own reasons, so a run's
+leaves the cache-write count missing. Where the estimate prices them one by one, each gives its own reasons, so a run's
 are its requests' together, and a write count or lifetime missing alone leaves a floor beside them, as the Codex cache
 writes above describe. `UsageMetrics.apply_cost` keeps the reasons
 only where the selected cost is `incomplete`: a CLI-reported amount, an explicit zero included, outranks the estimate
@@ -350,8 +353,8 @@ record and the trajectory `run_usage` carry the field on exactly the unpriced ru
 ```
 
 A Claude turn's cost states no reasons of its own. `unpriced.stated_reasons` reads a record's `unpriced_reasons` for
-only the entries this vocabulary writes, a model a non-empty string; an unpriced record carrying none — every one an
-earlier build wrote — gives no reason, which the analytics dashboard shows as `Reason unavailable`, and nothing
+only the entries this vocabulary writes, a model a non-empty string; an unpriced record carrying none
+gives no reason, which the analytics dashboard shows as `Reason unavailable`, and nothing
 re-estimates it.
 Recorded reasons ship in [v0.16.0](../release-timeline.md#v0160);
 [pull request #2522](https://github.com/chippingway/chipping-orchestrator/pull/2522) identifies the source boundary.
@@ -484,9 +487,9 @@ the pro models' cached input, has no rate, so tokens of that class leave the est
 request tier carries the whole set of rates a request pays once its prompt exceeds the threshold: Claude Haiku 5.5
 above 100,000 prompt tokens, the GPT-5.4, GPT-5.5, and GPT-5.6 families and GPT-6 through GPT-6.3 above 272,000
 input tokens, and Gemini 3.1 Pro Preview above 200,000. The Claude estimate applies Haiku 5.5's tier to each API
-message's own prompt, as the request pricing above describes; the Codex estimate prices each request the native
-session log sizes at its own tier, and an unsized record at a tiered row's base rates only under a bound on every
-request, as the Codex request tiers above describe; and the
+message's own prompt, as the request pricing above describes; the Codex estimate applies a row's
+tier to each request where it prices them one by one, and prices a whole record at a tiered row's base rates only under
+a bound on every request, as the Codex request tiers above describe; and the
 Antigravity estimate prices no tiered row, since no slug it maps is one.
 
 A provider-scheduled change is two rows over consecutive inclusive dates, and a dated row resolves only for a usage
@@ -687,9 +690,9 @@ operational item codex reports into one `tool_call` and, when the stream actuall
 several frames per item — `item.started`, any `item.updated`, then `item.completed` — so every item is correlated by
 its `item.id` and a frame contributes only the fields it carried, which is what collapses a started/completed pair
 into a single pair of steps and lets the completing frame name what the started one had not resolved yet — except
-where the item type says otherwise: an item codex republishes whole on every frame is invoked once, by the frame that
-opened it, so a revision moves its result rather than its call. Every item also keeps the position its *first* frame
-took, so folding a later frame into it fills that pair in place rather than moving it behind the operations that
+where the item type says otherwise: an item codex republishes whole on every frame is invoked once, by the first to
+carry it, so a revision moves its result rather than its call. Every item also keeps the position its *first* readable
+frame took, so folding a later frame into it fills that pair in place rather than moving it behind the operations that
 started after it, and the timeline reads in the order the run started its operations. A frame the stream left without
 an `item.id` correlates with nothing, so each one stands on its own and its steps trail the ordered items rather than
 claiming a position between two of them. The supported item types and the fields each pair is
@@ -704,8 +707,8 @@ and the answers it got are absent from the stream and are never reconstructed fo
 `changes`, kept as the structured one-entry-per-path list codex reports them as, then the `status` once it is terminal
 — `completed` or `failed`, on whichever frame carries it, since a patch reports `in_progress` until it has ended, so a
 patch that failed stays distinguishable from one the run left half applied, and a patch still `in_progress` when the
-stream stopped keeps its call with no result under it), and `todo_list` (the plan `items` of the
-frame that opened it, then the plan `items` of the frame that completed it — codex republishes the whole plan on every
+stream stopped keeps its call with no result under it), and `todo_list` (the plan `items` of the first
+frame carrying them, then the plan `items` of the frame that completed it — codex republishes the whole plan on every
 revision, so one plan is one pair however often it is rewritten: every `item.updated` between the two folds into that
 same pair instead of adding a step of its own, and a plan the stream never completed keeps its call with no result
 under it, since where a plan stood when the stream stopped is not where it ended). `file_change` is codex's
@@ -767,9 +770,10 @@ contributes its steps and nothing else. `AgentTrajectory.to_dict()` carries the 
 ## Request usage observations
 
 `parse_agent_request_usage(backend, stdout, fallback_model=None, native_session=None, resumed=None)` on `trajectory.py`
-collects one run's usage request by request: a `RequestUsage` (`request_coverage.py`) holding one observation per
-request the source settled usage for, the explicit boundary markers it printed, its aggregate checkpoints, and the
-coverage of the collection. It is `AgentTrajectory`'s `request_usage` field, kept apart from Claude's per-turn
+collects one run's usage request by request: a `RequestUsage` (`request_coverage.py`) holding, within the bounds
+below, one observation per request the source settled usage for, the explicit boundary markers it printed, its
+aggregate checkpoints, and the coverage of the collection.
+It is `AgentTrajectory`'s `request_usage` field, kept apart from Claude's per-turn
 `turns`: the trajectory parsers leave it `None`, and the exit collects it once, behind a failure boundary of its own
 -- every Codex run's whatever the analytics sinks, every other run's while the trajectory sink is on -- as the
 [trajectory sink](trajectories.md#trajectory-sink-trajectory_log_path) describes.
@@ -780,8 +784,9 @@ usage ships in [v0.16.0](../release-timeline.md#v0160). A record an earlier buil
 earlier releases included, leaves the field out, which means its run's requests were not collected, never that it made
 none.
 The contract is observation alone but for one reader: a Codex run's estimate prices each request the samples size
-where they are every request its stdout record sums, as the Codex request tiers above describe, and its cost, wherever
-it is counted, carries that estimate. Otherwise pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned
+where the collection is `complete` and they are every request its stdout record sums, as the Codex request tiers above
+describe, and reaches its cost only where the cost selection above (`event_stream.select_cost`)
+takes it. Otherwise pricing, the run's `UsageMetrics`, the accounting checkpoint and pinned
 totals, the cost and token evidence, Claude's turns, and the viewer's timeline are computed exactly as they would be
 without it, and never read a sample, marker, checkpoint, or context change.
 
@@ -790,13 +795,13 @@ the stream gave nothing for is absent rather than null:
 
 - identity: `id`, a key that stays the same however often the stream repeats the request, with `id_kind` saying what
   kind of key it is -- `conversation-step` (`<conversation>:<step>`) or `process-step` (`process:<step>`, for a step
-  naming no conversation, known only within the process that printed it), `api-message` (a message id),
+  no conversation was kept for, known only within the process that printed it), `api-message` (a message id),
   `api-request` (the id of the API request that produced the message), `handback-call` (`handback:<call>`, the
   output of a subagent's closing message under the call its hand-back answers), `source-position`
-  (`position:<line>`, for a request the stream named no identity for), or `native-position` (`rollout-line:<line>`,
-  a Codex request known by the line of its native session log that reported it) -- and every identity the stream
-  gave: `conversation_id`, `session_id`, `turn_id`, `message_id`, `request_id`, `step_index`,
-  `parent_conversation_id`, `parent_step_index`, `parent_tool_use_id`, `parent_turn_id`, `agent_id`, and
+  (`position:<line>`, for a request no such id was kept for), or `native-position` (`rollout-line:<line>`,
+  a Codex request known by the line of its native session log that reported it) -- and the identities the
+  collector kept of those the stream gave: `conversation_id`, `session_id`, `turn_id`, `message_id`, `request_id`,
+  `step_index`, `parent_conversation_id`, `parent_step_index`, `parent_tool_use_id`, `parent_turn_id`, `agent_id`, and
   `subagent_type`, beside `trajectory_turn`, the index of the record's `turns` entry and steps the request is
   numbered under, by the key it settles under, where the trajectory numbers it;
 - order: `position`, the 0-based stdout line its collector places it at -- the one that completed an Antigravity step,
@@ -812,9 +817,11 @@ the stream gave nothing for is absent rather than null:
   `unavailable` where neither exists -- and `context_capacity` where the stream reports one;
 - settlement: `scope` -- `request`, or `request-output` for an observation of a request's output alone -- `status`
   (`final` or `provisional`), and `settlement`, the report the status rests on;
-- counters: `raw`, the counters its collector allowlists, as whole counts -- a negative whole number included, and a
-  value that is no whole count left out, its field `invalid` -- the normalized counters below, the `overlap` profile
-  they were read under, and `evidence`, one state for each normalized field;
+- counters: `raw`, the counters its collector allowlists, as whole counts -- a negative whole number of at most 30
+  digits included, and any other reported value that is no count left out, each read as `invalid`, while a
+  counter absent or null is left out, read as `missing` -- the normalized
+  counters below, the `overlap` profile they were read under, and `evidence`, one state for each normalized field
+  as it settled, so a Claude output `modelUsage` settles can be `observed` beside a `raw` count read as `invalid`;
 - context: `context_change`, how its context input moved from the request before it on its own branch (Context
   changes, below).
 
@@ -827,7 +834,7 @@ serializes no branch identity, while the context changes count it on that agent'
 A checkpoint (`checkpoints`) is aggregate usage over a wider scope than one request -- a terminal total over its whole
 `conversation`, every `lead-thread` request of one process, or every request one `model` served in it, that model
 named beside it -- with its `raw` counters, `turns`, `source_status`, and an `evidence` map naming each counter it
-reported no usable count for or its own arithmetic contradicts. Neither is a request: neither is
+reported as no usable count or its own arithmetic contradicts. Neither is a request: neither is
 counted as one, and a reader reconciles a checkpoint only against samples of its own scope. Only allowlisted counters
 and correlation metadata enter any of the three: no prompt, response or tool text, reasoning text, credential, or
 source dictionary.
@@ -863,23 +870,27 @@ count), `conflicting` (two reports of the request disagree, a part exceeds its w
 parts), or `unsupported` (the profile has no such counter -- a limitation of the source on an optional field such as
 Antigravity's cache writes, but an `unsupported-counters` gap on the context input or the output a request is unusable
 without). A derived field is established only where every part is observed and otherwise takes the weakest part's
-evidence, so a request reporting no cache reads has no context input, while one reporting zero has its input as its
-context.
+evidence, so an Antigravity request reporting no cache reads has no context input, while one reporting zero has
+its input as its context.
 
 **Coverage.** Each collection states its `coverage`: `status`, `reasons` (each gap's code and how often it occurred,
-from a vocabulary fixed in `request_coverage.py`), `limitations` (what the source never reports), and `scan_scope`,
+from a vocabulary fixed in `request_coverage.py`), `limitations` (what the source never reports, or this
+collection lacks, as a whole or on any one sample, as each provider's paragraphs below state), and `scan_scope`,
 beside `scanned_lines` and `skipped_lines` and the observed and retained counts of samples, markers, and checkpoints.
+The collection left where collecting raised, or where what it returned would not serialize (`collector-error`), lists no
+`limitations`, whatever the provider.
 The status is read off the reasons, most severe first: `unavailable` where nothing attributable to the invocation
 could be read (`no-stream-events`, `collector-error`, and the native-log reasons a Codex collection states:
 `no-session-identity`, `no-launch-observation`, `native-log-missing`, `native-log-unreadable`, `discovery-limit`,
-`native-identity-unproven`, and `invocation-unattributed`), `source-limit-truncated` where a bound cut the scan short
-or the source stopped answering partway (`scan-limit`, `oversize-lines`, `correlation-limit`,
-`native-read-interrupted`), `storage-truncated` where the record kept fewer samples or markers than were observed
+`native-identity-unproven`, and `invocation-unattributed`), `source-limit-truncated` where part of the source
+went unread or uncorrelated, or the source stopped answering partway (`scan-limit`, `oversize-lines`,
+`correlation-limit`, `native-read-interrupted`), `storage-truncated` where the record kept fewer samples or markers
+than were observed
 (`storage-budget`, counting the dropped entries), `incomplete` for any other gap, and `complete-empty` or `complete`
 where there is none, with no sample or with some. A
-scan a bound cut short is `partial` in `scan_scope`, so its observed count is never read as the invocation's; one that
-read nothing is `none`, and so is one whose lines established nothing of the invocation -- a native log not proven the
-session's own, or one nothing in which places the invocation -- however many it read, while a stream read through
+scan with a source-limit gap is `partial` in `scan_scope`, so its observed count is never read as the invocation's; one
+that read nothing is `none`, and so is one whose lines established nothing of the invocation -- a native log not proven
+the session's own, or one nothing in which places the invocation -- however many it read, while a stream read through
 without an event covers it. The native-log reasons name why no line of a native session log could be attributed: the
 run named no session, its launch was not observed, the lookup found no log, could not read it, or ran out of bounds, or
 the log is not proven the session's own or proves no line the invocation's (Codex requests, below). A request leaves
@@ -1002,13 +1013,15 @@ resume, which a record names -- however many samples the record kept. On the cap
 last request read 13,000 context-input tokens and its resume opened at 14,000 on the same model, while the fresh run's
 usage, summed over its three requests, counts 37,000 input tokens.
 
-**Bounded scan.** A collector reads stdout a second time, so `request_scan.py` bounds everything it adds, as module
+**Bounded scan.** A collector reads stdout on its own, so `request_scan.py` bounds everything it adds, as module
 defaults read when a collection starts. The scan itself holds to at most 64 Mi characters of stdout (`MAX_SCAN_CHARS`;
 whitespace past them is no gap, and is looked through for as many characters again at most, any output beyond taken as
-unread), 4 Mi characters per line (`MAX_LINE_CHARS`), and 200,000 decoded events (`MAX_EVENTS`), each a gap where it
+unread), 4 Mi characters per line, whitespace around it not counted (`MAX_LINE_CHARS`), and 200,000 events kept
+(`MAX_EVENTS`; the next one is decoded, then dropped, and ends the scan), each a gap where it
 stops or skips the scan. The correlation bounds a collector enforces are defined beside them: 20,000 correlated steps
 (`MAX_TRACKED_STEPS`), 64 subagent branches (`MAX_BRANCHES`), 256 markers (`MAX_MARKERS`), 4 checkpoints
-(`MAX_CHECKPOINTS`, the last ones a stream printed), and 128 characters of any one piece of correlation metadata
+(`MAX_CHECKPOINTS`; an Antigravity or Claude collection keeps the last ones, and the Codex requests below say which
+a Codex one does), and 128 characters of any one piece of correlation metadata
 (`MAX_METADATA_CHARS`). `Metadata` drops a longer id or model name whole and counts it, never cutting it -- the
 configured fallback model included -- and drops and counts a value that is no string apart, so a malformed field costs
 its own reading and nothing beside it. Each line goes through the standard JSON
@@ -1026,17 +1039,19 @@ ending it: a newline, a carriage return, or the two as a pair -- is an `oversize
 line holding no object -- whitespace alone included -- a `malformed-lines` one, each scanned where it stands. The bounds
 a reader of that log is held to are defined beside these, so a collection reads them all from `current_limits`: 4,096
 session directories (`MAX_SESSION_DIRECTORIES`) and 262,144 directory entries (`MAX_SESSION_ENTRIES`) a lookup examines,
-and 64 MiB of the log (`MAX_LOG_BYTES`) beside `MAX_EVENTS` lines a read takes; the native reader's lookup and
-read of that log hold them, at a Codex launch and at its exit (Codex requests, below).
+at a Codex launch and at its exit alike, and 64 MiB of the log (`MAX_LOG_BYTES`) either reads. The exit's read is held
+to `MAX_EVENTS` lines and to `MAX_LINE_CHARS` bytes a line besides, which the launch's count is not (Codex requests,
+below).
 
-**Antigravity requests.** `request_agy.py` produces one observation per completed usage-bearing step of the process's
-own stream, on the same agy 1.4.10 captures the run accounting is pinned to. A step is keyed by its conversation and
-`step_index` and folded from every frame of it (`request_agy_steps.py`): a completed frame adds the counters it carries
+**Antigravity requests.** `request_agy.py` produces one observation per completed step of the process's
+own stream it holds usage for within the bounds above, on the same agy 1.4.10 captures the run accounting is pinned to.
+A step is keyed by its conversation and `step_index` and folded from the frames of it the scan kept
+(`request_agy_steps.py`): a completed frame adds the counters it carries
 and never takes back ones an earlier frame supplied, so a repeated or sparse frame keeps the step's usage; two completed
 frames reporting different counts leave that counter `conflicting`; a frame arriving after completion and naming no
 state adds the counters it carries to the completed report under the same rule; and a counter only a frame not marked
 completed reported -- before completion, or after it under another state such as `ACTIVE` -- is unconfirmed, keeping
-that frame's count. A sample every counter of which a completed report holds is `final` (`completed-frame`, or
+the last such frame's count. A sample every counter of which a completed report holds is `final` (`completed-frame`, or
 `completed-and-later-frames` where a frame after completion added one); one resting on unconfirmed counters alone or in
 part is `provisional` (`unconfirmed-frame`, or `completed-and-unconfirmed-frames`). Two steps reporting equal counts
 stay two samples, and `checkpoint` steps -- helper generations -- are requests in their own right, in the order the
@@ -1063,7 +1078,8 @@ process's stdout and is kept under a `process-step` identity; and in any other s
 model and a `conversation-ambiguous` gap, since it could be more than one conversation's. A later `init` naming no
 conversation is placed the same way: in a stream naming one conversation or none it is that conversation's, its model a
 change like any other, and elsewhere it changes no model and is a `conversation-ambiguous` gap. A conversation name this
-collection refused -- too long to keep, or no string -- is not an absent one: a stream carrying one never names only one
+collection refused -- too long to keep, or no string -- is not an absent one: outside a `subagent_info`, a stream
+carrying one never names only one
 conversation, and a process `init` naming one leaves the process's conversation unknown, so no other conversation the
 steps name is taken for it. A line the scan left unread -- past the scan bound, too long to read, or one the decoder
 refused -- could have named any conversation or spawned any subagent, so a stream missing one never names only one
@@ -1090,7 +1106,7 @@ conversation, the parent step, or the subagent type -- while one naming any of t
 a `subagent-attribution-conflicting` gap. A subagent gap counts the steps that spawned it once, however often their
 frames repeat it, keeping no more spawning steps than `MAX_TRACKED_STEPS` for each of `subagent-unidentified` and the
 subagents past the branch bound: a spawning step past that has no room to be told apart from one already counted, so
-every frame naming it is a `correlation-limit` gap instead.
+each subagent it leaves unnamed or unkept is a `correlation-limit` gap instead, on every frame of it.
 
 The other gaps an Antigravity collection records are a response or `checkpoint` step, or one that carried usage, the
 stream never completed (`unsettled-steps`; a tool step still running that carried no usage is none), a completed one
@@ -1098,19 +1114,28 @@ with no usage (`unreported-usage`), a frame with no step index -- or one outside
 counter reaches -- that carries usage or a generation's step type (`unindexed-frames`), a subagent whose conversation
 exposed no usage (`subagent-usage-unavailable`), one `subagent_info` does not name (`subagent-unidentified`), an event
 naming an `init`, `step_update`, or `result` envelope but carrying no object under it, or naming its envelope by a
-discriminator that is no string (`malformed-envelopes`), a usage block on any step or `result` that is no object or
-names no counter (`malformed-usage`), a duration no float holds or that is negative, its sign judged on the exact
-number (`malformed-metadata`), and a stream with no terminal `result` of the process's own conversation
-(`no-terminal-result`) -- a subagent's `result` ends its own conversation, never the process. Once the process's
-first `init` has settled its conversation, another conversation's `result` takes no room, so no number of them crowds
-out the process's own; one printed before then could be the process's, so it is held within the branch bound, and one
-with no room left is a `correlation-limit` gap. The stream reports no timestamp, context capacity, CLI version, cache
-write, or compaction or reset boundary, so every collection lists those as `limitations` and records none of them.
-The run accounting is unchanged: `agy_summary.py` still counts each completed step's last completed frame, so where
-completed frames disagree the run counters keep that frame while the sample states the counter `conflicting`.
+discriminator that is no string (`malformed-envelopes`), a non-null usage block on any step or `result` that is no
+object, or is nonempty and names no counter (`malformed-usage`), a non-null duration, on a completed frame of a step
+holding none yet, that is no finite, non-negative number a float holds,
+its sign judged on the exact number (`malformed-metadata`), and, in a stream holding an object under any of those
+envelopes, no terminal `result` noted for the process's own conversation
+(`no-terminal-result`; a stream holding none is `no-stream-events` instead)
+-- a subagent's `result` ends its own conversation, never the process. Once the process's
+first `init` has settled its conversation, another conversation's ending is not noted, so no number of them crowds
+out the process's own, though its `result` still takes a checkpoint's place; one placed in a conversation before then
+could be the process's, so such endings are held for one more conversation than the branch bound, and each one printed
+once that many are held is a `correlation-limit` gap.
+The stream reports no timestamp, context capacity, CLI version, cache
+write, or compaction boundary, so every collection `request_agy.py` returns lists those as `limitations` and records
+none of them, nor any reset, which none lists.
+The run accounting is unchanged: `agy_summary.py` still counts the last completed frame under each integer `step_index`,
+whichever conversation it is in, so where
+completed frames disagree the run counters keep that frame while the sample states the counter `conflicting`, and two
+conversations' steps sharing an index, folded apart here, are one step there.
 
-**Claude requests.** `request_claude.py` produces one observation per API message the process's stream printed, and one
-per subagent hand-back, on the same Claude Code 2.1.295 captures the run accounting is pinned to;
+**Claude requests.** `request_claude.py` produces one observation per API message, and one
+per subagent hand-back, it holds usage for within the bounds above, on the same Claude Code 2.1.295 captures the run
+accounting is pinned to;
 `request_claude_stream.py` folds the stream, `request_claude_messages.py` folds one request,
 `request_claude_counters.py` reads a usage block, and `request_claude_reports.py` reads what the stream says of the
 process. A message prints a `message_start` stream event and one `assistant` frame per content block, each repeating the
@@ -1127,19 +1152,21 @@ both are one sample, at the line first printing it and settled under its message
 two requests held apart until a frame bridges them are folded into the one printed first, which links the turn either
 was numbered under by its message id. A frame joining keys the stream already named apart -- a request id another
 message already gave, or a message another request already produced -- joins nothing and is an `identity-conflicting`
-gap, both requests kept; a request id named for two messages names neither from then on, so a frame naming it alone
+gap, two requests held kept apart; where its request id already named a request held, that id names none from then on,
+so a frame naming it alone
 settles nothing and is an `unindexed-frames` gap. Only ids within the metadata bound join keys -- a longer one, dropped
 from the sample as `oversize-metadata`, could never be caught contradicting another -- and a key is kept only for a
 request held within the bound on tracked requests, each request found by at most one key besides its own: a frame that
-would give it a second is an `identity-conflicting` gap whatever ids its frames kept, so the keys a stream names never
+would give it a second is an `identity-conflicting` gap whatever ids its frames kept, so the additional keys never
 outnumber the requests held. Its input, cache-read, and cache-write counters are the same on every frame that reports
 them, two disagreeing leaving that counter `conflicting`. Its output and thinking are settled by the `message_delta`
 naming it, which replaces the start count rather than adding to it (`final`, `message-delta`): two closing reports
 disagreeing leave the output `conflicting`, and one whose output is no count leaves it `invalid`. A closing report that
 breaks out the thinking but reports no output settles the thinking alone (`final`, `message-delta-partial`): the output
 is `missing`, never the start count beside a final thinking count. A message no closing report reached keeps its start
-counts as `provisional` (`message-start`), its thinking unknown, and a `message_delta` naming no message settles nothing
-and is an `unindexed-frames` gap where it carries usage.
+counts as `provisional` (`message-start`), its thinking unknown where no frame supplied a count, and a `message_delta`
+naming neither message nor
+request settles nothing and is an `unindexed-frames` gap where it carries usage.
 
 `raw` reads `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, the
 `cache_creation` object's `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`, and
@@ -1163,7 +1190,8 @@ agent than an earlier frame -- a call or agent too long to keep beside a kept on
 `subagent-attribution-conflicting` gap, the first names kept: one for the frame however many of its names differ, while
 two requests held apart until a frame bridges their message and request ids add one for the join, however many of
 one's frames named another call or agent than the other's. The stream fold
-feeds every event to the trajectory's own `ClaudeTurnUsageBuilder`, whose settlement is the run accounting's, and where
+feeds every event the scan kept, short of the bound below, to the trajectory's own
+`ClaudeTurnUsageBuilder`, whose settlement is the run accounting's, and where
 that settles a model's sole open message -- a subagent's, in a stream whose `modelUsage` reports every input and cache
 total for the model, each equal to what the stream printed -- the sample takes that output as `final` (`model-usage`),
 its `raw` still the start count the frame reported and its thinking only what a closing report broke out. It takes it
@@ -1171,9 +1199,10 @@ only where this collection's own counts reproduce that settlement -- the model's
 prompts of the messages and hand-backs it sums, and what its output total leaves beyond their outputs is that output --
 since the accounting reads some counters otherwise than this collection does, a fraction truncated and a lifetime
 spelled as a string left out, and only where that settlement sums every request this collection holds: a message no
-`assistant` frame reported usage for, a start naming no message, and a hand-back naming no agent are usage it never
+`assistant` frame reported usage for, a start no ids join to an `assistant` frame, and a hand-back naming no agent are
+usage it never
 sums, so any of them could hold the remainder it found, and each leaves every open message provisional. The builder
-reads the same exact numbers this scan decodes, a `Decimal` as the float the run parsers decode its literal as, so a
+reads the numbers this scan decodes, a `Decimal` other than NaN as the float the run parsers decode its literal as, so a
 whole count spelled `2.0` or `1.4561e4` -- a lifetime split's included -- settles exactly as its integer spelling does.
 Wherever the evidence is ambiguous -- two open messages, a total covering usage the stream did not print, or one missing
 a total -- every open message keeps its start count; no `result.usage` or `modelUsage` total is ever divided among
@@ -1206,22 +1235,24 @@ turns, so the requests it keeps name none. A sample is placed at the line first 
 its place on its own branch -- the lead thread, or one subagent call (`parent_tool_use_id`) -- never across branches.
 Its `id` is its message id -- a stream event's `api_message_id` included -- (`api-message`), else its `request_id`
 (`api-request`), else `position:<line>` (`source-position`); its `session_id` is its frames' own, else the process's
-(`init`, then `result`), else, for a message naming none where the stream names none, the session the run was
+(the first an `init` or `result` frame named that this collection kept), else, for a message naming none
+where the stream names none, the session the run was
 launched to resume -- which leaves `no-session-id` among the limitations, the stream having left it out -- and absent
 where none of them is kept. A process naming only a session too long to keep, or launched to resume one where its
 stream names none, is in that session, refused with an `oversize-metadata` gap, and so are its messages naming none:
 never one another message names. A message naming only a session too long to keep is in none the run resumed. Its model
 is the one its own frames name (`stream`), read where the run parsers read a Claude
-frame's -- its message, a stream event's message, then the frame itself: a lead-thread message naming none falls back to
-the `init` model and then the configured `--model` (`configured-fallback`) -- which it keeps where the `init` model
-was refused, though its context input is then compared on no model -- while a subagent's message or hand-back
-naming none is `unestablished`, never the lead thread's. A model a frame named that this collection refused is a
-`malformed-metadata` gap where it is no string, passed over for the next place as the run parsers pass it over, and an
+frame's -- its message, a stream event's message, the frame itself, then its `response`: a lead-thread message naming
+none falls back to the `init` model and then the configured `--model` (`configured-fallback`) -- which it keeps where
+the `init` model was refused, though its context input is then compared on no model -- while a subagent's message or
+hand-back naming none is `unestablished`, never the lead thread's. A model a frame named that this collection refused is
+a `malformed-metadata` gap where it is no string, passed over for the next place as the run parsers pass it over, and an
 `oversize-metadata` gap where it is too long to keep, the one the run parsers read; a message whose frames name no
 model kept but one refused is `unestablished` too, never the `init` or configured model, since the model it ran on is
 unknown rather than unnamed. The `init` frame's `claude_code_version` is every sample's
-`source_version`, the `contextWindow` the last `modelUsage` reports for a sample's model its `context_capacity`, and a
-frame's `timestamp` its `source_timestamp`, each only where the stream supplied it. A message naming another model than
+`source_version`, the `contextWindow` the last `modelUsage` object reports for a sample's model its `context_capacity`,
+and a frame's `timestamp` its `source_timestamp`, each only where the stream supplied it.
+A message naming another model than
 the previous one on its branch, whichever agent's that was, is a `model-change` marker with its branch's call, unless
 the two could be two subagents' by their agents, or two sessions' by the sessions they are read in -- one whose frames
 named two models marks none and leaves its branch's model as it was -- and a `system` `compact_boundary` frame a
@@ -1245,21 +1276,28 @@ Only this process's stream is read, so a resumed run's samples are its own, and 
 a Claude collection records are a request none of whose frames carried a counter -- a message witnessed only by its
 content included -- (`unreported-usage`), a frame naming no discriminator or one that is no string, a `system`
 frame naming no `subtype` or one that is no string, or a frame whose message is no object (`malformed-envelopes`), a
-usage block that is no object or names no counter this collection reads (`malformed-usage`), a stream with no `result`
-(`no-terminal-result`), requests past `MAX_TRACKED_STEPS`, subagent calls past `MAX_BRANCHES`, markers past
+non-null usage block that is no object, or is nonempty and names nothing this collection reads, where it reads usage: on
+a `result`, a subagent's hand-back, or an `assistant`, `message_start`, or `message_delta` frame it placed in a request
+(`malformed-usage`), a
+stream holding an event of a type this collection reads but no `result`
+(`no-terminal-result`; one holding none is `no-stream-events` instead),
+requests past `MAX_TRACKED_STEPS`, subagent calls past `MAX_BRANCHES`, markers past
 `MAX_MARKERS`, and a compaction boundary naming a `uuid` it refused (`correlation-limit`), and refused metadata. Every
-collection lists `no-reset-markers` among its `limitations`, the stream printing no reset of the context, and adds
-`no-session-id`, `no-message-id` (a sample known by no message id, every hand-back included), `no-agent-id` (a
-subagent's sample naming no agent), `no-source-version`, `no-source-timestamps`, and `no-context-capacity` where this
-stream left them out. The run accounting is unchanged: its settled rows also name the report each output rests on
-(`message-start`, `message-delta`, `model-usage`, or `handback`), which only this collection reads.
+collection `request_claude.py` returns lists `no-reset-markers` among its `limitations`, the stream printing no reset of
+the context, and adds
+`no-message-id` where any sample has no message id, every hand-back included, `no-agent-id` where any sample under a
+subagent's call has no agent id, `no-source-timestamps` and `no-context-capacity` where no sample has a usable one,
+`no-session-id` where neither the process's frames nor a sample's name a session it kept, and `no-source-version` where
+no `init` names a version it kept. The run accounting is unchanged: its settled rows also name the report each output
+rests on (`message-start`, `message-delta`, `model-usage`, or `handback`), which only this collection reads.
 
 **Codex requests.** `codex exec --json` prints usage only on `turn.completed`, a running sum of the whole thread --
 every request of the turn, and on `exec resume` every earlier invocation's too -- so its stdout holds no request, and
 that block is never a sample nor a source a request's size is inferred from. The requests are in the native session
 log the CLI writes beside it, `<CODEX_HOME>/sessions/YYYY/MM/DD/rollout-<local time>-<session id>.jsonl`, one JSON
 object per line carrying a `timestamp`, a `type`, and a `payload`. `request_codex.py` produces one observation per
-request the invocation's own lines of that log settled, on a sanitized codex-cli 0.167.1 capture of one session written
+request the invocation's own lines of that log settled, within the bounds above,
+on a sanitized codex-cli 0.167.1 capture of one session written
 by a fresh run and five resumes: `request_codex_scope.py` proves which lines one invocation wrote,
 `request_codex_turns.py` follows the turns they open and the turn each usage line settles in, `request_codex_fold.py`
 applies each report's settlement, and `request_codex_counters.py` reads a usage block.
@@ -1276,8 +1314,8 @@ state, and the settings lines are never read.
 `parse_agent_request_usage` calls `request_codex.collect(stdout, session, fallback_model)` for every Codex run, with the
 `session` the exit's native reader hands over (below); the collector itself does no I/O. Its `session`, a
 `NativeSession`, carries the invocation's facts -- the session id the run returned, whether it resumed one, a UTC
-moment read just before its launch off the clock the CLI stamps by, and, for a resume, how many whole lines the log
-held at that moment -- and the log's lines as `(line, text)` pairs it reads one at a time, never holding the log
+moment read just before its launch off the clock the CLI stamps by, and, for a resume, the launch's count of the log's
+lines (below) -- and the log's lines as `(line, text)` pairs it reads one at a time, never holding the log
 whole. A caller with no line to hand over states why instead
 (`no-session-identity`, `native-log-missing`, `native-log-unreadable`, `discovery-limit`, `native-identity-unproven`,
 or `invocation-unattributed`), and no session at all is `no-launch-observation`; each attributes nothing. A caller
@@ -1304,8 +1342,9 @@ already reads, so nothing of it is kept as a request. The home it looks under is
 records the `CODEX_HOME` the process's effective environment names -- built by the backend's own environment owner
 from the run's options, an override included, taken against the directory the process runs in where relative -- or
 Codex's `~/.codex` where it names none or an empty one; for a resume, the log the session already has, looked up as the
-exit looks it up -- its device, inode, and bytes, and the whole lines it holds within the read bound, one more where
-it runs past the bound, and no count where its last line is unfinished; and then the launch moment, as precisely as
+exit looks it up -- its device, inode, and bytes, and the whole lines it holds within `MAX_LOG_BYTES`, one more where
+it runs past them, and, where it does not, no count where its last line is unfinished; and then the launch moment,
+as precisely as
 the clock gives it, so every line counted precedes it. The observation rides the tracked spawn's own launch record to
 the exit's `launch_observation`, nothing the CLI is launched with changes, and an observation that fails is logged and
 leaves none. An exit with no observation -- one whose observation failed -- is
@@ -1326,7 +1365,8 @@ never held whole, no read asking for more than the bytes the bound has left and 
 goes on past it: a line past `MAX_LINE_CHARS` bytes is skipped through without being kept and handed over as no line,
 an `oversize-lines` gap, a byte or line bound reached a `scan-limit` gap, and a read failing partway a
 `native-read-interrupted` one, each leaving the collection `partial` while the lines read before it keep what they
-prove. The same bounds hold the launch's count, which reads no further than `MAX_LOG_BYTES` of the log.
+prove. The launch's count holds the byte bound alone: it counts line ends, however many there
+are and however long a line is.
 
 Nothing marks where one invocation's lines end, since a resume appends to the same file writing no `session_meta`, so
 a line is attributed only under two proofs, and where either fails nothing is and the collection says why -- never a
@@ -1359,9 +1399,10 @@ included -- and no record names one, or records name two still open, the report 
 `conversation-ambiguous` gap, no branch's running sum proven past it. A record naming its turn by an id this reading
 refused -- no string, or past `MAX_METADATA_CHARS`, a `malformed-metadata` or `oversize-metadata` gap -- is no record
 naming none: neither it nor the report after it is placed in any turn. The invocation opens its own turns before
-settling usage in them, so its usage settled in no turn it opened -- none open at all, the innermost open one being an
-earlier invocation's, which a resume printing no turn would otherwise adopt, or a record naming a turn the invocation
-never opened -- and a child turn it starts from a turn it did not open are `invocation-unattributed` too. A
+settling usage in them, so its usage settled in no open turn of its own -- none open at all, the innermost open one
+being an
+earlier invocation's, which a resume printing no turn would otherwise adopt, or a record naming a turn that is none of
+its own still open -- and a child turn it starts from such a turn are `invocation-unattributed` too. A
 `turn_attribution` that is no object, or names a parent no string or past `MAX_METADATA_CHARS`, is
 `malformed-metadata` or `oversize-metadata` and leaves the turn's parentage unproven: it abandons no open turn, a
 report settling in it is a `conversation-ambiguous` gap, and it counts as a root turn or not. A line no reading could
@@ -1375,15 +1416,17 @@ gap, whether or not a request follows it. A refused turn could make any request 
 from there on no usage record or report is placed in any turn -- each of the invocation's reports a `correlation-limit`
 gap rather than a sample -- and no child turn's start is taken for another process's.
 
-A `turn_context` sets the model of the turn it names, a child turn the log named or the thread's open root turn, which
-holds until the next -- one naming any other turn sets no model, and the invocation's is a `conversation-ambiguous`
+A `turn_context` sets the model of the open turn it names, a child turn or the thread's root turn, where the line can be
+attributed to that turn (`NativeFold._turn_context` holds the checks), and the model holds until the next -- one that
+cannot be sets no model, and the invocation's is a `conversation-ambiguous`
 gap. On the capture, a resume switching models first compacts the thread with one request on the model the thread had,
 before the new turn's `turn_context`, so that request is the old model's. A thread request no `turn_context` precedes
 falls back to the configured `-m` model (`configured-fallback`); a child's without its own, or one after a
 `turn_context` naming a model this collection refused, is `unestablished`, and so is every branch's, the thread's
 included, past a line no reading could place -- which could have been a `turn_context` -- until a `turn_context` of its
-own names one, no `model-change` marked from a model left unknown. A `turn_context` naming another model than the one
-its branch last ran on is a `model-change` marker -- a child turn's naming that turn's `turn_id` and `parent_turn_id`
+own names one, no `model-change` marked from a model left unknown. Of the
+invocation's own lines, a `turn_context` setting another model than its branch's last one set is a
+`model-change` marker -- a child turn's naming that turn's `turn_id` and `parent_turn_id`
 -- a `compacted` line a `compaction` marker, unless its `window_id` repeats one already opened or could, as
 **Compaction counts** above sets out, and a `thread_rolled_back` event a `reset` marker; none is inferred. A
 child turn the invocation opened that settled no request, and each distinct subagent thread its lines name -- in an
@@ -1446,7 +1489,8 @@ record a report answers is in doubt; one branch's report never answers another's
 record's report, and one of the invocation's no such report answers -- a record a report of other counts follows
 included -- is an `unsupported-usage-source` gap -- its records past `MAX_TRACKED_STEPS` awaiting a report, and every
 one behind such a record on the same branch, counted without their counters, each a `correlation-limit` gap -- so a log
-whose reports are missing never reads as an invocation that made no request. A record placed in no turn -- naming one by
+whose reports are missing never reads as an invocation that made no request, unless its records were placed in no turn.
+A record placed in no turn -- naming one by
 a refused id, or past a line no reading could place or the child turn bound -- is counted on no branch, the report after
 it placed in none or no branch proven past that line. An earlier invocation's record counted on no branch -- one of
 those, or one in a child turn naming no id or a turn whose parentage is unproven -- is answered by no report, since none
@@ -1454,7 +1498,8 @@ can be shown to be its own. While an earlier invocation's record is left, on a b
 come late, and a report coming late settles in whatever turn is open by then, a child turn the invocation opens
 included, so no report of the invocation's on any branch giving counters that record could repeat is proven new, nor the
 thread's baseline kept; no more such records are told apart than `MAX_BRANCHES`, past which one ruling nothing out
-stands for every one dropped. A record of the invocation's naming a turn it did not open is `invocation-unattributed`,
+stands for every one dropped. A record of the invocation's naming a turn that is none of its own still open is
+`invocation-unattributed`,
 as above; one that is no object is `malformed-envelopes`, and one whose usage names no counter `malformed-usage`, each
 still a record, in the innermost open turn where it names none, so one before the boundary leaves the running sum behind
 like any. The counters of the invocation's record are judged as any request usage is -- a count no whole number
@@ -1487,7 +1532,7 @@ The thread's running sums are checkpoints of `conversation` scope: an `invocatio
 boundary where it holds no less than an earlier one and nothing unread and no usage record no report answered followed
 it, and a `cumulative-total` for each one the invocation's requests advanced, the baseline and the last ones kept
 together within `MAX_CHECKPOINTS` -- none where it is zero -- each held to a request's arithmetic -- a counter it
-reports no usable count of, or that its own total or parts contradict, is `invalid` or `conflicting` in its `evidence`
+reports as no usable count, or that its own total or parts contradict, is `invalid` or `conflicting` in its `evidence`
 and an `invalid-counters` or `conflicting-counters` gap -- while a child turn's sums prove its requests and are no
 checkpoint, since nothing establishes what they span, though one reporting a counter no usable count, or contradicting
 its parts, is an `invalid-counters` or `conflicting-counters` gap all the same. A fresh run's last running sum is the
@@ -1496,12 +1541,14 @@ a source of a request or a compaction -- while a thread total spanning earlier i
 Where nothing else is a gap and the sum the invocation began from is known -- nothing at all for a fresh run, else the
 baseline -- the thread's samples add up exactly to what its last running sum advanced past it, on every counter all of
 them report, or the collection is `unreconciled-usage`. A resume no request settled usage for, such as one the provider
-failed, is `complete-empty`. Every collection lists `no-request-ids`, `no-cache-write-lifetimes`, and
-`ambiguous-zero-cache-writes` among its `limitations`, and adds `no-source-version`, `no-source-timestamps`, and
-`no-context-capacity` where its source left them out. No transcript text, working directory, or credential the log
-holds reaches the collection. The run's token totals stay the last cumulative `turn.completed` block's. Its estimate
-reads the samples only where the collection is `complete` and they add up, class by class, to that block, pricing
-each request at its own tier (`codex_requests.sized_requests`); otherwise it prices that block once, as the Codex
+failed, is `complete-empty`. Every collection `request_codex.py` returns lists `no-request-ids`,
+`no-cache-write-lifetimes`, and
+`ambiguous-zero-cache-writes` among its `limitations`, and adds `no-source-version` where it has none, and
+`no-source-timestamps` and `no-context-capacity` where any sample lacks its own.
+No transcript text, working directory, or credential the log
+holds reaches the collection. The run's token totals stay its last non-zero usage record's. Its estimate
+reads the samples only where the collection is `complete` and they add up, class by class, to that record, pricing
+each request at its own tier (`codex_requests.sized_requests`); otherwise it prices that record once, as the Codex
 request tiers above describe.
 
 [pinned-state]: ../state-machine/labels-and-state.md#pinned-state

@@ -1,14 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Provider trajectory parser entry points over the shared records.
-
-Two dispatches share this owner. `parse_agent_trajectory` reconstructs what a run did; `parse_agent_request_usage`
-collects the per-request usage observations its stream reports, which a caller attaches as the trajectory's
-`request_usage`, and a Codex run's estimate prices the requests they size from (`codex_requests.sized_requests`), under
-a failure boundary of its own, so a collector that fails costs the trajectory and the run's accounting nothing. Every
-backend has a request collector: an Antigravity and a Claude run's read its stdout, and a Codex run's reads the native
-session log the caller's reader hands it, since its stdout reports no request.
-"""
+"""Provider trajectory and request-usage parser entry points over the shared records."""
 
 from __future__ import annotations
 
@@ -81,10 +73,10 @@ def parse_agent_request_usage(
 ) -> RequestUsage:
     """Dispatch request-usage collection by agent backend.
 
-    `fallback_model` is the configured model a request is attributed to where the stream names none,
-    `native_session` the native session log a Codex run's requests are read from, as the trajectory sink's reader hands
-    it over -- none is a run whose launch nothing observed, which no log places -- and `resumed` the session a Claude
-    run was launched to resume, the process's where its stream names none.
+    `fallback_model` is the configured model a lead-thread request falls back to where what it is read from names none,
+    `native_session` the native session log a Codex run's requests are read from -- none is a run whose launch nothing
+    observed, which no log places -- and `resumed` the session a Claude run was launched to resume, the process's where
+    its stream names none.
     """
     if backend == protocol.AGY:
         return request_agy.collect(stdout, fallback_model)

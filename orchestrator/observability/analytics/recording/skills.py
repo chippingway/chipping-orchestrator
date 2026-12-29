@@ -3,10 +3,7 @@
 """Skill-field normalization for the records a run's exit earns.
 
 The opt-in half of an `agent_exit`: what the skill-evidence parser reports,
-turned into the optional keys the event carries. Every field is dropped when
-empty, so a run with nothing to report keeps the record shape a default
-install writes, and the whole read is guarded -- the switch is observability,
-so a parser failure costs the skill keys rather than the baseline event.
+turned into the optional keys the event carries. An empty field is dropped.
 """
 
 from __future__ import annotations
@@ -51,14 +48,7 @@ def normalize_agent_exit_skills(
     parsed_skills: usage_skills.SkillTriggers,
     codex_catalog: CodexCatalog,
 ) -> AgentExitSkillFields:
-    """Convert parser output into optional event fields.
-
-    Incidental references stay out of `skills_triggered` / the count (and thus
-    the `skill_triggered` audit events) -- they ride the separate
-    `skills_incidental` / `skills_incidental_count` keys. `skills_evidence`
-    persists the per-load tier the parser assigned, and `skill_levels` the
-    source level each offered name was defined at.
-    """
+    """Convert parser output into optional event fields."""
     skills_triggered = list(parsed_skills.triggered) or None
     skills_triggered_count = sum(parsed_skills.trigger_counts.values()) if skills_triggered else None
     offered = offered_skill_fields(parsed_skills.available, codex_catalog)

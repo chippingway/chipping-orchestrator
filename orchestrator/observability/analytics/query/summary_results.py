@@ -13,12 +13,8 @@ and the insertion order of the returned mapping is the order a page iterates.
 
 The totals row's counts are mapped column-by-column through a declared field
 list rather than unpacked, so each lands on the field it names, with a NULL
-aggregate reading as zero. The cost cohort and the token total follow them:
-the cohort is read by `cost_cohorts.cost_cohort` from the cell after the
-counts, and the known token total and its unknown runs close the row. The list,
-the cohort, and the token pair are the width of the totals branch of the
-SELECT, and a row of any other width raises rather than leaving a total it
-never carried at its model default.
+aggregate reading as zero. A totals row of any width but its branch's raises
+rather than leaving a total it never carried at its model default.
 """
 
 from __future__ import annotations

@@ -1,29 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""How often each cohort of runs reached for a skill, in one table.
-
-The panel is inline HTML rather than `st.dataframe` because its middle column
-is not text: a rate is drawn twice, as a percentage and as a bar beside it, and
-that bar is a share of the busiest cohort in this table rather than of every
-run in the window. A window where every cohort is quiet still reads as a
-comparison that way rather than as a row of stubs, and a window where none of
-them triggered anything has no busiest cohort to be a share of, so the ranking
-divides by one and every bar renders empty rather than the panel raising on a
-page opened to find out that nothing was tracked.
-
-A cohort the sink recorded no role or backend for is labelled `unknown` rather
-than left blank, matching the bucket the read groups a NULL under, because a
-category this panel drops is one an operator would read as never having run.
-The percentage is rounded to whole points, since the column is compared down
-the table rather than read off a single row.
-
-Every reading a cell is built from, and the stylesheet, header, and body it is
-assembled into, are the shared table's, so what is decided here is the six
-columns, the bar a rate is drawn as, and the label a missing category reads.
-The role and backend naming a row arrive off the sink rather than out of this
-repository, so both are escaped into the markup a browser is asked to
-interpret.
-"""
+"""How often each cohort of runs reached for a skill, in one table."""
 from __future__ import annotations
 
 import html

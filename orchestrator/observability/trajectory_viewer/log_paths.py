@@ -4,14 +4,7 @@
 
 The trajectory sink is opt-in and default-off, so an unset knob is the ordinary
 state of an install rather than a misconfiguration: it answers with the banner
-naming the knob, the relaunch that makes it take effect, and the order the two
-happen in, instead of the empty table an operator would read as "nothing ran".
-
-The knob is read off a settings holder the caller hands in rather than off the
-holder's own name, because *which* one is the caller's own question: a reader
-built against one import of it resolves that import's path for as long as it
-is held, and patching the knob on the holder a caller captured is the
-interception every read of it goes through.
+instead of the empty table an operator would read as "nothing ran".
 """
 
 from __future__ import annotations

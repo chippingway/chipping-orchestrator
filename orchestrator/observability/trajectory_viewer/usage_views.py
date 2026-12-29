@@ -2,19 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a run's tallies and its money read as, projected off the record.
 
-Every accessor here answers from the run summary the sink already wrote rather
-than re-adding the per-turn rows, because that summary's cost is the run's own
-amount on its own basis -- a CLI-reported figure stays CLI-reported -- and the
-turns are a claude-only detail of estimates a codex record does not carry at
-all. Nothing here reprices a run either: a record whose cost states no basis
-stays unknown. The sink writes that summary on every record, so one without it
-is a hand-edited or damaged line, and each projection names what that leaves
-unknown for its own type -- no model, a cost the record states no evidence for,
-a token total nothing settles -- rather than raising over it.
-
-The per-turn lookup is the one that reads the turns: it goes through the run's
-cached index so a page walking a timeline can ask for each entry's turn in
-turn without rescanning the tuple per entry.
+A run with no summary -- a refused stream's, or a damaged line's -- answers no
+model, an unknown cost, and an unknown token total.
 """
 
 from __future__ import annotations

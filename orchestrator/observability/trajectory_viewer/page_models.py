@@ -2,14 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The two frozen shapes one run of this page is carried by.
 
-They are held apart because different halves of a run answer them. The page is
-the file as it was read -- which file, every run in it, the values a dropdown
-may be offered, and how many of those runs are fixtures -- and it is built once,
-before a control is drawn. The filters are what those controls then answered,
-already normalized to the vocabulary the read model's own filter takes, so the
-widget layer and the filter layer never disagree over what "nothing ticked"
-means. Neither shape is built here: both are built where the widgets are.
-
 How many runs the file held is a property rather than a stored field, so a page
 cannot be constructed claiming a total the runs it carries disagree with.
 """

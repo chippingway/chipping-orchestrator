@@ -2,19 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What an `agent_exit` record's usage evidence fills on its row, beside the fields copied off it.
 
-The raw `cost_evidence` and `token_evidence` objects ride verbatim in `extras`, where SQL can neither validate nor
-fold them, so the sync reads each record through the readers every other usage surface reads it through --
-`usage.cost_evidence.recorded_cost` and `usage.token_evidence.recorded_tokens` -- and files what they answer in
-columns a view can sum. Reading here, rather than re-deriving in SQL, is what keeps one definition of a valid amount,
-a basis, and a non-overlapping total: a record without evidence, or with evidence the current format does not
-serialize, is read as those readers read it (an `unknown` cost holding its `cost_usd` under the `unknown` basis, and a
-token total only where no cache counter is nonzero), and nothing is inferred from its `cost_source`, backend, or
-models.
-
-Only an `agent_exit` record states usage, so every other event fills none of these columns. Nothing reprices or
-re-adds anything: an amount is filed under the basis its contribution names, and an estimate's verification dates
-are the ones its contribution recorded, sorted and deduplicated. The record itself, and so its `content_hash`, is
-left as it was.
+Each record is read through the usage readers the other surfaces share rather than re-derived in SQL, which keeps one
+definition of a valid amount, a basis, and a non-overlapping total. What each column holds, and how a record without
+evidence reads, is the usage evidence columns section behind
+`docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -38,7 +29,7 @@ AGENT_EXIT_EVENT = "agent_exit"
 
 
 def derived_columns(record: dict) -> dict[str, Any]:
-    """The evidence columns one record fills; none for a record that states no usage."""
+    """The evidence columns one record fills; none for any event but `agent_exit`."""
     if record.get(COL_EVENT) != AGENT_EXIT_EVENT:
         return {}
     cost = usage_cost.recorded_cost(record)

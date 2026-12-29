@@ -2,13 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Plotly layout every chart on the analytics page is drawn with.
 
-What comes back is a plain dict, which is what lets this owner assemble
-everything the chart builders share -- margins, font, gridlines, legend, and
-backgrounds -- without importing Plotly, a package the optional `dashboard`
-dependency group carries. A builder merges it through
-`fig.update_layout(**base_layout(title=...))`, so a chart added later lands on
-the same grid and type as the ones beside it rather than restating them.
-
 The plot background is the card color rather than the page color: every chart
 renders inside a card, so a figure painted the page's gray would read as a hole
 punched in the card around it.

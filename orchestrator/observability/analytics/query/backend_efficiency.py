@@ -2,28 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """How each agent backend performed across one window's runs.
 
-Only finished runs count, so `event = 'agent_exit'` is spliced into the clause
-rather than left to the caller's event selection -- and the caller's own event
-filter is dropped from the window first, because a selection naming other
-events would otherwise contradict the pinned one and leave the scan nothing to
-match.
-
 A run whose backend was never recorded still happened, so a NULL buckets under
 `"unknown"` rather than vanishing from the comparison. The row-weighted mean
 duration is recovered from the rollup's duration sum and count, and stays NULL
-when nothing in the window carried one, so a page can hide the column instead
-of showing a zero it would read as "instant". Ties on run count break on the
+when none of the backend's runs carried one. Ties on run count break on the
 backend label so redrawing the same window returns the same order.
-
-Spend is the backend's cost cohort (`cost_cohorts.ROLLUP_COST_COHORT_SQL`), so
-an Antigravity backend's Gemini API token estimate, a CLI-reported amount, and
-the runs a backend left unpriced stay apart. The tokens a ratio divides by are the
-runs' declared non-overlapping totals with the runs whose total is unknown
-beside them (`token_totals.ROLLUP_TOKEN_TOTAL_SQL`), followed by the rollup's
-cache and output counters inside those known totals: the input side a cache
-share is taken of is the known total less its output, so a Codex run's cached
-input is counted once, inside its input. The raw counter sums are not read,
-since only the evidence says which of them overlap.
 """
 
 from __future__ import annotations

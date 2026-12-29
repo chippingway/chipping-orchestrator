@@ -2,30 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Each review occurrence, linked to its findings, the responses to it, and the task snapshots of its report.
 
-A review is named by its `review_ref` within the repository and issue its
-records were stored under: the receipt digest covers the round, subject,
-evidence claim, verdict, and feedback, none of which names a repository, so
-the same digest in a fork or another issue is another review. The same words
-a later round repeats are another review's findings, and two items worded
-alike in one review stay two findings. A reviewer retried over the same
-feedback and evidence names the same reference: its batch and findings join
-the first, the findings kept once each, every reviewer invocation listed once.
-
-A review's verdict, head, pull request, and counts are read off its first
-batch recorded with no failed step, or, where every batch failed one, its
-first stating a count: a retry that read the feedback supplies the count a
-batch whose reading failed could not. Every batch's diagnostics are listed on
-the review, and a review whose every batch failed a step is incomplete, as is
-one holding fewer findings than its counting batch declared and did not omit.
-
-A review no batch arrived for -- one only its findings or the responses to it
-name -- is still listed, with no batch, rather than dropped or completed from a
-neighbour; one only responses name is listed after every review a batch or
-finding names. Its head and pull request are read off the first score naming
-it, which records the subject of the change request it answered under the same
-reference; its verdict and counts stay unknown. Its task snapshots are the ones whose
-`task_ref` its records name, the reference the reviewed report was stamped
-with; none where they name none.
+Which records make one review, which batch its fields are read off, and what a
+review no batch arrived for keeps are in the review usefulness read section
+behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -92,9 +71,7 @@ def review_occurrences(
 ) -> tuple[ReviewOccurrence, ...]:
     """The reviews the linkable records `named` name, in the order first named, then those only `responses` name.
 
-    A review no batch or finding record names is appended after every one
-    that is, in the order of the responses naming it, however early they were
-    recorded. `scored` are the linkable `finding_assessment` records, which
+    `scored` are the linkable `finding_assessment` records, which
     name no review of their own beside the responses they make up.
     """
     grouped: dict[_ReviewKey, _ReviewRecords] = {}
@@ -184,7 +161,7 @@ class _ReviewRecords:
 
 
 def _counting(batches: Sequence[ObservedRecord]) -> ObservedRecord:
-    """The batch a review's fields are read off: its first with no failed step, else its first stating a count."""
+    """The batch a review's fields are read off: first with no failed step, else first stating a count, else first."""
     usable = [batch for batch in batches if not _failed(batch)]
     counted = [batch for batch in batches if batch.whole(_COUNT) is not None]
     return next(iter((*usable, *counted, *batches)), _NO_BATCH)

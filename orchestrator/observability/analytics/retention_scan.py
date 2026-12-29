@@ -4,14 +4,13 @@
 
 The read half of retention, shared by both JSONL sinks: how a record's age is
 established, what an unreadable one costs, and the split of a file into the
-lines that survive a cutoff and the count that did not. Nothing here opens a
-file for writing, so "is this record expired?" is answered in one place no
-matter which sink asked.
+lines that survive a cutoff and the count that did not.
 
-The answer is deliberately conservative. A line that is not JSON, and a record
-whose ``ts`` is missing, not a string, or unparseable, is kept verbatim: a
-prune an operator cannot audit afterwards is worse than a file that keeps a few
-lines nobody can interpret. A naive ``ts`` is read as UTC to match what the
+The answer is deliberately conservative. A nonblank line with a JSON syntax error, and a record
+whose ``ts`` is missing, not a string, or unparseable, is kept, a rewrite
+normalizing its line ending at most: a prune an operator cannot audit afterwards is worse than a file that keeps a few
+lines nobody can interpret. A line that nests past the decoder's depth, or holds an integer past Python's digit
+limit, raises before anything is rewritten. A naive ``ts`` is read as UTC to match what the
 writer emits.
 """
 
@@ -92,8 +91,7 @@ def read_kept_records(
     """Split `path`'s lines into (kept, removed_count) by the `cutoff` time.
 
     A record is removed only when its `ts` parses to a time strictly before
-    `cutoff`. Returns None when the read itself raises OSError, which the
-    caller turns into a logged no-op.
+    `cutoff`. Returns None, with a warning, when the read itself raises OSError.
     """
     scan = PruneScan()
     try:

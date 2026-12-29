@@ -3,20 +3,13 @@
 """What one filter value is offered as, narrowed to, and compared against.
 
 The values a page offers are collected off the runs it already read rather than
-declared anywhere, so a dropdown only holds a value some run actually carries,
-and an empty field is dropped instead of offered as a blank choice that would
-select nothing. Each list comes back sorted, because the order a page draws its
-options in should not be the order the file happened to be written in.
+declared anywhere, so a dropdown only holds a value some run actually carries.
 
-A caller's own selection is narrowed once per read rather than once per run. A
-multi-value choice becomes a set, and an empty one becomes no constraint at
+An empty multi-value choice, like a blank query, becomes no constraint at
 all: "nothing ticked" is how a page spells "everything", so reading it as a
-filter would answer an operator who narrowed nothing with an empty table. The
-free-text needle is stripped and folded to lower case for the same reason a
-whitespace-only one is dropped -- what is left is what a run's text is actually
-searched for.
+filter would answer an operator who narrowed nothing with an empty table.
 
-That search reaches every text field a run carries, its steps included, so an
+The free-text search reads each step's name and content too, so an
 operator looking for a path inside a tool command finds the run that ran it.
 """
 

@@ -2,28 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The per-day strip a window's resolved-issue rhythm is read off.
 
-One bar per day, as tall as the issues that reached a resolved stage that
-day. The read only returns days that carried such a row at all, so a Tuesday
-nobody finished anything on arrives absent rather than as a zero, and a strip
-drawn straight off the rows would run three busy days together and read as a
-week of steady output.
-
-Given the window's inclusive bounds, the days between them are the days
-drawn, and the ones no row named are drawn at zero -- a continuous baseline
-is what makes a quiet day legible as a quiet day instead of as an interval
-the axis skipped. Without both bounds the rows are the calendar, in day
-order, so a caller with no window to hand still gets a strip.
-
-The shared placeholder is therefore only reachable without bounds: with them
-a window always has days, and a range nothing resolved in is an all-zero
-baseline rather than a sentence. Either way the strip's pinned height travels
-with the figure, because the panel shares the narrow reliability column with
-the tiles above it and Plotly's own default would stand it half again as
-tall as they do.
-
-Plotly lives in the optional `dashboard` dependency group, so it is imported
-inside the call that builds the figure: importing this owner has to work in
-the default install, which does not carry it.
+One bar per day, as tall as the entries into `done` the read counted that day.
 """
 from __future__ import annotations
 
@@ -70,7 +49,7 @@ def throughput_series(
     window_start: date | None,
     window_end: date | None,
 ) -> ThroughputSeries:
-    """The rows laid over the window's calendar, zero where none landed."""
+    """The rows laid over the window's calendar, zero where none landed; without both bounds, their own days."""
     resolved_by_day = {row.day: int(row.resolved or 0) for row in rows}
     if window_start is not None and window_end is not None:
         days = calendar_days(window_start, window_end)
@@ -94,7 +73,7 @@ def done_per_day_bars(
     `window_start` / `window_end` are inclusive `date`s. Passing both draws
     every day between them, so the days nothing resolved on stand as zero
     bars on a continuous baseline instead of dropping off the axis. Passing
-    neither draws only the days `rows` names.
+    one or neither draws only the days `rows` names.
     """
     from plotly import graph_objects as go
 

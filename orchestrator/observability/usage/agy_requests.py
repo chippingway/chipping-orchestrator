@@ -2,32 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which Gemini API model one Antigravity run's completed steps are priced as, and the estimate they are priced at.
 
-`agy --output-format stream-json` names the model on `init` alone, as the `--model` slug it was given and only when one
-was, and a slug is an Antigravity deployment rather than an API ID: `API_MODELS` maps a slug only where Antigravity's
-documentation or its CLI lists it for a model the Gemini API prices under one ID. The headless guide
-(https://antigravity.google/docs/cli/headless/), as read on 2026-12-22, lists `gemini-4-neon`, `gemini-helium`, and
-`gemini-4-hydrogen` with the `-xhigh`, `-high`, `-medium`, and `-low` thinking suffixes, `gemini-4-carbon` with `-high`,
-`-medium`, and `-low`, and `gemini-4-argon`, `gemini-3.8-flash`, and `gemini-3.6-flash` with `-high` and `-medium`, and
-the model listing of agy 1.4.10 adds `gemini-3.8-flash-low`; a thinking level is a setting of the model, not another
-SKU. The guide's two `gemini-pro-orchestrator` slugs name no single API model; Gemini 3.7 Flash has no row, since the
-Developer API routes its deprecated ID to 3.8 Flash while Antigravity still serves a 3.7 deployment; Gemini 3.1 Pro's
-API SKU and the request sizes it would be tiered on are not established; and the Claude and GPT-OSS models Antigravity
-also serves are no Gemini usage. Any of them, or any other slug, stays unpriced.
-
-A completed step's usage is one generation's, on agy 1.4.10: its conversation store keeps each usage-bearing step's
-usage as one generation's, and every generation it records, a response's and each helper generation beside it, names the
-model the conversation selected, so a `checkpoint` step's usage is priced as that model's like a response's.
-`input_tokens` is that generation's ordinary input, apart from its `cache_read_tokens` -- a step's cache reads exceed
-its input on nearly every step that reads any, which no input holding them could -- and `output_tokens` holds its
-`thinking_tokens`, which the Gemini API bills as output. A step spawning a subagent hands work to another conversation,
-whose model and usage the stream does not establish, so a run that spawned one has no estimate.
-
-The estimate prices each class at its own rate -- ordinary input, cached input, and output with thinking -- on the
-active row in effect throughout the run's usage span (`prices.gemini_row`). A run with no span, one reaching both sides
-of a scheduled rate change, or one reaching past the last date a model's rows cover finds no one row; a request-tiered
-row needs a request size no step is read for; and a negative count is no count. Each of those leaves the run unpriced,
-and an unpriced run states every reason that applies (`unpriced`) -- its subagent, its model, and its steps' counts each
-answered on its own -- against each model it names, or `unknown` where it names none.
+`API_MODELS` maps a slug only where Antigravity's documentation or its CLI lists it for a model the Gemini API prices
+under one ID: the headless guide (https://antigravity.google/docs/cli/headless/), as read on 2026-12-22, and the model
+listing of agy 1.4.10. Any other slug stays unpriced. What a step's usage counts, and why the other models Antigravity
+serves have no mapping, is in the "Antigravity usage and its Gemini estimate" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -133,7 +112,7 @@ def price(
     *,
     delegated: bool,
 ) -> unpriced.Pricing:
-    """The steps' usage priced as a Gemini API estimate, or every reason nothing establishes its price.
+    """The steps' usage priced as a Gemini API estimate, or the reasons nothing establishes its price.
 
     `delegated` says the run spawned a subagent. A run with no step has no usage, so nothing to price.
     """

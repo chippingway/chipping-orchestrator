@@ -1,44 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The four tiles a window opens with, assembled from what it was read as.
-
-This is where a page's first-wave rows become the strip above every panel: the
-window's own aggregate and the one before it, the day series, the throughput
-days, and the review-round split arrive together and leave as four display
-entries plus the resolved / rejected pair the reliability tiles are also
-reported with. Everything a tile shows is decided here rather than inside a
-Streamlit run, so what an operator reads is testable without one.
-
-The reductions themselves belong to `kpis`, the lines under the tiles to
-`kpi_series`, and the words a cohort's spend and a known token count are
-qualified by to `spend_text`; what this owner adds is which of them each tile
-reports and how that reading is spelled. A tile that reports money carries the
-short status its own amount earns -- a subtotal, or an unknown completeness --
-and a tile whose token count leaves some run's total out says it is a subtotal,
-so neither passes for the whole; the sources behind the amount are the Cost
-details section's to explain. Its move against the window before carries the
-same qualifications: a percentage between two subtotals, two windows whose
-amounts come from different sources, or a window whose amount states no
-completeness is annotated as such, and a window whose runs stated no amount at
-all has no percentage to report.
-
-Two spellings carry a decision. Cost per resolved issue is an em dash rather
-than a zero or a division when nothing was resolved, because a window that
-resolved nothing has no such cost and printing one would be a number an
-operator could act on; where the window's runs stated no amount it reads as
-their spend does -- unpriced, or cost unknown. The rework share is an em dash
-the same way where the review rounds state no positive amount to take a share
-of, so an unpriced or unreviewed window reports no share rather than a zero it
-never measured, and a share taken of a subtotal carries the rounds' status in
-its note, while the rework amount under it carries the status its own runs earn,
-since the first pass can leave the rounds short where the rework is not, or the
-other way round.
-
-The strip is handed the theme rather than importing it, because the module a
-page renders through is the one whose formatters and hues a tile has to match
--- the page hands its own theme in, and the tiles cannot end up set in a
-second one.
-"""
+"""The four tiles a window opens with, assembled from what it was read as."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -69,7 +31,7 @@ KpiStripData = tuple[list[dict[str, Any]], int, int]
 
 @dataclass(frozen=True)
 class KpiInputs:
-    """Everything one strip is built from, as the first wave handed it back."""
+    """Everything one strip is built from."""
 
     theme: Any
     summary: Summary
@@ -135,7 +97,7 @@ def kpi_totals(inputs: KpiInputs) -> KpiTotals:
 
 
 def cost_per_resolved(totals: KpiTotals) -> str:
-    """What one resolved issue cost, or an em dash when none were."""
+    """What one resolved issue cost: an em dash when none were, the spend's own status where it states no amount."""
     if totals.resolved <= 0:
         return "—"
     if totals.spend is None:
@@ -144,11 +106,7 @@ def cost_per_resolved(totals: KpiTotals) -> str:
 
 
 def rework_subtitle(rework: CostCohort) -> str:
-    """What the rounds after the first stated, with the status their own runs earn, or that none of them ran.
-
-    The tile's note carries the status of every review round, the first pass included, so the rework amount keeps its
-    own beside it: the two cohorts can be short in different ways.
-    """
+    """What the rounds after the first stated, with the status their own runs earn, or that none of them ran."""
     if rework.is_empty:
         return "no runs in review rounds >= 1"
     return f"{spend_text.spend_line(rework)} in review rounds >= 1"

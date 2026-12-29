@@ -5,28 +5,12 @@
 One owner for the whole opt-in write: whether it happens at all, what the
 stream is parsed into, the request usage collected beside it, what a Codex
 run's missing capabilities are backfilled from, and the guard the entire block
-rides. They sit together because they are one decision -- the sink being off
-is what makes the parse never run, and the parse failing is what the guard
-exists to swallow. The request collection rides a guard of its own, so a
-collector that fails costs the trajectory and the run's accounting nothing; a
-Codex run's native session log is looked up and read inside that same guard
-(`codex_sessions`). A Codex run's requests are collected whatever the sink,
-since its estimate prices each request its native log sizes and one run has
-one cost; every other run's only while the sink is on. The collection runs
-once per exit, before either record is written and before the usage parse
-(`collected_request_usage`): the estimate reads it, the baseline `agent_exit`
-record carries the compaction count read off it whole while the sink is on,
-and the trajectory the same collection, truncated to its budget only when it
-is serialized. A stream the run parsers refused is parsed
-into nothing -- the trajectory parse shares their decoder -- yet its request
-usage, which the collector reads past the refusal, is still written, on a
-record marked as refused and carrying no run usage.
+rides. The request collection rides a guard of its own, so one that fails
+costs neither record, and a Codex run is priced on its stdout alone.
 
-The gate reads the opt-in knob off the `settings` holder inside the call, and
-the append it ends with is the `api` owner's own -- the sink is never reached
-back through the recorders that composed this write. The redactor is named
-inside the call, so the append path costs the credential owner nothing until
-the sink an operator turned on has something to write.
+How one collection serves a run's estimate, its `agent_exit` record, and its
+trajectory, and what a refused stream leaves, is the trajectory sink section
+behind `docs/observability.md#trajectory-sink-trajectory_log_path`.
 """
 
 from __future__ import annotations
@@ -102,27 +86,8 @@ def collected_request_usage(
     """The run's one request usage collection, behind a failure boundary of its own: a Codex run's whatever the sinks,
     every other run's where the opt-in trajectory sink is on; None for those where it is off.
 
-    Collected once, before the usage parse and either record, so the Codex
-    estimate, the baseline `agent_exit` record's compaction count, and the
-    trajectory record's `request_usage` are read off the same collection --
-    the count off all of it, ahead of the budget the trajectory draws its
-    markers under -- and a Codex run's cost is the same whether or not the
-    sink is on. With the sink off nothing but a Codex run's native session
-    log is looked up or read, and the baseline record carries no count.
-
-    The collector reads the run's stdout whether or not the CLI returned a
-    session id, a failed or interrupted run's included, since what it printed
-    is attributable to this invocation either way; a Codex run's requests are
-    in its native session log instead, which is looked up by the session id
-    the run returned and the launch observed for it, and read inside the
-    boundary. The boundary covers the field's serialization too, which is
-    checked here the way the sink writes a record. A collector, lookup, or
-    read that raises, or a collection that would not serialize, logs and
-    leaves a collection stating it failed, so the trajectory beside it is
-    written exactly as it would have been, the Codex estimate prices the run's
-    stdout record on its own, the baseline `agent_exit` record states its
-    compaction count unavailable while the sink is on and nothing else
-    differently, and the workflow behind that is untouched.
+    A collector, lookup, or read whose exception reaches it, or a collection that would not serialize, logs and
+    leaves a collection stating it failed.
     """
     trajectory_off = analytics_config.live_settings().trajectory_log_path is None
     if trajectory_off and context.backend != protocol.CODEX:
@@ -151,7 +116,7 @@ def agent_trajectory(
     reconstructed from it -- the trajectory parse shares their decoder -- and
     the record holds the request usage its collector read past the refusal,
     or is not written at all where nothing was collected. A
-    record with no timeline has no turn for a request to name, so the
+    refused stream's record has no turn for a request to name, so the
     requests it keeps name none.
     """
     if refused:
@@ -174,18 +139,7 @@ def persist_trajectory_record(
     codex_catalog: CodexCatalog,
     request_usage: usage_request_coverage.RequestUsage | None,
 ) -> None:
-    """Build and append the denormalized trajectory record.
-
-    `metrics` is None where the run parsers refused the stream: the record
-    then carries the request usage alone, and none is written where there is
-    none to carry. `request_usage` is the collection `collected_request_usage`
-    made for this exit, never collected again here.
-
-    The redactor is reached inside the write rather than bound at import: it
-    is the one thing this owner needs from outside the observability tree, and
-    naming it here keeps a producer that imports the recording path from
-    paying for the credential owner behind a sink that is off by default.
-    """
+    """Build and append the denormalized trajectory record, where `agent_trajectory` has one to build."""
     from orchestrator.config import credentials
 
     trajectory = agent_trajectory(context, codex_catalog, request_usage, refused=metrics is None)
@@ -210,35 +164,11 @@ def maybe_record_trajectory(
     """Parse, redact, truncate, and append one trajectory record -- gated on
     the opt-in `TRAJECTORY_LOG_PATH` and wrapped in its own fail-open guard.
 
-    A no-op when the trajectory sink is disabled (the default), so the
-    orchestrator-built prompt (`user_input`) -- and the parse/redact work
-    itself -- happens ONLY when an operator turned the sink on. `metrics` is
-    the `UsageMetrics` `record_agent_exit` already parsed for the baseline
-    `agent_exit` record; it is threaded through (never re-parsed) so the
-    trajectory record can carry a denormalized `run_usage` summary. The whole
-    block rides a dedicated try/except: a parser bug, an unredactable
-    payload, or a sink IO failure logs and is swallowed so it can never drop
-    the baseline `agent_exit` usage / cost record or the `skill_triggered`
-    audit events, all of which were already produced before this runs.
-
-    `metrics` is None where `record_agent_exit` found the stream refused by
-    the run parsers and wrote no baseline record: no total is published, and
-    the trajectory record, where one is written, carries the run's request
-    usage alone, since the request collector reads past what the run parsers
-    refuse.
-
-    `codex_catalog` carries the out-of-band offered-skills and offered-tools
-    sets `record_agent_exit` discovered for a codex run (empty for claude,
-    whose offered sets already ride its stream). When present they backfill
-    the codex trajectory's otherwise-empty
-    `skills.available` / `tools` so the trajectory viewer's "Skills available"
-    and "Tools offered" chips match a claude run's; a non-empty stream-parsed
-    set is never overridden.
-
-    `request_usage` is the run's one collection, made by
-    `collected_request_usage` before the baseline record was written; it rides
-    the record as collected, its markers and samples drawn under the record
-    budget only here.
+    With the sink disabled (the default) neither the prompt nor the stream is
+    read here. A parser bug, an unredactable payload, or a sink failure logs and is
+    swallowed, so it never costs the baseline `agent_exit` record or the
+    triggered skills `record_agent_exit` returns. `metrics` is None where the
+    run parsers refused the stream (`agent_trajectory`).
     """
     if analytics_config.live_settings().trajectory_log_path is None:
         return

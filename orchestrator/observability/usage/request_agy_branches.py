@@ -2,35 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which Antigravity conversation one step belongs to, and the model it is established to have run on.
 
-A process stream is its own conversation -- the one its first `init` names, or, where that names none, the one
-conversation the stream names besides the subagents any `subagent_info` names -- and every subagent a step spawned is a
-branch of its own, with what its frames say of its parent and type merged, a contradiction among them a gap. Which
-conversations a stream names, and which of them are subagents, is read before any step is folded (`Census`), so the
-process's conversation is known as its first `init` is read -- an unnamed one's model is that conversation's -- and a
-frame or an `init` naming no conversation in a stream that names exactly one, and spawns no subagent, is that
-conversation's -- a frame folded into the same step as the frames that do name it -- and in a stream naming none it is
-the process's own unnamed conversation; in any other stream it could be any of them, so it stays unplaced and is a gap.
-A name this collection refused -- too long to keep, or no string -- is not an absent one: it names a conversation
-nothing can be compared with, so the stream is never taken to name only one, and a process `init` naming one leaves the
-process's conversation unknown rather than settled on whichever other conversation the steps name. A line the scan left
-unread -- past the scan bound, too long to read, or one the decoder refused -- could have named any conversation or
-spawned any subagent, so a stream missing one is never taken to name only one either, and nor is one carrying a frame
-or a `result` whose envelope is no object, since each names its conversation inside it. An `init` names its
-conversation beside its envelope, so that name is read whatever the envelope holds.
-
-`init.model` echoes the `--model` slug a conversation was started with, and every generation of that conversation, a
-response's and each helper generation beside it, runs on the model it selected. So a step is attributed to the model its
-own conversation's `init` named as the step began -- a subagent's own `init` included -- and a step of the process's
-conversation, where its own conversation's `init` named none, to the process's `init` model or the configured `--model`
-the caller passes as a fallback -- held to the same metadata bound as a streamed name -- each under its own provenance.
-A step of any other conversation whose `init` named no model keeps its parent and subagent identities and no model at
-all, never its parent's, and so does an unplaced step. An `init` naming a different model than its conversation's
-previous one is a model change, kept as a marker; a later `init` this collection cannot place changes no model and is a
-gap, since the model it names could be any conversation's. An `init` naming a model this collection refused -- too long
-to keep, or no string -- or one whose envelope is no object, so any model it named went unread, leaves its
-conversation's model unknown from there on: a step begun before it keeps the model it began under, while a later one
-has no model, neither an earlier `init`'s nor the fallback, and is a gap; no marker is kept, since the model it changed
-to is unknown.
+How a stream places a frame naming no conversation, which model a conversation runs on, and what leaves either unknown
+are in the "Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -105,10 +79,11 @@ class Child:
 class Census:
     """Which conversations a stream names, read before any of its steps is folded.
 
-    It keeps each name within a bound, the subagent conversations any `subagent_info` names, and whether a name was
-    refused -- too long to keep, no string at all, past the bound, on a line the scan left unread, or inside an envelope
+    It keeps each name, and each subagent conversation any `subagent_info` names, within a bound, and whether a name
+    outside one was refused -- too long to keep, no string at all, past the bound, on a line the scan left unread, or
+    inside an envelope
     that is no object -- or a subagent spawn followed, so it costs no more than the bound however many conversations a
-    stream names, and a stream it could not read whole is never taken to name only the ones it kept.
+    stream names, and a stream with a name so refused is never taken to name only the ones it kept.
     """
 
     limit: int
@@ -120,7 +95,7 @@ class Census:
 
     @classmethod
     def taken(cls, scan: EventScan) -> Census:
-        """The census of every event `scan` decoded; any line it left unread could have named any conversation."""
+        """The census of every event `scan` kept; any line it recorded a gap for could have named any conversation."""
         census = cls(scan.limits.metadata_chars, scan.limits.branches + 1)
         census.refused = bool(scan.gaps)
         for _, event in scan.events:
@@ -134,7 +109,8 @@ class Census:
 
     @property
     def settled(self) -> str | None:
-        """The one conversation the stream names besides its subagents', where it names exactly one and kept all."""
+        """The one conversation the stream names besides the subagents' it kept, where there is exactly one and no name
+        was refused."""
         candidates = self.names - self.children
         if self.refused or len(candidates) != 1:
             return None
@@ -144,8 +120,8 @@ class Census:
         """The conversation a frame or `init` belongs to, and whether that is established.
 
         `named` is the conversation it names as this collection keeps it. One naming none, or one whose name was
-        refused, is the stream's one conversation where it names exactly one, its unnamed process conversation where
-        it names none, and established in neither way otherwise.
+        refused, belongs to none established where `unplaced`; else to the stream's one conversation, or its unnamed
+        process conversation where the stream names none.
         """
         if named is not None:
             return named, True
@@ -156,10 +132,8 @@ class Census:
     def read(self, event: dict[str, Any]) -> None:
         """Note the conversations one event names, wherever the fold reads them from.
 
-        An `init` names its conversation beside its envelope, so that name is read whatever the envelope holds. A
-        frame or a `result` names it inside, so one whose envelope is no object could have named any conversation, or
-        spawned any subagent, and is a refusal like a line the scan left unread -- and so is an event whose
-        discriminator is no string, since it could have been either.
+        An `init` names its own beside its envelope, whatever the envelope holds. An event whose discriminator is no
+        string, or a frame or `result` whose envelope is no object, could have named any, so it counts as a refusal.
         """
         name = event.get(agy_events.EVENT)
         if name == agy_events.INIT:
@@ -208,7 +182,7 @@ def _note(parents: set[ParentKey], parent: ParentKey, limits: CollectionLimits, 
 
     A spawning step repeats its `subagent_info` on every frame, and the table is what counts it once however often the
     stream repeats it, so it holds no more steps than a collection tracks. A step it has no room for cannot be told
-    from one already refused, so every frame naming it is a gap of its own.
+    from one already refused, so every call naming it is a gap of its own.
     """
     if parent in parents or len(parents) < limits.tracked_steps:
         parents.add(parent)
@@ -220,15 +194,8 @@ def _note(parents: set[ParentKey], parent: ParentKey, limits: CollectionLimits, 
 class Branches:
     """The process's own conversation, each conversation's model, the subagents its steps spawned, and the markers.
 
-    A step's `subagent_info` repeats on every frame of it, so the subagents it could not name or correlate are kept as
-    the steps that spawned them, and each counts once however often the stream repeats it -- within as many steps as a
-    collection tracks, a spawning step past them a correlation-limit gap on every frame naming it. The models are kept
-    by the conversation whose `init` named them, a model it refused as `UNKEPT_MODEL`, within the branch bound beside
-    the process's own conversation, which always has room: another conversation's model past it is a correlation-limit
-    gap whose steps have no model, while the process's steps never fall back past a model the stream named for them.
-    The process's conversation starts as the one the census settles; its first `init` overrides it with the
-    conversation it names, keeps it where it names none -- so its model is that conversation's, and a later `init`
-    naming the conversation is a change from it -- and leaves it unknown where its name was refused.
+    The subagents a step could not name or correlate are kept as the steps that spawned them (`_note`). The models are
+    kept by the conversation whose `init` named them, a refused one as `UNKEPT_MODEL`.
     """
 
     limits: CollectionLimits
@@ -250,11 +217,7 @@ class Branches:
         event: dict[str, Any],
         init: dict[str, Any] | None,
     ) -> None:
-        """Read one `init`: the conversation it names, and the model that conversation runs on from here on.
-
-        `init` is its envelope, None where that is no object: the conversation it names beside the envelope is still
-        read, while the model it names cannot be, so it is one this collection refused.
-        """
+        """Read one `init`: the conversation it names, and the model that conversation runs on from here on."""
         conversation, placed = self._init_conversation(event.get(CONVERSATION_ID))
         if not placed:
             self.gaps[coverage.CONVERSATION_AMBIGUOUS] += 1
@@ -285,11 +248,10 @@ class Branches:
 
     @property
     def unsettled(self) -> bool:
-        """Whether the process's conversation goes unestablished in a stream naming conversations it could be.
+        """Whether a process no `init` named a conversation for goes unestablished in a stream naming ones it could be.
 
         Every conversation the stream names counts -- in an `init`, a step, or a `result` -- so a stream naming two or
-        more besides its subagents, or one whose names this collection could not all keep, leaves it unnamed: a request
-        of any of them is attributed to none rather than to a model only one of them may have run on.
+        more besides its subagents, or one with a name the census refused, leaves it unnamed.
         """
         if self.process_conversation is not None or self.process_refused:
             return False

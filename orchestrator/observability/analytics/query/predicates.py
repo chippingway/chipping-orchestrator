@@ -7,8 +7,7 @@ agent-run view, and the daily rollup cannot disagree about what a filter means:
 the base table binds the window against `ts`, the rollup against its `day`
 key with the bounds projected to dates, and the view drops the `events`
 selection its columns cannot carry. What changes between them is the time
-column and which selections survive -- never the three-case reading of a
-multiselect, which is the contract the dashboard's widgets move together by.
+column and which selections survive -- never how a multiselect is read (`filters`).
 """
 
 from __future__ import annotations
@@ -57,28 +56,8 @@ def build_window_where(
 
     Returns (clause, params); the clause includes a leading `WHERE`
     when at least one filter is set, or an empty string otherwise.
-    Callers concatenate this directly into their SQL so the same
-    filter shape (start / end / repo / events / stages / issue) is
-    available across every aggregate.
 
-    ``events`` / ``stages`` distinguish three cases on purpose:
-
-    - ``None`` (the default) means "no filter on this column" --
-      every row is eligible. This is what dashboard callers pass
-      when the user has not interacted with the multiselect.
-    - A non-empty sequence emits a parameterised ``IN (...)``
-      clause -- the dashboard sends the user's selected subset.
-    - An empty sequence emits a tautologically-false predicate
-      (``FALSE``) so the query returns no rows. The dashboard
-      treats a cleared multiselect as "show nothing for this
-      dimension"; encoding that as SQL is what makes summary /
-      time-series / breakdown / agent-run / issues counts move
-      together when the operator drags a filter to empty.
-
-    ``issue`` narrows to a single GitHub issue number. GitHub issue
-    numbers are only unique within a repo, so the dashboard refuses
-    to apply this filter when ``repo`` is not also set; the helper
-    itself does not enforce that -- it just emits the predicate.
+    ``issue`` narrows to a single GitHub issue number, whether or not ``repo`` is set.
     """
     return build_where(filters, time_column="ts", day_bounds=False)
 
@@ -103,20 +82,6 @@ def build_rollup_window_where(
 ) -> tuple[str, list[Any]]:
     """`build_window_where` translated to the rollup's `day` column.
 
-    The materialized view `analytics_daily_rollup` is keyed on
-    `(day, repo, issue, event, stage, backend, cost_source)` with
-    `day = (ts AT TIME ZONE 'UTC')::date`, so a `ts`-bounded window
-    becomes a `day`-bounded one. The dashboard's `to_window` produces
-    midnight-aligned `[start, end)` UTC datetimes; for those the
-    rollup is semantically equivalent to a `ts`-scoped scan because
-    every event in `[start_day, end_day)` lands on exactly one rollup
-    row. Sub-day-aligned bounds collapse to day granularity (the
-    rollup carries no finer resolution) -- the dashboard never passes
-    those, so this is documentation rather than a runtime guard.
-
-    ``events`` / ``stages`` semantics mirror `build_window_where`:
-    ``None`` is no filter, a non-empty sequence is parameterised
-    ``IN (...)``, and an empty sequence emits a tautologically-false
-    predicate so the cleared-multiselect signal still drops to zero.
+    Sub-day-aligned bounds collapse to day granularity: the rollup carries no finer resolution.
     """
     return build_where(filters, time_column="day", day_bounds=True)

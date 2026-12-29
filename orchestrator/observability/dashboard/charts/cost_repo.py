@@ -2,31 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The per-repository spend ranking, one bar per repo in the window.
 
-An adapter over the generic ranking rather than a figure of its own: each row
-becomes a label, a subtitle, an amount, a tint, and the words the ranking draws
-past the bar and adds on hover, and the order, flip, and frame are the
-ranking's. What is decided here is how a repository reads. The label drops the
-owner prefix, which is the same across every bar an operator is comparing and
-would spend the gutter the amounts have to fit beside; the full slug stays on
-the row for a caller that needs it. The subtitle counts agent runs rather than
-events, because the amount beside it is the spend those runs came to and the
-cheap stage rows would overstate a quiet repository, and it adds the short
-status the repository's own amount earns, so a subtotal reads as one. The bar
-is as long as the amount the repository's runs state, the figure past it is
-that amount or the status standing where they state none, and the hover words
-the repository's cost on one line, its figure and that status.
+The subtitle counts agent runs rather than events, because the amount beside it is the spend those runs came to and the
+cheap stage rows would overstate a quiet repository.
 
 Every bar takes the page's accent: a repository is not a category the page
 tints by, so a striped ranking would suggest a distinction the rows do not
-carry. A window matching no repository is answered with the shared placeholder
-at the ranking's own empty height, and says so in its own words -- an operator
-who filtered the repositories away is told that rather than that no data
-exists.
-
-Plotly is named only for the return annotation, which `from __future__ import
-annotations` leaves unevaluated, so importing this owner has to work in the
-default install -- the one that does not carry the optional `dashboard`
-dependency group -- and does.
+carry.
 """
 from __future__ import annotations
 

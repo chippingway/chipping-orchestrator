@@ -2,16 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one read filters by, and the clause a filter set accumulates into.
 
-`WindowFilters` is the one selection every filtered read accepts -- every
-read but the two that describe the whole database -- holding the window
-bounds, the repo, the issue, and the event / stage multiselects as one value,
-so a dimension the dashboard threads into one aggregate reaches all of them.
-It is hashable, which is what lets the dashboard cache a read under it: a
+`WindowFilters` is hashable, which is what lets the dashboard cache a read under it: a
 multiselect is held as a tuple whatever sequence it arrived as, with `None` for
 "no clause" and the empty tuple for the cleared selection that must match
-nothing. Its three projections are how a caller narrows that set: for a view
-with no `event` column, for repo-level catalog rows, and for a session's
-evidence from before the window.
+nothing.
 
 `WhereBuilder` accumulates one parameterized predicate and the bindings that go
 with it. Each condition is appended together with its operand, so the order of
@@ -43,7 +37,7 @@ class WindowFilters:
         object.__setattr__(self, "stages", _held_selection(self.stages))
 
     def without_events(self) -> WindowFilters:
-        """Return filters suitable for a view with no `event` column."""
+        """Return filters for a view with no `event` column, or for a scan that pins its own event."""
         return replace(self, events=None)
 
     def catalog_scope(self) -> WindowFilters:

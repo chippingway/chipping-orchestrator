@@ -2,24 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one read of the trajectory file comes back with, and what it survives.
 
-The file is append-only JSONL, written a line at a time by whichever
-orchestrator version was running, and an operator opening the page has to see
-whatever is in it. So a blank line, a line that is not JSON, and a record
+A blank line, a line with a JSON syntax error, and a record
 belonging to another producer are each skipped rather than raised over: one
 hand-edited or half-written entry costs its own row instead of the whole view.
+A line that is not UTF-8, nests too deep, or holds an integer past Python's digit limit still raises.
 
 Runs come back newest first, and the position a line was counted off with is
 the tiebreak. Timestamps are second-precision, so two records of the same
 second have no order of their own -- but the file is append-only, which makes
-the one appended later the more recent, and that is the order the page shows
-them in.
-
-The two ways a read fails part company on purpose. A missing file is what a
-sink switched on but not yet written to looks like, so it answers empty and
-silently. Every other `OSError` is warned about first -- on the
-`orchestrator.trajectory_reader` logger, the name an operator's filter is keyed
-on -- and then answers empty too, because a page that stays up showing nothing
-is what an unreadable file should cost.
+the one appended later the more recent.
 """
 
 from __future__ import annotations
@@ -31,9 +22,6 @@ from pathlib import Path
 from orchestrator.observability.trajectory_viewer import parsing
 from orchestrator.observability.trajectory_viewer.runs import TrajectoryRun
 
-# Named as a literal rather than taken from `__name__`: an operator's level and
-# handler selection over the Streamlit log picks the read warning out by logger,
-# so the name has to stay put while the module holding it moves.
 log = logging.getLogger("orchestrator.trajectory_reader")
 
 

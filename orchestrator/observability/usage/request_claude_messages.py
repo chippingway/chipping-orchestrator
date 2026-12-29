@@ -1,24 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One Claude request folded from every frame that names it, and the usage that request settled on.
+"""One Claude request folded from the frames its collector hands it, and the usage that request settled on.
 
-What the frames carry is pinned to Claude Code 2.1.295, the captures the run accounting is: an API message prints a
-`message_start` stream event and one `assistant` frame per content block, each repeating the usage it started with,
-and a `message_delta` stream event naming it through its wrapper's `api_message_id` and carrying its final output
-count, thinking included. So a message is folded counter by counter. Its input, cache-read, and cache-write counters
-are the same on every frame that reports them: a repeated frame adds nothing, and two disagreeing make that counter
-`conflicting`. Its output and thinking are settled: a closing `message_delta` replaces the counts the message started
-with rather than adding to them, two closing reports disagreeing contradict each other, and a message no closing
-report reached keeps its start counts as provisional. A closing report that breaks out the thinking but reports no
-output settles the thinking alone (`message-delta-partial`): the output is missing rather than the start count, which
-a final thinking count beside it would contradict. Where `modelUsage` settled a subagent message's output instead, the
-frames' start count stays what was reported and the settled count is what the request is normalized from, beside any
-thinking a closing report gave.
-
-A subagent hand-back is the output of the message that closed the subagent, which printed no frame of its own, so it
-is observed by its output and thinking alone and is final as soon as it is reported. Its input and cache counters are
-never recorded: they are kept apart only to check that a `modelUsage` settlement summing them reads them as whole
-counts too.
+A request is folded counter by counter. Which counters its frames share, which a closing report, a `modelUsage`
+settlement, or a hand-back settles, and what stays provisional are in the "Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -102,7 +88,7 @@ class Names:
 
     def session(self, process: str | None) -> str | None:
         """The session the request is in, as `one_name` reads it: the one its frames named -- `REFUSED` where they named
-        only refused ones -- else `process`, the process's, `REFUSED` too where the process named only refused ones."""
+        only refused ones -- else `process`, the process's, `REFUSED` too where that is one it refused."""
         return process if self.session_id is None else self.session_id
 
     def read(self, position: int, session: str | None) -> request_models.MarkerRead:
@@ -145,10 +131,7 @@ def handback_names(
     event: dict[str, Any],
     handback: dict[str, Any],
 ) -> Names:
-    """What one subagent hand-back names: its agent and the model it resolved to, on its `tool_use_result`.
-
-    An agent, model, or session this collection refused reads `REFUSED`, as a message frame's does.
-    """
+    """What one subagent hand-back names: its agent and the model it resolved to, on its `tool_use_result`."""
     return Names(
         session_id=metadata.first_text(event, SESSION_PATHS),
         agent_id=metadata.first_text(handback, _HANDBACK_AGENT_PATHS),
@@ -176,13 +159,13 @@ class SettledUsage(NamedTuple):
 
 @dataclass
 class RequestFold:
-    """Everything the stream said about one request, in the order it said it.
+    """What the frames folded into one request said about it.
 
-    `position` is the line the request was first printed on, `branch` the subagent call whose branch it is on -- None
-    on the lead thread, or for a subagent whose call this collection refused to name, which `subagent` still marks --
-    `key` the key the trajectory's settlement knows it by, where it knows it at all, and `turn` the trajectory turn an
+    `position` is the line of the first frame folded into it, `branch` the subagent call whose branch it is on -- None
+    on the lead thread, or for a subagent whose call is unnamed or refused, which `subagent` still marks --
+    `key` the key the settlement is asked for it by, None where it has none, and `turn` the trajectory turn an
     `assistant` frame of it was numbered under, by the turn key in `turn_key` -- its link only where that key is `key`,
-    the turn settled as it is. `prompt` holds a hand-back's input and cache counters, which its observation never
+    the one its turn settles under. `prompt` holds a hand-back's input and cache counters, which its observation never
     records. `disputed` names what two of its frames named apart, each kept as the first it kept: `BRANCH` for two
     calls or two agents -- a call or agent this collection refused being never one it kept, which `refused_call`
     records for a call -- so which subagent's it is stays unknown, `SESSION` for two sessions, or two it refused, and
@@ -206,11 +189,11 @@ class RequestFold:
 
     @property
     def reported(self) -> bool:
-        """Whether any frame of the request carried a counter."""
+        """Whether any frame folded into the request carried a counter its observation records."""
         return bool(self.shared or self.start or self.final)
 
     def labelled(self) -> tuple[str, str]:
-        """What the request is called, and what kind of name that is: an id the stream gave, or else its first line."""
+        """What the request is called, and what kind of name that is: an id it kept, or else its first line."""
         if self.handback and self.branch is not None:
             return f"handback:{self.branch}", request_models.HANDBACK_CALL
         if self.names.message_id is not None:
@@ -223,11 +206,7 @@ class RequestFold:
         """Fold one frame's names and counters; False where it names another agent than an earlier frame.
 
         The settled counters fold as a start or a closing report and the rest as shared, except that a hand-back
-        observes its message's output alone, so the rest of its counters are kept apart as its prompt. Two frames naming
-        different agents leave whose subagent it is unknown, as two naming different calls do, and so, with no conflict
-        shown, do two naming agents this collection refused; two naming different sessions, or two it refused, leave
-        which session it is in unknown, and two naming different models the model it ran on in dispute. Each keeps the
-        name given first.
+        observes its message's output alone, so the rest of its counters are kept apart as its prompt.
         """
         disputed = self.names.disputed(names)
         self.disputed.update(disputed, self.names.untold(names))
@@ -262,7 +241,7 @@ class RequestFold:
 
         The joined request is first printed where this one was, keeps the names this one gave first, and folds every
         counter the other reported as a repeated frame of it would. Of the two turns, it keeps the one numbered under
-        `key` -- the turn holding its settled output -- and failing that the one this request gave first.
+        `key` -- the turn settled under it -- and failing that the one this request gave first.
         """
         numbered = later.turn_key == key or self.turn is None
         if numbered and self.turn_key != key:
@@ -280,9 +259,7 @@ class RequestFold:
     def counts(self, *, output: bool) -> tuple[int, ...] | None:
         """The request's context input, cache reads, cache writes, and -- where `output` -- output, as read here.
 
-        None where any of them is no whole count here: the run accounting reads some counters this collection cannot
-        -- a fraction as the whole number it truncates to -- and leaves out some it can, such as a lifetime spelled as
-        a string, so a settlement it derived is held to the counts this collection reads instead.
+        None where any of them is no whole count here.
         """
         fields = _normalized({**self.prompt, **self.shared, **self.start, **self.final}).fields
         names = _SETTLEMENT_FIELDS if output else _PROMPT_FIELDS
@@ -295,8 +272,7 @@ class RequestFold:
     def usage(self, reconciled: int | None) -> SettledUsage:
         """The usage the request settled on, `reconciled` the output `modelUsage` settled it to where it did.
 
-        A closing report's output outranks that settlement, which only ever settles a message no closing report gave an
-        output; what a closing report did give -- its thinking -- is kept either way.
+        A closing report's output outranks that settlement, and the thinking one gave is kept either way.
         """
         if self.handback:
             return SettledUsage(self.final, self.final, request_models.FINAL, claude_requests.SETTLED_BY_HANDBACK)
@@ -314,10 +290,7 @@ class RequestFold:
 
 
 def place_call(request: RequestFold, metadata: Metadata, raw: Any, *, subagent: bool) -> bool:
-    """Place `request` by the call one frame named as `raw`; False where it names another call than an earlier frame.
-
-    A call named by a value this collection refused -- too long to keep, or no string -- is never one it kept.
-    """
+    """Place `request` by the call one frame named as `raw`; False where it names another call than an earlier frame."""
     branch = metadata.text(raw)
     refused = branch is None and raw is not None and raw != ""
     return request.placed(branch, subagent=subagent, refused=refused)

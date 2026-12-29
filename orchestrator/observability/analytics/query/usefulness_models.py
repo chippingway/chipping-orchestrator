@@ -2,27 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a review usefulness read answers with: the linked rows, the scores and coverage, and the runs behind them.
 
-`RubricScores` is one rubric version's score distribution beside the
-denominators it has to be read against: the findings delivered to the
-responses whose delivered count is known, how many of those no synced valid
-score names, how many responses state no delivered count at all, how many
-explanations were cut, and how many responses arrived incomplete. A response
-whose records state no rubric -- one that scored nothing -- is grouped under
-None, so its unscored findings are counted without being filed under a rubric
-nobody recorded.
-
-`CollectionGaps` counts what the records could not link: reviews no batch
-arrived for, reviews holding fewer findings than their counting batch declared
-and did not omit or whose every batch records a failed step, incomplete
-responses, responses naming no review, batches naming no review reference,
-records of the current version lacking a field a link needs, and records of
-another observation version, which are counted and never read.
-
-`AgentRun` is one invocation the records name, beside its run record where
-one is joined by invocation identity: its costs, token total, input and
-output token counts, duration, and exit status are read off that record
-alone. `RunTotals` folds runs counting
-each invocation once, however many findings, responses, or roles it has.
+What each gap in `CollectionGaps` counts is in the review usefulness read
+section behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -45,10 +26,7 @@ class RubricScores:
 
     `delivered` and `unscored` count only the responses whose delivered count
     is known; `unknown_delivered` counts the rest, whose scores are in
-    `scores` all the same. `unscored` is the delivered findings no synced
-    valid score names: one the reply left unscored, scored invalidly, or
-    scored in a record a partial write lost before the sync each counts, so
-    it is a collection count, not a judgment that the finding went unread.
+    `scores` all the same. `unscored` counts as `ReviewResponse.unscored` does.
     """
 
     rubric_version: int | None
@@ -68,7 +46,7 @@ class RubricScores:
 
 @dataclass(frozen=True)
 class CollectionGaps:
-    """What the selected records could not link, each counted once."""
+    """What the selected records could not link, by kind."""
 
     orphan_reviews: int = 0
     incomplete_reviews: int = 0

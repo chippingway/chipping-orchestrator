@@ -2,47 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a day of usage is counted into before any of it is drawn.
 
-The series a usage figure is built from arrives as one row per `(day, event)`,
-so several rows land on the same date. The roll-up here is the single place
-those rows become a day: every point is added into the bands its day already
-carries, together with the runs whose token total is unknown and the amount
-its runs state.
-
-The bands split each row's known non-overlapping token total, never its raw
-counters: the cache band is the cache counters inside that total, the output
-band its output, and the input band what is left -- the input no cache
-answered. A stack of the three is therefore exactly as tall as the known total
-the token tile reports, and a Codex run's cached tokens, which its provider
-counts inside its input, sit in the cache band alone rather than in both. A run
-whose total the evidence leaves unknown is in no band, since nothing says
-whether its cache counts sit inside its input; it is counted under
-`UNKNOWN_TOTALS` instead, so the day can be marked as a subtotal.
-
-The per-backend stack arrives from a read of its own, issued in a later wave
-than the series, so it carries its own count of the runs whose total is
-unknown: `BackendDailyTokens` reads as a mapping of each day to its backends'
-known totals -- what the stack, its axis, and its day span walk -- with that
-read's unknown runs per day beside it. A sync landing between the two waves can
-leave the series and the per-backend read disagreeing about a day, so the
-marker over a stack is counted off the read that stack was drawn from.
-
 The band names are declared here rather than spelled at each call site,
 because the same keys are the accumulator's slots, the stack's trace order, and
 the input to the axis maximum -- a second spelling of "cache" would roll up
 into a band no trace reads. `BACKEND_MODE` sits with them because the mode a
 page switches the stack with is compared in more than one owner.
-
-A day's cost is its runs' cost cohort, folded across the day's events with
-`fold_cohorts` so the hover can word it with the status the day earns. The
-amount it plots at is every basis's contribution added -- the amount the
-headline states -- and a day whose runs stated none plots at zero only where
-there was nothing to price; an unpriced day, or one whose runs recorded an
-amount nowhere, leaves a gap in the line rather than a zero that reads as free
-work.
-
-The daily total is tokens only. Cost rides the figure's secondary axis under
-its own range, so folding it into the stack's height would scale the token
-axis by a number drawn in dollars.
 """
 from __future__ import annotations
 
@@ -126,7 +90,7 @@ def daily_cost_cohorts(
 
 
 def plotted_spend(cohort: CostCohort) -> float | None:
-    """Where a day's cost line point sits: its stated amount, zero where nothing was priced, a gap where unpriced."""
+    """Where a day's cost line point sits: its stated amount, zero where there was nothing to price, a gap otherwise."""
     stated = cohort.evidence.total_usd
     if stated is not None:
         return stated

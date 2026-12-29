@@ -2,30 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """How much of a window's spend was attributed, drawn as one bar.
 
-The bar is drawn inside the page's Cost details section, beside the run
-counts and source amounts it qualifies, and answers whether the money
-everywhere else on the page can be trusted:
-each segment is one `cost_source` -- what the parser could price, and what it
-could not -- and its width is that source's share of the window. Share is read
-in tokens whenever the window carries any and every run in it has a known token
-total, because a handful of high-token runs can dominate spend while looking
-like a thin slice of the run count. A window holding a run whose total the
-evidence leaves unknown falls back to run share instead: its source's known
-subtotal would otherwise shrink that segment toward nothing, hiding exactly the
-runs nobody could measure. So does a window with no token volume at all, and a
-window with neither falls back to a denominator of one so an empty bar renders
-flat rather than raising on a page opened to find out why it is empty.
-
-A segment carries both of the strings it appears in -- the slice of the bar and
-the entry in the legend beneath it -- because the two share a color and a
-percentage, and building them apart is where a legend could start naming a
-width the bar above it does not have. The tint comes off the theme the caller
-hands in, resolved against the sources present in this window, so the caller's
-own palette is what a source is recognized by across both.
-
-Every cost source reaches this owner off the sink rather than out of this
-repository, so the name is escaped into the bar's tooltip and the legend line
-alike.
+A segment is sized by token share, since a few high-token runs can dominate spend
+at a thin slice of the run count, and by run share where a run's token total is
+unknown or the window carries no tokens.
 """
 from __future__ import annotations
 
@@ -40,6 +19,8 @@ from orchestrator.observability.analytics.query.cost_models import (
 
 @dataclass(frozen=True)
 class CoverageSegment:
+    """One source's slice of the bar and its legend entry, built together so the two share one percentage and color."""
+
     bar_html: str
     legend: str
 
@@ -47,6 +28,10 @@ class CoverageSegment:
 def cost_coverage_weights(
     rows: Sequence[CostCoverageRow],
 ) -> tuple[list[int], int]:
+    """The weight each row is drawn at, and the total those weights are shares of.
+
+    The total is one where the rows carry neither tokens nor runs, so the bar draws empty rather than dividing by zero.
+    """
     total_tokens = sum(int(row.total_tokens or 0) for row in rows)
     tokens_known = not any(row.unknown_token_runs for row in rows)
     if total_tokens > 0 and tokens_known:

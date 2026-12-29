@@ -2,42 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Where a window's spend landed across the lifecycle, as two paired bars.
 
-The two figures answer the same question along different axes -- which stage of
-the issue lifecycle the money went to, and which review cycle it went to -- so
-they are drawn beside each other rather than one under the other, and an
-operator reads them as one comparison. The columns are split 7:5 rather than
-evenly because the stage axis carries the wider vocabulary: a full stage name
-needs the room that a round bucket, which is a digit or `6+`, does not.
-
-Each figure is closed by a note beneath it rather than left to its hover alone:
-what its bars add up to, worded on one line the way every amount on the page is
--- the figure and the short status the panel's runs earn. What the sources
-behind it are, and that the cache and non-cache segments are an allocation by
-token share rather than a measured cache charge, are explained once in the Cost
-details section rather than under each panel. A panel with no bar to sum notes
-nothing.
-
-Both figures are pinned to one height: whichever of the two needs more, as
-each chart owner measures its own -- a full row per bucket beneath the band its
-legend lines take, a review row tall enough for two bars. A horizontal bar
-family sizes itself by its own row count, so two panels left to size themselves
-would stand at different heights the moment one axis had more buckets than the
-other, and a height counted off the rows alone would hand the legend band out
-of the rows' share, which is how a column's two-line labels come to overlap.
-
-Streamlit is the caller's, handed in as a parameter, so this owner does not
-name it. Both figures come off the chart owners directly, the way the header
-above them comes off the markup owner: a panel is the card and the figure
-inside it together, and a builder handed in would let the two be assembled from
-different chart families -- which is how a pair pinned to one height ends up
-drawn by two that measure it differently. Neither builder names Plotly at
-module scope, reaching it inside its own call instead, so importing this owner
-still works in the default install that does not carry it.
-
-The Plotly configuration is read off the owner that holds it at call time
-rather than bound here: it is the same decision for every figure on the page,
-and it is handed over as a plain dict since that owner publishes a read-only
-proxy Plotly cannot serialize.
+The columns are split 7:5 because a stage name needs the room a round bucket
+does not.
 """
 from __future__ import annotations
 

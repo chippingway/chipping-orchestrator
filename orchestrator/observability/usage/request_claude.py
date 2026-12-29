@@ -1,54 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Claude request usage: one observation per API message the process's stream printed, and one per subagent hand-back.
+"""Claude request usage: one observation per API message or subagent hand-back the bounded collection holds usage for.
 
-What a message's frames count is pinned to Claude Code 2.1.295, the captures the run accounting is. A message prints
-one `assistant` frame per content block, all under its `message.id`, so its blocks are one observation however many
-it has, while two messages reporting equal counts stay two. Its counters are folded on `request_claude_messages`: the
-closing `message_delta` settles its output, replacing the count it started with, and one no closing report reached
-stays provisional. The run accounting and the trajectory's turns settle through the same `ClaudeTurnUsageBuilder`
-the stream fold feeds every event to, so a subagent message is settled through `modelUsage` only where they settle it
--- as the model's sole open message, its input and cache totals matching what the stream printed -- and only where
-that settlement sums every request this collection holds and this collection's own counts reproduce it. It records
-that provenance, while one that evidence leaves ambiguous keeps its provisional start count. Nothing divides a
-`result.usage` or `modelUsage` total among requests or makes one request of it: a stream reporting usage only in
-aggregate has no observation and an `aggregate-only-usage` gap.
-
-A subagent prints its messages under the call that launched it but no stream events -- a frame naming its agent
-without that call is still the subagent's, on a branch of its agent -- and the message that closes it prints no frame
-at all: the lead thread's hand-back for that call carries its usage. That hand-back is an observation
-of the closing message's output alone (`request-output` scope, an `output-only-observations` gap), correlated by the
-call it answers and the subagent's `agentId`, and numbered after every message turn exactly where the trajectory's
-turns number it -- where some closing `message_delta` settled a message at all.
-
-Only this process's stream is read, so a resumed run's observations are its own, and so are an ID-less run's:
-attributable to the process that printed them whatever identity the stream left out. A request's model and metadata
-come from its own frames, never another's: a lead-thread message naming no model falls back to the process's `init`
-model and then the configured `--model`, while a subagent's message or hand-back naming none stays `unestablished`,
-and so does any message whose frames named only a model this collection refused -- too long to keep, or no string --
-since the model it ran on is unknown rather than unnamed. Where the `init` frame named only such a model, a lead-thread
-message naming none still falls back to the configured one, but no comparison of its context input takes that for the
-model it ran on, which is as unknown.
-The process's session, CLI version, and the context window its last `modelUsage` reports for a request's model are
-the process's own, so they hold for every request of it -- its session, where the stream names none, the one the run
-was launched to resume. A request whose frames name no message id is known by its
-request id, and failing that by the line first printing it; a hand-back answering no named call by its line. Each
-branch -- the lead thread, or one subagent call -- keeps its own order, never ordered against another; a message
-naming another model than the previous one on its branch is a `model-change` marker, and a `compact_boundary` frame a
-`compaction` one, on the branch a message naming the same call and agent is on. A subagent's request naming neither a
-call nor an agent this collection kept is on no established branch, since nothing tells it apart from another's. One
-whose frames named two calls or two agents -- a call or agent too long to keep beside one kept among them, or two
-too long to keep -- holds its place in the order of the call it kept, but whose it is stays unknown: it is compared with
-no request, nor is the next one there with it, and it names no model of that branch. Two requests of one call naming two
-agents are compared with each other no more. A message whose frames named two models -- one too long to keep among them
--- keeps the first it kept, its model in dispute, so its context input is compared with no other request's either, and
-it is no model change nor the model a later one changes from.
-
-The trajectory's turn numbering and its settlement are read only where this collection read every line the
-trajectory parse did: a scan a bound cut short, or one skipping a line too long to read, may have missed a frame they
-counted, so it links no turn and settles nothing through `modelUsage`. Where the turn builder was dropped at the
-correlation bound, the turns it linked before stay, while no hand-back turn is numbered and nothing is settled through
-`modelUsage`, both of which need every message the stream printed.
+Each request the stream fold (`request_claude_stream`) holds becomes an observation here where it is `reported`, with
+its branch, identity, and model, settled through `modelUsage` only where this collection's own counts reproduce that
+settlement (`_holds`). What each rests on, and what leaves it unknown, is in the "Request usage observations" section
+behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -91,9 +48,9 @@ class Observations:
     """The observations a fold's requests become, in the order the stream first printed them, each branch's apart.
 
     `session` is the process's session: the one its stream named -- `REFUSED` where it named only refused ones -- else
-    the one it was launched to resume. `linked` says whether the trajectory's numbering and settlement are read at all;
-    where they are, `reconciled` is the output `modelUsage` settled each message key to, and `handback_turns` the turn
-    each hand-back key is numbered.
+    the one it was launched to resume. `linked` says whether the trajectory's numbering is read at all;
+    where its builder stayed within its bound too (`TurnFeed.whole`), `reconciled` is the output `modelUsage` settled
+    each message key to, and `handback_turns` the turn each hand-back key is numbered.
     """
 
     fold: StreamFold
@@ -192,7 +149,7 @@ class Observations:
     def _model(self, request: RequestFold) -> tuple[str | None, str]:
         """The model a request's own frames name; on the lead thread alone, the process's or the configured one.
 
-        A model its frames named that this collection refused leaves it unknown, never one the process named.
+        Where the only models its frames named were refused it is unknown, never the process's or the configured one.
         """
         named = request.names.model
         if named:
@@ -207,16 +164,12 @@ class Observations:
         return None, request_models.UNAVAILABLE
 
     def _changed(self, branch: Branch, request: RequestFold, key: request_models.BranchKey | None) -> None:
-        """Mark a request naming another model than the previous one its branch named, within the marker bound.
+        """Mark a request naming another model than the one its branch keeps, within the marker bound.
 
-        The marker counts on `key`, the branch the request's own observation is on. A request whose frames named two
-        subagents holds a place on the branch of the one named first but may be the other's, and one whose frames named
-        two models ran on neither as far as this collection knows, so neither names a model of that branch's, nor does
-        one whose frames named two sessions. The branch keeps only the last request naming a model on it, so a model a
-        request of another agent or session named last -- or of a refused one, beside another refused -- is no earlier
-        model of this request's, and no marker is counted between them. The marker is read from both requests (`read`),
-        each in the session its frames named -- a refused one never any kept -- else the process's, as its observation
-        is, and only where the two can be one context's (`Names.one_context`).
+        The marker counts on `key`, the branch the request's own observation is on. A request with any of `_UNMARKED`
+        disputed is neither marked nor kept. Of the others naming a model, the branch keeps only the last, so where
+        that one cannot share this one's context (`Names.one_context`) no
+        marker is counted between them.
         """
         model = request.names.model
         if not model or request.disputed.intersection(_UNMARKED):
@@ -247,7 +200,7 @@ class Observations:
 
 
 def _model_totals(process: Process, model: str) -> tuple[int, ...] | None:
-    """The context input, cache reads, cache writes, and output the last `modelUsage` reports for `model`, as read here.
+    """The context input, cache reads, cache writes, and output `Process.model_usage` reports for `model`, as read here.
 
     None where any total a settlement reads is no whole count here.
     """
@@ -264,8 +217,7 @@ def _holds(fold: StreamFold, model: str, settled: SettledRows, output: int) -> b
     """Whether the counts this collection reads settle `model`'s open message to `output`, as the accounting did.
 
     The settlement is recomputed from them: the model's totals must equal what the summed requests' prompts add up to
-    class by class, and what its output total leaves beyond the other requests' outputs must be `output`. The
-    accounting reads some counters differently -- a fraction truncated, a string-spelled lifetime left out -- so a
+    class by class, and what its output total leaves beyond the other requests' outputs must be `output`. A
     settlement this collection's own counts do not reproduce is evidence it refuses.
     """
     totals = _model_totals(fold.process, model)
@@ -284,8 +236,7 @@ def _holds(fold: StreamFold, model: str, settled: SettledRows, output: int) -> b
 def _reconciled(fold: StreamFold, settled: SettledRows) -> dict[str, int]:
     """The output `modelUsage` settled each message key to, where this collection's own counts reproduce it.
 
-    Only a settlement summing every request this collection tracked settles any: one the stream printed but the
-    settlement left out could hold the remainder it found.
+    Nothing is settled unless that settlement sums every request the fold holds (`TurnFeed.sums_all`).
     """
     if not fold.turns.sums_all(fold.requests.summable(), settled):
         return {}
@@ -323,7 +274,7 @@ def _reasons(fold: StreamFold, observations: Observations) -> MappingProxyType[s
 
 
 def _limitations(fold: StreamFold, samples: list[request_models.RequestObservation]) -> tuple[str, ...]:
-    """What the source never reports, and the identities and metadata this stream left out."""
+    """What the source never reports, and the identities and metadata this collection lacks, each by its own test."""
     identities = [sample.identity for sample in samples]
     # A session the stream left out is left out though the session the run resumed stands in for it.
     sessions = [request.names.session_id for request in fold.requests.held.values() if request.reported]
@@ -347,7 +298,6 @@ def collect(stdout: str, fallback_model: str | None = None, resumed: str | None 
     fold = StreamFold.read(stdout)
     session = fold.process.session_id
     if session is None:
-        # One too long to keep is refused, as the stream's own would be, never taken for none.
         kept = fold.process.metadata.text(resumed)
         session = REFUSED if kept is None and resumed else kept
     observations = Observations.built(fold, fallback_model, session)

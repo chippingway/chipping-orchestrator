@@ -3,17 +3,10 @@
 """Decode the attachment spans supplied by the workflow on the original developer reply.
 
 The workflow owns the placement and header reserved in public text. HEADER_FIELDS
-describes the fields it hands the decoder, ending at LF, CRLF or the end of the
-reply. An interior carriage return belongs to the payload.
-
-A reader is asked for a kind (`placed`) and accepts one line of it wholly
-before the first report marker. Two lines of one kind are ambiguous even if
-they name different versions; a line of each kind may stand in one reply. The
-task-snapshot reader also diagnoses kinds no reader is asked for where the
-reply contains no task snapshot, never a finding-assessments line, which is
-`assessments`'. A current snapshot payload must contain exactly one nonblank
-string member named description. Live collection skips replies with no
-candidates. A direct read of zero spans reports missing.
+describes the fields it hands the decoder. A reader is asked for one kind
+(`AttachmentLines.placed`), so a line of each kind may stand in one reply. What a
+snapshot's line holds, and what refuses one, is the Task snapshot records section behind
+`docs/observability.md#analytics-sink-analytics_log_path`.
 
 All offsets refer to the original reply so redaction can mask credentials crossing
 a line boundary or spelled with JSON escapes inside the description.
@@ -66,7 +59,6 @@ _Span = tuple[int, int]
 # Attachment lines as the workflow located them.
 _Lines = tuple[re.Match[str], ...]
 
-# The header field naming a line's kind.
 _KIND = "kind"
 
 # Each kind a reader is asked for, the version it reads, and how long its line may be.
@@ -102,7 +94,6 @@ class Problem(StrEnum):
     MISPLACED = "misplaced"
     DUPLICATE = "duplicate"
     OVERSIZED = "oversized"
-    # A finding-assessments line where the prompt delivered no finding.
     UNREQUESTED = "unrequested"
 
 
@@ -123,7 +114,7 @@ class SnapshotReading:
 
     `description` is the one attachment's, as decoded and unbounded, or None
     where the reply carries none that reads; it never carries one beside a
-    problem. `found` counts every attachment line in the reply, read or
+    problem. `found` counts the lines the snapshot's reader takes (`AttachmentLines.read_by`), read or
     refused. `written_at` is the `(start, end)` span of the reply the
     description's JSON string is written in, its quotes aside, beside a
     description and only there.
@@ -139,11 +130,7 @@ class SnapshotReading:
 class AttachmentLines:
     """Versioned header and payload matches in the original reply, with the first report marker that places them.
 
-    The workflow names that marker: the first its framing leaves unfenced, or,
-    in a reply only finding-assessments lines are withheld from, the first
-    the report reader takes in its public text. A reply without such a marker
-    has its boundary at the end. Redaction needs the whole original message
-    because a credential can extend across a span's edge.
+    The workflow names that marker, or the reply's end where it finds none.
     """
 
     message: str
@@ -151,7 +138,7 @@ class AttachmentLines:
     lines: tuple[re.Match[str], ...]
 
     def read_by(self, kind: str) -> _Lines:
-        """The lines the reader asked for `kind` reads: that kind's, and the snapshot's each kind none asks for."""
+        """The lines the reader of `kind` takes: its own kind's; the snapshot's takes unknown kinds' too."""
         if kind == TASK_SNAPSHOT:
             others = set(_KINDS) - {kind}
             return tuple(line for line in self.lines if line.group(_KIND) not in others)

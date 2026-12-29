@@ -1,8 +1,8 @@
 # Analytics read model and dashboard
 
 Everything that reads the [analytics database](analytics-database.md) back: the connection-injectable query layer the
-page is built on, the page composition itself, and the labeled banner every empty or misconfigured case surfaces as
-instead of an exception. Both are observation-only and independent of the polling tick — the dashboard opens no GitHub
+page is built on, the page composition itself, and the labeled banners its empty and error states surface as.
+Both are observation-only and independent of the polling tick — the dashboard opens no GitHub
 session, writes no Postgres row, and can be pointed at a managed endpoint without touching the orchestrator's
 deployment.
 
@@ -38,8 +38,8 @@ or stage selection, each with `ValueError` before dialing. `requests.py` owns `R
 else a fresh connection from `connect` (or the default factory) on `db_url` (or the configured URL) — and `answer_read`,
 the skeleton every read shares: it returns the read's empty answer without dialing when the read marks its selection
 excluded — an event filter leaving no finished run for a read that pins them, a cleared multiselect on the issue trace,
-a non-positive row cap on either capped listing — or no database is configured, and otherwise runs the read's
-projection, its own inputs bound into it, on `execution.py`'s `ReadQuery`. A selection a read does not mark reaches its
+a non-positive row cap on either capped listing — or has neither a `conn` nor a URL, and otherwise runs the read's
+projection, its own inputs bound into it, on `execution.py`'s `ReadQuery`. A selection past both checks reaches its
 projection, which decides for itself: the throughput and recent-run projections return nothing for a cleared stage
 selection before any SQL runs, while the summary, time-series, stage, and repository rollups run a query whose predicate
 matches nothing for a cleared multiselect. Both connection paths resolve an omitted `db_url` through
@@ -66,9 +66,9 @@ code — the cost-cohort and token-share owners, the `usage/` package, and, for 
 owner's `RecordedInvocation` — so importing a row never costs a connection factory, the configuration behind an
 omitted `db_url`, or the driver behind those.
 `activity_models.py` owns the time-bucketed cells (`BackendDailyTokensRow`, `HourlyHeatmapPoint`, `ThroughputDayRow`);
-`overview_models.py` what a page frames a window with — `FilterOptions`, `DataExtent`, and `Summary` construct bare so
-an unset `ANALYTICS_DB_URL` still renders a page, while `TimeSeriesPoint` requires the `(day, event, count)` key its
-cost and token aggregates hang off; `cost_models.py` the spend breakdowns
+`overview_models.py` what a page frames a window with — `FilterOptions`, `DataExtent`, and `Summary` construct bare,
+as the empty answers `answer_read` returns for their reads, while `TimeSeriesPoint` requires the `(day, event, count)`
+key its cost and token aggregates hang off; `cost_models.py` the spend breakdowns
 (`ReviewRoundBucketRow`, `BackendEfficiencyRow`, `RepoBreakdownRow`, `CostCoverageRow`), each group's spend the
 `CostCohort` its runs fold to, and the unpriced runs counted per model and reason (`UnpricedReasonRow`);
 `run_models.py` the run,
@@ -112,8 +112,8 @@ and output counters inside them), `repo_breakdowns.py` (each repository's cohort
 `done` / `rejected` terminals, the stage-selection intersection, and the two short-circuits that leave nothing to
 count).
 
-**Breakdown-read owners.** `breakdown_reads.py` owns the remaining six, the ones whose grouping key the rollup threw
-away — `get_review_round_breakdown`, `get_cost_coverage`, `get_unpriced_reasons`, `get_compaction_totals`,
+**Breakdown-read owners.** `breakdown_reads.py` owns the remaining six, the ones the rollup does not
+answer — `get_review_round_breakdown`, `get_cost_coverage`, `get_unpriced_reasons`, `get_compaction_totals`,
 `get_backend_daily_tokens`, and `get_hourly_heatmap`. Three read per-run facts a day bucket aggregated over, so they
 scan `analytics_agent_runs`; the heatmap needs the hour that bucket rounded off, and the unpriced-reason count and the
 compaction total the `extras` blob only the events table holds, so all three stay on `analytics_events`. It decides
@@ -128,7 +128,7 @@ observed, and `CompactionTotals`, the one result it answers with, declared besid
 per-`(day, backend)` token cell), and `hourly_heatmaps.py` (the UTC normalization and the bound offset).
 
 **Skill-read owners.** `skill_reads.py` owns three more — `get_skill_trigger_rates`, `get_skill_trigger_matrix`,
-and `get_skill_adoption`. Their fact is not a column: a skill name, a repository's offered set, and one run's load
+and `get_skill_adoption`. Their fact is not a column: a skill name, a run's offered set, and one run's load
 count ride in an `agent_exit` row's `extras` JSONB, which neither the rollup nor the agent-run view carries. All three
 therefore scan `analytics_events` and pin `conditions.py`'s `AGENT_EXIT_CONDITION` themselves, so an events selection
 that excludes `agent_exit` returns without dialing rather than running a query whose two conditions contradict; the
@@ -238,7 +238,7 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   excludes both terminals.
 - `get_filter_options` (base table) — distinct repos / events / stages / backends / agent_roles for dropdowns. All
   five columns pulled in a single `UNION`'d round-trip with rows tagged by their column.
-- `get_data_extent` (base table) — min / max `ts` so the sidebar date picker defaults to a window that contains rows.
+- `get_data_extent` (base table) — min / max `ts` so the date inputs default to a window that contains rows.
 - `get_recent_agent_exits` (base table) — newest rows filtered to `event='agent_exit'`, each carrying its
   non-overlapping `total_tokens` (`None` where its evidence leaves it unknown) and its stored `cost` as a
   `CostEvidence` (`EVENT_RUN_COST_SQL`): a CLI-reported amount as its record ranked it ahead of any estimate, an
@@ -247,8 +247,8 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   `unpriced_reasons` its record wrote into `extras`, read through `usage.unpriced.stated_reasons`, so only an entry
   the current vocabulary writes is a reason and a row recorded without them states none, and the process its record
   named as `invocation`, read through `analytics/invocation_identity.py` as a `RecordedInvocation`: `None` for a row
-  recorded without one or whose stored JSONB value is in any shape but the current writer's, never inferred from its
-  session or round ([`event-streams.md`](event-streams.md#agent_exit-records)).
+  recorded without one or whose stored JSONB value decodes to any shape but the current writer's, never inferred from
+  its session or round ([`event-streams.md`](event-streams.md#agent_exit-records)).
 - `get_skill_trigger_rates` (base table) — per-`(agent_role, backend)` skill-trigger aggregate: `runs`, `skill_runs`
   (rows whose `extras` carries a `skills_triggered` key), and `total_triggers` (`SUM` of `skills_triggered_count`), with
   a derived `rate` property. Reads the base table because the skill fields live in `extras JSONB`, which the rollup does
@@ -338,8 +338,9 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   correlated by (`agent_spec`, `session_id`, `resume_session_id`, `review_round`, `retry_count`, `timed_out`) and the
   row's decoded `extras` blob, where a park's `reason`, `route`, `pr_number`, and `sha` ride — see
   [`event-streams.md`](event-streams.md#analytics-sink-analytics_log_path). A NULL column — most events fill few of
-  them — reads as `None`; a NULL blob (a record with nothing outside the promoted set) and a damaged or non-object one
-  read as an empty mapping, so one malformed row never takes the trace down. The page renders none of them.
+  them — reads as `None`; a NULL blob (a record with nothing outside the promoted set) and one
+  `raw_values.decoded_json` returns as no object read as an empty mapping, so such a row does not take the trace down.
+  The page renders none of them.
 - `get_hourly_heatmap` (base table) — 7×24 weekday/hour activity cells from `EXTRACT(DOW)` / `EXTRACT(HOUR)` over
   `(ts AT TIME ZONE 'UTC') + tz_offset_hours * INTERVAL '1 hour'` (normalizing first guards against a non-UTC session
   timezone re-shifting the buckets) with per-cell event count, the agent runs' summed non-overlapping `total_tokens`
@@ -375,8 +376,8 @@ on the events table only an `agent_exit` row counts as a run. Neither reprices a
   select rather than the newest the run listing shows. Each `{"model", "reason"}` entry of a run's `unpriced_reasons`
   in `extras` counts the run once under that pair (`COUNT(DISTINCT id)`), so a run giving two reasons counts under
   both and the rows overlap; an entry that is no object, names no model, or gives a reason outside the vocabulary
-  `usage/unpriced.py` writes is none. An unpriced run stating no reason that way — every one an earlier build recorded
-  — counts with `reason = None` under each model its `models` names, `unknown` where it names none; nothing
+  `usage/unpriced.py` writes is none. An unpriced run stating no reason that way
+  counts with `reason = None` under each model its `models` names, `unknown` where it names none; nothing
   re-estimates it. A run with no cost evidence is no unpriced run and counts nowhere. Rows come back ordered by `runs`
   DESC, then model, then reason with the unrecorded one last, and the page keeps that order. The event-filter
   short-circuit applies.
@@ -400,25 +401,29 @@ The rollup window helper translates the dashboard's midnight-aligned UTC `[start
 start.date() AND day < end.date()` predicates so the `(day, repo)` index drives a date-range scan. Sub-day-aligned
 bounds collapse to day granularity (the rollup carries no finer resolution), but the dashboard never passes those.
 
-**Connection model.** Each function returns a frozen dataclass or list of dataclasses. `ANALYTICS_DB_URL` unset
-short-circuits every function to an empty / zero-valued result with no connection attempt, mirroring the sync's no-op
-contract. Connection or query failures (driver-level psycopg errors, schema mismatches, network unreachable) are wrapped
-in a single `AnalyticsReadError` whose `__cause__` preserves the underlying exception. The psycopg import is deferred to
-call time inside `default_connect`; tests inject a fake `connect(db_url) -> connection` factory.
+**Connection model.** Each function returns a frozen dataclass or list of dataclasses. A read with neither
+a caller's `conn` nor a URL, once the configuration that URL falls back to resolves, returns its empty / zero-valued
+result with no connection attempt, mirroring the sync's no-op contract. Connection or query failures
+(driver-level psycopg errors, schema mismatches, network unreachable) are
+wrapped in a single `AnalyticsReadError` whose `__cause__` preserves the underlying exception. The psycopg import is
+deferred to call time inside `default_connect`; tests inject a fake `connect(db_url) -> connection` factory.
 
 Every public reader takes its connection as one keyword `connection=ReadConnection(...)`, whose `conn` lets a caller
 (typically the dashboard, inside an `analytics_connection` scope) run many reads on a single shared connection instead
-of paying the ~1 s psycopg handshake per call; absent `conn`, the open-per-call / close-in-`finally` path runs
-unchanged. A caller-supplied `conn` always wins over the URL short-circuit.
+of paying the ~1 s psycopg handshake per query; absent `conn`, each SELECT the reader runs opens a connection of its
+own and tries to close it in a `finally`, so one call can open several. A caller-supplied `conn` always wins over the
+URL short-circuit.
 
 `analytics_connection(*, db_url=None, connect=None)` is a context manager that maintains a single thread-local
 persistent connection. The first `with` block opens the socket (real psycopg connections open with `autocommit=True`);
-subsequent `with` blocks on the same thread reuse it; a broken-connection error (`OperationalError` / `InterfaceError`)
-inside the scope close-and-replaces the cached socket before re-raise. `close_thread_local_connection()` drains it
-explicitly for shutdown hooks or test teardown. The thread-local cache is keyed on the resolved URL: a later `with`
-block on the same thread requesting a different `db_url=` closes the stale socket first. The connection is not part of
-the dashboard's cache key -- the read's name, its `WindowFilters`, and its options -- since a raw `psycopg.Connection`
-is not hashable. Close-time exceptions are logged and swallowed, through the `orchestrator.analytics.connection` logger.
+subsequent `with` blocks on the same thread reuse it; an error that escapes the scope and that
+`connections.is_broken_connection_exc` takes for a torn-down socket evicts the cached one before re-raise.
+`close_thread_local_connection()` drains it explicitly for shutdown hooks or test teardown. The thread-local cache is
+keyed on the resolved URL: a later `with` block on the same thread resolving to another nonempty URL evicts the
+stale socket first, and one resolving to an empty
+URL yields `None` and leaves the cache alone. Each eviction tries to close its socket. The connection is not part of
+the dashboard's cache key: the read's name, its `WindowFilters`, and its options.
+Close-time exceptions are logged and swallowed, through the `orchestrator.analytics.connection` logger.
 That name is spelled out literally in `observability/analytics/query/connections.py` rather than derived from the module
 path, so an operator log filter selects on it regardless of which module the close lives in.
 
@@ -642,8 +647,7 @@ The cards, sections, and listings around those tables:
   labels overlapped.
 - `issue_cost_panel.py` — the second of those sections. It pairs the work with the agent that did it: the window's
   costliest issues ranked on the left and one efficiency card per backend on the right. Its two columns answer an empty
-  window differently, since a window can carry runs the parser could not price while a window with no `agent_exit` row
-  had nothing to run at all.
+  window differently, since a window can match an issue without matching an `agent_exit` row.
 - `reliability_panel.py` — the third. It pairs the money with whether the runs behind it held up: the window's spend by
   repository on the left, closed by a note naming what its bars add up to, and the six run-health tiles over the per-day
   strip of the issues those runs resolved on the right. That strip is handed the window's bounds so a day nothing
@@ -667,18 +671,19 @@ The cards, sections, and listings around those tables:
   a source of runs no evidence totals would otherwise shrink toward nothing — drawn as one bar and the legend beneath it
   inside the Cost details section.
 - `recent_runs.py` — the listing under the four table panels rather than a fifth among them: the runs behind the
-  readings above it, projected into the columns one is scanned by and the offset the sidebar picked — each run's cost
-  read off its stored evidence as its figure and the status that evidence earns, never repriced and never its source,
-  beside it an unpriced run's reasons grouped by model, or `Reason unavailable` for one recorded without them, and its
-  non-overlapping token total beside the raw input and output counters — drawn as `st.dataframe` because a raw listing
-  carries no bar, pill, or sortable heading Streamlit's own table cannot already handle. It opens collapsed so a
+  readings above it, projected into the columns one is scanned by and the offset the activity card picked — each run's
+  cost read off its stored evidence as its figure and the status that evidence earns, never repriced and never its
+  source, beside it an unpriced run's reasons grouped by model, or `Reason unavailable` for one recorded without them,
+  and its non-overlapping token total beside the raw input and output counters — drawn as `st.dataframe` because a raw
+  listing carries no bar, pill, or sortable heading Streamlit's own table cannot already handle. It opens collapsed so a
   window's worth of rows does not push the per-issue drill-down off the screen the page ends on, and a window with no
   `agent_exit` row renders the notice rather than an empty frame.
 - `drilldown.py` — that per-issue drill-down: one issue's events in the order they happened, in the columns one event is
   traced in, which is where an operator lands once a run in the listing raised a question the row cannot answer, each
   run's cost worded as the listing words it and every other event's left empty. It is read outside the cached read
   table and is not cached at all, under the same selection the window's reads are cached under, and it still goes
-  through the scope owner so it runs on the socket the waves above it opened. A repository has to be
+  through the scope owner, so it runs on the rendering thread's own connection, whichever thread or cache answered the
+  waves above it. A repository has to be
   picked before a number narrows anything, since GitHub issue numbers repeat across repositories, and the section names
   the control that answers it; an empty window names the repository, issue, and filters it found nothing under; and a
   failed read banners itself and returns rather than stopping a page whose panels already rendered.
@@ -724,10 +729,9 @@ Setup and launch commands are in the [developer guide](../development.md#analyti
 
 **Page chrome.** A sticky topbar carries the page title with the data extent / repo / event summary on the left and the
 in-range spend on the right, its own status (`Subtotal`, `Completeness unknown`) beside it where it has one.
-A sticky filter bar exposes `3D` / `7D` / `30D` / `All` inline presets (anchored at
+A filter bar exposes `3D` / `7D` / `30D` / `All` inline presets (anchored at
 the data extent's max timestamp and clamped to its min) plus two date inputs for arbitrary windows within the extent.
-The sidebar surfaces a `Custom` preset fallback, a repo selector, event / stage multi-selects, and a `#123` / `123`
-issue-number input.
+The sidebar surfaces a repo selector, event / stage multi-selects, and a `#123` / `123` issue-number input.
 
 **Caching.** Each of the 18 widget reads is issued through one `st.cache_data` function keyed by the read's `PageRead`
 name, the hashable `WindowFilters(start, end, repo, events, stages, issue)` record, and the read's options — the
@@ -736,8 +740,9 @@ every cached query in lockstep and two reads under the same filters never share 
 builds that function under `WIDGET_CACHE_TTL_SECONDS = 60` (1 min), so a window nobody changes goes back to Postgres on
 the first rerun after that minute rather than on every widget interaction. `get_data_extent` and `get_filter_options`
 carry no filter inputs and live in argument-less wrappers under the longer `STATIC_METADATA_TTL_SECONDS = 300` (5 min)
-TTL so the sidebar / topbar only re-hit Postgres when a sync run ingests new events. The per-issue trace is read
-uncached.
+TTL, since the two move with the sync's ingest rather than with a rerun: the recorded extent and the filter options go
+back to Postgres on the first rerun after that runs out. The topbar shows that extent, but its repo and event counts and
+its spend come from the `summary` read, under the one-minute TTL. The per-issue trace is read uncached.
 
 **Two-wave loading.** The 18 widget reads are staged into two waves by the table in `dashboard/read_plan.py`:
 
@@ -788,7 +793,7 @@ section below.
    is marked on top of its stack, counted by the read that stack was drawn from, and the cost line's hover words each
    day as the headline does, a day short of complete spend drawn open, an unpriced one left as a gap, and a day only
    the per-backend read saw left as a gap rather than as a day with no run. Since Plotly neither draws nor hovers a
-   gap, each day whose cost states no amount is marked with a cross on the cost axis' baseline, legended "Cost not
+   gap, each such day is marked with a cross on the cost axis' baseline, legended "Cost not
    stated", whose hover says why — `Unpriced`, `Cost unknown`, or "No cost reading for this day".
 5. Side-by-side `cost_by_stage` and `cost_by_review_round` cards; the stage card stacks each stage bar into its
    non-cache token share, cache token share, and the amount whose token share is unknown, and the review-round card
@@ -805,7 +810,7 @@ section below.
    each ratio qualified or a dash where its sides fall short).
 7. Another 7/5 split: `cost_by_repo` bars (worded as the stage bars are, with the same note beneath) + six-tile
    reliability panel (agent runs / success rate / resolved / rejected
-   / failures / timeouts — all sourced from the same `Summary` window-wide aggregate) above the
+   / failures / timeouts — resolved and rejected off the throughput read, the rest off `Summary`) above the
    issues-resolved-per-day bar chart with explicit zero days backfilled.
 8. 7 × 24 weekday × hour activity heatmap rendering token volume — the runs' known totals, a cell holding a run whose
    total is unknown saying so on hover — with an in-card `UTC` offset selectbox (range `-12
@@ -826,6 +831,8 @@ section below.
    fired surfaces as an explicit (muted) `0` "Runs with skill" cell (and a matching muted `0%` trigger rate) rather than
    a missing row (the cohort `Runs` total is never muted); its headers write `mtx_sort` / `mtx_dir` params (read back
    by `parse_sort` over that declaration) and default to Repo ascending, then Trigger rate descending.
+   Both trigger rates and the adoption rate below are printed rounded to whole points, since each column is compared
+   down its table rather than read off a single row.
    Under that fold-out the adoption cells are drawn in one collapsed `st.expander` per source level, in the order one
    definition shadows another: "Project-level skills · defined in the repository", "User-level skills · installed for
    the operator", and "Harness-level skills · built into the CLI", each rendering the same sortable table over its own
@@ -892,11 +899,13 @@ SQL-level filter when a specific repo is selected AND triggers the drill-down se
 stays inert (GitHub issue numbers are not unique across repos).
 
 **Parallel read fan-out.** Setting `DASHBOARD_PARALLEL_READS=on` (or `1` / `true` / `yes`, case-insensitive) flips the
-18 widget reads from sequential to a `ThreadPoolExecutor` capped at eight workers. Each worker opens its own
-thread-local psycopg connection via `query/connection_cache.py`'s `analytics_connection()` — `psycopg.Connection` is
-not thread-safe,
-so sharing one socket across workers would corrupt the wire protocol. `dashboard/dispatch.py` emits a single INFO log
-line on every dashboard load — `dashboard.load: total=X.Xs reads=18 parallel=true|false` on a full render, or
+18 widget reads from sequential to a `ThreadPoolExecutor` capped at eight workers. A worker opens its own
+thread-local psycopg connection via `query/connection_cache.py`'s `analytics_connection()` for the first read it runs
+that the cache does not answer, and none for a cache hit: psycopg runs
+one connection's queries one at a time, so workers sharing a connection would wait on each other instead of reading
+in parallel. `dashboard/dispatch.py` emits a single INFO log
+line for each load whose widget reads complete — `dashboard.load: total=X.Xs reads=18 parallel=true|false` on a
+full render, or
 `reads=7` when the empty-window short-circuit skips the second wave — so the two paths can be A/B'd with `grep
 dashboard.load streamlit.log`. That line's logger is named `orchestrator._dashboard_read_dispatch` as a pinned
 literal rather than after the module holding the emit, so a handler or level selection aimed at it keeps working
@@ -955,7 +964,7 @@ group.
   table they are accumulated in, the `BackendDailyTokens` mapping the per-backend stack is drawn from together with that
   read's own unknown-total runs per day, the roll-up of a `TimeSeriesPoint` series into one bucket per day and the
   series' own unknown-total runs per day, the fold of a day's cost cohorts, and where a day's cost line point sits (its
-  stated amount, zero where there was nothing to price, a gap where its usage went unpriced).
+  stated amount, zero where there was nothing to price, a gap otherwise).
 - `charts/usage_series.py` — the day span that roll-up produced, the `UsageChartData` / `UsageAxisRanges` shapes it
   travels in with each day's cost cohort and the unknown-total runs of the read the drawn stack came from, the
   completion that gives a day only the per-backend read saw a bucket of its own, and the height each mode measures a
@@ -996,8 +1005,9 @@ changing the orchestrator's deployment.
 
 ## Empty and error states
 
-The dashboard never raises an unhandled exception at the user — every missing-data or misconfiguration case surfaces
-as a labeled banner.
+Once the analytics settings have loaded, an unset database URL, a failed connection or query, and a selection with no
+data each surface as a labeled banner or message. A configuration the settings import refuses, such as a malformed
+`REPOS` or an `ANALYTICS_RETENTION_DAYS` that is no integer, ends the page before any of them.
 
 - `` `ANALYTICS_DB_URL` is not configured. … `` (top-level `st.warning`, app stops) — *env* — `ANALYTICS_DB_URL`
   is unset, empty, or set to `off` / `disabled` / `none`. Set it in the developer checkout's `.env`, or in the launch

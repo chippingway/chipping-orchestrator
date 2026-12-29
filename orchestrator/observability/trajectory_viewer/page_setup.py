@@ -1,28 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What one run of this page settles before anything is drawn.
-
-Three steps, in the order a Streamlit script reaches them. The chrome writes
-the stylesheet both pages share first and this page's after it, because the
-rules that re-declare the KPI grid for five tiles win the cascade on injection
-order rather than on specificity. The refusal is what an install with the sink
-switched off gets: the opt-in banner under an empty topbar, so the page still
-reads as itself, and then a stop -- falling through would draw an empty table
-an operator would read as "nothing ran". The read is one pass over the file,
-and the values a dropdown may offer are collected off the runs it returned
-rather than declared, so a filter can only offer what some run actually carried.
-
-Which file that is comes off the settings holder a caller hands in, the way
-every read of that knob here does: *which* holder answers is the caller's own
-question, so a page composed against a re-parsed one resolves the path that
-one was built for.
-
-The two empty states are worded apart because they are different facts. A file
-with no records at all is usually a sink that was switched on but never written
-to, so the message names what has to happen for a record to appear; a read that
-returned runs the filters then dropped is an operator's own narrowing, so that
-one names the way back.
-"""
+"""The page's chrome, its refusal where the sink is off, and the one read of the file a page is drawn from."""
 
 from __future__ import annotations
 

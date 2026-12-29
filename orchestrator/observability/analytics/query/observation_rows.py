@@ -2,17 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What each current observation record is read back as, and whether it holds what its link needs.
 
-A record is linked only by the references it names, within the repository
-and issue it was stored under. A review batch is linked by its `review_ref`, a
-finding by its `review_ref`, `finding_ref`, and position, and a score by those
-and its score. A record of a developer's
+A record is linked only by the references it names, a `review_ref` within the
+repository and issue it was stored under. A record of a developer's
 response -- a score, or a diagnostic of its scores line -- is also grouped by
 the invocation it came from, so one naming no invocation in the writer's shape
-cannot be told apart from another response's and is left unlinked. A
-`finding-assessments` diagnostic that a line nobody asked for earned is
-nobody's response: its prompt delivered nothing. A review batch carries its
-own diagnostics, which are read beside the `observation_diagnostic` records.
-Every other field is read where present and left None where not.
+cannot be told apart from another response's and is left unlinked.
 """
 from __future__ import annotations
 
@@ -39,8 +33,8 @@ _SCORE = "score"
 
 _CATEGORY = "category"
 
-# A recording step that failed before the append: what it would have written
-# was lost. Spelled as the categories are written.
+# A recording step that failed before the append: the scores or findings it
+# would have written were lost. Spelled as the categories are written.
 FAILED_STEPS = frozenset((
     recorder.Step.PARSE.value,
     recorder.Step.REDACTION.value,
@@ -58,7 +52,7 @@ _NOTHING_NEEDED = ((), ())
 
 
 def responding(record: ObservedRecord) -> bool:
-    """Whether `record` belongs to a developer's response to a delivered change request."""
+    """Whether `record` is part of a response: a score, or a scores-line diagnostic other than `unrequested`."""
     if record.event == reviews.FINDING_ASSESSMENT_EVENT:
         return True
     return (
@@ -69,7 +63,7 @@ def responding(record: ObservedRecord) -> bool:
 
 
 def linkable(record: ObservedRecord) -> bool:
-    """Whether `record` names every field its link needs."""
+    """Whether `record` names what `_LINK_NEEDS` lists for its event and, as part of a response, its invocation."""
     if responding(record) and record.source is None:
         return False
     texts, wholes = _LINK_NEEDS.get(record.event, _NOTHING_NEEDED)
@@ -97,12 +91,7 @@ def observation_diagnostic(record: ObservedRecord) -> ObservationDiagnostic:
 
 
 def diagnostics_of(record: ObservedRecord) -> tuple[ObservationDiagnostic, ...]:
-    """The diagnostics `record` states: itself, for an `observation_diagnostic`, or each one a review batch carries.
-
-    A batch's are its reading's problems and any failed step, each linked to
-    the reviewer that recorded it, the review the batch names, if any, and the
-    task reference it was stamped with.
-    """
+    """The diagnostics `record` states: itself, for an `observation_diagnostic`, or each one a review batch carries."""
     if record.event == records.DIAGNOSTIC_EVENT:
         return (observation_diagnostic(record),)
     carried = record.fields.get("diagnostics") if record.event == reviews.REVIEW_BATCH_EVENT else None

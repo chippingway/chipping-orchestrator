@@ -3,23 +3,14 @@
 """How one window's spend divides across the review rounds it took.
 
 The bucket is a label rather than a number, because the axis a panel plots has
-to hold two things a round count cannot. Every developer and reviewer run
-records its round -- a fresh implementation as round zero -- so a missing one
-reads as `unknown` rather than being folded into a round it never named. And
+to hold two things a round count cannot. A missing round
+reads as `unknown` rather than being folded into a round the run never named. And
 everything from the sixth round up collapses into one `6+` bucket, so a rare
-twelve-round issue cannot stretch the axis for the rest.
+twelve-round issue cannot stretch the axis for the rest. Which runs record a round is the read model section
+behind `docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
 
-The scan groups by round and role together, so each role's runs are reduced by
-the same fragments every other cost read uses -- the cost cohort
-(`cost_cohorts.RUN_COST_COHORT_SQL`), keeping each basis, its rate dates, and
-the runs it leaves unpriced or states no evidence for apart, and the three
-`cache_shares` bands its stated amount is allocated into by each run's token
-share. The rows are then folded into one per round here, the developer and
-reviewer halves side by side, so a panel can stack the two roles or the bands
-inside one and have them add back up to what the round's runs state. The scan
-narrows to those two roles, because a decomposer or question run has no review
-round to file under and would land in a bucket the chart has no bar for.
-Rounds come back busiest first, ties in bucket order.
+The scan narrows to the developer and reviewer, because a decomposer or question run has no review
+round to file under.
 """
 
 from __future__ import annotations

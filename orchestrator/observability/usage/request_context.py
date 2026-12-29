@@ -2,32 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a run's context input moved: request by request along each branch, and over its lead thread.
 
-A request's context input is everything its provider reports it read, normalized alike on every profile as
-`context_input_tokens`, so the inputs of two requests say how much the context a branch carries moved between them:
-the output and tool results the earlier one led to, any new prompt, and whatever a compaction or reset dropped,
-never split among them. Each request is compared with the one before it on its own branch -- the one a `branch_order`
-earlier -- so a subagent's requests are never compared with the lead thread's however the stream interleaves them,
-and the first request of a branch is its opening, compared with nothing: no zero start is assumed. A request on no
-established branch -- one whose stream leaves whose it is unknown -- is compared with none, and so is one whose frames
-named two branches, which holds its place in the order of the one it kept but may be the other's, so the request after
-it there has nothing before it to compare with either. A
-resumed run's opening can hold the context it reloaded, what it was resumed with, or both -- a resume may compact
-before its new message is sent -- and nothing here tells which.
-
-Two requests are comparable only where both observed their context input -- an output-only observation never does --
-and both are the same established kind of request on the same established model, a source naming no kind for any
-request having one kind alone, a kind or model a request's frames named two of established as neither, and naming no
-two agents between them; any other pair stays unknown, under the first reason in that order it fails on. A
-change is `measured` where both are final and `provisional` where either is. The explicit boundaries the stream
-printed on the branch since the earlier request -- before the opening, for an opening -- are counted beside it by kind,
-so a change across a compaction, a reset, or a model change says so; none is inferred.
-
-The lead thread's summary compares its first and last observed requests the same way, counting the boundaries
-between them; a request naming a session its process's cannot be is another session's, so never either of them. It is
-read over every request the collection observed, whatever a record keeps of them, and like each change it is no more
-whole than the coverage beside it: a request the collection did not observe may lie between two it did. Nothing here
-reads a cumulative total, a checkpoint, or another run's usage: a resumed run's opening is compared with the run before
-it by a reader joining their records on the session, never here.
+The one size compared is `context_input_tokens`: no zero start, running sum, checkpoint, or other run's usage stands in
+for it. A pair that cannot be compared stays unknown under the first reason it fails on, and a change is no more whole
+than the coverage beside it: a request the collection did not observe may lie between two it did. What establishes a
+branch, a kind, and a model is in the "Context changes" paragraph behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -54,11 +33,7 @@ OPENING = "opening"
 MEASURED = "measured"
 UNKNOWN = "unknown"
 
-# Why a request is compared with none: its branch is not established. Why two requests are not comparable, in the
-# order a pair is judged: either's frames named two subagents or the two named two agents, either observed its output
-# alone, either established no context input, either's source names kinds and named none or two for it, the two are
-# different kinds of request, either ran on no established model -- or its frames named two -- or the two ran on
-# different models.
+# Why a request is compared with none, or two are not comparable, in the order a pair is judged (`_incomparable`).
 BRANCH_UNESTABLISHED = "branch-unestablished"
 OUTPUT_ONLY = "output-only"
 INPUT_UNKNOWN = "input-unknown"
@@ -152,7 +127,6 @@ class Boundaries:
         if apart or not later.branch_established:
             return ContextChange(UNKNOWN, reason=BRANCH_UNESTABLISHED)
         after = None if earlier is None else earlier.position
-        # A boundary read from another agent's request bounds neither request.
         pair = (later,) if earlier is None else (earlier, later)
         crossed = self.between(later.branch, after, later.position, pair)
         if earlier is None:
@@ -196,10 +170,7 @@ def changes(
 def _endpoint(observation: RequestObservation) -> dict[str, Any]:
     """What the lead thread's summary names of its first or last request: enough to compare it with another run's.
 
-    A kind or model its frames named two of is established as neither, so it is left out. Its session is named where
-    its collector keeps one for it -- a Claude or Codex request's -- so a reader joining records on the session sees a
-    record's request of another session than the one the record names; an Antigravity step names none, its
-    conversation leading a `conversation-step` `id`.
+    A kind or model its frames named two of is established as neither, so it is left out.
     """
     return compact({
         "id": observation.identity.key,
@@ -218,10 +189,7 @@ def lead_summary(
     """The lead thread's first and last observed requests and how its context input moved between them.
 
     None where the collection observed no request at all; one none of whose requests is established as the lead
-    thread's -- each a subagent's, on no established branch, or in a session its process's cannot be -- says so. A
-    request on no established branch, such as one whose frames named two sessions, is neither endpoint nor counted,
-    since it may be no lead request at all, nor is one whose frames named a session other than its process's, which is
-    no request of this process's lead thread.
+    thread's -- each on another branch or none established, or in a session its process's cannot be -- says so.
     """
     if not observations:
         return None

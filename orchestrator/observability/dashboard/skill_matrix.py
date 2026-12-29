@@ -1,52 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Which skills each repository's runs reached for, declared as a sortable table.
-
-The matrix pairs a repository's offered-skill catalog with the skills its runs
-actually triggered. Everything a click moves is the shared sortable table's;
-what is declared here is what this table reads and says.
-
-Its eight columns are five naming ones, ordered case-insensitively because a
-repository or skill an operator reads as one name should not split into two
-runs of rows over how the sink happened to capitalize it, and three counts,
-ordered as numbers so `10` lands above `9` rather than beside `1`. The source
-level a skill was defined at is one of the naming columns rather than a
-qualifier on the name beside it, because it is what separates two rows a name
-alone would read as one: a cell for the definition a repository checks in and
-one for a same-named skill a run loaded from another level are different
-definitions with different trigger counts, and ordering by it gathers every
-definition from one level together.
-
-Its headings write `mtx_sort` and `mtx_dir`, prefixed so the adoption table
-beneath it can carry its own selection in the same URL. A matrix nobody sorted
-opens on repository ascending, then trigger rate descending, so each
-repository's rows lead with the skills its runs actually reached for while the
-repositories themselves stay in an order an operator can scan.
-
-A cell pairs one `(repo, role, backend, skill, level)` cohort with how many of
-its runs reached for that skill, and the reason the panel exists is the cohort
-that reached for it on none of them: the skill is in the repository's catalog
-and the cohort ran, so an explicit zero is the answer an operator came for.
-That zero is toned down rather than dropped, and its derived rate is toned with
-it, so a row an operator is scanning past reads as quiet in both columns at
-once while the cohort's own run total stays a plain number -- it is the
-denominator the zero is read against, not part of the finding. The rate is
-rounded to whole points, since the column is compared down the table rather
-than read off a single row. A category the sink recorded nothing for --
-including a level neither the run nor its repository's catalog settles -- is
-labelled through the same `unknown` the aggregate panel reads a missing role or
-backend under, so the tables bucket an empty category the same way. Every
-naming column arrives off the sink rather than out of this repository, so all
-five are escaped into the markup a browser is asked to interpret.
-
-The matrix has two ways of being empty and only one of them is worth a table.
-A window that produced no cells at all has no catalog to pair anything with,
-so it renders the notice instead: the message names the opt-in switch, because
-a quiet panel on a page opened to find out what ran would otherwise read as a
-bug rather than as tracking nobody turned on. A window that produced cells
-always renders the table, however quiet the cells are, since an
-offered-but-never-triggered skill is the finding rather than a row to drop.
-"""
+"""Which skills each repository's runs reached for, declared as a sortable table."""
 from __future__ import annotations
 
 import html

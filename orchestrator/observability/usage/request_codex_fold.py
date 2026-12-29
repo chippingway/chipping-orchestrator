@@ -3,41 +3,10 @@
 """One pass over a Codex native session log: the models its turns run on, the requests it settles, and the running sums
 beside them, as samples and checkpoints.
 
-Every line is read, the earlier invocations' as much as this one's, since what the invocation's lines mean depends on
-what came before them: the model the thread's last `turn_context` set, and the running sum its last `token_count`
-left. Which lines are the invocation's, what each is read as, and the turn -- and so the branch, a child turn's own or
-the thread's -- each usage line settles in are the `request_codex_scope` scope's to say, which follows the turns with
-`request_codex_turns`; only the invocation's own lines become samples, markers, and checkpoints. What each line leaves
-on its branch -- the model, the running sum and its floor, the usage records awaiting a report -- is
-`request_codex_history`'s, which the pass moves through its owners' methods; the markers, context windows, and subagent
-threads the lines name are `request_codex_notes`'s.
-
-Models. A `turn_context` sets the model the turn it names runs on: a child turn's own, where it names a child the log
-named, or the thread's, where it names the thread's open root turn, which holds until the next one; one naming any other
-turn sets no model, since nothing places it, and the invocation's is a `conversation-ambiguous` gap. A request that
-settles before its turn's own `turn_context` -- the compaction a model switch runs first, on the model the thread had --
-ran on the thread's model as the last one left it. A child turn without a `turn_context` of its own ran on no model this
-log establishes, never its parent's; a thread with none falls back to the configured `-m` model. A line this pass could
-not read could have been a `turn_context`, so past it no branch runs on a model this log establishes, the thread's
-included, until a `turn_context` of its own names one.
-
-Requests. `request_codex_settlement.Report.settle` decides whether a `token_count` repeats a notification or proves a
-new request, and which usage record on its branch it answers. The fold applies both decisions from the same reading of
-the history. Each sample takes its counters from the report's `last_token_usage`. The thread's running sums are
-checkpoints of the whole conversation, including its proven baseline at the invocation boundary. A child turn's sums
-are used only to establish its requests. Earlier invocations' reports also establish their branches' floors.
-
-A repeat still carries evidence about its request and holds its branch's floor. After compaction the CLI can repeat
-the sum with a context estimate, whose total measures the estimated context. A report that advances the branch
-without proving a request leaves a gap, as does an unanswered usage record of this invocation.
-
-Child turns. A child turn the invocation opened that settled no request is usage this collection saw happen and could
-not observe, so it is a gap rather than a silence; so is a child turn naming no id, whose requests no branch can keep,
-whether or not any settles in it.
-
-Checkpoints are held to a request's arithmetic, so a running sum reporting a counter no usable count, or contradicting
-its own parts, is a gap of the collection keeping it as well as its own evidence; a child turn's running sum, kept as no
-checkpoint, is the gap alone.
+Every line the reader supplies is read, the earlier invocations' as much as this one's, since what the invocation's
+lines mean depends on what came before them: the model the thread's last `turn_context` set, and the running sum its
+last `token_count` left. Only the invocation's own lines become samples and markers. The rules this pass applies are in
+the "Codex requests" paragraphs behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -74,7 +43,7 @@ INVOCATION_BASELINE = "invocation-baseline"
 NATIVE_LINE = "rollout-line"
 _COMPACTED = "compacted"
 _USAGE = "usage"
-# The one counter the context estimate the CLI follows a compaction with moves: a total beside parts all zero.
+# The one counter a compaction's context estimate moves.
 _ESTIMATED = frozenset(("total_tokens",))
 
 
@@ -100,13 +69,11 @@ class Requests:
     history: History = field(init=False)
 
     def __post_init__(self) -> None:
-        """Every branch's history decodes against the same scan the requests are bounded by."""
+        """Every branch's history reads the same scan the requests are bounded by."""
         self.history = History(self.scan)
 
     def note_version(self, version: str | None) -> None:
-        """Name the CLI version the scope reads off the log's `session_meta` for this invocation -- none for a resumed
-        one, whose log an earlier process began -- which the samples attribute.
-        """
+        """Name the CLI version the samples are attributed to, none for a resumed run (`Timeline.writer_version`)."""
         self.version = version
 
     def cross(self) -> None:
@@ -125,9 +92,7 @@ class Requests:
         request.
 
         One of a child turn naming no id has no branch to be proven in, the turn it settles in a gap already, and one
-        past the branch bound none to be kept in; the invocation's has its evidence judged all the same. Either, an
-        earlier invocation's included, could be repeated in whatever turn is open later, with a running sum no branch
-        kept, so no branch's running sum is proven past it, nor the first report of a branch opened after it.
+        past the branch bound none to be kept in; the invocation's has its evidence judged all the same.
         """
         unnamed = turn is not None and turn.unnamed_child
         key = None if turn is None else turn.branch
@@ -176,7 +141,7 @@ class Requests:
         branch.advance(running, report.own, line.position, self.scan.unread_lines, settlement.gained)
 
     def _observe(self, report: Report, branch: Branch, turn: Turn | None, gained: Counters | None) -> None:
-        """Keep the proven request within the sample bound and record the evidence of every advanced sum."""
+        """Keep the request a report proved, within the sample bound, and the evidence of its running sum."""
         child = turn is not None and turn.parent_turn_id is not None
         if child:
             child_evidence = report.running.evidence()
@@ -235,7 +200,7 @@ class Requests:
 
 @dataclass
 class NativeFold:
-    """Every line of one session log folded in order, with the invocation's own lines kept as what they report.
+    """The lines a reader supplies of one session log, folded in order, the invocation's own kept as what they report.
 
     `scope` places each line and settles its usage in a turn, decoding into the scan its reader shares, and its
     metadata counts every value this pass refused, so the requests and notes record theirs in the same one.
@@ -249,12 +214,9 @@ class NativeFold:
         """Fold one line in, where it decodes to an event: the scope places it, then it is read as whatever kind of line
         it is.
 
-        A line no reading could place -- one the scan left unread, or whose envelope nothing can be read off -- could
-        have been any line: a running sum, a turn opened or closed, a model set. So no running sum is proven past it,
-        and no branch runs on a model this log establishes until a `turn_context` of its own names one; which turns are
-        open is the scope's to lose, and a `compacted` line could have opened a window no later line is proven new
-        against. A line the scan left unread is noticed once the line after it is placed, before that one is read as
-        anything: a baseline crossed there is already unproven past it.
+        What lost the turns at a line (`Line.lost`) could have been a running sum, a `turn_context`, or a `compacted`
+        line as well, so the history and the notes lose track there too. A line the scan left unread is noticed at the
+        line after it, so a baseline crossed there is already unproven past it.
         """
         crossing = self.scope.timeline.boundary is None
         line = self.scope.read(position, raw_line)
@@ -287,8 +249,6 @@ class NativeFold:
         gaps[coverage.SUBAGENT_USAGE_UNAVAILABLE] += len(self.notes.child_threads) + len(unexposed)
         gaps[coverage.SUBAGENT_UNIDENTIFIED] += self.scope.turns.unnamed
         gaps[coverage.CORRELATION_LIMIT] += self.scope.turns.refused
-        # Every request the CLI settles writes one `token_usage_record` beside the `token_count` reporting it, so a
-        # record beyond its branch's reports whose sums rose is usage this collection cannot observe.
         branches = self.requests.history.branches.values()
         gaps[coverage.UNSUPPORTED_USAGE_SOURCE] += sum(branch.outstanding.awaiting for branch in branches)
         gaps[coverage.NO_TERMINAL_RESULT] += self.scope.turns.unclosed
@@ -300,24 +260,17 @@ class NativeFold:
         return settled
 
     def _record(self, line: native.Line) -> None:
-        """Note a usage record on the branch of the turn the scope settles it in.
+        """Note a usage record on the branch of the turn the scope settles it in, the thread's where it settles in none.
 
-        No request is read off a record, but its shape is evidence: a payload that is no object is a malformed
-        envelope, a usage block naming no counter malformed usage, and the invocation's counter no whole count, or its
-        own parts contradict, an invalid or conflicting one. Each is still a request settled, so it is a record all the
-        same, in the innermost open turn where it names none -- one left before the boundary leaves the running sum
-        behind like any. A record the scope settles in no turn, one in a child turn naming no id, and one in a turn
-        whose parentage is unproven have no branch, which is never guessed: the invocation's own such turn is a gap
-        already, or the report after it is, while an earlier invocation's is answered by no report, since none can be
-        shown to be its own, so no report of the invocation's giving counters it could repeat is proven new on any
-        branch.
+        No request is read off a record, but the invocation's is judged as any request usage is, and one whose payload
+        or usage cannot be read is still a record: a request settled all the same. One left `UNPLACED`, in a child turn
+        naming no id, or in one whose parentage is unproven has no branch, which is never guessed.
         """
         payload = line.event.get(native.PAYLOAD)
         usage = payload.get(_USAGE) if isinstance(payload, dict) else None
         if not isinstance(payload, dict):
             self.notes.gaps[coverage.MALFORMED_ENVELOPES] += line.own
         elif line.own:
-            # A record's usage is judged as any request usage is, though no sample is ever read off it.
             self.requests.gaps.update(usage_gaps({LAST_USAGE: usage}))
         turn = line.settled
         history = self.requests.history
@@ -349,12 +302,8 @@ class NativeFold:
     def _token_count(self, line: native.Line, token_info: Any) -> None:
         """Hand a `token_count` to its requests, in the turn the scope settled it in.
 
-        An `info` of null is a notification carrying no usage, such as a rate-limit update, so it is nothing. A report
-        the scope settles in no turn is guessed into none: past the child turn bound the invocation's is a
-        `correlation-limit` gap; otherwise nothing told which of several open turns it is, or which turns are open, and
-        the invocation's is a `conversation-ambiguous` gap. Either way, an earlier invocation's included, it could have
-        moved any branch on, or be repeated in whatever turn is open later, so no branch's running sum is proven past
-        it, nor the first report of a branch opened after it.
+        One whose `info` is null carries no usage, so it is nothing. One left `UNPLACED` is guessed into no turn: the
+        invocation's is a `correlation-limit` gap past the child turn bound, else a `conversation-ambiguous` one.
         """
         if token_info is None:
             return
@@ -374,10 +323,8 @@ class NativeFold:
     def _turn_context(self, line: native.Line, payload: dict[str, Any]) -> None:
         """Set the model the open turn a `turn_context` names runs on: a child turn's own, or the thread's root turn's.
 
-        A context naming no open turn -- or, of the invocation's, one it did not open -- sets no model, since nothing
-        places it, and the invocation's is a `conversation-ambiguous` gap. A model naming another than the one its
-        branch last ran on is a `model-change` of that branch -- a child turn's carrying its turn and the turn it was
-        started from.
+        One naming no open turn, one whose parentage is unproven, or, of the invocation's, one it did not open sets
+        none, and the invocation's is a `conversation-ambiguous` gap.
         """
         metadata = self.scope.metadata
         turn = self.scope.turns.named(metadata.text(payload.get(TURN_ID)))

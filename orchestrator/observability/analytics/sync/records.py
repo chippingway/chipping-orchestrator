@@ -4,9 +4,9 @@
 
 The hash is the dedup key the INSERT arbitrates on, so its encoding is pinned
 to the one the sink wrote the line with rather than chosen here. The parse
-beside it answers a narrower question than validation: every required field
-either narrows to the type its column is declared as or the whole record is
-refused, because a row the table would reject is cheaper to skip than to send.
+beside it answers a narrower question than validation: a required field that
+is missing or does not read as its column's type refuses the whole record, while
+an issue number past the column's range is sent, and an infinite one raises.
 """
 from __future__ import annotations
 
@@ -46,8 +46,7 @@ def parse_ts(raw: Any) -> datetime | None:
     (a hand-edited one) is read as UTC, the reading
     `retention_scan.prune_timestamp` gives the same line, so the sync and
     the prune agree on when it happened. Returns None when the input is
-    missing or unparseable; the caller treats that as a malformed-line
-    skip.
+    missing or unparseable.
     """
     if not isinstance(raw, str):
         return None

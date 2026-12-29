@@ -2,21 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The numbered findings a change request's feedback carries, read as its developer is shown them.
 
-A finding is one item of the feedback's numbered list: a line opening on `1.`,
-`2.`, and so on in order, at the very start of the line and outside code, then
-the lines below it up to the next item -- or up to a heading or a divider at
-the margin, or any line set back there below a blank line or a code block,
-where Markdown ends the list, so the notes a review closes on are no part of its last item.
+What opens an item, where one ends, and what stops the reading is the Review
+batch records section behind `docs/observability.md#analytics-sink-analytics_log_path`.
+The last item ends at the line `_ends_the_list` finds, so notes a review sets apart by one are no part of it.
 Which lines are code is the caller's Markdown reading (`CodeBlocks`); this
-package imports no workflow module. A marker on the line a block opens on,
-before its fence, still opens an item. The first numbered line out of order
-ends the reading (`out_of_order`), keeping the items above it, as does the
-first list marker Markdown reads that is not one asked for (`malformed`): a
-number written otherwise, `3)` or `03.`, one set in from the margin but not as
-far as the last item's text, which would nest it, or a bullet the list runs
-into, which Markdown starts another list on. Feedback holding no item is `unnumbered`, or
-`fenced` where a code block holds a line opening on `1.`.
-Blank feedback -- an approval's -- holds neither. Only spans are read here.
+package imports no workflow module.
+Blank feedback -- an approval's -- holds no item and no problem.
 """
 from __future__ import annotations
 
@@ -26,7 +17,7 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Protocol
 
-# A line opening a list item, then a space, a tab, or nothing: a bullet at
+# A line opening a list item, then whitespace or nothing: a bullet at
 # the very start, or one to nine ASCII digits -- the only ones Markdown reads
 # as a marker -- closing on a dot or a parenthesis, set in by at most three
 # spaces, as far as Markdown still reads a marker.
@@ -77,7 +68,7 @@ class Category(StrEnum):
 
 @dataclass(frozen=True)
 class Problem:
-    """One way the feedback did not read; past an item, the line (from 1), the number expected, and any found."""
+    """One way the feedback did not read; if a marker stopped it, its line (from 1), the number expected, any found."""
 
     category: Category
     line: int | None = None
@@ -153,10 +144,7 @@ class _Lines:
         return FindingsReading(tuple(spans), problems)
 
     def _opened(self) -> tuple[list[int], int]:
-        """Where each item opens, in order, and where reading stops: a marker out of place, or the end.
-
-        Only lines outside code are read (`_stops`).
-        """
+        """Where each item opens, in order, and where reading stops: a marker out of place (`_stops`), or the end."""
         opened: list[int] = []
         for number, marker in self._markers.items():
             if marker == _ASKED(len(opened) + 1):

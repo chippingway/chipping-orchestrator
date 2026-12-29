@@ -4,28 +4,12 @@
 
 `sync_jsonl_to_postgres` is the whole service surface: resolve the request,
 answer a configured no-op without opening anything, and otherwise run it. The
-source and the destination are the caller's own values or the two knobs, read
-live rather than bound at import so they follow whichever environment the
-caller set up; the connection factory and the JSON adapter are the caller's own
-or the defaults, which is what lets a whole run be driven over a connection of
-its own with no driver installed. A replay given both values, as arguments,
-as variables the environment exports, or as settings in the orchestrator's
-`.env`, needs no `REPOS` or clone: where the orchestrator's configuration
-refuses, it reads the two itself, with the `.env` that configuration loaded
-before refusing still in its environment.
+connection factory and the JSON adapter are the caller's own or the defaults,
+which is what lets a whole run be driven over a connection of its own with no
+driver installed.
 
-Three configured states are a no-op rather than a failure: the sink disabled,
-the database URL unset, and a JSONL file that does not exist yet. Each is
-logged and returns empty counts, because the sync is scheduled by an operator
-who may not have deployed Postgres, and a run that found nothing to do is not
-an error.
-
-What a real run guarantees is the transaction shape around the ingest: a
-driver error rolls back and propagates so the CLI exits non-zero rather than
-reporting success on a half-inserted batch, the connection is closed either
-way, and a successful commit is always followed by the rollup refresh --
-including for a run that inserted nothing, since rerunning the sync is the
-documented recovery path for a rollup left behind by an earlier failed refresh.
+The no-op states and the transaction shape a run guarantees are the sync CLI
+section behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -48,7 +32,6 @@ from orchestrator.observability.analytics.sync import (
 
 log = logging.getLogger("orchestrator.analytics.sync")
 
-# The two knobs a replay reads.
 _SOURCE = "ANALYTICS_LOG_PATH"
 _DESTINATION = "ANALYTICS_DB_URL"
 
@@ -133,7 +116,7 @@ class SyncRun:
         )
 
     def commit(self, conn: Any) -> None:
-        """Commit rows and refresh the rollup even for duplicate-only runs."""
+        """Commit rows, then try the rollup refresh, even for duplicate-only runs."""
         log.info(
             "analytics_sync: committing transaction (lines=%d inserted=%d duplicate=%d malformed=%d elapsed=%.3fs)",
             self.counters.total_lines,
@@ -184,16 +167,11 @@ class SyncRun:
 def _configured(log_path: Path | None, db_url: str | None) -> _Endpoints:
     """The source and destination one replay reads: the caller's own, else the knobs.
 
-    The knobs are read off the settings holder, bound as every reader binds
-    it: with the orchestrator's configuration and its `.env`, so a host's
-    settings there -- its libpq ones among them -- apply, and a value patched
-    on the holder answers. A replay given both values outlives that
-    configuration's refusal, such as an installed package's without `REPOS`,
-    and reads the two itself. The configuration refuses only after loading its
-    `.env` into the environment, so a value is given as an argument, as an
-    exported variable, or as a setting in that `.env`, and the host's other
-    settings still reach the driver. A value given none of those ways takes
-    its default from the configuration, so its refusal stands.
+    A replay given both, each as an argument, an exported variable, or a
+    setting in the configuration's `.env`, outlives a `SystemExit` that
+    configuration refuses with and reads the two itself; any other refusal stands. The order
+    this rests on is "One knob binder, and one lazy reach past it" behind
+    `docs/architecture.md#observability`.
     """
     try:
         settings = analytics_config.live_settings()

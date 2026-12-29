@@ -5,12 +5,7 @@
 A bare `COUNT(DISTINCT issue)` is safe here only because the grouping is by
 repository: issue numbers repeat across repositories, so the count is
 per-repository already and cannot collapse two issues that merely share a
-number. Agent runs are counted as the `event = 'agent_exit'` subset of the same
-buckets, so the run column and the cost beside it describe the same rows. The
-cost is the repository's cost cohort (`cost_cohorts.ROLLUP_COST_COHORT_SQL`),
-so its bases and the runs it leaves unpriced or states no evidence for stay
-apart rather than summing `total_cost_usd`. Ties on event volume break on the
-repository name, so redrawing the same window returns the same order.
+number. Ties on event volume break on the repository name, so redrawing the same window returns the same order.
 """
 
 from __future__ import annotations

@@ -2,30 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The event families a run appends to the analytics sink.
 
-One owner for the analytics JSONL's own append and the four producer-facing
+One owner for `append_record` and the four producer-facing
 recorders that reach it directly -- a stage entered, a stage evaluated, a human
-park recorded, and a repo's skill catalog scanned. They sit together because
-they are one vocabulary: an event name, the envelope it satisfies, and the
-extras it adds are decided in the same place a reader looks for the shape a
-record has. The fifth family, a tracked agent run's exit, composes four steps
-before it writes and owns them on ``agent_exit`` beside this module, which
-reaches back here for the append. The envelope and the log channel are the
-shared ``sink`` owner's, because the trajectory sink satisfies the same envelope
-and reports on the same channel; they are republished here as the import site a
-producer already names.
+park recorded, and a repo's skill catalog scanned.
 
-Where the file is and whether it exists at all is answered by the ``config``
-owner above this package, read off the ``settings`` holder beside it inside
-the call. Each recorder dispatches its own ``append_record`` on this module,
+Each recorder dispatches its own ``append_record`` on this module,
 which is what makes ``patch.object(events, "append_record", ...)`` intercept
 an internal append.
 
-This is the bottom of the recording graph: it names ``config``, ``sink``, and
-``models``, and none of its siblings, which is what lets the ``agent_exit``
-composition above it reach the append here. Nothing under ``trajectories``
-names it -- an ``agent_exit`` composes that write, so those owners take the
-envelope and the channel off ``sink`` instead, and the layering check under
-``tests/observability/analytics/trajectories/`` rejects the back edge.
+This is the bottom of the recording graph: its one sibling import is
+``models``, which is what lets the ``agent_exit`` composition above it reach the
+append here.
 """
 
 from __future__ import annotations
@@ -56,13 +43,7 @@ def append_record(record: dict) -> None:
 
 def record_stage_enter(*, repo: str, issue: int, stage: str) -> None:
     """Append the `stage_enter` analytics record emitted alongside the audit
-    event of the same name.
-
-    Centralized so `GitHubClient._emit_stage_enter` and the in-memory fake
-    in `tests/support/github/` agree on the record shape without re-inlining the
-    `build_record`/`append_record` pair. Disabled-sink behavior is
-    inherited from `append_record` (no-op when the sink is off).
-    """
+    event of the same name."""
     append_record(
         build_record(
             repo=repo,
@@ -97,9 +78,8 @@ def record_stage_evaluation(
 def record_park_awaiting_human(park: ParkAwaitingHumanFields) -> None:
     """Append one `park_awaiting_human` analytics record for an issue.
 
-    Carries the request's fields in declaration order with the issue number
-    coerced to `int`, dropping any whose value is None. Disabled-sink behavior
-    is inherited from `append_record` (no-op when the sink is off).
+    Carries the request's fields with the issue number
+    coerced to `int`, dropping any whose value is None.
     """
     park_fields = _request_fields(park)
     park_fields["issue"] = int(park.issue)
@@ -114,18 +94,7 @@ def record_park_awaiting_human(park: ParkAwaitingHumanFields) -> None:
 def record_repo_skill_catalog(catalog: RepoSkillCatalogFields) -> None:
     """Append one `repo_skill_catalog` analytics record for a spec.
 
-    Repo-level, not issue-scoped: `issue` is the sentinel `0` so the
-    record still satisfies the `ts` / `repo` / `issue` / `event` envelope
-    that both the JSONL sink and the Postgres `analytics_events` schema
-    require, with no DDL change -- `base_branch`, `remote_name`,
-    `skills_available`, `skill_paths`, and the name-to-source-level
-    `skill_levels` all land in the `extras` JSONB column. The two maps are
-    dropped when None (`build_record` drops None extras), so an empty
-    catalog records `skills_available: []` -- the "scanned, found none"
-    signal -- without an empty `skill_paths` or `skill_levels`.
-    Disabled-sink behavior is inherited from `append_record` (no-op when
-    the sink is off). Centralized here so the producer in
-    `orchestrator.skills.catalog` does not re-inline the record shape.
+    Repo-level, not issue-scoped, so `issue` is the sentinel `0`.
     """
     append_record(
         build_record(

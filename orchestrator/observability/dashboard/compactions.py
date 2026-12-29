@@ -2,17 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How many times the selection's runs had their context compacted: the fold-out the total is worded in.
 
-The recorder states on a run's `agent_exit` how many compaction markers the run's own log carried and how much of that
-log the count covers (``usage.request_compactions``), and only while the trajectory sink is on; the sync keeps both
-in the row's extras. The page sums them over the whole filtered selection (``query.compaction_totals``), so the total
-is not bounded by the run listing's cap. A run measured whole adds its count, a zero included. A run measured in part
-adds a lower bound, so one such run makes the total read ``at least``. A run with no marker to count -- an Antigravity
-run, whose stream writes none, or a run whose log could not be read -- adds nothing and is named apart. A run whose
-record states no count, or one the recorder never writes, is unknown rather than zero; that is every run an earlier
-build recorded and every run recorded while the trajectory sink was off.
-
-The total is read under the page's key alone, like every panel read beside it: what narrows it is the window and the
-selections every other read shares. Streamlit is the caller's, handed in as a parameter, so this owner imports none.
+What a run's count covers is in the `agent_exit` records section behind
+`docs/observability.md#analytics-sink-analytics_log_path`.
 """
 from __future__ import annotations
 

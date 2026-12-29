@@ -2,24 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The analytics page's `streamlit run` target.
 
-One run of the page in the order the owners under `observability/dashboard/`
-are reached: bind the handles every pass draws with, settle the chrome, refuse
-an install with no analytics database behind it, read the span and the filter
-vocabulary a window is picked from, and -- unless there is no span to pick one
-from -- draw the controls, stage the load those choices narrow, and hand the
-panels beneath what came back.
-
-Everything the run is composed of is imported inside the pass that reaches it
-rather than at module scope. Streamlit and pandas are there because they live
-in the optional `dashboard` group, so importing this module has to work in an
-install carrying none of it; the domain owners are there because the repo root
-reaches `sys.path` in the line above, and under a script launch no
-`orchestrator.*` name resolves before that.
-Deferring the composition is what keeps the two launch orderings the same one,
-and it is why importing this module costs the shim and nothing else. The one
-owner named at module scope is the shape those passes are annotated in, bound
-for a type checker and never at run time; the pass that builds one names it
-again inside itself, the way every other owner here is reached.
+Why each function below imports what it uses is under "How these packages depend
+on each other" behind `docs/architecture.md#observability`.
 """
 
 from __future__ import annotations
@@ -69,11 +53,7 @@ def configure_dashboard(modules: DashboardModules) -> None:
 
 
 def stop_if_dashboard_unconfigured(modules: DashboardModules) -> None:
-    """Stop the script where it stands when no database answers for it."""
-    # Read through the owner at call time rather than a name bound at this
-    # module's import: the URL comes off the analytics settings holder, so a
-    # page answers for the target that holder carries now rather than the one
-    # this module happened to be imported alongside.
+    """Warn and stop the script when the analytics settings load without a database URL."""
     from orchestrator.observability.dashboard import read_mode
 
     message = read_mode.db_unconfigured_message()

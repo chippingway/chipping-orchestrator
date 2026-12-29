@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The history a Codex native session log's reports leave on each branch -- the thread's, or a child turn's own: the
 model in effect, the last running sum, the floor beneath it, and the usage records awaiting a report, held to their
-retention bounds. `request_codex_fold`'s pass moves it line by line, and `request_codex_settlement` reads it to settle
-each `token_count`; both import it, and the dependency between them runs one way: the pass imports the settlement,
-which imports nothing from the pass.
+retention bounds.
+
+What the CLI reports after a compaction is in the "Codex requests" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -43,8 +44,7 @@ class Outstanding:
 
     `earlier` holds the counters of the earlier invocations' records written on it, in the order the log holds them,
     and `pending` the invocation's own: requests settled that no `token_count` has reported, the sum lagging them until
-    one does -- `unkept` counting the ones after them kept past the request bound, whose counters are not. So two
-    records before a single report leave one unanswered, and the sum behind it.
+    one does -- `unkept` counting the ones after them kept past the request bound, whose counters are not.
     """
 
     earlier: list[Counters | None] = field(default_factory=list)
@@ -103,8 +103,8 @@ class Branch:
     """One branch's history as the log is read: the model in effect, its last running sum, the floor beneath it, and
     the usage records on it awaiting a report.
 
-    `compacted` is whether a compaction followed that sum, after which the CLI reports a context estimate repeating
-    it. `floor` is the least each counter of its running sum is established to hold, as `hold` keeps it, an earlier
+    `compacted` is whether a compaction followed that sum.
+    `floor` is the least each counter of its running sum is established to hold, as `hold` keeps it, an earlier
     invocation's reports included. `last_own` is the request usage its last report gave, which a repeat of it gives
     again. `reported` is whether it took any report at all, an earlier invocation's included -- one naming no running
     sum, or whose `info` is no object, as much as one whose sum it kept -- which another branch's report could repeat.
@@ -122,17 +122,18 @@ class Branch:
     outstanding: Outstanding = field(default_factory=Outstanding)
 
     def contradicted_by(self, repeated: Counters | None) -> bool:
-        """Whether a repeat of its last report gives request usage that report did not.
+        """Whether a repeat of its last report gives other request usage than that report did.
 
-        The context estimate after a compaction repeats the sum with usage of its own, so a compaction since sets
-        nothing to compare against, and nor does the boundary or a reset, where `last_own` is cleared.
+        A compaction since leaves nothing to compare against, and nor does the boundary or a reset, where `last_own` is
+        cleared.
         """
         if repeated is None or self.last_own is None or self.compacted:
             return False
         return repeated.readings != self.last_own.readings
 
     def proven_at(self, unread_lines: int) -> bool:
-        """Whether its last running sum is the last it reported: no line since then could have been another."""
+        """Whether its last running sum holds no less than its floor and is the last it reported: no line since then
+        could have been another."""
         return self.proven and unread_lines == self.unread_at
 
     def note_report(self) -> None:
@@ -149,8 +150,6 @@ class Branch:
     ) -> None:
         """Move the branch on to a running sum it just reported beside request usage `own`, and the request it proved,
         `gained`, if any.
-
-        The sum is held to its floor first, the request `own` gives included.
         """
         self.last_own = own
         self.hold(running, own, gained)
@@ -170,8 +169,8 @@ class Branch:
 
         Each counter is held at the count the sum gives, never below the floor, or, where it gives none, at the floor
         and the count of the request proved beside it, `gained` -- and, proved or not, at no less than the count of the
-        request `reported` beside it, which the sum holds however often it was counted -- but for the context estimate
-        the CLI follows a compaction with, moving its total alone, `estimate`, which is no request. A sum never shrinks,
+        request `reported` beside it, which the sum holds however often it was counted -- but for a repeat that moves
+        no counter but its total, `estimate`, past a compaction, which is no request. A sum never shrinks,
         so one holding less of a counter than that floor contradicts the reports before it, an earlier invocation's as
         much as this one's, or its own: the branch is left unproven, and no report is proven to advance it, nor a
         baseline kept at it, until one has reported where it stands. The floor is the whole number its reports add up
@@ -238,19 +237,18 @@ class Thread(Branch):
         return self.reconcilable
 
     def compact(self) -> None:
-        """Note a compaction past its last running sum, which the CLI follows with a context estimate repeating it."""
+        """Note a compaction past its last running sum."""
         self.compacted = True
 
     def reset(self) -> None:
-        """Roll back past its last report: a boundary no repeat of an earlier report crosses."""
+        """Roll back past its last report, whose request usage no later repeat is compared with."""
         self.last_own = None
 
     def unreconciled(self, samples: Sequence[request_models.RequestObservation]) -> bool:
         """Whether the invocation's requests kept on the thread fail to add up to what its last running sum advanced
         past the one it began from, on every counter all of them, and both sums, report a count of.
 
-        Only a known opening is reconciled, and only with no gap beside it, so a resumed run's broader total is never
-        forced to match requests the collection already says it missed.
+        Only a known opening is reconciled, so a resumed run's broader total is never forced to match.
         """
         if not self.reconcilable or self.running is None:
             return False
@@ -272,7 +270,8 @@ class Thread(Branch):
 
 
 class Rivals(NamedTuple):
-    """What the other branches, and no branch, hold that a report of one branch could be coming late from."""
+    """What the branches, its own earlier records included, and no branch hold that a report of one branch could be
+    coming late from."""
 
     others: tuple[Branch, ...]
     every: tuple[Branch, ...]
@@ -303,10 +302,9 @@ class History:
 
     `unplaced` holds the counters of the earlier invocations' records no branch was placed for, which no report can be
     shown to answer, so they are never answered, and `held` counts those and the earlier ones branches await a report
-    of, as `recorded` counts the invocation's own records kept with their counters. While an earlier one is left, a
-    report coming late could settle in whatever turn is open, so no report of the invocation's giving counters it could
-    repeat is proven new, on any branch. `lost` is whether a report no reading could place went by, so a branch opened
-    after it is opened unproven, since that report could be one its first repeats.
+    of, as `recorded` counts the invocation's own records kept with their counters. `lost` is whether a report no
+    reading could place went by, so a branch opened after it is opened unproven, since that report could be one its
+    first repeats.
     """
 
     scan: request_scan.EventScan
@@ -331,9 +329,8 @@ class History:
     def cross(self) -> bool:
         """Cross the thread into the invocation: whether its last running sum is the baseline the invocation began from.
 
-        A record the earlier lines left that no report answered, on any branch or on none, leaves it behind, nothing at
-        all included, so no report of the invocation's is proven to advance it until one has reported where it stands
-        and none of those records is left to answer. A last sum below an earlier one contradicts it, and is none either.
+        A record the earlier lines left that no report answered, on any branch or on none, leaves that sum behind, even
+        one of nothing at all. A last sum below an earlier one contradicts it, and is none either.
         """
         left_behind = bool(self.held or self.unplaced)
         return self.thread.cross(left_behind, self.scan.unread_lines)
@@ -358,10 +355,10 @@ class History:
 
         The invocation's own is kept on its `branch`, where it has one, within the request bound: past it, and behind
         one past it on the same branch, a record is counted without its counters, a `correlation-limit` gap in `gaps`,
-        so it still awaits a report; one in a turn no branch is kept for is a gap already, or the report after it is.
-        An earlier invocation's is kept on its branch, or among the ones placed on no branch, within the branch bound:
-        no more of those are told apart than branches are, and past it one record ruling nothing out stands, on no
-        branch, for every one dropped, so no report of the invocation's is proven new.
+        so it still awaits a report; one in a turn no branch is kept for is a gap already, or the report after it is,
+        where one follows.
+        An earlier invocation's is kept on its branch, or among the ones placed on no branch, within the branch bound,
+        past which one record ruling nothing out stands, on no branch, for every one dropped.
         """
         limits = self.scan.limits
         if own and branch is not None:

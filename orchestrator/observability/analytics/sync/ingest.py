@@ -2,20 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """One JSONL file streamed into one open connection, a batch at a time.
 
-Two dedup filters stand between a line and the wire, and they answer different
-questions. A startup scan pulls every persisted `content_hash` into a Python
-set, so a record the database already holds is skipped before it costs a
-round-trip, and a hash queued earlier in this same file joins that set as the
-loop runs -- which is what makes two identical lines cost one insert rather
-than two. `ON CONFLICT (content_hash) DO NOTHING` in the statement stays the
-authoritative backstop underneath both, because a concurrent writer can land a
-row after the scan has already answered.
-
-What reaches the wire is batched: one `executemany` per full buffer collapses N
-round-trips into one pipeline, and the driver's per-batch rowcount is what
-splits it back into inserted and duplicate. A malformed line is counted and
-logged rather than raised, and a blank one is neither, so a single bad line in
-a rotated file never aborts the replay of the thousands after it.
+How a replay deduplicates, batches, and tolerates a malformed line is the sync
+CLI section behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -38,11 +26,7 @@ log = logging.getLogger("orchestrator.analytics.sync")
 
 
 def emit_progress(counters: SyncCounters, start: float) -> None:
-    """Log one progress record: cumulative counts + elapsed wall-clock.
-
-    Fired after every batched `executemany` flush so an operator can watch a
-    multi-thousand-record replay advance.
-    """
+    """Log one progress record: cumulative counts + elapsed wall-clock."""
     log.info(
         "analytics_sync: progress lines=%d inserted=%d duplicate=%d malformed=%d elapsed=%.3fs",
         counters.total_lines,
@@ -64,10 +48,8 @@ def flush_batch(
 
     psycopg's rowcount on `executemany` is the total rows inserted across the
     batch, so the duplicate count is `len(batch) - rowcount`. A driver that
-    reports -1 falls back to counting the whole batch as inserted -- the
-    database is the authority and `inserted` stays a lower bound only if a
-    driver bug strips the count entirely. A no-op on an empty batch, so the
-    caller can invoke it unconditionally at EOF.
+    reports -1 has the whole batch counted as inserted, so `inserted` is then
+    an upper bound. A no-op on an empty batch, so the caller can invoke it unconditionally at EOF.
     """
     if not batch:
         return
@@ -89,10 +71,7 @@ def note_malformed_line(
 ) -> None:
     """Count and log one skipped malformed line without aborting the sync.
 
-    `reason` names why the line was rejected (`not JSON`, `JSON not an
-    object`, `missing/invalid required keys`). The line number is logged so
-    the operator can clean it up out-of-band; the sync never rewrites the
-    JSONL file.
+    The line number is logged so the operator can clean it up out-of-band.
     """
     counters.skipped_malformed += 1
     counters.malformed_lines.append(line_number)
@@ -105,11 +84,7 @@ def note_malformed_line(
 
 
 def existing_hashes(cur: Any) -> set[str]:
-    """Read the dedup keys already stored, in one scan of the unique index.
-
-    Every row this sync inserts carries the hash of the line it came from,
-    so the set is exactly the keys a new record's insert could collide with.
-    """
+    """Read the dedup keys already stored, in one query."""
     cur.execute("SELECT content_hash FROM analytics_events")
     return {row[0] for row in cur}
 

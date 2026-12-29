@@ -3,56 +3,13 @@
 """What one Codex usage record establishes about the API requests it sums, the requests a native session log sizes, and
 the estimate either is priced at.
 
-`codex exec --json` prints usage on `turn.completed` alone, and on codex-cli 0.166.0 that block sums every API request
-of the thread: each request of the turn, and on `exec resume` every request of the earlier invocations too. Its
-`input_tokens` is the requests' whole input, `cached_input_tokens` the cache reads billed within it, and
-`cache_write_input_tokens` the cache writes within it: the responses' `input_tokens_details.cache_write_tokens`
-summed, their `cache_write_tokens_details` split by lifetime dropped, and printed as zero where a response reported
-no write count at all. A record therefore never sizes one request. It bounds them, since none it sums has more input
-than the whole.
-
 A record's counts are by token class, a class it does not report having no key. Its input holds its cache reads and
 its cache writes, the writes counted by lifetime -- 30-minute, 12-hour, or unknown -- and the unknown-lifetime class is
-present exactly when the record establishes its whole write count. The CLI's flat field establishes it only when
-positive, with every write of unknown lifetime: its zero is no evidence that nothing was written, and a negative count
-is kept beside the others, so the record it contradicts prices nothing.
+present exactly when the record reports a whole write count, as `codex_rows.codex_usage_record` reads one.
 
-The requests themselves are sized in the native session log codex-cli writes beside stdout, one `token_count` per
-request with that request's own counts (`request_codex`). `sized_requests` reads each as a row of the classes a record
-counts -- its write count of zero no count at all, as the CLI's flat field is read -- only where the collection covered
-the invocation whole (`complete`), observed every request's input and output, and its requests add up, class by class,
-to the run's authoritative record. Short of that nothing sizes a request: no collection, one short of `complete`, or
-requests summing to anything else, such as a resumed run whose record also sums the invocations it resumed. Where the
-record reports a cache-read count, a request whose sample reports none read none: the requests that report one already
-add up to it, and no count is negative.
-
-The estimate follows OpenAI's cache accounting
-(https://developers.openai.com/api/docs/guides/prompt-caching#monitor-cache-performance). A model whose row publishes
-cache-write rates -- GPT-5.6 and later, at 1.25x ordinary input for the 30-minute lifetime and 2.5x for 12 hours --
-bills as ordinary input what is left of the input once its reads and writes are taken out, and each write once, at its
-own lifetime's rate, never the aggregate again. A write of unknown lifetime finds no rate there, and a record not
-establishing its whole write count cannot separate its ordinary input, so neither has a price. A model before GPT-5.6
-charges a cache write nothing of its own, so there a write is ordinary input. Reads and writes beyond the input
-contradict it, and a negative count is no count: neither prices on any model. A request-tiered row prices one sized
-request at the tier its own input reaches -- the base rates at or under the threshold, the tier's rates for the whole
-request above it -- and a record at its base rates only where the record's input keeps every request at or under the
-threshold; past it nothing says which of the requests crossed, so the record has no price.
-
-A record or request with no price states every reason that applies (`unpriced`): its model having no active row, which
-leaves no rates to read the rest at; its tier indeterminate; and -- read at the base rates where the tier is
-indeterminate, since a tier's rates publish the classes its base rates do -- whatever its counts leave unestablished.
-The observed GPT-6 Astra runs name two at once where nothing sizes their requests: a cumulative input past 272,000
-tokens leaves the tier indeterminate, and the CLI's zero or missing write count leaves the cache-write count missing.
-
-Where all its counts leave unestablished is its cache writes' count or lifetime, and it reports its cache reads, an
-explicit zero included, it states a floor beside those reasons: its cache reads at the cached rate, its output at the
-output rate, a write of a known lifetime at that lifetime's rate, a positive write count of no lifetime at the 30-minute
-rate, and the rest of its uncached input at the input rate, each at the tier it is priced at. OpenAI bills each input
-token at exactly one of the input, cached-input, or cache-write rates, and both write rates exceed the input rate, so no
-split of those tokens costs less: the floor is the least the usage costs, never an amount for it. A usage reporting no
-cache-read count leaves that split unknown -- any of its input may have been a cheaper cache hit -- so it states none.
-No count or lifetime is assumed, and nothing past the floor is estimated; a record whose tier is indeterminate states
-none.
+What the CLI's block sums, how each token class and request tier is charged, and the floor an unpriced record states
+are in the "Codex cache writes" and "Codex request tiers" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -128,10 +85,11 @@ class CodexUsageRow:
         return min(self.ordinary_input, *self.counts.values()) >= 0
 
     def price(self, *, one_request: bool = False) -> unpriced.Pricing:
-        """The usage priced as an OpenAI API estimate, or every reason nothing establishes its price beside any floor.
+        """The usage priced as an OpenAI API estimate, or the reasons nothing establishes its price beside any floor.
 
         `one_request` prices it as one sized request, at the tier its own input reaches; otherwise it is a record
-        summing requests nothing sizes, priced at the base rates only where its input bounds each at the threshold.
+        priced whole, which a tiered row prices only where its input bounds each request at the threshold,
+        at the base rates.
         """
         row = prices.codex_row(self.model)
         if row is None:
@@ -172,7 +130,7 @@ def sized_requests(
 
     None where no collection was made, it is short of `complete`, a sample does not size its whole request, or the
     requests do not add up to `record` in every class, a class one side does not count reading as zero on it. Adding up,
-    a request whose sample counts no cache reads read none where `record` counts them, so it is priced on that zero.
+    a request counting no cache reads read none where `record` counts them, no count being negative, and is priced so.
     """
     if requests is None:
         return None

@@ -2,16 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which runs one filter request keeps, out of the ones a read came back with.
 
-A request arrives as the keyword fields a page names, every one optional. It is
-narrowed once, and every run is then walked against that one normalized form.
-
-Filtering only ever narrows what the read already handed over, so the order it
-was handed in -- newest first, the file's own line order as the tiebreak -- is
-the order it hands back. Every filter is conjunctive, and the questions are
-asked cheapest first: the fixture drop is not a filter over a field at all but a
-toggle over what an inherited file left behind, the scalar and multi-value
-fields are single comparisons, and the free-text search comes last because it is
-the one predicate that walks a run's whole text.
+The free-text search is asked last, since it alone searches a run's text.
 """
 
 from __future__ import annotations

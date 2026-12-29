@@ -1,46 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The runs themselves, listed under the panels that summarize them.
-
-Every other panel on the page reduces a window to a reading -- a total, a
-ranking, a rate. This one is the rows, so it is the panel an operator lands on
-after one of those readings raised a question the aggregate cannot answer:
-which run, on which issue, at what cost. That is also why it is the one panel
-drawn as `st.dataframe` rather than the hand-rolled table the four beside it
-use: it carries no in-row bar, status pill, or sortable heading of its own, and
-Streamlit's own table already sorts, widens, and scrolls a raw listing.
-
-It opens collapsed, because the listing is as long as the read's cap allows and
-a window's worth of rows expanded by default would push the per-issue
-drill-down below it off the screen the page ends on. A window with no
-`agent_exit` row renders the notice rather than an empty frame, so the
-expander says why it holds nothing instead of showing a header with no rows
-under it.
-
-The timestamp is the one reading converted here. Every panel above this one
-reports over a window rather than at an instant, so this is the only place a
-stored UTC instant is read back as a wall clock -- and the clock it is read in
-is the offset the sidebar picked rather than the server's, since the operator
-asking which run this was is reading against their own day. The columns are
-ordered the way that question is asked: when and where, then what ran, then how
-it went, then what it cost.
-
-What it cost is the run's stored evidence worded the way every amount on the
-page is (``spend_text``): the amount, with the short status the run's own
-evidence earns beside it -- a subtotal, or an unknown completeness -- or
-unpriced, no usage, or cost unknown where it states no amount, never a zero.
-Which source the amount came from, and the dates an estimate's rates were
-verified on, are the Cost details section's to explain once for the selection
-rather than every row's, and nothing is re-priced from the tokens. An unpriced
-run says beside its cost why it has no amount: each model its record names,
-with the reasons it gave (``unpriced_text``), or ``Reason unavailable`` for a
-run recorded without them; any other run leaves that cell empty. The token
-total is the run's non-overlapping one, left empty where its evidence cannot
-settle it, beside the raw input and output counters.
-
-Streamlit and pandas are the caller's, handed in as parameters, so this owner
-imports neither and the row projection stays readable without either installed.
-"""
+"""The runs themselves, listed under the panels that summarize them."""
 from __future__ import annotations
 
 from collections.abc import Sequence

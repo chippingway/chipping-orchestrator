@@ -30,11 +30,12 @@ redacts and truncates it, and appends one `event="agent_trajectory"` record. `_r
 `workflow/engine/usage.py`) forwards its
 orchestrator-built `prompt` so it can land as the redacted `user_input`; `record_agent_exit` also threads through the
 `UsageMetrics` it already parsed for the baseline record so the trajectory can carry a denormalized `run_usage` summary
-without a re-parse. The whole block rides its **own** inner fail-open `try/except`: a parser, redactor, or sink
-failure logs (`log.exception`) and is swallowed, so it can never drop the baseline `agent_exit` usage / cost record or
-the `skill_triggered` audit events, all of which were already produced before it runs. The run's request usage is
-collected once per exit, before the usage parse and either record -- a Codex run's whatever this sink's setting, since
-its estimate prices each request the collection sizes, and every other run's only while the sink is on
+without a re-parse. The whole block rides its **own** inner fail-open `try/except`: a failure that reaches it, such as a
+parser's or the redactor's, logs (`log.exception`) and is swallowed, while the append below it has already downgraded an
+`OSError` to a `log.warning`, so neither can ever drop the baseline `agent_exit` usage / cost record,
+written before it runs, or the `skill_triggered` audit events, emitted once the exit is recorded. The run's request
+usage is collected once per exit, before the usage parse and either record -- a Codex run's whatever this sink's
+setting, since its estimate can price each request the collection sizes, and every other run's only while the sink is on
 (`persistence.collected_request_usage`) -- behind a guard of its own, which covers the field's serialization as the
 sink writes it, so a collector that raises, or a collection that would not serialize, logs and leaves a field stating
 `collector-error` while the trajectory beside it is written whole. While the sink is on, the baseline `agent_exit`
@@ -44,7 +45,7 @@ failed collection leaves that count `unavailable` and is never collected twice. 
 in its native session log, so the same guard covers looking that log up and reading it (`codex_sessions`), by the
 session id the run returned and the launch the tracked spawn observed for it: just before starting a Codex process,
 whatever this sink's setting, `_run_agent_tracked` records the `CODEX_HOME` its effective environment names, for a
-resume the whole lines the session's log already holds, read once within the lookup and read bounds, and then the launch
+resume the whole lines the session's log already holds, read once within the lookup and byte bounds, and then the launch
 moment (`codex_launch.observed_launch`), and hands them to `record_agent_exit` as `launch_observation`, changing nothing
 the CLI is launched with; the run's own lines are the ones past that count. No other backend's launch is observed.
 A stream the usage parser refuses -- a line
@@ -83,9 +84,12 @@ is the denormalized `UsageMetrics` (`models`, `input_tokens`, `output_tokens`, `
 `cache_write_tokens`, `turns` count, `cost_usd`, `cost_source`, `cost_evidence`, `token_evidence`, and on an unpriced
 run the `unpriced_reasons` its estimate gave) minus `backend` (already on the record) — the run headline, and the
 codex surface too, since codex has no per-turn detail: a codex run's estimate there is each request its native
-session log sizes priced at its own tier, where those requests add up to its last usage block, and otherwise that block
-priced once; it is `incomplete` where its rates charge cache writes by lifetime and its usage leaves a write's count or
-lifetime unestablished, or where, unsized, its cumulative input passes a tiered row's threshold, and then states no
+session log sizes priced at its own tier, where the collection is `complete` and they add up to its last non-zero
+usage record, and otherwise that record priced once, as [`usage.md`](usage.md#usage-parser)'s Codex request tiers
+describe; it is
+`incomplete` where its rates charge cache writes by lifetime and its usage leaves a write's count or
+lifetime unestablished, or where, priced as that record, its cumulative input passes a tiered row's threshold, and then
+states no
 complete amount, only the floor a write's missing count or lifetime alone can leave, an incomplete subtotal, as
 [`usage.md`](usage.md#usage-parser) describes, and
 an agy run's is its completed steps priced once as a Gemini API estimate, `incomplete` with no amount wherever its
@@ -102,11 +106,15 @@ replace it. The evidence shapes, `recorded_cost`, `reduce_costs`, and `non_overl
 [`usage.md`](usage.md#usage-parser); a record an earlier build wrote carries neither object and reads back with an
 `unknown` basis. Each billed `steps[]` entry (`assistant_message` / `tool_call`) carries
 the same `turn` index tying it to its turn, while a `tool_result` / `user_message` step is a turn *input* and omits
-`turn`. The only turns no step names are subagents' closing messages, which the stream prints only as their hand-backs'
-usage: each is numbered after every stepped turn and carries its output count alone, priced only on a flat-rate
-model, as [`usage.md`](usage.md#usage-parser) describes. `build_record` drops every empty / `None` field, so an absent
+`turn`. Not every turn has a step naming it: a message printed with no text or tool call stamps none, and the record
+budget can drop a turn's steps after keeping the turn. Where hand-backs are read, as
+[`usage.md`](usage.md#usage-parser) describes, a subagent's closing message is a turn no step names either: the stream
+prints only its hand-back's usage, so that turn is numbered after every turn the frames gave and carries its output
+count alone, priced only on a flat-rate model. `build_record` drops a field whose
+value is
+`None`, and the serializer passes `None` for an empty one other than `steps`, so an absent
 prompt, an empty system prompt, a no-trigger skill set, codex's empty per-turn array, or a claude run's absent item
-accounting simply leaves its key off.
+accounting simply leaves its key off, while a record with no step carries an empty `steps`.
 
 **Per-item accounting (`source_items`).** Beside the steps, a codex record carries the parser's [per-item
 accounting](usage.md): one `{item_id, item_type, disposition}` row per item the exec stream identified, in first-seen
@@ -139,7 +147,7 @@ run's record opens at its own first request, and a reader compares it with the r
 records on `session_id`, each naming its process by `invocation` (Join keys, below) -- never where the summary's
 endpoints name another `session_id` than the record does, as a resumed Claude run whose stream names another session
 than the one it resumed would, even in a record the budget cut. It is collected on every tracked
-exit while the sink is on -- a Codex run's at every exit, since its estimate prices each request the collection
+exit while the sink is on -- a Codex run's at every exit, since its estimate can price each request the collection
 sizes -- a failed, interrupted, or timed-out run's, one
 that returned no session id, and one whose stdout the run parsers refused included, since what the process left is
 attributable to it either way -- a Codex run that returned no session id, or whose launch was not observed, is looked
@@ -184,20 +192,26 @@ is then head/tail truncated to its first `TRAJECTORY_FIELD_HEAD` (`2000`) and la
 characters — declared by `trajectories/models.py`, which is where a caller shrinks one, and snapshotted once per
 record — with an `...[N chars elided]...` marker in between; the head keeps the
 request/intent, the tail the
-result/answer. The whole record is additionally bounded: each step is charged its full **serialized** size — the JSON
+result/answer. The headline texts, the summaries, and the variable arrays additionally draw on one record budget: each
+step is charged its full **serialized** size — the JSON
 metadata (`kind` / `name` / `tool_id` / `turn`) plus its truncated content, not just `len(content)`, so even thousands
 of empty- or metadata-only steps still consume the budget — and the per-turn `turns` array, the `source_items`
 accounting, and the request usage `markers` and `samples` are charged **and truncated** against the same budget
 (turns first, then the accounting, then the markers, then the samples, then the steps, each kept as a prefix in its
 source order), so a pathological claude run of thousands of
-turns with no tool calls cannot write the whole array in full and blow the budget. Once the running total crosses
-`TRAJECTORY_RECORD_BUDGET` (`1_000_000`) characters the remaining turns — then accounting rows, then markers and
-samples, then steps — are dropped and a
+turns with no tool calls cannot write the whole array in full and blow the budget. The first entry that would take
+the running total past `TRAJECTORY_RECORD_BUDGET` (`1_000_000`) characters is dropped with every entry after it, in its
+own array and the later ones, and sets a
 `truncated: true`
-flag is set; only the small bounded summaries are never cut (`run_usage`, `source_item_counts`, and the
-request usage `coverage` with its `checkpoints` and `context` summary), so one pathological run (thousands of turns
-or tool calls) cannot write an unbounded line. The request usage summary is charged as written when nothing it counts
-is dropped; one reporting dropped entries -- its `storage-budget` gap and its retained counts, even when no sample fit
+flag, so a record with no entry to drop carries no flag whatever its size;
+the headline texts and the summaries (`run_usage`, `source_item_counts`, and the
+request usage `coverage` with its `checkpoints` and `context` summary) are charged first and never cut, so one
+pathological run (thousands of turns or tool calls) cannot grow those arrays past the budget. The budget is no limit on
+the line: `run_usage` caps no model name its `UsageMetrics` holds, so it can exceed the budget by itself, and
+the run metadata, `tools`, `skills_triggered`, and `skills_available` are written whole and charged to nothing. The
+request usage summary is charged as written when nothing it counts
+is dropped, except that an empty `checkpoints` list is charged and then left out of the record;
+one reporting dropped entries -- its `storage-budget` gap and its retained counts, even when no sample fit
 -- is kept whole at the few bytes more that costs. The draw-down order is what keeps the accounting readable on exactly
 the runs that overran: the ids an `item_N` audit needs outlive the steps they account for, and when the budget reaches
 the rows themselves `source_items_truncated` says the surviving ids are a prefix rather than the whole set, as the
@@ -231,9 +245,10 @@ any other value is the explicit opt-in path. `TRAJECTORY_RETENTION_DAYS` default
 
 **Append / prune discipline, dedicated lock.** `append_trajectory_record` reopens the file in append mode per record
 after `mkdir(parents=True, exist_ok=True)`, downgrading `OSError` to a `log.warning`; `prune_trajectory_records(*,
-now=None)` removes records older than `TRAJECTORY_RETENTION_DAYS` through a temp-file + `os.replace` rewrite, preserves
-malformed / unparseable lines verbatim, and no-ops when the sink is disabled, retention is non-positive, or the file is
-absent. Both reuse the shared append (`analytics/sink.py`) and prune (`retention_scan.py` / `retention_rewrite.py`)
+now=None)` removes records older than `TRAJECTORY_RETENTION_DAYS` through a temp-file + `os.replace` rewrite, keeps
+malformed / unparseable lines with at most their line endings normalized, and no-ops when the sink is disabled,
+retention is non-positive, or the file is absent. Both reuse the shared append (`analytics/sink.py`) and
+prune (`retention_scan.py` / `retention_rewrite.py`)
 cores but hold a **dedicated**
 `threading.Lock`, so the trajectory file serializes its own append-vs-prune race without ever blocking against — or
 touching — `ANALYTICS_LOG_PATH`, the analytics Postgres sync, or the dashboard. That lock is minted on
@@ -247,9 +262,11 @@ exists to close.
 size cap, long-lived descriptor, or compression. `prune_trajectory_records` is **not yet wired into the polling loop**,
 so beyond the by-age prune (which only an in-process caller drives today) retention and rotation are entirely
 operator-managed — pair `TRAJECTORY_LOG_PATH` with `logrotate` (or equivalent). Because every append re-resolves the
-path, create/rename or `copytruncate` rotation is safe between writes. Size that rotation for the record budget.
+path, create/rename or `copytruncate` rotation is safe between writes. Leave that rotation room
+above the record budget: the budget is no limit on a line, as the caps above say.
 [v0.17.0](../release-timeline.md#v0170) raised the limit from 200,000 to 1,000,000 characters per record.
-One record may reach about 1 MB, and at the same workload the file grows about 60% larger than under v0.16.0.
+An ordinary record's charged fields may reach about 1 MB, and at the same workload the file grows about 60% larger than
+under v0.16.0.
 
 **Local filesystem only.** A trajectory record is never written to `ANALYTICS_LOG_PATH`, never replayed into Postgres by
 the sync (which only reads `ANALYTICS_LOG_PATH`), and never surfaced in the **analytics** dashboard
@@ -522,13 +539,13 @@ the read model untouched. So does `request_usage`: a record carrying it, whole o
 same record without it, so no total, cost, turn, or step on the page is taken from a sample. The
 `truncated` warning the run card draws speaks of dropped steps for the same reason — the accounting is drawn from the
 budget before the steps, so a record that lost accounting rows lost its steps first. The same resilience contract the
-rest of the codebase honours holds: a missing / disabled path, a malformed
-line, a non-`agent_trajectory` record, or a renamed field yields a smaller result, never an exception. A file that is
-there but cannot be read — anything raising an `OSError` other than `FileNotFoundError`, an unreadable file or a
-directory in the knob's place — takes the same empty result with a warning first, through the
-`orchestrator.trajectory_reader` logger. That name is spelled out literally in
-`observability/trajectory_viewer/reading.py` rather than derived from the module path, so an operator's log filter
-keeps selecting on it however far the module holding it moves. The records are
+rest of the codebase honours holds: a missing / disabled path, a line that is not JSON, a non-`agent_trajectory` record,
+or a renamed field yields a smaller result, never an exception. A line that is not UTF-8, nests too deep, or holds an
+integer past Python's digit limit still raises. A file that is there but cannot be read — anything raising an `OSError`
+other than `FileNotFoundError`, an unreadable file or a directory in the knob's place — takes the same empty result with
+a warning first, through the `orchestrator.trajectory_reader` logger. That name is spelled out literally in
+`observability/trajectory_viewer/reading.py` rather than derived from the module path, so an operator's log filter keeps
+selecting on it however far the module holding it moves. The records are
 already redacted and truncated by the sink, so the viewer is a read-only window onto an already-sanitised file — it
 adds no redaction of its own and must be scoped (filesystem permissions, who can reach the Streamlit port) with the same
 care as the trajectory file itself.
@@ -549,7 +566,7 @@ overview table (capped at the 200 most recent, each row carrying the run's non-o
 collapse the expander to focus on a single run), three cascading run pickers (repo → issue, highest number first →
 the run's `detail_label` cohort — stage/role · backend · round · timestamp) that together still reach every match,
 and a per-run detail card that lists the offered tools and triggered / available
-skills — the triggered-skills row always renders, marked `none` when no skill fired so a run that used no skill is
+skills — the triggered-skills row always renders, marked `none` when the record names none, so an empty list is
 distinguishable from an omitted row, while the offered-tools and available-skills rows are dropped when empty — a
 run-level usage / cost row (model(s), the non-overlapping token total, a chip for each counter the record observed,
 turn count, the run's own cost with its basis, and the verification date of any estimate's rates — the codex surface
@@ -559,14 +576,16 @@ redacted prompt, then the interleaved assistant / user text turns, tool calls / 
 other entry is shown verbatim in a code block). For a claude
 run, a compact per-turn usage strip (model · each counter the turn observed · the turn's own cost on its basis, the
 rates' verification date on hover, with a *cache hit* chip when the turn read from cache) is drawn at each
-assistant-turn boundary in the timeline; the copy states that the run cost is the amount the record stored, never
+assistant-turn boundary in the timeline whose turn the record holds usage for;
+the copy states that the run cost is the amount the record stored, never
 repriced, that a CLI-reported amount is not a verified bill and an API token estimate not a charge, that per-turn
 figures are claude-only estimates that need not sum to the run total and never replace it, and that entries without
 a strip (tool results, user turns) are turn inputs billed on the next turn; it also says when the token total is
 unknown, and why, and that Codex's cached tokens are counted once inside its input. An observed counter the line
-carries no count for is drawn as `unknown`, never as a zero. A turn no step names — a
-subagent's closing message, known only from its hand-back — has no boundary to draw a strip at, so its output count
-shows in the run-level row alone. A record the read model parses with `run_usage=None` renders without the run-level
+carries no count for is drawn as `unknown`, never as a zero. A turn no recorded
+step names, such as a subagent's closing message known only from its hand-back, has no boundary to draw a strip at, so
+only the run-level row's totals can reflect it. A record the read model parses with `run_usage=None` renders without the
+run-level
 row rather than failing, and any per-turn strips its `turns` carry are still drawn.
 The fixtures `is_fixture` flags are tagged in the overview table and the run-level picker (the `[fixture]` prefix rides
 the run option; and the detail card carries

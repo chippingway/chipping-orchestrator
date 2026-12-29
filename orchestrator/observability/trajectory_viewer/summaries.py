@@ -2,19 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The headline counts a filtered run set is read back as.
 
-Every tile the page's KPI strip carries is totalled here, and off the runs that
-survived filtering rather than off the file, so what an operator reads is the
-window they narrowed to. Two of the counts are distinct rather than summed: an
-issue is one issue however many runs it took, and a repository is counted only
+An issue is counted once however many runs it took, and a repository is counted only
 where a run named one, because a record written without one is not a repository
-of its own. The money is the same care in the other direction: each run's cost
-is folded by the usage owner's ``reduce_costs``, which sums every basis on its
-own and keeps the weakest completeness any run states. A run whose usage was
-left unpriced therefore makes the total an incomplete subtotal, and a run whose
-cost states no evidence -- an earlier build's record, or a damaged line with no
-usage summary at all -- leaves its completeness unknown, rather than either
-adding a zero that would read as free work. The runs that did each are
-counted beside the total, so the tile can say what a subtotal is missing.
+of its own.
 """
 
 from __future__ import annotations

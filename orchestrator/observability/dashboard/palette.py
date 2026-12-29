@@ -1,24 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Every color the analytics page and the charts inside it are painted in.
+"""The colors the analytics page and the charts inside it share.
 
-Two vocabularies sit here. The chrome and semantic colors are the standalone
-mock's `:root` block -- a cool gray page, white cards, an indigo accent, and
-the positive / warning / negative trio a delta pill and an insight banner are
-tinted from -- so a Plotly trace and the card it is drawn inside come from one
-set of values. `.streamlit/config.toml` mirrors the same block into Streamlit's
-own `[theme]` for that reason.
-
-The categorical maps beneath them pin a dimension value to a hue: an event
+The categorical maps pin a dimension value to a hue: an event
 kind, a workflow stage, a cost source, a token type, a backend, an agent role,
 a review round. A map rather than a per-chart choice is what keeps a value the
 same color on every panel and across sessions, so an operator reading two
 panels side by side is reading one legend. A value no map covers falls through
 to `color_for` and the ordered `CATEGORICAL_PALETTE` behind it.
-
-Nothing here imports Plotly. A caller that only needs a color -- the page
-banner drawn before any figure exists -- must not pay for the optional
-`dashboard` dependency group to read one.
 """
 from __future__ import annotations
 
@@ -51,16 +40,14 @@ NEUTRAL = "#6b7280"
 INK = TEXT
 
 # Token-type segments for the hero spend & token usage chart. The three hues
-# are tuned to read against the cool gray page background and stack in the
-# order Input / Output / Cache from bottom to top.
+# are tuned to read against the cool gray page background.
 TOKEN_TYPE_COLORS: Mapping[str, str] = MappingProxyType({
     "Input": _INDIGO,
     "Output": _ORANGE,
     "Cache": "#1aa39a",
 })
 
-# Agent backends. `claude` is the developer / implementer; `codex` is the
-# reviewer. Keys match the strings the tracked-run accounting writes to
+# Agent backends. Keys match the strings the tracked-run accounting writes to
 # `backend`. `unknown` covers NULL rows from the read model.
 BACKEND_COLORS: Mapping[str, str] = MappingProxyType({
     "claude": ACCENT,
@@ -75,8 +62,6 @@ AGENT_ROLE_COLORS: Mapping[str, str] = MappingProxyType({
     "reviewer": _ORANGE,
 })
 
-# Review-round buckets, in the order the chart renders them: the `0` bucket is
-# the initial pass; everything past it is rework.
 REVIEW_ROUND_COLORS: Mapping[str, str] = MappingProxyType({
     "0": _INDIGO,
     "1": "#e8a13a",
@@ -89,10 +74,8 @@ REVIEW_ROUND_COLORS: Mapping[str, str] = MappingProxyType({
     "unknown": NEUTRAL,
 })
 
-# Deterministic fallback palette for dimensions without an explicit mapping.
-# Order is significant -- `color_for("foo", ["foo", "bar"])` returns the n-th
-# entry for the n-th distinct value, so two charts rendering the same domain in
-# the same order produce the same colors.
+# Fallback palette for dimensions without an explicit mapping. Order is significant:
+# `color_for` indexes it by a value's place in its domain.
 CATEGORICAL_PALETTE: tuple[str, ...] = (
     ACCENT,
     _INDIGO,
@@ -113,9 +96,7 @@ EVENT_COLORS: Mapping[str, str] = MappingProxyType({
     "agent_exit": SUCCESS,
 })
 
-# Workflow stage labels. Mirror the labels carried on live GitHub issues;
-# renaming any one of them would also have to update the state machine, so the
-# mapping is a public contract.
+# Workflow stages, each by the bare name `workflow.state.stage_name` gives its label.
 STAGE_COLORS: Mapping[str, str] = MappingProxyType({
     "decomposing": "#8b5cf6",
     "blocked": NEUTRAL,
@@ -155,16 +136,10 @@ def color_for(
 
     1. `explicit` (caller-supplied override, typically one of the
        module-level palettes such as `STAGE_COLORS`).
-    2. Position of `key` inside `domain` if both are provided -- the
-       n-th distinct value gets the n-th entry of
-       `CATEGORICAL_PALETTE`, wrapping when `len(domain)` exceeds the
-       palette length.
-    3. Hash-based fallback so a single key still gets a stable color
-       without a domain. The hash fallback uses Python's stable
-       `hash(...)` modulus against the palette length; this is fine
-       for visual stability *within* a process but not across processes
-       (Python salts the hash). Callers that need cross-process
-       stability should always pass `domain`.
+    2. The entry of `CATEGORICAL_PALETTE` at `key`'s place in `domain`,
+       wrapping past the palette's length.
+    3. A hash of `key`, stable only within one process: Python salts string
+       hashes, so a color that has to match across processes needs `domain`.
     """
     if explicit is not None and key in explicit:
         return explicit[key]

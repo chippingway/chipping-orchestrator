@@ -2,32 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The invocation identity an analytics record names its agent process by, and how a reader takes it back.
 
-One encoding for every record about one process: the `source` of a task
-snapshot or an observation diagnostic, and the `invocation` of the run's own
-`agent_exit` record and of its optional `agent_trajectory` record. Each field
-of the `AgentInvocation` the tracked spawn minted is written whole --
-repository, issue, the pinned comment its charge was written on, the workflow
-cycle (0 where the record named none, null where it was damaged), the charge's
-lifetime ordinal, and the random nonce -- so every record of one process
+One encoding for every record about one process: each field of the
+`AgentInvocation` the tracked spawn minted is written whole, so every record of one process
 carries an equal object, and records of two processes differ at least in
-their nonce, whatever session id or review round they share.
+their nonce, whatever session id or review round they share. Which records
+carry it, and what one without it reads as, is the `agent_exit` records
+section behind `docs/observability.md#analytics-sink-analytics_log_path`.
 
-A reader takes the object back only in the shape written here: exactly those
-six fields, the repository and a non-empty nonce as strings, the issue and the
-ordinal as whole numbers, the comment and the cycle as whole numbers or null.
-Anything else -- no object at all, as on every record an earlier build wrote,
-or one with a field missing, added, or of another type -- reads as unknown
-(None), never as a partial identity or one inferred from the session id,
-round counters, or issue beside it. The shape is checked on the value a reader
-is handed: the trajectory viewer hands over the decoded JSONL line, and the
-recent-runs read the JSONB value the sync stored, in which Postgres may have
-normalized a number the current writer never spells (`1e20` arrives as an
-integer), so the two agree on every identity that writer emits rather than on
-every hand-edited spelling.
-
-It sits beside the shared `sink` rather than inside any one write package
-because three of them write it and two read packages take it back: it names
-none of them, and the identity is a type alone here, since naming the agents
+The minted identity is a type alone here, since naming the agents
 package at import would charge every writer and reader for the runner behind
 it.
 """
@@ -65,11 +47,7 @@ class RecordedInvocation:
 
 
 def invocation_fields(invocation: AgentInvocation | None) -> dict | None:
-    """An invocation identity as a record carries it: each field whole, a damaged cycle as null; None for no process.
-
-    None where the result names no process the tracked spawn started, so the
-    envelope drops the field rather than writing an identity nobody minted.
-    """
+    """An invocation identity as a record carries it: each field whole, a damaged cycle as null; None for no process."""
     if invocation is None:
         return None
     return {

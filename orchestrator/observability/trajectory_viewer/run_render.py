@@ -2,28 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The card one selected run is read in full through.
 
-The order the card is written in is what it is for: identity first, then the
-two notices that qualify everything under them, then the spend, then the
-inventory of tools and skills, and only then the timeline -- so an operator
-knows what they are reading before they read it. The fixture notice and the
-truncation notice are drawn where they are for that reason: a synthetic record
-and a run whose later steps the sink's budget dropped both change how the
-timeline below should be read.
-
-Two rows are always drawn where the rest are dropped when empty. The
-triggered-skills row renders a ``none`` marker, because "no skill fired this
-session" and "this row was omitted" are different answers to the same question.
-The timeline renders a caption where a run recorded no entries at all, for the
-same reason.
-
-An entry's own body is handed to Streamlit rather than to the markup builders:
-the final output is the one entry written as markdown, since it is the agent's
+The final output is the one entry written as markdown, since it is the agent's
 own prose, and everything else is a code block, because a prompt, a tool
-payload, and a tool result are text that must not be interpreted. Everything
-that does reach the markup is escaped by the builder that writes it.
-
-Streamlit is the caller's, handed in rather than imported, so this owner stays
-loadable in an install carrying no viewer dependencies at all.
+payload, and a tool result are text that must not be interpreted.
 """
 
 from __future__ import annotations
@@ -73,7 +54,7 @@ def render_run_usage_and_chips(st: Any, run: TrajectoryRun) -> None:
     if usage_markup:
         st.markdown(usage_markup, unsafe_allow_html=True)
     # Skills triggered always renders (with a "none" marker when empty) so a
-    # reviewer can tell "no skill fired this session" apart from an omitted
+    # reviewer can tell a record naming no triggered skill apart from an omitted
     # row. Tools offered and Skills available keep the generic empty omission.
     for label, names, empty_marker in (
         ("Tools offered", run.tools, ""),
@@ -99,7 +80,7 @@ def render_timeline_entry(
     strip: TurnUsageView | None,
     entry: TimelineEntry,
 ) -> None:
-    """Draw one entry, under the usage strip where it opens a new turn."""
+    """Draw one entry, under the usage strip it is paired with, if any."""
     if strip is not None:
         st.markdown(turn_usage_html(strip), unsafe_allow_html=True)
     st.markdown(timeline_entry_html(entry, index), unsafe_allow_html=True)

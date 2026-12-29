@@ -1,22 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The five reads answered off the raw events table, row by row.
+"""Five reads answered off the raw events table rather than the day-bucketed rollup.
 
-Each filtered one takes the `WindowFilters` it narrows by and the
-`ReadConnection` it runs on, and hands the filtered window to the projection
-owner beside it through the shared skeleton in `requests`, which answers an
-unconfigured database and an excluded selection with the read's empty model.
-The two that describe the whole database -- the values its filters offer and
-how far its data reaches -- take a connection alone.
-
-A cap of zero on the two capped listings, and a cleared multiselect on the
-issue trace, are answered before any connection is dialed: no row can match,
-so the read returns nothing. Two inputs are rejected
-instead. An unknown `sort_by` raises, because silently falling back to the
+Two inputs are rejected before any connection is dialed. An unknown
+`sort_by` raises, because silently falling back to the
 default ordering would hand a caller a differently-ranked table than the one it
 asked for; and an issue trace without a repository or an issue number raises,
 because GitHub issue numbers repeat across repositories and a trace without
-both would read runs that share nothing but a number.
+both would mix the events of several issues.
 """
 
 from __future__ import annotations
@@ -89,7 +80,7 @@ def get_issues(
     limit: int = ISSUE_LIMIT,
     sort_by: str = SORT_BY_LAST_SEEN,
 ) -> list[IssueSummaryRow]:
-    """Return one aggregate row for each issue in the selected window.
+    """Return one aggregate row per issue in the selected window, up to `limit`.
 
     Raises `ValueError` for a `sort_by` outside `ISSUE_SORT_BY_OPTIONS`, and
     returns nothing for a cap of zero or less.

@@ -1,21 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One selection of observation records linked into reviews, responses, scores by rubric, gaps, and runs.
-
-Only current records are read, and a record lacking a field its link needs is
-counted rather than linked. Task snapshots, responses, and reviews are linked
-by the references they name within the repository and issue they were stored
-under (`review_occurrences`, `review_responses`). The diagnostics are every
-current `observation_diagnostic` record and every one a current review batch
-carries, a batch naming no review included. The scores are grouped by rubric
-version, each beside the coverage it was collected at; a response that scored
-nothing states no rubric and is grouped under None.
-
-Every invocation a current record names is one run, in the order first named,
-beside the run record joined by its identity where one was: the scores,
-findings, and responses carry none of a run's cost, so the totals fold each
-invocation once whatever it was named by.
-"""
+"""One selection of observation records linked into reviews, responses, scores by rubric, gaps, and runs."""
 from __future__ import annotations
 
 from collections import Counter

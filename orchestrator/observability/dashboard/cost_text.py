@@ -2,36 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a cost reads as: its amount, its basis, and how complete it is.
 
-The trajectory viewer spells money through here -- its total-cost tile, a row
-of the recorded-runs table, a run's usage row, and an assistant turn's strip --
-and so does the receipt the workflow posts on an issue it finishes
-(``workflow.engine.issue_usage``), for the cost the issue's pinned totals
-state. On those surfaces an amount is never shown without its basis beside it,
-because the bases are different things: a CLI-reported amount is what the
-agent CLI printed, never a verified bill, and an estimate is a token-only
-Standard API list-price equivalent on its provider's basis. A Gemini estimate,
-the basis Antigravity usage is priced on, reads as a Gemini API token estimate
-and never as an Antigravity charge. A cost spanning several bases reads as
-``blended``, with each basis's own amount beside it.
-
-The analytics dashboard words its amounts compactly instead, through
-``spend_text`` -- a figure and a short status of its own -- and names a basis
-only in its Cost details section (``cost_details``), which takes the basis
-names, the exact dollar figure, and the rate dates from here, so a basis is
-still named one way on every surface that names it.
-
-Nothing here prices or re-adds anything: the evidence is the record's, read
-through ``usage.cost_evidence.recorded_cost`` and folded by ``reduce_costs``.
-What this owner adds is that an amount short of all the usage never reads as
-complete spend: an ``incomplete`` amount is worded a subtotal, one whose
-completeness nothing states says so, and a cost with no amount at all reads as
-unpriced, unknown, or no usage rather than as a zero.
+How each cost reads is the cost table in the trajectory viewer section behind
+`docs/observability.md#trajectory-sink-trajectory_log_path`.
 
 Money is exact to the cents a caller asks for. The shared compact formatters
-trade digits for a suffix at a fixed threshold, so a total tile would read
+drop the cents from ten dollars up, so a total tile would read
 ``$12`` where the recorded figure is ``$12.50``; a turn asks for four decimals,
-since a per-turn estimate is routinely sub-cent and two decimals would floor a
-real charge to ``$0.00``.
+since a per-turn estimate is routinely sub-cent and two decimals can round
+it to ``$0.00``.
 """
 
 from __future__ import annotations
@@ -48,7 +26,6 @@ _BASIS_LABELS = MappingProxyType({
     usage_cost.UNKNOWN_BASIS: "basis unknown",
 })
 
-# What a cost stating no amount reads as, by its completeness.
 _NO_AMOUNT_ANSWERS = MappingProxyType({
     usage_cost.NO_USAGE: "no usage",
     usage_cost.INCOMPLETE: "unpriced",
@@ -56,7 +33,6 @@ _NO_AMOUNT_ANSWERS = MappingProxyType({
 
 _UNKNOWN_COST = "cost unknown"
 
-# The words an amount that is not complete spend is qualified by.
 _COMPLETENESS_QUALIFIERS = MappingProxyType({
     usage_cost.INCOMPLETE: "incomplete subtotal",
     usage_cost.UNKNOWN: "completeness unknown",

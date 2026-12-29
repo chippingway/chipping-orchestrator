@@ -2,24 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a read reaches the operator's Postgres target, and what a failure is.
 
-`AnalyticsReadError` is the single exception every read wraps a driver failure
-in, with the original preserved as `__cause__` so a caller can log or
-introspect it without this package re-exporting psycopg's hierarchy. Under it
-sit the two connect factories the read path defaults to, differing only in
-whether the socket they open is meant to outlive the query: `default_connect`
-for the open-per-query path, `default_persistent_connect` for the one a thread
-keeps.
-
-Both defer the psycopg import to call time, so importing a read model never
-costs the driver -- `pyproject.toml` pins `psycopg[binary]`, but a caller that
+psycopg is imported at call time, so importing a read model never costs the driver: a caller that
 only consumes the dataclasses (typing, tests, docs builds) must not meet an
-ImportError -- and a test can inject a `connect(db_url)` factory of its own
-without installing one.
-
-Beside them are the two judgments a caller makes about a connection rather than
-about a query: whether closing it failed, which is logged and swallowed because
-the rows already came back, and whether an escaped error means the socket
-itself is gone.
+ImportError.
 """
 
 from __future__ import annotations
@@ -27,17 +12,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-# Pinned to the name these lines were emitted under before this owner existed,
-# rather than derived from the module path: a logger name is an operator-facing
-# surface, so an installed filter or level set on it has to keep matching after
-# the responsibility moves.
 log = logging.getLogger("orchestrator.analytics.connection")
 
 _BROKEN_SOCKET_ERRORS = ("OperationalError", "InterfaceError")
 
 
 class AnalyticsReadError(RuntimeError):
-    """Raised when a query against the analytics DB fails.
+    """Raised when a connect to or a query against the analytics DB fails.
 
     The original psycopg / driver exception is preserved as ``__cause__`` so
     the caller can introspect it for logging without the read path
@@ -67,7 +48,7 @@ def _connect(db_url: str, **connect_kwargs: Any) -> Any:
 
 
 def default_connect(db_url: str) -> Any:
-    """Open the socket one query owns, mirroring the sync's own factory."""
+    """Open the socket one query owns."""
     return _connect(db_url)
 
 
@@ -80,9 +61,7 @@ def default_persistent_connect(db_url: str) -> Any:
     transaction after every SELECT (holding xmin, blocking vacuum) and, on a
     query error, in `aborted` state -- every subsequent read on the same
     thread-local would raise `InFailedSqlTransaction` until something rolled it
-    back. Autocommit avoids both. This path is read-only by design; any future
-    caller that needs an explicit transaction should open one inline with
-    `with conn.transaction():` rather than disabling autocommit globally.
+    back. Autocommit avoids both.
     """
     return _connect(db_url, autocommit=True)
 

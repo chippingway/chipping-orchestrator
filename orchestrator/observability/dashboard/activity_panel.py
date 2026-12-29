@@ -1,39 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""When the window's agents actually ran, as a weekday-by-hour grid.
-
-Every panel above this one reduces a window to a reading -- a total, a
-ranking, a rate -- and each of those is blind to the clock. This one keeps it:
-the same tokens laid out by the hour and the weekday they landed on, so a
-window that reads as steady spend can still show itself as two overnight
-bursts.
-
-An hour only means something in a zone, so the one control the page has over
-that zone sits inside this card rather than in the sidebar beside the filters.
-It is the only selection on the page that changes what a figure means rather
-than which rows reach it, and the help text says so: the offset moves the
-grid's buckets and the run listing's `ts` column together, over instants the
-database keeps in UTC.
-
-Nothing here shifts a timestamp. The cells arrive already bucketed, because
-the read behind them was issued under the offset the page picked up from the
-same session key this selectbox writes -- so the zone named in the header and
-on the x-axis is true only as long as the two stay one key. What this owner
-decides is that label and the card around it.
-
-Streamlit is the caller's, handed in as a parameter, so this owner does not
-name it. The figure comes off the chart owner directly, the way the header
-comes off the markup owner: a panel is the card and the figure inside it
-together, and a builder handed in would let this grid be assembled from a
-chart family the panels above it were not. That builder reaches Plotly inside
-its own call, so importing this owner still works in the default install that
-does not carry it.
-
-The Plotly configuration is read off the owner that holds it at call time
-rather than bound here: it is the same decision for every figure on the page,
-and it is handed over as a plain dict since that owner publishes a read-only
-proxy Plotly cannot serialize.
-"""
+"""When the window's agents actually ran, as a weekday-by-hour grid."""
 from __future__ import annotations
 
 from collections.abc import Sequence

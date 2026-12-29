@@ -2,38 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a usage figure draws over its stack rather than in it: the subtotal marker, the cost line, and its gaps.
 
-Both stacks are the runs' known non-overlapping token totals, so a day holding
-a run whose total the evidence leaves unknown is a subtotal however it is
-stacked. Such a day is marked with an open marker on top of its stack, saying
-on hover how many runs it leaves out. The count is the one the shaping took off
-the read the drawn stack came from -- the series' under the token bands, the
-per-backend read's own under a per-backend stack -- since the two are read in
-separate waves and need not agree. A window with no such day draws no marker
-and adds no legend entry.
-
-Cost is the one trace that leaves the token axis. It is added against the
-secondary axis so it can be labelled in dollars, and drawn as a line with
-markers rather than a band so it reads as an overlay over the stack instead of
-another layer of it. Each day's hover words its cost cohort as the headline
-does -- the figure and the short status the day's own runs earn -- and a day
-short of complete spend is drawn with an open marker, so a subtotal never
-passes for the day's spend at a glance either.
-A day whose runs stated no amount plots at zero only where there was nothing to
-price, and leaves a gap where its usage went unpriced. A day only the
-per-backend read saw has no cost reading at all -- the series that cost is read
-off never reached it -- so it is a gap too, never the zero and the "no agent
-runs" an empty cohort reads as.
-
-A gap is a point Plotly neither draws nor hovers, so the line alone would let an
-unpriced day pass with no cost reading at all. Each such day is therefore
-marked apart from the line: a cross on the cost axis' baseline, legended as a
-cost not stated rather than joined into the line as a zero, whose hover says
-why -- unpriced, cost unknown, or no cost reading for this day. A window where
-every day stated an amount draws no such marker and adds no legend entry.
-
-Plotly lives in the optional `dashboard` dependency group, so it is imported
-inside the calls that add a trace: importing this owner has to work in the
-default install, which does not carry it.
+Each of the two markers is drawn, and legended, only in a window with a day it marks.
+What each stands for is under "Chart builders" behind
+`docs/observability.md#dashboard-orchestratorappsanalytics_dashboardpy`.
 """
 from __future__ import annotations
 
@@ -66,7 +37,7 @@ _FILLED_MARKER = "circle"
 
 _OPEN_MARKER = "circle-open"
 
-# What a day the series never reached reads as on the cost line's hover.
+# What a day the series never reached reads as on the hover of the mark at its gap.
 UNREAD_COST = "No cost reading for this day"
 
 
@@ -129,7 +100,7 @@ def add_unstated_cost_trace(
     figure: go.Figure,
     usage: UsageChartData,
 ) -> None:
-    """Mark each day whose cost states no amount on the cost axis' baseline, so its hover still says why."""
+    """Mark each day the cost line leaves a gap at on the cost axis' baseline, so its hover still says why."""
     from plotly import graph_objects as go
 
     readings = [_cost_reading(usage, day) for day in usage.days]

@@ -2,14 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Usage parsing for one completed tracked agent run.
 
-The token and cost half of an `agent_exit`: what the provider's stdout is
-metered into, beside the run's request usage collection a Codex estimate
-prices each request it sizes from, and the one boundary where a stream the
+The token and cost half of an `agent_exit`, and the one boundary where a stream the
 parser cannot read cancels the record instead of degrading it. The parsed
 metrics are also attached back onto the result the caller still holds, which
 is what lets the per-issue accounting count the same object the record was
-built from. The record itself stays observational: the meter is the pinned
-comment's.
+built from.
 """
 
 from __future__ import annotations

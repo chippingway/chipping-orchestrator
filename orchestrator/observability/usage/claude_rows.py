@@ -2,12 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Claude usage-frame decoding: the usage block each frame carries, and the message it belongs to.
 
-Every `assistant` frame repeats the usage its message's `message_start` event opened with, so its output count is the
-one at the start of the message. Two other frames carry final counts: the `message_delta` stream event that closes a
-lead-thread message, naming it through its wrapper's `api_message_id`, and a subagent's hand-back, the lead thread's
-`tool_result` whose `tool_use_result.usage` is the usage of the message that closed the subagent. Which count a
-message keeps is settled on `claude_settlement`; the lifetime each cache write counts under, and the scope of each row,
-are defined on `claude_requests`.
+Which output count a message keeps is settled on `claude_settlement`; the lifetime each cache write counts under, and
+the scope of each row, are defined on `claude_requests`.
 """
 
 from __future__ import annotations
@@ -33,12 +29,7 @@ def claude_usage_row(
     usage: dict[str, Any],
     scope: str = claude_requests.MESSAGE,
 ) -> claude_requests.ClaudeUsageRow:
-    """One usage block as a row: the counts it reports by token class -- a class it reports no count for has no key.
-
-    Its cache writes count under the lifetimes `claude_requests.cache_writes` reads, and a split contradicting the
-    aggregate marks the row. A missing class sums as zero and costs nothing, while its absence is what tells it apart
-    from a reported zero and, for an input or cache class, leaves the request's prompt size unestablished.
-    """
+    """One usage block as a row: the counts it reports by token class -- a class it reports no count for has no key."""
     writes, conflicting = claude_requests.cache_writes(usage)
     counts = token_evidence.reported_counts({
         protocol.INPUT: token_evidence.first_count(usage.get(protocol.INPUT_TOKENS), usage.get("prompt_tokens")),

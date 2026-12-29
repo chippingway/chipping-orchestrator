@@ -1,17 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Why an unpriced run has no complete amount, as the analytics page words it: on a listed run, and over a selection.
-
-The usage estimators record the reasons an unpriced run has no complete amount, each beside the model it concerns
-(``usage.unpriced``), and the sync keeps them on the run's row as recorded. A listed run reads its own reasons grouped
-by model; the Cost details section lists the selection's unpriced runs counted under each model and reason, and
-explains every reason once. An unpriced run whose record states no reason -- every one an earlier build recorded --
-reads ``Reason unavailable``, never a reason guessed for it, and a run whose cost is not unpriced reads none at all:
-a CLI-reported amount, a zero included, is the run's cost whatever the estimate could not price.
-
-Every caller string reaching the markup here is escaped, since it is handed on inside the Cost details section's HTML
-block.
-"""
+"""Why an unpriced run has no complete amount, as the analytics page words it: on a listed run and over a selection."""
 from __future__ import annotations
 
 import html

@@ -2,24 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a Claude stream reports about its process rather than about one request.
 
-The `init` frame names the process's session, its model, and the CLI version (`claude_code_version`); a `result` frame
-closes the process with aggregate usage; a `system` `task_started` frame names a subagent call and its type; and a
-`system` `compact_boundary` frame marks a compaction of the context. None of them is a request. A boundary frame
-replayed under the `uuid` an earlier one in the stream already named is that compaction notified again, so it marks
-nothing, whatever session either copy names or leaves out, since the `uuid` alone names the frame; one naming no `uuid`
-cannot be shown to repeat another and marks one of its own, while one naming a `uuid` this collection refused, too long
-to keep or no string, could be repeating any, so it marks nothing and is a `correlation-limit` gap. A compaction is on
-the branch a request naming the same call and agent is on (`branch_key`): the lead thread where it names neither, and
-otherwise that subagent's. A `system` frame naming no `subtype`, or one that is no string, could have been any of them,
-a boundary included, so it is a `malformed-envelopes` gap.
-
-A `result` frame's `usage` sums the lead thread's final message counts -- on the captures, exactly the lead-thread
-requests of the process -- so it is a `result-total` checkpoint of `lead-thread` scope; its `modelUsage` adds every
-subagent message to that, one `model-usage` checkpoint of `model` scope per model it names, whose `contextWindow` is
-the context capacity the CLI reports for that model. Each total is held to the same arithmetic a request is -- a
-lifetime split contradicting its aggregate, or thinking beyond its output, is `conflicting` -- and names in its
-`evidence` each counter it reported no usable count for. No capture establishes that a resumed process's totals stop
-at the process, so nothing reconciles a request against a total beyond the scope a fresh capture establishes.
+What each of its frames reports, which compaction boundary marks nothing, and the scope each aggregate total covers are
+in the "Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -144,12 +129,13 @@ def branch_key(subagent: bool, call: str | None, agent: str | None) -> request_m
 
 @dataclass
 class Process:
-    """What the stream said about the process: its own identities, its totals, its subagent calls, its compactions.
+    """What the frames the scan kept said about the process: its identities, totals, subagent calls, and compactions.
 
-    `launched` holds every subagent call the stream named -- by a `task_started` frame, or by a frame printed on its
-    branch -- with the type a `task_started` frame gave it, within the branch bound. `model_usage` is the last
-    `modelUsage` the stream printed, which the context capacity of a request's model is read off, and `checkpoints`
-    the last totals the stream printed, within the checkpoint bound. `boundaries` names, by `uuid`, each compaction
+    `launched` holds each subagent call `launch` noted, with the type a `task_started` frame gave it, within the branch
+    bound. `model_usage` is the last
+    `modelUsage` object a `result` frame printed, a later value that is null or no object leaving it in place,
+    which the context capacity of a request's model is read off, and `checkpoints`
+    the last totals those frames printed, within the checkpoint bound. `boundaries` names, by `uuid`, each compaction
     boundary a marker was kept for, so a replay of one marks nothing. `session_id` is the first session an `init` or
     `result` frame named that this collection kept, and `model` the first model an `init` frame named that it kept,
     each `REFUSED` where they named only ones it refused.
@@ -223,7 +209,7 @@ class Process:
                 self.gaps[coverage.MALFORMED_USAGE] += 1
 
     def capacity(self, model: str | None) -> int | None:
-        """The context window the last `modelUsage` reports for `model`, where it reports a usable one."""
+        """The context window `model_usage` reports for `model`, where it reports a usable one."""
         totals = self.model_usage.get(model or "")
         if not isinstance(totals, dict):
             return None
@@ -231,7 +217,6 @@ class Process:
         return window.count if window.known else None
 
     def _init(self, event: dict[str, Any]) -> None:
-        """The process's own names, each the first an `init` frame gave."""
         self.session_id = _first_named(self.metadata, event, self.session_id, SESSION_PATHS)
         self.model = _first_named(self.metadata, event, self.model, _MODEL_PATHS)
         self.version = self.version or self.metadata.text(event.get("claude_code_version"))
@@ -283,9 +268,7 @@ def _first_named(
 ) -> str | None:
     """The process's session or model once `event` is read, `named` the one earlier frames gave: the first kept stands.
 
-    One this collection refused reads `REFUSED`, never none, which one a later frame names and it keeps completes, as a
-    message frame's does, so a request naming no session of its own is never taken to be in one it kept, nor one naming
-    no model to run on one the process named.
+    One this collection refused reads `REFUSED`, never none, until a later frame names one it keeps.
     """
     if named:
         return named

@@ -1,27 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The six reads whose grouping key the day-bucketed rollup threw away.
+"""The six breakdowns read off the agent-run view or the events table rather than the daily rollup.
 
-Each one takes the `WindowFilters` it narrows by and the `ReadConnection` it
-runs on, and hands the filtered window to the projection owner beside it
-through the shared skeleton in `requests`, which answers an unconfigured
-database and an excluded selection with the read's empty answer.
-
-The column the rollup does not carry is what these six have in common. A
-review round, a cost source, and one run's own token split are per-run facts
-the day bucket aggregated away, so those three scan the agent-run view; an hour
-of day is what that bucket rounded off, so the heatmap stays on the events
-table beneath it; and why a run went unpriced, like how many context
-compactions it was observed to make, rides in its `extras` blob, which only the
-events table holds, so those two counts scan it too.
-
-The agent-run view has no `event` column to push a selection into, so the
-three reads on it return nothing without dialing when the selection excludes
-`agent_exit`: the filter baked into the view could never match. The heatmap
-scans the events table, where that selection becomes an ordinary predicate, so
-no short circuit applies to it. The unpriced-reason count and the compaction
-total pin `agent_exit` on that table themselves, as the view does, so they
-short-circuit alike.
+Which table each scans is
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`. The heatmap
+scans the events table, where an event selection becomes an ordinary predicate, so
+no short circuit applies to it. The other five count `agent_exit` rows alone,
+so a selection excluding them (`conditions.agent_event_excluded`) is answered without dialing.
 """
 
 from __future__ import annotations

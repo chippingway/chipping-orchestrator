@@ -1,17 +1,16 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""How a by-age prune replaces a JSONL sink without ever truncating it.
+"""How a by-age prune replaces a JSONL sink without truncating it in place.
 
 The write half of retention, shared by both sinks: a temp file in the sink's
 own directory, the `os.replace` that swaps it in, the cleanup when either
 raises, and the lock held across the read and that swap. The same-directory
 temp file is what makes the swap a single atomic rename rather than a copy a
 crash can catch half-done, and holding the lock across both is what keeps a
-concurrent append off the soon-unlinked inode.
+concurrent append in this process off the soon-unlinked inode.
 
-Every filesystem touch downgrades OSError to a logged no-op, because the caller
-is the polling tick: analytics is observability, never authoritative workflow
-state, so a misconfigured path must cost a warning rather than a tick.
+No `OSError` escapes a prune: a misconfigured path costs the polling tick, one
+of its callers, a warning at most.
 """
 
 from __future__ import annotations
@@ -56,11 +55,8 @@ def flush_fd_and_replace(
 def atomic_rewrite(path: Path, lines: list[str]) -> None:
     """Replace `path`'s contents with `lines` via a temp file + `os.replace`.
 
-    The temp file lands in `path.parent` so `os.replace` is a same-filesystem
-    atomic rename: a crash mid-write cannot truncate the original. On any
-    write / replace OSError the partial temp file is unlinked (best-effort)
-    before the error propagates, so a failed prune leaves neither a truncated
-    original nor an orphaned temp file.
+    On any write / replace OSError the partial temp file is unlinked
+    (best-effort) before the error propagates.
     """
     tmp_fd, tmp_path = tempfile.mkstemp(
         dir=str(path.parent),
@@ -79,16 +75,11 @@ def rewrite_pruned_file(
     cutoff: datetime,
     lock: threading.Lock,
 ) -> int:
-    """Under `lock`, drop records older than `cutoff` and return the count.
-
-    The lock is held across the read + rewrite so a concurrent append cannot
-    land on the soon-unlinked inode; every filesystem touch downgrades OSError
-    to a logged no-op.
-    """
+    """Under `lock`, drop records older than `cutoff` and return the count."""
     with lock:
         # Re-check existence under the lock: a concurrent operator `rm`
         # between the pre-lock probe and acquiring the lock would
-        # otherwise let `path.open` raise an unhandled FileNotFoundError.
+        # otherwise make the read warn of a file that is only absent.
         if not probe_exists(path):
             return 0
         kept_removed = read_kept_records(path, cutoff)
@@ -114,25 +105,14 @@ def prune_jsonl_records(
     """Remove records whose `ts` is older than `days` from `path` under
     `lock`.
 
-    Shared core for the analytics and trajectory prune wrappers. Returns
-    the number of records removed; a no-op (returns 0) when `path` is
+    Returns the number of records removed; a no-op (returns 0) when `path` is
     None (sink disabled), `days` is non-positive (keep forever), or the
-    file does not exist. Malformed lines -- not valid JSON, or a record
-    whose `ts` is missing / non-string / unparseable -- are preserved
-    verbatim so the prune never silently drops data an operator can
-    clean up. The rewrite goes through a temp file plus `os.replace` so
-    a crash mid-prune cannot truncate the file, and `lock` is held
-    across the read + rewrite so a concurrent append cannot land on the
-    soon-unlinked inode.
-
-    Every filesystem touch -- the existence probes (`probe_exists`), the
-    read (`read_kept_records`), and the rewrite (`atomic_rewrite`) --
-    downgrades OSError to a logged no-op, so a misconfigured path (e.g.
-    ENAMETOOLONG) never escapes to the per-tick caller.
+    file does not exist. A nonblank line whose age cannot be read survives
+    (`retention_scan`).
     """
     if path is None or days <= 0:
         return 0
-    # Pre-lock probe for the fast zero-cost no-op path on a disabled sink.
+    # Pre-lock probe for the fast no-op path on an absent file.
     if not probe_exists(path):
         return 0
 

@@ -1,22 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The generic cost ranking, largest bar on top.
+"""The generic cost ranking, largest bar on top unless the caller ordered the rows.
 
-Rows of `(label, subtitle, cost, color)` become one bar each, a row optionally
-carrying the figure drawn past its bar and the line its hover adds, for a
-caller that words its own amounts. They are ordered by spend unless the caller
-has already ranked them, a row whose cost is `None` -- one stating no amount --
-below every row that states one, a zero included. The whole series is then
-flipped on the way out, because a Plotly bar axis draws the first row at the
+The whole series is flipped on the way out, because a Plotly bar axis draws the first row at the
 bottom, and every column together, or a label would part company with the
 amount beside it. A row that names no color falls back to the caller's accent
-and then to the page's, so a ranking is one hue rather than a striped chart,
-and a row that words no figure is labelled by its amount on the shared money
-label.
-
-Plotly lives in the optional `dashboard` dependency group, so the figure is
-built with an import inside the call: importing this owner has to work in the
-default install, which does not carry it.
+and then to the page's, so a ranking naming none is one hue rather than a striped chart.
 """
 from __future__ import annotations
 

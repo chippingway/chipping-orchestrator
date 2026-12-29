@@ -2,26 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The immutable pieces one trajectory record is read back as.
 
-A timeline entry and the two usage summaries are frozen dataclasses, so the
-page can hand the same object to a filter, a table, and a detail card without
-any of them being able to edit the record underneath the others.
-
-A step is a timeline entry, and so are the prompt and the final output a
-timeline brackets the steps with, which carry a body and nothing else. The body
-is built as ``entry_content`` -- a dataclass cannot hold a field and a property
-of the same name -- and read back as ``content``, which is the spelling the
-sink writes a step's body under and the one every reader here names.
-
-The two usage summaries keep the raw counters as the sink wrote them and,
-beside them, what the record states they mean: the ``cost_evidence`` its money
-is stated on and the ``token_evidence`` its counters are read with. A view
-built without either reads the way a record an earlier build wrote does: an
-unknown cost with no amount, and every counter it holds observed with a cache
-overlap nothing establishes. A counter the record carries no count for is
-None rather than zero. The token total is the non-overlapping one the usage
-owner defines, so a cache count is never added on top of an input that already
-holds it, and a total the evidence cannot settle -- an observed counter with no
-count included -- is None rather than a guess either way.
+An entry's body is built as ``entry_content`` and read back as ``content``, the spelling the
+sink writes a step's body under, for the reason `usage.trajectory_models.TrajectoryStep` gives.
 """
 
 from __future__ import annotations

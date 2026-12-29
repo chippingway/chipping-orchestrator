@@ -1,18 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Codex usage pricing and run summary.
-
-A run's authoritative record is the last one its stdout printed, summing every request of the thread. Where the native
-session log sized every request of the invocation, and those requests add up to that record
-(`codex_requests.sized_requests`), the run's estimate is each request priced on its own at the tier its input reaches,
-summed and rounded to the ten decimal places the analytics database keeps an amount to: a request above a row's
-threshold pays the long-context rates for itself alone. Otherwise it is the record priced on its own
-(`codex_requests.CodexUsageRow.price`): every record sums the run's requests, so a difference between two of them sizes
-no request, and pricing the last one once charges no request twice. Where the estimate has no price, the reasons it
-states are the run's, and so is the floor it states beside them, rounded to those places too: the run's cost is then
-`incomplete`, that floor its estimate's contribution, and a CLI-reported amount, an explicit zero included, still
-outranks both.
-"""
+"""Codex usage pricing and run summary."""
 
 from __future__ import annotations
 
@@ -42,7 +30,7 @@ if TYPE_CHECKING:
 _STORED_PLACES = 10
 TURN_COMPLETE_RE = re.compile(r"turn[_ -]?complete|turncomplete", re.IGNORECASE)
 
-# The counter each token class of a usage record is serialized under.
+# The counter each token class of a usage record is serialized under; its cache writes have none.
 COUNTER_NAMES = MappingProxyType({
     protocol.INPUT: protocol.INPUT_TOKENS,
     protocol.CACHED: protocol.CACHED_TOKENS,
@@ -55,8 +43,8 @@ def price_run(
     usage_events: list[protocol.CodexUsageEvent],
     requests: RequestUsage | None = None,
 ) -> unpriced.Pricing:
-    """The run priced as `model`: each request `requests` sizes, where they add up to the authoritative record -- the
-    last of `usage_events` -- else that record on its own; none is no usage."""
+    """The run priced as `model`: each request, where `codex_requests.sized_requests` gives them, else the authoritative
+    record -- the last of `usage_events` -- on its own; no record is no usage."""
     if not usage_events:
         return unpriced.Pricing()
     priced_as = model or protocol.UNKNOWN
@@ -121,9 +109,7 @@ class CodexUsageSummary:
 
     The total is the last record reporting any tokens. The observation is that record's, or -- when every record
     reports only zeros -- that of the last record reporting a count at all, since those zeros were reported rather
-    than missing and a block reporting none says nothing of them. Its cached input is the part of its input count
-    served from cache, so it sits within that count. `requests` is the run's request usage collection, which prices
-    the run only where it sizes every request of that total; it sets no counter.
+    than missing and a block reporting none says nothing of them. `requests` only prices the run: it sets no counter.
     """
 
     events: list[dict[str, Any]]

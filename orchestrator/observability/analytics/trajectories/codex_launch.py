@@ -3,20 +3,9 @@
 """What the tracked spawn observes of a Codex launch: where its native session log lives, what that log held, and when
 the launch was.
 
-Codex keeps a run's requests in its own session log rather than on stdout, and a resumed session's log already holds
-every earlier invocation's lines, appended to the same file with nothing marking where one process's lines end. The
-exit can place this invocation in it only by what was true at the launch, so just before the tracked spawn launches a
-Codex process it asks `observed_launch` for that: the `CODEX_HOME` the process's effective environment -- the very one
-the Codex backend builds, an override in the run's options included -- points the CLI at, taken against the directory
-the process runs in where it is relative, or Codex's own `~/.codex` where it names none or an empty one; for a resume,
-the log the session already has (`PriorLog`): which file it is, how many bytes it held, and how many whole lines, since
-everything the process appends lies past them; and the moment, read once that count is taken, so every line counted
-precedes it, as precisely as the clock gives it. The log is looked up the way the exit looks it up, by the session the
-run resumes, and its lines are counted within the lookup and read bounds; a log whose last line was unfinished leaves
-no count, since what the process appends would join that line. Every Codex launch is observed, whatever the analytics
-sinks, since the run's estimate prices each request its native log sizes, and one run has one cost. Nothing the CLI is
-launched with changes; for another backend nothing is observed and nothing read, and an observation that fails costs
-the launch nothing.
+What is observed, and how the exit places the invocation in the log by it, is the request usage observations section
+behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -40,8 +29,9 @@ _COUNT_CHUNK = 1_048_576
 class PriorLog:
     """A resumed session's log as it stood at the launch: the file it was, its bytes, and its whole lines.
 
-    `lines` counts the lines within the read bound -- one more where the log ran past it, so no line the exit reads is
-    taken for the invocation's -- and is None where the last line was unfinished, which leaves no count.
+    `lines` counts the lines within the byte bound -- one more where the log ran past it, so no line the exit reads is
+    taken for the invocation's -- and, for a log within the bound, is None where the last line was unfinished, since
+    what the process appends would join it.
     """
 
     device: int
@@ -68,7 +58,7 @@ class LaunchObservation:
 
     `codex_home` is the directory the effective launch environment points the CLI's state at, `launched_at` the moment
     of the launch in UTC, as precisely as the clock gives it, and `prior` the log a resumed session already had -- None
-    for a fresh run, and for a resume whose log the launch could not find or read.
+    for a fresh run, and for a resume whose log the launch could not adopt or read.
     """
 
     codex_home: Path
@@ -86,7 +76,7 @@ def codex_home(environ: Mapping[str, str], cwd: Path) -> Path:
 
 
 def _whole_lines(stream: IO[bytes], size: int, bound: int) -> int | None:
-    """The whole lines of a log `size` bytes long, counted within `bound` bytes; None where its last is unfinished."""
+    """`PriorLog.lines` for a log `size` bytes long, read no further than `bound` bytes."""
     remaining = min(size, bound)
     lines = 0
     last = _NEWLINE
@@ -103,7 +93,7 @@ def _whole_lines(stream: IO[bytes], size: int, bound: int) -> int | None:
 
 
 def prior_log(home: Path, session_id: str) -> PriorLog | None:
-    """The log a resumed session already has under `home`, as it stands; None where none is found or can be read."""
+    """The log a resumed session already has under `home`, as it stands; None where none is adopted or can be read."""
     limits = request_scan.current_limits()
     found = codex_sessions.discovered_log(home, session_id, limits)
     if isinstance(found, str):
@@ -125,7 +115,8 @@ def _observed(
     """The observation itself: the home the launch environment names, the log a resume already has, and the moment.
 
     The environment is the one the Codex backend launches the process with, built by the same owner from the same
-    options. That owner is named inside the call, so the trajectory owners cost an importer nothing of it.
+    options. That owner is named inside the call, so the trajectory owners cost an importer nothing of it. The moment is
+    read last, so every line counted precedes it.
     """
     from orchestrator.agents import environment
 

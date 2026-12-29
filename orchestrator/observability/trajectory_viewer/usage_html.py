@@ -2,32 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a run cost, tallied once for the whole run and once per turn.
 
-Two readings of the same spend, and the note between them is why there are two.
-The run-level row is the amount the record stored for the whole run, on the
-basis it names -- a CLI-reported figure stays CLI-reported, and is never
-replaced by the turns' estimates summed or a historical record repriced
-against today's rates; the strip drawn at an assistant-turn boundary is a
-claude-only estimate on that turn's own basis. The two need not sum, so the row
-says so in the copy rather than leaving an operator to reconcile them -- and it
-says it differently for a backend that recorded no turns at all, where there
-are no strips to reconcile against and the run summary is the only usage
-surface the page has.
-
-A chip is drawn for a fact the record actually carried. A token counter is
-drawn only where the record's evidence observed it, because a counter no usage
-payload reported is missing rather than zero, and one observed with no count
-on the line reads as unknown for the same reason; the total beside them is the
-non-overlapping one, and it reads as unknown, with the note saying why, where
-nothing the record states settles whether its cache counts sit inside its
-input. The cache-hit pill is drawn only where a turn read from cache. The cost
-chip is the exception: it is drawn whether or not an amount resolved, worded by
-``cost_text`` with its basis and any completeness qualifier, so an unpriced run
-reads as unpriced rather than as free work, and an amount short of all the
-usage never reads as complete spend.
-
-Every caller-supplied string goes through ``html.escape`` before it reaches the
-markup, because a page writes these with ``unsafe_allow_html=True`` and a model
-name is record text this viewer does not own.
+The run row's cost chip is drawn whether or not an amount resolved, so an
+unpriced run reads as unpriced rather than as free work.
 """
 
 from __future__ import annotations
@@ -145,7 +121,7 @@ def run_usage_note(run: TrajectoryRun) -> str:
 
 
 def run_usage_html(run: TrajectoryRun) -> str:
-    """Render run-level usage chips and their accuracy note."""
+    """Render run-level usage chips and their accuracy note, or nothing where the run states no summary."""
     if run.run_usage is None:
         return ""
     chips_html = "".join(run_usage_chips(run))

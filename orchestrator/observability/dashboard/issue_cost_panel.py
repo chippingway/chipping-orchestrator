@@ -2,28 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Who a window's spend went to: the costliest issues, and the backends run.
 
-The pair beneath the lifecycle bars answers the other half of the same
-question. The left column names the work -- the window's issues ranked by what
-they cost -- and the right names the agent that did it, so an operator reading
-an expensive issue can see in the same glance whether the backend behind it is
-expensive per run or merely busy. The columns are split 7:5 the way the bars
-above them are, because a ranked table of repositories and issue numbers needs
-the room a stack of single-backend cards does not.
-
-The ranking's header names the measure it is ordered by -- the cost an
-issue's runs state, a subtotal at its known part -- because the rows beneath it
-can hold a subtotal beside a complete amount, and each row's own status says
-which it is.
-
 The two columns render different empty states, because they are empty for
-different reasons. The ranking lists every issue the filters leave, priced or
-not, so it is empty only where no issue matched at all; the cards beside it are
-drawn from `agent_exit` rows directly, so their absence is the window having no
+different reasons. An issue is ranked whether or not its runs state an amount, so
+the ranking is empty only where no issue matched at all; the cards beside it are
+drawn from `agent_exit` rows alone, so their absence is the window having no
 run to report.
 
-Streamlit and the theme are the caller's, handed in as parameters, so this
-owner names neither: a page resolves one theme and passes it down, which is
-what keeps a card tinted and set the way the chrome around it is.
+The columns are split 7:5 because a ranked table of repositories and issue numbers needs
+the room a stack of single-backend cards does not.
 """
 from __future__ import annotations
 

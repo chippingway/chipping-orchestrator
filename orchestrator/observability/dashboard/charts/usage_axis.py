@@ -2,23 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The two scales a usage figure's stack and its cost line are read off.
 
-Tokens and dollars are orders of magnitude apart, so the stack keeps the left
-axis and the cost line rides a secondary one on the right. Both are cut into
-the same number of steps and both start at zero, which is what lets a single
-horizontal rule mean something on either scale: an axis left at whatever the
-busiest day reached would put the cost ticks between the token ticks and the
-grid would say two things at once.
-
-A maximum is rounded up to 1, 2, 2.5, 5, or 10 times the decade under the step
+A maximum is the step count times a step rounded up to 1, 2, 2.5, 5, or 10 times the decade under the one
 it would otherwise take, so an axis is labelled in the numbers an operator
-reads off a ruler rather than in a day's arbitrary total. A window with nothing
-in it is given a real span anyway, because a range of [0, 0] draws no gridlines
-to read the empty state against.
-
-The token axis is scaled to the stack the figure actually draws, which is why
-the mode and the per-backend rows travel this far down: measuring the token
-bands under a per-backend stack would leave the tallest band drawn past the top
-of its own axis.
+reads off a ruler rather than in a day's arbitrary total. A plotted series with
+no positive maximum is given one unit a step, so its axis still has a span.
 """
 from __future__ import annotations
 
@@ -106,8 +93,7 @@ def usage_layout(
         "rangemode": "tozero",
         "showgrid": True,
     }
-    # The dollar axis carries the ticks but not the rules: two grids over one
-    # plot would cross wherever the roundings disagree, so the token axis
+    # The dollar axis carries the ticks but not the rules: the token axis
     # draws the horizontal lines both scales are read against.
     layout["yaxis2"] = {
         "title": {"text": "USD"},

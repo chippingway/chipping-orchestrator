@@ -2,17 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The review usefulness read: developer scores of automated review findings, linked, with their coverage.
 
-`get_review_usefulness` takes the `WindowFilters` it narrows by and the
-`ReadConnection` it runs on, and answers from two scans of `analytics_events`
-(`observation_scans`): the observation records in the selected window,
-repository, and issue, then the run records they name. It pins the events it
-scans, so it refuses a filter carrying an event or stage selection. It is
-called by an operator or an analysis outside the polling process and nothing in
-the workflow reads it, so a score never decides anything.
-
-A database that is not configured -- with no caller-owned connection to fall
-back on -- answers the empty model without dialing, as every other read here
-does, and a selection holding no observation record skips the run scan.
+What it links, counts, and leaves unknown is in the review usefulness read
+section behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 

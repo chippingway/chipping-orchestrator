@@ -2,43 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Why an estimate leaves usage unpriced: the reasons an estimator records, each beside the model it concerns.
 
-An estimator that establishes no complete amount for a run's usage says why, evaluating every check that applies
-rather than stopping at the first: a Codex stdout record priced on its own, no native session log sizing its requests,
-that passes its request tier and reports no cache-write count names both. A reason concerns one model -- the one the
-usage was priced as, `unknown` where the run named none -- so a run spanning several models states each model's own.
-The vocabulary is closed:
-
-- `missing-model-price`: no active price-catalogue row answers to the model -- an unknown or unnamed model, one whose
-  row is dormant, or an Antigravity CLI slug no Gemini API model is established for.
-- `indeterminate-request-tier`: the row charges a request by its prompt size, and the usage establishes no request's
-  size -- a Codex stdout record whose summed input passes the tier's threshold, priced on its own because no native
-  session log sizes its requests, or a Claude row that is no one message's whole prompt.
-- `missing-cache-write-count`: the row charges cache writes by lifetime, and the usage does not establish how many
-  there were, such as the zero or the missing count the Codex CLI prints.
-- `missing-cache-write-lifetime`: cache writes the usage reports no lifetime for, on a row charging each lifetime at
-  its own rate.
-- `unrated-token-class`: tokens of a class the row publishes no rate for, such as cached input on a model whose page
-  lists no cached rate.
-- `invalid-token-counts`: a negative count, or counts that cannot all be right -- cache reads and writes past the
-  input, or a lifetime split claiming more writes than its aggregate.
-- `missing-token-count`: an Antigravity step whose usage reports no count.
-- `indeterminate-rate-period`: no one dated Gemini row is in effect throughout the run's usage span -- a run with no
-  span, one reaching both sides of a scheduled rate change, or one reaching past the last date its model's rows cover.
-- `subagent-usage`: the run spawned an Antigravity subagent, whose model and usage the stream does not establish.
-- `several-models`: an Antigravity run names more than one model, so none is the one its steps are priced as.
-
-An unpriced answer may state a floor beside its reasons: the least its usage can cost, where the reasons are only a
-missing cache-write count or lifetime, so the rest of it is priced and those writes are bounded from below. A Codex
-estimate states one where its usage also reports its cache reads (`codex_requests`), and a run selecting it keeps the
-floor as its estimate's contribution beside an `incomplete` completeness -- a subtotal, never a complete amount, so its
-`cost_usd` stays null.
-
-A run keeps its reasons only where its selected cost is unpriced (`incomplete`): a CLI-reported amount, an explicit
-zero included, and a complete estimate leave none, and a run with no usage has nothing to price. A usage record
-serializes them as `unpriced_reasons`, one `{"model": ..., "reason": ...}` object per pair, each pair once and in
-order, and only on a run they explain, so a record whose cost is not unpriced carries no such field. An unpriced
-record without one -- every record an earlier build wrote -- has its reason unavailable, and nothing re-estimates it
-to fill one in. A reader takes only the entries this vocabulary writes.
+The vocabulary is closed, and a reader takes only the entries it writes. What each reason means, and which records carry
+one, is in the "Why a run is unpriced" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -66,7 +32,7 @@ INDETERMINATE_RATE_PERIOD = "indeterminate-rate-period"
 SUBAGENT_USAGE = "subagent-usage"
 SEVERAL_MODELS = "several-models"
 
-# Tuples, so that testing an unhashable serialized value for membership answers no rather than raising.
+# A tuple, for the reason `cost_evidence.BASES` is one.
 REASONS = (
     MISSING_MODEL_PRICE,
     INDETERMINATE_REQUEST_TIER,
@@ -107,11 +73,10 @@ class UnpricedReason:
 
 @dataclass(frozen=True)
 class Pricing:
-    """What an estimator answers for some usage: its estimate, or every reason it has none and any floor it states.
+    """What an estimator answers for some usage: its estimate, or the reasons it has none and any floor it states.
 
     A priced answer carries no reason and no floor, and an unpriced answer over some usage at least one reason, beside
-    the least its usage can cost where the estimator bounds it (`floor`); an answer over no usage at all carries none of
-    them, which the cost selection reads as no usage.
+    the least its usage can cost where the estimator bounds it (`floor`); an answer over no usage carries none of them.
     """
 
     estimate: cost_evidence.CostContribution | None = None

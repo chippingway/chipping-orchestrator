@@ -4,17 +4,12 @@
 
 One owner for what a recorder is asked to write and what it carries while
 writing it: the fields a human-park record and a repo skill-catalog record
-carry, the inputs one completed tracked agent run is summarized from -- the
-observation-only launch facts a Codex run's trajectory request collection
-needs among them -- and the two optional groups an `agent_exit` folds in when
-the run offered them.
+carry, the inputs one completed tracked agent run is summarized from, and the
+two optional groups an `agent_exit` folds in when the run offered them.
 
-A park and a catalog record rename nothing, so each request declares the
-record's own extras as its fields, in the order the record carries them: what
-a caller builds is already what is written, and the field list stays free to
-grow without a producer's other fields moving. Both are keyword-only, and a
-caller naming a field the request does not declare is refused at construction
-with the `TypeError` any dataclass raises.
+A park and a catalog record rename nothing: each request declares the
+record's own extras as its fields, so the field list stays free to
+grow without a producer's other fields moving.
 """
 
 from __future__ import annotations
@@ -78,11 +73,8 @@ class RepoSkillCatalogFields:
 class AgentExitContext:
     """Inputs that describe one completed tracked agent run.
 
-    `launch_observation` is what the tracked spawn observed of a Codex
-    process just before launching it, whatever the analytics sinks -- where
-    its native session log lives and when the launch was -- and None for
-    every other run: another backend's, and one whose observation failed.
-    Only the request collection reads it.
+    `launch_observation` is None for every run but a Codex one whose launch was
+    observed (`trajectories.codex_launch`). Only the request collection reads it.
     """
 
     repo: str
@@ -120,14 +112,9 @@ class CodexCatalog:
 class AgentExitSkillFields:
     """Normalized optional skill fields for an `agent_exit` event.
 
-    `skills_evidence` maps each triggered name to why it counts as a load
-    (`confirmed` / `inferred`); `skills_incidental` / `skills_incidental_count`
-    carry the path-only references the run made without loading a skill.
-    `skill_levels` maps each offered name to the source level that defined it
-    (`project` / `user` / `harness`), and rides beside `skills_available`
-    rather than reshaping it, so a reader that knows only the names array is
-    unaffected. All are dropped (their key absent) when empty, so a run with
-    nothing to report keeps today's record shape.
+    A field left None keeps its key off the record. What each one holds is the
+    `agent_exit` records section behind
+    `docs/observability.md#analytics-sink-analytics_log_path`.
     """
 
     skills_triggered: list[str] | None = None

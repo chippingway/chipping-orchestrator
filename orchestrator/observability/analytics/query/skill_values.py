@@ -2,29 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The cell a skill fact is filed under, and the payload it is read from.
 
-A skill fact is not a column. It rides in the `extras` JSONB blob of an
-`agent_exit` row, so every reader here starts from a value a driver may hand
-back three ways -- an adapted Python object, the raw JSON text, or nothing at
-all because the key was never written. A name array collapses to a list of
-strings and a name-to-level map to a dict of them, with a malformed blob
-collapsing to an empty one rather than raising, because one bad `extras`
+A name array collapses to a list of strings and a name-to-level map to a dict of them, with a payload
+`decoded_json` returns in another shape collapsing to an empty one, because one such `extras`
 payload must not take a whole window's aggregate down with it.
-
-A skill is identified by its name *and* the source level that defined it, so
-the `develop` a repository checked in and the `develop` an operator installed
-globally stay two cells rather than one blended average. A level is read off
-the same row that named the skill, and a name the row's level map does not
-cover reads `unknown` -- a claude run, whose stream names no source directory
-for the skills it lists, lands under one spelling an operator can look up
-instead of a scattering of blanks.
-
-The cohort is the other half. Every skill read groups by the same
-`(repo, agent_role, backend)` triple, with a missing role or backend reading as
-`unknown` rather than being dropped -- a run that recorded neither is still a
-run the cohort's denominator counts. One cell type carries that triple, the
-skill inside it, and the skill's level, so the two aggregates and the orderings
-over them read a named field rather than each remembering the position a bare
-tuple put it at.
 """
 
 from __future__ import annotations
@@ -45,13 +25,7 @@ UNKNOWN_LABEL = "unknown"
 
 
 class SkillCell(NamedTuple):
-    """One cohort, and the skill definition counted inside it.
-
-    The matrix and the adoption aggregate file their counts under the same
-    shape and differ only in what a count means -- triggered runs on one
-    side, adopting sessions on the other -- so both accumulate under this
-    one cell rather than each declaring a tuple of its own.
-    """
+    """One cohort, and the skill definition counted inside it."""
 
     repo: str
     agent_role: str
@@ -68,12 +42,8 @@ class SkillCell(NamedTuple):
 def as_skill_names(raw: Any) -> list[str]:
     """Coerce a JSONB skill-name array column into a list of strings.
 
-    psycopg adapts a `jsonb` array to a Python list, so the common path
-    is a passthrough; a driver / fixture that hands back the raw JSON
-    text is tolerated too. ``None`` (the absent-key result of
-    ``extras -> 'skills_...'``), a non-list payload, or a non-string
-    element collapses to an empty list / is skipped so a malformed
-    `extras` blob never raises mid-read.
+    ``None`` (the absent-key result of ``extras -> 'skills_...'``), a payload `decoded_json` returns as no
+    list, or a non-string element collapses to an empty list / is skipped.
     """
     decoded = decoded_json(raw)
     if not isinstance(decoded, (list, tuple)):
@@ -85,9 +55,9 @@ def as_skill_levels(raw: Any) -> dict[str, str]:
     """Coerce a JSONB name-to-source-level object into a string mapping.
 
     The map half of the same blob `as_skill_names` reads the array half
-    of, and tolerant the same way: an absent key, a payload that is not an
+    of, and tolerant the same way: an absent key, a payload `decoded_json` returns as no
     object, or an entry either half of which is not a string yields
-    nothing rather than raising. A non-string level is dropped rather than
+    nothing. A non-string level is dropped rather than
     carried, since an ordering that compares it against the levels beside
     it is what would raise.
     """
@@ -106,8 +76,7 @@ def leveled_skills(raw_names: Any, raw_levels: Any) -> frozenset[SkillLevelPair]
 
     The names decide which pairs exist and the map only classifies them, so
     a level recorded for a name the row never listed contributes no cell. A
-    name the map leaves out reads `unknown`, which is what keeps an
-    unclassified record's cells findable rather than scattered.
+    name the map leaves out reads `unknown`.
     """
     levels = as_skill_levels(raw_levels)
     return frozenset(
@@ -126,9 +95,7 @@ def label_or_unknown(raw: Any) -> str:
 def skill_cohort(row: Sequence[Any]) -> SkillCohort:
     """Normalize one row's repository, role, and backend cohort.
 
-    Every skill scan leads with these three columns, the last two already
-    coalesced to `unknown` in SQL, so a run that recorded neither label is
-    still a cohort rather than one dropped for having nothing to group by.
+    A run that recorded neither label is still a cohort, under `unknown`.
     """
     return (
         label_or_unknown(row[0]),

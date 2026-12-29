@@ -3,12 +3,11 @@
 """Codex capability discovery for the records a run's exit earns.
 
 Codex's JSON stream reports what a run *did*, never what it was offered, so
-the two capability sets an enabled sink wants -- the skills the worktree
-carried, with the source level that defined each one, and the baseline tools
-the CLI exposes -- are read out of band from the filesystem instead. Each is
-read only when a sink that keeps it is on, and the whole discovery is
-fail-open: a run's baseline event is worth more than the enrichment, so a
-discovery failure leaves the fields empty rather than losing the record.
+the two capability sets a record wants -- the offered skills, with the source
+level that defined each one, and the baseline tools the CLI exposes -- are
+asked of `orchestrator.skills.discovery` instead. Each is read only when a
+setting that keeps it is on, and a discovery failure costs the enrichment,
+never the baseline event.
 
 The discovery owners are reached inside the call rather than bound here, so
 the module a patch aims at is `orchestrator.skills.discovery` -- and so
@@ -26,9 +25,7 @@ from orchestrator.observability.analytics.recording.models import (
 )
 
 # The name/level pairs the scanner hands back, spelled structurally rather
-# than imported: this module names `orchestrator.skills.discovery` in exactly
-# one place, the deferred import inside the call, which is what keeps that
-# module the one a patch aims at.
+# than imported.
 _SkillSources = tuple[Any, ...]
 
 
@@ -36,7 +33,8 @@ def discover_codex_skill_sources(
     context: AgentExitContext,
     discovery: Any,
 ) -> _SkillSources:
-    """Read Codex's offered skills and their levels when either sink needs them."""
+    """Read Codex's offered skills and their levels, where the run has a `cwd` and skill tracking or the trajectory sink
+    is on."""
     settings = analytics_config.live_settings()
     if context.cwd is None or not (settings.track_skill_triggers or settings.trajectory_log_path is not None):
         return ()
@@ -58,11 +56,7 @@ def populate_codex_catalog(
     context: AgentExitContext,
     catalog: CodexCatalog,
 ) -> None:
-    """Fill Codex capabilities in discovery order.
-
-    The names and the levels are projected from one scan rather than read
-    twice, so the offered set and its provenance describe the same worktree.
-    """
+    """Fill Codex capabilities in discovery order, the names and their levels from one scan."""
     from orchestrator.skills import discovery
 
     skill_sources = discover_codex_skill_sources(context, discovery)

@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build Claude per-turn usage aligned with trajectory steps.
 
-A turn is one API message, keyed the way the trajectory steps it produced are. Its output count is settled by the
-same `claude_settlement.ClaudeSettlement` the run aggregate reads, so the turns sum to the run. Each turn is priced on
-its own as an Anthropic API estimate, through the same `claude_requests.ClaudeUsageRow.price` the run estimate sums
-its rows with, so a priced run's turns sum to its estimate; and each observes the token classes its own row reported.
+A turn is one API message, keyed the way the trajectory steps it produced are.
 """
 
 from __future__ import annotations
@@ -58,11 +55,7 @@ class ClaudeTurnUsageBuilder:
 
 
 def turn_usage_from_row(usage_row: claude_requests.ClaudeUsageRow) -> TurnUsage:
-    """One turn's usage, priced on its own as an API estimate: a run-level reported cost never reaches a turn.
-
-    Its token evidence observes the classes its own row reported, so a hand-back turn observes its output alone, and
-    its estimate prices the row as its scope allows, so a hand-back turn on a request-tiered model has none.
-    """
+    """One turn's usage, priced on its own as an API estimate: a run-level reported cost never reaches a turn."""
     counts = usage_row.counts
     cost = event_stream.select_cost(None, usage_row.price().estimate, has_usage=True)
     return TurnUsage(

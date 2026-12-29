@@ -1,11 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Claude run aggregation, pricing, and turn counting.
-
-A run's estimate is its usage rows priced one by one, each on `claude_requests.ClaudeUsageRow.price`, and summed:
-pricing per-model totals would charge a request-tiered model's rate on a sum of requests that no single request
-paid. A run any of whose rows has no price states every reason its rows give, each beside the row's model.
-"""
+"""Claude run aggregation, pricing, and turn counting."""
 
 from __future__ import annotations
 
@@ -74,16 +69,12 @@ def aggregate_by_model(
 def price_total(
     records: Iterable[claude_requests.ClaudeUsageRow],
 ) -> unpriced.Pricing:
-    """Every row priced on its own and summed, or every reason any row has no price: an estimate is never partial."""
+    """Every row priced on its own and summed, or the reasons any row has no price: an estimate is never partial."""
     return unpriced.summed(usage_row.price() for usage_row in records)
 
 
 def token_evidence_of(records: Iterable[Iterable[str]]) -> token_evidence.TokenEvidence:
-    """The counters the token classes of `records` were reported under, each record naming the classes it reports.
-
-    A Claude usage block counts its ordinary input apart from the cache reads and writes, so the counters it carries
-    never count a token twice. A run's counter is observed once any of the rows it sums reported it.
-    """
+    """The counters the token classes of `records` were reported under, each record naming the classes it reports."""
     reported = (COUNTER_NAMES[token_class] for record in records for token_class in record)
     return token_evidence.TokenEvidence.reporting(reported, token_evidence.DISJOINT)
 

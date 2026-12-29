@@ -1,24 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The three reads answered from the `extras` blob the rollup does not carry.
+"""The three skill reads, answered from the `extras` blob the rollup does not carry.
 
-Each one takes the `WindowFilters` it narrows by and the `ReadConnection` it
-runs on, and hands the filtered window to the projection owner beside it
-through the shared skeleton in `requests`, which answers an unconfigured
-database and an excluded selection with an empty list.
-
-What these three have in common is where the fact lives. A skill name, the set
-a repository offered, and the count one run loaded are all recorded inside an
-`agent_exit` row's `extras` JSONB, which neither the day-bucketed rollup nor
-the agent-run view above the events table carries -- so all three scan
-`analytics_events` directly and pin the finished-run condition themselves.
-
-A selection that excludes `agent_exit` leaves every one of these scans
-nothing to match, since each pins that event itself, so all three return
-without dialing rather than running a query whose two conditions contradict.
-The two capped reads pass a non-positive cap straight through, where it means
-"every cell" rather than "no rows", and an omitted cap is the row limit the
-aggregate owner behind each declares.
+What the two capped reads make of their `limit` is in the read-model section behind
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
 """
 
 from __future__ import annotations

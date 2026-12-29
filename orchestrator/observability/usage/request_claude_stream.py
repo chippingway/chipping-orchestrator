@@ -1,32 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One bounded pass over a Claude process's stream: every request it names, and what it reports of the process.
+"""One bounded pass over a Claude process's stream: the requests and process reports in the frames the scan kept.
 
-A request is keyed the way the frames that name it are. An `assistant` frame is keyed by the message it names -- its
-`message.id`, else its wrapper's `api_message_id` -- then by the frame's `request_id`, then by its place in the stream,
-so the blocks of one message are one request. The trajectory numbers its turn the same way but reads no wrapper id, so
-the turn a request links is the trajectory's own, numbered under the key the request is settled under. Every
-stream event names its message through its wrapper's `api_message_id`, so it folds into the same request: a
-`message_start` or `message_delta` with the usage it carries, and a content event as the message's witness alone, so a
-message the stream printed but never reported usage for is still a request it knows of. A `message_start` naming no
-message is a request of its own line, while a `message_delta` naming none settles nothing it could be told apart from
-and is an `unindexed-frames` gap where it carries usage. A subagent hand-back -- a lead-thread `user` frame whose
-`tool_use_result` carries a `usage` and either names an `agentId` or answers a call the stream already named a
-subagent for -- is keyed by the call it answers, exactly as the run accounting's settlement keys it, so a repeated
-hand-back of one call is one request and a resumed subagent answering a new call another, and one answering no named
-call by its place in the stream. A tool's result answering any other call is no request, whatever it carries. A
-frame naming a message by both its id and its `request_id` joins the two keys (`RequestIndex`), so frames naming it by
-either are one request, while one naming a message on itself and another on its wrapper names no one message and folds
-into neither, an `identity-conflicting` gap.
-
-Every event is also fed to the trajectory's own `ClaudeTurnUsageBuilder`, whose turn numbering and settlement --
-the run accounting's, message by message -- this collection reads rather than re-derives. Correlation is held to the
-collection bounds: at most `MAX_TRACKED_STEPS` requests, past which a new request is a `correlation-limit` gap, and
-every identity, model name, and timestamp through the metadata bound. The builder is held to the same bound: the first
-event taking any of its correlation maps past `MAX_TRACKED_STEPS` identities drops it, a `correlation-limit` gap, and
-from then on nothing is read off it -- the turns already linked stay, being the trajectory's numbering of the events
-before, while no hand-back turn is numbered and nothing is settled through `modelUsage`, which both need every
-message the stream printed.
+The trajectory's turn numbering and settlement are read off its own builder (`TurnFeed`) rather than re-derived. What
+names a request, joins two names, or leaves a frame settling nothing, and the bounds correlation is held to, are in the
+"Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -65,7 +44,7 @@ _TIMESTAMP = "timestamp"
 _STREAM_EVENT = "stream_event"
 _MESSAGE_START = "message_start"
 _MESSAGE_DELTA = "message_delta"
-# The stream events that carry a message's usage; every other one only witnesses the message it names.
+# The stream events that carry a message's usage; any other is read for none, but names its message as any frame does.
 _USAGE_EVENTS = (_MESSAGE_START, _MESSAGE_DELTA)
 _ENVELOPES = frozenset(("system", protocol.ASSISTANT, "user", _STREAM_EVENT, protocol.RESULT_KEY))
 # What a frame naming its message by two different ids names it by: no one message.
@@ -119,7 +98,7 @@ def _message_key(
     """The request a stream event folds into, None for one it folds into none.
 
     A stream event naming its message by two different ids folds into neither, an `identity-conflicting` gap, and one
-    past a message's start naming no message settles nothing it could be told apart from, an `unindexed-frames` gap
+    past a message's start naming neither a message nor an API request settles nothing, an `unindexed-frames` gap
     where it carries usage.
     """
     named = _named_message(event, message)
@@ -143,10 +122,8 @@ def _message_names(
 ) -> Names:
     """What one message frame names: a stream event names its message on its wrapper, as `api_message_id`.
 
-    Its model is read where the run parsers read a Claude frame's -- its message, a stream event's message, then the
-    frame itself -- so a request runs on the model its own frame names wherever that frame names it; a model named
-    there that this collection refused is `REFUSED`, never one read further on, nor none, and so is an agent or a
-    session it refused.
+    Its model is read where the run parsers read a Claude frame's (`CLAUDE_MODEL_PATHS`), and a model, agent, or session
+    this collection refused reads as `Metadata.first_text` says.
     """
     return Names(
         message_id=metadata.text(_named_message(event, message)),
@@ -160,19 +137,12 @@ def _message_names(
 
 @dataclass
 class RequestIndex:
-    """The requests a stream named, each held under the key it was first named by, and the other keys naming it.
+    """The requests held off a stream, each under the key it was first named by, and the other keys naming it.
 
-    A frame naming a message by both its id and the id of the API request that produced it joins the two keys, so a
-    request first named by one is found again by the other and its frames are one request; two requests held apart until
-    then are folded into the one printed first, linking the turn numbered under its message id where either was. Its
-    settlement key is then its message id, the key the trajectory's turns know it by. A frame joining keys the stream
-    already named apart -- a request id another message already gave, or a message another request already produced --
-    joins nothing and is an `identity-conflicting` gap, so both requests stay apart, and a request id named for two
-    messages names neither from then on. Only ids within `id_chars`, the metadata bound, join keys: a longer one is no
-    name a request keeps, so no contradiction could ever be caught on it. A key is kept only for a request held or that
-    may still be within `limit`, and a request is found by at most one key besides the one it is held under: `paired`
-    holds each one already found so, and a frame that would give it another is an `identity-conflicting` gap whatever
-    names its frames kept, so the keys never outnumber the requests held.
+    `paired` holds each request already found by a key besides the one it is held under.
+    `ambiguous` holds each request id a contradiction found already naming a request held (`_conflicted`), which
+    names none from then on. Only ids within `id_chars`, the metadata bound, join two. Which keys are kept, and how
+    many, is in the section the module docstring names.
     """
 
     limit: int
@@ -187,7 +157,7 @@ class RequestIndex:
         return self.held.get(self.aliases.get(key, key), default)
 
     def summable(self) -> list[RequestKey]:
-        """Each request under the key a settlement sums it by; one known only by its line has none it sums."""
+        """Each request under the key a settlement is asked for it by, an empty one where it has none."""
         return [
             (HANDBACK if request.handback else TURN, request.key or "")
             for request in self.held.values()
@@ -201,16 +171,14 @@ class RequestIndex:
     def join(self, key: RequestKey, frame: dict[str, Any]) -> RequestKey | None:
         """The key the request `key` names is held under, joined with the API request `frame` names where one.
 
-        None where `key` is a request id the stream named for more than one message, which names no one request. An id
-        past the metadata bound joins nothing, and a key is only ever kept for a request held or that may still be, so
-        the keys never outgrow the bound.
+        None where `key` is an `ambiguous` request id, which names no one request.
         """
         if key in self.ambiguous:
             return None
         request_id = nonempty_string(frame.get(_REQUEST_ID))
         if key[0] != TURN or request_id in {None, key[1]}:
             return self.aliases.get(key, key)
-        # Only ids within the metadata bound correlate: one past it is no identity this collection keeps.
+        # Only ids within the metadata bound join two keys: one past it is no identity this collection keeps.
         lengths = (len(request_id), len(str(key[1])))
         if max(lengths) > self.id_chars:
             return self.aliases.get(key, key)
@@ -246,8 +214,8 @@ class RequestIndex:
 
         Either request already found by its one other key was named apart from this one, whether or not its frames kept
         the id that key is. The contradiction is an `identity-conflicting` gap, and a request id already naming a
-        request names none from then on, so a frame naming it alone settles nothing rather than whichever message it
-        named first.
+        request held names none from then on, so a frame naming it alone settles nothing rather than whichever message
+        it named first.
         """
         request_fold = self.held.get(by_request)
         message_fold = self.held.get(by_message)
@@ -279,10 +247,9 @@ class RequestIndex:
 
 @dataclass
 class TurnFeed:
-    """The trajectory's own turn builder, fed every event while its correlation stays within the bound.
+    """The trajectory's own turn builder, fed the events the scan kept while its correlation stays within the bound.
 
-    `whole` says whether the builder saw every event the scan decoded, so its settlement and its count of turns are the
-    trajectory's.
+    `whole` says whether it has stayed within it.
     """
 
     limit: int
@@ -299,11 +266,7 @@ class TurnFeed:
         return max(map(len, held))
 
     def sums_all(self, requests: Iterable[RequestKey], settled: SettledRows) -> bool:
-        """Whether the settlement sums every one of `requests`: each message among its rows, each hand-back its own.
-
-        A message no `assistant` frame reported usage for, a start naming no message, and a hand-back naming no agent
-        are usage the settlement never sums, so a remainder it attributes to one open message could be theirs.
-        """
+        """Whether the settlement sums every one of `requests`: each message among its rows, each hand-back its own."""
         summed = {(TURN, key) for key in settled}
         summed.update((HANDBACK, key) for key in self.builder.settlement.handbacks)
         return summed.issuperset(requests)
@@ -356,7 +319,7 @@ class StreamFold:
 
     @classmethod
     def read(cls, stdout: str) -> StreamFold:
-        """Scan `stdout` and fold every event it decoded, in stream order."""
+        """Scan `stdout` and fold every event the scan kept, in stream order."""
         limits = request_scan.current_limits()
         metadata = request_scan.Metadata(limits.metadata_chars)
         fold = cls(
@@ -394,16 +357,13 @@ class StreamFold:
     ) -> RequestFold | None:
         """The fold of the request `key` names, opened on its first frame within the bound on tracked requests.
 
-        Every frame of a request places it, whatever kind of frame it is: a message frame by the call it names as its
+        Each frame folded into a request places it, whatever its kind: a message frame by the call it names as its
         parent and by the subagent's agent it names, which makes the request the subagent's even naming no call, and a
-        hand-back -- always a subagent's -- by the `call` it answers. So a later frame naming the call or the agent an
-        earlier one left out completes its branch, while one naming another call or agent than an earlier one -- one
-        too long to keep beside one kept included -- is a `subagent-attribution-conflicting` gap, counted once for the
-        frame as its names are folded.
+        hand-back -- always a subagent's -- by the `call` it answers.
         """
         held = self.requests.join(key, frame)
         if held is None:
-            # A frame naming a request only by an id the stream gave more than one message settles none of them.
+            # A frame naming a request only by an `ambiguous` id settles none.
             self.gaps[coverage.UNINDEXED_FRAMES] += 1
             return None
         request = self.requests.held.get(held)
@@ -460,14 +420,14 @@ class StreamFold:
         if request is None:
             return
         # A request is linked to the turn its canonical key -- its message id, once one is known -- was numbered under,
-        # the turn holding its settled output; until one of its frames is keyed so, each relinks it under its own key.
+        # the turn settled under it; until one of its frames is keyed so, each relinks it under its own key.
         if self.turns.whole and request.turn_key != request.key:
             request.turn_key = turn_key
             request.turn = self.turns.builder.turn_index.get(turn_key)
         self.absorb(request, event, message, closing=False)
 
     def _stream_event(self, position: int, event: dict[str, Any]) -> None:
-        """Fold a stream event into the message its wrapper names: its usage, or only that the message was printed."""
+        """Fold a stream event into the message its wrapper names: its usage, or only what it names."""
         inner = event.get(_EVENT)
         if not isinstance(inner, dict):
             self.gaps[coverage.MALFORMED_ENVELOPES] += 1
@@ -486,7 +446,7 @@ class StreamFold:
         if kind in _USAGE_EVENTS:
             self.absorb(request, event, message, closing=kind == _MESSAGE_DELTA)
         else:
-            # A content event carries no usage, but names the message's session and timestamp as any frame of it does.
+            # A content event is read for no usage, but names its message's session and timestamp as any frame does.
             self.gaps[coverage.SUBAGENT_ATTRIBUTION_CONFLICTING] += not (
                 request.absorb(_message_names(self.process.metadata, event, message), {}, closing=False)
                 and self.placed
