@@ -9,13 +9,12 @@ sole parent.
 """
 from __future__ import annotations
 
-from contextlib import suppress
 from pathlib import Path
 
-from orchestrator.git import commands
+from orchestrator.git import commands, commit_counts
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.publication import planning
-from orchestrator.git.verification import status as _worktree_status
+from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 
 # Which recorded end a reading could not produce, so an operator told the
 # record names an object nobody holds knows which one.
@@ -136,7 +135,7 @@ def _unaccountable_branch(worktree: Path, plan: planning._SquashPlan, recorded) 
         )
     if not plan.count:
         return _VANISHED_COLLAPSE.format(head=recorded.head)
-    if not _is_ancestor(worktree, recorded.head, plan.original_head):
+    if not _verification_probes._commit_contains(worktree, recorded.head, plan.original_head):
         return _UNBURIED_COLLAPSE.format(
             head=recorded.head, standing=plan.original_head,
         )
@@ -236,43 +235,15 @@ def _unprovable_claim(worktree: Path, recorded) -> str:
         )
         if not proved.is_frozen:
             return _ABSENT_END.format(side=side, end=end)
-    if not _is_ancestor(worktree, recorded.base_sha, recorded.head):
+    if not _verification_probes._commit_contains(worktree, recorded.base_sha, recorded.head):
         return _UNRELATED_PAIR.format(
             base=recorded.base_sha, head=recorded.head,
         )
-    # A walk that did not happen, or one whose output is not a number,
-    # stays None rather than becoming zero: an unreadable repository would
-    # otherwise agree with a record claiming nothing was collapsed.
-    walked = commands._git_hardened(
-        "rev-list", "--count",
-        f"{recorded.base_sha}..{recorded.head}", cwd=worktree,
-    )
-    counted = None
-    if walked.returncode == 0:
-        with suppress(ValueError):
-            counted = int((walked.stdout or "").strip())
+    # A walk that did not happen counts None, which no record agrees with.
+    counted = commit_counts._commit_count(worktree, f"{recorded.base_sha}..{recorded.head}")
     if counted != recorded.count:
         return _MISCOUNTED_HISTORY.format(
             head=recorded.head, recorded=recorded.count,
             base=recorded.base_sha, counted=counted,
         )
     return ""
-
-
-def _is_ancestor(worktree: Path, ancestor: str, descendant: str) -> bool:
-    """Whether one commit is really reachable from another.
-
-    The reading a count cannot stand in for. `rev-list --count A..B` answers
-    over two histories that never met just as readily as over a pair, so a
-    number agreeing with a record proves the record was written by somebody
-    rather than that it describes this branch.
-
-    Fails closed on anything but a positive answer: git reports reachability
-    with an exit status, and a walk that could not be taken at all shares its
-    non-zero shape with "no". Neither is a proof, and the roads asking this
-    one are the two that would otherwise act on a history nobody showed them.
-    """
-    asked = commands._git_hardened(
-        "merge-base", "--is-ancestor", ancestor, descendant, cwd=worktree,
-    )
-    return asked.returncode == 0

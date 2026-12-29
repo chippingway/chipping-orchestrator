@@ -17,7 +17,7 @@ from pathlib import Path
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.git import commands as _git_commands
+from orchestrator.git import commit_counts as _commit_counts
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.workflow.stages.conflicts import (
     evidence as _evidence,
@@ -356,12 +356,5 @@ def _still_behind_base(wt: Path, base_ref: str) -> int:
     no-ops when HEAD already contains base and re-fetches to self-correct a
     stale ref, which is the safer default than a blind fast-path to validating.
     """
-    behind_base_r = _git_commands._git(
-        "rev-list", "--count", f"HEAD..{base_ref}", cwd=wt,
-    )
-    if behind_base_r.returncode != 0:
-        return 1
-    try:
-        return int((behind_base_r.stdout or "").strip() or 0)
-    except ValueError:
-        return 1
+    behind = _commit_counts._commit_count(wt, f"HEAD..{base_ref}")
+    return 1 if behind is None else behind

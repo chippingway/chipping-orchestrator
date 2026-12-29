@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
-from orchestrator.git import branch_transport as _branch_transport, commands as _git_commands
+from orchestrator.git import branch_transport as _branch_transport, commit_counts as _commit_counts
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.stages.conflicts import models as _models
@@ -83,13 +83,4 @@ def _already_rebased_onto_base(spec: _config_models.RepoSpec, wt: Path) -> bool:
     )
     if fetch.returncode != 0:
         return False
-    base_distance_result = _git_commands._git_hardened(
-        "rev-list", "--count",
-        f"HEAD..{spec.remote_name}/{spec.base_branch}", cwd=wt,
-    )
-    if base_distance_result.returncode != 0:
-        return False
-    try:
-        return int((base_distance_result.stdout or "").strip() or 0) == 0
-    except ValueError:
-        return False
+    return _commit_counts._commit_count(wt, f"HEAD..{spec.remote_name}/{spec.base_branch}") == 0

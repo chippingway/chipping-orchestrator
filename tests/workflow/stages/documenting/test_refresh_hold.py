@@ -41,7 +41,7 @@ CASES = tuple(
 # What the refresh would rewrite the branch with, were it let through: a base
 # one commit ahead of the checkout.
 BASE_AHEAD = MagicMock(returncode=0, stdout="1", stderr="")
-REFRESH_SEAMS = ("git", "rebase", "push")
+REFRESH_SEAMS = ("lag", "rebase", "push")
 PUSH_BRANCH = "_push_branch"
 # The park fields, the launch record, and the rebase anchor, as the handler's
 # park leaves them: no anchor, since no rebase ran.
@@ -80,7 +80,7 @@ class LaunchRecordRefreshHoldTest(unittest.TestCase, _AgyContinueDocumentingFixt
     def _assert_refresh_held(self, gh) -> None:
         """One pre-tick refresh of the issue's checkout, base one commit ahead, which touched no git seam."""
         seams = {
-            "git": MagicMock(return_value=BASE_AHEAD),
+            "lag": MagicMock(return_value=BASE_AHEAD),
             "rebase": MagicMock(return_value=(True, [])),
             "push": MagicMock(return_value=True),
         }

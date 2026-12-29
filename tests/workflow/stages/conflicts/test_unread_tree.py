@@ -43,7 +43,7 @@ RECOVERED_HEAD = "1ec04e5e" * 5
 
 # What `git rev-list --count HEAD..origin/<base>` answers for recovered
 # commits that already carry their base.
-ON_BASE = "0\n"
+ON_BASE = 0
 
 # The switch that decides whether a candidate is measured at all. Off is the
 # world these are about: no entry is frozen, so the gate's own tree proof

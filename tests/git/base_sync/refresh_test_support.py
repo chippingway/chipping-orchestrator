@@ -312,7 +312,7 @@ class _CrashRecoveryVerificationFixture(_SyncWorktreeWithBaseFixture):
                 return_value=_git_result(returncode=fetch_returncode),
             ),
             "push": MagicMock(),
-            "git": MagicMock(
+            "lag": MagicMock(
                 return_value=_git_result(stdout=UP_TO_DATE_STDOUT),
             ),
             "hardened": MagicMock(

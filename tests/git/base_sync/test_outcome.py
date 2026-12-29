@@ -43,7 +43,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=UP_TO_DATE_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         self.assertEqual(self.gh.label_history, [])
@@ -66,7 +66,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             dirty=MagicMock(return_value=[]),
             rebase=merge,
             head_sha=head_sha,
-            git=git_mock,
+            lag=git_mock,
             hardened=hardened,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
@@ -90,7 +90,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         self.assertEqual(self.gh.label_history, [])
@@ -105,7 +105,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         self.assertEqual(self.gh.label_history, [])
@@ -120,7 +120,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         self.assertEqual(self.gh.label_history, [])
@@ -153,7 +153,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             rebase=merge,
             push=push,
             head_sha=head_sha,
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         state = self.gh.pinned_data(ISSUE)
@@ -177,7 +177,7 @@ class PrRefreshOutcomeUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         # No relabel: park left intact.

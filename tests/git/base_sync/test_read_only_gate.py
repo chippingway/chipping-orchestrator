@@ -215,7 +215,7 @@ class _SkipCase:
 
         rebase_mock = MagicMock(return_value=(True, []))
         with _patch_base_sync(
-            git=git_mock,
+            lag=git_mock,
             dirty=MagicMock(return_value=[]),
             rebase=rebase_mock,
             head_sha=MagicMock(return_value=head),

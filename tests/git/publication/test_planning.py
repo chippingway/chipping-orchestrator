@@ -12,6 +12,7 @@ from orchestrator.git.publication import planning, titles
 from orchestrator.git.verification import probes as verification_probes, status as _worktree_status
 from tests.git.publication.publication_helpers import (
     GIT_HELPER,
+    HARDENED_HELPER,
     WORKTREE,
     _git_result,
     _spec,
@@ -96,6 +97,24 @@ class SquashSubjectsTest(unittest.TestCase):
         git = _failed_git("fatal: bad object\n")
         with patch.object(commands, GIT_HELPER, git), self.assertRaisesRegex(PREPARATION_ERROR, "bad object"):
             planning._squash_subjects(WORKTREE, BASE_SHA)
+
+
+class SquashCommitCountTest(unittest.TestCase):
+    """`_squash_commit_count` answers a number or refuses to plan."""
+
+    def test_a_count_nothing_produced_refuses(self) -> None:
+        # Read as zero, either would report a branch full of approved work as
+        # having nothing to squash. A failed walk carries what git said.
+        for counted, detail in (
+            (_git_result(returncode=GIT_FAILURE_EXIT_CODE, stderr="fatal: bad object\n"), "bad object"),
+            (_git_result(stdout=""), "did not report a commit count"),
+        ):
+            with (
+                self.subTest(detail=detail),
+                patch.object(commands, HARDENED_HELPER, return_value=counted),
+                self.assertRaisesRegex(PREPARATION_ERROR, detail),
+            ):
+                planning._squash_commit_count(WORKTREE, BASE_SHA)
 
 
 class SquashMessageTest(unittest.TestCase):
@@ -261,23 +280,18 @@ class PrepareSquashTest(unittest.TestCase):
         self.assertEqual(git.call_count, 1)
 
     def _git_reading(self, *subjects: str) -> MagicMock:
-        """Serve the merge-base read, the commit count, then the log.
+        """Serve the merge-base read, the commit count, and the log, each to the command asking for it.
 
         The count is walked in its own reading rather than derived from the
-        log below it, because a commit written with no message contributes no
+        log beside it, because a commit written with no message contributes no
         subject and still contributes one commit.
         """
-        return MagicMock(
-            side_effect=[
-                _git_result(stdout=f"{BASE_SHA}\n"),
-                _git_result(stdout=f"{len(subjects)}\n"),
-                _git_result(
-                    stdout="".join(
-                        f"{subject}\n" for subject in subjects
-                    ),
-                ),
-            ],
-        )
+        answers = {
+            "merge-base": _git_result(stdout=f"{BASE_SHA}\n"),
+            "rev-list": _git_result(stdout=f"{len(subjects)}\n"),
+            "log": _git_result(stdout="".join(f"{subject}\n" for subject in subjects)),
+        }
+        return MagicMock(side_effect=lambda command, *_args, **_options: answers[command])
 
     def _prepare(
         self,
@@ -288,6 +302,7 @@ class PrepareSquashTest(unittest.TestCase):
     ) -> planning._SquashPlan:
         with (
             patch.object(commands, GIT_HELPER, git),
+            patch.object(commands, HARDENED_HELPER, git),
             patch.object(
                 verification_probes, HEAD_HELPER, return_value=head,
             ),

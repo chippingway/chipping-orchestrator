@@ -57,7 +57,7 @@ patch = fixing_support.patch
 worktree_paths = fixing_support.worktree_paths
 
 # The base probe the reroute routes on, and the counter it seeds when it does.
-GIT_COMMAND = "_git"
+COMMIT_COUNT = "_commit_count"
 ON_BASE = 0
 CONFLICT_ROUND = "conflict_round"
 
@@ -219,7 +219,7 @@ class UnplacedBranchDriftRefusalTest(
             patch.object(
                 worktree_paths, WORKTREE_PATH, return_value=Path(self._wt_dir),
             ),
-            seam_patch(GIT_COMMAND, self._git_behind(ON_BASE)),
+            seam_patch(COMMIT_COUNT, MagicMock(return_value=ON_BASE)),
         ):
             mocks = self._run_fixing(
                 gh,

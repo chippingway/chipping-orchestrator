@@ -44,7 +44,7 @@ class RebaseFailureRoutingUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
             rebase=MagicMock(return_value=(True, [])),
             push=MagicMock(),
             head_sha=MagicMock(side_effect=[BEFORE_SHA, AFTER_SHA]),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
             hardened=MagicMock(return_value=_git_result()),
         )
 
@@ -66,7 +66,7 @@ class RebaseFailureRoutingUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
             rebase=MagicMock(return_value=(False, [])),
             push=MagicMock(),
             head_sha=MagicMock(return_value=BEFORE_SHA),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
             hardened=MagicMock(return_value=_git_result()),
         )
 

@@ -79,8 +79,8 @@ REPLAY_FORK_POINTS = MappingProxyType({
 # unpushed commits already carry their base, and for one still behind it. The
 # first is a replay an earlier tick ran; the second is the `fixing` reroute's
 # fix commits on a stale base.
-ON_BASE = "0\n"
-BEHIND_BASE = "2\n"
+ON_BASE = 0
+BEHIND_BASE = 2
 
 # Every exemption that names a commit and cannot say which CHANGE it is: a
 # comment written before the semantic record existed, and that record with a

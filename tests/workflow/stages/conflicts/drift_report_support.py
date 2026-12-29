@@ -91,9 +91,9 @@ UNREAD_HEAD = MappingProxyType({
 
 # What `git rev-list --count HEAD..<remote>/<base>` answers for a checkout
 # already standing on its base, and for one the base has moved one commit past.
-_ON_BASE = MagicMock(returncode=0, stdout="0\n", stderr="")
+_ON_BASE = 0
 
-_BEHIND_BASE = MagicMock(returncode=0, stdout="1\n", stderr="")
+_BEHIND_BASE = 1
 
 # What a rebase onto a base that moved answers: replayed cleanly, or stopped on
 # a file both sides changed.
@@ -136,8 +136,7 @@ def _answered(counted, rebase):
     if not isinstance(rebase, MagicMock):
         rebase = MagicMock(return_value=rebase)
     with (
-        seam_patch("_git", MagicMock(return_value=counted)),
-        seam_patch("_git_hardened", MagicMock(return_value=counted)),
+        seam_patch("_commit_count", MagicMock(return_value=counted)),
         seam_patch("_rebase_base_into_worktree", rebase),
     ):
         yield
@@ -232,7 +231,7 @@ class _ConflictDriftReportMixin(_drift_world._DriftReportMixin):
         rewrite = MagicMock()
         own_checkout = MagicMock(return_value=_worktree_models.ProbeAnswer.CONFIRMED)
         with (
-            seam_patch("_git", MagicMock(return_value=_BEHIND_BASE)),
+            seam_patch("_git_hardened", MagicMock(return_value=MagicMock(returncode=0, stdout=f"{_BEHIND_BASE}\n"))),
             patch.object(_evidence, "_checkout_identity", own_checkout),
             patch.object(_base_rewrite, "_sync_pr_worktree_to_base", rewrite),
         ):

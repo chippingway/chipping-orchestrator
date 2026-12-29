@@ -25,7 +25,7 @@ from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.workflow.engine import completion_handoff as _handoff
 from orchestrator.workflow.stages.implementing import disposition as _disposition
 from tests.support.fakes import FakeComment, FakeUser
-from tests.workflow import captured_drifts as _drifts, fix_reports as _fix_world
+from tests.workflow import captured_drifts as _drifts, fix_reports as _fix_world, git_owners as _git_owners
 from tests.workflow.fixtures import Launched, _agent, _reported
 from tests.workflow.stages.implementing import held_capture_test_support as _held
 
@@ -67,8 +67,6 @@ _LEFT_A_COMMIT = MappingProxyType({"has_new_commits": True, "head_shas": _held.L
 # The branch's commit count as the disposition asks it, the owner's own
 # reading, over a `rev-list` git could not walk.
 _UNCOUNTED = SimpleNamespace(_has_new_commits=_worktree_creation._has_new_commits)
-
-_FAILED_WALK = SimpleNamespace(returncode=1, stdout="", stderr="fatal: failed to read history")
 
 # A recovery whose checkout reads as the commit the held run left at its
 # admission and once behind it, will not read the time after, and reads as
@@ -149,13 +147,13 @@ class HeldContinuationTest(unittest.TestCase, _HeldContinuations):
     def _recovered_uncounted(self, github, issue) -> None:
         """Recover once as git fails to count the branch ahead of its base: nothing moves or is opened."""
         before = Launched.over(github, _held.ISSUE)
-        unwalked = SimpleNamespace(_git=MagicMock(return_value=_FAILED_WALK))
+        unwalked = MagicMock(return_value=None)
         with (
             patch.object(_disposition, "_worktree_creation", _UNCOUNTED),
-            patch.object(_worktree_creation, "commands", unwalked),
+            _git_owners.seam_patch("_commit_count", unwalked),
         ):
             self._recovered(github, issue)
-        unwalked._git.assert_called()
+        unwalked.assert_called()
         after = Launched.over(github, _held.ISSUE)
         self.assertEqual((after, github.opened_prs), (before, []))
 

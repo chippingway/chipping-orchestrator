@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import shutil
-import subprocess
 import tempfile
 
 from orchestrator.workflow.engine import comments as _comments
@@ -65,16 +64,6 @@ class _FixingWorktreeDriftFixtureMixin:
         # A plain directory rather than a worktree at a layout path, so its
         # ownership reads are stated.
         stated_identity(self)
-
-    def _git_behind(self, behind: int) -> MagicMock:
-        return MagicMock(
-            return_value=subprocess.CompletedProcess(
-                args=["git"],
-                returncode=0,
-                stdout=f"{behind}\n",
-                stderr="",
-            )
-        )
 
     def _seed_parked_fixing(
         self,
@@ -134,7 +123,7 @@ class _FixingWorktreeDriftFixtureMixin:
                     "_worktree_dirty_files", MagicMock(return_value=list(dirty)),
                 ),
             )
-            stack.enter_context(seam_patch("_git", self._git_behind(behind)))
+            stack.enter_context(seam_patch("_commit_count", MagicMock(return_value=behind)))
             stack.enter_context(
                 seam_patch("_head_sha", MagicMock(return_value=local_head)),
             )

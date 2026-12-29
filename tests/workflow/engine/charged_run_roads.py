@@ -224,13 +224,10 @@ def _drive_conflict(case, agent_result: AgentResult, **state) -> Driven:
         mergeable=False,
         check_state=_CHECKS_PASSED,
     ))
-    fetched = MagicMock(returncode=0, stdout="0\n", stderr="")
     with (
         seam_patch("_rebase_base_into_worktree", MagicMock(
             return_value=(False, [_CONFLICT_FILE]),
         )),
-        seam_patch("_git", MagicMock(return_value=fetched)),
-        seam_patch("_git_hardened", MagicMock(return_value=fetched)),
     ):
         mocks = case._run_resolving_conflict(
             github,

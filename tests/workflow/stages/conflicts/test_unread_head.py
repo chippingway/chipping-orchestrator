@@ -59,8 +59,8 @@ RECOVERED_HEAD = "1ec04e5e" * 5
 # commits that already carry their base, which is what makes the push below a
 # round of its own rather than the preamble to a rebase -- and for ones that
 # do not, where the rebase behind the push owns the round instead.
-ON_BASE = "0\n"
-BEHIND_BASE = "2\n"
+ON_BASE = 0
+BEHIND_BASE = 2
 
 # A commit something wrote to the worktree between this stage's reading and
 # the gate's own, which is the window naming the candidate closes.

@@ -89,7 +89,7 @@ class Checkouts:
             target_fetch=self.fetch,
             worktrees_root=MagicMock(return_value=self._root),
             dirty=self._dirty,
-            git=self._lag,
+            lag=self._lag,
             head_sha=self._head,
             rebase=self.rebase,
             push=self.push,

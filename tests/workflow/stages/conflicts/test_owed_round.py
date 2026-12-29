@@ -102,7 +102,7 @@ DEV_SESSION = "dev-sess"
 # earlier tick made and never pushed, and what that commit is.
 AHEAD = (1, 0)
 STRANDED_HEAD = "5717a9ed" * 5
-ON_BASE = "0\n"
+ON_BASE = 0
 
 PUSH_BRANCH = "_push_branch"
 USER_CONTENT_HASH = "user_content_hash"

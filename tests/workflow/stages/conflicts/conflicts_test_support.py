@@ -69,16 +69,14 @@ class _ConflictRunContext:
     head_shas: tuple = ("before", "after")
     push_branch: bool = True
     run_agent_result: Any = None
-    fetch_returncode: int = 0
     # What `_authed_fetch` answers. A sequence answers one reading at a time,
     # which is what a tick whose branch fetch lands and whose base fetch does
     # not needs.
     authed_fetch_result: Any = None
     # What `git rev-list --count HEAD..origin/<base>` answers. The recovered
     # push is routed by it -- on base it completes a round of its own, behind
-    # base it is the preamble to a rebase that owns one -- and it rides the
-    # same `_git` seam the fetch does, which reads only the return code.
-    behind_base: str = "0\n"
+    # base it is the preamble to a rebase that owns one.
+    behind_base: int = 0
     dirty_files: tuple = ()
     # Whether the tree read HAPPENED at all. False is the checkout whose
     # `git status` established nothing, which names no paths -- exactly what
@@ -122,13 +120,6 @@ class _ConflictRunContext:
     fork_points: Any = FORK_POINT_SHA
 
 
-@dataclass(frozen=True)
-class _ConflictMocks:
-    merge: MagicMock
-    git: MagicMock
-    git_hardened: MagicMock
-
-
 def _seed_conflict(owner, context: _ConflictSeedContext):
     github = FakeGitHubClient()
     issue = make_issue(
@@ -160,33 +151,14 @@ def _seed_conflict(owner, context: _ConflictSeedContext):
     return github, issue, pull_request
 
 
-def _build_conflict_mocks(context: _ConflictRunContext) -> _ConflictMocks:
-    fetch_result = MagicMock(
-        returncode=context.fetch_returncode,
-        stdout=context.behind_base,
-        stderr="",
-    )
-    return _ConflictMocks(
-        merge=MagicMock(return_value=(
-            context.merge_succeeded,
-            list(context.conflicted_files),
-        )),
-        git=MagicMock(return_value=fetch_result),
-        git_hardened=MagicMock(return_value=fetch_result),
-    )
-
-
 def _run_conflict_merge(owner, github, issue, context, analytics_log_path):
     agent_result = context.run_agent_result or _agent(
         session_id="dev-sess",
         last_message="resolved",
     )
-    mocks = _build_conflict_mocks(context)
-    with (
-        seam_patch("_rebase_base_into_worktree", mocks.merge),
-        seam_patch("_git", mocks.git),
-        seam_patch("_git_hardened", mocks.git_hardened),
-    ):
+    merge = MagicMock(return_value=(context.merge_succeeded, list(context.conflicted_files)))
+    counted = MagicMock(return_value=context.behind_base)
+    with seam_patch("_rebase_base_into_worktree", merge), seam_patch("_commit_count", counted):
         workflow_mocks = owner._run_resolving_conflict(
             github,
             issue,
@@ -207,7 +179,7 @@ def _run_conflict_merge(owner, github, issue, context, analytics_log_path):
             contribution_digest=context.contribution_digest,
             fork_points=context.fork_points,
         )
-    return workflow_mocks, mocks.merge, mocks.git
+    return workflow_mocks, merge, counted
 
 
 class _ResolvingConflictMixin(_PatchedWorkflowMixin):

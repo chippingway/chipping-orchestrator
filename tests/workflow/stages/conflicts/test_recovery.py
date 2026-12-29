@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git import commands as _git_commands
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.git.measurement.models import FrozenCommit
 from tests.support.publication import LandingPush
@@ -13,6 +12,7 @@ from tests.workflow.fixtures import (
     LABEL_VALIDATING,
     _agent,
 )
+from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.conflicts import (
     report_debt_crashes as _crashes,
     round_record_support as _round_records,
@@ -69,7 +69,7 @@ ROOM_MADE = 1_000
 
 # What `git rev-list --count HEAD..origin/<base>` answers for a branch the
 # recovered push leaves still behind its base.
-BEHIND_BASE = "2\n"
+BEHIND_BASE = 2
 
 
 def _assert_completed_round(test_case, github) -> None:
@@ -112,13 +112,11 @@ class ResolvingConflictRecoveryPushTest(unittest.TestCase, _ResolvingConflictMix
         # owe. The crash-recovery scenario this test exercises has HEAD
         # already on base, so the probe returns 0 and the handler takes the
         # fast path to validating without a follow-up rebase.
-        git_on_base = MagicMock(
-            return_value=MagicMock(returncode=0, stdout="0\n", stderr=""),
-        )
+        on_base = MagicMock(return_value=0)
 
         with (
             patch.object(_base_sync_pre_pr, "_rebase_base_into_worktree", merge_mock),
-            patch.object(_git_commands, "_git", git_on_base),
+            seam_patch("_commit_count", on_base),
         ):
             mocks = self._run_resolving_conflict(
                 gh,
@@ -165,13 +163,11 @@ class ResolvingConflictRecoveryPushTest(unittest.TestCase, _ResolvingConflictMix
         # held candidate would owe has to be decided while the gate can still
         # be told about it. On base here, so this push would have completed
         # the round had it landed.
-        git_on_base = MagicMock(
-            return_value=MagicMock(returncode=0, stdout="0\n", stderr=""),
-        )
+        on_base = MagicMock(return_value=0)
 
         with (
             patch.object(_base_sync_pre_pr, "_rebase_base_into_worktree", merge_mock),
-            patch.object(_git_commands, "_git", git_on_base),
+            seam_patch("_commit_count", on_base),
         ):
             mocks = self._run_resolving_conflict(
                 gh,
@@ -209,13 +205,11 @@ class ResolvingConflictRecoveryPushTest(unittest.TestCase, _ResolvingConflictMix
         merge_mock = MagicMock(return_value=(True, []))
         # Probe says still 2 commits behind base after the recovered
         # push, forcing the fall-through.
-        git_behind_base = MagicMock(
-            return_value=MagicMock(returncode=0, stdout="2\n", stderr=""),
-        )
+        behind_base = MagicMock(return_value=BEHIND_BASE)
 
         with (
             patch.object(_base_sync_pre_pr, "_rebase_base_into_worktree", merge_mock),
-            patch.object(_git_commands, "_git", git_behind_base),
+            seam_patch("_commit_count", behind_base),
         ):
             mocks = self._run_resolving_conflict(
                 gh,
@@ -284,7 +278,7 @@ class ResolvingConflictRecoveryPushTest(unittest.TestCase, _ResolvingConflictMix
             gh,
             issue,
             merge_succeeded=True,
-            behind_base="2\n",
+            behind_base=BEHIND_BASE,
             push_branch=LandingPush(gh, self.pr_number),
             branch_ahead_behind=(1, 0),
             head_shas=(RECOVERED_CANDIDATE,),

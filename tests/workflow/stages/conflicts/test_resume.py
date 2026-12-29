@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.git import commands as _git_commands
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.agent_failure_values import agy_quota_stop
@@ -17,6 +16,7 @@ from tests.workflow.fixtures import (
     Launched,
     _agent,
 )
+from tests.workflow.git_owners import seam_patch
 from tests.workflow.session_limit_parks import READ_THEN_UNREADABLE, assert_session_limit_park
 from tests.workflow.stages.conflicts import conflict_resume_test_support
 from tests.workflow.stages.conflicts.conflicts_test_support import (
@@ -64,11 +64,9 @@ def _run_with_git_patches(
     head_shas=("",),
 ):
     merge_mock = MagicMock(return_value=(True, []))
-    git_mock = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
     with (
         patch.object(_base_sync_pre_pr, "_rebase_base_into_worktree", merge_mock),
-        patch.object(_git_commands, "_git", git_mock),
-        patch.object(_git_commands, "_git_hardened", git_mock),
+        seam_patch("_commit_count", MagicMock(return_value=0)),
     ):
         mocks = test_case._run_resolving_conflict(
             github,

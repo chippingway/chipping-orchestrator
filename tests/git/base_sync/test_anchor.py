@@ -71,7 +71,7 @@ class CrashRecoveryAnchorUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
             rebase=MagicMock(side_effect=rebase),
             push=MagicMock(return_value=True),
             head_sha=MagicMock(side_effect=[BEFORE_SHA, AFTER_SHA]),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=THREE_BEHIND_STDOUT),
             ),
         )
@@ -104,7 +104,7 @@ class CrashRecoveryAnchorUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
             rebase=MagicMock(),
             push=MagicMock(),
             head_sha=MagicMock(return_value=""),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=THREE_BEHIND_STDOUT),
             ),
         )
@@ -128,7 +128,7 @@ class CrashRecoveryAnchorUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
             rebase=MagicMock(return_value=(True, [])),
             push=MagicMock(),
             head_sha=MagicMock(return_value=BEFORE_SHA),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=TWO_BEHIND_STDOUT),
             ),
             hardened=MagicMock(return_value=_git_result()),
@@ -159,7 +159,7 @@ class CrashRecoveryAnchorUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
             ahead_behind=MagicMock(return_value=_diverged(1, 0)),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=UP_TO_DATE_STDOUT),
             ),
             hardened=MagicMock(side_effect=_RemoteHeadGit(BEFORE_SHA)),
@@ -256,7 +256,7 @@ class RelabelledAnchorUnitTest(
             head_sha=MagicMock(return_value=head_sha),
             ahead_behind=MagicMock(),
             fetch=MagicMock(),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=THREE_BEHIND_STDOUT),
             ),
         )

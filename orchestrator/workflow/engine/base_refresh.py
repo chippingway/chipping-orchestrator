@@ -71,7 +71,7 @@ def _worktree_behind_base(
 ) -> int | None:
     """Return the base lag, or None when the comparison cannot be read."""
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
-    behind_result = _commands._git(
+    behind_result = _commands._git_hardened(
         "rev-list", "--count", f"HEAD..{base_ref}", cwd=worktree,
     )
     if behind_result.returncode != 0:

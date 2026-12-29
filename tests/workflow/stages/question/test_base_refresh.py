@@ -138,7 +138,7 @@ class QuestionLabelBaseRefreshSkipTest(unittest.TestCase):
         git_mock = MagicMock()
         rebase_mock = MagicMock(return_value=(True, []))
         with _patch_base_sync(
-            git=git_mock,
+            lag=git_mock,
             dirty=MagicMock(return_value=[]),
             rebase=rebase_mock,
         ):

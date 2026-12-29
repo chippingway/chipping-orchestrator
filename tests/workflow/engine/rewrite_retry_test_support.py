@@ -165,7 +165,7 @@ class RetryCase(ObservedCloseCase, base._SyncWorktreeWithBaseFixture, unittest.T
             push=self.world.push,
             head_sha=MagicMock(return_value=standing),
             fetch=MagicMock(return_value=base._git_result()),
-            git=MagicMock(return_value=base._git_result(stdout=LEVEL)),
+            lag=MagicMock(return_value=base._git_result(stdout=LEVEL)),
             hardened=self.git,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)

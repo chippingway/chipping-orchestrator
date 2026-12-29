@@ -137,7 +137,7 @@ class LandedCase(retry.RetryCase):
             push=self.world.push,
             head_sha=MagicMock(return_value=standing),
             fetch=MagicMock(return_value=base._git_result()),
-            git=MagicMock(return_value=base._git_result(stdout=f"{lag}\n")),
+            lag=MagicMock(return_value=base._git_result(stdout=f"{lag}\n")),
             hardened=self.git,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)

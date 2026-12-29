@@ -11,10 +11,8 @@ standing on it, so its commits stay where they are for manual disposition.
 """
 from __future__ import annotations
 
-import subprocess
-
 from orchestrator.config import models as _config_models
-from orchestrator.git import commands, locks
+from orchestrator.git import commands, commit_counts, locks
 from orchestrator.git.worktrees import naming as _naming
 
 
@@ -101,18 +99,4 @@ def _branch_commit_count(
     ).returncode == 0
     if not have_local:
         return 0
-    commit_count_result = commands._git(
-        "rev-list", "--count", f"{base_ref}..{local_ref}",
-        cwd=spec.target_root,
-    )
-    if commit_count_result.returncode != 0:
-        return 0
-    try:
-        return _commit_count_from_stdout(commit_count_result)
-    except ValueError:
-        return 0
-
-
-def _commit_count_from_stdout(count_result: subprocess.CompletedProcess) -> int:
-    """Parse a `git rev-list --count` result, treating empty output as zero."""
-    return int((count_result.stdout or "0").strip() or "0")
+    return commit_counts._commit_count(spec.target_root, f"{base_ref}..{local_ref}") or 0

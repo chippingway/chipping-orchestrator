@@ -213,7 +213,7 @@ class CrashRecoveryDivergenceUnitTest(
             ahead_behind=MagicMock(return_value=_diverged(1, 1)),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=UP_TO_DATE_STDOUT),
             ),
             hardened=MagicMock(
@@ -243,7 +243,7 @@ class CrashRecoveryDivergenceUnitTest(
                 MagicMock(side_effect=push) if push
                 else MagicMock(return_value=True)
             ),
-            "git": MagicMock(
+            "lag": MagicMock(
                 return_value=_git_result(stdout=TWO_BEHIND_STDOUT),
             ),
             "hardened": MagicMock(

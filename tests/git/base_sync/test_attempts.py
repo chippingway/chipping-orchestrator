@@ -470,7 +470,7 @@ class AttemptWriteOrderTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
                 PUSH_PATCH: MagicMock(return_value=True),
             },
             head_sha=MagicMock(side_effect=[BEFORE_SHA, AFTER_SHA]),
-            git=MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT)),
             hardened=MagicMock(return_value=_git_result()),
         ).run(self)
         return observed

@@ -283,7 +283,7 @@ class InterruptedRebaseTest(_CleanRebaseCase, unittest.TestCase):
             rebase=MagicMock(),
             push=MagicMock(return_value=True),
             head_sha=MagicMock(return_value=_support.AFTER_SHA),
-            git=MagicMock(return_value=_git_result(stdout=_support.UP_TO_DATE_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=_support.UP_TO_DATE_STDOUT)),
             hardened=MagicMock(side_effect=_RemoteHeadGit(_support.BEFORE_SHA)),
             fetch=MagicMock(return_value=_git_result()),
             ahead_behind=MagicMock(return_value=_diverged(1, 0)),

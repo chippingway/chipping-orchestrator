@@ -14,7 +14,11 @@ from __future__ import annotations
 from types import MappingProxyType
 from unittest.mock import DEFAULT, patch
 
-from orchestrator.git import branch_transport as _branch_transport, commands as _commands
+from orchestrator.git import (
+    branch_transport as _branch_transport,
+    commands as _commands,
+    commit_counts as _commit_counts,
+)
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr, rewrite_facts as _rewrite_facts
 from orchestrator.git.measurement import (
     additions as _measurement,
@@ -57,6 +61,7 @@ GIT_SEAM_OWNERS = MappingProxyType({
     "_cleanup_question_worktree": _worktree_terminal,
     "_cleanup_terminal_branch": _worktree_terminal,
     "_commit_contains": _verification_probes,
+    "_commit_count": _commit_counts,
     "_commit_message": _publication_commits,
     "_commit_present": _verification_probes,
     "_object_kind": _verification_objects,

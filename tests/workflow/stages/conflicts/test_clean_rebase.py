@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.git import commands as _git_commands
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from tests.support.fakes import (
     FakeGitHubClient,
@@ -23,6 +22,7 @@ from tests.workflow.fixtures import (
     _issue_branch,
     _PatchedWorkflowMixin,
 )
+from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.conflicts.conflicts_test_support import (
     MOVED_PR_HEAD_SHA,
     RESOLVED_HEAD_SHA,
@@ -453,19 +453,13 @@ class ResolvingConflictTerminalRoutingTest(
         gh.seed_state(MISSING_PR_ISSUE)
 
         merge_mock = MagicMock(return_value=(True, []))
-        git_mock = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
         with (
             patch.object(
                 _base_sync_pre_pr,
                 "_rebase_base_into_worktree",
                 merge_mock,
             ),
-            patch.object(_git_commands, "_git", git_mock),
-            patch.object(
-                _git_commands,
-                "_git_hardened",
-                git_mock,
-            ),
+            seam_patch("_commit_count", MagicMock(return_value=0)),
         ):
             mocks = self._run_resolving_conflict(
                 gh,
