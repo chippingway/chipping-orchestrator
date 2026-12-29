@@ -2,32 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The setup commands on the command line: their options and how they answer.
 
-``add_commands`` puts each setup command on the parser ``orchestrator/cli.py``
-chooses commands from, with the options it takes and the function that runs
-it. That function reads the options into the answers the command's core takes
--- the same core an onboarding calls in process -- and answers with an exit
-status: 0 once the core has done its work, or 1 with the core's refusal
-printed alone on stderr, the way every command and prompt words it.
-
-``configure`` checks its agents against the ``PATH`` the command runs with.
-``set-token`` takes the repository alone and hands it, with standard input,
-to ``tokens.set_token``, which reads, proves, and keeps the token and answers
-with the status itself. ``check`` hands this process's environment to
-``checks.check``, which keeps only what the service would be given from it,
-and ``--local`` leaves out the GitHub call it makes per repository.
-
-A ``set-token`` command line may carry the token anywhere -- as a further
-argument, an option's value, a value handed to a flag that takes none, or in
-front of the command -- and every refusal argparse writes quotes what it
-refused, into whatever log the command line ran under. ``parser_class`` is
-how ``orchestrator/cli.py`` builds its parser for a command line, and for one
-naming ``set-token`` it is a class whose every refusal, in that parser and
-each built beneath it, gives the usage and the form the command takes and
-prints back none of what it was given.
-
-Nothing here imports ``orchestrator.config``, and neither does any core it
-calls in this process -- ``check`` reads the settings in an interpreter of its
-own -- so a setup command answers on a host with no configuration at all.
+A ``set-token`` command line may carry the token anywhere, and argparse quotes
+what it refuses. ``parser_class`` is what keeps such a line from being printed
+back, as `docs/configuration.md#storing-a-token-with-set-token` describes.
 """
 from __future__ import annotations
 
@@ -75,8 +52,6 @@ class _Option(NamedTuple):
     required: bool = False
 
 
-# The two required options have no default: the clone, and the authors, who
-# decide whose issues and comments the orchestrator trusts.
 _CONFIGURE_OPTIONS = (
     _Option("--clone", "PATH", "top of a local clone of the repository to manage", required=True),
     _Option(

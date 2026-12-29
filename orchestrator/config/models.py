@@ -4,9 +4,7 @@
 
 ``RepoSpec`` is the per-repo identity threaded through the workflow;
 ``RepoEnvEntry`` is the intermediate record produced while tokenizing one
-``REPOS`` entry. ``repositories`` parses environment strings and constructs
-these records. The package's ``default_repo_specs`` accessor returns the
-configured list resolved at import.
+``REPOS`` entry.
 """
 from __future__ import annotations
 
@@ -22,20 +20,10 @@ class RepoSpec:
     repositories can run in one process without mutating global settings.
 
     `remote_name` is the name of the git remote in `target_root` that points
-    at this repo on GitHub. Defaults to `origin`; override when the local
-    clone uses several remotes (e.g. a public `origin` and a private fork
-    under a different remote name) and the orchestrator should drive the
-    non-default one.
+    at this repo on GitHub.
 
-    `parallel_limit` caps how many issues this repo may advance in parallel
-    on a single tick. Defaults to 1 (legacy one-at-a-time behavior); each
-    `REPOS` entry can override it via the optional fifth pipe-separated
-    field. The global `MAX_PARALLEL_ISSUES_GLOBAL` ceiling applies across
-    all repos to cap-counted handlers regardless of any one repo's
-    `parallel_limit`; no-agent family buckets (`blocked` / `umbrella`) are
-    cap-exempt by design (a parent dep-graph walk must always get its turn)
-    and are excluded from both `parallel_limit` and
-    `MAX_PARALLEL_ISSUES_GLOBAL`.
+    `parallel_limit` caps this repo's cap-counted handlers in flight; which
+    are exempt, and why, is in `docs/configuration.md#parallel-processing`.
     """
 
     slug: str

@@ -2,18 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The `run` command's options: which launch mode a run is, and how loud.
 
-This owner imports no configuration, directly or through another owner, and
-that is why it stands apart from `startup`: every other owner under `runtime/`
-resolves and validates the settings as it is imported, so a command line read
-there could only be answered on a host whose configuration already holds up.
-Read here, `run --help` and a refused command line answer on a host nobody has
+This owner imports no configuration, directly or through another owner, so
+`run --help` and a refused command line answer on a host nobody has
 configured yet, or one whose `REPOS` would abort the run itself.
 
-The flags belong to `run` alone, and `orchestrator/cli.py` puts them on that
-command's parser. The parser the commands are chosen from gets a hidden twin of
-each, because the launch lines and units written for v0.13.0 and earlier give
+The parser the commands are chosen from gets a hidden twin of each `run` flag,
+because the launch lines and units written for v0.13.0 and earlier give
 the flag with no command at all: the twin answers one with the `run` form that
-means it, where argparse alone would report only "unrecognized arguments".
+means it, which argparse's own refusal would not name.
 """
 from __future__ import annotations
 

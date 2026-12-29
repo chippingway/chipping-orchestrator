@@ -2,19 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The commands that manage the systemd user service, on the command line.
 
-``add_commands`` puts each of them on the parser ``orchestrator/cli.py``
-chooses commands from, beside the setup commands ``commands`` puts there, with
-the function that runs it, in the order a service is managed: ``init``,
-``start``, ``stop``, ``restart``, ``status``, and ``remove``. None takes an
-option. ``init`` hands this process's environment and standard input to
-``installation.init``, with ``onboarding.onboard`` to ask for the setup at a
-terminal where no ``.env`` exists; ``start`` and ``restart`` hand its
-environment to ``starting.launch``, and ``stop``, ``status``, and ``remove``
-read nothing of it; each core answers with the exit status itself.
-
-Nothing here imports ``orchestrator.config``, and neither does any core it
-calls, so every service command answers on a host with no configuration at
-all.
+What each does, prints, and refuses is in
+`docs/configuration.md#running-under-systemd-user-service`.
 """
 from __future__ import annotations
 

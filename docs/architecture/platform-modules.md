@@ -268,7 +268,7 @@ orchestrator/
     environment.py      the env-value parsers and the `_SettingsResolver` that reads and validates every knob
     _dotenv.py          the non-secret `.env` loader, reading a source checkout's own file or else the user location, as
                         `service/paths.py` tells the two layouts apart and places that location
-    layout.py           the worktree root's default beside the first configured target
+    layout.py           the worktree root's default, from the first configured target's path
     credentials.py      process / token-file credential resolution per repository, the secret redactor, and the one
                         selection of values it masks (`secret_values`)
     models.py           the `RepoSpec` / `RepoEnvEntry` repository-config types
@@ -366,8 +366,8 @@ orchestrator/
     models.py           the agent result with its unfinished-step and terminal-failure diagnostics, and the run-option
                         and subprocess-result models
     environment.py      credential and virtualenv filtering and the injected git identity
-    session_ids.py      the backend-agnostic session-id walk: a UUID-shaped value at a known key, anywhere in any CLI's
-                        event tree, so a resume is issued against what the run actually reported
+    session_ids.py      the backend-agnostic session-id walk: the first UUID-shaped value in any CLI's event tree,
+                        known keys first, taken as the session id of a run that resumed none
     sessions.py         Claude final-message JSONL parsing, including the terminal result event the final message is
                         taken from, published whole for the reader of the flags beside it
     codex_events.py     Codex `exec --json` terminal-turn parsing: the error the `turn.failed` closing the last turn

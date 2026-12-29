@@ -4,33 +4,9 @@
 
 Each validator takes an answer as it was typed -- an option's value or a line
 read at a prompt -- and returns the value a setup writes, or raises
-``FieldError`` with the whole diagnostic as its text. A command line and an
-interactive prompt therefore print the same words for the same answer, the
-command naming the option in front of them and the prompt asking again under
-them.
-
-- The clone is the top of a git checkout, as ``checkouts`` reads one: the
-  check the configuration holds every target to, so a clone that passes here
-  passes there too.
-- The repository is written ``owner/name``, in the characters GitHub allows in
-  each, which also keeps it whole inside a ``REPOS`` entry and keeps the
-  ``~/.config/<owner>/<name>`` its token is kept under inside ``~/.config``.
-- The base branch is a name git allows for a branch, as
-  ``git check-ref-format --branch`` reads one; whether a ``REPOS`` entry can
-  carry it is the entry's own check, made as ``repos_entry`` writes it.
-- A login list names at least one GitHub login, split on commas with a leading
-  ``@`` dropped and repeats kept once, the way the configuration reads
-  ``ALLOWED_ISSUE_AUTHORS`` and ``HITL_HANDLE`` back.
-- An agent is one of the backend names ``orchestrator.settings.agent_backends``
-  owns, which the configuration accepts too, and an executable of that name is
-  on the ``PATH`` the caller supplies -- the service's own, which is not
-  necessarily the shell's.
-
-The two optional fields of a ``REPOS`` entry, its remote and its parallel
-limit, are validated beside the entry they belong to, in ``repos_entry``.
-
-Nothing here imports ``orchestrator.config``: a first setup validates its
-answers on a host where importing it would exit.
+``FieldError`` with the whole diagnostic as its text. What each accepts is in
+`docs/configuration.md#setup-checks-and-clone-defaults`. A token's validator is in
+``tokens``, and those of an entry's two optional fields are in ``repos_entry``.
 """
 from __future__ import annotations
 
@@ -45,7 +21,7 @@ from orchestrator.settings import agent_backends
 
 _AGENT_CHOICES = ", ".join(agent_backends.AGENT_BACKENDS)
 
-# GitHub's alphabets: an account is letters, digits, and hyphens, an app's bot
+# What a setup accepts: an account is letters, digits, and hyphens, an app's bot
 # account carries a `[bot]` suffix, and a repository adds `.` and `_` -- but
 # is never `.` or `..`, which would make the name a step out of the directory
 # a path built from the repository names.
@@ -78,15 +54,10 @@ class FieldError(ValueError):
 def _absolute(raw: str) -> Path:
     """The absolute path ``raw`` names, walked the way the filesystem walks it.
 
-    A leading ``~`` is expanded, and only a path still relative after that is
-    taken from the current directory: an absolute one never asks for it, so a
-    launch from a directory since removed still names its checkout. A ``..``
-    steps to the parent of wherever the path so far really leads, as the
-    kernel does, rather than back over the name before it: a ``link/..``
-    beside a symlink into another directory is that directory's parent, not
-    the link's. Like the kernel, it steps out only of a directory that is
-    there, so a missing name or a file before it raises the ``OSError`` the
-    lookup would. Every symlink no ``..`` steps out of stays as spelled.
+    How ``~``, a relative path, a ``..``, and a symlink are read is in
+    `docs/configuration.md#setup-checks-and-clone-defaults` ("Clone"). A
+    missing name or a file before a ``..`` raises the ``OSError`` the
+    lookup would.
     """
     spelled = Path(raw).expanduser()
     if not spelled.is_absolute():
@@ -104,13 +75,12 @@ def _absolute(raw: str) -> Path:
 
 
 def validate_clone(raw: str) -> Path:
-    """The absolute path of the checkout ``raw`` names.
+    """The absolute path of the checkout ``raw`` names, as ``_absolute`` reads it.
 
     A leading ``~`` is expanded, since a prompt hands the answer over without
     a shell, and a relative path is taken from the current directory. The
-    path holds no ``..`` and keeps its symlinks as spelled wherever that names
-    the same directory, which is how a ``REPOS`` entry names it: whatever
-    later reads the entry, lexically or not, reaches this checkout.
+    path holds no ``..``, so whatever later reads the ``REPOS`` entry naming
+    it, lexically or not, reaches this checkout.
     """
     typed = raw.strip()
     if not typed:
@@ -139,7 +109,10 @@ def validate_repository(raw: str) -> str:
 
 
 def validate_branch(raw: str) -> str:
-    """The branch ``raw`` names, without surrounding blanks."""
+    """The branch ``raw`` names, without surrounding blanks.
+
+    Whether a ``REPOS`` entry can carry it is ``repos_entry.writable_field``'s check.
+    """
     branch = raw.strip()
     if not branch:
         raise FieldError(f"no branch was given; {_BRANCH_ADVICE}")
@@ -149,7 +122,7 @@ def validate_branch(raw: str) -> str:
 
 
 def validate_logins(raw: str) -> tuple[str, ...]:
-    """The GitHub logins ``raw`` lists, in order and each once."""
+    """The GitHub logins ``raw`` lists, in order and each spelling once."""
     # Each part as the configuration reads it: blanks and a leading `@` dropped.
     unmarked = (part.strip().lstrip("@") for part in raw.split(","))
     named = map(str.strip, unmarked)

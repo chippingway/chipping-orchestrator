@@ -2,42 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What keeps the settings this process resolves from running the service.
 
-``checks`` runs ``report`` in a fresh interpreter started in the service's
-environment and its home, so the settings are read there as the service's own
-process reads them: the installed ``.env``, over ``HOME``, ``USER``, and the
-captured ``PATH`` alone. It never runs in the process that asked, since
-importing ``orchestrator.config`` resolves the settings against the importing
-process's environment and exits on an invalid one -- which is why the import
+``report`` runs in a fresh interpreter started in the service's environment,
+never in the process that asked, since importing ``orchestrator.config``
+resolves the settings against the importing
+process's environment and stops on an invalid one -- which is why the import
 waits for the call.
 
-Each problem is one line, found in this order:
-
-- The package runs from its own source checkout, which reads the ``.env`` at
-  its root rather than the installed one: the refusal every setup command
-  gives it, and nothing else. It is answered here, under the service's
-  environment, by the same call the configuration makes to choose the ``.env``
-  it loads, so no git setting the asking shell exports can tell the two apart.
-- The settings do not resolve: the configuration's own diagnostic, a line for
-  each line of it, so every target that is not a checkout is named at once.
-  Nothing else is known then, so nothing else is checked.
-- The author allowlist names nobody: the refusal every launch makes.
-- A repository has no token, naming the file it would be read from, or that
-  file cannot be read, with the error reading it raised. With
-  ``REACH_GITHUB``, a repository GitHub does not let its token read, asked
-  through ``token_probe`` with one read-only call per repository from this
-  process, which reaches GitHub through the network settings the service has.
-- An agent a role runs cannot be launched: the binary is the one
-  ``CLAUDE_BIN``, ``CODEX_BIN``, or ``AGY_BIN`` names for the backend each
-  role's spec starts with. A bare name has to be an executable on ``PATH``,
-  and an absolute path an executable there. A relative path holding a
-  directory is refused outright: each agent is started in its issue's
-  worktree, which is where such a path would be read from.
-
-The report is a JSON list of the problem lines on standard output, and
-nothing else is written there, so no token leaves this process. What the
-configuration warns about on standard error as it loads goes to ``checks``,
-which holds it back: an unreadable token file it warns about is reported here
-as the one problem it is, and a warning that stops nothing is not a problem.
+What is checked, and what each problem names, are in
+`docs/configuration.md#checking-a-setup`. The report is a JSON list of the
+problem lines on standard output, and nothing else is written there.
 """
 from __future__ import annotations
 
@@ -80,7 +53,7 @@ def report(arguments: list[str]) -> None:
 
 
 def _problems(*, reach_github: bool) -> list[str]:
-    """Every problem with the settings this process resolves, a line each."""
+    """Every problem with the settings this process resolves, a line each, or only what stops them resolving."""
     unresolved = _stopped(importlib.import_module, _SETTINGS)
     if unresolved:
         return unresolved
@@ -108,7 +81,7 @@ def _stopped(step: Callable[..., object], *arguments: str) -> list[str]:
 
 
 def _repository_problems(config: ModuleType, slug: str, *, reach_github: bool) -> list[str]:
-    """What is wrong with ``slug``'s token: none found, or GitHub refusing it when asked."""
+    """What is wrong with ``slug``'s token: none found, or GitHub, when asked, not proving it."""
     token = config.credentials.resolve_github_token(slug)
     if not token:
         return [_tokenless(slug, config.credentials.token_file(slug))]
@@ -136,7 +109,7 @@ def _tokenless(slug: str, path: Path) -> str:
 def _agent_problems(config: ModuleType) -> list[str]:
     """Each agent binary a role runs that cannot be launched.
 
-    A binary is named once, with every role that runs it.
+    Each backend's binary is named once, with every role that runs it.
     """
     runs: dict[str, list[str]] = {}
     for role in _ROLES:

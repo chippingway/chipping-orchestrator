@@ -1,6 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Credential and virtualenv filtering and git identity for agent subprocesses."""
+"""Credential and virtualenv filtering and git identity for agent subprocesses.
+
+The policy, and what differs for verify commands, is in
+`docs/architecture.md#environment-filtering-agentsenvironmentfilter_agent_env`.
+"""
 from __future__ import annotations
 
 import os
@@ -91,7 +95,12 @@ def filter_agent_env(
     *,
     allow_provider_auth: bool = True,
 ) -> dict[str, str]:
-    """Remove write credentials, secrets, and inherited virtualenv activation."""
+    """Drop credential variables by name, and inherited virtualenv activation.
+
+    A forbidden, credential-locating, or `is_secret_shaped` name goes, but for
+    allowed provider auth. Values are not searched for secrets, so one under any
+    other name passes.
+    """
     filtered_env = {
         env_key: env_value
         for env_key, env_value in environ.items()
@@ -117,7 +126,7 @@ def _without_virtualenv_bin(search_path: str, virtualenv: str) -> str:
 
 
 def agent_env(extra_env: dict[str, str] | None) -> dict[str, str]:
-    """Build the filtered agent environment with orchestrator git identity."""
+    """Build the filtered agent environment with orchestrator git identity, `extra_env` laid over both as given."""
     environ = filter_agent_env(dict(os.environ))
     environ["GIT_AUTHOR_NAME"] = config.AGENT_GIT_NAME
     environ["GIT_AUTHOR_EMAIL"] = config.AGENT_GIT_EMAIL

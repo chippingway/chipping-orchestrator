@@ -4,12 +4,6 @@
 
 The parsers answer what the CLI said: what a run's last message was and which
 terminal event carried it, named block type by block type as Claude emits them.
-Which session the run belongs to is asked of every backend and asked
-structurally, so it belongs to the `session_ids` owner rather than here. What
-the text means for the provider behind the run is the `provider_failures`
-owner's question, and the two published readers here -- the terminal result
-event and the result string on one -- are what it reads the stream through, so
-the events are walked in one place whichever question is being asked.
 """
 from __future__ import annotations
 

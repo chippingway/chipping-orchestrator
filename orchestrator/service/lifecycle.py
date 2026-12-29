@@ -1,30 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""``stop`` and ``status`` for the service ``init`` installs, and what every lifecycle command shares.
+"""``stop`` and ``status`` for the service ``init`` installs, and what the lifecycle commands share.
 
-The lifecycle commands -- ``start`` and ``restart`` in ``starting``, ``stop``
-and ``status`` here, and ``remove`` in ``removal`` -- act on the unit ``init``
-installed through the calling user's own manager. Each but ``status`` answers
-through ``answered``: 0 with its report on stdout, or 1 with the whole reason
-it stopped on stderr, raised as a ``ServiceRefusal``. ``require_manager``
-refuses where ``systemctl --user`` reaches no user manager, naming the command
-and where to run it instead, and ``act`` has the manager run one step,
-refusing with the step and the manager's own last word where it fails. Each
-such step is bounded by ``STOP_SECONDS`` rather than the adapter's 30, since
-one that stops the service waits on systemd, which gives a unit 90 seconds to
-stop before killing it, and a poller draining its agents may take most of
-them; the other steps never come near either bound.
-
-``stop`` stops the service and leaves it enabled, so the user manager starts
-it again the next time it starts. ``status`` prints the package version, the
-installed ``.env``, and the unit, each marked where it is missing, then the
-output of ``systemctl --user status --no-pager``, and exits with that
-command's status, so a script reads the manager's own answer: 3 for a service
-that is not running, 4 for no such unit.
-
-Nothing here imports ``orchestrator.config``: a lifecycle command that shows,
-stops, or removes an installation reads no setting, so it answers on a host
-whose settings would stop an import.
+What each command does and how it answers is in
+`docs/configuration.md#running-under-systemd-user-service` ("Operating").
 """
 from __future__ import annotations
 
@@ -102,7 +81,10 @@ def _stop() -> str:
 
 
 def status() -> int:
-    """Print what is installed and the service's state, and answer with ``systemctl --user status``'s exit status."""
+    """Print what is installed and the service's state, and answer with ``systemctl --user status``'s exit status.
+
+    Where the manager gives no status, the reason is on stderr and it answers 1.
+    """
     sys.stdout.write(f"chipping-orchestrator {__version__}\n")
     for described, path in (("Configuration", paths.settings_file()), ("Unit", unit_path())):
         missing = "" if os.path.lexists(path) else _MISSING

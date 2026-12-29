@@ -3,15 +3,12 @@
 """A token typed at a terminal that does not show it, or not read at all.
 
 ``getpass`` turns the terminal's echo off before it reads a line. Where it
-cannot -- no controlling terminal it can open, or one whose settings it cannot
+cannot -- no terminal it can open, or one whose settings it cannot
 change -- it warns with ``GetPassWarning`` and then reads the line anyway, with
 echo on, so the token would appear on the screen and in any recording of it.
 Here that warning is the refusal: it is raised as an error at the moment it is
 issued, which is before the fallback reads anything, and ``ask_hidden``
 reports it as ``EchoError``.
-
-``set-token`` asks for its token this way, and so can any setup that asks for
-one at a prompt. Nothing here imports from the package.
 """
 from __future__ import annotations
 

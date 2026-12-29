@@ -2,18 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The mutable state one polling run carries.
 
-The signal handler, the watchdog thread, the per-repo tick workers, and the
-loop driving them all read and write the same few values, so they travel as
-one object the composition point creates and hands out. Nothing here is a
-module-level default: a caller that wants a run stopped, drained, or already
-signaled builds the state that says so and passes it in.
+It travels as one object the composition point creates and hands out, and
+nothing here is a module-level default: a caller that wants a run stopped,
+drained, or already signaled builds the state that says so and passes it in.
 
-The host claim travels the same way and for the same reason the scheduler
-does: the composition point takes it, and an owner deep in a pass has to read
-what THIS run holds rather than ask a module what some run once held. Its
-default is the claim a run that never took one has, which is the answer that
-lets nothing be reclaimed -- a caller that did not compose a run is not one
-that may delete a checkout.
+The host claim's default is the claim a run that never took one has, which is
+the answer that lets nothing be reclaimed -- a caller that did not compose a
+run is not one that may delete a checkout.
 """
 from __future__ import annotations
 

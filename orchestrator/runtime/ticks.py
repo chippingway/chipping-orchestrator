@@ -5,8 +5,8 @@
 A pass is where the run's own stop flag is honoured: a repository whose turn
 comes after a signal is skipped rather than started, and a repository whose
 tick raises is logged and left behind so the others still advance. The
-completion drain and the analytics prune run once at the end of the pass,
-never once per repository -- both are process-wide.
+completion drain and the analytics prune run once at the end of a pass that
+has a client, never once per repository -- both are process-wide.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def run_tick(
     clients: RepoClients,
     scheduler: IssueScheduler,
 ) -> None:
-    """Drive one polling pass and its completion/retention drains."""
+    """Drive one polling pass and its completion/retention drains; with no clients, do nothing."""
     if not clients:
         return
     if len(clients) == 1:
@@ -91,9 +91,7 @@ def run_tick(
         fan_out_repo_ticks(state, clients, scheduler)
     scheduler.reap()
     # The one collaborator named inside the call rather than at module scope,
-    # so a tick's own import never pays for the prune graph. The prune reads
-    # both sink knobs off the analytics settings holder inside its own call, so
-    # nothing about the timing of this import decides which files it rewrites.
+    # so a tick's own import never pays for the prune graph.
     from orchestrator.observability.analytics import retention
 
     retention.prune_with_retention_logging()

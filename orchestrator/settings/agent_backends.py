@@ -4,15 +4,8 @@
 
 Each name is a persisted value as well as a setting: pinned state records the
 backend a session was launched under, and analytics rows the backend a run was
-metered as, so renaming one is a format change (C-03) rather than a refactor.
-The configuration validates the first token of every ``*_AGENT`` spec against
-them, the service validates a setup's answer against them, the agent runner
-dispatches on them, and the usage parsers meter a run by them; each reads them
-here, and the runner and the parsers refuse any other name with
-``UnknownAgentBackendError``.
-
-Nothing here imports from the package, so the service can read the names on a
-host where importing the configuration would exit.
+metered as, so renaming one is a format change rather than a refactor
+(``docs/contracts.md#c-03-persisted-and-externally-consumed-formats``).
 """
 from __future__ import annotations
 
@@ -20,10 +13,10 @@ CLAUDE = "claude"
 CODEX = "codex"
 AGY = "agy"
 
-# In the order a choice of them is offered and a refusal lists them.
+# In the order a setup offers them and ``UnknownAgentBackendError`` lists them.
 AGENT_BACKENDS = (CLAUDE, CODEX, AGY)
 
-# How a refusal words that list: each name quoted, the last after an "or".
+# How that error words the list: each name quoted, the last after an "or".
 _LEADING = ", ".join(map(repr, AGENT_BACKENDS[:-1]))
 _LAST = repr(AGENT_BACKENDS[-1])
 

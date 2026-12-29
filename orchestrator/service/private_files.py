@@ -2,21 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Setup files only their owner reads, each written whole or not at all.
 
-A setup keeps what it writes under the home directory, readable by the user
-alone: a directory it creates is mode 0700 and a file it writes mode 0600,
+A directory created here is mode 0700 and a file written here mode 0600,
 each set exactly rather than left to the umask. A file is first written in
 full to a temporary sibling, flushed to disk, and only then given its name, so
 a reader -- the configuration loading the ``.env``, a poller reading a token
 -- sees the previous file or the new one and never a part of either, and a
-write that fails part way leaves nothing behind.
+write that raises before the name is given leaves the name as it was.
 
 The name is given one of two ways. A write that may replace a file renames the
 sibling over it. One that must not hard-links the sibling to the name, which
 the kernel refuses when the name is taken: unlike a check made ahead of the
 write, that refusal cannot miss a file that appears in between.
-
-Nothing here imports from the package: the files are written on a host with
-no configuration, by commands that run before any exists.
 """
 from __future__ import annotations
 
@@ -53,9 +49,12 @@ def write_private(path: Path, text: str, *, replace: bool) -> None:
     ``replace`` says whether a file already at ``path`` is replaced; without
     it the write raises ``FileExistsError`` and leaves that file untouched.
     The directory holding ``path`` has to exist already.
+
+    The temporary file is closed and removed last, so an ``OSError`` from that
+    is raised with the new file already at ``path`` where the write got that far.
     """
-    # The temporary name is removed on the way out whatever happened: after a
-    # rename it is already gone, and after a link it is the second name.
+    # Leaving the block removes the temporary name: after a rename it is
+    # already gone, and after a link it is the second name.
     with tempfile.NamedTemporaryFile(
         "w",
         encoding="utf-8",

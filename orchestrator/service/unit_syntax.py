@@ -2,42 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The part of systemd's unit-file syntax the service's environment is read through.
 
-``service_settings`` reads a unit file or drop-in the way systemd's parser
-does. A line ends at a newline, a carriage return, or the two together; a
-line starting with ``#`` or ``;`` is a comment, inside a continuation too;
-only then does the first line that starts with a UTF-8 byte-order mark have
-it dropped, so a comment the mark opens is read as a line; a line ending in
-an odd number of backslashes continues on the next, that backslash read as a
-blank; ``[Section]`` opens a section; and every other line holding
-a ``=`` is a setting, its key and value stripped of the blanks around them. A
-line that starts with ``[`` but does not end with ``]``, or whose name holds a
-control character, a backslash, or a quote, is a malformed header, at which
-systemd stops reading the file, and is refused.
-Blanks are systemd's: a space, a tab, a newline, or a carriage return, and no
-other character. Only the settings of one section are answered -- a unit's
-``[Service]`` unless a caller names another, such as ``user.conf``'s
-``[Manager]`` -- in the order they appear, and a file holding a NUL character
-is refused.
-
-``environment_assignments`` reads one ``Environment=`` value as systemd does:
-split into words at blanks outside quotes, each word unquoted -- a double- or
-single-quoted part keeps its blanks -- and unescaped, then its specifiers
-expanded, and each word then a ``NAME=value`` assignment. Of systemd's
-escapes only a backslash before a backslash or a quote is read, and of its
-specifiers only ``%%`` and the ones a caller supplies -- a unit's or the user
-manager's own -- a ``%`` ending a word being itself, as systemd leaves it.
-``working_directory``
-reads one ``WorkingDirectory=`` value: empty or ``~``, the home -- the
-default a user manager gives its services -- and otherwise an absolute path,
-its specifiers expanded. Anything else -- another escape or specifier, an
-unterminated quote, a word that is not an assignment to a valid name, a
-directory that is relative or marked ``-`` for systemd to skip when missing
--- raises ``UnitSyntaxError`` rather than being guessed at, since a value
+How systemd's parser ends a line, tells a comment, and stops at a malformed
+header, and which values are refused, are in
+`docs/configuration.md#running-under-systemd-user-service` ("Operating"). What is refused
+raises ``UnitSyntaxError`` rather than being guessed at, since a value
 misread here would be checked as something the service never receives. Its
-reason names the variable whose value it refuses, and quotes no value but a
-directory's: an ``Environment=`` value may hold a token.
-
-Nothing here imports from the package.
+reason quotes no value but a directory's: an ``Environment=`` value may hold a token.
 """
 from __future__ import annotations
 
@@ -81,8 +51,6 @@ _ASSIGNMENT = re.compile("([A-Za-z_][A-Za-z0-9_]*)=(.*)", re.DOTALL)
 # The variable a word assigns, read before its quotes are, to name it by.
 _NAMED = re.compile("[\"']?([A-Za-z_][A-Za-z0-9_]*)=")
 
-# Every reason names what it refuses without quoting a value of it, since an
-# `Environment=` value may hold a token.
 _HOLDS_NUL = "it holds a NUL character, where systemd would end a line"
 _MALFORMED_HEADER = "it holds a malformed section header, at which systemd stops reading the file"
 _UNTERMINATED = "an unterminated quote or escape"
@@ -98,7 +66,7 @@ _RELATIVE = "the directory {0!r} is not an absolute path"
 
 
 class UnitSyntaxError(ValueError):
-    """A value read here differently from systemd, with what about it."""
+    """What is not read here the way systemd reads it; the text says why."""
 
 
 def service_settings(text: str, section: str = _SERVICE_SECTION) -> list[tuple[str, str]]:
@@ -125,6 +93,8 @@ def environment_assignments(
     """Each ``NAME=value`` assignment of the ``Environment=`` value ``rvalue``, in order.
 
     ``specifiers`` maps each specifier letter but ``%`` to what it expands to.
+    An unterminated quote or escape, and a word that assigns no variable name,
+    are refused as well as an escape or a specifier not read here.
     """
     if _WORD.sub("", rvalue).strip(_BLANKS):
         raise UnitSyntaxError(_UNTERMINATED)
@@ -142,6 +112,7 @@ def environment_assignments(
 def working_directory(rvalue: str, specifiers: Mapping[str, str]) -> str:
     """The directory the ``WorkingDirectory=`` value ``rvalue`` starts the service in.
 
+    Empty or ``~`` is the home, the default a user manager gives its services.
     ``specifiers`` maps each specifier letter but ``%`` to what it expands
     to, ``h`` the home among them.
     """
@@ -156,7 +127,11 @@ def working_directory(rvalue: str, specifiers: Mapping[str, str]) -> str:
 
 
 def _logical_lines(text: str) -> Iterator[str]:
-    """Each line of ``text`` but its comments, its continuations joined and its blanks stripped."""
+    """Each line of ``text`` but its comments, its continuations joined and its blanks stripped.
+
+    A comment is dropped inside a continuation too, and only an odd number of
+    backslashes ending a line continues it, the last of them read as a blank.
+    """
     if _NUL in text:
         raise UnitSyntaxError(_HOLDS_NUL)
     # systemd tells a comment before it drops the byte-order mark, so a line

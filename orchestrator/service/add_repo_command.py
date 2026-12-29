@@ -2,22 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """``add-repo`` on the command line: its options and how it answers.
 
-``add_command`` puts ``add-repo`` on the parser ``orchestrator/cli.py``
-chooses commands from, beside the setup commands ``commands`` puts there, with
-the options it takes and the function that runs it. That function reads the
-options into the answers ``add_repo.add_repo`` takes -- the core an
-onboarding calls in process for each repository after the first -- and
-answers 0 once the entry is written, or 1 with the core's refusal printed
-alone on stderr.
-
-A service reads ``REPOS`` only as it starts, so one already running goes on
-managing the repositories it started with. Once the entry is written, the
-installed service is asked whether it is active, through the ``systemd``
-adapter ``init`` asks it through, and where it is the command says to
-restart it. A manager that cannot be asked counts as no service running.
-
-Nothing here imports ``orchestrator.config``, so ``add-repo`` answers on a
-host whose settings would stop an import.
+Once `add_repo` succeeds, the command says to restart an active service, as
+`docs/configuration.md#adding-a-repository-with-add-repo` describes. A manager
+that cannot be asked counts as no service running.
 """
 from __future__ import annotations
 

@@ -4,20 +4,13 @@
 
 Turns the ``REPOS`` environment value (entry tokenizing, owner/name and
 option validation, duplicate-slug detection, per-repo parallel-limit
-parsing) into the ``RepoSpec`` list threaded through the workflow. When
-``REPOS`` is unset, the developer fallback built from ``REPO`` /
-``TARGET_REPO_ROOT`` / ``BASE_BRANCH`` / ``REMOTE_NAME`` stands in for it, but
-only where the caller offers one -- a package running from this project's own
-source checkout. An installed package offers none, so it has no target but
-the ones ``REPOS`` names. Every selected target is then held to a git
-checkout, as ``orchestrator.service.checkouts`` reads one -- the same check a
-setup holds its clone to -- so a missing or unusable clone stops the process
-at import, before anything connects to GitHub.
+parsing) into the ``RepoSpec`` list threaded through the workflow. Which
+targets a start selects, and what each has to be, is in
+``docs/configuration.md#developer-fallback-and-target-checks``.
 
-The abort-on-invalid diagnostic lives in ``orchestrator.config`` (its single
-configuration-failure funnel) and is injected here as a callable, so this
-module parses without importing config back. The data types it produces
-(``RepoSpec``, ``RepoEnvEntry``) live in ``models``.
+The abort-on-invalid diagnostic lives in ``orchestrator.config`` and is
+injected here as a callable, so this
+module parses without importing config back.
 """
 from __future__ import annotations
 
@@ -28,8 +21,6 @@ from typing import NoReturn
 from orchestrator.config.models import RepoEnvEntry, RepoSpec
 from orchestrator.service.checkouts import checkout_problem
 
-# The diagnostic injected from ``orchestrator.config`` keeps configuration
-# failure policy out of the parsing leaf: ``config_error`` aborts import.
 ConfigError = Callable[[str], NoReturn]
 
 _REPOS_REQUIRED = (
@@ -91,8 +82,7 @@ def parse_repo_entry(
             f"{line!r}",
         )
     slug, target_root, base_branch = entry_parts[:3]
-    # Remote validation precedes required-field validation to keep the
-    # original abort ordering.
+    # An empty remote_name is reported ahead of an empty required field.
     if len(entry_parts) == 3:
         remote_name = "origin"
     else:
@@ -158,18 +148,9 @@ def parse_repos_env(
 ) -> list[RepoSpec]:
     """Parse the REPOS env value into a list of RepoSpecs.
 
-    Format: one entry per line,
-    ``owner/name|target_root|base_branch[|remote_name[|parallel_limit]]``.
-    The fourth (``remote_name``, defaults to ``origin``) and fifth
-    (``parallel_limit``, defaults to ``MAX_PARALLEL_ISSUES_PER_REPO`` via
-    ``default_parallel_limit``) fields are optional. The fifth field is
-    positional, so overriding ``parallel_limit`` requires also writing the
-    ``remote_name`` (use ``origin`` explicitly to keep the default).
-    Blank lines and lines starting with ``#`` are skipped. ``;`` is also
-    accepted as an entry separator so the value fits on a single line in a
-    ``.env`` file (the simple parser in `_dotenv.load_dotenv` cannot
-    represent multi-line values). Aborts (SystemExit) on malformed entries or
-    duplicate slugs. It reads only the value: whether each ``target_root`` is
+    The format is in ``docs/configuration.md#repos-syntax``. Aborts through
+    ``config_error`` on a malformed entry, a duplicate slug, or a value with no
+    entry in it. It reads only the value: whether each ``target_root`` is
     a checkout is ``build_repo_specs``'s question, asked once every entry has
     parsed.
     """
@@ -177,8 +158,8 @@ def parse_repos_env(
     seen_slugs: set[str] = set()
     for entry_no, line in iter_repos_entries(raw):
         entry = parse_repo_entry(entry_no, line, config_error)
-        # Duplicate-slug rejection precedes option parsing so a repeated repo
-        # aborts before any per-entry option error on the duplicate row.
+        # Duplicate-slug rejection precedes `parallel_limit` parsing so a repeated
+        # repo aborts before that field's error on the duplicate row.
         if entry.slug in seen_slugs:
             config_error(
                 f"orchestrator: REPOS lists duplicate slug {entry.slug!r}; "
@@ -238,14 +219,11 @@ def build_repo_specs(
 ) -> list[RepoSpec]:
     """Select the configured targets and hold each to a git checkout.
 
-    One element per ``REPOS`` entry whenever ``REPOS`` is set, whatever the
-    developer settings say, with ``default_parallel_limit`` (i.e.
-    ``MAX_PARALLEL_ISSUES_PER_REPO``) as each entry's ``parallel_limit``
-    default. Unset, it is the single ``default_spec`` -- the developer
-    fallback built from ``REPO`` / ``TARGET_REPO_ROOT`` / ``BASE_BRANCH`` /
-    ``REMOTE_NAME`` -- which the caller passes only for a package running from
-    a verified source checkout; ``None`` is an installed package, where an
-    unset ``REPOS`` aborts rather than fall back to any target. Whichever was
+    One element per ``REPOS`` entry whenever ``REPOS`` names any, whatever the
+    developer settings say, with ``default_parallel_limit`` as each entry's
+    ``parallel_limit`` default. Unset or blank, it is the single
+    ``default_spec``, the developer fallback; ``None`` there is an installed
+    package, which aborts rather than fall back to any target. Whichever was
     selected, every target has to be a checkout before this returns.
     """
     if repos_raw.strip():

@@ -6,20 +6,6 @@ The scheduler's responsibilities are split across four layers that only this
 module composes: read-only state inspection plus temporary claims, atomic slot
 admission and release, the reversible barrier that closes both admission paths
 and waits the admitted work out, and worker dispatch with completion draining.
-Callers import the composed ``IssueScheduler`` directly from this module.
-
-What a refused submission MEANT is not one of them. A submission this
-scheduler declines costs its caller a turn, and the caller decides what that
-is worth -- a cleanup refused because a worker already holds the issue costs
-an observation instead, and the workflow keeps that reading somewhere its own
-stage handlers can reach it rather than here, where nothing above the slot
-accounting could.
-
-The one thing this scheduler answers about the whole host rather than about one
-submission is whether it has gone quiet, and it answers it only while holding
-admission closed: a caller that has to act on the absence of work needs the
-absence to still be true one line later. What such a caller then DOES under
-that hold is not one of the responsibilities either.
 
 This module imports its sibling ``models`` as a submodule rather than as a
 name the package initializer binds, and a submodule import binds on the parent
@@ -42,15 +28,13 @@ log = logging.getLogger("orchestrator.scheduler")
 
 # The exempt pool is sized independently of ``global_cap`` so a tight cap (e.g.
 # ``global_cap=1``) does not transitively cap cap-exempt throughput across
-# repos. The bound is deliberately generous: exempt handlers are fast label /
-# dep-graph walks with no agent and no worktree.
+# repos. The bound is deliberately generous: an exempt handler spawns no agent.
 _EXEMPT_POOL_WORKERS = 32
 
 # What a submission refused by a held maintenance barrier is reported as. Kept
 # apart from ``closed`` because the two cost the caller different things: a
-# closed scheduler never admits anything again and its caller is on the way
-# out, while this one is over as soon as the pass behind it is, and the next
-# polling pass submits the same issue again.
+# closed scheduler refuses every later submission, while this refusal is over
+# as soon as the pass behind it is.
 _BARRED_SKIP_REASON = "maintenance"
 
 
@@ -79,13 +63,7 @@ class _SchedulerViewMixin:
             return issue_key in self._active or issue_key in self._tracked
 
     def is_closed(self) -> bool:
-        """Whether submission has been closed for good by a shutdown.
-
-        The reading a caller holding a granted barrier comes back for. What the
-        hold answered was true when it was given, and a signal landing a line
-        later closes this scheduler while that answer is still in the caller's
-        hand -- so anything acting on the quiet asks again as it goes.
-        """
+        """Whether submission has been closed for good by a shutdown."""
         with self._lock:
             return self._closed
 
@@ -113,11 +91,9 @@ class _SchedulerViewMixin:
     def _claimable_locked(self, issue_key: tuple[str, int]) -> bool:
         """Whether a temporary claim may be admitted for this issue key.
 
-        A held barrier refuses one exactly as a live claim on the same issue
-        does, because the caller answers both the same way: it skips this
-        iteration and the next polling pass takes the issue up again. Without
-        that refusal a family bucket already running could claim an issue after
-        the barrier had counted the claims and found none.
+        A held barrier refuses one exactly as a live claim on the same issue does.
+        Without that, a family bucket already running would go on taking its
+        issues for as long as the barrier waited on it.
         """
         if self._barred:
             return False
@@ -139,7 +115,7 @@ class _SchedulerReservationMixin(_SchedulerViewMixin):
         return None
 
     def _admission_skip_reason_locked(self) -> str | None:
-        """Whether this scheduler is admitting anything at all right now.
+        """Why this scheduler refuses any submission right now, or None.
 
         The two refusals that are about the scheduler rather than about the
         submission in hand, asked before any of the per-submission gates
@@ -235,30 +211,22 @@ class _SchedulerReservationMixin(_SchedulerViewMixin):
                 self._per_repo_active[submission.repo_slug] = active_count - 1
         if submission.family:
             self._family_active_repos.discard(submission.repo_slug)
-        # Every path a counted slot or an exempt claim is given back on ends
-        # here, so this is the one place a barrier waiting for the host to go
-        # quiet has to be woken from -- the completed worker, and the submit
-        # whose executor would not take the work after the slot was reserved.
+        # Wakes a barrier waiting for this scheduler to go quiet, for the completed
+        # worker and for the submit whose executor would not take the work
+        # after the slot was reserved.
         self._quiet.notify_all()
 
 
 class _SchedulerBarrierMixin(_SchedulerReservationMixin):
-    """The reversible hold under which the host can be proved quiet.
+    """The reversible hold under which this scheduler can be proved quiet.
 
     Two halves, and the second is worthless without the first: admission is
     closed for both kinds of claim, and only then is the work already admitted
     waited out. A caller that merely waited for the counters to reach zero
     would be told about a moment that had already passed by the time it acted.
 
-    Nothing already running is cancelled or hurried. A worker mid-agent-run
-    keeps its slot until it exits, which is why the wait is bounded and why
-    failing it is an ordinary answer rather than an error: the caller does
-    nothing this time and asks again later, and the host it declined to act on
-    is one that was busy.
-
-    Reversal is the invariant. The hold is taken and given back around one
-    body, so a caller that raises, returns early, or is refused the quiet it
-    asked for still leaves admission exactly as it found it.
+    The hold as its callers use it is in
+    `docs/configuration.md#parallel-processing` ("Maintenance barrier").
     """
 
     @contextlib.contextmanager
@@ -268,9 +236,8 @@ class _SchedulerBarrierMixin(_SchedulerReservationMixin):
         The answer is the whole contract: `True` is every counted worker and
         every tracked claim gone while this hold keeps new ones out, and
         `False` is a caller that may not act on the state of this host at all.
-        A scheduler already closed answers `False` without taking the hold --
-        a process on its way out has a drain of its own to run, and holding
-        admission shut in front of it would only slow that down. So does a
+        The hold is given back however the body ends. A scheduler already closed
+        answers `False` without taking it, and so does a
         scheduler whose hold somebody else has: the pass under the first one
         owns that window, and a second hold given back on its way out would
         reopen this host underneath it.
@@ -293,13 +260,10 @@ class _SchedulerBarrierMixin(_SchedulerReservationMixin):
     def _quiesced(self, timeout: float) -> bool:
         """Wait out the work already admitted, within one finite bound.
 
-        Woken by each release rather than polling for it, so the common case --
-        a host with nothing running -- costs one read, and a host that goes
-        quiet mid-wait is acted on the moment it does.
+        An idle scheduler returns without waiting. Otherwise the wait is woken
+        by each release rather than polling for it.
 
-        A shutdown arriving during the wait ends it as the timeout does. The
-        caller is deferring either way, and a drain the process itself has
-        started is not the quiet this hold was asked to establish.
+        A shutdown arriving during the wait ends it as the timeout does.
         """
         deadline = time.monotonic() + timeout
         with self._lock:
@@ -328,7 +292,7 @@ class _SchedulerExecutionMixin(_SchedulerBarrierMixin):
     """Worker dispatch, completion draining, and shutdown coordination."""
 
     def submit(self, request: models.SubmissionRequest) -> bool:
-        """Admit and dispatch one issue worker, or log why it was skipped."""
+        """Admit and dispatch one issue worker, or answer `False`, logged where a gate refused it."""
         submission = models.normalize_submission(
             request,
             self._per_repo_cap,
@@ -356,7 +320,7 @@ class _SchedulerExecutionMixin(_SchedulerBarrierMixin):
         """Close submission, stop both executors, and drain completions."""
         with self._lock:
             self._closed = True
-            # A barrier waiting for this host to go quiet is waiting for
+            # A barrier waiting for this scheduler to go quiet is waiting for
             # something a closing scheduler will not give it, so the close is
             # what releases it rather than the bound it was given.
             self._quiet.notify_all()
@@ -417,10 +381,9 @@ class IssueScheduler(_SchedulerExecutionMixin):
             thread_name_prefix=f"{thread_name_prefix}-exempt",
         )
         self._lock = threading.RLock()
-        # Signalled whenever a counted slot or a tracked claim is given back,
-        # over the same lock every count is read under: a barrier is woken by
-        # the release that made the host quiet, in the same critical section
-        # that made it so, and cannot see a count that has moved since.
+        # Signalled whenever a counted slot or a tracked claim is given back and
+        # when the scheduler closes, over the same lock every count is read
+        # under, so none of these falls between a barrier's count and its wait.
         self._quiet = threading.Condition(self._lock)
         self._active: set[tuple[str, int]] = set()
         self._tracked: set[tuple[str, int]] = set()
@@ -428,7 +391,5 @@ class IssueScheduler(_SchedulerExecutionMixin):
         self._family_active_repos: set[str] = set()
         self._completed: list[Future] = []
         self._closed = False
-        # Whether a maintenance barrier is holding admission closed. Read by
-        # both admission paths -- the counted submit and the tracked claim --
-        # since the pass behind it is entitled to the absence of both.
+        # Whether a maintenance barrier is holding admission closed.
         self._barred = False

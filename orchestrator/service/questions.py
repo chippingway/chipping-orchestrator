@@ -2,21 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Questions asked at a terminal, each until its answer is accepted.
 
-An onboarding asks one question per setting, worded the way ``question_text``
-words it: the question, the default in brackets where there is one, and a
-colon. An empty answer takes that default. ``ask_until`` hands the answer to
-the setting's validator and, where that refuses it with ``FieldError``, prints
-the validator's own message indented beneath the question and asks again, so
-a prompt shows the words a setup command shows for the same answer, without
-the option in front. ``retried`` is that loop for an answer read some other
-way, as a token is at a hidden prompt, and ``confirm`` asks a yes-or-no
-question, refusing any other answer the same way.
-
 The question is written to standard output, and the answer read as one line
 of the terminal the caller hands in. Ctrl+C raises ``KeyboardInterrupt``, as
 at any prompt, and the end of the input -- Ctrl+D at an empty line --
-``EOFError``, so the caller decides what an abandoned question means. Nothing
-here imports from the package but ``validation``, whose refusal it retries.
+``EOFError``, so the caller decides what an abandoned question means.
 """
 from __future__ import annotations
 

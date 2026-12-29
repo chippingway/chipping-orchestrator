@@ -2,20 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Non-secret ``.env`` parsing and loading.
 
-Split from the resolver in ``environment`` so the loader stays a small leaf:
-``environment`` imports ``load_dotenv`` (and the shared truthy-value set) from
-here, never the reverse. Secret keys are refused because the implementer agent
-can read this file.
-
-Which one file is read follows the layout
-``orchestrator.service.paths.is_source_checkout`` proves. A source checkout
-reads the ``.env`` at its own root, the file ``run.sh`` reads too, and nothing
-else: one without that file loads none. Any other layout is an installed
-package, which reads the user location ``~/.config/chipping-orchestrator/.env``
--- ``paths.settings_file``, the same file a setup writes -- and never a
-``.env`` beside the package, since that root is an environment's
-``site-packages``. The file's directory is only where settings come from: no
-target repository or worktree root is ever derived from it.
+Which one file is read, and why its token keys are refused, are in
+``docs/configuration.md#where-env-is-read`` and
+``docs/configuration.md#github-personal-access-token``.
 """
 from __future__ import annotations
 

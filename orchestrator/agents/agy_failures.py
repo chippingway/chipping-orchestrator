@@ -2,15 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Antigravity failure evidence: terminal diagnostics and the account-quota verdict.
 
-A failed AGY run leaves `last_message` empty, and the reason it stopped
-arrives on two failure channels: the `error` an unsuccessful terminal result
-carried, and the diagnostic lines the CLI prints to stderr -- a plain
-`error: ...` line, and on some failures an `AGY_ERROR: {...}` line with the
-provider's structured status. Only those channels are evidence. The terminal
-response is assistant text even beside an error status, and a stale or
-contradicting response step is never trusted to repair the terminal, so an
-answer that merely discusses a quota stays an answer and an error stays an
-error.
+Only two channels decide the quota verdict on a failed AGY run: the `error` an
+unsuccessful terminal result carried, and the diagnostic lines the CLI prints to
+stderr. What each one settles is in
+`docs/architecture.md#agent-subprocess-agentsrunnerrun_agent` ("Antigravity command").
 """
 from __future__ import annotations
 
@@ -51,7 +46,10 @@ _Diagnostic = tuple[str, str]
 
 
 def _redacted_bounded(text: str) -> str:
-    """`text` redacted, then cut to its first `_DIAGNOSTIC_BUDGET` characters, the cut marked."""
+    """`text` redacted, then cut to its first `_DIAGNOSTIC_BUDGET` characters, the cut marked.
+
+    In that order, so the cut never splits a secret the redactor masks.
+    """
     redacted = _credentials.redact_secrets(text).strip()
     if len(redacted) <= _DIAGNOSTIC_BUDGET:
         return redacted

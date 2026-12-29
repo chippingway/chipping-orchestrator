@@ -2,63 +2,29 @@
 # SPDX-License-Identifier: Apache-2.0
 """Composition point for the `chipping-orchestrator` command line.
 
-`main` is what the `chipping-orchestrator` console script and the
-`python -m orchestrator` launch form both call. It parses the command line and
-hands it to the command it names. A launch naming none prints the help listing
-every command and exits 0, and `--version` prints the distribution's version.
 Each command is a subparser whose `dispatch` default is the function that runs
 it, so what `run` composes is imported only once it is the one named.
 
 `run` is the polling process. It reads its options, refuses a launch whose
 author allowlist names nobody, settles logging, creates the state one run
-carries, and hands that state to each owner under `orchestrator/runtime/` in
-turn; the order below is the startup contract and lives nowhere else.
+carries, and hands that state to the signal handler and to the launch mode the
+options name. The two launch modes, the refusals ahead of them, and the claim each
+takes on this host are in `docs/architecture.md#process-model`.
 
-The setup commands are put on the parser by
-`orchestrator/service/commands.py`, `add-repo`, which adds a repository to the
-`.env` they write, by `orchestrator/service/add_repo_command.py`, and the
-service commands -- `init`, which installs the systemd user service after
-asking for a missing setup at a terminal, and `start`, `stop`, `restart`,
-`status`, and `remove`, which manage it -- by
-`orchestrator/service/service_commands.py`; each runs its command through a
-core under `orchestrator/service/`. Those owners load no configuration in this
-process, since a setup is what writes one and `check` reads it in an
-interpreter of its own, so they are imported with this module. The same owner
-chooses the class the command line is parsed with: one naming `set-token` may
-carry the token anywhere on it, and every refusal argparse writes quotes what
-it refused, so such a line is parsed by a class that refuses it without
-printing any of it back, in this parser and every one beneath it alike.
+The setup and service commands' owners under `orchestrator/service/` load no
+configuration in this process, since a setup is what writes one and `check`
+reads it in an interpreter of its own, so they are imported with this module.
 
 Of the polling process, the options owner is the only one this module imports
 with itself. Every other owner resolves and validates the configuration as it
-is imported, so each is named inside the function that composes it, once the
-command line has been read: a bare launch, `--help`, `--version`, a setup
-command, and a command line the parser refuses answer on a host with no
-configuration or a malformed one, while a launch that goes on to run meets
-that validation before anything it composes.
+is imported, so those composed here are named inside a function, once the
+command line has been read.
 
 The signal handler is installed before the first GitHub call, so a stop that
-arrives during a slow connect is honoured rather than swallowed, and the
-scheduler is published on the state as soon as it exists so the same handler
-can close the submit path mid-tick. The exit code is whichever answer came
-first: a restart the loop asked for, or the signal that stopped the run.
-
-There are two runs a launch can be, and they differ in the first step rather
-than the last: a polling run connects clients that bootstrap each repository's
-labels, and the maintenance-only run connects clients that write no workflow
-state and never reaches a tick. Everything after that is shared -- the same
-state, the same handler, the same scheduler, and the same guaranteed drain --
-because a run that reclaims artifacts is stopped by a signal exactly as a
-polling one is.
-
-Both also claim this host, and that claim is the outermost thing either run
-takes: a polling run announces its presence for its whole life, and a
-maintenance-only run takes the host exclusively or does nothing at all. It is
-outermost because it is what makes everything inside it mean something -- the
-scheduler's caps, its claims, and the barrier over them are one process's, and
-the artifacts are the host's. Whichever claim a run took travels on the state
-beside the scheduler, because the pass deep inside the loop is what has to
-turn a presence into exclusive ownership before it may act.
+arrives during a slow connect gets the same bounded shutdown as any other, and
+the scheduler is published on the state as soon as it exists so the same handler
+can close the submit path mid-tick. The exit code is the restart's where the
+loop asked for one, and otherwise the signal's that stopped the run, or 0.
 """
 from __future__ import annotations
 
@@ -172,33 +138,11 @@ def _maintenance_run(state: RuntimeState) -> int:
     pass is entitled to the same barrier it runs under inside the polling
     process: one code path decides when artifacts may be touched, and a
     one-shot launch that skipped it would be the one caller allowed to act on a
-    host it never proved quiet. On this run the hold is granted immediately --
-    nothing was ever admitted -- and the executor behind it costs no thread
-    until something is submitted, which here never happens.
+    host it never proved quiet. Building it costs no worker thread: none starts
+    until something is submitted.
 
-    A signal is honoured the same way it is in a polling run: the handler stops
-    the run, the pass leaves whatever it had not reached where it was, and the
-    drain the wrapper guarantees sets the event the watchdog waits on.
-
-    None of it acts on a host another orchestrator process is live on. The
-    scheduler this run builds is its own, so its barrier would grant the quiet
-    of an empty process and its claim guard would report nothing running
-    however busy the other process is -- so the host decides, and a refusal
-    exits as successfully as a pass that found nothing to reclaim, because
-    deferring is what this mode was asked to do in that case.
-
-    The clients are connected BEFORE the host is claimed, and that order is the
-    point: connecting is the one step here whose duration nothing bounds -- a
-    GitHub client that lands in a rate-limit backoff sleeps for as long as the
-    reset takes -- and every second of it inside the claim is a second some
-    other process waits for this host with its own admission closed. Connecting
-    reads no artifact and writes nothing anywhere, so it is safe outside; what
-    it costs a deferred run is a client it never asks anything.
-
-    The claim goes on the state rather than being spent here, since the pass
-    is where the ownership has to be established: this mode already holds the
-    host, a polling run's pass has to take it, and the pass is written against
-    whichever of the two it was handed.
+    The clients are connected BEFORE the host is claimed, so a connect that
+    waits out a rate limit keeps no other process waiting for this host.
     """
     from orchestrator.runtime import artifacts, exclusion, loop, startup
 

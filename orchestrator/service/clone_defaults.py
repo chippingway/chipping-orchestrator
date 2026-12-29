@@ -2,31 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The ``REPOS`` entry a clone implies, read off its GitHub remote.
 
-A setup given only a clone reads the rest of its entry off the clone itself:
-the repository a remote's URL names on GitHub, that remote's name, and the
-branch pull requests target. That branch is the remote's default branch as the
-clone recorded it -- ``refs/remotes/<remote>/HEAD``, which a ``git clone``
-sets -- or, where the clone recorded none, the branch it has checked out.
-Nothing is fetched, so the answer costs no network and no credential.
-
-The remote is ``origin`` when it points at GitHub, and otherwise the only
-remote that does, which the entry then records under its own name. A
-repository the caller already chose narrows that to the remotes naming it;
-where none does, an ``origin`` whose URL names no GitHub repository at all --
-a host alias out of the SSH config, say -- is taken to be it, while one naming
-another repository is not. A remote the caller named is used as named, its
-URL supplying the repository unless the caller gave that too, in which case
-the two have to agree wherever the URL says anything.
-
-``clone_entry`` is the whole entry. Its two derivations are callable alone,
-for a setup that asks for each field in turn and offers what the clone implies
-as the default: ``github_remote`` chooses the remote and the repository it
-stands for, and ``default_branch`` reads that remote's branch.
-
-The URLs are read through ``git remote get-url``, so an ``insteadOf`` rewrite
-applies before ``remote_urls`` reads them. Git runs through
-``checkouts.ask_git``, pointed at the clone alone, so nothing here imports the
-configuration.
+How the remote, the repository, and the base branch are chosen is in
+`docs/configuration.md#setup-checks-and-clone-defaults`.
 """
 from __future__ import annotations
 
@@ -46,7 +23,7 @@ _Remotes = dict[str, str | None]
 
 
 def _ask(clone: Path, *arguments: str) -> str:
-    """What git prints for ``arguments`` in ``clone``; nothing when it fails."""
+    """What git prints for ``arguments`` in ``clone``; nothing when git exits with an error."""
     try:
         answer = ask_git(clone, *arguments)
     except (OSError, subprocess.SubprocessError) as error:
@@ -120,7 +97,8 @@ def github_remote(
     """The remote an entry for ``clone`` records, and the repository it stands for.
 
     ``clone`` has passed ``validation.validate_clone``, and a ``repository``
-    given here its own validator.
+    given here its own validator. A ``remote`` given is used as named; where
+    its URL names a repository on GitHub, a ``repository`` given has to be it.
     """
     remotes: _Remotes = {
         name: repository_from_url(_ask(clone, "remote", "get-url", name))
@@ -155,8 +133,8 @@ def clone_entry(
     """The entry ``clone`` implies, keeping each field the caller already chose.
 
     ``clone`` has passed ``validation.validate_clone``, and a ``repository``
-    given here its own validator. A field the caller chose is not derived at
-    all, so a clone with a detached ``HEAD`` still answers for a caller that
+    given here its own validator. A ``base_branch`` given is not looked up, so
+    a clone with a detached ``HEAD`` still answers for a caller that
     names the base branch.
     """
     chosen, found = github_remote(clone, repository=repository, remote=remote)

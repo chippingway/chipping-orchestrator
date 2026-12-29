@@ -1,23 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The ``REPOS`` entry a setup command's answers make, each refusal naming its option.
+"""The ``REPOS`` entry a setup command's answers make, each validator's refusal naming its option.
 
-``configure`` and ``add-repo`` both take a clone and, unless an answer gives
-them, read the rest of its entry off it through ``clone_defaults``: the
-repository, its remote, and the branch pull requests target. ``add-repo`` can
-also be told the remote and a parallel limit. ``answered_entry`` holds every
-answer given to its field's validator before the clone is read, so a refused
-answer is never mistaken for a clone that cannot be read, and then refuses the
-clone and the base branch where the entry cannot carry them -- a branch read
-off the clone included, since another ``--base-branch`` replaces it.
-
-Each refusal names the option the answer was given as, in front of the
-validator's own words, so a command line prints what a prompt asking for the
-same field prints, only with the option in front. ``checked`` is that naming
-for one answer, for a command to name one of its own the same way.
-
-Nothing here imports ``orchestrator.config``: an entry is made on a host where
-importing it would exit.
+Each field's check, and what is read off the clone where no answer gives it,
+are in `docs/configuration.md#setup-checks-and-clone-defaults`.
 """
 from __future__ import annotations
 
@@ -65,9 +51,12 @@ def answered_entry(
     remote: str | None = None,
     parallel: str | None = None,
 ) -> RepositoryEntry:
-    """The entry ``clone`` makes with the answers given, every other field read off it.
+    """The entry ``clone`` makes with the answers given, every other field but the parallel limit read off it.
 
-    The names are the options the answers were given as.
+    The names are the options the answers were given as. Every answer given
+    passes its field's validator before the clone is read for the rest. Whether
+    the entry can carry the clone's path and the base branch is checked only
+    after that read, so a clone that does not give the rest is refused first.
     """
     chosen_clone = checked("--clone", validate_clone, clone)
     chosen = {

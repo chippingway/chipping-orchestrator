@@ -2,19 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which GitHub repository a git remote's URL points at.
 
-``repository_from_url`` reads each form git accepts for a repository on
-``github.com``: ``https://`` and ``http://``, credentials included,
-``ssh://`` with or without a user and port, ``git://``, and the scp-like
-``[user@]github.com:owner/name``, each with or without ``.git`` and a trailing
-slash. The two SSH forms also answer on ``ssh.github.com``, GitHub's SSH
-endpoint for a network that blocks port 22, reached as
-``ssh://git@ssh.github.com:443/owner/name``. The host is compared without
+The URL forms read are in
+`docs/configuration.md#setup-checks-and-clone-defaults`. The host is compared without
 regard to case, as DNS does. Any other host -- another forge, a host alias out
 of the SSH config, a local path -- names no GitHub repository here, since
 nothing in the URL says which one it would be.
 
 The ``owner/name`` comes back as the URL spells it, in the characters GitHub
-allows, so it passes the setup's repository validator unchanged.
+allows.
 """
 from __future__ import annotations
 
@@ -62,7 +57,10 @@ def _scp_path(url: str) -> str | None:
 
 
 def repository_from_url(url: str) -> str | None:
-    """The ``owner/name`` a remote URL points at on GitHub, else ``None``."""
+    """The ``owner/name`` a remote URL points at on GitHub, else ``None``.
+
+    Credentials, a port, a ``.git`` suffix, and a trailing slash are read past.
+    """
     text = url.strip()
     path = _url_path(text) if "://" in text else _scp_path(text)
     found = None if path is None else _REPOSITORY_PATH.fullmatch(path)

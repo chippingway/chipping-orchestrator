@@ -149,7 +149,7 @@ Only `--clone` is required; each other option replaces a default:
 `~/.config/chipping-orchestrator/.env` does not exist, naming `configure`, or sets no `REPOS`; when an answer is
 refused or the entry cannot carry it, with the message `configure` prints for the options the two share; and when
 `REPOS` already lists the repository, compared without regard to case. It writes no token and loads no configuration.
-A service reads `REPOS` only as it starts, so once the entry is written `add-repo` asks the user manager whether the
+A service reads `REPOS` only as it starts, so an `add-repo` that succeeds asks the user manager whether the
 [service](#running-under-systemd-user-service) is active, and if it is, says to run `chipping-orchestrator restart`. A
 foreground `run` reads the entry at its next start.
 
@@ -326,7 +326,7 @@ is logged-and-skipped at startup.
 Token resolution order, for each configured repository — every `REPOS` entry, or the developer fallback's `REPO` when
 `REPOS` is unset:
 
-1. `GITHUB_TOKEN` exported in the orchestrator's launch environment, for every repository alike.
+1. `GITHUB_TOKEN` exported in the orchestrator's launch environment, unless blank, for every repository alike.
 2. `ORCHESTRATOR_TOKEN_FILE`, when set: one file for every repository alike.
 3. The file at `~/.config/<owner>/<repo>/token`, path derived from that repository's own `owner/name`. A `REPOS`-only
    setup therefore needs one file per entry and no `REPO`. Pick a path the agent worktree cannot reach via known
@@ -368,13 +368,14 @@ unreachable.
 A proved token is written to `~/.config/<owner>/<name>/token`, replacing any token there. The file is mode 0600 in a
 directory made 0700 even where a looser one already stood, and an owner directory or `~/.config` it has to create is
 made 0700 too; each mode is set outright, whatever the umask. The file is written whole beside the old one and renamed
-over it. Empty input, a terminal that cannot hide the token, a refused token, an unreachable GitHub, and a failed write
-each exit 1 and leave an existing token as it was; Ctrl+C at the prompt exits 130 and writes nothing. `.env` is never
-touched, and an exported `GITHUB_TOKEN` or `ORCHESTRATOR_TOKEN_FILE` still answers in front of the file it writes.
+over it. Empty input, a terminal that cannot hide the token, a refused token, an unreachable GitHub, and a write that
+fails before that rename each exit 1 and leave an existing token as it was; Ctrl+C at the prompt exits 130 and writes
+nothing. `.env` is never touched, and an exported `GITHUB_TOKEN` that is not blank, or an exported
+`ORCHESTRATOR_TOKEN_FILE`, still answers in front of the file it writes.
 
 At first setup, `init`'s [onboarding](configuration/operations.md#onboarding-with-init) asks for each repository's
-token the same way: at a hidden prompt, offering an exported `GITHUB_TOKEN` by name as its default, held to the same
-shape and proved with the same call. It keeps the token in memory until its last question is answered yes, then
+token the same way: at a hidden prompt, offering a non-empty exported `GITHUB_TOKEN` by name as its default, held to the
+same shape and proved with the same call. It keeps the token in memory until its last question is answered yes, then
 writes it with `set-token`'s own code; a token file already in place is kept without asking.
 
 ## Target repository
@@ -441,8 +442,10 @@ The setup code an installed package carries, under [`orchestrator/service/`](arc
 checks every answer before it writes anything and reads the rest of a `REPOS` entry off the clone. Each check refuses
 with one message, the same whether the answer came from an option or a prompt, and none of it loads this
 configuration, so it answers on a host with no `.env` at all. `configure` ([basic setup](#basic-setup)) and `add-repo`
-([adding a repository](#adding-a-repository-with-add-repo)) apply them, naming the option each refused answer was
-given as, and `init`'s [onboarding](configuration/operations.md#onboarding-with-init) applies them at its prompts,
+([adding a repository](#adding-a-repository-with-add-repo)) apply them, naming the option of an answer its field's own
+check refused. An answer the clone itself contradicts, such as a remote it does not have, is refused by a message
+naming the clone, not the option.
+`init`'s [onboarding](configuration/operations.md#onboarding-with-init) applies them at its prompts,
 printing each refusal beneath the question and asking it again. These rules are stricter than what the settings
 accept from a hand-edited `.env`, which is read as described above.
 
@@ -452,8 +455,9 @@ accept from a hand-edited `.env`, which is read as described above.
   depend on it, while a relative one under a directory since removed is refused. A `..` steps to the parent of
   wherever the path so far leads, as the filesystem does, so `link/../api` beside a symlink into another directory is
   the clone beside the link's target, and it steps out only of a directory that is there: `api/missing/..` and
-  `api/README.md/..` are refused with the error the lookup itself raises. Every other symlink stays as typed, and the
-  path written holds no `..`.
+  `api/README.md/..` are refused with the error the lookup itself raises. A symlink before a `..` is written as where it
+  leads, even where that `..` only undoes a directory after it, as in `link/docs/..`; one after the last `..` stays as
+  typed, and the path written holds no `..`.
 - **Repository** — `owner/name` in the characters GitHub allows: letters, digits, and `-` in the owner, and `.` and
   `_` besides in a name that is not `.` or `..`.
 - **Base branch** — a name git allows for a branch, by the rules of `git check-ref-format --branch`: no blank, control
@@ -463,8 +467,8 @@ accept from a hand-edited `.env`, which is read as described above.
 - **Token** — one run of visible ASCII once the blanks around it are dropped, refused without being quoted;
   [`set-token`](#storing-a-token-with-set-token) and onboarding also prove it reads the repository before writing it.
 - **Logins** (`ALLOWED_ISSUE_AUTHORS`, `HITL_HANDLE`) — at least one GitHub login, separated by commas, with a leading
-  `@` dropped and repeats kept once, as the settings read them. A login is letters, digits, and `-`, with an optional
-  `[bot]` suffix, so `alice bob` is refused rather than kept as one login nobody has.
+  `@` dropped and repeats kept once, as the settings read them. A login is accepted as letters, digits, and `-`, with an
+  optional `[bot]` suffix, so `alice bob` is refused rather than kept as one login nobody has.
 - **Agents** — `claude`, `codex`, or `agy`, with an executable of that name on the `PATH` it is checked against.
 - **Remote** — a name that is not blank, and one of the clone's own remotes.
 - **Parallel limit** — a whole number of at least 1, the limit a `REPOS` entry is held to.
@@ -473,8 +477,9 @@ Unless an answer gives them, the repository, the remote, and the base branch com
 with nothing fetched:
 
 - The remote is `origin` when its URL names a repository on GitHub, otherwise the only remote that does, and the
-  entry then records that remote's name. A URL is read after any `insteadOf` rewrite, in each form git accepts for
-  `github.com` — `https://`, `ssh://`, `git://`, and `git@github.com:owner/name` — and in the SSH forms on
+  entry then records that remote's name. A URL is read after any `insteadOf` rewrite, in these forms for `github.com` —
+  `https://`, `http://`, `git://`, `ssh://` and its `git+ssh://` and `ssh+git://` spellings, and
+  `github.com:owner/name` with or without a `user@` in front — and in the SSH forms on
   `ssh.github.com`, GitHub's endpoint on port 443. A host alias out of the SSH config names no repository. Several
   candidates with no `origin` among them, or none, are refused rather than guessed.
 - A repository given outright selects the remote naming it. Where none does, an `origin` whose URL names no GitHub
@@ -628,18 +633,22 @@ examples.
   branch or an unreclaimed snapshot ref survives by that many ticks. A closed owner whose pinned comment the build
   refuses is the exception: a close observed on it stays held in memory, so it gets a refused cleanup pass every tick
   whatever `N` is, until the comment is dealt with or the poller restarts.
-- `DEPENDENCY_POLL_EVERY_N_TICKS` — default `5`. how many ticks apart an **open** `workflow:blocked` /
-  `workflow:umbrella` issue is dispatched (see [GitHub rate limits](#github-rate-limits) below). Both handlers are
-  dependency walks that spawn nothing, but each pass reads every child, so a repo holding waiting parents and children
-  spends that read fan-out every tick while nothing downstream has moved. Counted on the same polls as
+- `DEPENDENCY_POLL_EVERY_N_TICKS` — default `5`. how many ticks apart the dependency walk of an **open**
+  `workflow:blocked` / `workflow:umbrella` issue is due (see [GitHub rate limits](#github-rate-limits) below). Both
+  handlers spawn nothing, but each can read every child of its waiting parent, so walking them every tick can spend
+  GitHub requests on parents whose children have not moved. Counted on the same polls as
   `CLOSED_ISSUE_SWEEP_EVERY_N_TICKS` — the first poll is due and every Nth after it — and on the ticks between,
-  those issues are dropped before the family / fan-out partition: never submitted, and no worker client is minted for
-  them.
-  The cost is latency of up to `N` ticks: a child whose dependencies are `done` waits that long to be activated, a
-  parent whose children all landed waits that long to complete, and an umbrella's drift is detected that much later
-  (a `workflow:blocked` issue's edit waits for its release to `workflow:ready` whatever the cadence).
+  an issue the poll reads on either label is dropped before the family / fan-out partition: no walk is submitted, and no
+  worker client is minted for it. Two cases are submitted even then: an issue reopened while a close this process saw is
+  still pending, for its cleanup, and a family-bucket issue whose label the poll could not read or read as another,
+  which can be walked if its worker then reads either label.
+  The cost is a wait of up to `N` ticks until the next walk is due, the one that can activate a child whose
+  dependencies are `done`, complete a parent whose children all landed, or detect an umbrella's drift
+  (a `workflow:blocked` issue's edit waits for its release to `workflow:ready` whatever the cadence). Due is not
+  dispatched: where the scheduler refuses the family bucket on a due tick, as while an earlier one still runs, its walks
+  wait for the next due tick.
   `workflow:decomposing`, unlabeled pickup, fan-out work, and a closed owner's cleanup keep their own cadence, and a
-  due tick still serializes the whole family bucket. `1` dispatches them every tick. Must be a positive integer; an
+  due tick still serializes the whole family bucket. `1` makes the walks due every tick. Must be a positive integer; an
   invalid value aborts at startup.
 - `AGENT_TIMEOUT` — default `1800`. wall-clock cap per agent invocation, seconds
 - `REVIEW_TIMEOUT` — default (= `AGENT_TIMEOUT`). wall-clock cap per reviewer invocation, seconds
@@ -845,9 +854,10 @@ fixed number of `GET /repos/…` requests **per repo**, independent of how much 
 - the community-contribution PR sweep: 1 `GET …/pulls` request.
 
 On top of that floor comes work that grows with what the repo holds rather than with the tick. The part priced here
-is the open dependency walks: each open `workflow:blocked` / `workflow:umbrella` issue reads every child it records,
+is the open dependency walks: each open `workflow:blocked` / `workflow:umbrella` issue can read every child it records,
 so that cost scales with the number of waiting parents and their children, is zero on a repo holding none, and is
-spent only on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` makes due.
+spent on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` makes due, with the exceptions [its entry](#cadence-and-budgets)
+names.
 
 With `R` repos at `POLL_INTERVAL` seconds, the floor is roughly `R × (12 + sweep) × 3600 / POLL_INTERVAL`
 requests/hour even when every repo is idle. Past ~5–6 repos at the 60s default this exceeds 5000/hour: the budget is
@@ -869,8 +879,8 @@ Two built-in mitigations reduce the floor without touching `POLL_INTERVAL`:
   above). At `N=4`–`5` the closed-label queries are amortized down by the same factor while the open-issue poll
   stays every tick.
 - **`DEPENDENCY_POLL_EVERY_N_TICKS`** (default `5`) works on the variable dependency-walk cost above rather than on
-  the floor: it dispatches open `workflow:blocked` / `workflow:umbrella` issues once every N ticks, on the same polls
-  the closed sweep counts, so the child reads their walks spend are divided by that factor;
+  the floor: it makes the walks of open `workflow:blocked` / `workflow:umbrella` issues due once every N ticks, on the
+  same polls the closed sweep counts, so the child reads those walks can spend are divided by about that factor;
   [its entry](#cadence-and-budgets) gives the latency that costs.
 
 If you still approach the cap, the remaining levers are operator-side: raise `POLL_INTERVAL`, split repos across more
@@ -1039,7 +1049,8 @@ Each polling tick advances issues concurrently along two axes:
   one callable per issue, and family-aware issues are folded into ONE bucket submit per repo that drains them
   sequentially; the labels of each kind are listed under **Family vs fan-out labels** below. An open
   `workflow:blocked` / `workflow:umbrella` issue joins only on the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` makes due; on
-  the ticks between, classification drops it before this split.
+  the ticks between, classification drops it before this split, with the exceptions
+  [the setting's entry](#cadence-and-budgets) names.
 
 The two caps below are the levers:
 
@@ -1081,7 +1092,8 @@ stays cap-counted. A CLOSED issue on `workflow:decomposing` / `workflow:umbrella
 is the cleanup sweep over a snapshot owner's obligation ledger rather than the stage its label names, so it fans out
 with its own `cap_exempt=True` submit and cannot be starved by whatever else the bucket holds. On the ticks
 `DEPENDENCY_POLL_EVERY_N_TICKS` skips, an open `workflow:blocked` / `workflow:umbrella` issue is dropped before the
-split, so a bucket that would have held nothing else is not submitted and mints no worker client.
+split, with the exceptions [the setting's entry](#cadence-and-budgets) names, so a bucket left with nothing else is not
+submitted and mints no worker client.
 
 **Family vs fan-out labels:**
 
@@ -1146,12 +1158,14 @@ error.
 
 ## Workspace and agent identity
 
-- `WORKTREES_DIR` — default `wt-orchestrator` beside the first configured target, in the parent directory of the first
-  `REPOS` entry's `target_root`, or of `TARGET_REPO_ROOT` when `REPOS` is unset (`../wt-orchestrator` beside the
-  orchestrator checkout). where per-issue git worktrees are created, one root for every configured repository; layout
-  is `WORKTREES_DIR/<owner>__<name>/issue-N`. Symlinks stay as spelled: a target named through one keeps its root
-  beside that spelling. `TARGET_REPO_ROOT` is taken exactly as written, while a `REPOS` target is first made absolute
+- `WORKTREES_DIR` — default `wt-orchestrator`, in the parent of the first configured target's path. where per-issue git
+  worktrees are created, one root for every configured repository; layout
+  is `WORKTREES_DIR/<owner>__<name>/issue-N`. No symlink is resolved: a target named through one keeps its root
+  beside that spelling. The first `REPOS` entry's `target_root` is first made absolute
   against the launch directory, so a relative `.` entry still puts the root beside that checkout rather than inside it.
+  That works on the names alone, so a `..` drops the name before it, and `link/../repo` puts the root beside `link`,
+  wherever `link` leads. With `REPOS` unset, `TARGET_REPO_ROOT` is taken exactly as written: its own default puts the
+  root beside the orchestrator checkout, while `.`, its own parent as written, puts it inside the checkout.
   The default never depends on where the package is installed or where `.env` was read from, but it does follow the
   order of `REPOS`: set it explicitly before reordering entries on a host with issues in flight, and on a host whose
   pollers list their repositories differently, since every poller on one host has to resolve the same root — see

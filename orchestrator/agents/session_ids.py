@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The session id a resume is issued against, read off any backend's output.
 
-Which session a run belongs to is the one question asked of all supported CLIs, and it
-is asked structurally: a UUID-shaped value at a known key, anywhere in the
-event tree, whatever shape the backend wrapped it in. That is why the walk
-lives apart from the `sessions` owner beside it -- those parsers read Claude's
-stream schema by name, while this one is deliberately typed by no backend and
-stays correct for output no supported CLI has published yet.
+The walk is structural and deliberately typed by no backend: a UUID-shaped
+value anywhere in the event tree, whatever shape the backend wrapped it in.
+When that value is used, rather than the id a run was asked to resume, is in
+`docs/architecture.md#agent-subprocess-agentsrunnerrun_agent` ("Output").
 """
 from __future__ import annotations
 
@@ -54,7 +52,7 @@ def _walk_for_uuid(payload_node: Any) -> str | None:
 
 
 def parse_session_id(jsonl_output: str) -> str | None:
-    """Return the first UUID at a known key anywhere in JSONL events."""
+    """Return the first UUID-shaped value in JSONL events, each mapping's known keys walked before its other ones."""
     for raw_line in jsonl_output.splitlines():
         line = raw_line.strip()
         if not line:

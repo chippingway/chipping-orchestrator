@@ -2,22 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Settings written into a ``.env``'s text the way the configuration reads them.
 
-The configuration reads a ``.env`` a line at a time. It skips a blank line and
-one starting with ``#``, splits any other at its first ``=`` into a key and a
-value, strips the blanks around each, then strips one pair of matching quotes
-around the value. The first line naming a key is the one that counts.
-
-``read_setting`` reads a key's value off that first line as the configuration
-does, and ``assign`` sets it there, so the setting edited is the one in
-effect, and every other line -- the comments around it, a commented-out
-example of the same key, a later line setting it that nothing reads -- stays
+``read_setting`` reads a key's value off the first live line setting it, and
+``assign`` sets it there: every other line -- the comments around it, a commented-out
+example of the same key, a later line setting it -- stays
 as it was, byte for byte. ``assignment`` spells a new line. Both writers
 refuse a value the configuration would not read back as written: one spanning
 lines, with blanks at either end, or wrapped in quotes the reader would take
 off.
 
-Nothing here imports ``orchestrator.config``, whose reader this mirrors: a
-setup writes the file on a host where importing it would exit.
+How a line is read, and which settings take effect, is
+``orchestrator/config/_dotenv.py``'s; the line reading is mirrored here.
 """
 from __future__ import annotations
 
@@ -59,7 +53,7 @@ def assignment(key: str, setting: str) -> str:
 
 
 def assign(text: str, key: str, setting: str) -> str:
-    """``text`` with the line setting ``key`` in effect now setting ``setting``.
+    """``text`` with the first line setting ``key`` now setting ``setting``.
 
     Raises ``LookupError`` when no line sets ``key``: the caller decides
     whether a missing setting is added or is a file it refuses.

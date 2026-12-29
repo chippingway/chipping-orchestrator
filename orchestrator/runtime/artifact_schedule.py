@@ -4,14 +4,10 @@
 
 The pass, and every hold it runs under, are `artifacts`'. What this owner
 answers is only whether a turn is owed between two polling passes, and whether
-a turn already handed out may still start once those holds are taken. Nothing
-else asks it: a `--cleanup-terminal-artifacts` run is a pass on demand, whose
-schedule is having been asked, and `--once` asks for no pass at all.
+a turn already handed out may still start once those holds are taken.
 
-Two cadences, read at every ask. `TERMINAL_ARTIFACT_CLEANUP_INTERVAL_SECONDS`
-is a duration on the monotonic clock; `TERMINAL_ARTIFACT_CLEANUP_WINDOW` is a
-local time of day in `TERMINAL_ARTIFACT_CLEANUP_TIMEZONE`, and where it is set
-it takes precedence. Both are held in this process's memory and nowhere else.
+How each cadence spends a turn, and what a restart costs, are in
+`docs/architecture.md#process-model` ("Artifact maintenance cadence").
 """
 from __future__ import annotations
 
@@ -22,18 +18,14 @@ from zoneinfo import ZoneInfo
 
 from orchestrator import config
 
-# The worktree-lifecycle channel `artifacts` reports every pass on, because a
-# turn that lapsed before its pass started is a fact about the artifacts, and
-# an operator filtering for what happened to them is asking about that night.
+# The channel `artifacts` reports every pass on, for the reason given there.
 log = logging.getLogger("orchestrator.worktree_lifecycle")
 
 # How long a window's turn that deferred before reclaiming anything waits
-# before it is attempted again. Elapsed rather than read off the wall clock, so
-# a clock stepped back inside the window cannot turn one deferral into a retry
-# every poll. What it spaces out is the cost of an attempt rather than of a
-# pass: every one closes admission and may wait out the barrier's whole bound
-# on the work it is keeping out, so a busy night is asked a handful of times
-# instead of once a poll.
+# before it is attempted again. What it spaces out is the cost of an attempt
+# rather than of a pass: one closes admission and may wait out the barrier's
+# whole bound on the work already admitted, so a busy night is asked a handful
+# of times instead of once a poll.
 _WINDOW_RETRY_SECONDS = 900.0
 
 _LAPSED_LOG = (
@@ -49,12 +41,7 @@ def _window_opened_on(
 
     The date is the window's name. An end earlier than its start crosses
     midnight, and the hours after midnight belong to the window that opened
-    the evening before, so one night is one window on both sides of it.
-
-    The instant is converted by the zone's own rules rather than by an offset
-    held anywhere here: a wall-clock hour a spring-forward transition skips is
-    never inside, and one a fall-back transition repeats is inside twice under
-    the one date -- which is what keeps that hour from owing a second pass.
+    the evening before.
     """
     start, end = window
     local = datetime.datetime.fromtimestamp(time.time(), tz=zone)
@@ -71,37 +58,9 @@ def _window_opened_on(
 class DueGate:
     """When this run owes another maintenance pass, and whether it may start.
 
-    In memory and nowhere else. What a persisted record would buy is one fewer
-    pass after a restart, and a pass costs nothing to repeat -- it reads the
-    host as it is now, and an artifact already gone is reported as done. What
-    it would cost is a file about a teardown, written by a process whose whole
-    point is that it keeps no state of its own.
-
-    With no window set, the cadence is the interval, and it is monotonic
-    because an interval is a duration and not an hour of the day: a clock
-    stepped by NTP, a suspend, or a timezone change would otherwise bring a
-    pass forward or push it out by however far the wall clock moved. Its turn
-    is spent when it is HANDED OUT rather than when the pass that took it gets
-    anywhere. A pass that finds the host busy waits for the next interval
-    instead of retrying on the next poll, because retrying means closing
-    admission and waiting on it again: once a day that is free, and once a
-    minute it is a tax on exactly the work the deferral was protecting.
-
-    A set window takes precedence, and it IS an hour of the day, so it is read
-    off the wall clock in the configured zone. A fresh gate owes nothing
-    outside it: a restart outside waits for the next window, and a restart
-    inside may repeat a pass the process before it already made. Its turn is
-    spent only by the pass that gets past every deferral, as the last thing
-    before that pass reads anything -- so a pass that then finds nothing,
-    keeps or fails every candidate, raises, or runs out of budget has had its
-    night, and one that deferred before that point has not. A deferred window
-    is owed again, but no sooner than `_WINDOW_RETRY_SECONDS` elapsed after the
-    deferral, for the same tax the interval refuses to charge. Nothing is
-    caught up on: a window that closed unspent is simply gone.
-
-    One attempt is three asks, in order: `due` between polling passes, then
-    `admitted` from inside the pass once the host is quiet and held, then
-    `settle` once the pass has returned, whatever it did.
+    The interval's turn is spent when it is handed out, since a pass that found
+    the host busy and retried would close admission and wait on it once a poll.
+    A window's is spent only by the pass that gets past every deferral.
     """
 
     def __init__(self) -> None:
@@ -146,7 +105,7 @@ class DueGate:
         return True
 
     def settle(self) -> None:
-        """Close the attempt `due` handed out, dating it if it never started.
+        """Close the attempt `due` handed out, dating it unless it spent a window.
 
         Dated after the pass returns rather than when it was handed out,
         because the barrier and the handover both wait before a deferral is

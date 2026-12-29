@@ -2,27 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The environment and directory the installed unit starts the service in, read as systemd assembles them.
 
-The service's own settings come from the unit ``init`` writes and from every
-drop-in ``unit_drop_ins`` finds for it, applied after the unit in the order
-systemd applies them. ``unit_environment`` answers the variables they set:
-each ``Environment=`` assignment sets its variable, replacing what an earlier
-one set, and an empty ``Environment=`` drops every assignment before it.
-``unit_working_directory`` answers the directory the service starts in: the
-last ``WorkingDirectory=`` read, the home where none is.
-
-What cannot be resolved here is refused with ``UnitEnvironmentError`` rather
-than guessed: ``EnvironmentFile=``, ``PassEnvironment=``, and
-``UnsetEnvironment=``, which take the service's environment from a file or
-from the user manager's own; ``ExecStart=`` in a drop-in, after which the
-service no longer runs the package that installed it; an ``Environment=`` or
-``WorkingDirectory=`` value ``unit_syntax`` does not read as systemd would;
-and a unit, drop-in, or drop-in directory that cannot be read. ``%h`` and
-``%u`` expand to the home and the user's name, as the user manager expands
-them.
+The drop-ins applied, and what is refused since only systemd could resolve it,
+are in `docs/configuration.md#running-under-systemd-user-service` ("Operating").
 
 ``SYSTEM_ROOT`` is the root the drop-in directories outside the home are read
-under: ``/``, but for a test. Nothing here imports from the package but
-``unit_drop_ins``, ``unit_file``, and ``unit_syntax``.
+under: ``/``, but for a test.
 """
 from __future__ import annotations
 
@@ -44,10 +28,9 @@ SYSTEM_ROOT = Path("/")
 _ENVIRONMENT = "Environment"
 _WORKING_DIRECTORY = "WorkingDirectory"
 _UNRESOLVED = "{0} sets {1}=, which only systemd can resolve"
-# The reason quotes no value, which may hold a token.
+# The reason quotes no `Environment=` value, which may hold a token.
 _UNREAD = "{0} sets {1}= in a way not read here as systemd reads it: {2}"
-# What the unit may not set, since it takes the service's environment from a
-# file or from the user manager's own, and what a drop-in may not set besides,
+# What the unit may not set, and what a drop-in may not set besides,
 # each with the reason it is refused.
 _Refusals = Mapping[str, str]
 _UNIT_REFUSALS = MappingProxyType({
@@ -75,7 +58,7 @@ def unit_environment(user: str) -> dict[str, str]:
 
 
 def unit_working_directory(user: str) -> str:
-    """The directory the installed unit and its drop-ins start ``user``'s service in."""
+    """The directory the unit and its drop-ins start ``user``'s service in, the home where none sets one."""
     specifiers = {"h": str(Path.home()), "u": user}
     directory = specifiers["h"]
     for path, key, rvalue in _settings():

@@ -2,24 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """How many polling passes a run makes, and the drain it always ends with.
 
-`run --once` is a single pass; a bare `run` keeps polling until a signal stops
-it or, when it runs from the orchestrator's own source checkout, that checkout
-moves under it, which exits 0 so the wrapper relaunches the new code. An
-installed package has no checkout to move: only a signal stops its polling.
-Either way the body runs inside `scheduler_drained`, so the workers a pass
+The polling body runs inside `scheduler_drained`, so the workers a pass
 submitted are waited on even when the pass raised, and the drain sets the event
 the shutdown watchdog is waiting on.
 
-The recurring form is also where the host-wide artifact maintenance is fitted
-in: at the END of the wait between two passes, behind a due gate this loop
-holds for the run. There, because the pass needs the scheduler quiet and a tick
-is what makes it busy -- the far end of the interval is the quietest moment
-this loop has, where the short handlers the last pass submitted have had the
-whole wait to finish. Behind a gate, because the pass is owed once an interval
-or once a window and this loop comes round once a poll. `--once` is a single tick and nothing
-besides -- an operator asking for one pass gets one pass, and the
-maintenance-only launch mode, `run --cleanup-terminal-artifacts`, is where a
-host asks for the reclamation on its own.
+The recurring form fits artifact maintenance in at the END of the wait between
+two passes: that is the quietest moment this loop has, where the short handlers
+the last pass submitted have had the whole wait to finish. When it is owed
+there, and the merge that ends the loop for a restart, are in
+`docs/architecture.md#process-model` ("Artifact maintenance cadence",
+"Self-restart guard").
 """
 from __future__ import annotations
 

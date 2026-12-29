@@ -2,13 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Codex terminal-turn parsing, read against `codex exec --json`'s own schema.
 
-A failed Codex turn writes no final message, so the `-o` file the backend
-reads `last_message` from stays empty while stdout still carries the JSONL
-event stream. Whether the run ended on a failure, and what that failure said,
-is therefore asked of stdout, and this owner answers it: the turn the run
-ended on and the error it closed with, named field by field as the CLI emits
-them, and whether that error names a given failure -- by the code it carried,
-or, where it carried none, by its opening words beside a failed exit. Which
+This owner answers which error the turn a run ended on closed with, and whether
+that error names a given failure. Why stdout is asked is in
+`docs/architecture.md#agent-subprocess-agentsrunnerrun_agent` ("Codex command"). Which
 failures to ask about, and what each means for the provider behind the run,
 is the `provider_failures` owner's question, the same split the `sessions`
 parsers keep for Claude.

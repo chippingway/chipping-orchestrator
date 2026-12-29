@@ -2,30 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The installed unit's drop-ins, and any ``*.conf`` set, found and ordered as systemd finds and applies them.
 
-A drop-in is a ``*.conf`` file in a ``chipping-orchestrator.service.d``
-directory, in a ``chipping-.service.d`` one -- the unit's name cut after its
-dash -- or in a ``service.d`` one for every service, under each directory
-systemd reads user units from by default: the user's own configuration and
-data directories under the home, and the system-wide ones under ``/etc``,
-``/run``, and ``/usr``, in systemd's order. The directories named for the
-unit rank above ``service.d`` ones. Generated and transient units' directories
-are not read, since nothing generates this unit.
+The directories read are in
+`docs/configuration.md#running-under-systemd-user-service` ("Operating"); the constants
+below hold them in the order they rank.
 
-``conf_files`` answers the files systemd reads from a list of such
-directories, as its own lister does for drop-ins and for ``environment.d`` and
-``user.conf.d``: each ``*.conf`` file but a hidden one, whose name starts with
-a dot -- the one systemd skips, so ``.disabled.conf`` applies nowhere -- the
-one in the directory ranked first masking any of its name further down, and
-those left in the order of their names. ``manager_files`` answers the user
-manager's own: ``~/.config/systemd/user.conf``, or ``/etc/systemd/user.conf``
-where the home holds none, then each ``user.conf.d`` drop-in in
-``~/.config/systemd`` and under ``/etc``, ``/run``, ``/usr/local/lib``, and
-``/usr/lib``, the home's ranking first; and the generator's ``environment.d``
-files in ``~/.config`` and under the same four. ``drop_ins`` and
-``manager_files`` are given the home and the root the system-wide directories
+``drop_ins`` and ``manager_files`` are given the home and the root the system-wide directories
 are read under, so a caller can point the second at a scratch directory; a
-directory that cannot be listed raises its ``OSError``. Nothing here imports
-from the package but ``unit_file``.
+directory that is there but cannot be listed raises its ``OSError``.
 """
 from __future__ import annotations
 
@@ -95,7 +78,10 @@ def _ranked(home: Path, root: Path, below: str) -> list[Path]:
 
 
 def conf_files(directories: list[Path]) -> list[Path]:
-    """Each ``*.conf`` file systemd reads from ``directories``, ranked first first, in the order it reads them."""
+    """Each ``*.conf`` file systemd reads from ``directories``, ranked first first, in the order it reads them.
+
+    A hidden file is left out, and of those with one name the first ranked is read.
+    """
     found: dict[str, Path] = {}
     for directory in directories:
         for name in _conf_names(directory):

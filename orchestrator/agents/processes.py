@@ -2,14 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared process registry and the agent runs spawned into it.
 
-Agent runs and the verify runner both spawn children into their own process
-group (``start_new_session=True``) and register the group leader here so the
-shutdown sweep can reach an in-flight run. Process creation and the shared
-shutdown registry live in this owner; tests intercept launches at
-``orchestrator.agents.processes.subprocess.Popen``. The drain, the group-liveness
-probe, and the signal escalation each teardown here spends belong to the
-``process_groups`` owner beside it. Callers import ``terminate_all_running``
-directly from this owner.
+A child is registered here so the shutdown sweep can reach it in flight. How
+its process group is started and torn down is in
+`docs/architecture.md#agent-subprocess-agentsrunnerrun_agent` ("Timeout cleanup").
 """
 from __future__ import annotations
 
@@ -29,8 +24,7 @@ _running_procs_lock = threading.Lock()
 
 # A child the signal itself kills reports `-N` through `Popen`; a CLI that
 # traps it (`claude` exits 143 on SIGTERM) or a wrapper reporting a
-# signal-killed child exits with the shell's 128+N. Both are the shutdown
-# sweep's kill, and the dev-resume stages must retry rather than park on either.
+# signal-killed child exits with the shell's 128+N. Both read as interrupted.
 _SHELL_SIGNAL_EXIT_BASE = 128
 _INTERRUPTED_RETURNCODES = frozenset((
     -signal.SIGTERM,
