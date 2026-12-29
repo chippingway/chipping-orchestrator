@@ -2,20 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Named query-boundary rows for wide analytics SELECT lists.
 
-A fifteen-column unpack read by index is a contract nobody can check by eye, so
-the four widest SELECT lists are read back by field name instead: the row
-names line up with the SELECT list, and a column inserted in the wrong place
-fails on a name rather than silently shifting every value after it. The trace
-row goes one step further and is the SELECT list: its fields are the columns
+The trace row is its read's SELECT list: its fields, `cost` aside, are the columns
 the per-issue read names, so the two cannot drift apart at all.
-
-The three run and issue rows end in the cells a cost-cohort fragment selects,
-which `cost_cohorts.cost_cohort` reads as one unit, so their last field is
-`cost`, holding every one of those cells, rather than a dozen names the reader
-would only have to gather back up; the trace's SELECT list names that fragment
-where its row names `cost`. A review round's row is read per role, and the
-three cells `cache_shares` splits its stated amount into are gathered as
-`token_share` ahead of its `cost` the same way.
 
 Each constructor takes exactly the columns its SELECT list names, so a row of
 any other width raises rather than reading a column it never carried as NULL.

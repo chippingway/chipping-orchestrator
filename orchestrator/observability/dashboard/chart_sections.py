@@ -2,23 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The five cards a window's figures are drawn on, in the order they stack.
 
-Every panel here is its own owner; what this one decides is which of them the
-second wave reaches first. That order is the page's argument rather than a
-layout preference: the hero card answers whether a day's cost tracked the work
-behind it, the lifecycle bars say where that cost went, the ranking beside them
+That order is the page's argument: the hero card answers whether a day's cost tracked the work
+behind it, the lifecycle bars say where that cost went, the ranking beneath them
 says which issues and backends it went to, the repository pair asks whether the
 runs it went to held up, and the activity grid is the only card that keeps the
 clock instead of reducing the window to a reading -- so it closes the run.
-
-The paired repository-spend and run-health section is the one handed a shape
-rather than keyword rows, because it is the only card drawn from four reads at
-once and a repo list and a throughput series passed positionally are two
-arguments nothing would catch swapped.
-
-Each panel is named on its own owner, so a test intercepting a section patches
-the module that draws it. Streamlit, pandas, and the theme are the caller's,
-carried in the modules shape, and every figure below reaches Plotly inside its
-own call, so importing this owner costs neither dependency.
 """
 from __future__ import annotations
 

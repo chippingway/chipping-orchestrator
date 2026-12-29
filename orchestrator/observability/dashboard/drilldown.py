@@ -2,32 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """One issue's events, in the order they happened, at the foot of the page.
 
-Every panel above this one reduces a window to a reading -- a total, a
-ranking, a rate -- and the listing beside it reduces one to its rows. This
-section is the last narrowing left: a single issue's trace, which is what an
-operator opens once a run in that listing raised a question only the sequence
-answers -- what ran before it, how long each step took, and where the cost
-went.
-
-It is read outside the cached read table and is not cached at all, under the
-same selection the window's reads are narrowed by. It still enters the shared
-connection scope, so it runs on the socket the waves above it opened rather
-than dialing one of its own.
-
-A repository has to be picked before a number narrows anything. GitHub issue
-numbers repeat across repositories, so a trace opened while every repo is
-selected would interleave runs that share nothing but a number -- which is why
-the section names the control that answers it rather than drawing a trace
-nobody can read. The subheading is written before that check, so a number typed
-too early still tells the operator which issue the notice is about.
-
-An `agent_exit` row's cost is worded the way the run listing words it -- its
-stored amount with the short status its own evidence earns, or the status
-standing where it states no amount -- and every other event leaves the cell
-empty, since it states no usage rather than a zero.
-
-Streamlit and pandas are the caller's, handed in as parameters, so this owner
-imports neither and the row projection stays readable without either installed.
+The subheading is written before the repository is checked, so a number typed too
+early still names the issue the notice is about.
 """
 from __future__ import annotations
 
@@ -66,7 +42,7 @@ def drilldown_event_row(event: IssueEventRow) -> dict[str, Any]:
 def read_issue_trace(
     filters: page_models.DashboardFilters,
 ) -> list[IssueEventRow]:
-    """Read one issue's trace inside the scope the page's reads share."""
+    """Read one issue's trace through the scope the page's reads are issued in."""
     return scoped_reads.scoped_read(raw_reads.get_issue_events, filters.selection)
 
 
@@ -74,7 +50,10 @@ def render_drilldown_view(
     modules: page_models.DashboardModules,
     filters: page_models.DashboardFilters,
 ) -> None:
-    """Render the per-issue event trace when an issue is selected."""
+    """Render the typed issue's trace once a repository is picked too, and nothing where no issue is typed.
+
+    With no repository, or no event recorded, a notice stands in its place, and a failed read draws its own banner.
+    """
     if filters.issue_input is None:
         return
     modules.st.subheader(f"Issue #{filters.issue_input} drill-down")

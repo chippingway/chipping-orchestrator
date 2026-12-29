@@ -1,30 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Codex request usage: one observation per request the invocation's native session log settled.
+"""Codex request usage: one observation per request the lines it is handed prove, within the bound on tracked requests.
 
-`codex exec --json` prints usage only on `turn.completed`, a running sum of the whole thread -- every request of the
-turn, and on `exec resume` every request of the earlier invocations too -- so its stdout holds no request to observe,
-and that block is never a sample nor a source a request's size is inferred from. The requests are in the session log
-codex-cli 0.167.1 writes beside it under `CODEX_HOME`: one `token_count` per request, as `request_codex_counters`
-reads it. `collect` reads that log's lines as its caller hands them over, one at a time, beside the facts of the
-launch that place the invocation in it, as a `NativeSession`; it reads nothing else, so it does no I/O of its own.
-
-The trajectory dispatch (`trajectory.parse_agent_request_usage`) calls it for every Codex run, whatever the analytics
-sinks, handing it the `NativeSession` the exit's reader built: that reader looks the log up and reads it, bounded, and
-the tracked spawn observed the launch the invocation's facts come from. What it collects prices the run where it sizes
-every request (`codex_requests.sized_requests`) and is written to the opt-in trajectory beside it.
-
-What makes a line this invocation's, and which turn each usage line settles in, is `request_codex_scope`'s to prove --
-the log has to be the session's own, a resumed run's lines lie past the count its log held at the launch, no stamp may
-contradict that, and the root turns the log opened have to be the ones stdout started -- and what the lines report is
-`request_codex_fold`'s to read. A collection handed no session, or only the reason none could be read, is unavailable,
-and so is one whose log proves nothing of the invocation; each says why, and attributes nothing rather than guessing
-which lines are the invocation's, keeping only how many lines its scan read before it knew.
-
-The log reports no request id, so each request is known by the log line that reported it, and every collection lists
-that among its `LIMITATIONS`, beside the cache-write lifetimes the log never reports and the cache-write zero it
-cannot tell from an unreported count; a resumed run's log was begun by an earlier process, which is the one its
-`session_meta` names the version of, so a resumed run's requests name none.
+The collector does no I/O: it reads the lines of that log its caller hands over, as a `NativeSession`, beside the facts
+of the launch that place the invocation in it. The rules are in the "Codex requests" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -53,9 +33,10 @@ _NO_CAPACITY = "no-context-capacity"
 class NativeSession:
     """One invocation's native session log as its caller hands it over, or why the caller could hand over none.
 
-    `lines` yields each line of the log, numbered by its place in it, one at a time, so no more of the log than one line
-    need be held at once -- the newline ending the last line opens none after it, and a line of whitespace alone is one
-    the log holds, malformed. A reader holding its own bounds on what it reads records in `scan` -- shared with this
+    `lines` yields each line its reader supplies, numbered by its place in the log, one at a time, so no more of the
+    log than one line need be held at once -- the newline ending the last line opens none after it, and a line of
+    whitespace alone is one the log holds, malformed.
+    A reader holding its own bounds on what it reads records in `scan` -- shared with this
     collection, which decodes the lines into it -- the lines it could not read and any bound that stopped it; with no
     `scan` handed over, the collection decodes into one of its own. `unavailable` is the reason no line was read at all.
     """
@@ -67,7 +48,7 @@ class NativeSession:
 
 
 def _limitations(version: str | None, samples: Sequence[request_models.RequestObservation]) -> tuple[str, ...]:
-    """What the source never reported for this collection: `LIMITATIONS`, and what its samples leave out."""
+    """`LIMITATIONS`, a missing CLI version, and a timestamp or context capacity missing from any sample."""
     found = list(LIMITATIONS)
     if version is None:
         found.append(_NO_VERSION)
@@ -105,7 +86,8 @@ def _fold(invocation: Invocation, scan: request_scan.EventScan | None, fallback_
 
 
 def _checkpoints(requests: Requests, bound: int) -> tuple[request_models.UsageCheckpoint, ...]:
-    """The baseline the invocation began from, then the last running sums it advanced, kept together within `bound`."""
+    """The baseline the invocation began from, then the thread's last running sums its lines left, together within
+    `bound`."""
     opening = () if requests.baseline is None else (requests.baseline,)
     baseline = opening[:bound]
     advanced = tuple(requests.checkpoints)

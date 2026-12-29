@@ -6,12 +6,7 @@
 optional, and ``RunFilterOptions`` the same fields with the default each omitted
 one reads as. ``RunFilters`` is what that becomes once every multi-value
 selection has been narrowed to a set and the free-text needle folded and
-stripped, so a run is walked against values that were normalized once for the
-whole read rather than once per run.
-
-``FilterOptions`` is the other direction: the distinct values a page may offer,
-collected off the runs it already read rather than declared, so a dropdown only
-ever holds a value some run actually carries.
+stripped.
 """
 
 from __future__ import annotations

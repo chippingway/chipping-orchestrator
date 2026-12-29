@@ -1,24 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Claude output settlement: the final output count of every API message a run printed.
+"""Claude output settlement: the final output count of each API message a run printed, where the stream shows one.
 
-The output count on a message's `assistant` frames is the one it started with. A lead-thread message is settled by the
-`message_delta` closing it. A subagent prints no stream events: the message that closes it prints no frame at all,
-only the usage its hand-back carries, and the final count of any earlier subagent message is printed nowhere. What
-the `result` frame's `modelUsage` reports for a model beyond every count the stream printed is what those earlier
-messages produced together, so it settles one only when it is the model's sole open message, only when it reports
-every one of its input, cache, and output totals, and only when those input and cache counts are exactly the ones the
-stream printed -- the evidence that it covers these messages and no others. Several open messages share a total no
-frame splits, so each keeps its start count.
-
-A stream with no `message_delta` -- printed without partial messages -- settles nothing: every message keeps the count
-its last frame carries, and neither hand-backs nor `modelUsage` are read.
-
-Only output counts are settled. Input and cache counts stay the ones the `assistant` frames carry, and a hand-back's
-row carries its output count alone, so a run's input and cache counts leave out the message closing a subagent: its
-`handback-output` scope says that row establishes no request's prompt. The run aggregate and the per-turn builder
-settle through the same `ClaudeSettlement`, so the turns sum to the run, and so does the request collector, which
-reads each message's settled row by the key it was folded under (`settled_by_key`) for the report that settled it.
+Only output counts are settled. Input and cache counts stay the ones the `assistant` frames carry. Which report settles
+which message, and what leaves one its start count, is in the "Provider parsing" paragraph behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -116,7 +102,7 @@ class ClaudeSettlement:
         self,
         rows_by_id: dict[str, claude_requests.ClaudeUsageRow],
     ) -> dict[str, claude_requests.ClaudeUsageRow]:
-        """Each message row under its key, its output count settled to the final one the stream shows."""
+        """Each message row under its key, its output count settled to the final one where the stream shows one."""
         settled = {
             message_id: closed_row(usage_row, self.final_outputs.get(message_id))
             for message_id, usage_row in rows_by_id.items()
@@ -130,7 +116,7 @@ class ClaudeSettlement:
         self,
         rows_by_id: dict[str, claude_requests.ClaudeUsageRow],
     ) -> list[claude_requests.ClaudeUsageRow]:
-        """The message rows in order, each output count settled to the final one the stream shows."""
+        """The message rows in order, each output count settled as `settled_by_key` settles it."""
         return sorted(self.settled_by_key(rows_by_id).values(), key=usage_row_index)
 
     def handback_rows(self) -> list[claude_requests.ClaudeUsageRow]:

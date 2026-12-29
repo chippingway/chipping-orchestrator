@@ -2,32 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """One issue's event trace, oldest first.
 
-The `(repo, issue)` pair the drill-down is keyed by is this read's own
-condition, so it is spliced ahead of the generated predicate and its two
-operands bind before the window's. Ordering ties break on `id`, which is the
+Ordering ties break on `id`, which is the
 insertion order, so two events recorded in the same instant still read back in
-the order they happened.
+the order the sync stored them.
 
-A trace row is the whole of what one event can be asked about, not only what
-the page tabulates, because a human-wait record carries its answer in two
-places. The ingest promotes the fields the table has a column for -- the run
-and session a park correlates to, its review round and retry count, whether the
-run timed out -- and routes everything else into `extras`: the park's `reason`
-and `route`, its pull request and commit, and any field a newer writer adds
-before the table knows it. So the read selects those columns and the blob
-beside them, and a park read back here says why it waited without a join, a
-migration, or a second query. The columns it reads are the fields of the named
-trace row, which is what keeps the SELECT list and the projection from
-disagreeing about where any one of them sits; the row's last field, its cost,
-is the cells `EVENT_RUN_COST_SQL` selects, which read an `agent_exit` row's
-stored evidence as the recent-runs read does and every other event as stating
-no usage, so the trace carries no cost for it rather than a zero.
-
-Most events fill few of those columns -- a `stage_enter` carries no run, a
-park no exit code -- so a NULL column stays `None` rather than reading as a
-measured value. A NULL blob is a record with nothing outside the promoted set,
-and a damaged or non-object one reads as the same empty mapping rather than
-raising, so one malformed row never takes an issue's whole trace down with it.
+What a row carries beyond the columns the page tabulates, and why, is
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
 """
 
 from __future__ import annotations

@@ -1,30 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Antigravity request usage: one observation per completed usage-bearing step the process's stream printed.
+"""Antigravity request usage: one observation per completed step the bounded collection holds usage for.
 
-What a step's usage counts is pinned to agy 1.4.10, the same captures the run accounting is: each completed step
-carries one generation's usage -- a response's, or a helper generation's such as a `checkpoint` step's -- under
-`input_tokens` (ordinary input apart from `cache_read_tokens`), `output_tokens` (holding `thinking_tokens`), and
-`total_tokens` (input plus output). A step is keyed by its conversation and `step_index`, so two steps reporting equal
-counts stay two requests, and a step repeated over many frames stays one, of the first step type they name that this
-collection keeps: one whose frames name two -- one too long to keep differing from any kept -- is of neither
-established, so its context input is compared with no other step's. Observations
-keep the order the stream completed them in, a `checkpoint` step's among them.
-
-Only this process's stream is read. A resumed run prints only its own steps, so its observations are its own; the
-terminal `result` usage counts the whole conversation, every earlier process of it included, so it is kept as a
-conversation-scope checkpoint and never as a request. Before any step is folded, the stream is read for the
-conversations it names, so a frame naming none joins the one conversation a stream names, and in a stream naming
-none or several is still this process's stdout, kept under a process-scoped identity -- a gap where it could be more
-than one conversation's. Which conversation a step belongs to and the model it ran on are the `request_agy_branches`
-owner's to establish; a subagent whose conversation exposes no usage, a step completed with no usage, one the stream
-never completed, a frame with no step index that carries usage or a generation, an envelope that is no object, and a
-stream whose own conversation printed no terminal `result` -- a subagent's result ends only its own conversation --
-are gaps the collection records rather than requests it counts.
-
-The stream reports no timestamp, context capacity, CLI version, cache write, or compaction or reset boundary, so none
-is ever recorded; `LIMITATIONS` names them for every collection, the compaction boundary by the name a compaction count
-reads it under (`request_compactions`).
+One step's frames are folded on `request_agy_steps`, and which conversation a step belongs to and the model it ran on
+are established on `request_agy_branches`. What makes a step a request, why the terminal total is a checkpoint, and the
+gaps and limitations a collection states are in the "Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -68,7 +49,8 @@ RESULT_TOTAL = "result-total"
 # other correlation metadata.
 MAX_STEP_INDEX = 2_147_483_647
 STEP_INDICES = range(MAX_STEP_INDEX + 1)
-# The source counters a terminal total's own arithmetic can contradict: its total, and the thinking inside its output.
+# The normalized fields a terminal total's own arithmetic can contradict, by the source counter each stands for. What
+# contradicts one is `request_normalization.Profile`'s.
 _RELATED_COUNTERS = MappingProxyType({
     normalization.SOURCE_TOTAL_TOKENS: "total_tokens",
     normalization.REASONING_TOKENS: "thinking_tokens",
@@ -79,7 +61,7 @@ _KIND_DISPUTED = frozenset((request_models.KIND,))
 
 
 def malformed_envelope(event: dict[str, Any]) -> bool:
-    """Whether nothing of an event's envelope can be read: no object under the one it names, or no name at all.
+    """Whether an event's envelope cannot be read: no object under the one it names, or a name that is no string.
 
     An event whose discriminator is no string -- an array, an object, a number -- could have been any envelope, so it
     is malformed rather than another kind of event; one naming none is simply not an Antigravity event.
@@ -112,11 +94,7 @@ def terminal_checkpoint(
 
 
 def related_conflicts(readings: dict[str, Reading]) -> dict[str, str]:
-    """The terminal counters the total's own arithmetic contradicts, each conflicting.
-
-    The total is held to the same arithmetic a request is, within its own conversation scope: a `total_tokens` that is
-    not its input plus its output, or thinking beyond its output, contradicts the counters it is made of.
-    """
+    """The terminal counters the total's own arithmetic contradicts, each conflicting."""
     neutral = {COUNTERS[name]: reading for name, reading in readings.items()}
     fields = normalization.normalize(agent_backends.AGY, neutral).fields
     return {
@@ -222,7 +200,7 @@ class StreamFold:
 
     @classmethod
     def read(cls, stdout: str) -> StreamFold:
-        """Scan `stdout`, learn which conversations it names, then fold every event in stream order."""
+        """Scan `stdout`, learn which conversations it names, then fold every event the scan kept, in stream order."""
         limits = request_scan.current_limits()
         scan = request_scan.scan_events(stdout, limits)
         census = Census.taken(scan)
@@ -309,10 +287,8 @@ class StreamFold:
     def _terminal(self, position: int, terminal: dict[str, Any]) -> None:
         """Keep a terminal total as a checkpoint, and note the conversation it ended where that could be the process's.
 
-        Only the process's own conversation ending ends the process. Once its first `init` has settled which that is,
-        a result of any other takes no room, so however many the stream prints the process's own is still noted; one
-        printed before then could be the process's, so it is held within the branch bound, and one with no room left
-        is a correlation-limit gap rather than a result silently dropped.
+        Once the process's first `init` has settled which that is, no other conversation's ending is noted; one
+        printed before then is held for one more conversation than the branch bound, past it a correlation-limit gap.
         """
         named = self.branches.metadata.text(terminal.get(CONVERSATION_ID))
         checkpoint = terminal_checkpoint(position, terminal, named, self.branches.metadata)

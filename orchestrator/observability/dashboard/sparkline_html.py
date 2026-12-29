@@ -1,21 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The inline SVG one of those lines reaches the browser as.
+"""The inline SVG a KPI tile's sparkline reaches the browser as.
 
 A sparkline is written as markup rather than asked of Plotly: it is one
 polyline and one filled path in a box a KPI tile has room for, so a page that
 drew its three as figures would pay for three charts to render a shape with no
-axis, legend, or hover in it. Both strings are built from a single projection,
-because they trace the same days and differ only in the two points that close
-the second one -- computing them apart is where a tint could start shading a
-line the tile above it does not show.
-
-Those two points sit on the bottom edge of the box, which is the line the
-window's own lowest day is drawn on, so the tint sits under the stroke rather
-than beside it however the window moved. A window that projects to no points
-is answered with an empty box of the requested size: the tile keeps the room a
-drawn line would have taken, so a strip whose windows are not all alike still
-lines up.
+axis, legend, or hover in it.
 """
 from __future__ import annotations
 
@@ -53,9 +43,9 @@ def sparkline_paths(
     *,
     height: int,
 ) -> SparklinePaths:
-    """Write one projection as both the stroked line and the tint under it."""
-    # The inset the points were laid out inside, so the fill closes on the
-    # baseline of the box rather than under the lowest day in the window.
+    """Write one projection as both the stroked line and the tint under it, so the tint cannot shade another line."""
+    # The inset the points were laid out inside, so the fill closes on the line
+    # the window's lowest day is drawn on.
     padding = 2
     polyline = " ".join(map(sparkline_point_text, points))
     area = sparkline_area_path(points, height=height, padding=padding)

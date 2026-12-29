@@ -1,37 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What the page draws between its two read waves, and the load it stages.
-
-A window's panels are read in two waves so the page has something on screen
-while the second one is still out. This owner is what fills that gap: the
-banner and filter line written back into the slots the controls left, the
-collapsed Cost details section under them, the banners a window is worth
-interrupting the page for, and the four-tile strip every section below is read
-against.
-
-Which reads each wave is made of belongs to ``read_plan`` and driving the pair
-belongs to ``dispatch``; what is decided here is what an operator sees in
-between, and the one case where there is nothing more to see. A window whose
-first wave reported no event at all has nothing for the panels beneath to draw,
-so the chrome and the Cost details section are drawn, the empty-window notice
-takes over, and reporting nothing back is what ends the load before the second
-wave is paid for -- which makes the return value a short circuit rather than
-only a result.
-
-The banner's spend, the strip's money, and the Cost details section -- the one
-place the page explains its money, its unpriced-run warning included -- are all
-read off the window's one cost cohort, so the topbar, the tiles, and the
-section cannot disagree about a window's amount or about which of its runs left
-it short. Why those runs are unpriced comes from the first wave's own count of
-them by model and reason, drawn in the same section.
-
-Every sibling a pass here calls is named directly, so a test intercepting a
-render patches the module that holds it and a page and a fix land on the same
-object.
-
-Streamlit and the theme are the caller's, carried in the modules shape, so this
-owner imports neither and what it assembles stays testable without them.
-"""
+"""What the page draws between its two read waves, and the load it stages."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -99,7 +68,7 @@ def render_first_wave(
     page: page_models.DashboardPage,
     read_results: dict[str, Any],
 ) -> page_models.DashboardKpis | None:
-    """Draw the chrome and the strip, or leave through the empty window."""
+    """Draw the chrome, then the strip; a window with no event gets its notice instead, and `None`, ending the load."""
     summary = read_results[PageRead.SUMMARY]
     render_topbar_and_meta(modules, page, summary)
     cost_details.render_cost_details(
@@ -134,7 +103,7 @@ def load_dashboard_data(
     modules: page_models.DashboardModules,
     page: page_models.DashboardPage,
 ) -> page_models.LoadedDashboard | None:
-    """Run the staged load, drawing the chrome between its two waves."""
+    """Run the staged load, drawing the chrome between its two waves; None where the first ended it."""
     loaded = dispatch.run_read_waves(
         page.reads,
         st=modules.st,

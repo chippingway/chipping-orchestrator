@@ -1,14 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a run of the page narrows and displays its window by.
-
-One owner for the three selections a page carries beside the window that need
-normalizing before a read is keyed by them -- the display offset a timestamp is
-rendered in, the issue number typed into a free text box, and the stage
-multiselect. The stage filter keeps three states apart: `None` is "no clause",
-`[]` is the cleared multiselect that must show nothing, and a proper subset is
-the clause itself.
-"""
+"""What a run of the page narrows and displays its window by."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -55,6 +47,7 @@ def resolve_stage_filter(
     selected: Sequence[str],
     available: Sequence[str],
 ) -> list[str] | None:
+    """The stages to narrow by, None where none is offered or every one is selected (`analytics/query/filters.py`)."""
     if not available or set(selected) == set(available):
         return None
     return list(selected)

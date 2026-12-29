@@ -2,15 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The counters a Claude usage block is read for, as reported, and a block that holds none of them.
 
-On Claude Code 2.1.295 a usage block counts ordinary input (`input_tokens`), cache reads
-(`cache_read_input_tokens`), and cache writes (`cache_creation_input_tokens`) as three classes, reports the writes a
-second time split by lifetime under its `cache_creation` object, and -- on a message's closing report -- breaks the
-thinking inside its output out under `output_tokens_details`. Only those counters are read, each under the
-provider-neutral counter it normalizes as: a lifetime or the thinking count is read off its object, or off the block
-beside it where the object leaves it out, and a `cache_creation` or `output_tokens_details` that is no object at all
-is an unsupported shape, so the counters it would hold are `invalid` rather than missing. The alternate spellings the
-run accounting also accepts -- `prompt_tokens`, `completion_tokens`, `cached_input_tokens` -- are not read, so a
-block spelled that way reports its counters as missing. Nothing else of a block is read.
+Nothing else of a block is read, a counter under another name the run accounting takes included. What each counter means
+is in the "Request usage observations" section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -77,11 +71,7 @@ def usage_readings(usage: dict[str, Any]) -> Readings:
 
 
 def malformed_usage(usage: Any) -> bool:
-    """Whether a usage block holds nothing this collection can read: no object, or one naming no counter it reads.
-
-    Such a block is usage the stream reported in a shape this collection cannot read, so it is a gap rather than an
-    absence; an empty object reports nothing either way.
-    """
+    """Whether non-null usage holds nothing this collection reads: no object, or a nonempty one naming none of it."""
     if usage is None:
         return False
     if not isinstance(usage, dict):
@@ -90,7 +80,7 @@ def malformed_usage(usage: Any) -> bool:
 
 
 def raw_counts(readings: Readings) -> dict[str, int]:
-    """The counts a report holds, by source counter, as decoded -- a negative one included."""
+    """The counts `Reading.of` kept from a report, by source counter, a negative one included."""
     counts = {name: reading.count for name, reading in readings.items()}
     return {name: count for name, count in counts.items() if count is not None}
 

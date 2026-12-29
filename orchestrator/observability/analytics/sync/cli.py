@@ -2,15 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The command one replay is started by, and what it reports back.
 
-`python -m orchestrator.observability.analytics.sync.cli` is the entry point:
-three arguments, the logging an operator watches the run through, the service
-beneath it, and one run reported twice -- as an exit code a cron or systemd
-unit branches on, and as a summary line stdout keeps even when the log stream
-is filtered away. The two overrides exist so a rotated or archived JSONL file
-can be replayed against another database without touching the environment the
-sink itself is configured by.
-
-Both surfaces are pinned to UTC and say so. The formatter converts with
+The log and the summary are pinned to UTC and say so. The formatter converts with
 `time.gmtime` and stamps an explicit `UTC` suffix, and the summary is built
 from `datetime.now(UTC)`, so a piped `2>&1` on a host whose local clock is
 offset stays one time-ordered stream rather than two that disagree by hours.
@@ -18,13 +10,8 @@ The converter is set on the formatter instance rather than on
 `logging.Formatter`, whose attribute is process-wide and would drag every other
 formatter -- a test's own included -- into UTC with it. The handler replaces
 whatever the root already carried, because `basicConfig` silently keeps the
-first one and a second `main` in the same process would then log through the
-formatter it thought it had just installed.
-
-A failure is answered with its elapsed time and exit 1 rather than a traceback,
-since the exit code is what the scheduler reads. The service is named on this
-module rather than bound into the call that drives it, so what an interception
-aimed here replaces is what the command actually runs.
+first one and a second `main` in the same process would then log through that
+one's formatter.
 """
 from __future__ import annotations
 
@@ -103,7 +90,10 @@ def print_cli_result(sync_result: SyncResult, cli_start: float) -> None:
 
 
 def run_cli(args: argparse.Namespace) -> int:
-    """Drive one replay and report it as an exit code and a summary line."""
+    """Drive one replay: 0 with the summary line printed, or 1 with the exception and its elapsed time logged.
+
+    A configuration's `SystemExit` the replay does not outlive passes through.
+    """
     cli_start = time.monotonic()
     try:
         sync_result = sync_jsonl_to_postgres(

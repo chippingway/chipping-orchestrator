@@ -1,20 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The one theme object a page hands every panel it draws.
+"""The one theme object the page draws with: the five style owners read back under one name.
 
-The panel owners take the theme as a parameter rather than importing one, so
-that a section can be rendered against a marking stand-in and so that no owner
-under this package binds a page's chrome at import. Something still has to
-compose the object they are handed, and this is it: the five style owners --
-the palette, the geometry and type tokens, the Plotly layout assembled from
-both, the page stylesheet, and the compact formatters -- read back through one
-name, so `theme.ACCENT` and the palette's own `ACCENT` are the same value and a
-card tinted through either lands on the same hue.
-
-Every name here is the owner's own object, re-exported rather than rebuilt.
-This module implements nothing and imports neither Plotly nor Streamlit, so a
-caller may name it at module load in an install carrying none of the optional
-`dashboard` group.
+A panel whose own markup needs a hue or a formatter takes this object as a parameter, so a
+section can be rendered against a marking stand-in.
 """
 from __future__ import annotations
 

@@ -4,22 +4,12 @@
 
 Nothing the sink holds says what a run's cached tokens cost: a CLI reports one total and an estimate stores one amount
 per basis, never a cache charge. The cache and no-cache bands a spend panel stacks are therefore an allocation rather
-than a measurement. Each row's stated amount -- `cost_cohorts.STATED_USD_SQL`, every basis added -- is weighted by the
-share of its declared non-overlapping token total that its cache counters hold, and the rest of the amount is the
-no-cache band. The share is read off the declared total rather than the raw counters, so a Codex run's cached input,
-which its provider counts inside its input, sits in the cache share once rather than being added to the input that
-holds it.
+than a measurement. How each scan target weights a row's stated amount is
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
 
-A share exists only where the declared total does. A run whose total the evidence leaves unknown -- an Antigravity
-run's cache reads beside its input, a record an earlier build wrote with a nonzero cache counter, a row stored before
-the column -- has no share to split by, and neither does a total of zero. Its amount lands whole in a third band,
+A share exists only where the declared total is known and above zero. Any other amount lands whole in a third band,
 unsplit, rather than in no-cache, where it would read as spend no cache touched. The three bands add back up to the
-amount the group's runs state, so a panel stacks them to the length its cohort states, a subtotal at its known part.
-
-The fragment is spelled once per scan target. On the agent-run view a row is one run, with `total_cache_tokens` its
-cache counters. On the rollup a row is a day's bucket of runs, split only where every run in it has a declared total
-(`total_tokens_unknown_runs` is zero), with `cache_tokens_in_total` the cache counters inside those totals. Both select
-`TOKEN_SHARE_WIDTH` cells in the order `token_share_bands` reads them.
+amount the group's runs state. A rollup row is split only where every run in its bucket has a declared total.
 """
 
 from __future__ import annotations
@@ -58,8 +48,8 @@ ROLLUP_TOKEN_SHARE_SQL = _token_share_sql(
 class TokenShareBands:
     """A group's stated amount allocated by its runs' token share: never what any cache was charged.
 
-    `cache_usd` and `no_cache_usd` split the amounts whose runs declared a token total, by the cache counters' share of
-    it; `unsplit_usd` is the amount of the runs whose total is unknown or zero, which no share divides.
+    `cache_usd` and `no_cache_usd` split the amounts of the rows whose token total is wholly known and above zero, by
+    the cache counters' share of it; `unsplit_usd` is the amount of every other row, which no share divides.
     """
 
     cache_usd: float = field(default_factory=float)

@@ -1,10 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Antigravity usage for the steps emitted by one process invocation.
-
-The counters and the estimate read the same completed steps: each step's usage once, however often the CLI repeats
-its frame, and only the steps this invocation emitted, so a resume adds nothing of the conversation before it.
-"""
+"""Antigravity usage for the steps emitted by one process invocation."""
 
 from __future__ import annotations
 
@@ -23,7 +19,7 @@ _COUNTERS = (protocol.INPUT_TOKENS, protocol.OUTPUT_TOKENS, protocol.CACHE_READ_
 def completed_steps(
     events: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Count each completed step once, even if the CLI repeats its frame."""
+    """The last completed frame under each integer `step_index`, one for all the conversations that share that index."""
     steps: dict[int, dict[str, Any]] = {}
     for step in agy_events.payloads(events, agy_events.STEP_UPDATE):
         index = step.get(agy_events.STEP_INDEX)

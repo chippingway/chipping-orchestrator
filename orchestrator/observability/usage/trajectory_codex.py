@@ -3,30 +3,12 @@
 """Reconstruct an ordered Codex trajectory from its stream items.
 
 Codex emits several frames per operation -- started, then any updates, then
-completed -- so this owner correlates them by `item.id` and keeps each item at
-the position its first frame took. `trajectory_codex_payloads` owns their accumulated payloads and step projection;
-`trajectory_codex_items` beside it decides
-what each item type contributes, down to which frame's invocation an item is
-recorded under; everything here is the correlation, the ordering, and the
-frames a stream can carry without an id at all.
-
-The id is what makes an operation one item rather than several, so a wrapper
-frame reporting the id of the call nested inside it merges into that call
-instead of doubling it -- and, when the wrapper is of a type nothing
-normalizes, it neither replaces the normalized pair with a placeholder nor
-adds one beside it. Nor does it survive inside one: a placeholder is named
-after the wrapper's own type and payloaded with the wrapper's own status, so
-the normalized frame replaces it whole rather than merging into it, and an
-item the normalized frame reported no invocation for is left with none.
-
-The same correlation is what lets this owner say where every identified item
-went. One `SourceItem` per id, in first-seen order, records the disposition
-the parser settled on, so a run's steps can be read against the items behind
-them: a step-less item is a classification here rather than an id that
-quietly stopped existing between the stream and the record. Only the id makes
-that accounting possible, so a frame the stream left unidentified contributes
-its steps and nothing else -- there is no name to account it under, and every
-such frame would otherwise share one.
+completed -- so this owner correlates them by `item.id`, keeps each item's
+steps at the position its first readable frame took, and accounts for
+the items in the order their ids were first seen. How frames sharing an id fold, and
+what each identified item is accounted as, is in the "Trajectory classifier"
+paragraph and the two after it, behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -49,11 +31,8 @@ from orchestrator.observability.usage.trajectory_models import (
     TrajectoryStep,
 )
 
-# How strong a claim one frame stakes on the id it reports. A wrapper the
-# parser has no normalizer for carries the id of the call nested inside it, so
-# the normalized frame names the item however the two are ordered -- the
-# placeholder is what an id is left with only when no frame under it was ever
-# claimed.
+# How strong a claim one frame stakes on the id it reports: the strongest names
+# the item, however the frames are ordered (`CodexTrajectoryBuilder._claim`).
 NORMALIZED_CLAIM = 3
 UNSUPPORTED_CLAIM = 2
 EXCLUDED_CLAIM = 1
@@ -110,14 +89,7 @@ def frame_claim(
     stream_item: dict[str, Any],
     payloads: codex_payloads.CodexItemPayloads | None,
 ) -> ItemClaim:
-    """Read what one frame says about the item it reports under.
-
-    The normalizer already separates a claimed type from an unclaimed one, so
-    the only reading left here is the pair it declines to normalize at all: a
-    reasoning item, whose exclusion is deliberate and whose hidden text is
-    what the exclusion exists to keep out, and a frame too malformed to name a
-    type, which cannot be classified any further than the id it arrived with.
-    """
+    """Read what one frame says about the item it reports under."""
     item_type = stream_item.get(protocol.TYPE)
     named = item_type if isinstance(item_type, str) else ""
     if payloads is None:
@@ -130,7 +102,11 @@ def frame_claim(
 
 @dataclass
 class CodexTrajectoryBuilder:
-    """Frames folded into one record per item, in first-seen order."""
+    """Frames folded into one record per item.
+
+    `order` holds the ids by their first readable frame -- the first `normalize_item` returned payloads for, empty or
+    not -- which the steps follow, and `claims` holds every id in first-seen order, which the source items follow.
+    """
 
     order: list[str] = field(default_factory=list)
     by_id: dict[str, codex_payloads.CodexItemPayloads] = field(default_factory=dict)
@@ -202,20 +178,14 @@ class CodexTrajectoryBuilder:
             return
         placeholder = codex_payloads.UNSUPPORTED_ITEM
         if payloads.kind == placeholder and recorded.kind != placeholder:
-            # One operation is one item however many frames wrap it. A frame
-            # nothing claims -- an outer tool call the parser has no
-            # normalizer for, reporting the same id as the web search or MCP
-            # call nested inside it -- neither demotes the pair another frame
-            # already named nor becomes a second step beside it.
+            # A wrapper nothing normalizes neither demotes the pair the frame
+            # of the call inside it named nor becomes a second step beside it.
             return
         if recorded.kind == placeholder and payloads.kind != placeholder:
             # Arriving in the other order, the normalized frame replaces the
             # placeholder rather than merging into it: a placeholder's name is
             # the wrapper's own item type and its payload the wrapper's own
-            # status, and neither says anything about the call underneath. A
-            # merge would leave whichever of them the normalized frame did not
-            # fill standing as the item's -- an agent message the run never
-            # spoke, reading back as the wrapper's status.
+            # status, and neither says anything about the call underneath.
             self.by_id[item_id] = payloads
             return
         recorded.kind = payloads.kind

@@ -34,7 +34,7 @@ summary that names that page — so a link written against this page still lands
   cron shape an unattended replay runs under, and the container a deployment schedules it in.
 - **[Read model and dashboard](observability/analytics-dashboard.md)** — the connection-injectable read layer over
   those tables (`orchestrator/observability/analytics/query/`) and the Streamlit page composed on top of it
-  (`orchestrator/apps/analytics_dashboard.py`), down to the banner every empty or misconfigured case surfaces as.
+  (`orchestrator/apps/analytics_dashboard.py`), down to its empty-state and error banners.
 - **[Usage parser](observability/usage.md)** (`orchestrator/observability/usage/`) — decoder for the agent CLI JSONL
   stdout. It runs once the audit `agent_exit` event has already fired, and `record_agent_exit` writes what it returns
   as the token / cost detail on the analytics `agent_exit` record and the `run_usage` summary on the trajectory
@@ -101,8 +101,9 @@ is deliberately kept out of the analytics sink, its Postgres sync, and the analy
 bodies do not belong in the numeric rollup. `record_agent_exit` produces it from the same stdout the usage parser
 reads, behind its own fail-open guard, so a trajectory failure can never cost the baseline `agent_exit` record; that
 record takes only the compaction count and its coverage from the run's request usage, and only while this sink is on.
-Every free-text field is redacted and head/tail truncated and the whole record is budget-bounded — but **redaction is
-not anonymization**: issue content, quoted source, diffs, and the agent's own text turns survive in cleartext (a run's
+Every free-text field is redacted and head/tail truncated, and the arrays of turns, item accounting, request markers
+and samples, and steps are cut to a record budget, which is no limit on the whole record — but **redaction is not
+anonymization**: issue content, quoted source, diffs, and the agent's own text turns survive in cleartext (a run's
 hidden reasoning payloads never enter the record), so scope the file like the repositories it describes. That page
 carries the record shape, the join keys back to the numeric sinks, the caps, the privacy contract, how each backend's
 request usage is collected, and the file-backed trajectory viewer that reads it.
@@ -173,12 +174,14 @@ Summarized here; the reference is
 Thin, testable data-access layer over `analytics_events`, the `analytics_agent_runs` view, and the
 `analytics_daily_rollup` materialized view. Window-bounded aggregates read the rollup; per-row drill-downs and widgets
 the rollup cannot reconstruct exactly stay on the base table or the agent-run view. Nothing here imports Streamlit, so
-the read path can be wired into any UI. An unset `ANALYTICS_DB_URL` short-circuits every reader to an empty result
-with no connection attempt, mirroring the sync's no-op contract, and every failure surfaces as one
+the read path can be wired into any UI. A request a reader refuses raises `ValueError` before anything is
+dialed; otherwise, once the configuration resolves, a reader with neither a caller's connection nor a database URL
+returns its empty result with no connection attempt, mirroring the sync's no-op contract, and a failed connection or
+query surfaces as one
 `AnalyticsReadError`. Every read interprets only what the current producers write, so a field no record reported
 stays unknown — a session that reported no offered skills joins no adoption denominator — while a NULL column, an
 unpriced cost, and a malformed `extras` blob keep their current readings, and an unpriced run recorded without reasons
-gives none. That page carries all twenty-three reads, the owner each is defined on, the typed request and filter
+gives none. That page carries all twenty-two reads, the owner each is defined on, the typed request and filter
 contract they share, and the thread-local connection cache a caller reuses a socket through.
 
 ### Dashboard (`orchestrator/apps/analytics_dashboard.py`)
@@ -191,8 +194,9 @@ dependency group. pipx installs the polling runtime without these optional depen
 are in the [developer guide](development.md#analytics-sync-and-dashboard).
 
 The page is composed entirely from owners under `observability/dashboard/`, stages its 18 widget reads into two cached
-waves around the chrome it draws between them, and never raises at the operator — every missing-data or
-misconfiguration case surfaces as a labeled banner. The dashboard process is independent of the polling tick: it opens
+waves around the chrome it draws between them, and, once its settings have loaded, shows a labeled banner or message for
+an unset database URL, a failed connection or query, and a selection with no data.
+The dashboard process is independent of the polling tick: it opens
 no GitHub session, writes no Postgres row, and can be deployed off-host by repointing `ANALYTICS_DB_URL`. Every amount
 on it reads as its figure and a short status its own runs earn: `Subtotal`, `Completeness unknown`, or, where no
 amount is stated, `Unpriced`, `No usage`, `Cost unknown`, or `No runs`, never a zero; a complete amount, a genuine
@@ -222,8 +226,9 @@ skill-trigger extractor behind `TRACK_SKILL_TRIGGERS`, and the trajectory classi
 timeline.
 
 That page carries the module layout, the per-backend parsers and their dispatcher, the cost-precedence rule, how each
-backend's estimate is priced — a Claude run per API message; a Codex run per request only where its native session log
-sizes every request and they add up to the run's last usage block, and otherwise on that block once, which leaves a
+backend's estimate is priced — a Claude run per API message; a Codex run per request only where its native session log's
+collection is `complete` and sizes every request the run's last non-zero usage record sums, and otherwise on that
+record once, which leaves a
 tiered model's run past 272,000 input tokens unpriced; an Antigravity run over its completed steps — and the cases each
 leaves unpriced, the per-issue verdict line a terminal posts, and the evidence model both siblings return. The per-issue
 counters that verdict reads are not these sinks: each invoked exit is counted on the pinned comment once, by the
@@ -231,7 +236,7 @@ accounting checkpoint the tracked spawn asks as the run returns, and an exit no 
 from the analytics or audit records, which stay observational. The same page defines the provider-neutral per-request
 usage records, their normalization, coverage, context changes, and bounded scan, and the Antigravity, Claude, and Codex
 collectors the trajectory sink records them through -- the Codex one reading the invocation's own lines of its native
-session log, which the exit reads whatever the sinks, its sized requests pricing the run.
+session log, which the exit reads whatever the sinks, its sized requests pricing the run where that rule holds.
 
 ## Summary of "what runs when"
 

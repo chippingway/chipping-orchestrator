@@ -3,64 +3,17 @@
 """The telemetry copy of a reply's text, with every credential in it masked before anything is cut or written.
 
 A credential is searched for as every spelling JSON strings nested in a text
-can give it, not as one literal (`_Spelling`). Each of its characters is read
-as written, or as an escape at any level up to `_ESCAPE_DEPTH`, whose own
-characters are read one level less deep (`_Pieces`); every escape is tried
-wherever it may start, whatever came before it. Every place each prefix of
-the credential's spelling can reach is kept, from every place it can start,
-and every piece on some complete spelling is then traced back. So every spelling is found whole, from each
-start to each end, overlapping ones included, and the work is bounded: past a
-fixed amount per character of the text searched, the whole text counts as the
-credential. A credential's line breaks are each read as any line break -- a
-carriage return, a line feed, or the two in turn, written or escaped -- since
-a reply and a credential can spell the same break differently. The search
-treats those spellings alike and preserves the reply's original offsets for
-the attachment reader. The credential redactor (`config.credentials.redact_secrets`)
+can give it, up to `_ESCAPE_DEPTH` levels deep, not as one literal (`_Spelling`).
+The credential redactor (`config.credentials.redact_secrets`)
 replaces one value at a time, so where one credential sits inside another,
 replacing the first would leave the other's ends behind; here every match is
 found first, and each place one sits is kept as a span, touching spans made
 one, each widened over every escape either end of it sits inside (`_closed`).
 
-A text holding JSON of its own -- a description quoting a config, say --
-holds a credential escaped once more, which the nested reading finds however
-the escapes around it align. The reply is also read for an escape nested
-deeper than `_ESCAPE_DEPTH` levels, tried wherever it may start, as the
-search tries its own (`_Pieces.escaped_past`), so no backslash before one
-changes whether it is seen. A credential could continue from a shown text
-into such an escape, wherever in the reply it is, so a reply holding one
-shows no text: each keeps its length alone, and its record its category. So
-does a reply whose reading for one runs past the work bound. A reply with no
-text to show -- no description and no refused line -- is not searched at all.
-
-A review's feedback is searched whole the same way, and each finding's span
-of it shown as an excerpt's lines are (`Credentials.passages`).
-
-A shown text -- the refused lines of an excerpt joined, a finding, or a
-description decoded from where the reply writes its JSON string
-(`SnapshotReading.written_at`) -- is searched once more as assembled, since
-joining refused lines can bring a credential's parts together. What the reply
-search found in it and what this search finds are masked together, so neither
-mask can hide part of a credential from the other, and only then does the
-credential redactor run over it. The whole text is then searched in the sink's
-own encoding, which can spell a credential out of characters it escapes: one
-that does keeps its length alone. Every credential is masked as written before
-anything normalizes it -- a value holding a character the analytics database
-refuses matches only there -- and only then is the text bounded, made
-storable as it is cut (`bounds.bounded`), so no cut leaves part of a
-credential behind.
-
-Decoding and serializing can still make a credential of what was none: a
-description spelled out in characters the sink escapes, a value whose own
-spelling includes the quotes a JSON string is written between. So every
-line the recorder writes, a fallback diagnostic's included, is searched last,
-whole, the same way (`Credentials.admits`), and a record whose line holds a
-credential -- or is escaped deeper than any reply this search admits could
-leave it -- keeps no text (`records.serialized`).
-
+What is searched, in what order, and when a text keeps its length alone is the
+Task snapshot records section behind `docs/observability.md#analytics-sink-analytics_log_path`.
 Which values are credentials is the redactor's own selection, read off its
-owner inside the call (`config.credentials.secret_values`): the process
-environment's secret-shaped values and the configured GitHub tokens long
-enough to mask -- the very values the redactor masks by. Nothing here decides
+owner inside the call (`config.credentials.secret_values`). Nothing here decides
 what a secret is.
 """
 from __future__ import annotations
@@ -246,7 +199,7 @@ class Credentials:
         return tuple(self._kept(whole, text, limit) for text in shown)
 
     def admits(self, line: str) -> bool:
-        """Whether `line`, as the sink writes it, holds no credential in any spelling at any level searched."""
+        """Whether `line`, as the sink writes it, is read whole (`_Pieces.escaped_past`) and holds no credential."""
         if _Pieces(line, _LINE_DEPTH).escaped_past():
             return False
         return not any(spelling.spans(line, _LINE_DEPTH) for spelling in self.spellings)
@@ -260,7 +213,8 @@ class Credentials:
         """A shown text as a record keeps it: searched once more as assembled, masked and redacted, then bounded.
 
         What the reply search found in the text and what this search finds in
-        it unmasked are masked together, and the redactor, which replaces one
+        it unmasked are masked together, so neither mask can hide part of a
+        credential from the other, and the redactor, which replaces one
         value at a time, runs only once every match is masked. Serializing can
         still spell a credential out of characters the sink escapes, and a cut
         would leave only the part of it before the cut for the line's own
@@ -307,8 +261,8 @@ class _Spelling:
     def _forward(self, pieces: _Pieces) -> list[set[int]]:
         """Where each prefix of the spelling can end, from every place it can start.
 
-        Empty where no spelling can be completed: the walk stops at the first
-        prefix nothing reaches, or once the work bound runs out.
+        Empty where the walk stops short: at a prefix nothing reaches with more
+        of the secret left, or once the work bound runs out.
         """
         frontier = self._starts(pieces.text)
         reached = [frontier]
@@ -541,8 +495,7 @@ class _Decoded:
 class _Masker:
     """A text, and the merged spans every credential in it sits in, in order.
 
-    `unresolved` says whether the text holds an escape nested deeper than any
-    credential was looked for, wherever it starts (`_Pieces.escaped_past`).
+    `unresolved` is what `_Pieces.escaped_past` answers for the text.
     """
 
     message: str

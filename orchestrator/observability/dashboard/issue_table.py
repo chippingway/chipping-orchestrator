@@ -1,42 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The issues a window spent the most on, ranked into one table.
-
-The panel is inline HTML rather than `st.dataframe` because two of its six
-columns are not text. Spend is drawn twice -- as the amount and as a bar under
-the repository and issue number naming the row -- and that bar is a share of
-the widest row in this table rather than of any window-wide figure, so a window
-whose issues were all cheap still reads as a ranking rather than as a column of
-stubs. A window whose rows state no amount has no widest bar to be a share of,
-so the ranking divides by one and every bar renders empty rather than the panel
-raising on a page opened to find out that nothing was priced.
-
-An issue's spend is the cohort its runs fold to, so its cell is worded the way
-the overview words a window's: the figure, with the short status the issue's
-own runs earn beneath it -- a subtotal, or an unknown completeness -- never the
-status of the window around it. Which sources the amount came from is the Cost
-details section's to say, once for the page, rather than every row's. The bar
-is sized by the amount the read ranked the row on, a subtotal at its known
-part, and an amount short of complete spend is drawn as an open bar, so neither
-the figure nor its bar passes for the whole. An issue whose runs state no
-amount reads as unpriced, cost unknown, or no usage, and one with no run at all
-as having none -- never as a zero.
-
-Two readings decide what a row says about rework, and both are judgements
-rather than counts. A review round is drawn in the warn tone from the third one
-on, because that is where an issue has been round-tripped past what the flow
-expects and is worth an operator's eye; below it the number is plain, which is
-what keeps the tone meaning something when it does appear. A row with no failed
-run reads `clean` rather than a zero, since the column answers whether the
-issue needs looking at rather than how many runs it took to get there.
-
-Every reading a cell is built from, and the stylesheet, header, and body it is
-assembled into, are the shared table's, so what is decided here is the six
-columns, the rules the pills and bars are painted by, and what one row says.
-The repository naming a row arrives off the sink rather
-than out of this repository, so it is escaped into the markup a browser is
-asked to interpret.
-"""
+"""The issues a window spent the most on, ranked into one table."""
 from __future__ import annotations
 
 import html
@@ -95,7 +59,7 @@ def issue_status_pill(failed: int) -> str:
 
 
 def review_round_html(review_rounds: int) -> str:
-    """The round count, toned to warn once an issue is past a third pass."""
+    """The round count, toned to warn from the third round on, past what the flow expects."""
     if review_rounds >= 3:
         return f'<span class="orch-badge-warn">{review_rounds}</span>'
     return str(review_rounds)

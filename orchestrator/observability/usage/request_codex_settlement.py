@@ -1,11 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Settle a Codex token_count against the branch history as it stood when the report arrived.
-
-The history -- each branch's running sum, its floor, and the usage records awaiting a report -- is
-`request_codex_history`'s: this reads it and asks it which records a report could answer, and `request_codex_fold`'s
-pass applies the decision.
-"""
+"""Settle a Codex token_count against the branch history as it stood when the report arrived, changing none of it."""
 
 from __future__ import annotations
 
@@ -68,7 +63,7 @@ class Report:
         return Settlement(gained=own if proven else None, record=record)
 
     def _match_record(self, branch: Branch, limit: int) -> RecordMatch | None:
-        """Prefer the first matching pending record, then an unkept one, then the first match from an earlier run."""
+        """The record this report answers, as `Outstanding.match` finds it, or None where its sum does not rise."""
         if not self._rises(branch):
             return None
         return branch.outstanding.match(self._agrees_with, limit)

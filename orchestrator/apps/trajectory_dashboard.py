@@ -2,20 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The trajectory viewer's `streamlit run` target.
 
-One run of the page in the order the owners under
-`observability/trajectory_viewer/` are reached: settle the chrome, refuse an
-install whose sink is switched off, read the file once, draw the sidebar and
-read it back as one request, narrow the read by it, and hand the survivors to
-the page renderer.
-
-Everything the run is composed of is imported inside the entry function, not at
-module scope. Streamlit is there because it lives in the optional `dashboard`
-group, so importing this module has to work in an install that has none of it;
-the domain owners are there because the repo root reaches `sys.path` in the
-line above, and under a script launch no `orchestrator.*` name resolves before
-that. Which analytics settings holder answers for the sink's knob is resolved
-at call time for the same reason: a page composed against a reloaded
-environment resolves the file that environment was built for.
+Why it imports what it composes inside `main` is under "How these packages depend
+on each other" behind `docs/architecture.md#observability`.
 """
 
 from __future__ import annotations

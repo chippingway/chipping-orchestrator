@@ -1,11 +1,8 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The distinct values a window's filters offer, in one scan per column.
+"""The distinct values a filter can offer, all five columns in one round-trip.
 
-Five dropdowns would be five `SELECT DISTINCT` round-trips; the union asks for
-all of them at once, tagging each value with the column it came from so one
-result set still buckets cleanly. Each leg keeps its own `IS NOT NULL` so the
-partial-scan plan per column survives the union.
+Each leg keeps its own `IS NOT NULL`, the predicate the `stage` column's partial index is defined over.
 
 The bucketing is done here rather than in SQL because the dropdown order is a
 presentation choice: values sort ascending in Python, and a tag the reader does

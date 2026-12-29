@@ -1,17 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What one trajectory record keeps whole, and the sizes it is kept within.
+"""What one trajectory record keeps whole, and the budget its arrays are drawn from.
 
 One owner for everything a record is measured against: the always-retained
 headline charged before any variable array, the running total those arrays are
-drawn from and the prefix of one that fits it, and the three caps the whole
-thing is bounded by -- the per-field head and tail a single value is truncated
-to, and the serialized byte budget one record may not exceed.
-
-The caps are defaults rather than environment knobs, so they are declared here
-rather than parsed, and this is where a caller shrinks one to bound a run it
-is about to record. ``current_limits`` reads all three at the moment a record
-is built, so a value patched between two records bounds the second one.
+drawn from and the prefix of one that fits it, and the three caps -- the
+per-field head and tail a free-text value is truncated to, and the budget the
+headline and the arrays are charged to. The record's envelope, `tools`, and its
+two skill lists are charged to none of them.
 """
 
 from __future__ import annotations
@@ -39,16 +35,8 @@ class TrajectoryLimits:
 class TrajectoryHeadline:
     """Always-retained trajectory fields charged before variable arrays.
 
-    The three summaries are bounded by construction -- a run's usage totals,
-    one count per disposition the item accounting settled on, and the request
-    usage coverage beside its few aggregate checkpoints and, where a request
-    was observed, its lead thread's context summary -- which is what lets
-    them be charged and still kept whole. The item counts and the request
-    coverage are the reason a truncated array cannot read as a complete one:
-    they state how many items the stream identified, and how many requests
-    the collection observed, however few of them the budget left room to name;
-    the context summary, read over every request observed, still compares the
-    lead thread's first and last requests whichever samples were dropped.
+    Charging cuts none of them. What that leaves without a cap is the trajectory
+    sink section behind `docs/observability.md#trajectory-sink-trajectory_log_path`.
     """
 
     user_input: str | None
@@ -62,7 +50,7 @@ class TrajectoryHeadline:
     def serialized_size(self) -> int:
         """What the always-retained fields cost the record budget.
 
-        Only a summary the record actually writes is charged. A run that
+        An empty summary is not charged. A run that
         identified no source items leaves the counts off entirely, so charging
         their `{}` would take two bytes off the budget every variable array is
         drawn from -- enough, at the boundary, to drop a step such a run would
@@ -98,7 +86,7 @@ class TrajectoryArrays:
 
 @dataclass
 class TrajectoryBudget:
-    """Track serialized variable-field bytes retained in one record."""
+    """Track the size charged to one record against its limit."""
 
     used: int
     limit: int
@@ -114,10 +102,7 @@ class TrajectoryBudget:
     def bounded(self, entries: Iterable[Any]) -> list[dict[str, Any]]:
         """Keep the prefix of `entries` the remaining budget has room for.
 
-        The fixed-shape arrays -- the per-turn usage breakdown and the source
-        item accounting -- are drawn the same way, each entry charged its
-        whole serialized size before it is kept, so an array of thousands of
-        small entries is bounded exactly as an array of a few large ones is.
+        Each entry is charged its whole serialized size before it is kept.
         """
         kept: list[dict[str, Any]] = []
         for entry in entries:

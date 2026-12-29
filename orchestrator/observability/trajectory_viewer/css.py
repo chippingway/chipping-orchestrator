@@ -2,25 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The stylesheet this page adds on top of the chrome both pages share.
 
-Almost every rule is scoped to an ``orch-traj-*`` class only this page emits,
-so the sheet describes what is different and nothing else: the metadata grid,
-the chips, the run table, the step headers, and the per-turn usage strip. The
-two that are not scoped that way re-declare the shared chrome's own
-``.orch-kpis`` grid, because this page carries five tiles where the analytics
-one carries four. They win the cascade on injection order -- the page writes
-the shared stylesheet first and this one after it -- rather than on
-specificity, which is why the narrow-viewport reflow has to be restated
-alongside the column count.
+Every rule is scoped to an ``orch-traj-*`` class but the two that re-declare the shared ``.orch-kpis`` grid.
 
 The text colors are read as CSS variables the shared stylesheet declares, so a
 palette edit moves both pages at once. Two things cannot be read that way. The
 font stacks are interpolated from the geometry owner both pages are set in,
 because no variable was ever declared to hold one. And the translucent washes
 behind the badges, the fixture tag, and the cache-hit pill are literal
-``rgba()``, because a variable holds an opaque hex that a rule has no way to
-add an alpha channel to. Each of those washes is one of the declared colors
-restated at low alpha, which makes them the one place a palette edit has to be
-mirrored by hand.
+``rgba()``, because a variable holds an opaque hex with no alpha channel. Each of those washes is a declared color
+restated at low alpha, so a palette edit has to be mirrored into them by hand.
 """
 from __future__ import annotations
 

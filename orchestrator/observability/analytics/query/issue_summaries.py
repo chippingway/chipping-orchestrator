@@ -2,29 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """One aggregate row per issue in a window, and the two orders it comes in.
 
-The two orderings are what the same table is read as: "what moved recently"
-and "what cost the most". Ranking by cost has to happen in SQL, because
+Ranking by cost has to happen in SQL, because
 ordering in Python after a `last_seen`-bounded `LIMIT` would silently drop the
-older high-cost issues the cost view exists to surface. Either ordering breaks
-ties on `(last_seen, repo, issue)` -- the newest activity first, then the pair
-naming the issue, the repository compared under the database's collation -- so
-a redraw of the same window returns the same page. That order is the ranking:
-a reader draws the rows as they come, since re-sorting them in Python would
-compare repository names by code point and could reverse a tie the collation
-broke the other way.
-
-An issue's cost is the cohort its runs fold to (`EVENT_COST_COHORT_SQL`), read
-back with each basis apart and its runs counted by the completeness each
-states, and its tokens are the runs' known non-overlapping totals beside the
-runs whose total is unknown (`EVENT_TOKEN_TOTAL_SQL`). The cost order ranks on
-`stated_cost_usd`, every amount those runs state added across bases
-(`EVENT_STATED_USD_SQL`): a blended issue at its whole stated total, an issue
-holding unpriced usage at its known subtotal -- a lower bound on what it spent
--- and an amount whose basis nothing states at its stated figure. An issue whose
-runs state no amount at all is NULL there and sorts after every issue that
-states one, a complete zero included, because its spend cannot be placed: it is
-neither free nor measured, and a reader words it as unpriced rather than as a
-zero.
+older high-cost issues the cost view exists to surface. What the cost order ranks
+on, where an issue stating no amount sorts, and how ties break are
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
+The issue `0` a repository-level record is filed under has a row like any other.
 
 Aggregated off `analytics_events` rather than the daily rollup: the per-row
 `ts` precision behind `first_seen` / `last_seen`, the latest non-null stage,

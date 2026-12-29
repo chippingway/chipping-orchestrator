@@ -29,12 +29,8 @@ if TYPE_CHECKING:
 class UsageMetrics:
     """Structured usage extracted from one agent run's JSONL stdout.
 
-    The raw counters and the `cost_usd` / `cost_source` pair keep their meaning; `cost_evidence` and
-    `token_evidence` state what they mean together. A parser always fills both, so a metrics object holding neither
-    was built with no evidence and reads back as unknown rather than as any provider's semantics. `unpriced_reasons`
-    says why an unpriced cost has no complete amount, each reason beside the model it concerns, and is empty for every
-    other cost; it is serialized only where it holds a reason, so a record carrying no unpriced cost carries no such
-    field.
+    `cost_evidence` and `token_evidence` state what the cost and the raw counters mean. A parser always fills both, so a
+    metrics object holding neither was built with no evidence and reads back as unknown, never as a provider's.
     """
 
     backend: str
@@ -58,8 +54,7 @@ class UsageMetrics:
     ) -> None:
         """Record one run's selected cost, its `cost_usd` and `cost_source` read off the same evidence.
 
-        `unpriced` is why the estimate had no complete amount, kept only where the cost is unpriced: a CLI-reported
-        amount, an explicit zero included, ranks ahead of the estimate, so an estimate's reasons never stand beside one.
+        `unpriced` is why the estimate had no complete amount, kept only where the selected cost is `incomplete`.
         """
         self.cost_evidence = cost
         self.cost_usd = cost.complete_usd
@@ -110,11 +105,8 @@ def parse_codex_usage(
     fallback_model: str | None = None,
     requests: RequestUsage | None = None,
 ) -> UsageMetrics:
-    """Extract usage and cost from a Codex JSON run, its requests priced on their own tiers where `requests` sizes them.
-
-    `requests` is the run's request usage collection, read off its native session log; none, or one that does not size
-    every request of the run's stdout record, leaves the record priced on its own.
-    """
+    """Extract usage and cost from a Codex JSON run, each request priced on its own where
+    `codex_requests.sized_requests` gives them."""
     events = event_stream.iter_events(stdout)
     metrics = UsageMetrics(backend=agent_backends.CODEX)
     codex_summary.CodexUsageSummary.build(events, fallback_model, requests).apply(metrics)
@@ -131,8 +123,7 @@ def parse_agent_usage(
 ) -> UsageMetrics:
     """Dispatch usage parsing by agent backend.
 
-    `span` is when the run spent its usage; an Antigravity estimate needs it to find the dated Gemini row in effect,
-    and without one the run is unpriced. The Claude and OpenAI rows carry no dates, so their estimates ignore it.
+    `span` is when the run spent its usage, which only an Antigravity estimate reads (`agy_requests.price`).
     `requests` is the run's request usage collection, which only a Codex estimate reads (`parse_codex_usage`).
     """
     if backend == protocol.CLAUDE:

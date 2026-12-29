@@ -10,8 +10,7 @@ two halves, and a multiline value is masked on the raw leaf before
 serialization escapes the newlines the redactor matches on.
 
 Nothing here reads a setting: the caps a value is truncated to arrive as a
-`TrajectoryLimits` snapshot from the serializer, which is the caller that takes
-them once per record.
+`TrajectoryLimits` snapshot.
 """
 
 from __future__ import annotations
@@ -38,17 +37,10 @@ def truncate_head_tail(text: str, head: int, tail: int) -> str:
 
 
 def redact_tree(node: Any, redact: Redactor) -> Any:
-    r"""Recursively redact every string leaf of a tool payload.
+    """Recursively redact every string leaf of a decoded JSON payload.
 
-    Applied before JSON serialization so a multiline / control-character
-    secret in a tool input or result is masked on the raw leaf:
-    `json.dumps` would otherwise escape its newlines (a real `\n` becomes
-    the two-character `\n` escape), leaving `redact_secrets`' literal
-    `str.replace` unable to match the raw env value -- and the secret would
-    survive into `steps[].content`. Dict keys are structural field names and
-    pass through unredacted; only values and list elements carry
-    agent-sourced content. Non-string scalars (numbers, bools, `None`) are
-    returned as-is.
+    Dict keys are taken for structural field names and pass through
+    unredacted. Non-string scalars (numbers, bools, `None`) are returned as-is.
     """
     if isinstance(node, str):
         return redact(node)
@@ -66,17 +58,10 @@ def redact_and_truncate(
 ) -> str | None:
     """Redact then per-field head/tail truncate one trajectory value.
 
-    String leaves are redacted with `redact_secrets` BEFORE any JSON
-    serialization. A plain string is redacted directly; dict / list content
-    (claude tool inputs are dicts; `tool_result` content a list) is redacted
-    leaf-by-leaf via `redact_tree` first, then serialized -- serializing
-    first would escape a multiline secret's newlines so the redactor's
-    literal `str.replace` could no longer match it. A final redact pass over
-    the serialized text is a cheap safety net for any leaf the walk could
-    not reach (e.g. a value stringified by `default=str`). Redaction precedes
-    truncation so a secret spanning the elided middle cannot leak as two
-    halves. Empty / `None` content yields `None` so `build_record` drops the
-    field rather than storing an empty string.
+    Dict / list content is redacted leaf-by-leaf via `redact_tree`, then
+    serialized. A final redact pass over the serialized text is a cheap safety net for any leaf the walk could
+    not reach (e.g. a value stringified by `default=str`). An empty string
+    yields `None`, as `None` does.
     """
     if field_value is None:
         return None

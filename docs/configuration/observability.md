@@ -48,8 +48,8 @@ Every path below, and the analytics database's data directory, belongs outside e
   non-positive value) to keep raw data indefinitely.
 - `ANALYTICS_DB_URL` — default _(unset)_. libpq connection string for the analytics Postgres service in
   [`../../analytics-db/compose.yml`](../../analytics-db/compose.yml). NOT read by the polling loop — orchestrator
-  correctness does not depend on database availability. Empty / `off` / `disabled` / `none` disables both the sync CLI
-  and dashboard reads. See
+  correctness does not depend on database availability. Empty / `off` / `disabled` / `none` leaves the sync CLI no
+  database but a `--db-url` it is given, and stops the dashboard at a warning once its settings have loaded. See
   [`analytics-database.md`](../observability/analytics-database.md). The container deployment's scheduled sync builds
   its value from settings that hold no password and reads the password from a libpq password file
   ([scheduled sync in a container](../observability/analytics-database.md#scheduled-sync-in-a-container)).
@@ -62,7 +62,7 @@ Every path below, and the analytics database's data directory, belongs outside e
   counted just before the launch), and the baseline `agent_exit` record gains the run's context-compaction count and
   its coverage, read off that same collection; when off, no trajectory work runs and the `agent_exit` record states no
   compaction count. Either way a Codex run's launch is observed and its native session log looked up and read where
-  the run's session id and launch observation place it, since its cost estimate prices each request that log sizes;
+  the run's session id and launch observation place it, since its cost estimate can price each request that log sizes;
   with the sink off nothing of that collection is written but the run's cost. Trajectory records never reach
   `ANALYTICS_LOG_PATH`, the analytics Postgres sync, or the analytics dashboard; that count and coverage are all the
   analytics record takes from this setting. Local filesystem only and observation-only — the polling loop never reads it

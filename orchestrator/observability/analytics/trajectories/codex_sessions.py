@@ -2,29 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Codex native session log a tracked run's request usage is read from: its lookup and its bounded read.
 
-Codex keeps the requests of a run in its own session log, not on stdout, so a Codex run's request usage -- what its
-estimate prices each request it sizes from, and its trajectory record's -- is read from that log at exit, inside the
-request collection's failure boundary, whatever the analytics sinks.
-
-The lookup. `native_session` looks the run's session up by the id the run returned, never by a guess: a run that
-returned none, or an empty one, or whose launch was not observed (`codex_launch`), is looked up nowhere, and
-neither is a resumed run whose launch counted no line of its log, since nothing would place its own. The log is
-`sessions/YYYY/MM/DD/rollout-<time>-<session id>.jsonl` under the observed home, under the date the session began --
-an older one where the run resumed it -- so every date directory is walked, newest first, matching only a regular file
-whose name ends in exactly that id, and a log is adopted only where the whole walk finds exactly one: two, under one
-date or two, are no one log. The walk is held to `MAX_SESSION_DIRECTORIES` directories and `MAX_SESSION_ENTRIES`
-entries, which also bound what it holds of any one listing. Whether the file found is the session's own is not taken
-from its name: the collector proves it from the file. A resumed run's has to be the very
-file its launch counted, on the same device and inode and no shorter than it was then; any other is
-`invocation-unattributed`.
-
-The read. The log is opened for the collection alone and closed as it ends, however it ends. It is read a line at a
-time and handed to the collector as it is read, so no more than one line is held at once, and it is held to
-`MAX_LOG_BYTES` bytes, `MAX_EVENTS` lines, and `MAX_LINE_CHARS` bytes a line: no read asks for more than the bytes the
-bound has left and one more, the one that shows the log goes on past it, a longer line is skipped through without
-being kept, and a bound that stops the read, or a read that fails partway, is recorded in the scan the collector
-shares, so the lines read before it keep what they prove. A log that is missing, cannot be listed or opened, or is
-found twice, under one date or two, is no log at all, and the collection says which.
+`native_session` is what the exit's collection reads, and `discovered_log` the lookup it shares with the launch
+(`codex_launch`). Which runs are looked up, which file is adopted, and what bounds the walk and the read are held to are
+the request usage observations section behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -120,7 +101,7 @@ class _Lookup:
 
 
 class _Exhausted(Exception):
-    """A lookup bound stopped the walk before the log was found."""
+    """A lookup bound stopped the walk before it ended."""
 
 
 def discovered_log(home: Path, session_id: str, limits: request_scan.CollectionLimits) -> Path | str:
@@ -138,7 +119,7 @@ def discovered_log(home: Path, session_id: str, limits: request_scan.CollectionL
 
 @dataclass
 class _LogReader:
-    """One open log read a line at a time within the read bounds, every byte read charged to the byte bound."""
+    """One open log read a line at a time within the read bounds."""
 
     stream: IO[bytes]
     scan: request_scan.EventScan
@@ -210,8 +191,8 @@ class _Exit:
 
     @classmethod
     def of(cls, context: AgentExitContext) -> _Exit:
-        """The session the run returned, whether it resumed one as its launch did, when it was launched, and how many
-        whole lines its log held then.
+        """The session the run returned, whether it resumed one as its launch did, when it was launched, and the
+        launch's count of its log's lines.
         """
         launch = context.launch_observation
         prior = None if launch is None else launch.prior

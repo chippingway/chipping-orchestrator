@@ -2,30 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The header one timeline entry is read by, and where a usage strip belongs.
 
-An entry's header is its position, what kind of step it was, and whatever
-identifies it -- a tool name, a tool id, or neither. The kind is looked up in
-one vocabulary so a badge's wording and its color always agree, and a kind this
-viewer has no wording for still renders: it falls back to the tool-result
+A kind this viewer has no wording for still renders: it falls back to the tool-result
 styling and prints the kind verbatim, because a record written by a newer sink
-is worth reading unlabelled rather than losing its step. The step number is
-rendered one-based, since the index is the caller's loop counter and an
-operator counting steps starts at one.
-
-The two brackets the read model wraps a run in are the reason the vocabulary is
-keyed on the shared constants rather than on literals: the prompt and the final
-output are entries the timeline synthesized, not steps the sink wrote, and they
-carry the badges the page names them by.
-
-Which entry gets a usage strip above it is decided here rather than by the
-renderer walking the list. A strip belongs to an assistant turn, and a turn
-spans several entries, so it is drawn once at the first entry carrying a new
-turn index -- the later entries of that turn, and the turn inputs carrying no
-index at all, are paired with nothing. That pairing is what the strip's own
-copy promises an operator, so it is decided in one place.
-
-Every value that reaches the markup is escaped first: a page writes these with
-``unsafe_allow_html=True``, and a tool name, a tool id, and an unrecognized
-kind are all record text this viewer does not own.
+is worth reading unlabelled rather than losing its step.
 """
 
 from __future__ import annotations
@@ -80,7 +59,8 @@ def timeline_entry_html(entry: TimelineEntry, index: int) -> str:
 
 
 def timeline_with_usage(run: TrajectoryRun) -> list[TimelineUsagePair]:
-    """Pair the first entry of each assistant turn with its usage strip."""
+    """Pair each entry that names a turn other than the last one named with that turn's usage, None where the record
+    holds none for it, and the rest with None."""
     paired: list[TimelineUsagePair] = []
     previous_turn: int | None = None
     for entry in run.timeline:

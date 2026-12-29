@@ -2,28 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The bounded pass a request collector reads a run's stdout in, and the bounds it is held to.
 
-Request collection is a second reading of a stream the run parsers have already read, so everything it adds is
-bounded: how much of the stdout it scans, how long one line may be, how many events it decodes, how many steps,
-branches, and markers it correlates, how many aggregate checkpoints it keeps, and how long a piece of correlation
-metadata may be. Each line is decoded by the standard JSON decoder the run parsers read through, with one difference:
-a number spelled with a fraction or an exponent is kept as the exact `Decimal` it spells rather than the float nearest
-it, so a counter such as `1e-400` or `2.0000000000000000001` is read as the fraction it is, never as the whole number
-its float rounds to. The run parsers keep decoding floats. The decoder raises for a line it refuses although it parses
--- a number past the interpreter's digit limit, nesting past its depth -- and the run parsers let that refusal cancel
-the run's record, since a total read without that line is no total; this scan alone catches it, for the one line it
-was decoding. A bound that stops the scan, or a line it cannot decode, is recorded as a gap, so a collection that read
-less than the whole invocation says so. A line shaped like a JSON object that does not decode is a malformed frame, a
-line the decoder refuses included; any other line that decodes to no event -- banner text, or a value that is no
-object -- is skipped without being one, since it could never have been an event.
-
-A Codex native session log is read through the same decoding and gap accounting rather than stdout, its lines handed
-over one at a time (`EventScan.counted`) rather than every decoded event kept, a line past `MAX_LINE_CHARS` --
-whitespace included -- counted oversize however it arrived. A native log holds JSON objects alone, so any of its lines
-holding none -- nothing but whitespace included -- is a malformed line. The bounds a reader of that log is held to --
-how many session directories and entries its lookup may examine and how many bytes of the log it may read, beside
-`MAX_EVENTS` lines -- are defined here beside the others, so one collection reads them all from `current_limits`; the
-trajectory sink's lookup and read of that log, at a Codex launch and at its exit, hold them, while no owner in this
-package reads a file.
+Request collection is one more reading of a stream the run parsers read too, so everything it adds is
+bounded, and a bound that stops the scan, or a line that could have been an event and did not decode, is a gap, so a
+collection that read less than the whole invocation says so. What each bound holds, and how a native session log's lines
+are read, is in the "Bounded scan" paragraph behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 
 The bounds are module defaults rather than knobs, read once per collection by `current_limits`, so a caller shrinks
 one here and the next collection is held to it.
@@ -88,11 +70,7 @@ class CollectionLimits:
 
 @dataclass
 class Metadata:
-    """Correlation metadata read within its bound and its shape, each refusal counted.
-
-    A string too long to keep is dropped and counted, never cut; a value that is no string at all -- a number, a list,
-    an object -- is dropped and counted apart, so a malformed field costs its own reading and nothing beside it.
-    """
+    """Correlation metadata read within its bound and its shape, each refusal counted."""
 
     limit: int
     oversize: int = 0
@@ -133,7 +111,7 @@ class Metadata:
 
 @dataclass
 class EventScan:
-    """The events one bounded scan decoded, each with the stdout line it came from, and what the scan left out."""
+    """The events one bounded scan kept, each with the stdout line it came from, and what the scan left out."""
 
     limits: CollectionLimits
     events: list[PositionedEvent] = field(default_factory=list)
@@ -142,7 +120,7 @@ class EventScan:
     gaps: Counter[str] = field(default_factory=Counter)
 
     def read(self, position: int, raw_line: str) -> bool:
-        """Decode one line into the scan; False for an event past the most the scan may decode, which it drops."""
+        """Decode one line into the scan; False for an event past the most the scan may keep, which it drops."""
         line = raw_line.strip()
         if not line:
             return True
@@ -157,11 +135,8 @@ class EventScan:
     def counted(self, raw_line: str) -> dict[str, Any] | None:
         """Decode one native log line a reader hands over, counting it; the event it holds, or None where none.
 
-        Nothing is kept: a native log's lines are fed in one at a time, so its decoded lines never pile up in memory,
-        and a reader holds its byte and line-count bounds itself. The line bound holds the line as handed over,
-        whitespace included, short of the one ending it -- a newline, a carriage return, or the two as a pair -- so no
-        padding of carriage returns before that ending escapes it. A native log is nothing but JSON objects, one a
-        line, with no banner, so any line holding no object -- whitespace alone included -- is a malformed one.
+        Nothing is kept, and a reader holds its byte and line-count bounds itself. The line bound holds the line as
+        handed over, short of its one ending, so no padding of carriage returns before that ending escapes it.
         """
         measured = raw_line.removesuffix(_NEWLINE).removesuffix(_CARRIAGE_RETURN)
         if len(measured) > self.limits.line_chars:
@@ -185,10 +160,8 @@ class EventScan:
     def _decoded(self, line: str, *, strict: bool = False) -> list[dict[str, Any]]:
         """The event one line decodes to, or none, with why a line was skipped counted where it is a gap.
 
-        Only a line shaped like an object could have been a stream event, so one that decodes to none -- cut short, or
-        refused by the decoder for a number past the interpreter's digit limit or nesting past its depth -- is a
-        malformed line of this scan, while any other skipped line is not, unless the source is `strict` about holding
-        objects alone.
+        A line decoding to none is a malformed one only where it is shaped like an object, unless the source is `strict`
+        about holding objects alone.
         """
         if len(line) > self.limits.line_chars:
             return self._skipped(coverage.OVERSIZE_LINES)
@@ -206,12 +179,7 @@ class EventScan:
 
 
 def exact_number(literal: str) -> Decimal:
-    """A number literal with a fraction or an exponent, as the `Decimal` it spells.
-
-    One whose exponent is past any `Decimal` -- too large or too small for any count or duration -- is no number this
-    collection can read, so it is read as NaN, which every reader of a count or a duration refuses, rather than raising
-    out of the line.
-    """
+    """A number literal with a fraction or an exponent, as the `Decimal` it spells; NaN where no `Decimal` holds it."""
     try:
         return Decimal(literal)
     except InvalidOperation:
@@ -219,11 +187,7 @@ def exact_number(literal: str) -> Decimal:
 
 
 def decode_event(line: str) -> dict[str, Any] | None:
-    """The event one line holds, its numbers exact, or None where it holds no JSON object or the decoder refuses it.
-
-    The refusal is caught here rather than in the run parsers' shared decoder, so it costs this scan one line while
-    the run parsers go on refusing the whole stream.
-    """
+    """The event one line holds, or None where it holds no JSON object or the decoder refuses it."""
     try:
         decoded = json.loads(line, parse_float=exact_number)
     except (ValueError, RecursionError):

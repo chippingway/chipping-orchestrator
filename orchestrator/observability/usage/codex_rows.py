@@ -53,7 +53,7 @@ def codex_usage_record(usage: dict[str, Any]) -> protocol.TokenBucket:
     """The counts one usage block reports, by token class; a class it reports no count for has no key.
 
     The CLI prints `cache_write_input_tokens` without a lifetime, and as zero where the provider reported no write
-    count, so a zero establishes no writes and any other count is kept under the unknown lifetime: a positive one as
+    count, so a zero is no write count and any other count is kept under the unknown lifetime: a positive one as
     the block's writes, a negative one for the estimate to refuse rather than to read as no count at all.
     """
     input_tokens = token_evidence.first_count(
@@ -80,7 +80,7 @@ def codex_usage_record(usage: dict[str, Any]) -> protocol.TokenBucket:
 def codex_usage_events(
     events: list[dict[str, Any]],
 ) -> list[protocol.CodexUsageEvent]:
-    """Every usage block the stream printed, with the model it names: one reporting only zeros included."""
+    """Each event's usage block (`codex_usage_block`), with the model it names: one reporting only zeros included."""
     usage_events: list[protocol.CodexUsageEvent] = []
     for event in events:
         usage = codex_usage_block(event)

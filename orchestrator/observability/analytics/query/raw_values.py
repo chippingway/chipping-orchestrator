@@ -2,20 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Reading one raw column back, and telling a cleared multiselect apart.
 
-A driver hands back whatever the column held, and every projection that fills a
-frozen result row narrows it here: a NULL stays `None` rather than becoming a
+A NULL stays `None` rather than becoming a
 zero the dashboard would render as a measured value. A JSONB cell is the one a
 driver may hand back as either an adapted Python object or the raw JSON text, so
-both decode to the same value here, and an `extras` blob that is NULL,
-unparseable, or not an object reads as an empty mapping: a record whose fields
+an object or an array decodes to the same value either way, and an `extras` blob that is NULL,
+or that `decoded_json` returns as no object, reads as an empty mapping: a record whose fields
 all have columns of their own and a row whose blob is damaged both carry nothing
-a reader can look up, and neither may take a read down.
-
-`empty_filter_selected` is the other reading a raw row is judged by, on the
-call side rather than the result side: a selection of `None` means the caller
-never filtered, while an empty one means the caller deselected everything, and
-no row can match that -- so a read short-circuits on it instead of asking the
-database for a result it already knows is empty.
+a reader can look up.
 """
 
 from __future__ import annotations
@@ -47,7 +40,11 @@ def bool_or_none(raw: Any) -> bool | None:
 
 
 def decoded_json(raw: Any) -> Any:
-    """Decode a JSONB cell a driver may hand back as raw JSON text."""
+    """Decode a JSONB cell a driver may hand back as raw JSON text.
+
+    Text the JSON decoder refuses with a `ValueError`, as it does text that is not valid JSON, reads as None. Nesting
+    past the decoder's depth raises `RecursionError` instead, which is not caught here.
+    """
     if isinstance(raw, str):
         try:
             return json.loads(raw)
@@ -57,7 +54,7 @@ def decoded_json(raw: Any) -> Any:
 
 
 def json_object(raw: Any) -> dict[str, Any]:
-    """Narrow a JSONB object cell to a dict, anything else reading as empty."""
+    """Narrow a JSONB object cell to a dict, one `decoded_json` returns as anything else reading as empty."""
     decoded = decoded_json(raw)
     if not isinstance(decoded, dict):
         return {}

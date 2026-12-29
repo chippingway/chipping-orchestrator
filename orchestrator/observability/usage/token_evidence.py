@@ -2,20 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which token counters a run's stream evidences, whether its cache counters sit inside its input, and the total.
 
-The raw counters stay exactly as each provider reports them, so what they mean together is stated beside them.
-`observed` names the counters the stream's usage payloads reported a count for, an explicit zero included: a counter
-it does not name is missing evidence, never a zero, even though the raw field reads `0` for it. The decoders keep that
-apart by reading each field through `reported_count` / `first_count`, which answer None for a field no payload
-reported, and keeping only the counts they answer (`reported_counts`). `cache_overlap` says how the cache counters
-relate to the input counter: `disjoint` when each is a class of its own beside the input (Claude's cache reads and
-writes, Antigravity's cache reads), `within-input` when they count part of the input again (Codex's `cached_tokens`),
-and `unknown` when nothing establishes either.
+The raw counters keep each provider's own meaning, so what they mean together is stated beside them.
+`observed` names the counters the usage payloads the run's counters are read from reported a count for, an explicit zero
+included: a counter
+it does not name is missing evidence, never a zero, even though the raw field reads `0` for it. `cache_overlap` says
+how the cache counters relate to the input counter: `disjoint` when each is a class of its own beside the input,
+`within-input` when they count part of the input again, and `unknown` when nothing establishes either.
 
-`non_overlapping_total` is the one way to add the counters up, and it answers only where that evidence permits: every
-observed counter once, a cache counter left out only where it sits inside an input count that was observed. Beside an
-observed input, a nonzero cache counter of unknown overlap leaves the total unknown rather than guessed either way.
-`recorded_tokens` is the evidence a serialized record is read with: a record that states none is read with the counters
-it carries and an unknown overlap.
+Which overlap each provider's counters have, and what a payload reports that `observed` leaves out, is in the
+"Token-count semantics" paragraphs behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -106,11 +101,12 @@ def non_overlapping_total(record: Mapping[str, Any]) -> int | None:
 
 
 def reported_count(raw: Any) -> int | None:
-    """The token count one raw usage field reports, or None when it reports none: absent, null, or not a number.
+    """The token count one raw usage field reports, a bool's as 0 or 1; None when it is absent, null, or no number.
 
     An infinite or NaN value, a JSON number or a string spelling one, is no number a count can hold, so it reports
     none rather than stopping the whole stream's parse. A `Decimal` -- a number literal the request scan kept exact --
-    reads as the float the run parsers decode the same literal as, so a payload reads alike however it was decoded.
+    reads as the float the run parsers decode the same literal as, so a payload reads alike however it was decoded,
+    but for a literal whose exponent no `Decimal` holds, which the scan reads as NaN.
     """
     number = raw
     if isinstance(raw, (str, Decimal)):

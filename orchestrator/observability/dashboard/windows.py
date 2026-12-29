@@ -1,13 +1,8 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The date window a run of the page reports over.
+"""The date window a run of the page reports over, and the presets that name one.
 
-One owner for the presets the filter bar offers and the arithmetic behind
-them, because a preset is only a name for a window this module also builds:
-the label, the day count, and the clamp that keeps a span inside the data
-extent have to agree, and reading one off a different module than the other is
-what would let `7D` mean seven days in the topbar and something else in the
-SQL. A window is half-open with a midnight-aligned UTC end one day past the
+A window is half-open with a midnight-aligned UTC end one day past the
 inclusive end date, which is what makes the read's `ts < end` include events
 from that date.
 """

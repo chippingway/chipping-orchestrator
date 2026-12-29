@@ -2,35 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """One Claude usage row: the counts it holds, the lifetime of each cache write, and the request it covers.
 
-A usage block reports its cache writes twice: `cache_creation_input_tokens` is their aggregate, and the
-`cache_creation` object splits it by lifetime into `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`, which
-the API documents as summing to the aggregate. Each write counts once, under the lifetime the block reports for it,
-so a write is never charged twice nor at another lifetime's rate. A write the block gives no lifetime counts under
-an unknown one, which no catalogue row prices: the whole aggregate beside no split, and the part of it a partial split
-leaves over. A lifetime field holding anything but a non-negative whole number -- a fraction, a non-finite number, a
-string, a bool -- is no lifetime count, read before any coercion could round it into one, while a `Decimal` the request
-scan kept exact reads as the float the run parsers decode the same literal as. With no aggregate, a split
-reporting both lifetimes is the whole write count, and one reporting a single lifetime counts those writes alone and
-leaves the whole unknown. An explicit zero is a count like any other. The unknown-lifetime class is present exactly
-when the block establishes its whole write count, zero where every write has its lifetime.
-
-A split claiming more writes than the aggregate holds -- a zero aggregate included -- contradicts it, and counts that
-cannot both be right establish neither the write count nor the request's prompt. The aggregate stays the observed
-count, all of it under the unknown lifetime, and the row records the conflict apart from any token count
-(`conflicting_writes`), so it has no price on any model, however small that aggregate is.
-
-A row's scope says what its counts cover. A `message` row is one API message's usage block, so its input, cache
-reads, and cache writes are that request's prompt, the size a request-tiered model's rates depend on. A
-`handback-output` row holds only the output count of the message that closed a subagent, and a `result-total` row the
-`result` frame's usage, a sum over the lead thread's requests: neither establishes any request's prompt. Each row is
-priced on its own (`ClaudeUsageRow.price`), so the run aggregate and every turn price their rows on one path, a
-run's estimate is its rows' estimates summed, and a run with an unpriced row states every reason any of its rows
-gives.
-
-A row's settlement says which report its output count rests on: the count its message started with
-(`message-start`), the `message_delta` closing it (`message-delta`), what `modelUsage` leaves over for the sole open
-subagent message (`model-usage`), or a subagent hand-back (`handback`). No price or total reads it; it is the
-provenance the request collector records beside each request's output.
+The unknown-lifetime class is present exactly when a block establishes its whole write count, zero where every write
+has its lifetime, except beside a contradicting split, where it holds the whole aggregate. How a write takes its
+lifetime, and what each scope covers, is in the "Claude cache lifetimes" and "Claude request pricing" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -41,8 +16,8 @@ from typing import Any
 
 from orchestrator.observability.usage import prices, protocol, token_evidence, unpriced
 
-# A block's cache writes by lifetime, None for a lifetime it reports no count of, and whether its split contradicts
-# its aggregate.
+# A block's cache writes by lifetime, None for a lifetime it reports no count of, and whether its split, an
+# absent count zero, exceeds its aggregate.
 CacheWrites = tuple[dict[str, int | None], bool]
 
 MESSAGE = "message"
@@ -72,7 +47,7 @@ _PROMPT_CLASSES = frozenset((protocol.INPUT, protocol.CACHE_READ, protocol.CACHE
 class ClaudeUsageRow:
     """One usage row in stream order: its model, its counts by token class, and the scope those counts cover.
 
-    `settlement` names the report its output count rests on.
+    `settlement` names the report the row's output count rests on, `SETTLED_AT_START` until a settlement names another.
     """
 
     ordinal: int
@@ -95,7 +70,7 @@ class ClaudeUsageRow:
         return replace(self, counts={**self.counts, protocol.OUTPUT: output}, settlement=settlement)
 
     def price(self) -> unpriced.Pricing:
-        """The row priced on its own as an Anthropic API estimate, or every reason nothing establishes its price.
+        """The row priced on its own as an Anthropic API estimate, or the reasons nothing establishes its price.
 
         Counts that contradict each other price on no model, so beside that only a model with no row is named.
         """
@@ -108,7 +83,8 @@ class ClaudeUsageRow:
 
 
 def cache_writes(usage: dict[str, Any]) -> CacheWrites:
-    """The cache writes one usage block reports, by lifetime, and whether its split contradicts its aggregate."""
+    """The cache writes one usage block reports, by lifetime, and whether its split, an absent count zero, exceeds its
+    aggregate."""
     aggregate = token_evidence.reported_count(usage.get("cache_creation_input_tokens"))
     by_lifetime = _lifetime_counts(usage)
     attributed = sum(count or 0 for count in by_lifetime.values())
@@ -136,13 +112,13 @@ def _lifetime_counts(usage: dict[str, Any]) -> dict[str, int | None]:
 
 
 def _lifetime_count(*spellings: Any) -> int | None:
-    """The first nonzero whole count among a lifetime's spellings, zero if they hold only zeros, else None."""
+    """The first nonzero whole count among a lifetime's spellings, zero if its whole counts are all zero, else None."""
     counts = [count for count in map(_whole_count, spellings) if count is not None]
     return next((count for count in counts if count), counts[0] if counts else None)
 
 
 def _whole_count(raw: Any) -> int | None:
-    # A `Decimal` the request scan kept exact reads as the float the run parsers decode the same literal as.
+    # A `Decimal` reads as a float, as `token_evidence.reported_count` reads one.
     number = float(raw) if isinstance(raw, Decimal) else raw
     if isinstance(number, bool) or not isinstance(number, (int, float)):
         return None

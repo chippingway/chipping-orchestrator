@@ -2,30 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The records one request-usage collection is made of: observations, markers, and aggregate checkpoints.
 
-An observation is one request the provider's stream settled usage for, under an identity that stays the same however
-often the stream repeats it: what it is called and what kind of name that is, where the stream placed it, every
-session, conversation, turn, message, request, step, and parent or subagent identity the stream gave it, the
-trajectory turn the run's timeline numbers it under where it has one, the model it ran on and how that model was
-established, the raw counters as reported, the normalized counters with their evidence, the scope those counters cover
--- one whole request, or only the output of one -- whether its usage is final or provisional and which report
-settled it, and any flag the source reported about what its counters cover. A source timestamp is the stream's own;
-the moment a collection ran is the record's, never one of these. A field the stream did not give is absent, never
-guessed: no timestamp, branch order across conversations, context capacity, or model is inferred from unrelated data.
-
-A marker is an explicit boundary the stream printed -- a model change, a context compaction, or a reset -- and a
-checkpoint is aggregate evidence such as a terminal total, with the scope it covers. Neither is a request, so neither
-is ever counted as one, and a stream that prints no such boundary records none rather than one inferred.
-
-An observation and a marker each carry the branch its collector placed it on -- the lead thread, which is the
-process's own conversation or thread, or one subagent call, conversation, or child turn -- as a key that holds within
-one collection alone and is never serialized: it is what `request_context` follows a branch's context input along,
-while a record keeps only the identities the stream gave, so a serialized marker can name no branch at all -- a Claude
-compaction naming its subagent by agent alone keeps its kind and position, though it counts on that agent's branch.
-A request or boundary whose stream leaves its branch unknown -- a subagent's it named nothing telling apart from
-another's, or a step that could be more than one conversation's -- is on no established branch, keyed None. An
-observation also says whether its source names each request's kind, so a request it named none for is of no
-established kind, what two of its frames named apart -- two subagents, two kinds, or two models -- which it is then
-established as neither of, and the subagent's agent it names, so two requests naming two agents share no branch.
+What each serialized field holds is in the "What an observation carries" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 
 Everything here is a counter or a short piece of correlation metadata an adapter has already bounded: no prompt,
 response or tool text, reasoning text, or unrestricted source dictionary enters a record.
@@ -40,12 +18,7 @@ from typing import Any
 from orchestrator.observability.usage import protocol
 from orchestrator.observability.usage.request_normalization import NormalizedUsage
 
-# Identity kinds: a step within a named conversation, and a step the stream named no conversation for, which is
-# known only within the process that printed it; an API message under its own id, one under the id of the API
-# request that produced it, and the output of a subagent's closing message under the call its hand-back answers; and
-# a request the stream named no identity for, known only by the stdout line the process first printed it on; and a
-# request a native session log reported with no request id, known by the line of that log that reported it, which
-# the log only ever appends after.
+# Identity kinds: what kind of name a request's key is.
 CONVERSATION_STEP = "conversation-step"
 PROCESS_STEP = "process-step"
 API_MESSAGE = "api-message"
@@ -54,8 +27,7 @@ HANDBACK_CALL = "handback-call"
 SOURCE_POSITION = "source-position"
 NATIVE_POSITION = "native-position"
 
-# Scopes: one request, the output alone of one request, every request of a conversation however many processes it
-# spanned, every lead-thread request of one process, and every request one model served in one process.
+# Scopes: how much one observation or checkpoint covers.
 REQUEST_SCOPE = "request"
 OUTPUT_SCOPE = "request-output"
 CONVERSATION_SCOPE = "conversation"
@@ -115,7 +87,7 @@ def compact(fields: Mapping[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class RequestIdentity:
-    """Who one request is: a stable key, what kind of key it is, and every identity the stream gave it."""
+    """Who one request is: a stable key, what kind of key it is, and the identities its collector kept for it."""
 
     key: str
     kind: str
@@ -175,21 +147,16 @@ class RequestAttribution:
 class RequestObservation:
     """One request the stream settled usage for.
 
-    `position` is the stream line its collector places it at -- the one that completed an Antigravity step, the first
-    one naming a Claude message, the native session log line reporting a Codex request -- and `branch_order` its place
-    among its own branch's requests; neither orders it against another branch's. `raw` holds the allowlisted counters
-    that are whole counts, a negative one included -- a value that is none is left out, its field invalid -- `usage`
-    the normalized ones, `scope` how much of the request they cover, and `settlement` the report its `status` rests on.
-    `source_flags` holds the allowlisted flags the source reported beside the counters, as it reported them.
     `branch` keys the branch `branch_order` counts on -- `LEAD_THREAD` for the lead thread, None where no branch is
     established -- `kinded` says the source names each request's kind, so a `source_kind` of None is unknown rather
     than its only kind, and `disputed` names what two of its frames named apart -- `BRANCH`, `SESSION`, `KIND`, or
     `MODEL` -- so that it is established as neither, though it keeps the first one it kept; a request of two sessions is
     on no established branch, and `MODEL` also names a model attributed to a request from a process whose session it
-    is not in. `agent` is the subagent's agent its
+    is not in, or whose own model was refused. `agent` is the subagent's agent its
     frames named, an empty string where they named only ones its collector refused, so two requests naming two agents,
     or two refused ones, never share a branch; `session_refused` says it is in a session its collector refused -- its
-    frames named only such sessions, or named none in a process that did -- so its `session` is none it kept, whatever
+    frames named only such sessions, or named none where the process's session is one it refused -- so its `session` is
+    none it kept, whatever
     session its identity falls back to; and `own_session` says it can be in its process's own session, one whose frames
     named a session the process's cannot be (`one_name`) being no request of that process's lead thread. None of the six
     is serialized, and the `*_established` properties read each of the first three together with the field it
@@ -218,7 +185,7 @@ class RequestObservation:
 
     @property
     def session(self) -> str | None:
-        """The session it is in, as `one_name` reads it: an empty string where its frames named only refused ones."""
+        """The session it is in, as `one_name` reads it: an empty string where its collector refused it."""
         return "" if self.session_refused else self.identity.session_id
 
     @property
@@ -230,9 +197,6 @@ class RequestObservation:
     def shares_branch(self, other: RequestObservation) -> bool:
         """Whether the two are established on one branch: both placed on it, in no two sessions, their agents able to be
         one.
-
-        Two requests naming two sessions, or two refused ones, are no one context, and two of one subagent call naming
-        two agents, or two refused ones, may be two subagents' as much as one's (`one_name`).
         """
         placed = self.branch_established and other.branch_established
         sessions = one_name(self.session, other.session)
@@ -247,8 +211,8 @@ class RequestObservation:
 
     @property
     def model_established(self) -> bool:
-        """Whether its model is established: one attributed other than the `unknown` placeholder, and no two of its
-        frames named two."""
+        """Whether its model is established: one attributed other than the `unknown` placeholder, and `MODEL` not
+        `disputed`."""
         attributed = self.attribution.model not in {None, protocol.UNKNOWN}
         return attributed and MODEL not in self.disputed
 
@@ -278,9 +242,10 @@ class RequestMarker:
 
     `conversation_id` names the conversation it bounds, and `parent_tool_use_id` the subagent call, or `turn_id` and
     `parent_turn_id` the child turn, whose branch it bounds where that is not the lead thread. `branch` keys that
-    branch as its collector keys the requests on it -- None where no branch is established -- and `read` names what it
-    was read from, each by its line, the agent it named, and its session: a compaction's own frame, or a model change's
-    own request and the one whose model it changes from. Neither is serialized.
+    branch as its collector keys the requests on it -- None where no branch is established -- and `read`, which the
+    Claude collector alone fills, names what it was read from, each by its line, the agent it named, and its session: a
+    compaction's own frame, or a model change's own request and the one whose model it changes from.
+    Neither is serialized.
     """
 
     kind: str
@@ -322,8 +287,9 @@ class RequestMarker:
 class UsageCheckpoint:
     """Aggregate usage the stream reported over a wider scope than one request; never a request itself.
 
-    `evidence` names each allowlisted counter the stream reported no usable count for, beside the state it is in, so
-    a counter reported as no count is never read as one it left out. `model` names the model a per-model total covers.
+    `evidence` names each allowlisted counter the stream reported as no usable count, or the total's own arithmetic
+    contradicts, beside the state it is in, so a counter reported as no count is never read as one it left out. `model`
+    names the model a per-model total covers.
     """
 
     kind: str

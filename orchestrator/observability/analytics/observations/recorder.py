@@ -2,51 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Record one reply's task snapshot, or one reviewer verdict's review batch, best-effort, behind one failure boundary.
 
-Where the sink is (`sink_path`) is read first, behind a guard of its own: a
-lookup that fails is warned of once and records nothing, so a caller that
-asks it before anything else is never handed an error. The whole path a reply
-then takes to the analytics sink runs inside one guard: decoding the
-attachment payloads the workflow located, redacting and bounding the telemetry copy,
-serializing the records, and appending them. The sink's own
+Where the sink is (`sink_path`) is read first, behind a guard of its own;
+decoding or reading through the append then runs inside one guard. The sink's own
 `append_jsonl_record` catches only a filesystem error, and only around the
 file -- a serialization error before it would reach the caller -- so this
 path writes its lines itself (`sink.write_jsonl_lines`) and catches
-everything. A step that fails before the append is named by the step --
-`parse_failed`, `redaction_failed`, or `serialization_failed` -- and recorded
-as a diagnostic of its own; where that write fails too, or the append itself
-is what failed -- the snapshot or a refused reply's diagnostic lost with it --
-the loss is logged once on the `orchestrator.analytics` channel, as
-`append_failed` where the append was refused, and nothing is written or tried
-again.
+every `Exception`. What a failed step leaves, and what a lost observation is
+owed, is the Task snapshot and Review batch records sections behind
+`docs/observability.md#analytics-sink-analytics_log_path`. A crash between a run
+and its append loses the observation too, and nothing later records it.
 
 The attachment is read off the reply exactly as the agent wrote it, so
 nothing the telemetry copy needs can repair or reshape the framing it is
-validated against. Only what a record carries is redacted, and before it is
-made storable, cut, or serialized (`redaction`): the decoded description, and
-each refused line's excerpt with every credential the whole reply holds
-masked, written raw or JSON-escaped. Every line written, a failed step's
-diagnostic included, is searched once more as serialized: a record whose line
-still holds a credential keeps no text (`records.serialized`), and a
-diagnostic still refused is a loss warned of like any other. A failed
-redaction leaves no text to excerpt, so its diagnostic carries none.
-
-A diagnostic's `counts` say how far the reading got: the attachment lines
-`found`, and how many were `readable` as a snapshot. They never claim a
-write: a reply's one record is one append, and a diagnostic of a failed step
-lands only where that record did not.
-
-A reviewer's verdict takes the same path (`record_review`): its reference is
-computed and its numbered findings read (`findings`), redacted against the
-whole feedback, bounded, and appended with their batch in one write
-(`reviews`). A step failing before the append tries to write the batch alone,
-its `diagnostics` naming the step, and is the one warning where that fails; a
-refused append is that warning alone, with nothing more written.
-
-Collection follows the analytics sink alone: with `ANALYTICS_LOG_PATH` off,
-no attachment or feedback is read, redacted, or written. It needs no usage
-parse, no trajectory sink, and no database; nothing reads an observation
-back, and a lost one -- a refused append, a crash between a run and its
-record -- is lost: no export, checkpoint, or agent run is owed for it.
+validated against.
 """
 from __future__ import annotations
 
@@ -61,7 +29,7 @@ from orchestrator.observability.analytics.observations import attachments, bound
 
 
 class Step(StrEnum):
-    """The steps one reply's recording passes through, each spelled as the category its failure is diagnosed as."""
+    """The steps a recording passes through, each spelled as its failure is: a diagnostic's category, or a warning's."""
 
     PARSE = "parse_failed"
     REDACTION = "redaction_failed"
@@ -70,10 +38,11 @@ class Step(StrEnum):
 
 
 def sink_path() -> Path | None:
-    """The file observations are written to: None where the analytics sink is off, or where that cannot be read.
+    """The file observations go to: None where the analytics sink is off, or where reading that raised an `Exception`.
 
-    Raises nothing: a lookup that fails is warned of once, and nothing is
-    recorded behind it. The warning is attempted once and its own failure lost
+    A lookup that raised one is warned of once, and nothing is
+    recorded behind it; the `SystemExit` a refused configuration raises as
+    it is imported passes through. The warning is attempted once and its own failure lost
     with the observation.
     """
     try:
@@ -90,7 +59,7 @@ def record_task_snapshot(run: records.ObservedRun, attachment: attachments.Attac
 
     `path` is what `sink_path` read; None records nothing and asks the reply
     nothing. Returns nothing and raises nothing: a recording that fails is a
-    diagnostic, or a warning where the diagnostic cannot be written.
+    diagnostic, or a warning where the append is refused or no diagnostic can be written.
     """
     if path is None:
         return
@@ -104,7 +73,7 @@ def record_review(
 
     `read` answers their reading. With the sink off (`sink_path`)
     neither the reference nor the feedback is read, and with it on both are
-    read inside the guard. Raises nothing: a step failing before the append
+    read inside the guard. Raises no `Exception`: a step failing before the append
     tries to write the batch alone, and is one warning where that fails too;
     a refused append is one warning, and nothing more is written.
     """
@@ -129,10 +98,8 @@ class _Recording:
     def _diagnose(self, error: Exception) -> None:
         """Write the diagnostic a failed step earns; warn once, and only, where nothing more can be written.
 
-        A refused append is that already: whatever it carried -- the snapshot,
-        the diagnostic of a refused reply, or a review's batch and findings --
-        is lost, and a second append would be the retry nothing owes, so it is
-        warned of and nothing else.
+        A refused append is that already: a second one would be the retry
+        nothing owes, so it is warned of and nothing else.
         """
         if self._step is Step.APPEND:
             self._warn(error, "nothing more was written")

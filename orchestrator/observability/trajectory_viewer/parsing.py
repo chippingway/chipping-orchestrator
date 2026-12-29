@@ -2,37 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one decoded JSONL object is read back as, and what it is not.
 
-This is where a line stops being untyped JSON and becomes the record the page
-renders. Two decisions are made once here: an object is only a run when it
-carries this viewer's event, so an audit line sharing the file is dismissed
-rather than rendered as an empty run; and the line's position in the file is
-what the record is stamped with, because the file is append-only and that
-position is the only thing two same-second records are ordered by.
+An object is only a run when it carries this viewer's event; any other reads as none.
 
-Everything else is narrowing. Each field goes through ``coercion`` rather than
-being trusted, and a step or a turn that cannot be read is dropped instead of
-raising, so a hand-edited entry costs its own row rather than the whole run. A
-usage summary that is missing or not an object reads as none, which is the one
-reading of a damaged line that still lets the rest of its run render.
+A step or a turn that cannot be read is dropped instead of raising, so a
+hand-edited entry costs its own row rather than the whole run.
 
-Two things are not narrowed here. What a usage record's cost and counters mean
-is the first: the run summary and each turn are handed whole to the usage
-owner's ``recorded_cost`` and ``recorded_tokens``, the readers every other
-surface reads a serialized usage record through. A record without that
-evidence, as every one an earlier build wrote, therefore reads with an unknown
-basis and completeness and an unknown cache overlap, and nothing is inferred
-in their place from its ``cost_source``, its backend, or its models. A token
-counter is read by the same owner's ``is_count`` rather than coerced: one the
-record carries no count for -- absent, null, negative, or spelled as a string
--- is None rather than zero, so the total a view reports is the one that
-owner's ``non_overlapping_total`` reads off the same line, unknown wherever an
-observed counter is.
-
-The process a record names is the second: its ``invocation`` is handed whole
-to the one reader of that encoding (``analytics/invocation_identity.py``), the
-one the analytics read of recent agent runs takes it back through too, so a
-record without one, as every one an earlier build wrote, names no process
-rather than one guessed from its session id or round counters.
+How a record's cost, counters, and process identity are read is in the
+"Trajectory viewer" section behind `docs/observability.md#trajectory-sink-trajectory_log_path`.
 """
 
 from __future__ import annotations

@@ -6,14 +6,7 @@ An issue reaches its end by entering one of two stages -- `done` for merged or
 closed successfully, `rejected` for closed without a merge -- so this read is
 about `stage_enter` rows and nothing else. The event is pinned rather than
 filtered, and the caller's own event selection only decides whether the read
-runs at all: a selection that leaves `stage_enter` out has nothing here to
-count, so the read answers with no days rather than an empty scan.
-
-The stage selection narrows instead of replacing. A caller that named
-non-terminal stages is asking about work in flight, so intersecting its
-selection with the two terminals leaves nothing and the read short-circuits;
-naming one terminal narrows the scan to that one. Days come back ascending
-because a throughput chart is read left to right.
+runs at all.
 """
 
 from __future__ import annotations
@@ -57,7 +50,7 @@ def throughput_rows(
     query: ReadQuery,
     filters: WindowFilters,
 ) -> list[ThroughputDayRow]:
-    """Return one resolved / rejected pair per day in the selected window."""
+    """Return one resolved / rejected pair per selected day that recorded either, oldest first."""
     if filters.events is not None and "stage_enter" not in filters.events:
         return []
     active_stages = selected_throughput_stages(filters.stages)

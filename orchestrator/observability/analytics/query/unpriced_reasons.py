@@ -2,16 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Why a window's unpriced runs have no complete amount, counted by model and reason over the whole filtered selection.
 
-A run's reasons are the `unpriced_reasons` its `agent_exit` record carried into the `extras` blob, which neither the
-agent-run view nor the rollup holds, so this read scans the events table and pins `event = 'agent_exit'` itself, as
-the recent-run read does -- but uncapped, so a count covers every unpriced run the filters select rather than the
-newest few the run listing shows. A run is unpriced where the sync filed its completeness as `incomplete`; a run with
-no cost evidence is no unpriced run, so it is counted nowhere here.
-
-Each `{"model", "reason"}` entry counts its run once under that pair, so a run giving two reasons is counted under
-both, and the rows overlap rather than add up to the unpriced runs. Only what the current producer writes is a reason:
-an entry that is no object, names no model, or gives a reason outside the usage owner's vocabulary (`usage.unpriced`)
-is none. An unpriced run whose record states no reason that way -- every one an earlier build recorded -- is counted
+Only what the current producer writes is a reason: an `unpriced_reasons` entry
+that is no object, names no model, or gives a reason outside the usage owner's vocabulary (`usage.unpriced`)
+is none. An unpriced run whose record states no reason that way is counted
 with no reason under each model its `models` names, `unknown` where it names none, and nothing re-estimates it.
 """
 

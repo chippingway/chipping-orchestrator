@@ -2,32 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one place the analytics page explains its money: the collapsed Cost details section under the filter bar.
 
-Every amount elsewhere on the page is its figure and, where it needs one, a
-short status of its own (``spend_text``). What those figures are made of is
-said here, once, rather than beside each of them: what a CLI-reported amount
-and a provider's API token estimate are -- neither of them a verified charge --
-what a total mixing them is, what every status on the page means, and that a
-token-share split of a bar is an allocation rather than a measured cache charge.
-
-The section also states the selection itself, read off the same first-wave
-summary the topbar and the tiles are, so it moves with every filter: the
-selection's amount and status, each source's own part of it with the dates an
-estimate's rates were verified on, the runs counted by how much of their usage
-was priced, and the bar sizing the selection by the cost source each run
-recorded. A selection whose runs left that much of it unpriced or only partly
-priced -- `UNPRICED_WARNING_THRESHOLD` of its runs or more -- says so in the
-section's own label, so the warning is read without opening it and is raised
-nowhere else. Why those runs have no complete amount is said here too, from a
-first-wave read of its own over the whole selection, uncapped: the runs counted
-under each model and each reason their records give (``unpriced_text``), the
-runs recorded with none counted as ``Reason unavailable``, and every reason
-explained once beneath.
-
 The body is one HTML block handed to ``st.markdown(unsafe_allow_html=True)``:
 Markdown would read a pair of dollar amounts as a formula, and a block opened
 by a tag and holding no blank line is passed through untouched. Every caller
-string reaching it is escaped. Streamlit and the theme are the caller's,
-carried in the modules shape, so this owner imports neither.
+string reaching it is escaped.
 """
 from __future__ import annotations
 
@@ -45,7 +23,6 @@ UNPRICED_WARNING_THRESHOLD = 0.1
 
 _SEPARATOR = " · "
 
-# What each source an amount can come from is.
 _SOURCES = (
     ("CLI-reported", (
         "The dollar amount the agent CLI printed for a run. Nothing checks it against an invoice, a subscription, or"
@@ -63,7 +40,6 @@ _SOURCES = (
     ("Basis unknown", "An amount recorded without cost evidence, so nothing states which source it came from."),
 )
 
-# What each status a value can carry means.
 _STATUSES = (
     ("No label", (
         "Every run behind the value has an amount covering all its usage. A $0.00 with no label is a genuine zero."
@@ -112,7 +88,6 @@ _STATUSES_LEAD = "Each value shows its amount and, where needed, one of these st
 
 _REASONS_LEAD = "An unpriced run records why it has no complete amount, as one or more of these reasons:"
 
-# One glossary entry: the term, then what it means.
 _TERM_HTML = "<li><b>{0}</b>: {1}</li>"
 
 

@@ -2,25 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one run is identified by on the page, in a tile, a row, and a label.
 
-Three renderings of the same record, each for a different question. The
-metadata grid answers "what was this run" once a run is open, and it omits a
-field the record never carried rather than drawing an empty tile -- a blank
-review round and a review round of zero are different facts. The overview table
-answers "which run do I want" across a whole read, in the order the read handed
-them over. The picker label is that same choice narrowed to one cohort, where
-the repository and issue have already been chosen above it.
+The metadata grid omits a field the record never carried rather than drawing an empty tile -- a blank
+review round and a review round of zero are different facts.
 
-A fixture is marked in the two places an operator chooses from: a tagged,
-dimmed table row and a prefixed label. The tell itself is the record's own, so
-what is decided here is only how it reads.
-
-A table row also says what the run used and cost, read off the run summary
-alone: the non-overlapping token total, or ``unknown`` where the record's
-evidence cannot settle it, and the run's own cost worded by ``cost_text`` with
-its basis and any completeness qualifier, so a row never shows a bare amount
-an operator could take for complete spend on an unnamed basis.
-
-Every value that reaches the markup is escaped first: a page writes these with
+Record text is escaped by the builder that writes it into markup, here and in
+the viewer's other markup owners: a page writes these with
 ``unsafe_allow_html=True``, and a repository name, a tool name, and a skill
 name are all record text this viewer does not own.
 """
@@ -65,7 +51,7 @@ def labeled_chips_html(
     names: Sequence[str],
     empty_marker: str = "",
 ) -> str:
-    """Render one labeled chip row, or nothing where there is no marker."""
+    """Render one labeled chip row, or nothing where it has neither a name nor a marker."""
     if names:
         chips = "".join(
             f'<span class="orch-traj-chip">{html.escape(name)}</span>'

@@ -3,32 +3,10 @@
 """The turns a Codex native session log opens, which of them an invocation opened, and the turn each usage line settles
 in, within the child turn bound.
 
-A `task_started` opens a turn. One whose `turn_attribution` names a `parent_turn_id` is a child turn run inside the log,
-its requests a branch of their own; one naming none is a root turn of the session's own thread, and opening it abandons
-every turn still open, since the thread has moved on -- a turn an earlier process left unfinished is never taken for
-this one's. A `task_complete` or `turn_aborted` closes the turn it names, and a turn the invocation opened that none
-closed -- a child turn its parent finished without included -- never finished. A `turn_attribution` that is no object,
-or names a parent this reading could not read, is malformed metadata and leaves the turn's parentage unproven: it
-abandons no open turn, and no request settles in it.
-
-A usage line settles in a turn. A usage record settles in the open turn it names, else in the innermost open one; a
-`token_count` in the turn the usage records written since the last report name, where that turn is still open, or else
-in the one open turn: a record whose turn closed since tells nothing of it. Where several are open -- a parent and its
-child included -- and no record names one, or records name two still open, nothing tells which turn the report is, and
-it is placed in none (`UNPLACED`); so is a record naming a turn whose id this reading refused -- no string, or one too
-long to keep -- which is no record naming none, and the report after it. The
-invocation opens its own turns before it settles any usage in them, so its usage settled in no turn it opened -- none
-open at all, the innermost open one being an earlier process's, a turn left unfinished, say, that a resume printing no
-turn never replaced, or a usage record naming a turn the invocation never opened -- and a child turn it starts from a
-turn it did not open were written by another process past the count its launch took, which `Turns.intruded` records.
-
-A line no reading could place could have opened or closed any turn, the invocation's own root turn included, so past it
-which turns are open is unknown (`Turns.lost`): no usage record or report is placed in any, and neither a usage line nor
-a child turn's start proves another process wrote it, until a root turn opens, leaving itself alone open. What is kept
-stays bounded: a child turn's start repeated opens it once, and past `MAX_BRANCHES` child turns named, or open at once,
-no later child turn is kept, which `Turns.overflowed` records. A turn refused could make any request after it, its
-parent's own included, so from there on no usage line is placed in any turn, and no child turn's start -- one of the
-refused turn's, say -- is taken for another process's.
+A root turn abandons every turn still open, since the thread has moved on, so past one a turn an earlier process left
+unfinished is never taken for this one's; and a usage line nothing places is settled in none (`UNPLACED`) rather than
+guessed into one. The rules are in the "Codex requests" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -51,7 +29,8 @@ class Turn:
 
     @property
     def branch(self) -> str | None:
-        """The branch its requests are kept under: its own where it is a child, the thread's otherwise."""
+        """The key of the branch its requests are kept under: its id where it is a child, else None, the thread's; an
+        `unnamed_child` reads None too, though no branch is its."""
         return None if self.parent_turn_id is None else self.turn_id
 
     @property
@@ -61,23 +40,23 @@ class Turn:
 
     @property
     def unplaced(self) -> bool:
-        """Whether its attribution named a parent this reading could not read: neither root nor child is proven."""
+        """Whether its attribution could not be read: neither root nor child is proven."""
         return self.parent_turn_id == request_scan.REFUSED
 
 
-# What a `token_count` settles in where nothing tells which of several open turns is its own.
+# What a usage line settles in where nothing tells which turn is its own.
 UNPLACED = Turn(None, None, own=False)
 
 
 @dataclass
 class Records:
-    """The turns the usage records since the last `token_count` named, which that report's request settled in.
+    """The turns the usage records since the last `token_count` with an `info` named, which the next one's request
+    settled in.
 
     The CLI writes a request's usage record just before the `token_count` reporting it, while its turn is open, so the
     turn a record names is the one its report belongs to -- unless records naming two turns still open came before one
-    report, which leaves it unknown. A record naming a turn closed since is one whose report never came, and tells
-    nothing of a later one, so only the records naming a turn still open are kept: never more than the turns open.
-    Where no record names one, only a single open turn places a report.
+    report, which leaves it unknown. A record naming a turn closed since tells nothing of the report after it, so only
+    the ones naming a turn still open place one.
     """
 
     named: list[Turn] = field(default_factory=list)
@@ -96,7 +75,7 @@ class Records:
         """The turn a `token_count` settles in, the records noted for it spent: the one they named still open, or else
         the one open turn -- `UNPLACED` where they name two still open or one refused, none names one of several open
         turns, a parent and its child included, since any of them could have made the request, or the turns open are
-        `untracked`: lost, or past the child turn bound.
+        `untracked`: lost, or past the child turn bound; or where the turn it falls to has no proven parentage.
         """
         live = [turn for turn in self.named if turn in opened]
         unknown = self.refused or untracked or len(live) > 1
@@ -114,7 +93,8 @@ class Turns:
     """The turns open as the log is read, the child turns it named, and the root turns the invocation opened.
 
     `children` maps each child turn named to the turn it was started from, `own_children` the invocation's own among
-    them, `unclosed` counts the invocation's turns abandoned unfinished, `unnamed` its child turns naming no id,
+    them whose parentage is proven, `unclosed` counts the invocation's turns abandoned unfinished, `unnamed` its child
+    turns naming no id,
     `refused` its child turns started past the child turn bound, and `uncertain` its turns whose parentage is unproven,
     and `records` correlates usage records with the reports after them. `lost` is whether a line no reading could place
     came since the last root turn opened: it could have opened or closed any turn, so which turns are open is unknown,
@@ -140,15 +120,11 @@ class Turns:
     def start(self, payload: dict[str, Any], own: bool) -> None:
         """Open the turn a `task_started` names: a root turn abandoning every open one, or a child beside them.
 
-        A child turn already open is opened once, however often its start repeats. Past the child turn bound -- on
-        the children named, or on the ones open at once -- no later request can be told apart from its parent's, so
-        none is attributed from there on, and the invocation's child turn refused is counted, whether or not a request
-        follows it. The invocation starts a child only from a turn it opened, so its child of any other parent -- an
-        earlier process's, or one not open -- is another process's, which `intruded` records, unless which turns are
-        open is `lost`, since the parent's own start could be the line no reading placed, or `overflowed`, since the
-        parent could be a turn the bound refused. A turn whose parentage is
-        unproven abandons nothing and settles no request, and the invocation's is `uncertain`: a root turn of its own,
-        or not. A root turn leaves itself alone open, which is known again after a line no reading could place.
+        A child turn already open is opened once, however often its start repeats, and one past the child turn bound is
+        refused, `overflowed` from there on. The invocation's child of a turn that is none of its own
+        still open is another process's, `intruded`, a repeated start included, unless the turns are `lost` or
+        `overflowed`, since its parent's own start could be the line no
+        reading placed, or its parent a turn the bound refused.
         """
         turn_id = self.metadata.text(payload.get(TURN_ID))
         turn = Turn(turn_id, self._parent(payload), own)
@@ -179,17 +155,13 @@ class Turns:
             self.open = [turn for turn in self.open if turn.turn_id != turn_id]
 
     def current(self, own: bool, turn_id: str | None = None, report: bool = False) -> Turn | None:
-        """The turn a usage line settles in, or None for the thread with no turn open.
+        """The turn a usage line settles in: `UNPLACED` where nothing tells which, None where it settles in none open.
 
-        A usage record settles in the open turn it names, noted for the report after it; a `token_count` (`report`)
-        in the turn the records before it named, as `Records` takes it -- `UNPLACED` where nothing tells overlapping
-        turns apart -- and any other line in the innermost open turn. A record naming a turn whose id was `REFUSED`,
-        and the report after it, settle in none, and so does every usage line while which turns are open is `lost`,
-        and every one once the child turns `overflowed`.
-        The invocation opens its own turns before it settles anything in them, so, where the turns open are known,
-        its line settling usage in no turn it opened -- none open at all, an earlier process's, or one it names that is
-        not open -- is another process's, appended past the count: `intruded` records it, and the line settles in no
-        turn.
+        A usage record settles in the open turn it names, noted for the report after it, or, naming none, in the
+        innermost open one; a `token_count` (`report`) in the one `Records.take` gives. The invocation opens its own
+        turns before it settles anything in them, so its line settling usage in no turn it opened -- none open at all,
+        an earlier process's, or one it names that is not open -- is another process's, appended past the count, which
+        `intruded` records, unless nothing tells which turn it is.
         """
         settled = _settling(self, turn_id, report)
         if settled is UNPLACED:
@@ -209,11 +181,7 @@ class Turns:
         return opened[0] if opened else None
 
     def abandon(self) -> None:
-        """Count the invocation's turns still open as never closed, and close every open turn.
-
-        A child turn its parent finished without is as unfinished as a root turn no line closed, whatever requests
-        it settled before.
-        """
+        """Count the invocation's turns still open as never closed, and close every open turn."""
         self.unclosed += sum(turn.own for turn in self.open)
         self.open = []
 
@@ -252,10 +220,7 @@ class Turns:
 
 
 def _settling(turns: Turns, turn_id: str | None, report: bool) -> Turn | None:
-    """The turn a usage line names or falls to, before whether the invocation opened it is judged: `UNPLACED` for a
-    record naming a turn by a `REFUSED` id, and for any usage line while which turns are open is lost or past the child
-    turn bound.
-    """
+    """The turn a usage line names or falls to, before whether the invocation opened it is judged."""
     if turn_id == request_scan.REFUSED:
         turns.records.refuse()
         return UNPLACED

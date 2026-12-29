@@ -2,25 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Asking one window for its totals and both its breakdowns at once.
 
-A page frames a window with three answers -- what it totalled, how the events
-split, how the stages split -- and this is the single query all three come back
-from. The CTE applies the window predicate once and the three `UNION ALL`
+The CTE applies the window predicate once and the three `UNION ALL`
 branches read it back tagged by a `kind` discriminator, so a page pays one
 round-trip instead of three scans of the same day range.
 
-Three shapes in the SELECT list are load-bearing rather than incidental. GitHub
+Two shapes in the SELECT list are load-bearing rather than incidental. GitHub
 issue numbers are only unique within a repository, so the distinct-issue count
 is over `(repo, issue)` pairs -- counting bare `issue` would collapse
 `owner/a#1` and `owner/b#1` into one. The agent-run counters narrow to
 `event = 'agent_exit'`, so a non-exit bucket that happens to carry an exit code
-never inflates them. And spend and tokens are the shared rollup reductions,
-`cost_cohorts.ROLLUP_COST_COHORT_SQL` and `token_totals.ROLLUP_TOKEN_TOTAL_SQL`,
-rather than a sum of `total_cost_usd` or of the raw token columns: the first
-would hand back one amount whatever its basis or completeness, and the second
-would count a Codex run's cached input twice. The breakdown branches pad every
-one of those cells with a NULL, so the union stays one width.
+never inflates them.
 
-Neither branch is ordered in SQL. The ranking a page reads them in is applied
+Neither breakdown branch is ordered in SQL. The ranking a page reads them in is applied
 after the query, which leaves PostgreSQL free to pick an aggregate plan without
 an ordering constraint on top of it.
 """

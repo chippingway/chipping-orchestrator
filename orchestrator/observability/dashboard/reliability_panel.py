@@ -2,42 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Where a window's money went, beside whether the runs behind it held up.
 
-The two columns are paired because the second qualifies the first: a
-repository leading the window's spend reads one way on its own and another
-once the runs that spend came from are known to have failed or timed out. The
-split is 7:5 the way the comparisons above it are, with the repository ranking
+The columns are split 7:5, with the repository ranking
 in the wider column, since a bar labelled by a repository needs the gutter that
 six short tiles and a day strip do not.
-
-The repository ranking closes on a note beneath it: what its bars add up to,
-worded on one line the way every amount on the page is -- the figure and the
-short status its runs earn -- so the total is read beside the chart rather than
-only on hover.
-
-The narrow column carries a strip of tiles over a per-day figure rather than
-one or the other, because run health and delivery are the same question asked
-twice: the tiles say what the window's runs came to, and the bars beneath them
-say when the issues those runs resolved actually landed.
-
-That figure is handed the window's own bounds so a day nothing resolved on
-stands as a zero bar rather than dropping off the axis. The closing bound is
-the day before the window ends, because the window is half-open -- every read
-beneath the page is issued under `ts < end` -- so drawing through `end` itself
-would add a trailing empty day no read covered.
-
-Streamlit and the theme are the caller's, carried in the page-state shape this
-section is handed rather than named here, which is what keeps a card set and
-tinted the way the chrome around it is. Both figures come off the chart owners
-directly, the way the headers come off the markup owner and the tiles' numbers
-off the KPI owner: a panel is the card and the figure inside it together, and a
-builder handed in would let one column be assembled from a chart family the
-column beside it was not. Neither builder names Plotly at module scope, so
-importing this owner still works in the default install that does not carry it.
-
-The Plotly configuration is read off the owner that holds it at call time
-rather than bound here: it is the same decision for every figure on the page,
-and it is handed over as a plain dict since that owner publishes a read-only
-proxy Plotly cannot serialize.
 """
 from __future__ import annotations
 

@@ -2,49 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The top of the page, and the load the choices made there open.
 
-Everything an operator narrows a run of the analytics page with is decided
-here, in one pass, before the first read is issued: the sidebar the rows are
-picked in, the zone their timestamps are read against, the bar the days are
-picked in, and the staged plan the panels below are then drawn from. Keeping
-the narrowing and the staging in one owner is what makes them one description
--- the selections are normalized into the filters every shape carries, those
-filters are hashed into the pair of cache keys the two waves are bound to, and
-nothing in between can narrow one without narrowing the other.
-
-The sidebar and the bar answer different questions about the same window --
-which rows it holds, and which days -- so the selections come back raw and are
-normalized in a single place afterwards. Three of those normalizations are the
-point of it. ``All`` in the repository box is the absence of a repository
-rather than a repository named ``All``. The two multiselects are read
-asymmetrically, and by column rather than by preference: an event is recorded
-on every row, so that selection maps straight through and a box still holding
-everything narrows nothing, while a stage is optional and the box offers only
-the stages actually recorded -- so a stage selection still holding everything
-collapses to no clause at all, which is what keeps the rows carrying no stage
-inside the window a default page reports. Clearing either box is the clause
-matching nothing rather than the absence of one, since an operator who unticked
-every value is asking for exactly that. The issue box is free text, so ``123``
-and ``#123`` are the same number and anything else is no number.
-
-The slot the topbar is written into is taken between the two. The banner above
-the filter line reports counts the first wave has not answered yet, so the
-page holds a placeholder for it here and writes it once those reads come back.
-
-The zone is the one selection this owner does not draw. The card that offers it
-sits at the foot of the page while the read it changes is bound at the top, so
-it travels through the session: seeded on the first render, read back on every
-one after, and passed beside the filters rather than inside them, since an
-offset moves which cell a row is counted into rather than which rows the window
-holds.
-
-The clock a load is measured against is stamped as the plan is built rather
-than inside the dispatch that runs it. Nothing has been read by then, so the
-reading still covers every wave an operator waits through -- and the one path
-that skips that dispatch, the notice an empty window is answered with, has a
-reading to report its own load off.
-
-Streamlit is the caller's, reached through the modules shape rather than
-imported, so this owner stays testable without the optional dependency group.
+What each selection narrows is the filter contract in the dashboard section behind
+`docs/observability.md#dashboard-orchestratorappsanalytics_dashboardpy`.
 """
 from __future__ import annotations
 
@@ -129,10 +88,10 @@ def render_sidebar_filters(*, st: Any, options: Any) -> SidebarSelections:
 
 
 def timezone_choice(st: Any) -> int:
-    """Report the offset a run is displayed in, seeding it on first render."""
-    # The selectbox inside the activity card writes this key, so the seeding
-    # here is only ever the first render's -- and a page opened on a zone
-    # nobody has picked yet still reads its hours in one.
+    """Report the offset a run is displayed in, seeding it where the session holds none."""
+    # The selectbox inside the activity card writes this key; where the
+    # session holds none, the default seeded here is the zone the page reads
+    # its hours in.
     if "tz_offset_hours" not in st.session_state:
         st.session_state.tz_offset_hours = filters.DEFAULT_TZ_OFFSET_HOURS
     return int(st.session_state.tz_offset_hours)
@@ -143,7 +102,7 @@ def resolve_dashboard_filters(
     selections: SidebarSelections,
     options: Any,
 ) -> page_models.DashboardFilters:
-    """Normalize one sidebar pass into what every read is narrowed by.
+    """Normalize one sidebar pass into the filters the read waves and the issue trace are narrowed by.
 
     The typed issue number narrows the selection only once a repository is
     picked; it is kept beside the selection either way.
@@ -193,7 +152,7 @@ def prepare_dashboard_page(
     extent: Any,
     options: Any,
 ) -> page_models.DashboardPage:
-    """Draw those controls, then stage the load the choices narrow."""
+    """Draw those controls, then stage the load they narrow, its clock started before either wave is issued."""
     controls = render_dashboard_controls(modules, extent, options)
     readers = read_plan.widget_readers(
         st=modules.st,

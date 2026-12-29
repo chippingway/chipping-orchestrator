@@ -50,14 +50,16 @@ guard for the first, and the owner's own tests for each channel of the second, s
   owner as it reads. That holder is also the only place a knob is read out of `orchestrator.config`: the `.env` its
   import loads, and the `LOG_DIR` the default sink lives under. The holder imports it before parsing, whatever the
   launch environment exports; the parse of an unset path defers its own import to a call, and nothing on the append path
-  pays for either until a record is written. The sync alone reads two knobs without the holder: given both its source
+  pays for either until it first reads a knob off the holder.
+  The sync alone reads two knobs without the holder: given both its source
   and its destination, as arguments, exported variables, or settings in the `.env`, it still binds the holder first, and
   only where the configuration refuses, as an installed package's without `REPOS` does, calls the path's and the URL's
   parses itself for the ones no argument gives. That configuration loads its `.env` before it refuses, so the host's
   settings there, the libpq ones among them, still reach the driver, and a value exported or set there is the one the
   holder would bind. The one other reach into the configuration layer is not a knob at all: the trajectory writer and
-  the observation redaction each import the secret redactor inside the call that redacts, so a producer on either path
-  pays for the credential owner only once a record is actually written.
+  the observation redaction each import the secret redactor inside the call that redacts, so importing either loads no
+  credential owner; the first knob read off the holder does, sink on or off, since `orchestrator.config` imports that
+  owner itself.
 - **Operator log channels are spelled literally** rather than derived from `__name__`, because an operator's level
   and handler selection is keyed on them: `orchestrator.analytics` for a refused sink write or a lost observation,
   `orchestrator.analytics.sync` for a replay, `orchestrator.analytics.connection` for a read-path driver failure,
@@ -94,8 +96,8 @@ orchestrator/
                         finished agent run is summarized by before one of them writes
       query/            the read side of the Postgres target: the connection record a read runs on, the one
                         selection it narrows to, what it dials with, and the five families it is answered by — the
-                        events table, the day-bucketed rollup above it, the per-run breakdowns whose grouping key
-                        that rollup threw away, the skill facts recorded in an `agent_exit` row's `extras`, and the
+                        events table, the day-bucketed rollup above it, the per-run breakdowns that rollup does
+                        not answer, the skill facts recorded in an `agent_exit` row's `extras`, and the
                         review observations linked to the runs that name them — each over frozen result models a
                         caller can consume with no driver installed
       sync/             the JSONL → Postgres replay and the `-m` command an operator schedules: what a record must
@@ -106,7 +108,7 @@ orchestrator/
                         Codex launch observation and the bounded lookup and read of a Codex run's native session log,
                         and the fail-open write the whole of it rides, beside the request collection made once per
                         exit, before the usage parse and either record and under a guard of its own -- a Codex run's
-                        whatever the sink, since its estimate prices each request the collection sizes -- which the
+                        whatever the sink, since its estimate can price each request the collection sizes -- which the
                         baseline `agent_exit` record reads its compaction count off while the sink is on
     usage/              the provider payload parsers, publishing the parser surface and the result types it returns
                         (`__all__`): token and cost metering, skill evidence, and per-run trajectories, one family

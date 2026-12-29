@@ -2,22 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Dated API price rows and the bounded model lookup over them.
 
-A row prices one model at its provider's Standard first-party API list rates, in USD per million tokens. It answers
-to its canonical model ID and to the documented aliases and published snapshot IDs listed beside it, each compared
-whole: no prefix, substring, or suffix of a listed ID resolves, so an unknown version or an arbitrary suffix stays
-unpriced rather than inheriting a neighbour's rates. A rate the provider does not publish is absent from the map, so
-tokens of that class leave the estimate unknown instead of borrowing another class's rate.
-
-Every row records the date its rates were last checked against the provider's pricing page (`verified_on`). A
-provider-scheduled change is two rows of one ID over consecutive inclusive `starting` / `through` intervals; a row
-carrying either bound resolves only for a usage date inside it, never for a caller with no date. A provider page names
-a change's date and no time zone, so a run is priced by a dated row only where that one row is in effect on every
-calendar date the run's `UsageSpan` touches in any time zone (`active_row_throughout`). `review_after` marks a
-published guarantee whose expiry calls for a recheck of the row; it changes no rate by itself.
+A row prices one model at its provider's Standard first-party API list rates, in USD per million tokens, a class the
+provider publishes no rate for absent from the map. Its `starting` and `through` dates are inclusive, and a row
+carrying either resolves only for a usage date inside them, never for a caller with no date.
 
 A row is dormant unless it is `active`: the catalogue resolves it, so its identity and rates can be read and tested,
-but the production estimates price only active rows. New rows stay dormant until the accounting that prices their
-provider's usage correctly lands.
+but the production estimates price only active rows. Which IDs a row answers to, how a run is priced over a scheduled
+change, and what `review_after` marks are in the "Price catalogue" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -138,7 +130,7 @@ def active_row(
     model: str,
     on: date | None = None,
 ) -> PriceRow | None:
-    """Return the row a production estimate may price `model` with, or None when it is unknown or dormant."""
+    """Return the active row in effect on `on` that a production estimate prices `model` with, or None without one."""
     row = resolve(rows, model, on)
     if row is None or not row.active:
         return None

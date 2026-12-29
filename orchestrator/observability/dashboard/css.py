@@ -2,18 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The stylesheet the analytics page injects to render its own chrome.
 
-One string, written out once at the top of the page through
-`st.markdown(unsafe_allow_html=True)`, so the topbar, filter bar, KPI strip,
-card grid, and insight banners carry the standalone mock's typography and
-spacing. Streamlit's own widgets -- the date inputs, the segmented radio
+Streamlit's own widgets -- the date inputs, the segmented radio
 groups, the bordered containers -- are reached through their `data-testid`
 containers, which is what lets the page dress the controls Streamlit draws
 instead of re-implementing them.
-
-Every token is interpolated from the palette and geometry owners rather than
-restated, so the CSS variables the chrome reads and the values the Plotly
-figures are built from cannot drift apart. Producing the string costs neither
-Streamlit nor Plotly, so an importer that never renders still loads cleanly.
 """
 from __future__ import annotations
 

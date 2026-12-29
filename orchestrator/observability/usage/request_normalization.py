@@ -2,24 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The common counters one request's usage is normalized into, whichever provider reported it.
 
-Providers spell a request's usage three ways. Codex's input already holds the cache reads it served
-(`cached_tokens` is a part of it); Claude counts ordinary input apart from both its cache reads and its cache writes,
-and reports each write twice -- in aggregate and split by lifetime; Antigravity counts ordinary input apart from its
-cache reads and reports no cache writes. A `Profile` states which of those a provider is, and `normalize` reads one
-request's raw counters into the same fields for all three: `context_input_tokens`, every token the request's context
-held -- the input, plus the cache reads beside it where the input leaves them out, plus on Claude each cache write
-once, its aggregate or its lifetime split but never both -- `output_tokens`, the cache breakdown,
-`reasoning_tokens`, a subset of the output on every profile, and `total_tokens`, the context input plus the output.
-The provider's own total stays apart as `source_total_tokens`: the common total is never derived from it.
-
-Every field carries its evidence. A field the source reported a usable count for is `observed`; one it reported
-nothing for is `missing`, never a zero; one whose report no count can be -- negative, a fraction, a boolean, a word,
-or a string no exact whole number reads as -- is `invalid`; one two reports of the same request disagree on, or one
-contradicting the counters it is a part of -- Codex's cache reads and writes together exceeding the input that holds
-them, or a source total smaller than the known counters it is the sum of, included -- is `conflicting`; and one the
-profile has no counter for at all is `unsupported`. A derived field is established only where each of its parts is
+A `Profile` states how a provider's input overlaps its cache, and `normalize` reads one request's raw counters into the
+same fields for each, every one beside its evidence. A derived field is established only where each of its parts is
 observed, and otherwise takes the weakest evidence among them, so nothing missing, invalid, or contradictory adds up
-to a count.
+to a count. What each field and state means is in the "Normalization" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -52,7 +39,7 @@ CACHE_WRITE_ONE_HOUR = protocol.CACHE_WRITE_ONE_HOUR
 REASONING = "reasoning"
 SOURCE_TOTAL = "source_total"
 _LIFETIMES = (CACHE_WRITE_FIVE_MIN, CACHE_WRITE_ONE_HOUR)
-# The most digits a string may spell a count in; a longer number is no token count, and is never expanded into one.
+# The most digits a count may have: a longer number is no token count, and one a string spells is never expanded.
 _MAX_COUNT_DIGITS = 30
 _MAX_COUNT = 10 ** _MAX_COUNT_DIGITS
 
@@ -80,12 +67,9 @@ class Reading:
     def of(cls, raw: Any) -> Reading:
         """Read one reported field: nothing is missing, and a report no count can be is invalid.
 
-        The value is judged before it is turned into a count. A whole, non-negative number -- or a string spelling
-        one, read exactly rather than through a float, so no rounding makes a fraction whole or changes a large count
-        -- is a count; a negative whole number keeps its number as raw evidence and is invalid; and a fraction, an
-        infinite or NaN value, a boolean, a word, or a number of more than `_MAX_COUNT_DIGITS` digits -- reported as
-        one or spelled -- is no count at all, never the zero or whole number truncating it would make, nor a count
-        whose sums no record could write.
+        The value is judged before it is turned into a count, so none is truncated into one, and none whose sums no
+        record could write is kept. A negative whole number of no more than `_MAX_COUNT_DIGITS` digits keeps its number
+        as raw evidence and is invalid; any other invalid value keeps none.
         """
         if raw is None:
             return cls()
@@ -130,11 +114,7 @@ Readings = Mapping[str, Reading]
 
 
 def _exact_whole(raw: str | Decimal) -> int | None:
-    """The whole number a string spells, or a `Decimal` is, exactly; None for a fraction, a non-number, or too long.
-
-    A `Decimal` is a number literal a decoder kept exact, so it is judged as the number it spells rather than as the
-    float it would have rounded to, the way a string is.
-    """
+    """The whole number a string spells, or a `Decimal` is, exactly; None for a fraction, a non-number, or too long."""
     try:
         number = Decimal(raw)
     except InvalidOperation:
@@ -223,13 +203,7 @@ class Profile:
         cache_write: Reading,
         split: Reading,
     ) -> tuple[Reading, Reading, Reading]:
-        """The cache reads, the writes, and their lifetime split, conflicting where the input cannot hold them.
-
-        On a profile whose input holds its cache, it holds the reads and the writes at once, so it is their sum the
-        input has to hold, not each alone. The writes are held at least at what is known of them: their settled count,
-        or, where that is unknown, the lifetimes reported so far -- a lower bound that can already exceed the input
-        while the writes themselves stay unknown. Each count taking part in the contradiction becomes conflicting.
-        """
+        """The cache reads, the writes, and their lifetime split, conflicting where the input cannot hold them."""
         cache_read = self.reading(readings, CACHE_READ)
         lifetimes = Reading.at_least(self.reading(readings, lifetime) for lifetime in _LIFETIMES)
         written = cache_write if cache_write.known else lifetimes
@@ -244,12 +218,7 @@ class Profile:
         )
 
     def cache_writes(self, readings: Readings) -> tuple[Reading, Reading]:
-        """The request's cache writes counted once, and its lifetime split, from the aggregate or the split.
-
-        The aggregate is what is written where it is reported; the split stands in only where the aggregate is
-        missing, and a split summing to anything but a reported aggregate, or one lifetime exceeding it, contradicts
-        it, leaving both unknown.
-        """
+        """The request's cache writes counted once, and its lifetime split, from the aggregate or the split."""
         aggregate = self.reading(readings, CACHE_WRITE)
         lifetimes = [self.reading(readings, lifetime) for lifetime in _LIFETIMES]
         split = Reading.summed(lifetimes)
@@ -261,11 +230,7 @@ class Profile:
         return aggregate, split
 
     def source_total(self, readings: Readings) -> Reading:
-        """The provider's own total, conflicting where the counters it is the sum of contradict it.
-
-        Where every part is known the total has to equal their sum; where one is not, the parts that are known still
-        establish what the total is at least, so a total smaller than them contradicts them all the same.
-        """
+        """The provider's own total, conflicting where the counters it is the sum of contradict it."""
         total = self.reading(readings, SOURCE_TOTAL)
         if not (self.total_parts and total.known):
             return total
@@ -312,7 +277,6 @@ class Profile:
 _EVERY_CACHE_COUNTER = frozenset((CACHE_READ, CACHE_WRITE, CACHE_WRITE_FIVE_MIN, CACHE_WRITE_ONE_HOUR))
 
 PROFILES = MappingProxyType({
-    # The input holds the cache reads (and any cache writes) it was served, so it is the context input alone.
     agent_backends.CODEX: Profile(
         "input-includes-cache",
         (INPUT,),
@@ -320,14 +284,11 @@ PROFILES = MappingProxyType({
         (INPUT, OUTPUT),
         cache_within_input=True,
     ),
-    # Ordinary input, cache reads, and cache writes are three classes; each write is counted once, and the thinking
-    # a message's final report breaks out sits inside its output.
     agent_backends.CLAUDE: Profile(
         "input-excludes-cache",
         (INPUT, CACHE_READ, CACHE_WRITE),
         frozenset((INPUT, OUTPUT, REASONING, *_EVERY_CACHE_COUNTER)),
     ),
-    # Ordinary input and cache reads are two classes, and no cache write is reported at all.
     agent_backends.AGY: Profile(
         "input-excludes-cache-reads",
         (INPUT, CACHE_READ),

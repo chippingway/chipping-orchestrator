@@ -1,11 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Codex frame payloads and their ordered trajectory steps.
-
-The item normalizers fill these records; the timeline builder merges them by
-item identity. A shared missing-field sentinel preserves earlier frame values
-when a later frame omits them.
-"""
+"""Codex frame payloads and their ordered trajectory steps."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,10 +20,11 @@ MISSING = object()
 class CodexItemPayloads:
     """The step family one item belongs to and the payloads it carries.
 
-    `MISSING` is what separates a field a frame did not carry from one it
-    carried empty: the builder merges frame by frame and only overwrites what
-    a frame actually reported, so a completed frame that omits a field leaves
-    the started frame's value standing.
+    `MISSING` marks a field a frame contributes nothing to: the builder
+    merges frame by frame and only overwrites what a frame contributed, so a
+    frame contributing nothing to a field leaves
+    the value already recorded standing, unless it replaces an unsupported
+    item's placeholder whole.
     """
 
     kind: str
@@ -41,11 +37,9 @@ class CodexItemPayloads:
         """Whether this frame's invocation replaces the one already recorded.
 
         An item codex republishes whole on every frame -- a plan, rewritten as
-        it is worked through -- is invoked once, by the frame that opened it,
-        so a later frame revises the outcome rather than the call. Every other
-        item is named by whichever frame filled the field last, which is how a
-        search that announces itself with an empty query is still recorded
-        under the one it ran.
+        it is worked through -- is invoked once, by the first frame that
+        carries it, so a later one can revise the outcome but not the call. Every other
+        item is named by whichever frame filled the field last.
         """
         if self.call_payload is MISSING:
             return False

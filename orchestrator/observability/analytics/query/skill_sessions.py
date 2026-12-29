@@ -2,42 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One logical session's identity, and the evidence gathered under it.
 
-Adoption is a per-session question, not a per-run one: an agent that resumes
-four times has adopted a skill once, not four times. A row's session is
-therefore its `resume_session_id` when it has one -- a continuation belongs to
-the session it continued -- its own `session_id` otherwise, and its primary key
-when it carries neither, so a run whose CLI yielded no id stays its own session
-rather than merging into one anonymous bucket. The primary key is stable across
-both scans below, so a shared ID-less row keys the same in each.
-
-Two scans here feed one aggregate, and they are scoped differently on purpose.
-The window scan is the reporting window as the caller selected it, and it
-decides *which* sessions are counted at all. The history scan then reads every
-finished run of those sessions before the window ends -- dropping the start
-bound and the stage filter, keeping the end bound -- because a skill loaded in
-an earlier stage or before the window still means the session adopted it, while
-a load after the window ends has not happened yet from this page's point of
-view. History rows for sessions the window never saw are dropped: their
-evidence belongs to a window nobody asked about.
-
-What a session accumulates is set-based on both sides, so folding a row twice
--- a window row is also returned by the history scan -- never double counts.
-Every skill it accumulates is a name/level pair read off the row that reported
-it, so an offer and a load are matched by provenance as well as by name.
-Availability is only ever what a row's `skills_available` array listed. The
-recorder drops that key wherever the run reported no offered set -- tracking
-off, or a stream that named none -- so a session none of whose rows carried it
-has unknown availability, and a load is never read as the offer it would have
-needed: such a session contributes no denominator, while its loads stay
-visible in the window diagnostics.
-
-A level the row left blank is filled from the repository's catalog before the
-pair is accumulated, and the caller hands that lookup in already scanned so
-both these scans read it the same. Every category takes the step -- a window
-load, an incidental reference, and a history row's offered set and loads alike
--- because filling one and not another is what would leave a session offered a
-`develop` at one level and credited with loading it at another, which reads as
-an offer nobody took up next to a load nobody was offered.
+How the window and history scans are scoped, and why the catalog's level fill
+reaches every category of evidence, is in the session-aware skill adoption
+section behind `docs/observability.md#analytics-sink-analytics_log_path`.
 """
 
 from __future__ import annotations
@@ -118,12 +85,7 @@ class SessionEvidence:
         row: Sequence[Any],
         provenance: SkillProvenance,
     ) -> None:
-        """Fold one history scan row's offered set and loads into this session.
-
-        Both are resolved against the row's own repository, so a session
-        offered a name its record left unclassified is credited with loading
-        that same definition rather than an `unknown` one beside it.
-        """
+        """Fold one history scan row's offered set and loads into this session."""
         repo = label_or_unknown(row[0])
         levels = row[8]
         self.observe(
@@ -146,12 +108,7 @@ def skill_window_run(
     row: Sequence[Any],
     provenance: SkillProvenance,
 ) -> SkillWindowRun:
-    """Project one window scan row onto its session, cohort, and skills.
-
-    Both the loads and the incidental references are resolved against the
-    row's own repository, so a claude run's unclassified names reach the
-    same cell whichever of the two categories reported them.
-    """
+    """Project one window scan row onto its session, cohort, and skills."""
     cohort = skill_cohort(row)
     levels = row[8]
     return SkillWindowRun(
@@ -188,7 +145,7 @@ def skill_history_rows(
     query: ReadQuery,
     filters: WindowFilters,
 ) -> list[tuple]:
-    """Scan every finished run before the window ends, at any stage."""
+    """Scan every finished run of the selected repo and issue before the window ends, at any stage."""
     history_where, history_bindings = build_window_where(
         filters.historical_scope(),
     )
@@ -214,13 +171,8 @@ def skill_session_evidence(
 ) -> dict[str, SessionEvidence]:
     """Gather each active session's before-window-end availability + loads.
 
-    Seeds one `SessionEvidence` per window session (a window row is itself
-    evidence observed before the end) so only sessions active in the window
-    are tracked, then folds in the history scan -- every `agent_exit` row
-    for those sessions before the window end, ignoring the window start and
-    stage filter -- so a load from a prior stage or from before the window
-    stays visible. History rows for sessions not seen in the window are
-    dropped: their evidence must not leak into the aggregate.
+    A window row is itself evidence observed before the end. History rows for
+    sessions not seen in the window are dropped: their evidence must not leak into the aggregate.
     """
     evidence: dict[str, SessionEvidence] = {}
     for run in window_runs:

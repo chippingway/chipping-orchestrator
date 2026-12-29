@@ -8,16 +8,6 @@ tokens come back on the same cell as the count, which is what lets the volume,
 spend, and token charts pivot one result instead of asking three times for the
 same window.
 
-Spend is the rollup's cost cohort (`cost_cohorts.ROLLUP_COST_COHORT_SQL`), so
-a day's amount keeps its bases and its completeness apart rather than summing
-`total_cost_usd`. Tokens are the runs' known non-overlapping totals with the
-runs whose total is unknown beside them (`token_totals.ROLLUP_TOKEN_TOTAL_SQL`),
-followed by the cache and output counters inside those known totals: a stack
-of uncached input, output, and cache drawn off those three is as tall as the
-known total, never a Codex run's cached input once in its input and again in
-its cache. The raw counter sums are not read at all, since only the evidence
-says which of them overlap.
-
 Rows come back ascending by day and then by event, so a chart reads its series
 left to right and stacks its bands in the same order on every redraw.
 """

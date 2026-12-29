@@ -4,16 +4,8 @@
 
 The series is aggregated off the agent-run view rather than assembled from the
 newest-runs read a table elsewhere on the page is drawn from, so every run in
-the window is counted instead of the capped subset that read returns -- a
-backend busy early in a long window would otherwise flatten toward zero as the
-cap trimmed its runs away. That keeps the per-day stack in lockstep with the
-cost line and the window totals beside it.
-
-Each band a chart stacks is one `(day, backend)` cell, and a run that recorded
-no backend buckets under `unknown` rather than dropping out of the day's total.
-A cell's volume is the runs' non-overlapping totals, so a Codex run's cached
-input is not counted a second time beside the input that holds it, and the runs
-whose total stays unknown are counted beside it rather than summed as zero.
+the window is counted instead of the capped subset that read returns. A run that
+recorded no backend buckets under `unknown` rather than dropping out of the day's total.
 """
 
 from __future__ import annotations

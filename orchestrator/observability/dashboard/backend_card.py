@@ -1,36 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a run on one backend is worth, and the card it is read off.
-
-One card per backend answers a single question -- what work on this agent
-costs -- so the readings behind it sit beside the markup rather than in the
-page drawing it. The spend is the backend's cost cohort, worded the way the
-overview words a window: the amount its runs state, or the status standing
-where they state none, with the short status its own amount earns beneath it
--- a subtotal, or an unknown completeness. Which sources the amount came from
-is the Cost details section's to say, not the card's.
-
-Three ratios follow: what a million tokens cost, what one run cost, and how
-much of the input side of the declared token totals went through the cache.
-The tokens are the runs' declared non-overlapping totals, so a Codex run's
-cached input is counted once, inside its input, and the cache share divides
-the cache counters inside those totals by the totals less their output. A
-ratio is never shown as though both of its sides were whole. One whose
-denominator is zero, whose numerator states no amount, or whose tokens are a
-subtotal -- the cost per token then divides the cost of runs whose tokens it
-does not count -- is unavailable and reads as a dash. A money ratio over an
-amount short of complete spend carries the amount's status, and a cache share
-over known totals leaving some run out says so; the count of those runs closes
-the card.
-
-The theme is a parameter rather than an import, the way every card builder on
-this page is handed one: a page resolves a single theme object and passes it
-down, so the border, the type, the token formatter, and the per-backend hue a
-card is drawn in are the ones the chrome and charts around it were drawn from.
-The backend name reaches this owner off the sink rather than out of this
-repository, so it is escaped into the markup a browser is asked to interpret,
-as is every worded figure and note.
-"""
+"""What a run on one backend is worth, and the card it is read off."""
 from __future__ import annotations
 
 import html

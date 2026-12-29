@@ -1,24 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The controls a read is narrowed by, and the narrowing they drive.
-
-Drawing the widgets and reading their answers back sit together so that what a
-control returns and what the run filter takes are decided in one place. Every
-"no clause" spelling is folded here: an unticked multiselect and the *All*
-repository choice both become ``None``, because an empty selection handed
-through as a filter would answer an operator who narrowed nothing with an empty
-table. The issue box takes ``#123`` as readily as ``123``, through the same
-parse the analytics page's issue filter is read with, so one spelling works on
-both pages.
-
-The fixture toggle is off by default and hides rather than deletes: a
-trajectory file inherited from a run with the sink enabled during the test suite
-carries synthetic records, and an operator has to be able to see them tagged
-before deciding to drop them.
-
-Streamlit is the caller's, handed in rather than imported, so this owner stays
-loadable in an install carrying no viewer dependencies at all.
-"""
+"""The controls a read is narrowed by, and the narrowing they drive."""
 
 from __future__ import annotations
 

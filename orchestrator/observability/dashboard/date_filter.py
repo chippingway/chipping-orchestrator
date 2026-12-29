@@ -2,30 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The bar a run of the page picks its reported window in.
 
-One owner for the window a preset opens the bar on, the two pickers an operator
-overrides it with, and the bar those are assembled into, because the three are
-one round trip: what the preset resolves to is what the pickers are seeded
-with, and what the pickers come back with is the window every read below is
-bounded by.
-
 The dates an operator reads and types are inclusive -- `To` is the last day the
 window covers -- while the reads underneath are bounded `ts < end`. So the end
 picker is seeded one day back from the half-open boundary and the pair is
-handed to ``windows.to_window``, which puts that day back. Both pickers are
-clamped to the recorded extent, because a window reaching past what the
-database holds is a panel drawn over days nobody wrote, and a preset that
-resolves to nothing -- `Custom`, or a window on an extent with no rows at all
--- falls back to the whole extent rather than to an empty bar.
-
-The preset is written back to the session only once the bar is drawn, so a
-rerun reopens the radio on the choice the operator just made. The fifth slot is
-handed back as an empty placeholder rather than filled here: the line restating
-what the filters narrowed to counts runs, which is not known until the first
-wave of reads comes back, so the caller writes it into that slot then.
-
-Streamlit is handed in rather than imported: it lives in the optional
-``dashboard`` dependency group, and the window this bar resolves to is testable
-without it.
+handed to ``windows.to_window``, which puts that day back.
 """
 from __future__ import annotations
 
@@ -41,7 +21,7 @@ def initial_filter_window(
     extent_min_d: date,
     extent_max_d: date,
 ) -> windows.DateWindow:
-    """The window the pickers open on: the preset's, or the whole extent."""
+    """The window the pickers open on: the preset's, or the whole extent where it names none."""
     return (
         windows.preset_window(preset_choice, extent)
         or windows.to_window(extent_min_d, extent_max_d)
@@ -80,7 +60,7 @@ def render_date_filter_bar(
     extent_min_d: date,
     extent_max_d: date,
 ) -> tuple[windows.DateWindow, Any]:
-    """Render the preset and date-range controls."""
+    """Draw the bar; return the window its pickers hold and the empty slot its filter line is written into."""
     if "preset" not in st.session_state:
         st.session_state.preset = windows.DEFAULT_PRESET
     with st.container(border=True):

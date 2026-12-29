@@ -1,45 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The chrome a page opens with, and the four tiles beneath it.
-
-The banner naming what the database holds, the line under the filter bar
-restating what a run narrowed that to, the pill one tile's move against the
-window before it is annotated with, and the strip all four tiles are assembled
-into sit in one owner because they are one band of markup: a tile carries the
-pill, and every class name across the band is one `css.py` writes rules for. A
-pill spelled in one module and the tile that carries it in another are two
-places the strip can stop agreeing with the stylesheet painting it.
-
-The banner's spend is the window's cost cohort, worded by ``spend_text``: the
-amount the runs state with its short status beside it where it has one, so the
-figure an operator reads first never passes a subtotal, an amount of unknown
-completeness, or a window with no run off as the window's whole spend. Which
-sources that amount came from is the Cost details section's to say, not the
-banner's. A tile carries the same kind of note under its value where the entry
-names one.
-
-What reaches the markup as caller text is handed to ``html.escape`` first: the
-banner's span label, spend figure, and spend status, and each tile's label,
-value, note, sub-line, and the note its pill is qualified by. A page writes
-this with ``unsafe_allow_html=True``, and a KPI label or an already-formatted
-amount is text the dashboard was given rather than text it owns. The readings
-beside them -- the repository, event, day, and run counts -- are integers and
-ISO dates a formatter rendered, so there is nothing in them to escape.
-
-A rise is painted red and a drop green, because the numbers a window is
-summarized by are costs. ``invert`` is for the readings where up is the good
-direction -- issues resolved, success rate -- and it swaps the color only: the
-arrow keeps following the value's sign, so which way a tile moved is never read
-off the hue alone. A pill's ``note`` is what the move has to be read with -- a
-subtotal on either side, two windows on different sources -- and it rides inside
-the pill, so the qualification cannot be dropped from the percentage it
-qualifies. A window with no prior to compare against, or one that did not move,
-renders no pill at all, because a placeholder in that slot reads as a control
-that does nothing.
-
-The banner is called with five keyword-only readings and gathers them into one
-request object, which words its span and spend.
-"""
+"""The chrome a page opens with, and the four tiles beneath it."""
 from __future__ import annotations
 
 import html
@@ -84,7 +45,7 @@ def plural_s(count: int) -> str:
 
 
 def delta_style(delta_value: float, invert: bool) -> tuple[str, str]:
-    """Pick the tone a move is painted in and the arrow it points with."""
+    """Pick a move's tone and arrow: a rise reads as a cost unless `invert`, and the arrow keeps the value's sign."""
     if delta_value > 0:
         return ("down" if invert else "up"), "▲"
     return ("up" if invert else "down"), "▼"
@@ -92,6 +53,7 @@ def delta_style(delta_value: float, invert: bool) -> tuple[str, str]:
 
 def delta_pill(delta: float | None, *, invert: bool = False, note: str = "") -> str:
     """Render a KPI delta pill, or nothing for a move that is None or zero."""
+    # A placeholder in this slot would read as a control that does nothing.
     if not delta:
         return ""
     css_class, arrow = delta_style(delta, invert)
@@ -110,7 +72,7 @@ def topbar_html(
     spend_in_range: CostCohort,
     fmt_num: Callable[[int], str],
 ) -> str:
-    """Render the topbar: the span of recorded data, its repo and event counts, and the window's spend."""
+    """Render the topbar: the span of recorded data, and the window's repo and event counts and spend."""
     request = TopbarRequest(
         extent=extent,
         distinct_repos=distinct_repos,

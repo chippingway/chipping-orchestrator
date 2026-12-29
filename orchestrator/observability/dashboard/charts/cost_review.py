@@ -3,55 +3,19 @@
 """The per-review-round split of a window's spend, first pass on top.
 
 One row per review round carrying two bars side by side: what development
-spent reaching that round and what review spent judging it. Each bar is as
-long as the amount its role's runs state and cut three ways by token share --
-the cache tokens' share of the runs' declared totals, the rest of them, and the
-amount of the runs whose total is unknown -- an allocation of the stated amount
-rather than a measured cache charge, named as such in the legend. The segments
-stack within their own bar, and only the outer one carries the text past it:
-the amount, or the word standing where the role's runs state none. The two
-roles are offset into groups of their own so they share a row rather than
-stacking into each other, and the legend is read back to front so its entries
+spent reaching that round and what review spent judging it. The legend is read back to front so its entries
 fall in the order the bars are drawn in.
 
 Rounds are ordered by the round itself rather than by spend, because a round
 number is an ordinal and what the panel is read for is the shape of the rework
 curve -- ranking the rows by cost would hide it. A bucket the window holds no
-rows for drops out rather than drawing an empty row, and the runs that carried
-no round at all come last under a label of their own: they are unattributed
-rather than late. Under the round's label each role gets a line of its own,
-development above review as their bars are drawn: its run count and the status
-its own runs earn. The bars beside it are drawn from two different populations,
+rows for drops out rather than drawing an empty row.
+Each role has a line of its own under the label: the bars are drawn from two different populations,
 so one combined count would explain neither, and one folded status would be
 read as both bars' -- development can be a subtotal where review's completeness
 is unknown. The status sits on the label rather than past the bar because the
 gutter grows to fit what a label holds, while the text past the longest bar has
-only the panel's fixed right margin. Each bar's hover carries its role's whole
-cost for the round, worded as the overview words it.
-
-Both split segments of a role's bar are tinted from that role's one hue, the
-same treatment the per-stage split gives its own and reached from there rather
-than restated, so a cache share here and one on the panel beside it are the
-same shade. A row carries two bars rather than one, so the panel is sized by a
-row height of its own rather than the shared default, and the rows are laid
-out bottom-up, because a Plotly bar axis draws the first row at the bottom and
-the initial pass belongs on top. Both roles' segments make up to six legend
-lines, listed one a line in a band above the bars; `review_panel_height` is the
-height a window's rounds need beneath that band, which is what a caller pinning
-this split beside another sizes the pair by, since a band taken out of a pinned
-height the rows were counted into would leave their two-line labels too little
-room to stay apart.
-
-A window with nothing to draw is the shared placeholder at the height the
-ranking owner pins an empty cost panel to, which is the one value taken from
-there. It answers in two ways rather than one: no rows at all is a filter that
-matched no agent exits, while rows carrying neither development nor review
-runs is a window whose spend was all something else. An operator told "no
-data" for the second would go looking for a broken query.
-
-Plotly lives in the optional `dashboard` dependency group, so the figure is
-built with an import inside the call: importing this owner has to work in the
-default install, which does not carry it.
+only the panel's fixed right margin.
 """
 from __future__ import annotations
 
@@ -129,7 +93,7 @@ def role_cost_bars(
 def review_cost_bars(
     rows: Sequence[ReviewRoundBucketRow],
 ) -> ReviewCostBars | None:
-    """Order the rounds bottom-up, label them, and split each role, or answer nothing."""
+    """Order the rounds bottom-up, label and split them; None where no row names a `REVIEW_ROUND_ORDER` bucket."""
     by_bucket = {row.bucket: row for row in rows}
     ordered = [
         by_bucket[bucket]

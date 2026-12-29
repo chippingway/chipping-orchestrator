@@ -2,20 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The seven reads answered off the day-bucketed rollup rather than the events.
 
-Each one takes the `WindowFilters` it narrows by and the `ReadConnection` it
-runs on, and hands the filtered window to the projection owner beside it
-through the shared skeleton in `requests`, which answers an unconfigured
-database and an excluded selection with the read's empty model.
-
 A window bounded by whole days is what these seven have in common, and what
-lets them scan the rollup instead of the events table: a page framing a window
-asks for totals, a comparison against the window before it, a daily series, and
-the stage, backend, repository, and throughput breakdowns across it -- none of
-which needs a row's own timestamp.
-
-A backend comparison is about finished runs, so an event selection that
-excludes `agent_exit` returns nothing without dialing: the pinned filter under
-it could never match.
+lets them scan the rollup instead of the events table: none of them
+needs a row's own timestamp.
 """
 
 from __future__ import annotations

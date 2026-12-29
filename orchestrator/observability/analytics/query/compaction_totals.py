@@ -2,21 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """How many context compactions a window's runs were observed to make, over the whole filtered selection.
 
-A run's count and its coverage are the `compaction_count` and `compaction_coverage` its `agent_exit` record carried
-into the `extras` blob, which neither the agent-run view nor the rollup holds, so this read scans the events table and
-pins `event = 'agent_exit'` itself, as the unpriced-reason count does -- uncapped, so the total covers every run the
-filters select rather than the newest few the run listing shows.
-
 A run is read only in the shape the current producer writes (`usage.request_compactions`): a `complete` or `partial`
 coverage beside a count that is a JSON number spelling a whole count of zero or more, or an `unavailable` coverage
-beside no count at all. Every other run -- one an earlier build recorded, one recorded with the trajectory sink off,
-and one whose fields are malformed -- is unknown: counted among the selection's runs and in no class, and nothing
-infers a count for it.
-
-The result is carried the way a cost is, never as one number (`CompactionTotals`): the runs are counted by the
-coverage each states, so a measured zero, a lower bound over runs measured in part, and runs whose count is
-unavailable or unknown stay four answers. It is defined beside its one read rather than among the result families,
-since no other read answers with it.
+beside no count at all. Every other run is unknown: counted among the selection's runs and in no class.
 """
 
 from __future__ import annotations
@@ -65,14 +53,14 @@ class CompactionTotals:
     Every `agent_exit` run the selection holds is counted in `runs` and in at
     most one coverage class. `complete_compactions` is the exact total of the
     `complete_runs`, a measured zero included; `partial_compactions` is a lower
-    bound for the `partial_runs`, whose collection covered only part of their
-    invocation; the `unavailable_runs` established no count, their source
-    marking no compaction or nothing of the run read; and the `unknown_runs`
-    left over were recorded with no count -- their requests not collected, as
-    with the trajectory sink off, or recorded by an earlier build -- or with
-    one in no shape the current producer writes. Zero-valued by default, so a
-    database that is not configured, and a selection excluding `agent_exit`,
-    read as a selection of no runs.
+    bound for the `partial_runs`; the `unavailable_runs` established no count;
+    and the `unknown_runs`
+    left over state no coverage, or a coverage and count the current
+    producer never writes together. Zero-valued by default, so the
+    read's empty answer (`requests.answer_read`) is a selection of no runs.
+
+    What makes a run's coverage complete, partial, or unavailable is in the "Compaction counts" paragraph behind
+    `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
     """
 
     runs: int = 0
@@ -84,7 +72,7 @@ class CompactionTotals:
 
     @property
     def measured_runs(self) -> int:
-        """The runs a count was established for, whole or in part."""
+        """The runs a count was established for, exact or a lower bound."""
         return self.complete_runs + self.partial_runs
 
     @property

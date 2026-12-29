@@ -2,26 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """How much of a run's request usage one collection covered, and the field the observations ride in.
 
-A collection's status is read off the gaps it recorded rather than set beside them, so the two cannot disagree. A
-collection is `unavailable` where nothing attributable to the invocation could be read -- no stream event at all, a
-collector that failed, or a Codex native session log that could not be found, read, proven the session's own, or
-placed the invocation in -- `source-limit-truncated` where a collection bound stopped the scan short of the whole
-invocation, or the source stopped answering partway, `storage-truncated` where the record kept fewer samples or markers
-than were observed, `incomplete` where the scan covered the invocation but some request is missing, unsettled,
-unattributed, observed only in part, unreconciled with the running sum beside it, reported only by a source the
-collector reads no request from, or contradicts itself, `complete-empty` where it covered the invocation and found no
-request, and `complete` otherwise. Each gap is kept as a reason code with the number of times it occurred, a
-vocabulary fixed here, so the reasons are bounded however damaged a stream is.
+A collection's status is read off the gaps it recorded rather than set beside them, so the two cannot disagree. Each
+gap is kept as a reason code of the vocabulary fixed here, with the number of times it occurred, so the reasons are
+bounded however damaged a stream is.
 
-The counts are kept with the scope they were taken over. Observed samples are the requests the scan found and retained
-samples the ones the record kept; a scan a bound cut short is `partial`, so its count is never read as the
-invocation's, and one that established nothing of the invocation is `none`, whatever lines it read. Source
-limitations -- what a provider's stream never reports, such as timestamps or cache writes -- are listed apart from the
-gaps, since they say nothing about whether this run's collection was whole.
+Source limitations -- what a provider's stream never reports, or this collection lacks, as a whole or on any one
+sample, as its collector decides -- are listed apart
+from the gaps, since they say nothing about whether this run's collection was whole.
 
-A collection serializes each sample with how its context input moved from the one before it on its branch, and the
-lead thread's summary of that, as `request_context` reads them off every observation it holds; the coverage is what
-says whether those are all the run's requests.
+What each status, reason, and scan scope means is in the "Coverage" paragraph, or in a provider's own requests
+paragraphs, behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -54,9 +44,7 @@ NO_SCOPE = "none"
 # Nothing could be read.
 COLLECTOR_ERROR = "collector-error"
 NO_STREAM_EVENTS = "no-stream-events"
-# Nothing attributable to the invocation could be read from a native session log: the run named no session, the
-# launch it was started under was not observed, the lookup found no log, could not read it, or ran out of bounds, the
-# log is not proven the session's own, or nothing in it proves which of its lines the invocation wrote.
+# Nothing attributable to the invocation could be read from a native session log.
 NO_SESSION_IDENTITY = "no-session-identity"
 NO_LAUNCH_OBSERVATION = "no-launch-observation"
 NATIVE_LOG_MISSING = "native-log-missing"
@@ -64,14 +52,14 @@ NATIVE_LOG_UNREADABLE = "native-log-unreadable"
 DISCOVERY_LIMIT = "discovery-limit"
 NATIVE_IDENTITY_UNPROVEN = "native-identity-unproven"
 INVOCATION_UNATTRIBUTED = "invocation-unattributed"
-# A collection bound stopped the scan short of the whole invocation, or the source stopped answering partway.
+# A collection bound left part of the source unread or uncorrelated, or the source stopped answering partway.
 SCAN_LIMIT = "scan-limit"
 OVERSIZE_LINES = "oversize-lines"
 CORRELATION_LIMIT = "correlation-limit"
 NATIVE_READ_INTERRUPTED = "native-read-interrupted"
 # The record kept fewer entries than the scan observed.
 STORAGE_BUDGET = "storage-budget"
-# The scan covered the invocation, but the evidence in it does not.
+# Gaps in the evidence, none of which narrows the scan's scope.
 MALFORMED_LINES = "malformed-lines"
 NO_TERMINAL_RESULT = "no-terminal-result"
 UNSETTLED_STEPS = "unsettled-steps"
@@ -95,8 +83,6 @@ MALFORMED_USAGE = "malformed-usage"
 OUTPUT_ONLY_OBSERVATIONS = "output-only-observations"
 AGGREGATE_ONLY_USAGE = "aggregate-only-usage"
 IDENTITY_CONFLICTING = "identity-conflicting"
-# A native session log's report not proven a new request of the invocation beside the running sum it reports, and usage
-# reported only where no request is read from, such as a usage record no report answers.
 UNRECONCILED_USAGE = "unreconciled-usage"
 UNSUPPORTED_USAGE_SOURCE = "unsupported-usage-source"
 
@@ -111,7 +97,7 @@ _UNAVAILABLE_REASONS = frozenset((
     NATIVE_IDENTITY_UNPROVEN,
     INVOCATION_UNATTRIBUTED,
 ))
-# The one reason nothing could be read that still leaves a scan of the whole invocation: a stream it read through and
+# The one reason nothing could be read that can leave a scan of the whole invocation: a stream it read through and
 # found no event in.
 _EMPTY_SCAN_REASONS = frozenset((NO_STREAM_EVENTS,))
 _SOURCE_LIMIT_REASONS = frozenset((SCAN_LIMIT, OVERSIZE_LINES, CORRELATION_LIMIT, NATIVE_READ_INTERRUPTED))
@@ -151,12 +137,7 @@ def evidence_gaps(states: Iterable[str]) -> Iterator[str]:
 
 
 def _judged(observation: RequestObservation) -> tuple[frozenset[str], tuple[str, ...]]:
-    """The evidence states an observation is judged on, and the core fields it is unusable without.
-
-    An observation of a request's output alone establishes no context input by its scope, so its one core field is
-    its output, and only the fields it observes are judged: the ones its scope leaves out hold no evidence about the
-    request.
-    """
+    """The evidence states an observation is judged on, and the core fields it is unusable without."""
     usage = observation.usage
     if observation.scope != OUTPUT_SCOPE:
         return usage.states(), _CORE_FIELDS
@@ -165,10 +146,7 @@ def _judged(observation: RequestObservation) -> tuple[frozenset[str], tuple[str,
 
 
 def observation_gaps(observation: RequestObservation, *, subagent: bool) -> Iterator[str]:
-    """The gaps one observation leaves in its collection: unusable counters, unsettled usage, no model.
-
-    The part of a request an output-only observation never observed is a gap of its own rather than a missing counter.
-    """
+    """The gaps one observation leaves in its collection: unusable or unobserved counters, unsettled usage, no model."""
     states, core_fields = _judged(observation)
     yield from evidence_gaps(states)
     core = frozenset(observation.usage.fields[name].state for name in core_fields)
@@ -183,12 +161,14 @@ def observation_gaps(observation: RequestObservation, *, subagent: bool) -> Iter
 
 @dataclass(frozen=True)
 class CollectionCoverage:
-    """The gaps one collection recorded, what its source never reports, and how much of the stream it read.
+    """The gaps one collection recorded, its source's limitations, and how much of the stream it read.
 
-    `reached_invocation` is whether the scan read any line the invocation itself wrote: every line of a stream is its
-    process's own, while a native log read can stop short before a resumed invocation's own lines begin.
+    `reached_invocation` is False where a native log's collection, not `unavailable`, placed no line it decoded as the
+    invocation's own, as where the read stops short before a resumed invocation's lines begin. It is True for any other
+    collection, an `unavailable` one that read no line included, so it is no proof a line was read.
     `own_malformed_lines` is how many of the `malformed-lines` the reasons count the invocation itself wrote, where a
-    native log holds earlier invocations' lines beside its own, and None for a stream, every line of which is its own.
+    native log holds earlier invocations' lines beside its own, and None where the collection does not tell them apart,
+    as for a stream, every line of which is its own.
     Neither is a field of the record: both are read before the collection is serialized.
     """
 
@@ -202,11 +182,9 @@ class CollectionCoverage:
 
     @property
     def scan_scope(self) -> str:
-        """How much of the invocation the scan covered: none, part of it, or all of it.
+        """The scope class the recorded gaps, and whether any line was scanned, put the collection in.
 
-        A scan that read no line covers nothing where nothing could be read, and so does one whatever lines it read
-        where they established nothing of the invocation -- a native log not proven the session's own, or one nothing
-        in which places the invocation -- while a stream read through without finding an event still covers it.
+        `partial` says a source-limit gap was recorded, not that a line of the invocation was read or went unread.
         """
         unavailable = _UNAVAILABLE_REASONS.intersection(self.reasons)
         if unavailable and (not self.scanned_lines or unavailable - _EMPTY_SCAN_REASONS):
@@ -231,7 +209,7 @@ class RequestUsage:
         return cls(CollectionCoverage(MappingProxyType({COLLECTOR_ERROR: 1})))
 
     def unlinked(self) -> RequestUsage:
-        """This collection with no observation naming a trajectory turn: what a record with no timeline keeps."""
+        """This collection with no observation naming a trajectory turn: what a refused stream's record keeps."""
         observations = tuple(
             replace(observation, identity=replace(observation.identity, trajectory_turn=None))
             for observation in self.observations
@@ -241,8 +219,7 @@ class RequestUsage:
     def summary(self, retained_samples: int, retained_markers: int) -> dict[str, Any]:
         """The coverage of a record keeping the first `retained_samples` samples and `retained_markers` markers.
 
-        Whatever the record could not keep is a `storage-budget` gap counting the dropped entries, so the status
-        says the record holds less than the scan found.
+        Whatever the record could not keep is a `storage-budget` gap counting the dropped entries.
         """
         dropped = len(self.observations) - retained_samples
         dropped += len(self.markers) - retained_markers

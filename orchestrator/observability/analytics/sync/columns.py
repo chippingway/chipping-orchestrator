@@ -5,9 +5,7 @@
 One inventory behind four questions a record is measured against -- what it
 must carry, what the table has a column for, which of those columns hold JSON,
 and which it derives from the record's usage evidence rather than copies off a
-field. The required-key guard, the promoted-column extraction, the derivation,
-and the INSERT's parameter order all read this list, and a row lands in the
-wrong column the moment two of them disagree about it.
+field.
 """
 from __future__ import annotations
 
@@ -51,8 +49,7 @@ PROMOTED_COLUMNS = (
     "cost_source",
 )
 
-# psycopg adapts dict / list to JSON natively but a few drivers need an
-# explicit Json wrapper, which is what a caller's own `json_adapter` covers.
+# The cells a replay sends through its `json_adapter` (`database.default_json_adapter` unless the caller names one).
 JSONB_COLUMNS = ("models", "extras")
 
 REQUIRED_KEYS = (COL_TS, COL_REPO, COL_ISSUE, COL_EVENT)

@@ -1,28 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Each developer response to a delivered change request, and how much of it the records account for.
-
-A response is every score and scores-line diagnostic one invocation's reply
-was recorded as; a later reply to the same review is another response,
-standing beside the first rather than replacing it. Its review is the one its
-scores name, or the one a diagnosed finding's reference `<review_ref>#<n>`
-names, within the repository and issue its records were stored under; a reply
-whose line could not be read names none, and stays unlinked.
-
-How many findings it was delivered is what its diagnostics' `counts` state,
-or else the count the review's batches recorded (`review_occurrences`), which
-is what the prompt delivered; with neither it stays unknown. A recording
-appends a reply's records in one write, so a crash can leave only some of
-them. The response is incomplete where a step of that recording failed, or
-where, with nothing refusing the line as a whole, its scores and the delivered
-findings its diagnostics name fall short of what was delivered. With that
-count unknown, a score still proves its item and every one before it was
-delivered, since the recording writes a score or a diagnostic for each: the
-records falling short of the highest item a score names is incomplete too.
+"""Each developer response, and how much of what it was delivered the records account for.
 
 Its `task_ref` is the one the answering run's records were stamped with, all
-of them alike, which names that run's task snapshot even where nothing of the
-review it answers arrived.
+of them alike. What makes a response, the review it names, and what it was
+delivered are in the review usefulness read section behind
+`docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -102,11 +85,7 @@ def _delivered(
     declared: Mapping[tuple, int | None],
     review_ref: str | None,
 ) -> int | None:
-    """What the response's diagnostics count as delivered, or else what its review's batch declared.
-
-    The review is the one `review_ref` names in the repository and issue the
-    response's records were stored under.
-    """
+    """What the response's diagnostics count as delivered, or else what its review's batch declared."""
     for record in held:
         counted = record.whole("counts", "delivered")
         if counted is not None:
@@ -122,7 +101,7 @@ def _incomplete(
 ) -> bool:
     """Whether a recording step failed, or the records fall short of the delivered findings they should cover.
 
-    Where `delivered` is unknown, what they should cover is every item up to
+    A line refused whole falls short of none. Where `delivered` is unknown, what they should cover is every item up to
     the highest one a score names.
     """
     categories = {diagnostic.category for diagnostic in diagnostics}

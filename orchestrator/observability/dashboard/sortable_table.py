@@ -2,57 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """The table an operator reorders by clicking a heading, written once.
 
-Two panels -- per-session skill adoption and the invocation-level trigger
-matrix -- are this table over different rows, so each is a declaration rather
-than a copy: the columns it is read across, the class its markup and rules are
-scoped to, the pair of query parameters its headings write, the counts among
-its columns, the order it opens in, the row one read row is drawn as, and the
-notice a window with no row renders instead. Everything a click moves is
-decided here, once, so the two cannot drift apart on the next edit.
-
-A column is its key, its heading, its alignment, and the reading a row is
-ordered by when an operator clicks it, declared as one object so a header
-cannot offer a sort the ordering does not know how to run. Which columns are
-counts is declared beside them rather than inferred, since it is what decides
-the direction a first click on a heading means.
-
 A sort lives in the page URL rather than in session state, so a table an
 operator sorted survives a rerun and can be handed to someone else as a link.
-The link that writes it and the parse that reads it back take both parameter
-names off the one declaration, and each table's are prefixed so two tables on
-one page carry their own selections in the same URL without either reordering
-the other. That makes the query parameters untrusted input: a column the
-declaration no longer offers, a stale link, or a direction with no column
-beside it reads back as the default order rather than raising on a page opened
-to read a table.
+Each table reads its own parameter pair, so one URL can carry a sort for two tables. A heading's
+link carries its own pair alone, so following it returns the other table to its default order.
 
-Streamlit's own table cannot draw a header that re-sorts a hand-rolled panel,
-so each heading is an anchor writing that pair. The link targets the current
-tab, because a sort that opened a second copy of the page would lose the
-filters the table was narrowed by. The active column offers the opposite of
-what it is showing, so clicking it again reverses the table rather than
-re-applying the same order, and it is the only column drawn with an arrow --
-an indicator on every heading would say nothing about which one the rows are
-actually in. An inactive column offers descending when it counts and ascending
+An inactive column offers descending when it counts and ascending
 when it names, because the interesting end of a count is the busiest row while
-the interesting end of a name is the top of the alphabet. A heading is escaped
-into the markup like every other value a panel writes, even though the
-vocabulary it comes from is this repository's own.
+the interesting end of a name is the top of the alphabet. The default order is a
+reading of its own because it may order on several keys at once, which no single
+clicked column can express. Rows are ordered here rather than in the read, so a sort is no part of a read's cache key.
 
-The rows arrive in whatever order the read handed them back, so this is where
-an order is decided: the clicked column when the page URL named one, and the
-table's own default when it did not. The default is a reading of its own
-because it may order on several keys at once, which no single clicked column
-can express. Ordering here rather than in the read is what lets a click re-sort
-the table without reissuing the query behind it, and a key no column offers
-leaves the rows in the order the read returned them. Both orders are stable,
-so rows a key reads as equal keep the read's order between them.
-
-The stylesheet, header, and body a table is assembled into are the shared
-compact table's; what is added on top is the weight the first column is drawn
-in, the tone a quiet cell is drawn in, and the sortable heading, all scoped to
-the declaring table's class so the tables beside it keep their own. A row
-renderer draws a quiet cell under that class with a `-zero` suffix.
+A row renderer draws a quiet cell under the table's class with a `-zero` suffix.
 """
 from __future__ import annotations
 
@@ -108,7 +69,7 @@ def parse_sort(
     table: SortableTable,
     query_params: Mapping[str, str],
 ) -> tuple[str | None, bool]:
-    """Resolve the table's sort key and direction from query parameters."""
+    """Resolve the sort the query parameters name; a key no column offers reads as the default order."""
     sort_key = query_params.get(table.sort_param)
     if sort_key not in {column.key for column in table.columns}:
         return None, False
@@ -121,7 +82,7 @@ def sorted_rows(
     sort_key: str | None,
     descending: bool,
 ) -> list[Any]:
-    """Order the rows by one column, or by the table's default without one."""
+    """Order the rows by one column, or by the table's default without one; equal rows keep the read's order."""
     if sort_key is None:
         return sorted(rows, key=table.default_sort_value)
     for column in table.columns:
@@ -149,7 +110,7 @@ def _header_cell(
     active_key: str | None,
     descending: bool,
 ) -> str:
-    """Draw one heading as the link that writes its selection."""
+    """Draw one heading as the link that writes its selection, the active one offering the reverse order."""
     if column.key == active_key:
         direction = _ASCENDING if descending else _DESCENDING
         arrow = "▼" if descending else "▲"

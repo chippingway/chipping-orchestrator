@@ -4,24 +4,9 @@
 
 `Settings` is the view the six sink and database knobs are read through, and
 the two ways it is entered are what settle whose values answer:
-`settings_on` for the holder a caller captured at its own import,
-`live_settings` for whichever the settings module name resolves to now. Both
-indirections point at the `settings` owner beside this one for as long as
-patching a knob on it is the interception a caller makes; what they answer for
-is which holder is the caller's. `resolve_db_url` is the one policy above
-them, so a read's explicit `db_url` beats the knob in one place rather than at
-each call site. One read goes around them: the sync's request
-resolution, given both its source and its destination as arguments,
-exported variables, or settings in the orchestrator's `.env`, uses the
-arguments as given and the `environment` owner's parses for the others
-where binding the holder fails because the orchestrator's configuration
-refuses.
-
-Nothing here reads the environment: the vocabulary and the six parses are the
-`environment` owner's, and `settings` is where their results are bound. The
-holder is imported inside the call rather than at this module's import, so
-nothing pays for the process configuration behind it until a knob is actually
-read.
+`settings_on` for the holder a caller hands it, `live_settings` for whichever
+the settings module name resolves to now. The sync alone can read its two
+knobs without either (`sync.run._configured`).
 """
 
 from __future__ import annotations
@@ -71,13 +56,9 @@ class Settings:
 def settings_on(holder: Any) -> Settings:
     """Read the knobs off the settings holder a caller is bound to.
 
-    The `settings` owner is where the parsed values are bound and where a
-    caller patches one, so an adapter reads them back off it rather than
-    re-parsing or caching. *Which* holder is a caller's own question: a reader
-    built against a re-imported one answers with the instance it captured at
-    its own import, because that is the environment its own callers set up,
-    and reaching for the current holder instead would hand them the
-    process-wide values.
+    *Which* holder is a caller's own question: one bound to a re-imported
+    holder is answered by the environment that holder was built for, where the
+    current holder would hand it the process-wide values.
     """
     return Settings(holder)
 
@@ -85,12 +66,8 @@ def settings_on(holder: Any) -> Settings:
 def live_settings() -> Settings:
     """Read the knobs off whichever settings holder the name resolves to.
 
-    What a caller with nothing captured reads through -- both sinks' appends,
-    the two prunes, the read path, and the sync, but for a replay given both
-    of its values whose configuration refuses, which reads them without it.
     The holder is imported inside the call rather than bound here, so nothing
-    pays for the process configuration behind it until a knob is actually
-    read.
+    pays for the process configuration behind it until this is called.
     """
     from orchestrator.observability.analytics import settings
 
@@ -98,12 +75,7 @@ def live_settings() -> Settings:
 
 
 def resolve_db_url(db_url: str | None) -> str | None:
-    """Resolve one read's database URL: the explicit argument, else the knob.
-
-    A read's connection record may name a `db_url`; one left `None` falls back
-    to `ANALYTICS_DB_URL`, so the URL-source policy is decided here once
-    instead of at each call site.
-    """
+    """Resolve one read's database URL: the explicit argument, else the knob."""
     if db_url is None:
         return live_settings().db_url
     return db_url

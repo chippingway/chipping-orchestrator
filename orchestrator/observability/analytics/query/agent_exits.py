@@ -2,35 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The newest agent runs in a window, newest first and capped.
 
-`event = 'agent_exit'` is this read's own condition, so it is spliced ahead of
-whatever predicate the filter set generated and its operand binds first; the
-limit binds last, after the generated ones. Two selections leave nothing to ask
-for -- an event filter that excludes `agent_exit`, and a cleared stage
-multiselect -- and both are answered before a connection is dialed.
-
-The `events` selection is dropped from the generated predicate because this
-read already pins the event itself; keeping it would add a redundant
-`event IN (...)` beside the pinned equality.
-
 A run's cost is read off the evidence the sync filed on its row
 (`EVENT_RUN_COST_SQL`), never re-derived from its tokens or its `cost_source`
-tag: a CLI-reported amount stays the amount its record ranked ahead of any
-estimate, an estimate keeps the dates its rates were verified on, and a row
-stored with no evidence reads `unknown`, its `cost_usd` under that basis. Its
-tokens are the stored non-overlapping total, NULL where the evidence leaves it
-unknown. Why an unpriced run has no complete amount is the `unpriced_reasons` its
-record carried into `extras`, read through the usage owner's reader, so an
-entry the current vocabulary does not write is no reason and a row an earlier
-build recorded without one states none. Which process the run was is the
-`invocation` its record carried into `extras`, selected as the text Postgres
-renders its stored JSONB value as and read through the one reader of that
-encoding (`analytics/invocation_identity.py`): a row an earlier build recorded
-without one, or one holding anything else -- a JSON string spelling the object
-included -- names no process, and none is inferred from its session id or
-round counters. The shape is checked on that stored value, which keeps an
-object and a string apart but may carry a number Postgres normalized on the
-way in, so this read agrees with the trajectory viewer's on every identity the
-current writer emits rather than on every hand-edited spelling.
+tag. How a row recorded without evidence, reasons, or an invocation reads is
+`docs/observability.md#read-model-orchestratorobservabilityanalyticsquery`.
 """
 
 from __future__ import annotations
@@ -57,8 +32,6 @@ from orchestrator.observability.usage.unpriced import stated_reasons
 # The identity as the text Postgres renders its stored JSONB value as, so the
 # one decode the row gets keeps an object and a string apart: an adapted JSONB
 # string would hand back text a second decode turns into the object it spells.
-# A number in it is as Postgres stored it, which may be normalized (`1e20` is
-# rendered as an integer).
 STORED_INVOCATION_SQL = "(extras->'invocation')::text"
 
 

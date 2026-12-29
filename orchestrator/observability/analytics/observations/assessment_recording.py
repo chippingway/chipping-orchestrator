@@ -3,14 +3,9 @@
 """Record the scores one developer reply gives the change request its prompt delivered, behind one failure boundary.
 
 As a task snapshot's recording does (`recorder`), reading, redaction,
-serialization, and the append run inside one guard, a failed step diagnosed
-by name. One append writes a `finding_assessment` per valid entry
-(`reviews.assessment_record`) and an `observation_diagnostic` of item
-`finding-assessments` per unscored entry, naming its finding where it names a
-delivered one, per delivered item the line leaves out, and for the line's own
-problem. A diagnostic's `counts` --
-`delivered`, `found`, `entries`, `scored` -- say how far the reading got,
-never a write. Nothing is read back; a later reply's records stand beside.
+serialization, and the append run inside one guard, a step failing before the
+append diagnosed by name. What that append writes is the Finding assessment records
+section behind `docs/observability.md#analytics-sink-analytics_log_path`.
 """
 from __future__ import annotations
 
@@ -44,7 +39,7 @@ def record_assessments(
 
 
 class _AssessmentRecording(recorder._Recording):
-    """One reply's finding assessments recording, and the counts its reading has reached."""
+    """One reply's finding assessments recording, and the counts its reading has reached, never a claim of a write."""
 
     _lost = "the finding assessments"
 

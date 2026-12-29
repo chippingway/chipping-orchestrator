@@ -265,7 +265,7 @@ The packaged sync CLI owns the argument parser, UTC-pinned log formatter, stdout
 `psycopg[binary]` dependency; Poetry and the optional dashboard group are not needed. Launch commands and one-off
 replay examples are under [operator workflow](#operator-workflow).
 
-**Batched inserts.** Reads `ANALYTICS_LOG_PATH` line by line, accumulates validated row tuples into a buffer sized by
+**Batched inserts.** Reads `ANALYTICS_LOG_PATH` line by line, accumulates row tuples into a buffer sized by
 `sync/ingest.py`'s `BATCH_SIZE` (default 500), and flushes each full batch via `cur.executemany("INSERT ... ON CONFLICT
 (content_hash) DO NOTHING", batch)`. A multi-thousand-record replay pays one Postgres round-trip per batch instead of
 one per row. A final partial batch is flushed at EOF so the tail still lands. The size is read off the owner as a pass
@@ -281,9 +281,11 @@ arbiter stays the authoritative dedup backstop for racing concurrent writers.
 **Counters.** Per-batch `cur.rowcount` drives the cumulative `inserted` / `skipped_duplicate` totals. Duplicates =
 `len(batch) - rowcount` for wire-side skips, plus the pre-skip counter for in-Python skips.
 
-**Malformed-line tolerance.** Blank lines are silently skipped; lines that are not valid JSON, JSON that is not an
+**Malformed-line tolerance.** Blank lines are silently skipped; lines with a JSON syntax error, JSON that decodes to no
 object, records missing one of the required (`ts` / `repo` / `issue` / `event`) keys, or carrying an unparseable `ts`
-are counted as skipped and logged but never enter the batch buffer. The JSONL file is treated as read-only — the sync
+are counted as skipped and logged but never enter the batch buffer. A line that nests past the JSON decoder's depth, or
+holds an integer past Python's digit limit, is not skipped: it raises, which rolls the transaction back and fails the
+run. The JSONL file is treated as read-only — the sync
 never rewrites or truncates it, even when it sees malformed lines. Naive timestamps are interpreted as UTC.
 
 **Transaction shape.** A `psycopg` driver-level error inside a batch flush rolls the transaction back and propagates so
@@ -294,10 +296,14 @@ and all-malformed runs — so rerunning the sync is the documented recovery path
 (MV not migrated yet, transient Postgres error, lock-wait timeout) is logged via `log.exception` and swallowed; the
 committed inserts are durable, and the next sync's refresh recovers the rollup.
 
-**No-op modes.** `sync_jsonl_to_postgres` is a no-op (no connection attempt, no row insertion, no error) when
-`ANALYTICS_DB_URL` is unset or disabled, when `ANALYTICS_LOG_PATH` is explicitly disabled (note that the env var
-defaults to `LOG_DIR/analytics.jsonl`, so only the empty value or `off` / `disabled` / `none` turns it off), or when the
-JSONL file is absent. The CLI is safe to schedule before the operator deploys Postgres. The driver is `psycopg[binary]`;
+**No-op modes.** Once its path and URL are resolved, `sync_jsonl_to_postgres` is a no-op (no connection attempt, no row
+insertion, no error) when it is given no URL and `ANALYTICS_DB_URL` is unset or disabled, when
+it is given no path and `ANALYTICS_LOG_PATH` is
+explicitly disabled (note that the env var defaults to `LOG_DIR/analytics.jsonl`, so only the empty value or
+`off` / `disabled` / `none` turns it off), or when the JSONL file is absent. Where the
+orchestrator's configuration refuses, as an installed package's does without a valid `REPOS`, a sync not given both its
+path and its URL ([Operator workflow](#operator-workflow)) exits with that refusal before any of these. Where it loads,
+the CLI is safe to schedule before the operator deploys Postgres. The driver is `psycopg[binary]`;
 the import is lazy inside the connect helper so the module load path remains driver-free for callers that only need
 `SyncResult`.
 
@@ -305,7 +311,8 @@ the import is lazy inside the connect helper so the module load path remains dri
 owns the promoted / JSONB / required column inventory and the usage evidence columns derived beside them;
 `records.py` owns canonical JSON, `content_hash`, the coercion each required field is narrowed by, and the routing of
 everything else into `extras`; `evidence.py` owns what an `agent_exit` record's usage evidence fills on its row;
-`rows.py` validates one line, builds the INSERT, and lays out the positional tuple that fills it. Those four are
+`rows.py` checks one line's required fields, builds the INSERT, and lays out the positional tuple that fills it.
+Those four are
 driver-free, so a caller can hash a record or build a row with no psycopg installed. `models.py` owns `SyncResult` and
 the mutable tallies behind it, `ingest.py` the pre-check, the in-file skip set, the batched flush, and the progress
 and malformed records, `database.py` the lazily imported driver plus the quiet rollback / close and the rollup
@@ -331,8 +338,10 @@ comes from:
 - The CLI prints a UTC-stamped stdout summary at the end carrying `inserted=` / `duplicate=` / `malformed=` /
   `total_lines=` / `duration_s=`.
 - `ANALYTICS_DB_URL` credentials are stripped before logging — both the `user:password@` netloc form and the libpq
-  query-string form (`?user=`, `?password=`, `?sslpassword=`, `?passfile=`, case-insensitive per libpq parameter-name
-  rules) collapse to `***`.
+  query-string form (`?user=`, `?password=`, `?sslpassword=`, `?passfile=`, compared without case) collapse to `***`.
+  Only what the URL parses into those places is covered. A URL whose user or password holds an unescaped `#`, `?`, or
+  `/` can log its password, even where a query credential beside it is redacted: percent-encode those characters. A
+  keyword/value string can log its password too, and percent-encoding does not help there: write it as a URL.
 
 ## Operator workflow
 
@@ -554,7 +563,8 @@ existing database through this service. To schedule it in production:
 `agent_exit` row of every process they name. Like every read but the two whole-database ones, it takes a
 `WindowFilters` and, as a keyword, the `ReadConnection` it runs on, which defaults to the configured database. It
 narrows by the filters' `start`, `end`, `repo`, and `issue`, refuses an event or stage selection with `ValueError`,
-since it pins the events it scans, and answers the empty model without dialing when no database is configured:
+since it pins the events it scans, and, once the configuration resolves, answers the empty model without dialing when
+it has neither a `conn` nor a URL:
 
 ```python
 from orchestrator.observability.analytics.query.filters import WindowFilters
@@ -580,13 +590,13 @@ Nothing in the polling process imports it, so no score, cost, or count it answer
   in response order, however early that response was recorded. The receipt digest names no repository, so the same
   receipt in a fork or another issue is another review, with its own batches, findings, and responses. Its verdict,
   head, pull request, declared `count`, and `omitted` come from its first batch recorded with no failed step, else its
-  first batch stating a count, so a retry supplies the count a batch whose reading failed could not. `batches` counts
-  every batch, and `diagnostics` lists every batch's. Its findings are kept once per `finding_ref`, ordered by position,
-  so the same words in another round stay another finding. It also holds the reviewers that recorded it, the responses
-  naming it, and the task snapshots whose `task_ref` matches its own. A review no batch arrived for is listed with
-  `batches` of zero and keeps whatever its surviving records name: the findings that arrived, the task snapshots their
-  `task_ref` matches, and the head and `pr_number` read off the first score naming it, which records the subject of the
-  request it answered. Its verdict, `count`, and `omitted` stay unknown.
+  first batch stating a count, so a retry supplies the count a batch whose reading failed could not, else its first
+  batch. `batches` counts every batch, and `diagnostics` lists every batch's. Its findings are kept once per
+  `finding_ref`, ordered by position, so the same words in another round stay another finding. It also holds the
+  reviewers that recorded it, the responses naming it, and the task snapshots whose `task_ref` matches its own. A review
+  no batch arrived for is listed with `batches` of zero and keeps whatever its surviving records name: the findings that
+  arrived, the task snapshots their `task_ref` matches, and the head and `pr_number` read off the first score naming it,
+  which records the subject of the request it answered. Its verdict, `count`, and `omitted` stay unknown.
 - **Responses.** `responses` holds one `ReviewResponse` per process a synced `finding_assessment` record or an included
   `finding-assessments` diagnostic names: those records, apart from an `unrequested` diagnostic, which answers no
   request. A valid reply that records nothing, such as `{}` answering a request that numbered no finding, stays outside
@@ -606,8 +616,8 @@ Nothing in the polling process imports it, so no score, cost, or count it answer
   task snapshot leaves of its task. A batch's diagnostic has `kind` `review_batch`, the reviewer as its `source`, and
   the `review_ref` its batch names, `None` where that reference failed to compute.
 - **Scores by rubric version.** `rubrics` holds one `RubricScores` per `rubric_version`, ascending, with the responses
-  that scored nothing last under `None`. Each holds its score distribution (`scores`, and `scored` summed over it),
-  `responses`, `delivered` and `unscored` summed over the responses whose delivered count is known,
+  whose scores name no one version last under `None`. Each holds its score distribution (`scores`, and `scored` summed
+  over it), `responses`, `delivered` and `unscored` summed over the responses whose delivered count is known,
   `unknown_delivered` for the rest, `truncated` explanations, and `incomplete` responses. `unscored` counts the
   delivered findings that have no synced valid score: one the reply left unscored or scored invalidly, and one whose
   score was lost in a partial write before the sync.

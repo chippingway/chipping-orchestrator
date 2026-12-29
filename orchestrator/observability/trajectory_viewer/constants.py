@@ -2,15 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one trajectory record is recognized, bracketed, and dismissed by.
 
-The event name is the only kind of line this viewer reads; every other record
-in the sink's JSONL belongs to a producer it does not answer for. The two
-timeline kinds are the viewer's own -- a run's prompt and its final output are
+The two timeline kinds are the viewer's own -- a run's prompt and its final output are
 fields on the record rather than steps, so the brackets they are rendered as
-have no spelling on the write side to agree with. The three fixture tells are
-what a record the test suite left in an inherited file carries, and the banner
-is what an operator reads instead of an empty table when the sink was never
-switched on: the knob to set, the relaunch that makes it take effect, and the
-order the two happen in.
+have no spelling on the write side to agree with.
 """
 
 TRAJECTORY_EVENT = "agent_trajectory"

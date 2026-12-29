@@ -2,43 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The card a window's skill adoption is reported in, and what folds under it.
 
-The card opens on the invocation-level views -- the per-run trigger rates and
-the matrix beneath them, in one collapsed expander -- and reports per-session
-adoption under them, split across one collapsed section per source level a
-definition can come from. Splitting adoption that way is what keeps a
-repository's own `develop` out of the same table as a same-named global one,
-and folding each level on its own is what lets an operator open the level they
-came to read rather than scroll one table carrying all three.
-
-A cell no record classified gets a section of its own rather than being
-dropped: a claude run names no source directory, so its loads arrive `unknown`,
-and a split that knew only the three levels would quietly lose them. That
-section is drawn only where such a cell exists, since it names no level an
-operator can go looking for.
-
-One notice covers the whole card: a window with no `agent_exit` row has nothing
-for either view to report, so it is rendered once and the card returns rather
-than leaving each table to draw an empty state of its own. A window that ran
-but reported no adoption cell is answered the same way one level down -- the
-adoption table's own notice is rendered once, in place of the level sections it
-would otherwise be repeated in, so the opt-in switch is named once. A level
-with no cell in a window that has others is a different statement and says only
-that, since its emptiness is about the window's skills rather than about
-tracking.
-
-The caption beneath those sections is the reading decided here, and it exists
-to keep the page from recommending a switch that is already on. A present row
-is itself evidence that something was recorded, so a window whose cells are all
-zero is a genuine 0% rather than missing tracking, and the caption says so --
-naming whichever evidence the window actually carries, so an operator can match
-it against the counts in the columns above. A window with no cells at all
-captions nothing, because the table itself already renders the notice naming
-the opt-in switch and saying it twice would read as two separate problems.
-
-Whether the window carried any adoption evidence is what the diagnostics above
-are handed, since the same question is asked one level down: a window where no
-run triggered a skill is a genuine no-trigger once tracking is confirmed on,
-and a prompt to turn it on otherwise.
+What each section, notice, and caption says is the "Skill adoption" entry of the body
+layout behind `docs/observability.md#dashboard-orchestratorappsanalytics_dashboardpy`.
 """
 from __future__ import annotations
 
@@ -125,7 +90,7 @@ def render_skill_adoption_levels(
     st: Any,
     skill_adoption_rows: Sequence[SkillAdoptionRow],
 ) -> None:
-    """Draw each source level's adoption cells in a collapsed section."""
+    """Draw each source level's adoption cells in a collapsed section; with no cell at all, the table's notice once."""
     if not skill_adoption_rows:
         st.markdown(
             sortable_table.table_html(SKILL_ADOPTION_TABLE, ()),

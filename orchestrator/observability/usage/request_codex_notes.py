@@ -3,25 +3,11 @@
 """What a Codex native session log's lines mark beside the requests they report: the boundaries the invocation's lines
 print, the context windows the log's `compacted` lines open, and the subagent threads the invocation's lines name.
 
-None of it shares state with the branch history `request_codex_history` keeps. `request_codex_fold`'s pass hands it
-each line that could mark a boundary or name a thread, and only the invocation's own lines become markers or the gaps
-those markers and threads leave; a window any line names is still read through the shared metadata, so an earlier
-invocation's `window_id` too long to keep, or no string, counts in its oversize or malformed gaps.
+Only the invocation's own lines become markers or the gaps those markers and threads leave; an earlier invocation's
+`window_id` is still read through the shared metadata, so one too long to keep, or no string, counts in its gaps.
 
-Markers. A `turn_context` naming another model than the last one its branch ran on is a `model-change` marker -- a
-child turn's naming that turn and the one it was started from -- a `compacted` line a `compaction` marker, and a
-`thread_rolled_back` event a `reset` marker. A compaction opens a context window of its own, so a `compacted` line of
-the invocation's naming the `window_id` an earlier `compacted` line named -- an earlier invocation's included -- is that
-compaction recorded again and marks nothing; one naming none cannot be shown to repeat another. The earlier
-invocations' windows are remembered to the marker bound, the latest kept. Once one is let go, or a line no reading could
-place went by -- one the scan left unread, or whose envelope nothing can be read off -- a window could have been opened
-that none of the kept ones is, so a line of the invocation's naming a window none of them is could be repeating it: it
-marks nothing and is a `correlation-limit` gap. So is one naming a window this collection refused, too long to keep or
-no string, which could be repeating any. The invocation's own windows are remembered as they are marked.
-
-Subagents. A subagent thread the invocation's lines name -- in an `item_completed` `SubAgentActivity`, or in a legacy
-history's `sub_agent_activity` event -- has its requests in a log of that thread's own, which this pass never reads, so
-it is usage this collection saw happen and could not observe: a gap rather than a silence.
+What each line marks is in the "Codex requests" and "Compaction counts" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -39,7 +25,6 @@ from orchestrator.observability.usage import (
 )
 from orchestrator.observability.usage.request_codex_turns import Turn
 
-# The events marking a boundary, each by the marker it is.
 EVENT_MARKERS = MappingProxyType({"thread_rolled_back": request_models.RESET})
 _ITEM_COMPLETED = "item_completed"
 # The events naming a subagent's activity, each by the type the activity it carries is spelled with.
@@ -51,8 +36,8 @@ class Notes:
     """The boundaries the invocation's lines mark, the context windows the log's `compacted` lines opened, and the
     subagent threads the invocation's lines name whose logs are their own.
 
-    `unseen` is whether a window could have been opened that `windows` does not hold: an earlier invocation's let go
-    to hold it to the bound, or one on a line no reading could place.
+    `unseen` is whether an earlier invocation's window was let go to hold `windows` to the bound, or a line no reading
+    could place went by, which could have opened one.
     """
 
     session_id: str | None
@@ -96,13 +81,8 @@ class Notes:
         ))
 
     def compacted(self, line: native.Line) -> None:
-        """Mark a `compacted` line of the invocation's own, where it is proven to open a window no earlier line did.
-
-        Every earlier invocation's line is read before the invocation's own, so its windows are remembered first, the
-        latest `limits.markers` of them kept. Once one is let go, an own window none of the kept ones is could be that
-        one again, so it proves no compaction: a `correlation-limit` gap, leaving the count a floor. The invocation's
-        own windows are remembered once marked, so never more of them than the marker bound. A refused window is never
-        remembered, since no window kept could be it.
+        """Mark a `compacted` line of the invocation's own, unless an earlier one could have opened the window it names,
+        and remember the window an earlier invocation's names, the latest of them kept.
         """
         window = self._window(line)
         if window in self.windows:
@@ -150,11 +130,7 @@ class Notes:
         return self.metadata.text(named) or request_scan.REFUSED
 
     def _activity(self, name: str, payload: dict[str, Any]) -> None:
-        """Note a subagent thread the invocation's activity names: its requests are in a log of its own, never read.
-
-        A paginated history names it in a completed `SubAgentActivity` item, and a legacy one also in a
-        `sub_agent_activity` event, for every activity but completion.
-        """
+        """Note a subagent thread the invocation's activity names: its requests are in a log of its own, never read."""
         activity = payload.get("item") if name == _ITEM_COMPLETED else payload
         spelled = _ACTIVITIES[name]
         if not isinstance(activity, dict) or activity.get(native.TYPE) != spelled:

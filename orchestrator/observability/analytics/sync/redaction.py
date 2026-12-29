@@ -1,23 +1,19 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Credential-safe rendering of the libpq URL the replay dials.
+"""The libpq URL the replay dials, as a log line shows it.
 
-`ANALYTICS_DB_URL` carries credentials in two distinct places -- the
+A libpq URL carries credentials in two distinct places -- the
 `user:password@` netloc prefix and the `?user=&password=&sslpassword=&passfile=`
-query string -- and the sync logs the endpoint it reached on both the connect
-and the connection-established line. Both forms collapse to `***` before any of
-that is printed, so a remote-Postgres password never lands in an operator's
-stdout or in whatever log aggregator the host forwards to, while the scheme,
-host, database, and every non-credential parameter survive verbatim so the
-operator can still tell which endpoint answered.
+query string. Both forms collapse to `***` where the URL parses into them, while the scheme, host, database,
+and every non-credential parameter survive so the operator can still tell which endpoint answered.
 """
 from __future__ import annotations
 
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-# libpq treats parameter names as case-insensitive, so the comparison against
-# this set is too: a `?PASSWORD=` spelling has to redact like `?password=`.
+# Compared without case: libpq refuses a `?PASSWORD=`, but only once the URL is
+# logged, so that spelling has to redact like `?password=`.
 _REDACTED_QUERY_PARAMS = frozenset(("user", "password", "passfile", "sslpassword"))
 
 
@@ -42,7 +38,12 @@ def redacted_query(query: str) -> str:
 
 
 def redact_db_url(url: str) -> str:
-    """Strip credentials from a libpq URL before it lands in a log line."""
+    """Strip credentials from a libpq URL before it lands in a log line.
+
+    A keyword/value DSN, and a URL whose user or password holds a raw `#`, `?`, or `/`, can leave a password in the
+    line, even where a credential parsed out of the query is redacted beside it. Where the netloc
+    holds a user or password, a port that does not parse raises `ValueError`, such as one followed by another host.
+    """
     if not url:
         return url
     try:

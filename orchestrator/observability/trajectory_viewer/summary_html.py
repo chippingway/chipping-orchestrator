@@ -1,25 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The banner and the five tiles a whole read is summarized in.
-
-What a page draws above its filters: the brand bar naming how many runs the
-file holds and how many the current narrowing left, and the KPI strip the
-headline counts are rendered into. Both are built off the summary the read
-model already totalled rather than off the runs, so the figures an operator
-reads are the ones the filters produced.
-
-Every caller-supplied string goes through ``html.escape`` before it reaches the
-markup, because a page writes these with ``unsafe_allow_html=True`` and a
-repository name, a stage, or a KPI label is record text this viewer does not
-own.
-
-The money tile is worded by ``cost_text``, the one owner every cost on the page
-is spelled through, and it is named for what the total is: ``Total cost`` only
-where every run's spend is covered, and ``Cost subtotal`` wherever a run's
-usage went unpriced or its cost states no basis, with the foot naming the basis
--- each part's amount beside a blended one -- and how many runs the subtotal is
-missing.
-"""
+"""The banner counting a whole read, and the five tiles its filtered runs are summarized in."""
 
 from __future__ import annotations
 
@@ -62,7 +43,7 @@ def topbar_html(total_runs: int, shown_runs: int) -> str:
 
 
 def cost_kpi(summary: TrajectorySummary) -> _TrajectoryKpi:
-    """Build the money tile, named a subtotal wherever spend is not covered."""
+    """Build the money tile, named a subtotal where it states an amount not known to be the whole spend."""
     notes = [cost_text.basis_text(summary.total_cost)]
     for count, missing in (
         (summary.incomplete_cost_runs, "unpriced"),

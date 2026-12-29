@@ -2,34 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Standard first-party API price catalogue and the usage-cost estimates priced from it.
 
-One table of `price_catalogue.PriceRow` per provider, verified on 2026-12-22 against the provider pricing pages --
-https://platform.claude.com/docs/en/about-claude/pricing, https://developers.openai.com/api/docs/pricing, and
-https://ai.google.dev/gemini-api/docs/pricing -- with each model page for the aliases and snapshot IDs a row answers
-to. Claude 3.5 Haiku and Gemini 4 Argon are off those pages, so their rows keep 2026-10-29, the date of their last
-check. Each rate tuple copies one row of its provider's page in that page's column order, a dash on the page being
-`None`, so a recheck compares them cell by cell.
-
-Every Claude row is active -- Opus 4 through 5.6, Sonnet 4 through 5.6, Fable 5 through 5.2, and Haiku 3.5, 4.5, and 5.5
--- since the Claude accounting (`claude_requests`) prices each API message on its own, at the lifetime each cache write
-was reported under, as each request is billed. Every OpenAI row is active too -- GPT-5 through GPT-5.5 with their Codex
-and shut-down chat models, GPT-5.6 Sol, Terra, and Luna, GPT-6 Astra, Sol, and Luna, GPT-6.1 Sol and Terra, GPT-6.2
-Astra and Sol, and GPT-6.3 Astra -- since the Codex accounting (`codex_requests`) charges a cache write only at a
-lifetime its usage record reports and a request tier only where the record bounds every request it sums or the native
-session log sizes each one. Every model codex-cli 0.179.0 lists has a row but its hidden `gpt-reserve` and
-`codex-auto-review`, which no page prices. The Gemini 4 Argon, Carbon, Neon, and Hydrogen, Gemini Helium, 3.8 Flash, and
-3.6 Flash rows are active, since the Antigravity accounting (`agy_requests`) prices a run on a CLI slug mapped to one of
-them over a span one row covers throughout; Gemini 3.1 Pro Preview stays dormant, since nothing confirms that
-Antigravity's Gemini 3.1 Pro is that SKU or sizes the requests its tier is charged on. The Gemini 4 rows end on
-2027-01-11 -- Helium's too, which the Gemini API's model-selection guide counts among the Gemini 4 models -- since from
-2027-01-12 the API bills their cache writes at 1.25x the input rate and the Antigravity stream reports no write count.
-Argon's ends on 2026-12-14, since from 2026-12-15 the API routes its ID to Carbon. The restricted Mythos models and
-OpenAI's Daybreak (cyber), Rosalind, law, and healthcare models carry no row: no captured stream shows a harness
-emitting their IDs, and `gpt-5.6-cyber` is a moving alias for whichever cyber model is current, as is the bare
-`chat-latest`.
-
-An estimate priced from a table is a token-only list-price equivalent on that provider's API basis, carrying the
-`verified_on` date of every row it was priced at, as `cost_evidence` defines it -- never a subscription or credit
-charge, nor a premium the rows do not list, such as a Claude request's fast-mode or data-residency multiplier.
+Each rate tuple copies one row of its provider's page in that page's column order, a dash on the page being `None`, so
+a recheck compares them cell by cell. The pages, their last checks, why each row is active or dormant, and which models
+carry no row are in the "Price catalogue" paragraphs behind
+`docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -481,14 +457,12 @@ def claude_price(
     bucket: protocol.TokenBucket,
     prompt_tokens: int | None,
 ) -> unpriced.Pricing:
-    """The bucket priced at the model's Anthropic API list rates, or every reason nothing establishes its price.
+    """The bucket priced at the model's Anthropic API list rates, or the reasons nothing establishes its price.
 
     `prompt_tokens` is the prompt size of the one request the bucket counts, or None where it counts no request
     whose size is known; a request-tiered model prices only a bucket with one, as `PriceRow.rates_for_request`
-    reads. Each class the bucket counts tokens of pays its own rate, so tokens of a class the rates do not
-    publish -- a cache write of unknown lifetime -- leave the bucket unpriced rather than borrowing another class's
-    rate, while a class the bucket does not report, or reports zero of, costs nothing. A bucket whose tier is
-    indeterminate is read for those classes at the row's base rates, which publish the classes its tier's rates do.
+    reads. A bucket whose tier is indeterminate still names its unrated classes, read at the row's base rates, which
+    publish the classes its tier's rates do.
     """
     row = claude_row(model)
     if row is None:

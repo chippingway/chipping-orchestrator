@@ -2,31 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a usage figure's stack is drawn as: one band per token type or per backend.
 
-A window is shaped before any of it is drawn, and that is also where a window
-holding nothing is answered: a series with no rows and no per-backend rows has
-no chart at all, and the caller draws the shared placeholder rather than a
-figure whose axes are labelled for data that is not behind them. The backend
-view completes its day span first, because the two reads are windowed alike but
-grouped differently and a day only one of them saw still belongs on the axis.
-Each day's cost cohort is folded across its events while the window is shaped,
-and each day's runs of unknown token total are taken from the read the drawn
-stack comes from -- the per-backend read is issued in a later wave than the
-series, so a sync between them can leave the two disagreeing about a day.
-
 The stack is one mode or the other, never both: per backend when the page asked
 for that and the per-backend read came back with rows, and the three token
-bands otherwise -- the uncached input, output, and cache inside each day's
-known non-overlapping total, the input band named for what it holds. A
-backend's color is picked off its position among the sorted backends, so the
-band an operator followed last week is the same hue this week, while a token
-band takes the fixed hue its name is spelled in. What is drawn over the stack
-rather than in it -- the marker on a day the stack leaves a run out of, the
-cost line, and the marker on a day whose cost states no amount -- belongs to
-`usage_overlays`.
-
-Plotly lives in the optional `dashboard` dependency group, so it is imported
-inside the calls that add a trace: importing this owner has to work in the
-default install, which does not carry it.
+bands otherwise.
 """
 from __future__ import annotations
 
@@ -126,7 +104,7 @@ def add_backend_usage_traces(
     usage: UsageChartData,
     backend_rows_by_day: BackendDailyTokens,
 ) -> None:
-    """Stack one band per backend, each in the hue its position picks."""
+    """Stack one band per backend, each in its `BACKEND_COLORS` hue or the one its position picks."""
     backends = backend_names(backend_rows_by_day)
     for backend in backends:
         backend_color = color_for(

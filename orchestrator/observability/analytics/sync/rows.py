@@ -2,16 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """One JSONL line turned into the row the INSERT sends, or into a skip reason.
 
-The statement and the parameter tuple are built from the same column list in
-the same order, so the row is positional and no per-row dict-to-tuple mapping
-stands between the two. That list is the promoted fields followed by the
-columns derived from an `agent_exit` record's usage evidence, so a row carries
-what its record's cost and tokens mean beside the raw values it copied.
+The statement and the parameter tuple name their columns in the same order, so
+`row_values` lays each row out by position.
 
-Every way a line can fail -- not JSON, JSON that is not an object, a required
-field the table would reject -- resolves to a reason string instead of an
-exception: one bad line in a rotated JSONL file must not abort the replay of
-the thousands after it. A blank line comes back with neither a row nor a
+A line with a JSON syntax error, JSON that decodes to no object, and a record
+`required_columns` refuses each resolve to a reason string; a line that nests past the decoder's depth, or holds an
+integer past Python's digit limit, raises. A blank line comes back with neither a row nor a
 reason, which is what keeps it out of the malformed tally.
 """
 from __future__ import annotations
@@ -36,9 +32,7 @@ from orchestrator.observability.analytics.sync.records import (
 def split_row(record: dict) -> tuple[dict, dict] | None:
     """Promote known columns, derive the evidence ones, and route the rest to `extras`.
 
-    Returns (columns, extras), or None if a required key is missing
-    or `ts` does not parse. The caller treats None as a malformed-line
-    skip so a record with garbled `ts` does not abort the entire sync.
+    Returns (columns, extras), or None where `required_columns` refuses the record.
     """
     columns = required_columns(record)
     if columns is None:
@@ -49,12 +43,7 @@ def split_row(record: dict) -> tuple[dict, dict] | None:
 
 
 def build_insert_sql() -> str:
-    """Construct the parameterised INSERT once per call.
-
-    All promoted and derived columns are emitted in a fixed order so
-    the parameter tuple in `row_values` lines up positionally without a
-    per-row dict-to-tuple mapping.
-    """
+    """Construct the parameterised INSERT whose placeholders `row_values` fills."""
     columns = (
         *TABLE_COLUMNS,
         "extras",
@@ -97,7 +86,7 @@ def row_values(
 
 @dataclass(frozen=True)
 class PreparedRecord:
-    """Validated promoted fields, extras, and hash for one JSONL record."""
+    """One JSONL record's promoted and derived columns, extras, and hash; an optional promoted field is not checked."""
 
     columns: dict[str, Any]
     extras: dict[str, Any]

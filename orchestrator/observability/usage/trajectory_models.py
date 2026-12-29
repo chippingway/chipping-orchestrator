@@ -4,15 +4,11 @@
 
 Two of the records here answer different questions about the same run. The
 ordered `TrajectoryStep` list is what the run *did*; the `SourceItem` list
-beside it is what the parser did with every item the provider stream
-identified, so an id that reaches no step is a decision this record names
-rather than a silence a reader has to reconstruct.
+beside it is what the Codex parser did with every item its stream
+identified, empty for the other backends.
 
-`request_usage` is a third, separate from the Claude per-turn `turns`: the
-per-request usage observations a collector read off the stream, with their
-coverage (`request_coverage.RequestUsage`). The trajectory parsers leave it
-None; the caller that collects it attaches it, and None means no collected
-breakdown rather than an empty one.
+The trajectory parsers leave `request_usage` None; the caller that collects it
+attaches it, and None means no collected breakdown rather than an empty one.
 """
 
 from __future__ import annotations
@@ -34,7 +30,7 @@ ITEM_TYPE_FIELD = "item_type"
 DISPOSITION_FIELD = "disposition"
 
 # Where one identified source item ended up. The four are exhaustive by
-# construction -- a parser assigns exactly one per id -- which is what lets a
+# construction -- the Codex parser assigns exactly one per id -- which is what lets a
 # reader tell an item the parser held back from one it never saw.
 ITEM_STORED = "stored"
 ITEM_UNSUPPORTED = "unsupported"
@@ -49,7 +45,7 @@ def public_step_content(step: TrajectoryStep) -> Any:
 
 @dataclass(frozen=True)
 class TrajectoryStep:
-    """One ordered message, tool call, or tool result in an agent run.
+    """One ordered message, tool call, tool result, or unsupported-item placeholder in an agent run.
 
     The payload is built as `step_payload` -- a dataclass cannot hold a field
     and a property of the same name -- and read back as `content`, the key
@@ -78,17 +74,9 @@ class SourceItem:
 
     The provider identifies an item once and then reports it over as many
     frames as it takes, so one of these stands for the whole item rather than
-    for a frame of it. `disposition` is the classification the parser settled
-    on: `stored` when the item's own steps are in the trajectory, `unsupported`
-    when nothing normalized its type and a placeholder step names it instead,
-    `excluded` when the parser deliberately keeps neither the item nor its
-    payload, and `empty` when its frames carried nothing to store.
-
-    A `stored` message item is the reason this record exists. A text turn is
-    not a tool call and carries no `tool_id`, so the id the provider gave it
-    has nowhere to live on the step itself -- and reusing the tool field for
-    one would make a message look like a call to everything downstream that
-    joins a result to its invocation by that field.
+    for a frame of it. What each `disposition` says of the item is in the
+    "Per-item accounting" paragraph behind
+    `docs/observability.md#trajectory-sink-trajectory_log_path`.
     """
 
     item_id: str

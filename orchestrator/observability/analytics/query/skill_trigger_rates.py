@@ -8,17 +8,6 @@ skills, which is why the denominator is every finished run rather than the runs
 that loaded something -- a cohort that never triggers is a real zero rate, not
 an absent row, and dropping it would hide exactly the case the panel exists to
 surface.
-
-Two counters ride beside that denominator because they answer different
-questions. `skill_runs` tests the `skills_triggered` key for presence, so it
-counts the runs that loaded at least one skill -- the recorder drops the key
-rather than writing an empty list; `total_triggers` sums the recorded count, so
-a run that loaded three contributes three.
-
-The scan stays on the events table: the `extras` blob these fields live in is
-not carried by the day-bucketed rollup, and the caller's own event selection is
-dropped from the window before the finished-run condition is spliced in, since
-a selection naming other events would contradict the pin.
 """
 
 from __future__ import annotations

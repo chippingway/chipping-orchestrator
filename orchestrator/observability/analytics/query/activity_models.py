@@ -3,9 +3,8 @@
 """The rows a read hands back bucketed by when the work happened.
 
 Each row here is one time cell -- a day, or an hour of a weekday -- and carries
-the volume measured in it rather than a rate derived from it. Keeping the cell
-raw is what lets the page above choose the presentation: a Monday-first
-heatmap, a stacked throughput bar, a per-backend token series.
+the volume measured in it rather than a rate derived from it. Why unknown token
+totals are counted apart is `token_totals`' to say.
 """
 
 from __future__ import annotations
@@ -18,16 +17,6 @@ from datetime import date
 class BackendDailyTokensRow:
     """One `(day, backend, total_tokens)` cell of the per-backend daily
     token series.
-
-    Powers the redesigned dashboard's "By backend" toggle on the hero
-    spend & token usage chart. Reading off `analytics_agent_runs` (a
-    view over `event = 'agent_exit'` rows) means the chart never
-    silently caps at the `get_recent_agent_exits` `LIMIT` -- every
-    backend's tokens get counted across the full window, in lockstep
-    with the cost line and KPI aggregates. `total_tokens` sums the
-    runs' non-overlapping totals; `unknown_token_runs` counts the runs
-    whose total the evidence leaves unknown, so where it is nonzero
-    `total_tokens` is a subtotal of the others.
     """
 
     day: date
@@ -42,19 +31,9 @@ class HourlyHeatmapPoint:
     activity matrix.
 
     `weekday` follows Postgres `EXTRACT(DOW)` which is 0=Sunday;
-    the dashboard chart re-orders to a Monday-first layout if the
-    operator prefers (we expose the raw value so the chart layer
-    owns the presentation choice). `hour` is the hour of day in
-    the same timezone the database stores `ts` in (the orchestrator
-    writes UTC). `count` is the per-cell event count; `total_tokens`
-    is the matching token volume -- the agent runs' non-overlapping
-    totals -- so the redesigned dashboard's "When agents run"
-    heatmap can render token intensity (matching the standalone
-    mock) rather than event intensity, which would over-weight the
-    cheap `stage_enter` / `stage_evaluation` cells against the
-    `agent_exit` rows that actually drive spend. `unknown_token_runs`
-    counts the cell's agent runs whose total the evidence leaves
-    unknown; where it is nonzero `total_tokens` is a subtotal.
+    both it and `hour` are read in the zone the caller's offset names.
+    `count` is the per-cell event count; the two token fields cover
+    the cell's agent runs alone.
     """
 
     weekday: int
@@ -66,13 +45,9 @@ class HourlyHeatmapPoint:
 
 @dataclass(frozen=True)
 class ThroughputDayRow:
-    """One day's resolved / rejected throughput count.
-
-    Powers the dashboard's "issues resolved per day" chart: counts
+    """One day's resolved / rejected throughput count: the
     `stage_enter` rows whose `stage` is `done` (resolved) or
-    `rejected` (closed without merge), grouped by day. The two
-    columns are reported side by side so the chart can stack /
-    group them without a second query.
+    `rejected` (closed without merge), grouped by day.
     """
 
     day: date

@@ -1,27 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What the page draws under the figures, and the whole second wave in order.
-
-The cards a window's figures are drawn on stack above; these are the five
-things beneath them, and the order is again the page's argument. The skill card
-reports what the runs behind those figures were working with, the compaction
-total counts how often those runs had their context compacted across the whole
-selection rather than the rows listed under it, the run listing is the rows
-every reading above it was reduced from, the per-issue trace is the narrowing
-an operator opens one of those runs into, and the footer restates the span and
-the run count all of it was measured over -- so it is last, and it is the only
-one of the five that is not a panel.
-
-``render_dashboard_widgets`` is the whole second wave in one call: the figure
-cards, then these. Splitting the page's order across two calls is what lets a
-caller draw either half against a stand-in, and keeping the pair here is what
-keeps the order itself in one readable place.
-
-Each section is named on its own owner, so a test intercepting one patches the
-module that draws it.
-Streamlit, pandas, and the theme are the caller's, carried in the modules
-shape, so importing this owner needs neither optional dependency.
-"""
+"""What the page draws under the figures, and the whole second wave in order."""
 from __future__ import annotations
 
 from orchestrator.observability.dashboard import (

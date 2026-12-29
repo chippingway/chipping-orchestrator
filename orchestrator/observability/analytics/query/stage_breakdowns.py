@@ -8,18 +8,6 @@ row-weighted mean is recovered here as `SUM(sum) / SUM(count)`, and a stage no
 row carried a duration for divides by a guarded zero so the answer stays NULL
 rather than becoming a zero a panel would render as "instant".
 
-Spend is the stage's cost cohort (`cost_cohorts.ROLLUP_COST_COHORT_SQL`), so
-its bases, its rate dates, and the runs it leaves unpriced or states no
-evidence for stay apart rather than summing `total_cost_usd`. Tokens are the
-runs' declared non-overlapping totals with the runs whose total is unknown
-beside them (`token_totals.ROLLUP_TOKEN_TOTAL_SQL`). The stated amount is also
-cut into the three `cache_shares` bands -- the cache tokens' share, the rest,
-and what no declared total could split -- so a panel can stack them back to
-the stage's stated amount without passing the allocation off as a cache
-charge. The `runs` count narrows to `event = 'agent_exit'` under the same
-predicate as the cohort, so the sub-line a panel labels "runs" is scoped to the
-same rows as the cost beside it.
-
 Buckets with no stage are excluded, since a row a page has no stage to file
 under would land in an unlabelled bar.
 """

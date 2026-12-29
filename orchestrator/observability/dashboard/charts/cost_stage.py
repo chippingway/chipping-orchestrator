@@ -3,45 +3,7 @@
 """The per-stage split of a window's spend, dearest stage on top.
 
 One bar per workflow stage, as long as the amount the stage's runs state and
-cut three ways by token share: the cache tokens' share of the runs' declared
-totals, the rest of them, and the amount of the runs whose total is unknown,
-which nothing splits. The segments are an allocation of the stated amount, not
-what any cache was charged, and are named as token shares so the legend never
-says otherwise. They are stacked rather than drawn side by side, so a bar's
-length is still the stage's whole stated amount. Only the outer segment
-carries the text past the bar -- the amount, or the word standing where the
-stage's runs state none -- which labels a bar once instead of once per segment.
-
-The line under a stage's name counts its `runs` -- the agent exits
-`StageBreakdown.count` is a superset of, since the spend is what those exits
-stated -- and adds the short status the stage's own amount earns, so a
-subtotal reads as one. Every segment's hover carries the stage's whole cost as
-the overview words it, its figure and that status; the sources behind it are
-the Cost details section's to explain.
-
-The two split segments are tinted from one hue -- the stage's own color, and a
-translucent shade of it for the cache share -- because a separate palette for
-the cache segments would read as eight stages rather than four stages split
-two ways. That shading is the color treatment the per-review-round split
-reaches for as well, which is why the lightening lives here rather than inside
-the stacking.
-
-Stages are ranked by stated amount, a stage stating none below every one that
-states an amount -- a zero included -- and the whole series is flipped on the
-way out, every column together, because a Plotly bar axis draws the first row
-at the bottom and the dearest stage belongs on top. The legend lists the
-segments one a line in a band above the bars, and `stage_panel_height` is the
-height a window's stages need beneath it, which is what a caller pinning this
-split beside another sizes the pair by.
-
-A window with no stages is the shared placeholder at the height the ranking
-owner beside this one pins an empty cost panel to, which is the one value taken
-from there: a split with nothing to draw and a ranking with nothing to rank sit
-in the same card on the same row of the page.
-
-Plotly lives in the optional `dashboard` dependency group, so the figure is
-built with an import inside the call: importing this owner has to work in the
-default install, which does not carry it.
+cut by token share into stacked segments.
 """
 from __future__ import annotations
 
@@ -70,9 +32,9 @@ from orchestrator.observability.dashboard.palette import STAGE_COLORS, color_for
 if TYPE_CHECKING:
     from plotly import graph_objects as go
 
-# How far towards transparent a stage's hue is taken for its cache share. Far
-# enough that the two split segments of a bar are told apart at a glance, near
-# enough that they still read as one stage.
+# The opacity a stage's or role's hue is drawn at for its cache share. Faint
+# enough that the two split segments of a bar are told apart at a glance, solid
+# enough that they still read as one.
 CACHE_LIGHTEN = 0.45
 
 HEX_BASE = 16

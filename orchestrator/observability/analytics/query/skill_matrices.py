@@ -4,30 +4,9 @@
 
 Two scans, because the answer needs a universe as well as observations. The
 runs scan here says what fired; the catalog scan under `skill_provenance` says
-what was on offer, and without it a skill nobody triggered has no row at all --
-which reads as "not applicable here" when the point is that it was available
-and went unused. Padding the observed cells with the catalog is what turns
-absence into an explicit zero.
-
-Only the runs scan takes the caller's selection, and it takes all of it minus
-the event filter, which the finished-run condition replaces. The catalog scan
-beside it is narrowed further, for reasons that belong to the record rather
-than to this aggregate and are documented on the owner that runs it.
-
-Padding is per cohort, not per repository: every cohort that ran gets the
-repository's catalog skills, so a decomposer or question cohort that triggers
-nothing still reports its zeros against its own run count. A skill that fired
-but is not in the catalog keeps its observed cell -- what ran is not discarded
-for disagreeing with what was offered -- it simply gets no zeros elsewhere.
-Ordering puts the most-triggered cells first, then the busiest cohort, then the
-name tiebreak, so the cap keeps the rows a reader would have looked at first.
-
-A cell is keyed by the source level a skill was defined at as well as by its
-name, so a repository's own `develop` and a same-named global one are padded
-and counted apart. A run that named no level for a skill it loaded is filed at
-the level the repository's catalog offers that name at, where it offers exactly
-one -- which is what lands a claude run's loads inside the padded cell for that
-definition instead of beside it as a second `unknown` row.
+what was on offer, and without it a skill nobody triggered has no row at all.
+A skill that fired but is not in the catalog keeps its observed cell and gets no
+zeros elsewhere.
 """
 
 from __future__ import annotations
@@ -138,7 +117,7 @@ def skill_trigger_matrix_rows(
     filters: WindowFilters,
     limit: int,
 ) -> list[SkillTriggerMatrixRow]:
-    """Return the observed and catalog-padded cells, ranked and capped."""
+    """Return the observed and catalog-padded cells, ranked, and cut to a positive `limit`."""
     provenance = repo_skill_provenance(query, filters)
     counts = SkillMatrixCounts.from_rows(skill_run_rows(query, filters), provenance)
     keys = sorted(counts.matrix_keys(provenance), key=counts.order_key)

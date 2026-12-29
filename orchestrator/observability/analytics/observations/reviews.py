@@ -2,19 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The records one live reviewer's verdict is observed as, and the scores its developer gives each finding.
 
-A `review_batch` names the review reference, the head and report the reviewer
-was handed, the verdict, how many findings its feedback numbers (`count`),
-how many of those no record was written for (`omitted`), and the problems
-reading them met (`diagnostics`), beside what every observation names
-(`records`). An approval hands no feedback: its batch counts 0. Each
-`review_finding` names its reference, its position -- the number its item
-opens on -- and its text, bounded. The review reference is the caller's: the
-digest the verdict's feedback post closes on as its receipt, so the post, its
-handoff, and its replay name the same findings without reading analytics, and
-the same words in a later review name another review.
-
-A `finding_assessment` is one score a developer handed those findings gave one
-of them (`assessments`), beside its bounded explanation; none replaces another.
+Their fields are the Review batch and Finding assessment records sections behind
+`docs/observability.md#analytics-sink-analytics_log_path`. The review reference is the caller's: what it
+digests is the first of those sections.
 """
 from __future__ import annotations
 

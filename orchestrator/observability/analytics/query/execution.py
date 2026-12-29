@@ -2,23 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Running one read-only SELECT, and deciding whose connection it runs on.
 
-`ReadQuery` is the resolved connection input one public read operation carries:
-the caller's `db_url=` or the configured knob behind it, the caller's
-`connect=` factory or the default, and the caller's `conn=` when it owns one
-already. `available` is what a reader short-circuits on, so a read with neither
-a supplied connection nor a configured URL returns an empty model instead of
-dialing nowhere.
-
-`select_rows` is the two connection paths that answer for. A caller-owned
+`select_rows` runs on one of two connections. A caller-owned
 `conn=` -- typically an `analytics_connection` scope running many reads on one
 socket -- is used as-is and never closed, because its lifetime belongs to that
-scope and not to this query. Without one, a fresh connection is opened and
-closed in a `finally`, so a query that raises mid-stream cannot leak the
-descriptor. Read-only either way: no commit, no rollback.
-
-Every driver-level failure -- the connect, the cursor, the execute, or the
-fetch -- comes back as `AnalyticsReadError`, so a caller has one type to catch
-regardless of which step broke.
+scope and not to this query. Without one, a fresh connection is opened for the
+query alone (`read_connection`). Read-only either way: no commit, no rollback.
 """
 
 from __future__ import annotations
@@ -116,8 +104,7 @@ def connect_for_read(
 
 @contextlib.contextmanager
 def read_connection(connect_fn: Callable[[str], Any], db_url: str | None):
-    """Open a fresh read connection and close it (best-effort) on exit, so a
-    query that raises mid-stream never leaks the descriptor."""
+    """Open a fresh read connection and try to close it on exit, whether or not the query raised."""
     opened = connect_for_read(connect_fn, db_url)
     try:
         yield opened

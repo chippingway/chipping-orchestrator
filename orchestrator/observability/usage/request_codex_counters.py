@@ -1,25 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""A Codex native `token_count` usage block read into counters: one request's own, or the thread's running sum.
+"""A Codex native `token_count` usage block read into counters: one request's own, or its branch's running sum.
 
-codex-cli 0.167.1 appends an `event_msg` `token_count` line to its session log as each request settles, and its
-`info` carries the same six counters twice: `last_token_usage`, the usage of the request that just settled, and
-`total_token_usage`, the thread's running sum of every request it ever made -- every earlier invocation of a resumed
-session included. `input_tokens` is a request's whole input, holding its cache reads (`cached_input_tokens`) and its
-cache writes (`cache_write_input_tokens`); `output_tokens` holds `reasoning_output_tokens`; and `total_tokens` is the
-input plus the output. Only those six are read off a block; nothing else of a line is.
-
-The cache-write count is the CLI's flat field, which it prints as zero where a response reported no write count at
-all: a raw zero is kept in `raw` as reported, but it establishes neither that nothing was written nor any lifetime, so
-the normalized cache writes are unknown there, and no lifetime split is ever reported.
-
-A request's own counters become a sample; the running sum is a checkpoint, never a request. Each request advances the
-running sum by exactly its own counters, moving at least one of them -- a request always has input -- which is what
-proves a line a new request rather than a repeat of the last one: a repeat leaves the sum where it was on a counter its
-request moves -- a sum reporting none of those shows no such thing -- and counters that stay at zero agree with any
-report. A sum never shrinks, so one holding less of a counter than the earlier sums and requests establish
-contradicts them, whether or not the request reports that counter. Nothing here derives a request, or a compaction,
-from the difference between two sums.
+A proven request advances its branch's running sum by its own counters, moving at least one of them:
+`Counters.advanced_by` and `Counters.repeats` tell a new request from a repeat by that.
+Nothing here derives a request, or a compaction, from the difference between two sums. What each counter means is in
+the "Codex requests" paragraphs behind `docs/observability.md#usage-parser-orchestratorobservabilityusage`.
 """
 
 from __future__ import annotations
@@ -55,8 +41,8 @@ COUNTERS = MappingProxyType({
     "total_tokens": normalization.SOURCE_TOTAL,
 })
 _SOURCE_TOTAL = "total_tokens"
-# The normalized fields a block's own arithmetic can contradict, by the source counter each stands for: a total that is
-# not its input plus its output, reasoning beyond its output, and cache reads and writes beyond the input holding them.
+# The normalized fields a block's own arithmetic can contradict, by the source counter each stands for. What contradicts
+# one is `request_normalization.Profile`'s.
 _RELATED = MappingProxyType({
     normalization.SOURCE_TOTAL_TOKENS: _SOURCE_TOTAL,
     normalization.REASONING_TOKENS: "reasoning_output_tokens",
@@ -89,7 +75,7 @@ class Counters:
 
     @property
     def raw(self) -> dict[str, int]:
-        """The whole counts the block reported, a negative one included, as the sample's `raw` keeps them."""
+        """The counts `Reading.of` kept from the block, a negative one included, as the sample's `raw` holds them."""
         return {
             counter: reading.count
             for counter, reading in self.readings.items()
@@ -107,9 +93,8 @@ class Counters:
         """Whether this running sum is the one `previous` already reported -- nothing at all, where none was -- beside a
         request it shows did not move it, the request reporting the counters in `moving` above zero.
 
-        A request would have moved the sum by every counter it moves, so a sum staying where it was on one of those is
-        a repeat; but one reporting no count of any of them shows nothing of the kind, however its other counters stay,
-        and proves no repeat.
+        A request would have moved the sum by every counter it moves, so a sum counting one of those that stays as it
+        was is a repeat; but one reporting no count of any of them shows nothing of the kind, and proves no repeat.
         """
         shown = {counter for counter, reading in self.readings.items() if reading.known}
         if moving and shown.isdisjoint(moving):
@@ -126,10 +111,8 @@ class Counters:
         counters cannot be compared on -- an earlier sum left unusable -- is no proven request. A counter any of the
         three reports no count of -- invalid, or left out -- is no evidence either way, so the request it belongs to
         keeps its own evidence for it rather than being refused for it -- unless the sum cannot hold the least its
-        branch's earlier reports establish it holds, `floor`, beside the request's own count where it reports one: a
-        running sum never shrinks, so one below that least contradicts them, whatever the request leaves out. That
-        least is the whole number the reports add up to, never read again as a count one report gave, so it holds the
-        sum however far past the digits a reported count may have it has grown.
+        branch's earlier reports establish it holds, `floor`, beside the request's own count where it reports one,
+        which contradicts them whatever the request leaves out.
         """
         established = {
             counter: Reading(count, normalization.OBSERVED)
@@ -166,9 +149,8 @@ class Counters:
         """How far one counter of this sum moved past `previous`'s by `request`'s own count of it.
 
         That count where it moved by exactly it, -1 where it moved otherwise, and None where this sum reports no count
-        of it. Where `previous` or the request reports none, the move is unknown, but a sum adds up every request it
-        holds and never shrinks, so one smaller than the least the earlier reports establish it holds -- beside the
-        request's own count, where it reports one -- still contradicts it, as it does a move by exactly the request.
+        of it, or `previous` or the request reports none -- but -1 wherever the sum is below the least `advanced_by`
+        holds it to, even where it moved by exactly the request's count.
         """
         before = _NOTHING if previous is None else previous.readings.get(counter, Reading())
         own = request.readings.get(counter, Reading())
@@ -191,7 +173,7 @@ def checkpoint(
 ) -> request_models.UsageCheckpoint:
     """A thread's running sum as a checkpoint of the whole conversation it spans, never a request.
 
-    A counter it reports no usable count of, or its own arithmetic contradicts, is a gap in `gaps` as well as its
+    A counter it reports as no usable count, or its own arithmetic contradicts, is a gap in `gaps` as well as its
     evidence, so a collection keeping it never reads as whole.
     """
     evidence = running_sum.evidence()
@@ -215,9 +197,10 @@ def attribution(
 ) -> request_models.RequestAttribution:
     """The model a request ran on and how that is established, beside the context capacity its report gives.
 
-    `model` is the one the request's branch runs on as its last `turn_context` left it -- `REFUSED` where that named a
-    model this collection refused. A named model is the request's; the thread, where none was named, falls back to
-    the configured model; a child turn, or a branch whose last model was refused, runs on none this log establishes.
+    `model` is the one the request's branch runs on as its last `turn_context` left it -- `REFUSED` where the log leaves
+    it unknown. A named model is the request's; the thread, where none was named, falls back to
+    the configured model where there is one; a child turn, or a branch whose last model was refused, runs on none this
+    log establishes.
     """
     if model:
         return request_models.RequestAttribution(
@@ -240,12 +223,12 @@ def usage_gaps(
 ) -> frozenset[str]:
     """The gaps the request usage a report carries leaves where no sample is made of it.
 
-    A block naming no counter is malformed usage, a counter it reports as no whole count an invalid one, and a part
-    exceeding its whole, a total its parts contradict, or a count past the one the `running` sum beside it reports --
+    A block naming no counter is malformed usage and judged no further, a counter reported as no whole count an
+    invalid one, and one its own arithmetic contradicts (`Counters.evidence`), or a count past the one the
+    `running` sum beside it reports --
     which every request it sums, this one included, adds to -- a contradiction. So is a `running` sum holding less of a
-    counter than the least its branch's earlier reports establish it holds, its `floor`, since a running sum never
-    shrinks. The one total held neither to its parts nor to the running sum is the context estimate the CLI follows a
-    compaction with: a total beside parts that are all zero, `after_compaction`.
+    counter than the least its branch's earlier reports establish it holds, its `floor`.
+    `after_compaction`, a total beside parts all zero is held neither to them nor to the running sum.
     """
     own = Counters.of(token_info.get(LAST_USAGE))
     if own is None:
@@ -253,7 +236,6 @@ def usage_gaps(
     evidence = own.evidence()
     parts = dict(own.readings)
     total = parts.pop(_SOURCE_TOTAL, Reading())
-    # The context estimate reports a total beside parts that are all zero, a total no request of the sum's.
     if after_compaction and total.known and set(parts.values()) <= {_NOTHING}:
         evidence.pop(_SOURCE_TOTAL, None)
         own = Counters(MappingProxyType(parts))
@@ -264,8 +246,7 @@ def usage_gaps(
 
 
 def detached_gaps(token_info: Any, metadata: request_scan.Metadata) -> frozenset[str]:
-    """The gaps a report no branch takes leaves: one no record places among overlapping turns, one of a child turn
-    naming no id, or one past a correlation bound.
+    """The gaps a report no branch takes leaves.
 
     No sample is made of it and no running sum kept, but its evidence is judged as any report's: the metadata beside
     it, its running sum, and its request usage against both its own parts and that sum.
@@ -303,10 +284,7 @@ def report_metadata(
 
 
 def _outgrows(own: Counters, running: Counters, floor: Mapping[str, int]) -> bool:
-    """Whether a running sum holds less of a counter than the request beside it reports, or than `floor` establishes.
-
-    The floor is compared as the whole number it is, past the digits a reported count may have as much as within them.
-    """
+    """Whether a running sum holds less of a counter than the request beside it reports, or than `floor` establishes."""
     for counter, whole in running.readings.items():
         part = Reading.at_least((own.readings.get(counter, Reading()),))
         least = Reading(floor.get(counter, 0), normalization.OBSERVED)

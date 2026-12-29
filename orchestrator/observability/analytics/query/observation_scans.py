@@ -2,26 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The two scans a review usefulness read is answered from: the observation records, and the runs they name.
 
-The observation records -- task snapshots, review batches and findings,
-finding assessments, and their diagnostics -- keep everything but their
-envelope in `extras`, so the first scan selects each row's event, the
-repository and issue it was stored under, and its blob, oldest first, within
-the window, repository, and issue the caller selected.
-A record is read as current only at `READ_VERSION`, the `observation_version`
-this read was written against: any other version, or none, is a format it does
-not know, counted rather than read.
-
-The second scan is the run records those observations name. A record names its
-process by `source`, the object the process's own `agent_exit` record carries
-as `invocation`, so the scan matches the two stored JSONB values and nothing
-else: no session id, review round, or issue joins a run, and a row an earlier
-build wrote without an identity joins none. It is not bounded by the window,
-because a run is joined wherever the observations in the window name it. Each
-run's cost cells, token total, input and output token counts, duration, and
-exit status are read off its own row as the recent-runs read reads them
-(`agent_exits`), its identity selected
-as the text Postgres renders it as, so an object and a JSON string stay apart.
-Where two rows name one invocation, the first is kept.
+What each selects, and what joins a run to a record, is in the review usefulness read section
+behind `docs/observability.md#analytics-database-analytics-db`.
 """
 from __future__ import annotations
 
@@ -78,12 +60,7 @@ class _RunCells(NamedTuple):
 
 @dataclass(frozen=True)
 class ObservedRecord:
-    """One observation record: its event and the fields its blob holds, read only in the shapes the writer spells.
-
-    `repo` and `issue` are the columns the row was stored under, which scope
-    every reference the record names: a receipt digest names one review only
-    within its repository and issue.
-    """
+    """One observation record: its event, the fields its blob holds, and the repository and issue it is stored under."""
 
     event: str
     fields: Mapping[str, Any]
@@ -117,7 +94,7 @@ class ObservedRecord:
         return None
 
     def stored_text(self, name: str) -> StoredText | None:
-        """The bounded text the record keeps at `name`; None where it holds no such object."""
+        """The bounded text the record keeps at `name`; None where it holds no object there."""
         if not isinstance(self._lookup((name,)), dict):
             return None
         kept = self.text(name, "text")
@@ -173,7 +150,7 @@ def _first_runs(rows: list[tuple]) -> dict[RecordedInvocation, AgentRun]:
 
 
 def _agent_run(row: Sequence[Any]) -> AgentRun | None:
-    """One run row's record; None where its identity is not in the writer's shape."""
+    """One run row's record; None where its decoded identity is not in the writer's shape."""
     cells = _RunCells(*row[_cohorts.COST_COHORT_WIDTH:])
     invocation = recorded_invocation(_raw.decoded_json(cells.identity))
     if invocation is None:

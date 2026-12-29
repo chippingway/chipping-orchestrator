@@ -2,25 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one analytics connection a thread keeps, and when it is thrown away.
 
-`analytics_connection` is the scope a page's reads run inside. The first entry
-on a thread pays the ~1 s psycopg handshake; every later entry reuses the open
-socket, which is the whole reason the cache exists. The connection therefore
-survives a normal scope exit -- `close_thread_local_connection` is what drains
-it, at shutdown or between tests.
+The connection survives a normal scope exit, so a later entry pays no second
+handshake; `close_thread_local_connection` is what drains it.
 
-One thread, one connection: a `psycopg.Connection` is not thread-safe, so the
-entry is thread-local and a fan-out worker opens its own. Two things evict it.
-A `with` block asking for a different `db_url=` than the cached socket was
-opened against closes that socket first, because a thread that first read from
-DB A must not keep answering from A after the caller switched to B. And an
-error that escapes the scope looking like a torn-down socket
-(`OperationalError` / `InterfaceError`, wrapped or raw) closes-and-discards the
-entry before re-raising, so the next caller on the thread opens a fresh one
+One thread, one connection: the entry is thread-local, so a fan-out worker that reaches the database opens its own.
+Besides that
+drain, two things evict it, each trying to close the socket. A `with` block
+resolving to another nonempty URL does so first, because a thread that first read from
+DB A must not keep answering from A after the caller switched to B; one
+resolving to an empty URL leaves the entry alone. And an error that escapes the
+scope, where `connections.is_broken_connection_exc` takes it for a torn-down
+socket, does so before re-raising, so the next caller on the thread opens a fresh one
 rather than inheriting a dead descriptor.
-
-A disabled `ANALYTICS_DB_URL` yields `None`: every public read helper
-short-circuits on `conn=None`, so an operator with no database configured still
-gets a "no data" page rather than a crash.
 """
 
 from __future__ import annotations
@@ -42,7 +35,7 @@ thread_local = threading.local()
 
 
 def cached_entry(url: str) -> tuple[str, Any] | None:
-    """Return this thread's matching cache entry, closing a stale one."""
+    """Return this thread's matching cache entry, evicting a stale one."""
     entry = getattr(thread_local, "entry", None)
     if entry is None:
         return None
@@ -103,11 +96,7 @@ def analytics_connection(
     Yields ``None`` when the resolved URL is empty. Otherwise the cached
     connection is reused, opened on first use through `connect` or
     `default_persistent_connect`, keyed on the resolved URL, and evicted when a
-    broken-socket error escapes the block -- see the module docstring for why
-    each of those is the contract rather than an optimization.
-
-    Tests inject a fake `connect(db_url) -> conn` factory the same shape as
-    every public helper accepts.
+    broken-socket error escapes the block.
     """
     url = resolve_db_url(db_url)
     if not url:
@@ -124,8 +113,7 @@ def analytics_connection(
 def close_thread_local_connection() -> None:
     """Tear down any thread-local analytics connection on this thread.
 
-    No-op when no connection is open. Intended for shutdown hooks and test
-    teardown so a stale connection from one test does not bleed into the next.
+    No-op when no connection is open.
     """
     entry = getattr(thread_local, "entry", None)
     if entry is None:
