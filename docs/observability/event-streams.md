@@ -24,7 +24,8 @@ dashboard that sink is aggregated into afterwards are on [`analytics-database.md
 
 Optional, opt-in JSONL sink. When `config.EVENT_LOG_PATH` is set, `github.events.write_event_record` appends one JSON
 object per audit event to that file inside `GitHubClient.emit_event`; when unset (the default) the helper
-short-circuits to a no-op. The fake `GitHubClient` in `tests/support/github/` calls the same helper. When set, the
+short-circuits to a no-op. The append is synchronous on purpose: tick volume is low, and an operator reading the file
+relies on its order. The fake `GitHubClient` in `tests/support/github/` calls the same helper. When set, the
 file is also read back by one reader, `github.events.filed`, before every `base_rebased` a base-rewrite finish files
 -- together with every rotated copy beside it (`github/event_log.py`; see
 [Pinned state is authoritative](#audit-event-log-event_log_path) below).
@@ -453,7 +454,7 @@ foundation layer for the Postgres aggregation step.
 - `terminal_artifact_cleanup` — `runtime/artifact_records.py`, one record per candidate the daily terminal-artifact
   maintenance pass decided about; carries `outcome`, `reason`, `layout`, and a `branch` only where the reason names
   one — see [`terminal_artifact_cleanup` records](#terminal_artifact_cleanup-records). No `stage`: the pass is host
-  maintenance between polling passes rather than a workflow stage, and the issues it is about have already ended.
+  maintenance between polling passes rather than a workflow stage.
 
 **Append.** `recording.append_record(record)` reopens the file in append mode for every record after
 `path.parent.mkdir(parents=True, exist_ok=True)`. An `OSError` is caught and downgraded to a `log.warning`.
@@ -736,7 +737,7 @@ Each record carries `base_branch`, `remote_name`, `skills_available` (the sorted
 optional per-name maps: `skill_paths` (name → sorted source paths) and `skill_levels` (name → source level), both
 dropped when empty. Everything this scan enumerates is a definition checked into the target repo itself, so every name
 is classified `project` — the same level `skills.discovery` stamps a worktree skill root with, read back from that
-owner so the two enumerations cannot disagree about what a repository definition is. It is **not** issue-scoped, so its
+owner so the two enumerations cannot disagree about a repository definition's level. It is **not** issue-scoped, so its
 `issue` is the sentinel `0` — the record still satisfies the `ts` / `repo` / `issue` / `event` envelope the sink and the
 Postgres `analytics_events` schema require, and the five catalog fields all land in `extras JSONB` with **no DDL
 change**. The whole producer is fail-open: a missing clone, an unfetched ref, a git error, or a sink IO failure logs and
@@ -745,17 +746,20 @@ is swallowed so catalog collection never disturbs the polling tick. An empty cat
 
 ### `terminal_artifact_cleanup` records
 
-`orchestrator/runtime/artifact_records.py` appends one `event="terminal_artifact_cleanup"` analytics record for every
+`orchestrator/runtime/artifact_records.py` submits one `event="terminal_artifact_cleanup"` analytics record for each
 candidate the terminal-artifact maintenance pass **decided about** — never one per phase, per artifact, or per
-deletion step. A candidate is one finished issue's artifacts on this host and its remote, and the pass takes it as a
-unit, so a count of these records is a count of finished issues considered and a count grouped by `outcome` is what
+deletion step. A candidate is one issue's artifacts on this host and its remote, whether or not the issue has ended,
+and the pass takes it as a
+unit, so a count of these records is a count of recorded candidate decisions and a count grouped by `outcome` is what
 the host did about them. An issue holding a checkout and a branch is still one record; a candidate whose teardown ran
 three steps and one whose teardown ran none are one record each. What the pass *is* and when it runs is
 in [`../configuration/operations.md#reclaiming-a-finished-issues-artifacts`](../configuration/operations.md#reclaiming-a-finished-issues-artifacts).
 
 Only candidates the pass reached appear. A pass that stops — a signal, a closed scheduler, its 120s host-hold budget
-spent — answers for the prefix it got to and records exactly that prefix; the rest are rediscovered next pass and
-recorded then. Nothing here is a retry list, and no record is a promise that anything will be revisited.
+spent — answers for the prefix it got to and submits records for that prefix alone; the rest have one only if a later
+pass finds and decides them. One that raises before it answers is logged and submits none.
+Nothing here is a retry list, and no record is a promise that
+anything will be revisited.
 
 **Fields.** The `ts` / `repo` / `issue` / `event` envelope, plus four extras and nothing else:
 
@@ -771,7 +775,7 @@ recorded then. Nothing here is a retry list, and no record is a promise that any
 - `branch` — the artifact the reason is about, **only** where that artifact is a branch, and dropped entirely
   otherwise. Which kind of artifact a result names is settled from its `reason` rather than from the shape of the
   string, because the two kinds are not distinguishable as text: with `WORKTREES_DIR` set to `orchestrator`, a
-  checkout's path and its issue's branch are the same characters. The vocabulary splits three ways.
+  checkout's path and its issue's branch can be the same characters. The vocabulary splits three ways.
   `branch_checked_out`, `remote_delete_failed`, and `local_delete_failed` are spelled on a branch and nowhere else,
   so they always name one, however that host spells its checkouts. `reclaimed`, the three claim reasons, the two
   quiet-period ones, and `worktree_removal_failed` never name a branch. `unproven`, `tip_moved`, and `tip_unreadable`
@@ -822,21 +826,22 @@ operator's own host rather than a sink.
 
 **Analytics only, no audit twin.** The audit log is written through `GitHubClient.emit_event` and records workflow
 events against an issue the tick is driving. This pass drives nothing: it writes no label, no pinned state, and no
-comment, it runs between polling passes (and under `run --cleanup-terminal-artifacts` with read-only clients), and every
-issue it is about has already ended. So the record goes to the metric sink and the audit stream stays what it says it
+comment, and it runs between polling passes (and under `run --cleanup-terminal-artifacts` with read-only clients).
+So the record goes to the metric sink and the audit stream stays what it says it
 is.
 
 **Fail-open, on two levels.** The pass has already decided and acted by the time any record is built, so nothing on
 this path can change a cleanup decision — and neither level of failure raises out of it. The shared sink writer
 answers the first two: a **disabled** sink (`ANALYTICS_LOG_PATH` unset to `off` / `disabled` / `none` / empty) is a
 silent no-op that opens nothing and logs nothing, and a filesystem that **refuses the append** — read-only mount, full
-disk, permission denied, a misconfigured path — is caught in `append_jsonl_record`, downgraded to a `log.warning` on
-`orchestrator.analytics`, and the record is dropped. Neither reaches the maintenance owner, so
+disk, permission denied, a misconfigured path — is caught in `append_jsonl_record` and downgraded to a `log.warning` on
+`orchestrator.analytics`, with any part of the line already written left in the file, where it can spoil the line
+appended next. Neither reaches the maintenance owner, so
 `orchestrator.worktree_lifecycle` stays quiet for both. The per-candidate boundary in
 `runtime/artifact_records.py` covers what is left — a payload that could not be built (a field outside its
 vocabulary) or serialized, and anything unexpected — and reports it on `orchestrator.worktree_lifecycle` naming the
 issue and the failure's *type*, never the exception's own words, which are the same unbounded content the record is
-bounded against. Either way one candidate's record is the whole cost: every candidate behind it is still recorded.
+bounded against. Either way no cleanup decision changes, and every candidate behind it is still attempted.
 
 ### Task snapshot records
 
@@ -950,7 +955,8 @@ sink's own canonical encoding, so the sync replays it into `analytics_events` �
 field in `extras` — with no schema change. The credentials searched for are the redactor's own selection
 (`config.credentials.secret_values`): secret-shaped environment values and the configured GitHub tokens, not issue or
 repository content, so a description is a developer's words in cleartext. That selection lists every replacement pass
-the redactor makes, in its order, a value held twice listed twice.
+the redactor makes, in its order: one per secret-shaped environment entry, then one per distinct configured token long
+enough to mask.
 
 **Best effort, behind one boundary.** Where the sink is is read first, behind a guard of its own: settings that will not
 read are one warning, and nothing is recorded. With the sink off — `ANALYTICS_LOG_PATH` empty or `off` / `disabled` /

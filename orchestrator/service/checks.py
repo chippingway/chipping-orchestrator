@@ -2,41 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """``check``: whether the service would run, judged in the environment it runs with.
 
-The service reads its settings from the installed ``.env`` and its tokens
-from the token files, in an environment holding only what ``environment``
-hands it -- ``HOME``, ``USER``, and the shell's absolute ``PATH`` entries. A
-package running from its own source checkout reads the ``.env`` at that
-checkout's root instead, a file no installed service reads, so the check
-refuses one, with the refusal every setup command gives it, before any
-setting is read. The check is held to the same environment as the service:
-``problems`` starts a fresh interpreter with exactly that environment, in that
-home, the way the service's own process starts, and it is there that
-``settings_report`` tells a source checkout apart, resolves the settings, and
-reports what keeps them from running. A token, a setting, an agent override,
-a git setting, or a ``.env`` opt-out exported only in the shell therefore
-cannot make a check pass where the service would fail, and the process that
-asked never imports ``orchestrator.config``, so the check answers on a host
-whose settings would stop it at import. ``service_problems`` runs the same
-interpreter with an environment and a working directory its caller assembled
-instead -- the ones ``start`` reads off the installed unit and its drop-ins.
+What is checked, and why in a fresh interpreter given the service's own
+environment, is in `docs/configuration.md#checking-a-setup`.
 
 The interpreter is the one running this package, with this package's root
 first on its path, so it reads the installation that asked rather than
-whichever one the environment would find; and it is started without the
-current directory on that path, since it runs in a home that may hold any
-module name.
-
-Local validation -- the settings, the target checkouts, the author allowlist,
-a token for every ``REPOS`` entry, and every agent binary the roles run --
-makes no GitHub call. The full check adds exactly one read-only call per
-``REPOS`` entry, through ``token_probe``, made in that interpreter with the
-token it found, which never leaves it. ``check`` answers 0 when nothing was
-found, and otherwise 1 with one line on standard error per problem. The
-interpreter's own standard error is captured rather than shared: a warning the
-configuration prints as it loads stops nothing and is not repeated, and an
-interpreter that stops before it reports is one problem too, naming its exit
-status and the last line it wrote. Nothing is written anywhere: no label,
-issue, agent, or workflow state is touched.
+whichever one the environment would find; and it is started with ``-P``, so
+Python does not itself put the directory it runs in, which may hold any
+module name, on that path.
 """
 from __future__ import annotations
 
@@ -85,8 +58,9 @@ def service_problems(
 ) -> list[str]:
     """What keeps a service running with exactly the environment ``service`` from running, a line each.
 
-    The interpreter runs in ``working_directory``, the service's home where
-    none is given, as the service's own process does.
+    The interpreter runs in ``working_directory``, or where none is given in
+    the ``HOME`` of ``service``, as the service's own process does. With neither,
+    it runs in the caller's directory.
     """
     directory = working_directory or service.get("HOME")
     try:

@@ -1,28 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""``remove``: the service ``init`` installed stopped, disabled, and its unit deleted, and nothing else.
+"""``remove``: the service ``init`` installed stopped, disabled, and its unit deleted.
 
-With no unit at ``~/.config/systemd/user/chipping-orchestrator.service``,
-``remove`` says so and exits 0 having asked systemd nothing. Otherwise, once
-the user manager answers, it stops the service, disables it, deletes the unit,
-and has the manager reload its units, which unloads the service. Last, where
-the manager still remembers the service as failed, it forgets that with
-``reset-failed``: a service stopped cleanly is gone with the reload, and
-``reset-failed`` refuses a unit the manager no longer has loaded. Only a
-state ``is-failed`` prints counts as its answer -- ``failed``, or an unloaded
-unit's ``inactive`` among the others -- so a query the manager refuses, or one
-that never finishes, is a failed step like any other rather than a no.
-
-A step that fails exits 1 with the manager's reason, taking no step after it.
-Until the stop and the disable succeed the unit is kept, so a service still
-running is never left without the unit it is stopped through, and ``remove``
-run again takes it up from the start; a reload or a reset that fails once the
-unit is deleted names the command that finishes it.
-
-Nothing else is touched, and ``remove`` says so: the ``.env``, the token files,
-the logs, the worktrees, and linger are kept, for a later ``init`` to install
-the service over again or for the operator to delete. Nothing here imports
-``orchestrator.config``.
+Its steps, what it keeps, and what a failed step leaves are in
+`docs/configuration.md#running-under-systemd-user-service` ("Removing"). Until the stop
+and the disable succeed the unit is kept, so a service they could not take down
+keeps the unit it is stopped through.
 """
 from __future__ import annotations
 

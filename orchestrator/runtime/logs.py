@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Where the polling process writes its log lines.
 
-Both destinations are settled before the first client is built, so a failure
-during startup still reaches the operator's file. The file half is best effort:
+Both destinations are settled before the first client is built, so what a
+connect logs reaches the operator's file too. The file half is best effort:
 an unwritable `LOG_DIR` is worth a warning on stderr, never a process that
 refuses to poll.
 """

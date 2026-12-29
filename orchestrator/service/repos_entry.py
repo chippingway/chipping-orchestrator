@@ -2,28 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One ``REPOS`` entry, written the way the configuration reads it back.
 
-An entry is ``owner/name|target_root|base_branch``, then an optional remote
-and an optional parallel limit. The fields are positional, so a parallel limit
-is written behind its remote even where that remote is ``origin``, and the
-remote is written whenever it is anything else: a clone whose GitHub remote is
-not ``origin`` is recorded under the name it has.
-
-The configuration splits a ``REPOS`` value into entries on ``;`` and line
-breaks, an entry into fields on ``|``, and strips the blanks around each
-field, so a field holding one of those, or blanks at either end, would come
-back as something else. ``render`` refuses such a field rather than write it,
-and holds the repository to the ``owner/name`` its validator accepts, which is
-also what keeps an entry from reading as a comment. ``writable_field`` is that
-refusal for one field, so a caller can name the answer a field came from.
-
-The two optional fields have their validators here, beside the entry they
-belong to, for a setup that is told them: ``validate_remote`` takes a remote's
-name as typed, and ``validate_parallel_limit`` a parallel limit, a whole
-number no smaller than the 1 an entry is held to as it is written.
-
-Nothing here imports ``orchestrator.config``, which parses the entry back:
-the format is the contract the two sides share, and a setup writes it on a
-host where importing the configuration would exit.
+The fields and how the configuration splits them are in
+`docs/configuration.md#repos-syntax`, and which optional ones are written in
+`docs/configuration.md#setup-checks-and-clone-defaults`.
 """
 from __future__ import annotations
 
@@ -62,7 +43,7 @@ def validate_remote(raw: str) -> str:
 
 
 def validate_parallel_limit(raw: str) -> int:
-    """The parallel limit ``raw`` names: how many of a repository's issues run at once."""
+    """The parallel limit ``raw`` names, a whole number of at least 1."""
     try:
         limit = int(raw)
     except ValueError as error:
@@ -86,7 +67,13 @@ class RepositoryEntry:
     parallel_limit: int | None = None
 
     def render(self) -> str:
-        """The entry as a ``REPOS`` value spells it."""
+        """The entry as a ``REPOS`` value spells it.
+
+        The repository is written without surrounding blanks. Refuses a field
+        that would then be read back changed, and a parallel limit
+        below 1. Holding the repository to ``owner/name`` is also what keeps an
+        entry from reading as a ``#`` comment.
+        """
         fields = [
             validate_repository(self.repository),
             str(self.clone),

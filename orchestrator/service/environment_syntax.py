@@ -16,9 +16,8 @@ kept before anything else; blanks between parts dropped; and, once a part
 starts with anything but a quote, the rest of the line, each backslash making
 the character after it itself and the blanks ending it dropped. A value or a
 comment still open at the end of its line -- an unterminated quote, or a
-backslash continuing it -- is refused, an invalid name's value too: systemd
-reads that value before it drops the name, so a quote it leaves open runs on
-over the lines after it. So is a file holding a NUL character.
+backslash continuing it -- is refused, an invalid name's value too.
+So is a file holding a NUL character.
 
 ``expanded`` expands a value against the variables set so far, as the
 generator does: ``$$`` is a ``$``; ``$NAME`` and ``${NAME}`` are the variable,
@@ -26,11 +25,8 @@ empty where it is unset; ``${NAME:-TEXT}`` is ``TEXT`` where the variable is
 unset, and ``${NAME:+TEXT}`` is ``TEXT`` where it is set, an empty value
 counting as set either way -- as systemd 255 expands them, whatever
 ``environment.d(5)`` says of an empty one; any other ``$`` is itself. A ``${``
-none of those reads, such as one nesting another expansion, is refused. Every
-refusal is a ``UnitSyntaxError`` whose reason names the line or the variable
-it refuses and quotes no value.
-
-Nothing here imports from the package but ``unit_syntax``.
+none of those reads, such as one nesting another expansion, is refused. Each
+refusal is a ``UnitSyntaxError``.
 """
 from __future__ import annotations
 
@@ -64,7 +60,7 @@ _OPENED = "${"
 _DEFAULT = "-"
 
 _HOLDS_NUL = "it holds a NUL character"
-# Every reason names the line or the variable it refuses without quoting a
+# Each reason below names the line or the variable it refuses without quoting a
 # value, since a value may hold a token.
 _CONTINUED_LINE = "line {0} continues past its end, which is not read here"
 _UNTERMINATED = "{0} holds an unterminated quote"

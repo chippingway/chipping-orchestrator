@@ -2,21 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Onboarding: the setup ``init`` asks for at a terminal, where no ``.env`` exists yet.
 
-``init`` hands ``onboard`` its shell, its terminal, and the package root it
-checked once it finds no installed ``.env`` and standard input is a terminal.
-Onboarding is a thin layer over the setup commands: ``setup_questions`` asks
-one question per setting, holding each answer to the validator those commands
-hold the same field to, and ``onboard`` hands the answers to their cores in
-process -- ``tokens.save_token`` for each token it was given, ``configure``
-for the first repository, and ``add_repo`` for each further one -- so the
-files it writes are the ones the scripted setup writes for the same answers.
-
-Nothing is written until the last question, which names each file the answers
-write, is answered yes. Ctrl+C or the end of the input at any question before
-it, a terminal that cannot be read or cannot hide a token, and a no to it
-leave the home exactly as they found it -- no ``.env``, token, unit, or
-directory -- and refuse ``init`` saying so. A write that fails after that
-refuses it too, keeping what the lines above it report written.
+The setup commands' own cores write the answers, so the files are the ones
+the scripted setup writes for the same answers. What is asked, when anything is
+written, and what a stopped run leaves are in
+`docs/configuration.md#running-under-systemd-user-service` ("Onboarding with `init`").
 """
 from __future__ import annotations
 
@@ -51,17 +40,22 @@ _STOPPED = (
 _SAVED = "Saved the token for {0} to {1}\n"
 
 # What a write can fail with once the answers are confirmed: a token file that
-# cannot be written, and each core's own refusal of a clone or a file that
+# cannot be written, and each core's own refusal, as of a clone or a file that
 # changed after it was asked about.
 _WRITE_FAILURES = (OSError, ConfigureRefusal, AddRepoRefusal, FieldError)
 
 
 def onboard(shell: Mapping[str, str], stdin: TextIO, package_root: Path) -> None:
-    """Ask for the setup at ``stdin`` and write it once confirmed, or raise ``InitRefusal``.
+    """Ask for the setup at ``stdin`` and write it once confirmed.
+
+    Raises ``InitRefusal`` where the questions are interrupted, run out of
+    input, fail with an ``OSError``, or are answered no at the last one, and
+    where the write fails as ``_WRITE_FAILURES`` lists.
 
     ``shell`` supplies the ``PATH`` the agents are looked for on and an
     exported ``GITHUB_TOKEN`` to offer; ``package_root`` is the one ``init``
-    checked, which the setup cores refuse a source checkout at too.
+    checked. A refusal before the write leaves nothing written; one from the
+    write itself keeps what was written before it failed.
     """
     sys.stdout.write(_WELCOME.format(paths.settings_file()))
     setup = _asked(shell, stdin)

@@ -2,34 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """``add-repo``: one more repository in the ``REPOS`` of an installed package's ``.env``.
 
-``add-repo`` adds the entry a clone makes to the ``REPOS`` setting of
-``~/.config/chipping-orchestrator/.env``, the file ``configure`` wrote. The
-configuration keeps the first value it reads for a key, so a second ``REPOS``
-line would be ignored without a word: the entry is added at the end of the
-line the configuration reads ``REPOS`` from, through ``dotenv_text``, and
-every other line -- the comments around it, a commented-out example, a later
-``REPOS`` line nothing reads -- stays as it was, byte for byte.
-
-The entry is the one ``configure`` would write, made by ``entry_answers``: the
-repository, its remote, and the base branch are read off the clone unless an
-answer gives them, under the same field validators and the same messages.
-``--remote`` names the remote outright, refused under that option too where
-the entry cannot carry it, and a parallel limit is written behind its remote,
-``origin`` included, since the fields are positional.
-
-Everything is checked before anything is written, in this order: the package
-must not run from a source checkout, which reads a ``.env`` of its own; the
-installed ``.env`` has to exist, and to set ``REPOS``; each answer passes its
-validator before the clone is read; and the repository must not be listed
-already, compared as GitHub compares names, without regard to case. The file
-is then written whole with mode 0600 through ``private_files``, in place of
-the file read -- the one a symlink there leads to, so the link stays one.
-
-The core is ``add_repo``, which takes the answers as typed, so the command
-line and an onboarding adding a further repository in process write the same
-line. A running service reads ``REPOS`` only as it starts, which the command
-line, not the core, tells its operator. Nothing here imports
-``orchestrator.config``.
+Everything is checked before anything is written. What makes the entry, which
+line it is added to, and what is refused are in
+`docs/configuration.md#adding-a-repository-with-add-repo`.
 """
 from __future__ import annotations
 
@@ -76,7 +51,7 @@ class AddRepoAnswers:
 
 
 class AddRepoRefusal(Exception):
-    """Why ``add-repo`` writes nothing, other than a field it refused."""
+    """Why ``add-repo`` failed, other than a field it refused."""
 
 
 def _read(settings_file: Path) -> str:
@@ -126,7 +101,8 @@ def add_repo(
     """Add the entry ``answers`` make to the installed ``.env``'s ``REPOS``; return it.
 
     Raises ``AddRepoRefusal`` or ``FieldError``, with the whole diagnostic as
-    its text, having written nothing.
+    its text, having left the ``.env`` as it was unless ``write_private``
+    raised with the new file already in place.
     """
     refusal = paths.source_checkout_refusal(COMMAND, package_root)
     if refusal is not None:

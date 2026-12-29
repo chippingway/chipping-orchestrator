@@ -2,43 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """``init``: the systemd user service installed or refreshed, and enabled without starting it.
 
-``init`` installs ``unit_file``'s unit for the setup an installed package
-reads, asking ``systemd`` for everything it needs from the user manager and
-logind. Every refusal comes before the unit is written, in this order, each
-one exiting 1 with its message on stderr:
-
-- the package runs from its own source checkout, which reads a ``.env`` no
-  installed service reads: the refusal every setup command gives it;
-- the hand-written ``orchestrator.service`` is installed, so a second service
-  would poll beside it: the operator stops, disables, and deletes it first;
-- the interpreter running ``init``, or the ``PATH`` captured from the shell,
-  is a value the unit cannot carry;
-- ``systemctl --user`` reaches no user manager to install the service into;
-- no installed ``.env`` exists. With a terminal, ``onboard`` is where one is
-  written instead -- the one place an onboarding meets this command, handed
-  the shell, the terminal, and the package root checked above, and raising
-  this command's refusal where it stops -- and otherwise the refusal names
-  ``set-token`` and ``configure``, which write the tokens and the file without
-  prompts;
-- the full ``check``, GitHub calls included, finds a problem, each printed as
-  ``check`` prints it.
-
-Then the unit is written whole, replacing any unit there, the manager reloads
-its units, and the service is enabled -- never started, nor restarted when it
-runs already. A manager that will not reload or enable it exits 1 too, the
-unit left written for the next ``init`` to take up. A user manager runs only while its user is logged in unless
-logind lingers it, so linger is enabled where ``loginctl show-user`` does not
-report it already; where logind refuses, ``init`` still succeeds, saying the
-service runs only while the user is logged in until ``sudo loginctl
-enable-linger`` is run. ``init`` ends by naming the ``start`` command that
-starts the service, or, where it runs already, the ``restart`` that has it run
-the unit just written.
-
-Run again, ``init`` finds the ``.env`` in place and leaves it, and the token
-files, as they were: it writes the unit afresh, with the interpreter and the
-``PATH`` it runs with now, and enables it again. Nothing here imports
-``orchestrator.config``; the settings are read in the interpreter ``check``
-starts, and only once a ``.env`` exists.
+What it checks, installs, and leaves as it was is in
+`docs/configuration.md#running-under-systemd-user-service` ("Installing with
+`init`").
 """
 from __future__ import annotations
 
@@ -64,6 +30,7 @@ COMMAND = "init"
 
 # What writes the installed `.env` where none exists, given the shell `init`
 # runs from, the terminal it was started at, and the package root it checked.
+# It refuses with `InitRefusal`; any other error passes through `init`.
 Onboarding = Callable[[Mapping[str, str], TextIO, Path], None]
 
 _UNCONFIGURED = (
@@ -101,7 +68,7 @@ _NOT_LINGERING = (
 
 
 class InitRefusal(Exception):
-    """Why ``init`` stops, the whole diagnostic as its text."""
+    """Why ``init`` stops, as its text; what a failed ``check`` found is printed ahead of it."""
 
 
 def init(
@@ -132,7 +99,11 @@ def _install(
     onboard: Onboarding | None,
     package_root: Path,
 ) -> None:
-    """Install the unit for ``shell``'s service, every refusal coming before the unit is written."""
+    """Install the unit for ``shell``'s service.
+
+    The unit is not written until its values render, nothing about the host
+    refuses it, the ``.env`` exists and ``check`` passes.
+    """
     unit_text = _unit_text(shell, package_root)
     _require_settings(shell, stdin, onboard, package_root)
     if checks.check(shell, reach_github=True) != 0:

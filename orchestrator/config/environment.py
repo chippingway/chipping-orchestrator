@@ -2,17 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Environment resolution for the config package.
 
-This module owns env-value parsing (shell-like agent-backend specs, whose
-first token is one of the names `orchestrator.settings.agent_backends` owns,
-positive-integer controls, non-negative budgets, the terminal-artifact cleanup
-window and its timezone, HITL handle lists, verify-command lists) and the
-`_SettingsResolver` that drives the whole
-pipeline: it loads the non-secret `.env` (via the `_dotenv` leaf), then reads
-each `os.environ` key, validates it, and returns the resolved settings
-mapping. `orchestrator.config` invokes the resolver on every import / reload
-and binds the mapping as the package's public API; the abort-on-invalid /
-warn-to-stderr diagnostics the resolver calls on bad input are injected from
-that package's single configuration-failure funnel.
+This module owns env-value parsing and the `_SettingsResolver` that drives the
+whole pipeline, from the `.env` load to the resolved settings mapping. The
+abort-on-invalid and warn-to-stderr diagnostics are injected rather than read
+off the package that binds the mapping. What each setting means is in
+`docs/configuration.md`; a comment here gives a default's own reason.
 """
 from __future__ import annotations
 
@@ -37,25 +31,18 @@ _DEFAULT_ENABLED = "on"
 _DEFAULT_REPO = "chippingway/chipping-orchestrator"
 _DEFAULT_HITL = "geserdugarov"
 
-# Added lines a candidate may carry and still publish as one change. Spelled
-# here beside the other defaults; what a value at or past it means is on the
-# setting itself in `orchestrator/config/__init__.py`.
+# Deliberately generous: a bound on what one reviewer is asked to read in a
+# sitting, not a target.
 _DEFAULT_MAX_ADDED_LINES = 4000
 
 # Agent runs one issue may spend over its whole life. Finite by default, so a
-# runaway issue is bounded even when no per-stage budget catches it; what the
-# number counts is on the setting itself in `orchestrator/config/__init__.py`.
+# runaway issue is bounded even when no per-stage budget catches it.
 _DEFAULT_MAX_AGENT_RUNS_PER_ISSUE = 50
 
-# Seconds between two terminal-artifact maintenance passes -- a day, so a host
-# spends the disk of a finished issue for one more day at most; what a pass is
-# and what it costs is on the setting itself in
-# `orchestrator/config/__init__.py`.
+# A day, because what a pass reclaims is disk rather than anything the workflow
+# waits on.
 _DEFAULT_ARTIFACT_CLEANUP_INTERVAL_SECONDS = 86400
 
-# Polling ticks between two passes over the open dependency walks; what a
-# skipped tick defers and why is on the setting itself in
-# `orchestrator/config/__init__.py`.
 _DEFAULT_DEPENDENCY_POLL_EVERY_N_TICKS = 5
 
 _CLEANUP_WINDOW_SETTING = "TERMINAL_ARTIFACT_CLEANUP_WINDOW"
@@ -75,17 +62,9 @@ def parse_agent_spec(
 ) -> tuple[str, tuple[str, ...]]:
     """Parse a shell-like backend spec into (backend, extra_args).
 
-    Accepts a bare backend (`claude`) or a backend with backend-CLI args
-    (`codex -m gpt-5.5 -c 'model_reasoning_effort="xhigh"'`). Tokens are
-    split with `shlex` so quoting works the same way an operator would
-    type the command in a shell. The first token must be `codex`, `claude`,
-    or `agy`; anything else aborts at import so a typo cannot silently
-    fall back to a default backend on next restart.
-
-    The same parser is reused at runtime by `orchestrator.workflow` to
-    re-parse a spec that was previously persisted to pinned state, so a
-    bare-backend value (`"codex"` / `"claude"`) round-trips cleanly to
-    `(backend, ())` and a full spec with args round-trips to its tokens.
+    The backend comes back lowercased. An empty spec, one `shlex` cannot split,
+    and a first token outside `AGENT_BACKENDS` each abort through
+    `config_error`. The format is in `docs/configuration.md#agent-roles`.
     """
     raw_spec = (agent_spec or "").strip()
     if not raw_spec:
@@ -152,8 +131,7 @@ class NonNegativeIntParser:
     The shape a budget takes when zero is a value an operator means rather
     than a typo: `0` is that setting's own spelling of "unlimited", so only a
     negative -- a ceiling no run could ever come in under -- and a
-    non-integer abort. `PositiveIntParser` above is the other shape, where a
-    zero would block all work and is refused for exactly that reason.
+    non-integer abort.
     """
 
     def __init__(self, config_error: Callable[[str], NoReturn]) -> None:
@@ -186,13 +164,10 @@ class NonNegativeIntParser:
 class CleanupWindowParser:
     """Callable terminal-artifact cleanup window parser bound to the funnel.
 
-    Reads the window and its timezone as one pair, because the zone means
-    nothing without a window: an unset or blank window is disabled and leaves
-    the zone unread, so a stale zone beside a blanked window cannot abort a
-    start, and both resolve to `None`. A set window resolves to its
-    `(start, end)` clock times and demands a zone, which is resolved here so
-    a name the host cannot find aborts at import rather than at the first
-    pass that would read the clock in it.
+    Reads the window and its timezone as one pair: a blank window resolves both
+    to `None` and leaves the zone unread, and a set one resolves to its
+    `(start, end)` clock times and the zone it demands. The spelling of both is
+    in `docs/configuration.md#cadence-and-budgets`.
     """
 
     def __init__(self, config_error: ConfigError) -> None:
@@ -274,14 +249,10 @@ def parse_verify_commands(raw_commands: str) -> tuple[str, ...]:
 
 
 class _SettingsResolver:
-    """Resolve every setting from a `.env`-loaded environment.
+    """Resolve the settings `orchestrator.config` binds from one environment.
 
-    One instance per config import / reload. `resolve` loads the non-secret
-    `.env` (so a reload re-reads it), then reads and validates each
-    `os.environ` key into a flat mapping the package binds as its public API.
-    Grouping the reads into small section methods keeps each within the
-    resolver's local-variable budget without changing any value's meaning,
-    default, or abort/warning text.
+    The reads are split into small section methods so that each stays within
+    the local-variable limit flake8 holds a function to.
     """
 
     def __init__(
@@ -297,7 +268,7 @@ class _SettingsResolver:
         self._config_warning = config_warning
 
     def resolve(self) -> dict[str, Any]:
-        """Load `.env` then resolve and validate every setting."""
+        """Load `.env` into the environment, then resolve the flat mapping."""
         load_dotenv(self._repo_root, self._environ, self._config_warning)
         resolved = self._identity()
         resolved.update(self._controls())
@@ -329,6 +300,9 @@ class _SettingsResolver:
         env = self._environ
         positive_int = PositiveIntParser(self._config_error)
         non_negative_int = NonNegativeIntParser(self._config_error)
+        # Default `warn` only logs an illegal transition, so the declared transition
+        # table can be observed against live issues without blocking a write; flip to
+        # `enforce` once the warn logs are clean.
         raw_guard = env.get("WORKFLOW_TRANSITION_GUARD", "")
         guard = raw_guard.strip().lower() or "warn"
         if guard not in ("off", "warn", "enforce"):
@@ -398,6 +372,7 @@ class _SettingsResolver:
             "CLAUDE_BIN": env.get("CLAUDE_BIN", agent_backends.CLAUDE),
             "AGY_BIN": env.get("AGY_BIN", agent_backends.AGY),
             "AGENT_GIT_NAME": env.get("AGENT_GIT_NAME", "chipping-orchestrator"),
+            # GitHub's noreply form, so the default address is nobody's mailbox.
             "AGENT_GIT_EMAIL": env.get(
                 "AGENT_GIT_EMAIL", "chipping-orchestrator@users.noreply.github.com",
             ),
@@ -427,9 +402,6 @@ class _SettingsResolver:
             ),
         )
         repos_raw = env.get("REPOS", "")
-        # The developer fallback is offered only to a package running from a
-        # verified source checkout of this project; an installed one has no
-        # target but the ones `REPOS` names.
         specs = repositories.build_repo_specs(
             repos_raw,
             default_spec=(

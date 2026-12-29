@@ -1,10 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Module launch form: `python -m orchestrator` mirrors the console script.
-
-Every command is reached the same way through either form; `run.sh` starts the
-polling process as `python -m orchestrator run`.
-"""
+"""Module launch form: `python -m orchestrator` mirrors the console script."""
 from __future__ import annotations
 
 import sys

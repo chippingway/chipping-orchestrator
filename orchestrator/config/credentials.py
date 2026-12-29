@@ -1,14 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""GitHub token lookup outside the repository checkout, and secret redaction.
+"""GitHub token lookup in the environment or a token file, and secret redaction.
 
 Redaction lives beside the token resolver because the two answer one
-question -- which strings in this process are credentials -- and because it
-belongs below every consumer that needs it: agent-stderr diagnostics, verify
-output, and the analytics trajectory sink all mask secrets, and reaching a
-workflow-layer helper for that would point the dependency edge upwards. Which
-values are credentials is chosen once (`secret_values`): the redactor masks by
-that selection, and the analytics observation search reads it too.
+question -- which strings in this process are credentials -- and the
+redactor's answer is `secret_values`. The order a token is resolved in, and
+where to keep its file, are in
+`docs/configuration.md#github-personal-access-token`.
 """
 from __future__ import annotations
 
@@ -28,17 +26,17 @@ _REDACT_MIN_VALUE_LEN = 8
 
 
 def token_file(repo_slug: str) -> Path:
-    """The file a repository's token is read from when no process token is set.
-
-    `ORCHESTRATOR_TOKEN_FILE` when set, for every repository alike, otherwise
-    `~/.config/<owner>/<repo>/token`, derived from the repository's own slug.
-    """
+    """The file a repository's token is read from when no process token is set."""
     default_path = Path.home() / ".config" / repo_slug / "token"
     return Path(os.environ.get("ORCHESTRATOR_TOKEN_FILE", str(default_path)))
 
 
 def resolve_github_token(repo_slug: str) -> str:
-    """Resolve a token from process env or the per-repository token file."""
+    """Resolve a token from process env or the token file, or `""` with neither.
+
+    An `OSError` reading the file, unless it is missing, resolves to `""` too,
+    with a warning on stderr.
+    """
     environment_token = os.environ.get("GITHUB_TOKEN", "").strip()
     if environment_token:
         return environment_token
@@ -57,10 +55,8 @@ def resolve_github_token(repo_slug: str) -> str:
 def resolve_github_tokens(repo_slugs: Iterable[str]) -> tuple[str, ...]:
     """Every distinct token the given repositories resolve to, in their order.
 
-    Each slug goes through `resolve_github_token`, so a process token or an
-    `ORCHESTRATOR_TOKEN_FILE` still answers for all of them and otherwise each
-    repository's own token file answers for it. A repository with no token
-    adds nothing: its client and its git transport report that themselves.
+    A repository with no token adds nothing: its client and its git transport
+    report that themselves.
     """
     return tuple(dict.fromkeys(
         token for token in map(resolve_github_token, repo_slugs) if token
@@ -80,13 +76,12 @@ def is_secret_environment_value(key: str, env_value: str) -> bool:
 def secret_values() -> tuple[str, ...]:
     """Every replacement pass the redactor makes, in its order: the value each one masks.
 
-    The process environment's secret-shaped values first, then every
-    configured repository's token long enough to mask, file-backed ones
-    included. A value two sources hold is listed for each: one replacement
+    The process environment's secret-shaped values first, one per entry, then
+    each distinct configured token long enough to mask, file-backed ones
+    included, as `orchestrator.config` resolved them at import.
+    A token an environment entry also holds is listed again: one replacement
     can complete a value an earlier pass found nothing of, so a later pass
-    for it still masks the result. This is the one selection: anything
-    searching text for credentials beside the redactor reads it here, so a
-    source added to it reaches every search at once.
+    for it still masks the result.
     """
     # The resolved tokens are read off `orchestrator.config` at call time, not
     # bound at import: this leaf is imported while that module is still
@@ -102,22 +97,14 @@ def secret_values() -> tuple[str, ...]:
 
 
 def redact_secrets(text: str) -> str:
-    """Replace values of secret-shaped env vars in `text` with `***`.
+    """Replace each of `secret_values` in `text`, in its order, with `***`.
 
-    Called before any stderr is surfaced to GitHub or the log so a
-    prompt-injected agent that echoes its own provider key cannot exfiltrate
-    it via a park comment. Snapshot of os.environ at call time, so a key
-    that was unset between subprocess spawn and the post is no longer
-    redacted -- acceptable since it also no longer leaks anything reachable
-    from the agent.
+    A prompt-injected agent that echoes its own provider key would otherwise
+    exfiltrate it via a park comment. The environment is read at call time, not
+    at the spawn.
     """
     if not text:
         return text
-    # A repository's token may have been resolved from ORCHESTRATOR_TOKEN_FILE
-    # (or its default ~/.config/<owner>/<repo>/token path) rather than the
-    # process env, in which case the environment scan never sees it. The
-    # explicit token pass also covers git/gh stderr that quotes a file-backed
-    # credential.
     redacted = text
     for secret in secret_values():
         redacted = redacted.replace(secret, "***")

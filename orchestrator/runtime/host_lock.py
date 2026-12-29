@@ -18,28 +18,21 @@ from orchestrator import config
 
 log = logging.getLogger("orchestrator")
 
-# Named for what it guards rather than for who takes it, and hidden, because it
-# is this deployment's own bookkeeping sitting in a directory whose other
-# entries are checkouts the artifact scan reads. A dotted name is no issue
-# number, so the scan passes over it as it does over any other entry it cannot
-# derive.
+# Named for what it guards rather than for who takes it, and dotted, because it
+# is this deployment's own bookkeeping beside the per-repository checkout roots,
+# whose sanitized names never start with a dot.
 _LOCK_FILE_NAME = ".artifact-maintenance.lock"
 
 # How often a run waiting for the host asks again, and how often it says so
-# while it waits. The retry is short because what it is waiting out is one
-# candidate's teardown; the notice is spaced so a long wait is visible in the
-# log without filling it.
+# while it waits. The notice is spaced so a long wait is visible in the log
+# without filling it.
 _PRESENCE_RETRY_SECONDS = 0.5
 
 _PRESENCE_NOTICE_SECONDS = 15.0
 
 
 def _lock_path() -> Path:
-    """Where this host's artifact lock lives, read at the call.
-
-    Off the configuration each time rather than bound at import, so a process
-    coordinates over the checkout root it was started with.
-    """
+    """Where this host's artifact lock lives, read at the call."""
     return config.WORKTREES_DIR / _LOCK_FILE_NAME
 
 
@@ -56,13 +49,7 @@ def _created() -> TextIO:
 
 
 def _opened() -> TextIO | None:
-    """The host's lock file, or `None` if this host cannot be coordinated on.
-
-    An unwritable or unreachable checkout root is the whole of that case, and
-    what it costs is each caller's to decide: a polling run says so and goes on
-    polling, and a maintenance pass that cannot be told whether anything else
-    is live does not run at all.
-    """
+    """The host's lock file, or `None`, logged, where it cannot be created or opened."""
     try:
         return _created()
     except OSError:
@@ -86,15 +73,12 @@ def _unusable(error: OSError) -> None:
 def _taken(lock_file: TextIO, flags: int) -> bool:
     """Whether the lock could be taken right now, without waiting on it.
 
-    `False` is the lock being HELD and nothing else. `BlockingIOError` is
-    exactly what a non-blocking request that would have waited raises, so it is
-    the one refusal that means another process has this host.
+    `False` is a conflicting lock being HELD and nothing else. `BlockingIOError`
+    is exactly what a non-blocking request that would have waited raises,
+    whichever process holds that lock, this one included.
 
-    Every other `OSError` is raised rather than reported as contention. A
-    filesystem that does not implement `flock`, a lock table with no room, a
-    descriptor that is not one: none of them are a holder, so waiting for one
-    to let go would be a wait nothing could ever end, and a pass told they were
-    contention would defer forever on a host nobody is on.
+    Every other `OSError` is raised rather than reported as contention: waiting
+    for a holder that does not exist is a wait nothing could ever end.
     """
     try:
         fcntl.flock(lock_file, flags | fcntl.LOCK_NB)
@@ -106,25 +90,15 @@ def _taken(lock_file: TextIO, flags: int) -> bool:
 def _waited(lock_file: TextIO, flags: int) -> None:
     """Take the lock, however long the pass holding this host takes.
 
-    Unbounded on purpose, and the one place in this file that waits at all. The
-    caller is a process about to submit work on a host something else may be
-    deleting from, so there is no answer for it other than the lock: giving up
-    and going on is what would let a tick and a teardown overlap, and giving up
-    and refusing to poll would be a crash loop under a supervisor that restarts
-    on exit.
+    Unbounded on purpose; why, and what makes it finite, are in
+    `docs/architecture.md#process-model` ("Which side waits").
 
-    What makes it finite is on the other side. A pass bounds its own hold and
-    releases the host at a candidate boundary, so the wait is one candidate's
-    teardown -- and a pass whose process dies holds nothing at all, since the
-    kernel drops the lock with the file description.
-
-    Retried rather than blocked in the kernel so the wait stays interruptible:
-    a run stalled here still takes a second signal, which is what an operator
+    Retried rather than blocked in the kernel so a long wait is said on the log.
+    A run stalled here still takes a second signal, which is what an operator
     reaches for when they have decided not to wait.
 
     Only a lock somebody HOLDS is waited for. A lock that does not work raises
-    out of here on the first attempt, because there is nothing to wait for and
-    the caller has a different answer to give for it.
+    out of here instead.
     """
     if _taken(lock_file, flags):
         return

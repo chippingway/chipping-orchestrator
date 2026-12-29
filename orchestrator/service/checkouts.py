@@ -2,39 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether a directory is the top of a git checkout, as git itself reads it.
 
-A checkout is a directory git opens as the top of a working tree from the
-``.git`` it carries itself: an ordinary clone's ``.git`` directory, or a linked
-worktree's ``.git`` file naming its git directory. Whether git opens one turns
-on more than the files a reader can list -- the ``gitdir:`` format, a ``HEAD``
-naming a ref or a commit, a config git can parse, continued lines and all, a
-repository format and extensions this git supports, and a ``core.bare`` that
-leaves a working tree -- and those rules move with git's version. So the
-answer is git's own: one read-only ``git rev-parse`` run in the directory,
-under the operator's environment the way the git layer runs a plain command.
-
-Git is first handed that directory's own ``.git`` with ``--git-dir`` rather
-than left to discover a repository, and every variable that would point it at
-another one is removed. A repository around the directory -- even one whose
-``core.worktree`` names it -- is therefore never asked, so it cannot stand in
-for a ``.git`` that is missing or one git refuses. A directory with no ``.git``
-is asked only whether it is itself a bare repository, which tells the two
-refusals apart.
-
-Naming the repository that way also skips the one check git makes only when it
-discovers one: that the checkout belongs to the user running it, or that
-``safe.directory`` trusts it. Every git command the orchestrator later runs in
-a target discovers it from there, so a checkout that passes is then asked once
-more the same way, from inside. With its own ``.git`` already proved whole,
-that discovery stops at it rather than walking up, and what it can refuse is
-the ownership git would refuse every later command on.
-
-``paths`` proves a source checkout with this, ``validation`` holds a setup's
-clone to it, ``clone_defaults`` reads that clone's remotes and branches through
-``ask_git``, and ``orchestrator.config.repositories`` holds every configured
-target to it. Running git as a program imports nothing from the package --
-neither ``orchestrator.git`` nor ``orchestrator.config`` -- so a setup asks it
-on a host with no configuration, and the configuration reads it back from the
-bottom layer without loading anything above itself.
+What passes, why the answer is git's own, and why it is asked twice are in
+`docs/configuration.md#developer-fallback-and-target-checks`.
 """
 from __future__ import annotations
 
@@ -53,7 +22,7 @@ _BARE_REPOSITORY = "is a bare repository, which has no working tree"
 
 # The variables that tell git which repository or work tree to use: the subset
 # of `git rev-parse --local-env-vars` that locates a repository, its work
-# tree, or its object store. Each probe names its repository itself, by
+# tree, or its object store, and `GIT_NAMESPACE`. Each probe names its repository itself, by
 # `--git-dir` or by where it runs, and none of these may move it.
 _REPOSITORY_LOCATING_ENV = frozenset((
     "GIT_DIR",
@@ -72,10 +41,9 @@ def ask_git(real_root: Path, *arguments: str) -> subprocess.CompletedProcess[byt
     """Git with ``arguments``, run in ``real_root`` and pointed nowhere else.
 
     Its output stays bytes: decoding text folds a carriage return into a line
-    end, and the path git prints is compared as git wrote it. A caller that
-    lets git discover the repository from ``real_root`` -- every one without a
-    ``--git-dir`` -- has proved it a checkout's top first, so discovery stops
-    at that checkout's own ``.git``.
+    end, and the path git prints is compared as git wrote it. Without a
+    ``--git-dir`` git discovers the repository from ``real_root``, which has to
+    be proved a checkout's top first, so that discovery stops there.
     """
     probe_environment = {
         name: env_value
@@ -164,8 +132,8 @@ def checkout_problem(root: Path) -> str | None:
     """What keeps ``root`` from being a checkout, or ``None`` when it is one.
 
     The answer completes a sentence about ``root`` -- ``does not exist``,
-    ``is a bare repository, ...`` -- so a caller names the path and the
-    setting it came from in front of it.
+    ``is a bare repository, ...`` -- so a caller names the path
+    in front of it.
     """
     try:
         return _problem(root)

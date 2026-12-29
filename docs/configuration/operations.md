@@ -124,11 +124,13 @@ path of `~/.local/state/chipping-orchestrator/logs`. It creates the configuratio
 - `--dev-agent`, `--review-agent`, and `--decompose-agent` — `claude`, `codex`, and `claude`. Each has to be
   `claude`, `codex`, or `agy`, with an executable of that name on the `PATH` `configure` runs with.
 
-`configure` checks every answer before it reads the clone for the rest of the entry, and all of it before it writes
+`configure` holds every answer to its field's own check before it reads the clone for the rest of the entry, checks
+after that read that the entry can carry the clone's path and the base branch, and does all of it before it writes
 anything ([setup checks and clone defaults](../configuration.md#setup-checks-and-clone-defaults)). It exits 1 with one
 message on stderr, having written nothing, when an answer is refused or the `REPOS` entry cannot carry it, the message
-naming the option; when `.env` already exists, since it never overwrites one; and when it runs from a source checkout
-of the orchestrator, which reads its own `.env` ([development](../development.md)).
+naming the option; when the clone does not give the rest of the entry; when `.env` already exists, since it never
+overwrites one; and when it runs from a source checkout of the orchestrator, which reads its own `.env`
+([development](../development.md)).
 It writes no token into `.env` and loads no configuration, so it runs on a host that has none yet.
 
 `.env` does not expand `$HOME` or `~`, which is why `LOG_DIR` is written as an absolute path. To change it, edit that
@@ -2109,7 +2111,7 @@ which paths reach an issue decides what keeps it away:
   number. So leave out every entry that collides with the excluded repository that way, and keep them all out until
   those artifacts have been disposed of by hand. Set `WORKTREES_DIR` explicitly first: left unset, it follows the
   first `REPOS` entry, and dropping that entry
-  would move it away from the retained work and its records. Keep at least one compatible entry, too, or keep polling
+  can move it away from the retained work and its records. Keep at least one compatible entry, too, or keep polling
   stopped: an installed package refuses to start with `REPOS` empty, but a source checkout then falls back to its
   developer settings, `REPO` at `TARGET_REPO_ROOT`
   ([developer fallback](../configuration.md#developer-fallback-and-target-checks)), which can name the very repository
@@ -2884,9 +2886,9 @@ all processes using a pipx environment before upgrading or reinstalling the pack
 The supported topology is **one host**. More than one polling process may run there against the same repositories —
 a second daemon, or a `run --once` beside one — provided every one of them resolves the same `WORKTREES_DIR`, and
 the in-process scheduler guards (a duplicate active issue, the caps, the family slot) still apply first inside each.
-Left unset, `WORKTREES_DIR` defaults beside the first configured target — the first `REPOS` entry, or
+Left unset, `WORKTREES_DIR` follows the path of the first configured target — the first `REPOS` entry, or
 `TARGET_REPO_ROOT` without `REPOS` ([default](../configuration.md#workspace-and-agent-identity)) — so pollers whose
-lists start with different repositories resolve different roots unless every one of them sets it explicitly.
+lists start with different repositories can resolve different roots unless every one of them sets it explicitly.
 
 The shared issue claims coordinate workflow work. Set the same `WORKTREES_DIR` in every poller's process or service
 environment. Installed pollers under one account read the same `~/.config/chipping-orchestrator/.env`; use process
@@ -3008,8 +3010,9 @@ need the isolation described under
 - **Not covered.** Pollers on different hosts, or on one host with different `WORKTREES_DIR` values, are not coordinated
   at all and are not supported against the same repository. A repository moved to a root of another path takes its
   records along, as [moving a repository between roots](#moving-a-repository-between-roots) describes. And the claim is
-  separate from the artifact presence on `WORKTREES_DIR/.artifact-maintenance.lock`: a maintenance pass neither takes
-  nor reads a writer claim, and holding one says nothing about the host's artifacts.
+  separate from the artifact presence on `WORKTREES_DIR/.artifact-maintenance.lock`: beside that lock, a maintenance
+  pass needs an issue's writer claim to classify its artifacts or tear them down, and
+  holding either says nothing about the other.
 
 ## Moving a repository between roots
 
@@ -3056,8 +3059,8 @@ in one-off containers over the [home volume](#the-home-volume), never the servic
 - **An explicit root.** A host poller whose settings leave `WORKTREES_DIR` unset takes its root from its first `REPOS`
   entry, `wt-orchestrator` beside that clone as spelled there, as
   [the default](../configuration.md#workspace-and-agent-identity) describes, so an edit that takes that entry out, or
-  puts another ahead of it, moves the root of every repository the poller keeps. Set `WORKTREES_DIR` to the root it runs
-  under before editing its `REPOS`, or move each of their records and checkouts too.
+  puts another ahead of it, can move the root of every repository the poller keeps. Set `WORKTREES_DIR` to the root it
+  runs under before editing its `REPOS`, or move each of their records and checkouts too.
 - **Nothing discarded.** Never remove a worktree with uncommitted work, reset or clean one, prune a clone's worktrees,
   delete a host record, or clear a session pin to get a move or a start through. Each refusal below names what to
   settle, and a conversation a home no longer holds comes back from a [backup of it](#back-up-and-restore-the-home).
@@ -3745,7 +3748,7 @@ chipping-orchestrator add-repo --clone "$HOME/src/acme-web"
 chipping-orchestrator init
 ```
 
-`init` loads no configuration itself. It exits 1, having written nothing, with its reason on stderr when:
+`init` loads no configuration itself. It exits 1 before it writes the unit, with its reason on stderr, when:
 
 - it runs from a source checkout of the orchestrator, with the refusal `configure` gives one;
 - `~/.config/systemd/user/orchestrator.service` exists, the hand-written unit releases up to v0.13.0 documented: a
@@ -3803,9 +3806,9 @@ Write /home/alice/.config/acme/api/token and /home/alice/.config/chipping-orches
   and that remote's default branch, else the branch checked out. A repository the clone has no remote for is refused
   at this question, with the message `configure` would give after the last one.
 - **Token** — not asked for where `~/.config/<owner>/<name>/token` exists: that file is kept as it is. Otherwise it is
-  typed at a hidden prompt, which offers an exported `GITHUB_TOKEN` as its default, named but never shown, and proved
-  with the read-only call `set-token` makes. It stays in memory until the last question. GitHub is asked whose token
-  it is, too, which is the next question's default.
+  typed at a hidden prompt, which offers a non-empty exported `GITHUB_TOKEN` as its default, named but never shown, and
+  proved with the read-only call `set-token` makes. It stays in memory until the last question. GitHub is asked whose
+  token it is, too, which is the next question's default.
 - **Authors and people to mention** — the token owner's login, then the authors answer. Where GitHub names no owner,
   the authors have no default, since they decide whose issues and comments the orchestrator trusts.
 - **Agents** — the roles' defaults, `claude`, `codex`, and `claude`, each shown with whether it is on the `PATH` the
@@ -3954,9 +3957,10 @@ four judge alike.
 The drop-ins read are the `*.conf` files in a `chipping-orchestrator.service.d`, `chipping-.service.d`, or
 `service.d` directory under each directory systemd reads user units from by default -- `~/.config/systemd/user`,
 `~/.config/systemd/user.control`, and `~/.local/share/systemd/user`, and `systemd/user` under `/etc`, `/etc/xdg`,
-`/run`, the user's runtime directory, `/usr/local/lib`, `/usr/lib`, `/usr/local/share`, and `/usr/share`. Of two with
-the same name the one systemd ranks first wins, and they apply in name order; a hidden file, whose name starts with a
-dot, is not read, as systemd reads none. An empty `Environment=` drops every assignment before it.
+`/run`, the user's runtime directory (its `systemd/user.control` too), `/usr/local/lib`, `/usr/lib`,
+`/usr/local/share`, and `/usr/share`. Of two with the same name the one systemd ranks first wins, and they apply in name
+order; a hidden file, whose name starts with a dot, is not read, as systemd reads none. An empty `Environment=` drops
+every assignment before it.
 
 A user service sets no `HOME` or `USER` of its own: it inherits the user manager's environment as it stands, and the
 check holds it too. The manager's own `HOME` and `USER` -- the shell's -- lie at the bottom, then what its
@@ -3977,8 +3981,8 @@ Before anything else, and asking systemd nothing, a launch refuses:
 
 - a missing unit, naming `init`;
 - `EnvironmentFile=`, `PassEnvironment=`, or `UnsetEnvironment=` in the unit or a drop-in, which take the service's
-  environment from a file or from the user manager's own, and `ExecStart=` in a drop-in, after which the service no
-  longer runs the package that installed it;
+  environment from a file or from the user manager's own, or take a variable out of it, and `ExecStart=` in a drop-in,
+  whatever it sets, since it can replace the command that runs the package that installed the service;
 - an `Environment=` value using an escape other than a backslash before a backslash or a quote, or a specifier other
   than `%%`, `%h`, and `%u`, and a `WorkingDirectory=` that is relative, uses such a specifier, or is marked `-`, which
   lets systemd skip a missing directory and leave the service wherever the user manager runs;
@@ -3994,13 +3998,15 @@ Before anything else, and asking systemd nothing, a launch refuses:
   `XDG_CONFIG_HOME`, since either moves where systemd reads its own configuration -- the units and `user.conf`, or
   the `environment.d` files.
 
-Each refusal names the file and the setting or variable in it, and never quotes a value, which may be a token; take that
-out, or start the service with `systemctl --user start`, which checks nothing. The unit files are read as systemd's
-parser reads them: a byte-order mark opening the first line that has one is dropped only after comments are told, so a
-`#` or `;` right after it opens no comment, a line ends at a newline, a carriage return, or the two together in either
-order, and only a space, a tab, a newline, or a carriage return counts as a blank; a file holding a NUL character is
-refused, and so is one holding a malformed section header -- one never closed, or whose name holds a control
-character, a backslash, or a quote -- at which systemd stops reading the file, ignoring every setting after it.
+A refusal over what one file holds names that file, with the setting, variable, or line at fault where it can tell one;
+one over the `PATH` the unit and its drop-ins leave the service names the unit and its drop-ins together, not the file
+at fault. Neither quotes a variable's value, which may be a token; take that out, or start the service with
+`systemctl --user start`, which checks nothing. The unit files are read
+as systemd's parser reads them: a byte-order mark opening the first line that has one is dropped only after comments are
+told, so a `#` or `;` right after it opens no comment, a line ends at a newline, a carriage return, or the two together
+in either order, and only a space, a tab, a newline, or a carriage return counts as a blank; a file holding a NUL
+character is refused, and so is one holding a malformed section header -- one never closed, or whose name holds a
+control character, a backslash, or a quote -- at which systemd stops reading the file, ignoring every setting after it.
 
 Then the user manager reloads its units, so that what it launches is the definition just checked rather than one it
 loaded before the files changed, and starts or restarts the service. A `Type=simple` service counts as started as soon
@@ -4699,7 +4705,7 @@ When each setting's change takes effect:
   `TRAJECTORY_RETENTION_DAYS`, `REPO` / `REPOS` / `TARGET_REPO_ROOT` / `BASE_BRANCH` / `REMOTE_NAME`, `HITL_HANDLE`,
   `ALLOWED_ISSUE_AUTHORS` — next Python start
 - `WORKTREES_DIR` — next Python start. Left unset, it follows the first `REPOS` entry, or `TARGET_REPO_ROOT` without
-  `REPOS`, so an edit that changes either moves it too: set it explicitly before such an edit on a host with issues in
+  `REPOS`, so an edit that changes either can move it: set it explicitly before such an edit on a host with issues in
   flight ([default](../configuration.md#workspace-and-agent-identity))
 - `ANALYTICS_DB_URL` — next analytics sync invocation and dashboard launch
   ([operator sync commands](../observability/analytics-database.md#operator-workflow),

@@ -3,30 +3,10 @@
 """Per-tick repo skill-catalog collection.
 
 Enumerates the skill definitions a configured target repo carries on its
-base ref and appends one `repo_skill_catalog` analytics record per tick
-per spec via `recording.events.record_repo_skill_catalog`. Producer-side only:
-the record lands in the analytics JSONL sink (and, once synced, the
-`extras` JSONB of `analytics_events` -- no DDL), so the consumer /
-dashboard side stays a separate change.
-
-Both skill roots `discovery` defines are scanned, and only *direct*
-`<root>/<name>/SKILL.md` definitions count: a `SKILL.md` nested any deeper
-(e.g. `.claude/skills/.system/<name>/SKILL.md`) or not under a known root is
-ignored, mirroring the names-only trigger anchor in
-`observability/usage/skill_commands.py`. Skills are deduped by name across
-both roots; every source path that produced a name is preserved under
-`skill_paths`, and every name is classified `project` under `skill_levels` --
-what this scan reads is a repository's own checked-in definitions, so the
-level `discovery` stamps a worktree root with is the level this enumeration
-can report without inspecting anything further.
-
-Dashboard-local skill files are never scanned: enumeration reads the
-target repo's base ref via `git ls-tree`, not the orchestrator's own
-working tree. The whole producer is fail-open -- a missing clone, an
-unfetched ref, a git error, or a sink IO failure logs and is swallowed so
-catalog collection never disturbs the polling tick. `workflow/engine/tick.py`
-names this owner and calls `_emit_repo_skill_catalog` once per tick per spec,
-after `_refresh_base_and_worktrees` has refreshed `<remote_name>/<base_branch>`.
+base ref and submits one `repo_skill_catalog` record per successful scan to
+the analytics sink, which may be off. What is scanned, when, and what the record carries are in
+`docs/observability.md#analytics-sink-analytics_log_path`
+("`repo_skill_catalog` records").
 """
 from __future__ import annotations
 
@@ -42,8 +22,7 @@ from orchestrator.skills.discovery import (
     _SKILL_ROOTS,
 )
 
-# Spelled out literally so an operator log filter keeps matching the producer
-# across the module move it names.
+# Spelled out literally, since operator log filters select on the name.
 log = logging.getLogger("orchestrator.skill_catalog")
 
 _SkillPaths = dict[str, list[str]]
@@ -97,10 +76,6 @@ def _extract_skill_catalog(
 ) -> _SkillCatalog:
     """Extract the deduped skill catalog from `git ls-tree` path lines.
 
-    Keeps only direct `<root>/<name>/SKILL.md` definitions for the two
-    known roots and dedupes by skill name across roots, preserving every
-    source path that produced the name.
-
     Returns `(skills_available, skill_paths)` where `skills_available` is
     the sorted list of unique skill names and `skill_paths` maps each name
     to the sorted list of source paths that defined it. A name defined in
@@ -120,9 +95,7 @@ def _list_skill_tree(spec: RepoSpec) -> list[str] | None:
 
     Returns the non-empty path lines (possibly an empty list when the
     repo carries no skills) on success, or None when the target clone is
-    missing or git fails -- the caller skips the record on None so a
-    missing clone or unfetched ref is a fail-open no-op, never a record
-    built from partial data. The `is_dir` probe keeps a missing
+    missing or git fails. The `is_dir` probe keeps a missing
     `target_root` from raising inside `subprocess.run`.
     """
     if not spec.target_root.is_dir():
@@ -146,7 +119,7 @@ def _list_skill_tree(spec: RepoSpec) -> list[str] | None:
 
 
 def _collect_and_record_catalog(spec: RepoSpec) -> None:
-    """Enumerate the target repo's skills and append one analytics record."""
+    """Submit one record of the target repo's skills, where its tree could be listed."""
     paths = _list_skill_tree(spec)
     if paths is None:
         return
@@ -169,17 +142,7 @@ def _collect_and_record_catalog(spec: RepoSpec) -> None:
 
 
 def _emit_repo_skill_catalog(spec: RepoSpec) -> None:
-    """Collect the target repo's skill catalog and append one record.
-
-    Called once per tick per spec from `workflow.engine.tick.tick` after the base
-    fetch in `_refresh_base_and_worktrees` has refreshed
-    `<remote_name>/<base_branch>`. Emits unconditionally on a successful
-    enumeration (an empty catalog still records `skills_available: []`).
-    Fail-open: any failure (missing clone, unfetched ref, git error, sink
-    IO) logs and is swallowed so catalog collection never disturbs the
-    polling tick -- analytics is observation-only, never authoritative
-    workflow state.
-    """
+    """Run the skill-catalog collection, logging an `Exception` instead of raising it."""
     try:
         _collect_and_record_catalog(spec)
     except Exception:

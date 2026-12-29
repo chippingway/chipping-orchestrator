@@ -2,20 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """A repository's token in an onboarding: kept where it is stored, otherwise asked for and proved in memory.
 
-The service reads a repository's token from ``tokens.token_file``, so where
-that file exists already the question is not asked: the file is kept as it
-is, and the token is read off it only to ask GitHub whose it is. Otherwise
-the token is typed at the hidden prompt ``token_prompt`` holds, and an
-exported ``GITHUB_TOKEN`` is offered as what an empty answer takes, without
-showing it. The answer is held to ``tokens.validate_token`` and proved with
-the read-only call ``set-token`` makes, and a refusal of either is printed
-beneath the question, which is asked again. Nothing is written here: the token
-is handed back in memory, for the onboarding to save once it is confirmed.
+What is asked, offered, and proved is in
+`docs/configuration.md#running-under-systemd-user-service` ("Onboarding with `init`").
+No file is written here: the token is handed back in memory, for the
+onboarding to save once it is confirmed.
 
-Whose token it is -- the login an onboarding offers as the authors' default
--- is asked of GitHub with one more read-only call, and a token GitHub does
-not say that of answers with no login rather than a refusal: proving it reads
-the repository is what the question asks.
+A token GitHub names no login for is not refused: proving it reads the
+repository is what the question asks.
 """
 from __future__ import annotations
 

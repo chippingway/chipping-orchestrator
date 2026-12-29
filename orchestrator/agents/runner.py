@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared agent dispatch: backend selection, result assembly, spawn logging.
 
-`run_agent` reaches each backend owner directly, importing it when it
-dispatches rather than when this module loads.
+What a run takes and returns, whichever backend runs it, is in
+`docs/architecture.md#agent-subprocess-agentsrunnerrun_agent`.
 """
 from __future__ import annotations
 

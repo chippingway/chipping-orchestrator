@@ -2,20 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Git probes for detecting self-modifying upstream merges.
 
-They run only in the orchestrator's own source checkout -- an ordinary clone,
-a linked worktree, or an editable install of either, the checkout `run.sh`
-relaunches on new code -- as `service.paths.is_source_checkout` proves it at
-`REPO_ROOT` itself. An installed package's root is an environment's
-`site-packages`, where git would discover whatever repository happens to
-enclose it, so an installed package gets no restart baseline: it never runs
-these probes, never fetches, and never exits for a merge. Its version changes
-only through an explicit upgrade or reinstall.
-
-The base branch probed here is the orchestrator's own
-(`ORCHESTRATOR_BASE_BRANCH`), not the target repository's, so a target whose
-default branch differs never reads as the orchestrator having been updated.
-Only a forward move that touched `orchestrator/` counts: anything else the
-loop keeps polling through.
+Which checkouts they run in, whose base branch they probe, and which merges end
+the run are in `docs/architecture.md#process-model` ("Self-restart guard").
 """
 from __future__ import annotations
 

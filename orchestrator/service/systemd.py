@@ -4,23 +4,10 @@
 
 Every call is one command run to completion with its output captured and
 standard input closed, so nothing waits on the operator, and bounded: one
-that has not finished in 30 seconds, or in the longer bound a ``systemctl``
-caller gives a call that waits for a stop, is killed and answered as a
-failure, the same as one whose binary cannot be run at all. ``run_command`` is
-where a call leaves the process, and the seam a test stands a fake systemd in
-for; it never raises, so every caller reads one ``Completed`` whatever
-happened.
-
-``systemctl`` asks the calling user's own manager, through ``--user``,
-``loginctl`` asks logind, and ``journalctl`` reads the journal the manager's
-services write to. Two answers are read here rather than by each caller:
-``manager_problem``, why the user manager cannot be reached, if it cannot --
-no systemd, no manager for this login, or no bus to reach it through -- and
-``linger_enabled``, whether logind starts the user's manager at boot and
-keeps it after the last login ends, which is what lets a user service run
-unattended.
-
-Nothing here imports from the package.
+that has not finished in 30 seconds, or in the bound a ``systemctl`` caller
+gives instead, is killed and answered as a failure, the same as one whose
+binary cannot be run at all. ``run_command`` is where a call leaves the
+process, and the seam a test stands a fake systemd in for.
 """
 from __future__ import annotations
 

@@ -2,27 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One repository's questions in an onboarding: its clone, its name, its branch, and its token.
 
-Each question offers what the answers before it imply as its default, and
-holds its answer to the validator ``configure`` and ``add-repo`` hold the same
-field to, so a refusal prints their words and the question is asked again:
-
-- the clone: ``validate_clone``, and a path a ``REPOS`` entry can carry. The
-  first repository's clone defaults to the current directory where that is
-  the top of a checkout; a further one has no default;
-- the repository: ``validate_repository``, refused where an earlier
-  repository of the same onboarding already named it -- compared as GitHub
-  compares names, without regard to case -- and then the remote
-  ``clone_defaults.github_remote`` chooses for it, as ``configure`` and
-  ``add-repo`` do, so one the clone has no remote for is refused here with
-  that derivation's message rather than after the last question. It
-  defaults to the repository the clone's GitHub remote names;
-- the branch: ``validate_branch``, and a name the entry can carry, defaulting
-  to ``clone_defaults.default_branch``: that remote's default branch, else
-  the one checked out;
-- the token: through ``token_questions``, which keeps one already stored.
-
-A default the clone does not imply is not offered, so its question waits for
-an answer. Nothing here writes anything.
+What each offers as its default and what it refuses are in
+`docs/configuration.md#running-under-systemd-user-service` ("Onboarding with `init`").
+Nothing here writes a file.
 """
 from __future__ import annotations
 
@@ -66,8 +48,7 @@ def ask_repository(stdin: TextIO, shell: Mapping[str, str], chosen: Sequence[str
     """Ask for one repository at ``stdin``, after the ``chosen`` ones.
 
     With none chosen it is the first repository, numbered among the
-    onboarding's questions and offered the current directory as its clone.
-    An exported ``GITHUB_TOKEN`` in ``shell`` is offered as its token.
+    onboarding's questions and offered the current directory where that is a clone.
     """
     total = _FURTHER if chosen else _FIRST
     clone, remote, repository = _located(stdin, total, chosen)

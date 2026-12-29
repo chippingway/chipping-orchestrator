@@ -2,27 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The environment the systemd user service runs in, taken from a shell.
 
-A user service does not inherit the login shell's environment, so what it is
-given is decided here, once, from the shell that sets it up: that shell's
-``HOME`` and ``USER``, and its ``PATH`` with only the absolute entries kept.
-An empty or relative ``PATH`` entry names a directory relative to wherever a
-command runs, and the service runs in its home rather than in the directory
-the shell was in, so such an entry would find a different executable there or
-none.
-
-Nothing else crosses. A ``GITHUB_TOKEN``, a ``REPOS``, an agent binary
-override, an ``ORCHESTRATOR_SKIP_DOTENV``, or any other setting exported only
-in the shell would make a process started from it work where the service does
-not: the service reads its settings from the installed ``.env`` and its tokens
-from the token files, and so does anything that validates for it.
-
-``service_environment`` is that environment, built from a shell's, and
-``captured_path`` the ``PATH`` it carries -- the one value both a unit file
-that sets the service's ``PATH`` and a check that validates against it are
-given. Applied to an environment already built here, either answers it
-unchanged.
-
-Nothing here imports from the package.
+What crosses, and why nothing else the shell exports does, is in
+`docs/configuration.md#checking-a-setup`. Applied to its own answer, either
+function returns it unchanged.
 """
 from __future__ import annotations
 

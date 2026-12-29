@@ -2,32 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The systemd user unit ``init`` installs, and where it and the unit it replaces sit.
 
-The unit is ``~/.config/systemd/user/chipping-orchestrator.service``. It runs
-``-m orchestrator run`` under the interpreter of the package that installed
-it, so the service cannot pick up another installation through ``PATH``, in
-the home directory, with the ``PATH`` ``environment`` captures from the shell
-that installed it: a user service inherits no login shell's ``PATH``, and it is
-that one which finds the agents. It restarts 30 seconds after a failure with
-no limit on how often, since a GitHub outage at boot must not leave it failed
-for good, and the ``128 + signum`` a graceful SIGINT or SIGTERM stop exits with
-counts as a success, so ``systemctl stop`` is not recorded as a failure.
-
-``render_unit`` writes those two values in double quotes, each backslash and
-quote escaped and every ``%`` doubled: systemd unquotes and unescapes both
-lines, then expands its ``%`` specifiers in what is left. A value systemd
-would refuse or still read back changed is refused with ``UnitValueError``
-instead: a control character, which no unit line carries, and in the
-interpreter a quote or a backslash, which systemd refuses in the path it
-executes, or a ``$``, which it expands in the command's ``argv[0]`` but not in
-that path, so no spelling reaches both the same.
-
-``~/.config/systemd/user/orchestrator.service`` is the hand-written unit for
-the same poller that the guides of releases up to v0.13.0 describe, and
-``legacy_unit_refusal`` is how ``init`` refuses to install beside it, so two
-pollers never run at once. Both paths are read off the home directory at call
-time.
-
-Nothing here imports from the package.
+Why it is written as it is, and which values it cannot carry, are in
+`docs/configuration.md#running-under-systemd-user-service` ("Unit file"). Both paths
+are read off the home directory at call time.
 """
 from __future__ import annotations
 
@@ -66,7 +43,8 @@ _ESCAPES = str.maketrans({"\\": r"\\", '"': r'\"', "%": "%%"})
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
-# What systemd refuses in the path it executes, or rewrites in `argv[0]`.
+# What systemd refuses in the path it executes, or, for a `$`, expands in
+# `argv[0]` but not in that path, so no spelling reaches both the same.
 _UNCARRIED_COMMAND = re.compile(r"[\"'\\$]")
 
 _LEGACY = (
@@ -79,7 +57,7 @@ _LEGACY = (
 
 
 class UnitValueError(ValueError):
-    """A value the unit cannot carry as it is, with what to do about it."""
+    """A value the unit cannot carry as it is; the text says why."""
 
 
 def unit_path() -> Path:
@@ -105,7 +83,11 @@ def _quoted(word: str, described: str) -> str:
 
 
 def render_unit(interpreter: str, search_path: str) -> str:
-    """The unit running ``interpreter`` with ``search_path`` as the service's ``PATH``."""
+    """The unit running ``interpreter`` with ``search_path`` as the service's ``PATH``.
+
+    A relative interpreter, or a value the unit cannot carry as it is, raises
+    ``UnitValueError``.
+    """
     described = f"the interpreter {interpreter!r}"
     if not os.path.isabs(interpreter):
         raise UnitValueError(

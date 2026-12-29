@@ -2,25 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only GitHub calls a setup proves a token with, before or after keeping it.
 
-The polling process reaches GitHub through a client that resolves its token
-and settings through ``orchestrator.config``, which a first setup cannot
-import. So each call here is one ``GET`` against GitHub's REST API, made with
-the standard library and the token the caller hands in, which nothing here
-reads from or writes to anywhere.
-
-- ``reach_repository`` asks for the repository itself, which GitHub answers
-  only for a token that is valid and can read it. It is exactly one call, so a
-  check spends one per configured repository and nothing besides.
-- ``owner_login`` asks whose token it is: the login an onboarding offers as
-  the default author.
-
-A redirect is answered as the status it is rather than followed, so the token
-reaches no host but GitHub's API, and a renamed or transferred repository is
-reported under the name GitHub no longer answers for rather than proved under
-another. A diagnostic is built from the status, GitHub's own message, and the
+A diagnostic is built from the status, GitHub's own message, and the
 transport's error, with the token masked in each, so none of them carries it,
 and a ``ProbeError`` chains no error behind it, so its traceback does not
-either.
+either. What a call proves, and why a redirect is refused, is in
+`docs/configuration.md#storing-a-token-with-set-token`.
 
 ``http_get`` is where a request leaves the process, and the seam a test stands
 a fake GitHub in for.
@@ -42,8 +28,8 @@ _TIMEOUT_SECONDS = 30
 _MASK = "***"
 
 # What a plain GET needs from urllib: the proxies the environment names, both
-# schemes, and every status handed back as an answer. A redirect handler is
-# the one part left out.
+# schemes, and every status handed back as an answer. The redirect handler is
+# left out on purpose.
 _OPENER_PARTS = (
     _url_requests.ProxyHandler,
     _url_requests.HTTPHandler,
@@ -78,9 +64,10 @@ def http_get(url: str, token: str) -> tuple[int, bytes]:
     """``GET`` ``url`` with ``token``, and the status and body that answered.
 
     Any status comes back as an answer, an error or a redirect included, so
-    the caller reads GitHub's message for it; only a request nobody answered
-    raises, with the ``OSError`` or ``HTTPException`` the standard library
-    reports. The opener is built per call, so it reads the proxies the
+    the caller reads GitHub's message for it; a request not answered in full
+    raises the ``OSError`` or ``HTTPException`` the standard library
+    reports, and a token no header can carry its ``ValueError``.
+    The opener is built per call, so it reads the proxies the
     environment names now, and it is built without a redirect handler, which
     is what keeps a redirect an answer rather than a second request carrying
     the token.

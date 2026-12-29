@@ -2,35 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """A repository's GitHub token: read without an argument, proved, and kept private.
 
-``set-token OWNER/NAME`` keeps the token a repository is reached with in
-``token_file``, ``~/.config/<owner>/<name>/token``: the file the configuration
-resolves that repository's token from when neither an exported
-``GITHUB_TOKEN`` nor ``ORCHESTRATOR_TOKEN_FILE`` stands in front of it. The
-token is read from standard input and never from the command line, whose
-arguments end up in shell history and the process list: at a prompt that does
-not echo it on a terminal -- ``token_prompt`` refuses rather than read one
-that would -- or to the end of whatever a script pipes or redirects in. A
-repository the command refuses is not quoted back either, since what stands
-in its place may be the token.
-
-Each step is callable alone, because onboarding asks for a token itself,
-proves it while it is held only in memory, and writes nothing until the
-operator confirms:
-
-- ``validate_token`` holds an answer to the one shape GitHub issues tokens in,
-  and refuses without ever quoting it, since the answer is a secret;
-- ``token_probe.reach_repository`` proves it reads the repository;
-- ``save_token`` writes it, or replaces the token already there.
-
-``set_token`` runs them in that order, so a failed read, a refused token, or a
-GitHub that does not answer leaves an existing token exactly as it was. The
-write itself goes through ``private_files``, whole and renamed over the old
-file, so an interrupted one leaves it too. ``.env`` is never touched: the
-configuration refuses a token there.
-
-Nothing here imports ``orchestrator.config``, or the GitHub client that reads
-it: a first setup stores its token on a host where importing either would
-exit.
+What ``set-token`` reads, proves, writes, and refuses, and what answers in
+front of the file it writes, are in
+`docs/configuration.md#storing-a-token-with-set-token`.
 """
 from __future__ import annotations
 
@@ -52,14 +26,13 @@ _NOT_A_REPOSITORY = (
     "by one '/', such as acme/api, and the token on standard input"
 )
 
-# Owner-only, as the directory holding a token has to be to keep it from
-# every other account on the host: `private_files` keeps a directory already
+# Owner-only, so that other accounts can neither list the directory holding a
+# token nor write into it: `private_files` keeps a directory already
 # there as it is, so the token's own is made so here.
 _PRIVATE_DIRECTORY = 0o700
 
 # One run of visible ASCII, the alphabet every GitHub token is written in. A
-# blank or a line break inside means more than a token was given, and could
-# not travel in the header the token is sent in.
+# blank or a line break inside means more than a token was given.
 _TOKEN = re.compile(r"[!-~]+")
 
 # 128 + SIGINT: the status a shell reports for a command Ctrl+C stopped.
@@ -72,7 +45,7 @@ def token_file(repository: str) -> Path:
 
 
 def validate_token(raw: str) -> str:
-    """The token ``raw`` holds, without the blanks around it."""
+    """The token ``raw`` holds, without the blanks around it; a refusal does not quote it, as it is a secret."""
     token = raw.strip()
     if not token:
         raise FieldError("no token was given; give the repository's GitHub token")
@@ -87,8 +60,8 @@ def validate_token(raw: str) -> str:
 def save_token(repository: str, token: str) -> Path:
     """Write ``token`` as ``repository``'s token file, and return its path.
 
-    The file is mode 0600 and replaces any token there in one rename, so a
-    reader finds the old token or the new one and never part of either. Its
+    The file is mode 0600 and replaces any token there atomically
+    (``private_files.write_private``). Its
     directory is made 0700 even where a looser one already stood, and each
     directory missing above it is created 0700, whatever the umask.
     """
@@ -102,8 +75,9 @@ def save_token(repository: str, token: str) -> Path:
 def set_token(repository: str, stdin: TextIO) -> int:
     """Run ``set-token``: prove the token ``stdin`` carries, then keep it.
 
-    Answers 0 once the file is written, and 1 with the reason on standard
-    error when any step refuses, with nothing written.
+    Answers 0 once the file is written, 1 with the reason on standard error
+    when a step refuses, and 130 for Ctrl+C. A refusal leaves the token file as
+    it was unless ``write_private`` raised with the new one already in place.
     """
     try:
         slug, path = _prove_and_save(repository, stdin)

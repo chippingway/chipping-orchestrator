@@ -2,16 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The `.env` templates this package ships, read from its own resources.
 
-The two files sit beside this module as package data, listed by name in the
-packaging configuration so the wheel and the source distribution both carry
-them even where an ignore rule would drop them from the package glob. They are
-read through `importlib.resources`, which answers for an editable checkout and
-an installed wheel alike, so the copy a caller gets is always the one matching
-the running version.
-
-This owner imports nothing from the package: reading a template has to work on
-a host with no configuration at all, where importing `orchestrator.config`
-would exit.
+They are read through `importlib.resources`, which answers for an editable
+checkout and an installed wheel alike, so the copy a caller gets is the one
+matching the running version.
 """
 from __future__ import annotations
 

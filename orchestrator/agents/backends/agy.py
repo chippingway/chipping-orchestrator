@@ -85,9 +85,7 @@ def agy_result(
 ) -> _agent_models.AgentResult:
     """Gate terminal success on completed tool lifecycles and keep partial output out of the final message.
 
-    A run that fails the gate also carries `terminal_failure`: the subprocess's
-    own exit code beside the normalized one, the redacted and bounded terminal
-    diagnostics, and the account-quota verdict read off its failure channels.
+    A run that fails the gate also carries `terminal_failure`.
     """
     events = event_stream.iter_events(process_result.stdout)
     unfinished_steps = tuple(agy_events.incomplete_tool_steps(events))

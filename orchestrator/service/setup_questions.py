@@ -2,24 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Every question an onboarding asks, in order, and the setup its answers make.
 
-``ask_setup`` asks, at the terminal it is handed:
+The questions and their defaults are in
+`docs/configuration.md#running-under-systemd-user-service` ("Onboarding with `init`").
 
-- the first repository's questions, from ``repository_questions``: its clone,
-  its name, its branch, and its token;
-- the logins whose issues the orchestrator acts on, offering the login of the
-  account the first repository's token belongs to, and the logins to mention
-  when a human is needed, offering that answer -- each held to
-  ``validate_logins``;
-- the agents, from ``agent_questions``, each looked for on the ``PATH`` the
-  service will run with: the absolute entries of the shell's, as
-  ``environment`` captures them;
-- another repository, as often as that is answered yes: the same four
-  questions, the clone offered no default and a repository already given
-  refused;
-- and last, whether to write the files the answers make, each named: the
-  token file of each repository given a token, and the installed ``.env``.
-
-It writes nothing. A no to the last question answers ``None``, and Ctrl+C or
+``ask_setup`` writes no file. A no to the last question answers ``None``, and Ctrl+C or
 the end of the input at any question raises what the question raised.
 """
 from __future__ import annotations

@@ -20,7 +20,10 @@ from orchestrator.agents import (
 
 @contextmanager
 def codex_last_message_file() -> Iterator[Path]:
-    """Yield a per-spawn last-message path outside the worktree."""
+    """Yield a per-spawn last-message path in the default temporary directory.
+
+    That is outside the worktree unless the temporary directory itself is inside it.
+    """
     descriptor, path_string = tempfile.mkstemp(
         prefix="codex-last-",
         suffix=".txt",

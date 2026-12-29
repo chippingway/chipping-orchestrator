@@ -637,11 +637,13 @@ returncode `Popen` reports when the child itself dies from the signal (`-15` / `
 128+N exit (`143` / `137`) of a CLI that traps the signal or a wrapper reporting a signal-killed child. Either is
 the shape the orchestrator's shutdown sweep (`terminate_all_running`) produces when it kills an in-flight agent
 group; `exit_code` preserves signal exits, and `interrupted` is distinct
-from `timed_out` (the orchestrator's own `AGENT_TIMEOUT` firing). `invoked` (default `True`) says whether a process
-existed at all: every result any backend produced carries `True`, including the killed and timed-out ones, while a
-launch the agent-run circuit turned away before the spawn carries `False` — and so does a result an implementing
+from `timed_out` (the orchestrator's own timeout for that invocation firing). `invoked` answers only when it is `False`:
+no process was invoked for this result.
+A launch the agent-run circuit turned away before the spawn carries `False` — and so does a result an implementing
 recovery SYNTHESIZES to publish committed work an earlier run left (the restart shortcut, the timeout recovery, the
-approved and frozen candidate recoveries). The two are not the same question, and the stages that read a worktree
+approved and frozen candidate recoveries). `True`, the default, proves nothing by itself: the killed and timed-out runs
+carry it, and so does the result a documenting recovery builds with no process.
+`interrupted` and `invoked` are not the same question, and the stages that read a worktree
 *before* they ask about interruption need both — see
 [The agent-run circuit](state-machine/labels-and-state.md#the-agent-run-circuit). A third reader is the
 developer-report contract on `workflow/engine/report_delivery.py`: a result no process produced has nobody to hold
@@ -731,7 +733,7 @@ lock, and the resume mechanic are documented in
   overrides an error, interrupted, or missing terminal, and no later step is trusted to repair a stale one. Every
   run that fails the gate also carries `AgentResult.terminal_failure`, read by `agents/agy_failures.py`:
   `process_exit_code` keeps what the subprocess returned, since a zero return is normalized to `exit_code == 1`, or
-  `None` where nothing was captured -- a run the timeout killed carries the runner's `-1` sentinel instead;
+  `None` where the run timed out -- the runner reports its `-1` sentinel, even if the subprocess had already exited;
   `status` (`None` when no terminal result named one) and `error` are the terminal's, each redacted with
   `redact_secrets` before it is cut to a 1,024-character budget; `quota_exhausted` is the account-quota verdict and
   `quota_reset` the reset interval as AGY phrased it (`2h42m39s`), or `None`. The verdict reads failure evidence
@@ -750,8 +752,9 @@ lock, and the resume mechanic are documented in
   `quota_retirement.py`: the conversation the quota stopped is retired for good (`dev_session_retirement`) before the
   result is handed back, and earns no AGY command continuation.
 - **Input**: prompt string; optional resume session id; timeout (`AGENT_TIMEOUT` / `REVIEW_TIMEOUT`).
-- **Output**: `AgentResult(...)`. `session_id` is harvested by `agents/session_ids.py` walking the JSONL events for
-  any UUID-shaped value at `session_id` / `conversation_id` / etc. (shared across all backends).
+- **Output**: `AgentResult(...)`. `session_id` is the session the run was asked to resume. For a run that resumed none,
+  `agents/session_ids.py` falls back to the first UUID-shaped value in the JSONL events, each mapping's `session_id` /
+  `conversation_id` / etc. ahead of its other keys (shared across all backends).
 - **Timeout cleanup** (`process_groups.terminate_process_group`): on timeout expiry the runner SIGTERMs the agent's
   whole process group (every spawn uses `start_new_session=True`), waits for the leader, then — mirroring the
   shutdown sweep (`terminate_all_running`, which spends the same escalation over every registered group) — probes

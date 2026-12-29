@@ -1,26 +1,16 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Filesystem discovery of skills and tools offered to local Codex runs.
+"""Skills found on the filesystem for local Codex runs, and a static baseline of their tools.
 
-Codex's `codex exec --json` stream -- unlike claude's `system`/`init` frame --
-carries no offered-skills or offered-tools catalog, so a codex run's
-`skills_available` / `tools` would stay empty. As an out-of-band workaround
-`discover_local_skill_sources` scans, directly on the filesystem, the repo
-skill roots under the run's worktree plus the global `$CODEX_HOME/skills` codex
-loads -- including the built-in skills under that global root's `.system`
-container -- and pairs every name it finds with the source level that defined
-it: `project` for a worktree root, `user` for a direct global entry, `harness`
-for a `.system` built-in. It is fail-open (a missing root contributes nothing)
-and reads only skill *names* and the directory that carried them, never
-`SKILL.md` contents. `discover_codex_tools` returns a best-effort static
-baseline of codex exec's offered tools (codex's stream, unlike its skill
-files, exposes no filesystem source for these).
+Why Codex needs the scan, and what it covers, are in
+`docs/observability.md#analytics-sink-analytics_log_path` ("`agent_exit`
+records").
 
 The roots, the marker file, and the level vocabulary are defined here rather
 than beside the caller that scans them hardest: this owner reaches nothing
 outside the standard library, so `catalog` can read them back and the two
-enumerations can disagree neither about what a skill definition is nor about
-what a repository definition is classified as.
+enumerations cannot disagree about a repository's skill roots or the level its
+definitions are classified at.
 """
 from __future__ import annotations
 
@@ -29,8 +19,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import NamedTuple
 
-# Skill roots, in the order a repo definition takes precedence over a global
-# one. Both are relative: `catalog` passes them to `git ls-tree` as pathspecs
+# The roots a repository's own skills are defined under. Both are relative:
+# `catalog` passes them to `git ls-tree` as pathspecs
 # on a base ref, while the scans here join them onto a worktree.
 _SKILL_ROOTS = (".agents/skills", ".claude/skills")
 
@@ -58,7 +48,7 @@ class SkillSource(NamedTuple):
 
 
 def _direct_skill_names(root: Path) -> list[str]:
-    """Return direct ``<root>/<name>/SKILL.md`` skill names."""
+    """Return direct ``<root>/<name>/SKILL.md`` skill names, a dot-prefixed one left out."""
     names: list[str] = []
     try:
         entries = list(os.scandir(root))
@@ -106,9 +96,8 @@ def discover_local_skill_sources(cwd: Path) -> tuple[SkillSource, ...]:
 
     Repository roots are ordered before the global Codex roots and missing or
     unreadable directories contribute nothing. A duplicate name is reported
-    once, carrying the level of the definition that shadows the others. Only
-    names and levels are read; skill instruction contents remain outside
-    analytics collection.
+    once, carrying the level of the definition that shadows the others. No
+    `SKILL.md` is read, only looked for.
     """
     project_sources = [
         project_source
@@ -136,5 +125,8 @@ _CODEX_OFFERED_TOOLS: tuple[str, ...] = (
 
 
 def discover_codex_tools() -> tuple[str, ...]:
-    """Return the best-effort Codex offered-tools baseline."""
+    """Return the best-effort Codex offered-tools baseline.
+
+    Static, since the Codex stream carries no catalog of the tools it offers.
+    """
     return _CODEX_OFFERED_TOOLS

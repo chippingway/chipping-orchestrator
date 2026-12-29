@@ -2,16 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The agent each role runs, asked in an onboarding: the defaults kept, or each role asked in turn.
 
-The three roles' defaults are the ones ``configure`` writes when it is told
-none, shown with whether each is found on the ``PATH`` the service will run
-with. One answer keeps them all -- the default answer where every one is
-found -- and keeping one that is not found is refused with the message
-``validation.validate_agent`` gives it, so a missing agent is reported before
-anything is written. Answered no, each role is asked for in turn, its default
-offered and its answer held to that same validator.
-
-The answer is keyed by the ``configure`` option each role is set with, as
-``configure.ConfigureAnswers`` names it.
+What is shown and what is refused is in
+`docs/configuration.md#running-under-systemd-user-service` ("Onboarding with
+`init`").
 """
 from __future__ import annotations
 
@@ -35,7 +28,7 @@ _CHOICES = "/".join(AGENT_BACKENDS)
 
 
 def ask_agents(stdin: TextIO, search_path: str) -> Mapping[str, str]:
-    """The agent each role runs, each found on ``search_path``, keyed by its ``configure`` answer."""
+    """The agent each role runs, each found on ``search_path``, keyed by its ``ConfigureAnswers`` field."""
     sys.stdout.write(f"\nAgents: {_listed(search_path)}\n")
     if retried(partial(_kept, stdin, search_path)):
         return {answer: agent for _, answer, agent in _ROLES}
