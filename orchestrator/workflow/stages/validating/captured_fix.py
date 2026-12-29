@@ -76,7 +76,6 @@ from orchestrator.workflow.engine import (
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
-    usage as _usage,
 )
 from orchestrator.workflow.engine.completion_frozen_reads import evidence_unread, settled_report_reads
 from orchestrator.workflow.stages.implementing import captured_completion as _captured_completion
@@ -107,14 +106,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     if not subject_stands(admitted, handed):
         return True
     capture, state = admitted.capture, admitted.state
-    rebuilt = _captured_completion._rebuilt_result(capture)
-    log.info(
-        "issue=#%d finishing the captured fix of agent invocation %d/%s its reviewer's change request "
-        "handed over; no developer is launched for it",
-        admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce,
-    )
-    _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    rebuilt = _captured_completion.settled_run(admitted, "fix", " its reviewer's change request handed over")
     worktree = Path(capture.run.worktree)
     _requested_changes._finish_requested_fix(
         _models._RequestedChanges(

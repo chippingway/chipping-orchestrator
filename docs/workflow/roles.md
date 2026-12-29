@@ -101,10 +101,10 @@ per-stage behavior is in
   ([recovery](../state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch)). So do the two
   resumes a reviewer's `CHANGES_REQUESTED` hands its fix through: the one its handoff launches
   (`workflow/stages/validating/fix_road.py`) and the fixing stage's resume of that round on the far side of a park
-  (`workflow/stages/fixing/resume_road.py`), whose held reports the recovery finishes with the request retired in
+  (`workflow/stages/fixing/roads.py`), whose held reports the recovery finishes with the request retired in
   the commit that hands the report on, the round spent once, and no developer or reviewer run. So does the fixing
   stage's resume over a pull request's human feedback on the in_review route
-  (`workflow/stages/fixing/feedback_road.py`), whose held report the recovery finishes over the batch its prompt
+  (`workflow/stages/fixing/roads.py`), whose held report the recovery finishes over the batch its prompt
   quoted alone, the round reset once, and no developer run. So does every requirements-drift resume -- on
   `workflow:implementing`, `workflow:validating`, `in_review`, and `workflow:resolving_conflict`, the reply
   `workflow:validating` or `workflow:resolving_conflict` answers as its continuation included

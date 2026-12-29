@@ -1083,10 +1083,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             round whose report settled unseen, and a record a crash left unbound
       round_marks.py        whether the mark a settlement raised still places the round in hand, the one reading the two
                             owners that could relabel over one share
-      resume_road.py        what the validating route's resume freezes before its launch: the change request's road
-                            under `workflow:fixing`, the fingerprint the run is handed, and the pairs the batch settles
-      feedback_road.py      what the in_review route's resume freezes before its launch: the pull request feedback road
-                            under `workflow:fixing`, the fingerprint the run is handed, and the pairs the batch settles
+      roads.py              what either route's resume freezes before its launch: the change request's road or the
+                            pull request feedback road under `workflow:fixing`, the records each is frozen over
+                            (`FROZEN`), the fingerprint the run is handed, and the pairs the batch settles
       captured_fixes.py     the owner the dispatcher's recovery hands an applicable capture of a reviewer's change
                             request, or of a pull request feedback round, to
       parked.py             the five answers an `awaiting_human` tick can reach and the order they are asked in
@@ -1138,7 +1137,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and the commit a capture is about (`captured_source`, `pending_source`)
       captured_completion.py
                             the owner the dispatcher's recovery hands an applicable capture of the first implementation
-                            or an implementing resume to
+                            or an implementing resume to, and what every other road's owner settles its run through:
+                            the session, the agent action's stamp, and the rebuilt result (`settled_run`)
       drift_road.py         what a requirements-drift resume freezes before its launch, on whichever stage it runs: the
                             `requirements_drift` road over one frozen reading (`DriftReading`)
       captured_drift.py     the shared staging every stage's recovery of a drift capture opens with (`settled_resume`),

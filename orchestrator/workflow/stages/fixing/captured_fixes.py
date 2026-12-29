@@ -10,10 +10,10 @@ froze says which it was. The direct round -- the developer the request's
 handoff launched -- froze the request itself, which still stands handed beside
 the capture, and is finished by the round's own finish
 (`validating/captured_fix`). The resume a reply or a `/orchestrator continue`
-bought on the far side of a park that round took froze the park it answered
-(`resume_road`), and is finished here, as the resume's own tick would have
-finished it. So is the resume a human's comment on an approved pull request
-bought on the in_review route (`feedback_road`), whose road names it.
+bought on the far side of a park that round took froze what it was decided on
+(`roads`), and is finished here, as the resume's own tick would have finished
+it. So is the resume a human's comment on an approved pull request bought on
+the in_review route, whose road names it.
 
 That resume returned while a live hold, a lost write, or a restart kept the
 tick from disposing it, and everything that tick would have written past the
@@ -78,7 +78,6 @@ from orchestrator.workflow.engine import (
     completion_effect as _effect,
     completion_recovery_models as _recovery_models,
     completion_routes as _routes,
-    usage as _usage,
 )
 from orchestrator.workflow.stages.fixing import (
     models as _models,
@@ -150,16 +149,10 @@ def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._Fixi
     handed.
     """
     capture, state = admitted.capture, admitted.state
-    rebuilt = _captured_completion._rebuilt_result(capture)
-    log.info(
-        "issue=#%d finishing the captured resume of agent invocation %d/%s on the %s road; no developer "
-        "is launched for it",
-        admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce, capture.handoff.route,
-    )
-    _captured_completion._settles_the_session(state, capture, rebuilt)
+    handoff = capture.handoff
+    rebuilt = _captured_completion.settled_run(admitted, "resume", f" on the {handoff.route} road")
     state.clear_park()
-    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
-    state.set(_pinned_keys.USER_CONTENT_HASH, capture.handoff.requirements_revision)
+    state.set(_pinned_keys.USER_CONTENT_HASH, handoff.requirements_revision)
     return _models._FixingResumeRun(
         worktree=Path(capture.run.worktree),
         dev_result=rebuilt,
@@ -167,7 +160,7 @@ def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._Fixi
         before_sha=capture.run.before_sha,
         after_sha=capture.run.source_sha,
         reported=True,
-        requirements_revision=capture.handoff.requirements_revision,
+        requirements_revision=handoff.requirements_revision,
     )
 
 

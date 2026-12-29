@@ -39,11 +39,9 @@ charged, and no synthetic commit or undeliverable-report park stands in for
 a return that was merely held; review, verification, the final
 documentation pass, and the readiness proof follow the handoff as ever.
 
-The rebuilt result and the session's settlement are read by the recovery of a
-reviewer's change request's capture, of a pull request feedback round's, and
-of a requirements-drift resume's too (`validating/captured_fix`,
-`fixing/captured_fixes`, `captured_drift`), which settles its run's session
-exactly so.
+The owner of another road's capture stages its run through `settled_run`, which
+rebuilds the result and settles the session exactly as here, and settles the
+input that road delivered itself.
 """
 from __future__ import annotations
 
@@ -95,6 +93,25 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
             _models._PreparedDevRun(rebuilt, capture.run.before_sha, False, Path(capture.run.worktree)),
         )
     return True
+
+
+def settled_run(admitted: _recovery_models.AdmittedCompletion, finishing: str, where: str = "") -> AgentResult:
+    """Stage the session and the agent action the admitted run's own tick would have settled; the result rebuilt.
+
+    Staged on the admitted reading, for the disposition behind it, with
+    nothing written and the input the run's road delivered left to the
+    caller. The log line names the run as the captured `finishing`, and
+    carries `where` as given right behind the invocation it names.
+    """
+    capture, state = admitted.capture, admitted.state
+    rebuilt = _rebuilt_result(capture)
+    log.info(
+        "issue=#%d finishing the captured %s of agent invocation %d/%s%s; no developer is launched for it",
+        admitted.issue.number, finishing, capture.invocation.ordinal, capture.invocation.nonce, where,
+    )
+    _settles_the_session(state, capture, rebuilt)
+    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    return rebuilt
 
 
 def _settles_the_session(

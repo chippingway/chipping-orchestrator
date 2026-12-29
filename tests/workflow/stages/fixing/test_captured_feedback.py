@@ -28,7 +28,7 @@ from itertools import product
 from unittest.mock import patch
 
 from orchestrator.workflow.engine import completion_routes as _routes
-from orchestrator.workflow.stages.fixing import feedback_road as _feedback_road
+from orchestrator.workflow.stages.fixing import roads as _roads
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow import (
     captured_fixes as _held,
@@ -226,7 +226,11 @@ class HeldFeedbackTest(unittest.TestCase, support.FeedbackTicks):
         spends = dict(handoff.spends)
         self.assertEqual(
             (handoff.route, handoff.origin, tuple(field for field, _digest in handoff.frozen)),
-            (_routes.CompletionRoute.PR_FEEDBACK, WorkflowLabel.FIXING, tuple(sorted(_feedback_road.FROZEN))),
+            (
+                _routes.CompletionRoute.PR_FEEDBACK,
+                WorkflowLabel.FIXING,
+                tuple(sorted(_roads.FROZEN[_routes.CompletionRoute.PR_FEEDBACK])),
+            ),
         )
         self.assertEqual(
             (dict(handoff.watermarks)[PR_LAST], spends[_held.ROUND], spends[PENDING_FIX_AT]),
