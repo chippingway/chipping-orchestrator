@@ -209,7 +209,6 @@ class _AGYRecoveryBase(TestCase):
             prompt=_PROMPT,
             launch=replace(_LAUNCH, **launch),
             extra_args=_EXTRA_ARGS,
-            pause_guard=True,
         ))
 
     def _assert_circuit_and_events(self) -> None:

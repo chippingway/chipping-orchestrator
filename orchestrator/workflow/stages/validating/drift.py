@@ -106,7 +106,7 @@ def _run_validating_drift(
     checkout = _drift_road.launched_in(spec, issue.number, state, worktree)
     answered = _drift_delivery._drift_resume_prompt(gh, issue, state)
     worktree, agent_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        gh, spec, issue, state, answered.text, pause_guard=True,
+        gh, spec, issue, state, answered.text,
         # The frozen conversation the fresh-respawn preamble is re-grounded
         # with, so a rotated or retired session is handed this tick's one
         # read rather than a newer one the settlement never saw.

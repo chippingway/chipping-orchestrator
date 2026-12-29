@@ -153,8 +153,7 @@ def _documentation_request(
         ctx.spec, delivery.issue_text, delivery.rendered_text, config.default_repo_specs(),
     )
     return _dev_resume_request._DevResumeRequest(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, prompt, followup_has_tracked_repos=True, pause_guard=True,
-        delivery=delivery,
+        ctx.gh, ctx.spec, ctx.issue, ctx.state, prompt, followup_has_tracked_repos=True, delivery=delivery,
     )
 
 

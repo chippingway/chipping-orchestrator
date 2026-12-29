@@ -187,7 +187,6 @@ def _resume_dev_for_drift(
     )
     wt, dev_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
         ctx.gh, ctx.spec, ctx.issue, ctx.state, answered.text,
-        pause_guard=True,
         # The frozen conversation a rotated, retired or poisoned session's
         # respawn is re-grounded with, handed over rather than read again:
         # taken there it would be a second reading, newer than the record this

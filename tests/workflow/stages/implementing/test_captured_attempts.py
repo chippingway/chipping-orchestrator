@@ -140,7 +140,7 @@ class CapturedAttemptTest(TestCase):
         edits = _EditedRetry(self.github)
         with _seams(edits.attempts), mock.patch(_ENSURE_WORKTREE, return_value=_FAKE_WT):
             _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-                self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=capture, pause_guard=True,
+                self.github, _TEST_SPEC, self.issue, self.state, "go on", completion=capture,
             ))
         captured = _held.capture_of(self.github.pinned_data(_ISSUE))
         self.assertEqual(
@@ -165,7 +165,7 @@ class CapturedAttemptTest(TestCase):
         # refused uncharged rather than run beside it.
         with mock.patch.object(_guards, "_paused_during_agent_run", return_value=True):
             _held_return, paused = self._coordinated(
-                [_agent(session_id=_FRESH, last_message=_FINISHED)], pause_guard=True, completion=_held.road(_ISSUE),
+                [_agent(session_id=_FRESH, last_message=_FINISHED)], completion=_held.road(_ISSUE),
             )
         refused, _refusal = self._coordinated([_agent(session_id=_FRESH, last_message=_FINISHED)])
         pinned = self.github.pinned_data(_ISSUE)
@@ -192,7 +192,7 @@ class CapturedAttemptTest(TestCase):
         """Coordinate one developer run whose processes come back as `attempts`, the checkout on HEAD_AFTER_RUN."""
         run = {
             "budget": _run_charge_state.AgentRunBudget(issue=self.issue, state=self.state),
-            "worktree": _FAKE_WT, "prompt": _PROMPT, "launch": _LAUNCH, "extra_args": (), "pause_guard": True,
+            "worktree": _FAKE_WT, "prompt": _PROMPT, "launch": _LAUNCH, "extra_args": (),
         }
         with _seams(mock.MagicMock(side_effect=attempts)):
             return _developer_run._coordinate_developer_run(

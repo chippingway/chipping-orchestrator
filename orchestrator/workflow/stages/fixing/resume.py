@@ -216,7 +216,7 @@ def _run_fixing_resume(
     )
     read = delivered.requirements
     wt, dev_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, followup, pause_guard=True,
+        ctx.gh, ctx.spec, ctx.issue, ctx.state, followup,
         resume_context=_requirements.resume_context(read, delivered.issue_thread_ids, ctx.state),
         delivery=read.conversation(excluding=delivered.issue_thread_ids),
         completion=_roads.road(ctx, delivered, checkout, read.requirements_revision, owed),

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Live `paused` guard for the fixing stage: an operator who applies `paused`
 (or `backlog`) WHILE the PR-feedback dev resume is in flight freezes the issue
-before the run's results are published. `_resume_dev_with_text(pause_guard=True)`
-re-fetches the issue after the run returns (`gh.get_issue`) and, on a hit, the
-handler returns before the delivery settlement, the ACK fast path,
-`_handle_dev_fix_result`, or any relabel / pinned-state write past the run's
-charge, its accounting, and the capture of the report it finished on -- so the
-feedback stays unconsumed and the committed work stays on the branch until the
-label is removed, when the dispatcher's recovery publishes that work under the
-captured report with no developer running again."""
+before the run's results are published. `_resume_dev_with_text` re-fetches the
+issue after the run returns (`gh.get_issue`) and, on a hit, the handler returns
+before the delivery settlement, the ACK fast path, `_handle_dev_fix_result`, or
+any relabel / pinned-state write past the run's charge, its accounting, and the
+capture of the report it finished on -- so the feedback stays unconsumed and the
+committed work stays on the branch until the label is removed, when the
+dispatcher's recovery publishes that work under the captured report with no
+developer running again."""
 
 from __future__ import annotations
 

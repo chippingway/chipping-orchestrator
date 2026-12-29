@@ -173,11 +173,10 @@ class ReplacementRequirementsTest(unittest.TestCase, _StaleSessionFixtureMixin):
 
     def test_unreadable_replacement(self) -> None:
         for surface in ("get_issue", "get_comments"):
-            for guarded in (True, False):
-                with self.subTest(surface=surface, pause_guard=guarded):
-                    self.scenario = IssueScenario(*self._seeded_issue())
-                    owner = self.scenario.github if surface == "get_issue" else self.scenario.issue
-                    self._retry_across_ticks(patch.object(owner, surface, side_effect=OSError("offline")), guarded)
+            with self.subTest(surface=surface):
+                self.scenario = IssueScenario(*self._seeded_issue())
+                owner = self.scenario.github if surface == "get_issue" else self.scenario.issue
+                self._retry_across_ticks(patch.object(owner, surface, side_effect=OSError("offline")))
 
     def test_operator_edited_session_pin_survives(self) -> None:
         """An operator edits the pinned comment while the failed resume is running."""
@@ -187,7 +186,7 @@ class ReplacementRequirementsTest(unittest.TestCase, _StaleSessionFixtureMixin):
             patch.object(_worktree_creation, ENSURE_WORKTREE, return_value=_FAKE_WT),
             patch.object(_agent_runner, RUN_AGENT, side_effect=self._replace_pin) as runner,
         ):
-            self.assertTrue(self._held(state, True))
+            self.assertTrue(self._held(state))
             runner.assert_called_once()
         saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
         self.assertEqual(saved[KEY_DEV_SESSION_ID], FRESH_SESSION)
@@ -199,7 +198,7 @@ class ReplacementRequirementsTest(unittest.TestCase, _StaleSessionFixtureMixin):
         self.scenario.github.write_pinned_state(self.scenario.issue, fresh)
         return _stale()
 
-    def _retry_across_ticks(self, failed_read, guarded: bool) -> None:
+    def _retry_across_ticks(self, failed_read) -> None:
         runner = MagicMock(side_effect=[_stale(), _agent(session_id=FRESH_SESSION, last_message=OK_MESSAGE)])
         with (
             patch.object(_worktree_creation, ENSURE_WORKTREE, return_value=_FAKE_WT),
@@ -208,21 +207,21 @@ class ReplacementRequirementsTest(unittest.TestCase, _StaleSessionFixtureMixin):
             state = self.scenario.github.read_pinned_state(self.scenario.issue)
             state.set(support.KEY_LAST_ACTION_COMMENT_ID, support.FIRST_REPLY_ID)
             with failed_read:
-                self.assertTrue(self._held(state, guarded))
+                self.assertTrue(self._held(state))
             saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
             self.assertIsNone(saved.get(KEY_DEV_SESSION_ID))
             self.assertEqual(saved[KEY_DEV_AGENT], BACKEND_CLAUDE)
             self.assertNotIn(support.KEY_LAST_ACTION_COMMENT_ID, saved)
             self.assertEqual(accounted(saved), (1, 1))
             refreshed = self.scenario.github.read_pinned_state(self.scenario.issue)
-            self.assertFalse(self._held(refreshed, guarded))
+            self.assertFalse(self._held(refreshed))
         saved = self.scenario.github.pinned_data(STALE_SESSION_ISSUE)
         self.assertEqual(accounted(saved), (2, 2))
         self.assertEqual(_resumed_sessions(runner), [POISONED_SESSION, None])
 
-    def _held(self, state, guarded: bool) -> bool:
+    def _held(self, state) -> bool:
         return _implementing_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-            self.scenario.github, _TEST_SPEC, self.scenario.issue, state, RESUME_TEXT, pause_guard=guarded,
+            self.scenario.github, _TEST_SPEC, self.scenario.issue, state, RESUME_TEXT,
         ))[2]
 
 

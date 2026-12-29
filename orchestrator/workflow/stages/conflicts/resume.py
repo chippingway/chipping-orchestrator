@@ -401,7 +401,7 @@ def _run_conflict_resume(
     never replayed.
     """
     wt, conflict_result, paused = _dev_resume._resume_dev_with_text(_dev_resume_request._DevResumeRequest(
-        ctx.gh, ctx.spec, ctx.issue, ctx.state, followup, pause_guard=True,
+        ctx.gh, ctx.spec, ctx.issue, ctx.state, followup,
         delivery=delivered,
         regrounding=reply.grounding if reply else None,
         completion=completion,

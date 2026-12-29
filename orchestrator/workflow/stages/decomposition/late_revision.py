@@ -248,7 +248,6 @@ def _revision_request(
         context.state,
         _revision_prompt(issue_text, signal.guidance),
         stage=_DECOMPOSING_STAGE,
-        pause_guard=True,
         delivery=_delivery_records.IssuePromptDelivery(
             entries=(), issue_text=issue_text, requirements_revision=signal.requirements_hash,
             rendered_text=_prompt_context._thread_text(signal.read),

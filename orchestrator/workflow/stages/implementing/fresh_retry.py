@@ -87,8 +87,7 @@ class FreshRetry:
         return True
 
     def _read_requirements(self) -> _prompt_context.IssueRequirements | None:
-        request = self.request
-        issue = self.issue_after_run if request.pause_guard else request.gh.get_issue(request.issue.number)
+        request, issue = self.request, self.issue_after_run
         if issue is None:
             log.warning(
                 "issue=#%d holding fresh retry because the pause check could not read the issue", request.issue.number,

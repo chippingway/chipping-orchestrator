@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Live `paused` guard for the in_review stage: an operator who applies `paused`
 (or `backlog`) WHILE the user-content-drift dev resume is in flight freezes the
-issue before the run's results are published. `_resume_dev_with_text(pause_guard
-=True)` re-fetches the issue after the run returns (`gh.get_issue`) and, on a
-hit, the handler returns before `_post_user_content_change_result`, the in_review
-watermark bump, or any relabel / pinned-state write -- so the drift stays
-unconsumed (the stale hash stands) and the committed work stays on the branch
-until the label is removed."""
+issue before the run's results are published. `_resume_dev_with_text` re-fetches
+the issue after the run returns (`gh.get_issue`) and, on a hit, the handler
+returns before `_post_user_content_change_result`, the in_review watermark bump,
+or any relabel / pinned-state write -- so the drift stays unconsumed (the stale
+hash stands) and the committed work stays on the branch until the label is
+removed."""
 
 from __future__ import annotations
 

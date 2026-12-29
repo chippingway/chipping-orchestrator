@@ -294,7 +294,6 @@ def _run_requested_fix(
         context.state,
         _prompts._build_fix_prompt(context.feedback),
         stage=stage_name(WorkflowLabel.FIXING),
-        pause_guard=True,
         completion=_requested_road(context, before_sha, spends),
         **resume,
     ))

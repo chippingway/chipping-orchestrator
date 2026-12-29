@@ -154,7 +154,6 @@ class _DevResumeContext:
             prompt=_session._build_dev_spawn_prompt(request, self.split_rationale, fresh=fresh, delivery=delivery),
             launch=_developer_run._DevLaunch.for_session(request.state, self.stage, session, session_id),
             extra_args=session.extra_args,
-            pause_guard=request.pause_guard,
             observe_issue=observe,
             completion=request.completion,
         ))

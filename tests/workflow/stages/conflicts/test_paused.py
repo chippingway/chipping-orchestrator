@@ -3,12 +3,12 @@
 """Live `paused` guard for the resolving_conflict stage across its three dev
 resume sites (drift, awaiting-human, fresh conflict resolution): an operator who
 applies `paused` (or `backlog`) WHILE the run is in flight freezes the issue
-before the run's results are published. `_resume_dev_with_text(pause_guard=True)`
-re-fetches the issue after the run returns (`gh.get_issue`) and, on a hit, the
-handler returns before `_post_user_content_change_result` /
-`_post_conflict_resolution_result` push / relabel / pinned-state writes -- so the
-in-progress rebase / resolved commit stays on the branch and the park (if any)
-stays intact until the label is removed."""
+before the run's results are published. `_resume_dev_with_text` re-fetches the
+issue after the run returns (`gh.get_issue`) and, on a hit, the handler returns
+before `_post_user_content_change_result` / `_post_conflict_resolution_result`
+push / relabel / pinned-state writes -- so the in-progress rebase / resolved
+commit stays on the branch and the park (if any) stays intact until the label is
+removed."""
 
 from __future__ import annotations
 

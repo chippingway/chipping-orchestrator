@@ -93,26 +93,23 @@ def _resume_dev_with_text(
     recovering.
 
     Returns `(worktree, result, paused)`. `paused` is the hold decision: the
-    live pause -- True when `request.pause_guard` is set AND a hard-skip control label
-    (`paused` / `backlog`) was applied to a freshly fetched issue while an agent
-    run was in flight -- or, whatever `pause_guard` says, a quota retirement
-    the pinned comment would not take (`quota_retirement`), an accounting
-    left unresolved (`AgentResult.unaccounted`), or a capture of the return on
-    the road `request.completion` froze that did not settle, each of which
-    leaves the state withheld and the tick held exactly as a pause does. A
-    replacement whose session drop cannot be confirmed or whose requirements
-    cannot be read also holds the tick before its next charge. `pause_guard` is
-    opt-in (default False): every
-    developer-resume caller -- implementing, validating, documenting, in_review,
-    fixing, and resolving_conflict -- passes it True and honors the flag. The
-    check runs after BOTH agent runs -- the initial resume/spawn AND the
-    poisoned-session fresh retry -- because each has its own live-pause window:
-    the first fires before the retry spawns a second agent, and the second
-    before the retry's result is persisted. When it fires the helper stops
-    before the session id is persisted and before `awaiting_human` is cleared,
-    and the caller must honor the returned flag by stopping too -- the decision
-    is propagated, not re-fetched, so there is no window where the caller reads
-    the label differently than the helper did.
+    live pause -- True when a hard-skip control label (`paused` / `backlog`)
+    was applied to a freshly fetched issue while an agent run was in flight --
+    or a quota retirement the pinned comment would not take
+    (`quota_retirement`), an accounting left unresolved
+    (`AgentResult.unaccounted`), or a capture of the return on the road
+    `request.completion` froze that did not settle, each of which leaves the
+    state withheld and the tick held exactly as a pause does. A replacement
+    whose session drop cannot be confirmed or whose requirements cannot be read
+    also holds the tick before its next charge. The pause check runs after BOTH
+    agent runs -- the initial resume/spawn AND the poisoned-session fresh retry
+    -- because each has its own live-pause window: the first fires before the
+    retry spawns a second agent, and the second before the retry's result is
+    persisted. When it fires the helper stops before the session id is persisted
+    and before `awaiting_human` is cleared, and the caller must honor the
+    returned flag by stopping too -- the decision is propagated, not re-fetched,
+    so there is no window where the caller reads the label differently than the
+    helper did.
     """
     return _execution._DevResumeContext.build(request).execute()
 
@@ -128,15 +125,14 @@ def _resume_developer_on_human_reply(
     Returns (worktree, agent_result, paused) on resume, or None when there is
     nothing this road may resume on -- no fresh reply, or a batch a command
     road owns -- in which case the caller returns without writing state.
-    `paused` is forwarded from `_resume_dev_with_text`, which this resume
-    always asks to read a live pause: True for one, for a quota retirement
-    the pinned comment would not take, and for a capture of its return that
-    did not settle; both callers (implementing and validating) honor the
-    flag. `completion` is the road the caller froze for this resume -- the
-    implementing reply road (`completion_roads.reply_road`), or the drift road
-    validating freezes for a reply it reads as the rest of a drift resume
-    (`drift_road`) -- so an eligible return is captured on it; validating's
-    ordinary reply freezes none.
+    `paused` is forwarded from `_resume_dev_with_text`: True for a live pause,
+    for a quota retirement the pinned comment would not take, and for a capture
+    of its return that did not settle; both callers (implementing and
+    validating) honor the flag. `completion` is the road the caller froze for
+    this resume -- the implementing reply road (`completion_roads.reply_road`),
+    or the drift road validating freezes for a reply it reads as the rest of a
+    drift resume (`drift_road`) -- so an eligible return is captured on it;
+    validating's ordinary reply freezes none.
 
     Used by `implementing` and `validating` -- both deliberately watch only
     the issue's comment thread, not the PR's. The `in_review` handler watches
@@ -168,7 +164,6 @@ def _resume_developer_on_human_reply(
         issue,
         batch.state,
         batch.followup,
-        pause_guard=True,
         delivery=batch.delivery,
         regrounding=batch.regrounding,
         completion=completion,

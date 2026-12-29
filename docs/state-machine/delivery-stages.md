@@ -405,8 +405,8 @@ Per-stage specifics:
   (`_ignore_if_never_invoked` — the refusal it recorded where it was decided is the whole of what the tick says, and
   a disposition reached anyway would park in the name of a process that never started), an `interrupted` resume
   (shutdown sweep killed the run mid-flight; the shared helper also self-guards on interrupted as a backstop,
-  returning `"parked"`), and a mid-run `paused` / `backlog` (`pause_guard=True`). None of them settles the frozen
-  record, and nothing on this road is staged ahead of the run, so the next process re-detects the same edit and
+  returning `"parked"`), and a mid-run `paused` / `backlog` (`_paused_during_agent_run`). None of them settles the
+  frozen record, and nothing on this road is staged ahead of the run, so the next process re-detects the same edit and
   re-runs the drift resume. This road reads the issue thread and nothing else, so its
   settlement moves `last_action_comment_id` and the delivered stretch alone, and every pull-request surface stays
   unread for the round that owns it.
@@ -6279,7 +6279,7 @@ no such debt.
      it to `workflow:fixing`. An
      `interrupted` resume short-circuits via `_ignore_if_interrupted` BEFORE `_post_user_content_change_result` and
      the watermark bump, returning WITHOUT writing pinned state so the drift stays unconsumed for the next process to
-     retry. A mid-run `paused` / `backlog` (`pause_guard=True`)
+     retry. A mid-run `paused` / `backlog` (`_paused_during_agent_run`)
      short-circuits the same way, right after the interrupted check. The resume runs on the drift road, frozen over
      the issue thread's half of that reading and the stretch the prompt quoted on each surface, so a held return
      keeps its report captured: the [recovery](#the-captured-completion-recovery-every-dispatch) stages the marker,
@@ -6844,7 +6844,8 @@ of those recoverable without telling a human twice
   8. **Quiet window**: compute the newest `created_at` (or `submitted_at` for review summaries); if younger than
      `IN_REVIEW_DEBOUNCE_SECONDS`, return.
   9. **Resume**: build a `_build_pr_comment_followup` prompt over ALL unread surfaces, resume the locked dev via
-     `_resume_dev_with_text` (`pause_guard=True`), and fingerprint the requirements that prompt was handed. Everything
+     `_resume_dev_with_text`, which reads the issue again for a mid-run `paused` / `backlog` as the run returns, and
+     fingerprint the requirements that prompt was handed. Everything
      this stage derives from the issue thread comes off the SCAN's one read of it — the batch the prompt quotes, the
      watermarks that batch settles, the fingerprint, and the conversation a retired session's fresh spawn is
      re-grounded on — because a read taken later in the tick is newer: a comment landing in between enters whichever
@@ -7171,7 +7172,8 @@ of those recoverable without telling a human twice
       label: one switched during either refuses with nothing counted, and the tick that finds the checkout restored
       counts the round, and reports it, again.
   12. **Conflicted rebase**: build a conflict-resolution prompt via `_build_conflict_resolution_prompt`, resume the dev
-      with it (`pause_guard=True`), then run `_post_conflict_resolution_result`.
+      with it, reading the issue again for a mid-run `paused` / `backlog` as the run returns, then run
+      `_post_conflict_resolution_result`.
   13. `_post_conflict_resolution_result`: `interrupted` (shutdown sweep killed the run mid-flight) → ignore the
       partial result and return WITHOUT writing pinned state, leaving durable state retryable (this is the one branch
       that does not write; it precedes all others); timeout / unfinished rebase / no commit / dirty / push fail →
