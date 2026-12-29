@@ -72,7 +72,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_effect as _effect,
@@ -80,7 +79,6 @@ from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
     report_docs_lineage as _docs_lineage,
     report_rewrite_debt as _rewrite_debt,
-    usage as _usage,
 )
 from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
@@ -107,14 +105,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     if not _lineage_stands(admitted):
         return True
     capture, state = admitted.capture, admitted.state
-    rebuilt = _captured_completion._rebuilt_result(capture)
-    log.info(
-        "issue=#%d finishing the captured report refresh of agent invocation %d/%s; no developer is "
-        "launched for it",
-        admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce,
-    )
-    _captured_completion._settles_the_session(state, capture, rebuilt)
-    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    rebuilt = _captured_completion.settled_run(admitted, "report refresh")
     refresh = _models._ReportRefresh(
         admitted.gh, admitted.spec, admitted.issue, state, _rewrite_debt.read_rewrite_debt(state),
         requirements=capture.handoff.requirements_revision,

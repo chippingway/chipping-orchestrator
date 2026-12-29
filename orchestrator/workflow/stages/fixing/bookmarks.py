@@ -50,8 +50,7 @@ from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values
 # The id lists the in_review route records, one per id space: the two
 # IssueComment surfaces' shared one, the inline review comments', and the
 # review summaries'. The only thing a replay rebuilds a surface from, and so
-# what the pull request feedback road's capture is frozen over
-# (`feedback_road`).
+# what the pull request feedback road's capture is frozen over (`roads`).
 _ISSUE_IDS = "pending_fix_issue_ids"
 _REVIEW_IDS = "pending_fix_review_ids"
 _SUMMARY_IDS = "pending_fix_review_summary_ids"

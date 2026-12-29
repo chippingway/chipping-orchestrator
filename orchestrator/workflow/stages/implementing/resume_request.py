@@ -66,9 +66,9 @@ class _DevResumeRequest:
     # The road a report-producing caller froze before the launch -- what its
     # run is handed and where it runs -- so the coordinator captures an
     # eligible return on it (`completion_roads`): an implementing road's, a
-    # reviewer's change request's (`validating/fix_road`, `fixing/resume_road`),
-    # a pull request's feedback round's (`fixing/feedback_road`), a
-    # requirements-drift resume's (`drift_road`), a rewritten-head report
+    # reviewer's change request's (`validating/fix_road`, `fixing/roads`), a
+    # pull request's feedback round's (`fixing/roads`), a requirements-drift
+    # resume's (`drift_road`), a rewritten-head report
     # refresh's (`validating/refresh_road`), or a late adjudication's
     # developer revision's (`decomposition/late_revision_road`). None for
     # every other resume, which captures nothing.

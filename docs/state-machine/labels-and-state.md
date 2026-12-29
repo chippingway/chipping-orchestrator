@@ -2111,12 +2111,12 @@ The keys that matter for the state machine fall into a few groups:
   it on; so it does as the developer a reviewer's change request hands its fix to returns, on the `requested_changes`
   road under `workflow:fixing` -- the run the request's handoff launches (`stages/validating/fix_road.py`), frozen
   over the request as handed, `pr_number`, and `pending_fix_reviewer_comment_id`, and the resume a reply or a
-  continue buys on the far side of a park that round took (`stages/fixing/resume_road.py`), frozen over
+  continue buys on the far side of a park that round took (`stages/fixing/roads.py`), frozen over
   `pending_fix_at`, that anchor, `pr_number`, the code-publication receipt, and the settled report pair and every
   verification evidence record the request was reviewed over -- and the round's own disposition hands it on, the
   direct run's with the request it answers retired in the transfer's commit; and so it does as the fixing stage's
   resume answering a pull request's human feedback returns, on the `pr_feedback` road
-  (`stages/fixing/feedback_road.py`), frozen over `pending_fix_at`, the `pending_fix_*_ids` lists, `pr_number`, the
+  (`stages/fixing/roads.py`), frozen over `pending_fix_at`, the `pending_fix_*_ids` lists, `pr_number`, the
   code-publication receipt, and the pull request's three readers, its `watermarks` the batch its prompt quoted and its
   `spends` the reset round and cleared bookmarks; and so it does as a requirements-drift resume returns, on the
   `requirements_drift` road (`stages/implementing/drift_road.py`) -- the body edit `implementing`, `validating`,
@@ -3911,7 +3911,7 @@ The keys that matter for the state machine fall into a few groups:
   is still recorded as answered. A round on this route captures its report on the `pr_feedback` road, frozen over
   `pending_fix_at`, the three id lists, `pr_number`, the code-publication receipt, and `pr_last_comment_id`,
   `pr_last_review_comment_id`, and `pr_last_review_summary_id` as the comment spells them at its launch
-  (`stages/fixing/feedback_road.py`): nothing moves any of them while the capture holds the stage, so a capture's
+  (`stages/fixing/roads.py`): nothing moves any of them while the capture holds the stage, so a capture's
   recovery reads a list or reader that moved -- each read as a list of whole ids, a whole id, or `null` -- as another
   road's, and one spelled as anything else as damage that holds it.
 

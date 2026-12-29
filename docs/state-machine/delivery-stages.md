@@ -6860,10 +6860,10 @@ of those recoverable without telling a human twice
      tick re-discovers the same feedback: an `interrupted` resume a shutdown killed, a launch the run circuit never
      invoked (`guards._ignore_if_never_invoked`), and a mid-run `paused` / `backlog` -- on the validating route a report
      the held run finished on captured beside its accounting, the launch having carried the change request's road
-     (`stages/fixing/resume_road.py`: the route, the fingerprint below, the pairs the batch settles, the round
+     (`stages/fixing/roads.py`: the route, the fingerprint below, the pairs the batch settles, the round
      settlement, and a digest of `pending_fix_at`, the reviewer anchor, the pull request the issue points at, the
      code-publication receipt, and the settled report and every evidence record the request was reviewed over), and on
-     the in_review route the pull request feedback road (`stages/fixing/feedback_road.py`: the `pr_feedback` route,
+     the in_review route the pull request feedback road (`stages/fixing/roads.py`: the `pr_feedback` route,
      the same fingerprint, the pairs the batch settles -- each surface to the newest id quoted on it, the shared
      cursor bounded by what the scan's reads prove complete -- the reset round with the cleared bookmarks, and a digest
      of `pending_fix_at`, the `pending_fix_*_ids` lists, the pull request, the code-publication receipt, and the pull

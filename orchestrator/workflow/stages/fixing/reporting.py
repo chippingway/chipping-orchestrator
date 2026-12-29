@@ -415,7 +415,7 @@ def _recording_stops_the_tick(
     rotates a session this round proved healthy.
 
     A run whose report its launch's road captured as it returned -- either
-    route's (`resume_road`) -- is recorded by handing that capture
+    route's (`roads`) -- is recorded by handing that capture
     to the delivery, with everything this tick settled around the run riding
     the same commit (`implementing/captured_report`), so the report has one
     owner at a time; a capture the delivery refuses for the report itself is

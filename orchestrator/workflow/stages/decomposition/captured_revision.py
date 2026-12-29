@@ -108,8 +108,7 @@ import logging
 from functools import partial
 from pathlib import Path
 
-from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.engine import completion_recovery_models as _recovery_models, usage as _usage
+from orchestrator.workflow.engine import completion_recovery_models as _recovery_models
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     captured_revision_closes as _closes,
@@ -146,14 +145,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
             admitted.issue.number,
         )
         return True
-    rebuilt = _captured_completion._rebuilt_result(admitted.capture)
-    log.info(
-        "issue=#%d finishing the captured late revision of agent invocation %d/%s; no developer is "
-        "launched for it",
-        admitted.issue.number, admitted.capture.invocation.ordinal, admitted.capture.invocation.nonce,
-    )
-    _captured_completion._settles_the_session(context.state, admitted.capture, rebuilt)
-    context.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    rebuilt = _captured_completion.settled_run(admitted, "late revision")
     with _closes.rereading(admitted, context):
         if _late_obligations._stranded_by_effects(context, rebuilt) is None:
             _late_parks._answer_park(context)

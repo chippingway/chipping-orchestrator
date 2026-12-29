@@ -32,6 +32,7 @@ from tests.workflow.stages.implementing import held_capture_test_support as _hel
 _SESSION = "dev-sess"
 _BASELINE = "user_content_hash"
 _RESUMES = "dev_resume_count"
+_STAMPED = "last_agent_action_at"
 
 _EDITED_BODY = "updated requirements"
 _LATER_BODY = "the requirements moved again while the agent worked"
@@ -130,7 +131,10 @@ class _HeldDrifts(_held.HeldCaptureTicks):
         return held
 
     def _settled(self, record: dict, handed: str) -> None:
-        """The baseline `handed`, the session charged one resume, one exit accounted, and the capture handed off."""
+        """The baseline `handed`, the session charged one resume, one exit accounted, and the capture handed off.
+
+        The agent action is stamped by the recovery, since the hold withheld that too.
+        """
         self.assertEqual(
             (
                 record[_BASELINE],
@@ -141,6 +145,7 @@ class _HeldDrifts(_held.HeldCaptureTicks):
             ),
             (handed, _SESSION, 1, (1, 1), _held.HANDED_OFF),
         )
+        self.assertIsNotNone(record.get(_STAMPED))
 
     def _edited(self, **record):
         """The issue on `workflow:implementing` with a recorded session, its body edited off the baseline."""

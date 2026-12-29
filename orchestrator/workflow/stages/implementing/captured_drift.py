@@ -40,7 +40,6 @@ approval, or documentation pass inferred.
 """
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
@@ -50,7 +49,6 @@ from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     prompt_delivery as _prompt_delivery,
     report_consumed_values as _consumed,
-    usage as _usage,
 )
 from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
@@ -58,8 +56,6 @@ from orchestrator.workflow.stages.implementing import (
     drift_disposition as _drift_disposition,
 )
 from orchestrator.workflow.stages.implementing.drift_models import _ImplementingDriftRun
-
-log = logging.getLogger("orchestrator.workflow")
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
@@ -88,17 +84,10 @@ def settled_resume(admitted: _recovery_models.AdmittedCompletion) -> AgentResult
     session as the run's own tick would have settled it, the park flag the
     resume takes down, the watermarks its road froze, and the agent action.
     """
-    capture, state = admitted.capture, admitted.state
-    rebuilt = _captured_completion._rebuilt_result(capture)
-    log.info(
-        "issue=#%d finishing the captured drift resume of agent invocation %d/%s on %r; no developer "
-        "is launched for it",
-        admitted.issue.number, capture.invocation.ordinal, capture.invocation.nonce, capture.handoff.origin,
-    )
-    _captured_completion._settles_the_session(state, capture, rebuilt)
+    handoff, state = admitted.capture.handoff, admitted.state
+    rebuilt = _captured_completion.settled_run(admitted, "drift resume", f" on {handoff.origin!r}")
     state.set(_pinned_keys.AWAITING_HUMAN, False)
-    _consumed.advance_consumed(state, capture.handoff.watermarks)
-    state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
+    _consumed.advance_consumed(state, handoff.watermarks)
     return rebuilt
 
 

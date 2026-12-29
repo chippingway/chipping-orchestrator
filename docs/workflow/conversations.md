@@ -567,7 +567,7 @@ the batch instead is the report's own record, beside the round and the `pending_
 completes the publication applies all of them.
 
 Those pairs are frozen before the launch, not after the run. A round answering a pull request's human feedback
-launches its developer on the `pr_feedback` road (`workflow/stages/fixing/feedback_road.py`), which freezes the
+launches its developer on the `pr_feedback` road (`workflow/stages/fixing/roads.py`), which freezes the
 batch's pairs -- each surface to the newest id its prompt quoted, `pr_last_comment_id` bounded by what the scan's two
 reads prove complete, the delivered stretch carried only where it already reached `last_action_comment_id` -- the
 requirements fingerprint off the scan's read, the reset round with the bookmarks cleared, and a digest of the route's

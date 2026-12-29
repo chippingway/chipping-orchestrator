@@ -19,13 +19,12 @@ just consumed as fresh drift and resume a second time on input already handled.
 Three refusals sit between the finished run and any disposition, and all bail
 WITHOUT writing pinned state so the whole tick is re-decidable next time: a
 launch nothing invoked, a shutdown kill, and an operator pausing mid-run. The
-launch carries the road its route names (`resume_road`) -- the reviewer's
-change request's on the validating route, and the pull request feedback's on
-the in_review route (`feedback_road`) -- so a report a paused run finished on
-is captured beside its accounting as it returned, and the dispatcher's recovery
-finishes it through the same tail a live run takes (`_finishes_the_run`) once
-the hold comes off. None of them delivered the batch, so none of them may
-settle it -- and a shutdown
+launch carries the road its route names (`roads`) -- the reviewer's change
+request's on the validating route, and the pull request feedback's on the
+in_review route -- so a report a paused run finished on is captured beside its
+accounting as it returned, and the dispatcher's recovery finishes it through
+the same tail a live run takes (`_finishes_the_run`) once the hold comes off.
+None of them delivered the batch, so none of them may settle it -- and a shutdown
 kill must cover the new-commit case too: falling through would consume the
 feedback while the commit sits unpushed, and the next tick would see nothing to
 do and bounce a PR head that is missing the fix. Leaving it on disk is what
@@ -88,8 +87,8 @@ from orchestrator.workflow.stages.fixing import (
     report_recovery as _report_recovery,
     reporting as _reporting,
     requirements as _requirements,
+    roads as _roads,
 )
-from orchestrator.workflow.stages.fixing.resume_road import road as _resume_road
 from orchestrator.workflow.stages.implementing import (
     completion_roads as _completion_roads,
     late_gate_models as _late_gate_models,
@@ -201,12 +200,11 @@ def _run_fixing_resume(
     PUSHES what such a run left. Read as "committed nothing", the work goes out
     under a report written before it existed.
 
-    The launch carries the road its route names (`resume_road`): the
-    reviewer's change request's on the validating route, and the pull request
-    feedback's on the in_review route (`feedback_road`), each frozen over that
-    same fingerprint, the batch, and `owed`, the round settlement the route's
-    report rides, so a return that finished on its report is captured as it
-    comes back. `findings` is what the followup delivers of a reviewer's
+    The launch carries the road its route names (`roads`): the reviewer's
+    change request's on the validating route, and the pull request feedback's
+    on the in_review route, each frozen over that same fingerprint, the batch,
+    and `owed`, the round settlement the route's report rides, so a return
+    that finished on its report is captured as it comes back. `findings` is what the followup delivers of a reviewer's
     change request -- a replay's anchored post -- which the road asks the
     developer to score, and None for any other followup.
     """
@@ -221,7 +219,7 @@ def _run_fixing_resume(
         ctx.gh, ctx.spec, ctx.issue, ctx.state, followup, pause_guard=True,
         resume_context=_requirements.resume_context(read, delivered.issue_thread_ids, ctx.state),
         delivery=read.conversation(excluding=delivered.issue_thread_ids),
-        completion=_resume_road(ctx, delivered, checkout, read.requirements_revision, owed),
+        completion=_roads.road(ctx, delivered, checkout, read.requirements_revision, owed),
         findings=findings,
     ))
     ctx.state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())

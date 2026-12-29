@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import completion_routes as _routes
-from orchestrator.workflow.stages.fixing import resume_road as _resume_road
+from orchestrator.workflow.stages.fixing import roads as _roads
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow import captured_fixes as _held, fix_reports as world, published_reports as _published_reports
 from tests.workflow.fixtures import LABEL_VALIDATING, accounted
@@ -155,7 +155,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
                 _held.PENDING,
                 _routes.CompletionRoute.REQUESTED_CHANGES,
                 WorkflowLabel.FIXING,
-                tuple(sorted(_resume_road.FROZEN)),
+                tuple(sorted(_roads.FROZEN[_routes.CompletionRoute.REQUESTED_CHANGES])),
                 answered,
                 1,
             ),
