@@ -119,7 +119,7 @@ def _run_implementing_drift_resume(
 ) -> _ImplementingDriftRun:
     answered = _drift_delivery._drift_resume_prompt(gh, issue, state)
     resumed = _resume._resume_dev_with_text(_DevResumeRequest(
-        gh, spec, issue, state, answered.text, pause_guard=True,
+        gh, spec, issue, state, answered.text,
         # The re-grounding conversation a rotated, retired or poisoned
         # session's respawn is given, handed over rather than read again:
         # taken there it would be a second reading, minutes newer than the

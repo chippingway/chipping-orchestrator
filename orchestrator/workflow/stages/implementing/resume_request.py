@@ -6,8 +6,8 @@ Every stage that resumes a dev session hands the resume over as one
 `_DevResumeRequest`: the issue and the pinned state it runs over, the text the
 developer is handed, and the options that shape the run. They are named fields
 rather than a keyword blob, so a mistyped option fails where the request is
-built instead of quietly resuming without, say, the live-pause guard its caller
-asked for. The request also answers which stage every record the run emits is
+built instead of quietly resuming without, say, the completion road its caller
+froze. The request also answers which stage every record the run emits is
 attributed to.
 
 It lives apart from the frozen handoff records because nothing here has to
@@ -52,7 +52,6 @@ class _DevResumeRequest:
     # documentation prompt does, so a fresh spawn's preamble does not list
     # them a second time.
     followup_has_tracked_repos: bool = False
-    pause_guard: bool = False
     # The requirements delivered with the followup. A bare retry resumes
     # its transcript and carries only the context for a replacement session.
     delivery: _delivery_records.PromptDeliverySnapshot | None = None

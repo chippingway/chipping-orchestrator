@@ -336,7 +336,6 @@ def _resume_awaiting_dev_agent(
         context.issue,
         context.state,
         _prompt_notes._DEVELOPER_CONTINUE_RETRY_PROMPT,
-        pause_guard=True,
         regrounding=context.batch.retrying,
         completion=completion,
     ))

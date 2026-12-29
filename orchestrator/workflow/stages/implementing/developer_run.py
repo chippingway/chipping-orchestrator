@@ -145,10 +145,9 @@ class _DevRunRequest:
     The `budget` names the issue every charge, hold, and capture is taken on
     and the caller's own pinned state, and carries the launch a handed change
     request's developer is owed exactly once (`AgentRunBudget.owed`).
-    `pause_guard` asks every attempt whether a pause landed while it ran, and
-    `observe_issue` is handed the issue that reading fetched. `completion` is
-    the road a report-producing caller froze (`completion_roads`); None
-    captures nothing.
+    `observe_issue` is handed the issue each attempt's live-pause reading
+    fetched. `completion` is the road a report-producing caller froze
+    (`completion_roads`); None captures nothing.
     """
 
     budget: _run_charge_state.AgentRunBudget
@@ -156,7 +155,6 @@ class _DevRunRequest:
     prompt: DeveloperPrompt
     launch: _DevLaunch
     extra_args: tuple[str, ...]
-    pause_guard: bool
     observe_issue: Callable[[Issue], None] | None = None
     completion: _roads.CompletionRoad | None = None
 
@@ -255,10 +253,7 @@ class _DevRunCoordinator:
         return bool(
             self._held_on_quota(agent_result, launch.resume_session_id)
             or agent_result.unaccounted
-            or (
-                run.pause_guard
-                and _guards._paused_during_agent_run(self._gh, run.budget.issue, observe=run.observe_issue)
-            ),
+            or _guards._paused_during_agent_run(self._gh, run.budget.issue, observe=run.observe_issue),
         )
 
     def _captures(self, agent_result: AgentResult, asked: DeveloperPrompt, launch: _DevLaunch) -> bool:

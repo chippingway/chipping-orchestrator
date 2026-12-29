@@ -118,7 +118,6 @@ def _spawn_implementer(
         ), delivered.requirements_revision),
         launch=_developer_run._DevLaunch.for_session(state, _state._IMPLEMENTING_STAGE, session, None),
         extra_args=session.extra_args,
-        pause_guard=True,
         completion=implementation_road(state, delivered, checkout),
     ))
     # The persistence every developer run's id goes through, so a spawn that

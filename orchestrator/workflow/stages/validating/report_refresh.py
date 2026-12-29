@@ -336,7 +336,6 @@ def _refreshes_the_report(refresh: _models._ReportRefresh, delivery: _delivery_r
             delivery.issue_text, refresh.debt.previous_head, refresh.head, refresh.approved,
             documented=refresh.documented,
         ),
-        pause_guard=True,
         delivery=delivery,
         completion=road,
     ))

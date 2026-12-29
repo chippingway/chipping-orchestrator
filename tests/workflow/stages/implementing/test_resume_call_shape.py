@@ -32,7 +32,7 @@ class DevResumeCallShapeTest(unittest.TestCase):
         execution = Mock()
         execution.execute.return_value = (Path("worktree"), "result", False)
         build = Mock(return_value=execution)
-        request = _request(Mock(), stage=_FIXING, pause_guard=True)
+        request = _request(Mock(), stage=_FIXING)
         with patch.object(_execution._DevResumeContext, "build", build):
             resume_result = _resume._resume_dev_with_text(request)
 
@@ -71,17 +71,14 @@ class DevResumeOptionsTest(unittest.TestCase):
 
     def test_unset_options_default_to_a_plain_resume(self) -> None:
         request = _request(Mock())
-        self.assertEqual(
-            (request.stage, request.followup_has_tracked_repos, request.pause_guard),
-            (None, False, False),
-        )
+        self.assertEqual((request.stage, request.followup_has_tracked_repos), (None, False))
         self.assertIsNone(request.delivery)
         self.assertIsNone(request.regrounding)
         self.assertIsNone(request.owed)
 
     def test_unknown_option_raises_typeerror(self) -> None:
         # A mistyped option fails where the request is built, rather than
-        # leaving the resume to run without the live-pause guard its caller
-        # asked for.
+        # leaving the resume to run without the completion road its caller
+        # froze.
         with self.assertRaises(TypeError):
-            _request(Mock(), pause_gaurd=True)
+            _request(Mock(), completoin=Mock())

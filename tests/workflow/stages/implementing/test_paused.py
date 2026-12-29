@@ -337,7 +337,6 @@ class ImplementingLivePauseRetryWindowTest(unittest.TestCase, _PatchedWorkflowMi
                 issue,
                 self._state,
                 "go",
-                pause_guard=True,
             ))
 
         # Both runs happened -- the poisoned resume and one bounded fresh retry

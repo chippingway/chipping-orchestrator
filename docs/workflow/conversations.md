@@ -161,7 +161,7 @@ issue number, title, body, comment text, and author metadata are captured before
 during the run therefore leaves both the prompt and its fingerprint at the revision the developer saw.
 A bare retry of an existing session inherits its requirements. A replacement session gets its own prompt and
 fingerprint, using the stage's selected batch when it has one. Otherwise it uses the issue fetched by the
-failed attempt's pause check, or fetches the issue when that check was disabled, then reads the comments.
+failed attempt's pause check, then reads the comments.
 The old session pin is cleared durably before the replacement is prepared. If the requirements cannot be
 read, the parked input is still pending, and a later tick can start fresh. For a handed change request, clearing the
 failed session also records that its reviewer feedback still needs a fresh developer. A later tick resolves the
