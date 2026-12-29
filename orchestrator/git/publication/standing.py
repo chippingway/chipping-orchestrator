@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from orchestrator.git.measurement import commits as measurement_commits
-from orchestrator.git.publication import models, resume
+from orchestrator.git.publication import models
 from orchestrator.git.verification import probes as verification_probes
 
 
@@ -32,6 +32,6 @@ def _where_the_branch_stands(worktree: Path, recorded_head: str | None) -> str:
     )
     if not named.is_frozen:
         return models.BRANCH_UNKNOWN
-    if resume._is_ancestor(worktree, recorded_head, head):
+    if verification_probes._commit_contains(worktree, recorded_head, head):
         return models.BRANCH_BURIED
     return models.BRANCH_COLLAPSED

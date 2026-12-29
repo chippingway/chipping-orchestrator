@@ -87,7 +87,7 @@ class HeldRouteTest(_ContendedSyncCase):
     def test_a_held_pre_pr_rebase_waits(self) -> None:
         scenario = _scenario(
             dirty=MagicMock(return_value=[]),
-            git=MagicMock(return_value=_git_result(stdout=support.TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=support.TWO_BEHIND_STDOUT)),
             rebase=MagicMock(return_value=(True, [])),
         )
 
@@ -108,7 +108,7 @@ class HeldRouteTest(_ContendedSyncCase):
         self._seed_pr_issue(pending_auto_base_rebase_push_sha=support.BEFORE_SHA)
         scenario = _scenario(
             dirty=MagicMock(return_value=[]),
-            git=MagicMock(return_value=_git_result(returncode=support.GIT_FAILURE_EXIT_CODE)),
+            lag=MagicMock(return_value=_git_result(returncode=support.GIT_FAILURE_EXIT_CODE)),
             hardened=MagicMock(return_value=_git_result()),
         )
 

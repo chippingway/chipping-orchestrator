@@ -43,7 +43,7 @@ class FixingConflictDetourTest(
             # the head the pull request is standing on: the size gate refuses
             # a call whose two readings of that one fact disagree.
             head_sha=MagicMock(side_effect=[PR_HEAD_SHA, REBASED_HEAD_SHA]),
-            git=MagicMock(return_value=self._git_result(stdout="3\n")),
+            lag=MagicMock(return_value=self._git_result(stdout="3\n")),
         ):
             _base_refresh._sync_worktree_with_base(
                 self.gh,
@@ -70,7 +70,7 @@ class FixingConflictDetourTest(
             push=push,
             head_sha=MagicMock(return_value="before"),
             hardened=MagicMock(return_value=self._git_result()),
-            git=MagicMock(return_value=self._git_result(stdout="3\n")),
+            lag=MagicMock(return_value=self._git_result(stdout="3\n")),
         ):
             _base_refresh._sync_worktree_with_base(
                 self.gh,

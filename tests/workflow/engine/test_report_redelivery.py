@@ -10,12 +10,9 @@ are already on the branch.
 
 from __future__ import annotations
 
-import subprocess
 import unittest
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     report_redelivery as _redelivery,
@@ -26,9 +23,6 @@ from tests.workflow.engine import (
 )
 from tests.workflow.fixtures import _FAKE_WT, _TEST_SPEC, _agent
 from tests.workflow.git_owners import seam_patch
-
-# A `rev-list --count` of the branch that git could not walk.
-_FAILED_WALK = subprocess.CompletedProcess(("git", "rev-list", "--count"), 1, "", "fatal: failed to read history")
 
 
 class OwedReportRedeliveryTest(unittest.TestCase):
@@ -87,8 +81,7 @@ class OwedReportRedeliveryTest(unittest.TestCase):
         # capture still holds the report -- a walk that failed is no proof
         # the branch carries nothing.
         reported = _agent(last_message=delivery_support.ready(delivery_support.DELIVERED.report))
-        unwalked = SimpleNamespace(_git=MagicMock(return_value=_FAILED_WALK))
-        with patch.object(_worktree_creation, "commands", unwalked):
+        with seam_patch("_commit_count", MagicMock(return_value=None)):
             answered = tuple(
                 _redelivery.redelivers_an_owed_report(
                     _TEST_SPEC, PinnedState(state_data=dict(delivery_support.OWED)), reported, _FAKE_WT, **asked,

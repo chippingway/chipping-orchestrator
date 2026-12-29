@@ -182,7 +182,7 @@ class RefreshBaseAndWorktreesTest(unittest.TestCase):
             target_fetch=MagicMock(return_value=_git_result()),
             worktrees_root=MagicMock(return_value=wt_root),
             dirty=MagicMock(return_value=[]),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
             rebase=rebase,
         ):
             base_refresh._refresh_base_and_worktrees(self.gh, self.spec)
@@ -310,7 +310,7 @@ class SyncWorktreeWithBaseTest(unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(stdout=UP_TO_DATE_STDOUT))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
             rebase=rebase,
         ):
             base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
@@ -321,7 +321,7 @@ class SyncWorktreeWithBaseTest(unittest.TestCase):
         git_mock = MagicMock(return_value=_git_result(returncode=GIT_FAILURE_EXIT_CODE))
         with _patch_base_sync(
             dirty=MagicMock(return_value=[]),
-            git=git_mock,
+            lag=git_mock,
             rebase=rebase,
         ):
             base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)

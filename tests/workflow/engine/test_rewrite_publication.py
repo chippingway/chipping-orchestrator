@@ -170,7 +170,7 @@ class _PublicationCase(ObservedCloseCase, base._SyncWorktreeWithBaseFixture, uni
             rebase=MagicMock(return_value=(True, [])),
             push=self.world.push,
             head_sha=MagicMock(return_value=world.ANCHOR),
-            git=MagicMock(return_value=base._git_result(stdout=behind)),
+            lag=MagicMock(return_value=base._git_result(stdout=behind)),
             hardened=self.hardened,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)

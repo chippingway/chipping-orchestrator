@@ -96,19 +96,16 @@ _BEHIND_BASE = "2\n"
 
 @contextlib.contextmanager
 def _rebase_seams(rebased, behind: str):
-    """The three git readings a rebase onto the base is decided by.
+    """The two git readings a rebase onto the base is decided by.
 
-    The rebase itself, and the two command seams the fetch and the divergence
-    count go through. None of the three is in the hermetic patch set every
-    stage runs inside, because no stage handler reads them -- the base refresh
-    does, and it is not a stage.
+    The rebase itself, and the hardened runner the base refresh counts its lag
+    through. Neither is in the hermetic patch set every stage runs inside.
     """
     counted = MagicMock(returncode=0, stdout=behind, stderr="")
     with (
         seam_patch("_rebase_base_into_worktree", MagicMock(
             return_value=rebased,
         )),
-        seam_patch("_git", MagicMock(return_value=counted)),
         seam_patch("_git_hardened", MagicMock(return_value=counted)),
     ):
         yield

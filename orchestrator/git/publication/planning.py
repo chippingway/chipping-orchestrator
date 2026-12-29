@@ -122,7 +122,7 @@ def _squash_commit_count(worktree: Path, base_sha: str) -> int:
     may decide on, and reading it as zero would report a branch full of
     approved work as having nothing to squash.
     """
-    counted = commands._git(
+    counted = commands._git_hardened(
         "rev-list", "--count", f"{base_sha}..HEAD", cwd=worktree,
     )
     if counted.returncode != 0:

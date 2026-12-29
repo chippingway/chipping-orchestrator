@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git import branch_transport as _branch_transport, commands as _git_commands
+from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.workflow.stages.conflicts import guards as _guards
 from tests.support.fakes import (
     FakeGitHubClient,
@@ -15,6 +15,7 @@ from tests.support.fakes import (
     make_issue,
 )
 from tests.workflow.fixtures import _TEST_SPEC
+from tests.workflow.git_owners import seam_patch
 
 
 def _pr(sha):
@@ -59,29 +60,18 @@ class ResolvingConflictPublishGuardUnitTest(unittest.TestCase):
         )
 
     def test_already_rebased_reads_rev_list_count(self) -> None:
+        # A count nothing could read proves no more than a base commit missing
+        # from HEAD does.
         fetch_ok = MagicMock(return_value=MagicMock(returncode=0))
-        with (
-            patch.object(_branch_transport, "_authed_fetch", fetch_ok),
-            patch.object(
-                _git_commands,
-                "_git_hardened",
-                MagicMock(return_value=MagicMock(returncode=0, stdout="0\n")),
-            ),
-        ):
-            self.assertTrue(
-                _guards._already_rebased_onto_base(_TEST_SPEC, Path("/tmp/x")),
-            )
-        with (
-            patch.object(_branch_transport, "_authed_fetch", fetch_ok),
-            patch.object(
-                _git_commands,
-                "_git_hardened",
-                MagicMock(return_value=MagicMock(returncode=0, stdout="3\n")),
-            ),
-        ):
-            self.assertFalse(
-                _guards._already_rebased_onto_base(_TEST_SPEC, Path("/tmp/x")),
-            )
+        for missing, rebased in ((0, True), (3, False), (None, False)):
+            with (
+                self.subTest(missing=missing),
+                patch.object(_branch_transport, "_authed_fetch", fetch_ok),
+                seam_patch("_commit_count", MagicMock(return_value=missing)),
+            ):
+                self.assertIs(
+                    _guards._already_rebased_onto_base(_TEST_SPEC, Path("/tmp/x")), rebased,
+                )
 
     def test_rebased_probe_fails_closed_on_fetch(self) -> None:
         # Without proving HEAD is on the CURRENT base tip, we cannot
@@ -93,14 +83,12 @@ class ResolvingConflictPublishGuardUnitTest(unittest.TestCase):
         fetch_fail = MagicMock(
             return_value=MagicMock(returncode=1, stdout="", stderr="boom"),
         )
-        rev_list_zero = MagicMock(
-            return_value=MagicMock(returncode=0, stdout="0\n"),
-        )
+        none_missing = MagicMock(return_value=0)
         with patch.object(_branch_transport, "_authed_fetch", fetch_fail), \
-             patch.object(_git_commands, "_git_hardened", rev_list_zero):
+             seam_patch("_commit_count", none_missing):
             self.assertFalse(
                 _guards._already_rebased_onto_base(_TEST_SPEC, Path("/tmp/x")),
             )
         # And the rev-list probe must be skipped entirely on fetch failure
         # -- there is no value reading a count off a stale ref.
-        rev_list_zero.assert_not_called()
+        none_missing.assert_not_called()

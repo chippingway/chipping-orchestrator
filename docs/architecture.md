@@ -835,7 +835,10 @@ writable by an agent whose linked worktree shares the clone's refs and git dir. 
 commit's tree and parents ARE without changing the commit anyone named: a decomposer could stand a synthetic commit
 carrying its code in for the base and have the plan check measure against that, while the push — which names the real
 SHA — carries the code as well. Both are disabled for every hardened read, so a probe and the push it gates are
-talking about the same objects.
+talking about the same objects. A commit count is as easy to fool: a plant that makes the base claim the branch's tip
+as a parent leaves a plain `rev-list --count` nothing between them, and unpushed work reads as none. So the count of a
+range's commits is a hardened read, shared from `git/commit_counts.py`; the squash plan and the base refresh, whose
+refusal and log line carry git's own error, spell theirs on the same runner.
 
 Two more sit on the working-tree operations themselves rather than in the envelope, because neither is config either.
 `core.worktree` in a linked worktree's own `config.worktree` — which an agent

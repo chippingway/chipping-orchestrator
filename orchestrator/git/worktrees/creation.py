@@ -19,8 +19,8 @@ import logging
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
-from orchestrator.git import branch_transport, commands, locks
-from orchestrator.git.worktrees import anchoring as _anchoring, evidence, naming as _naming, paths, recovery
+from orchestrator.git import branch_transport, commands, commit_counts, locks
+from orchestrator.git.worktrees import anchoring as _anchoring, evidence, naming as _naming, paths
 from orchestrator.git.worktrees.models import ProbeAnswer
 
 # The channel is named for the worktree-lifecycle domain rather than for
@@ -337,12 +337,11 @@ def _has_new_commits(
     default. The implementing dispositions must not where the run's own
     capture still holds its report, which a failed walk would retire as a
     question, so they pass None and hold the capture where they get it back.
+
+    Output that is not a number raises `ValueError` whatever `unread` is, so
+    no checkout is force-removed on it as one with nothing to publish.
     """
-    commit_count_result = commands._git(
-        "rev-list", "--count",
-        f"{spec.remote_name}/{spec.base_branch}..HEAD",
-        cwd=worktree,
+    ahead = commit_counts._commit_count(
+        worktree, f"{spec.remote_name}/{spec.base_branch}..HEAD", raises_malformed=True,
     )
-    if commit_count_result.returncode != 0:
-        return unread
-    return recovery._commit_count_from_stdout(commit_count_result) > 0
+    return unread if ahead is None else ahead > 0

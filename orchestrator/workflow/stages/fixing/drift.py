@@ -33,7 +33,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from orchestrator.git import commands as _git_commands
+from orchestrator.git import commit_counts as _commit_counts
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
@@ -78,14 +78,8 @@ def _fixing_drift_reason(
     `rev-list HEAD..<remote>/<base>`, and the unpushed-rebase check compares
     local HEAD to `pr.head.sha` (the live remote head fetched this tick).
     """
-    behind_r = _git_commands._git(
-        "rev-list", "--count", f"HEAD..{base_ref}", cwd=wt,
-    )
-    if behind_r.returncode != 0:
-        return None
-    try:
-        behind = int((behind_r.stdout or "0").strip() or "0")
-    except ValueError:
+    behind = _commit_counts._commit_count(wt, f"HEAD..{base_ref}")
+    if behind is None:
         return None
 
     if behind > 0:

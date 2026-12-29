@@ -119,7 +119,7 @@ def _synced(label: str, **seeded) -> bool:
     gh.seed_state(_NUMBER, **seeded)
     lag = MagicMock(return_value=MagicMock(returncode=0, stdout="0"))
     rebase = MagicMock(return_value=(True, []))
-    with _patch_base_sync(git=lag, dirty=MagicMock(return_value=[]), rebase=rebase):
+    with _patch_base_sync(lag=lag, dirty=MagicMock(return_value=[]), rebase=rebase):
         base_refresh._sync_worktree_with_base(gh, _TEST_SPEC, _WORKTREE, _NUMBER)
     return lag.called
 

@@ -78,7 +78,7 @@ MOVED_CHECKOUT = "m0vedc0m" * 5
 # What `git rev-list --count HEAD..origin/<base>` answers for a branch whose
 # recovered commits already carry their base, which is the reading that makes
 # the recovered push a round of its own.
-ON_BASE = "0\n"
+ON_BASE = 0
 
 EVENT = "event"
 ACTION = "action"

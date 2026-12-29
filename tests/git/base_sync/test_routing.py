@@ -94,7 +94,7 @@ class RefreshGuardTest(unittest.TestCase):
                 )
                 fixtures._add_pr(gh, merged=True, pr_state="closed")
 
-                self._run_sync(gh, git=MagicMock(return_value=reading))
+                self._run_sync(gh, lag=MagicMock(return_value=reading))
 
                 issue = gh._issues[fixtures.ISSUE]
                 state = gh.read_pinned_state(issue)
@@ -145,7 +145,7 @@ class RefreshGuardTest(unittest.TestCase):
     def _run_sync(self, gh: FakeGitHubClient, **mocks) -> None:
         patches = {
             "dirty": MagicMock(return_value=[]),
-            "git": MagicMock(
+            "lag": MagicMock(
                 return_value=fixtures._git_result(
                     stdout=THREE_BEHIND_STDOUT,
                 ),

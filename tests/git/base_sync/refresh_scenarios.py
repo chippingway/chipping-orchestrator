@@ -62,7 +62,7 @@ def _clean_rebase_scenario(
             PUSH_PATCH: MagicMock(return_value=push_result),
         },
         head_sha=MagicMock(side_effect=[BEFORE_SHA, AFTER_SHA]),
-        git=MagicMock(return_value=_git_result(stdout=behind_stdout)),
+        lag=MagicMock(return_value=_git_result(stdout=behind_stdout)),
         hardened=hardened or MagicMock(return_value=_git_result()),
     )
 
@@ -77,7 +77,7 @@ def _noop_rebase_scenario() -> _BaseSyncScenario:
         },
         head_sha=MagicMock(return_value=BEFORE_SHA),
         proved=MagicMock(return_value=FrozenCommit(sha=BEFORE_SHA)),
-        git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+        lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
         hardened=MagicMock(return_value=_git_result()),
     )
 
@@ -92,7 +92,7 @@ def _conflict_rebase_scenario() -> _BaseSyncScenario:
             PUSH_PATCH: MagicMock(),
         },
         head_sha=MagicMock(return_value=BEFORE_SHA),
-        git=MagicMock(
+        lag=MagicMock(
             return_value=_git_result(stdout=THREE_BEHIND_STDOUT),
         ),
         hardened=MagicMock(return_value=_git_result()),
@@ -143,6 +143,6 @@ def _landed_recovery_scenario(
         ahead_behind=MagicMock(side_effect=counted),
         fetch=MagicMock(return_value=_git_result()),
         push=MagicMock(return_value=True),
-        git=MagicMock(return_value=_git_result(stdout=behind_stdout)),
+        lag=MagicMock(return_value=_git_result(stdout=behind_stdout)),
         hardened=MagicMock(side_effect=_RemoteHeadGit(remote or landed)),
     )

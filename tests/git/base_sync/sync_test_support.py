@@ -32,6 +32,10 @@ def _git_result(
     )
 
 
+# How the refresh asks git for the lag, told apart from the `--left-right`
+# comparison that opens with the same command.
+_COMMIT_COUNT = ("rev-list", "--count")
+
 # Keyword alias -> the one module attribute the alias replaces. Every base-sync
 # owner reads its collaborators off the owning module, so each alias has a
 # single home and patching an aggregate hub would intercept nothing.
@@ -55,6 +59,21 @@ _BASE_SYNC_TARGETS = MappingProxyType(
 )
 
 
+class _LaggingGit:
+    """The hardened runner with `lag` answering a commit count and `hardened` every other command.
+
+    With no `hardened`, every other command reaches the runner already installed.
+    """
+
+    def __init__(self, lag, hardened=None) -> None:
+        self._lag = lag
+        self._hardened = hardened or commands._git_hardened
+
+    def __call__(self, *command, **options):
+        runner = self._lag if command[:2] == _COMMIT_COUNT else self._hardened
+        return runner(*command, **options)
+
+
 @contextlib.contextmanager
 def _patch_base_sync(**mocks):
     """Patch the base-sync collaborators named by keyword alias for the
@@ -63,8 +82,14 @@ def _patch_base_sync(**mocks):
     Only the named collaborators are patched, save the checkout's ownership
     read, which answers CONFIRMED unless a case names `identity`: the
     checkout these cases sync is no real worktree at a layout path and the
-    git under it is faked, so its answer is stated rather than read."""
+    git under it is faked, so its answer is stated rather than read.
+
+    `lag` is the one alias that names a command rather than an attribute: it
+    answers the count of commits the checkout is behind its base, which the
+    refresh reads through the hardened runner every other command keeps."""
     mocks.setdefault("identity", MagicMock(return_value=_worktree_models.ProbeAnswer.CONFIRMED))
+    if "lag" in mocks:
+        mocks["hardened"] = _LaggingGit(mocks.pop("lag"), mocks.get("hardened"))
     with contextlib.ExitStack() as stack:
         for alias, mock in mocks.items():
             module, attribute = _BASE_SYNC_TARGETS[alias]

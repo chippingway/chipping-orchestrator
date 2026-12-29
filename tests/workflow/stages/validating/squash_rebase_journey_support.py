@@ -208,7 +208,6 @@ class _SquashRebaseJourney(_readiness.ReadinessReadings, _squash.SquashedRoundWo
         own_checkout = MagicMock(return_value=_worktree_models.ProbeAnswer.CONFIRMED)
         with (
             seam_patch("_rebase_base_into_worktree", MagicMock(return_value=(True, []))),
-            seam_patch("_git", git),
             seam_patch("_git_hardened", git),
             patch.object(_evidence, "_checkout_identity", own_checkout),
         ):

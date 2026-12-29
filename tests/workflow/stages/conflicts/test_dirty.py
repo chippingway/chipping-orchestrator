@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git import commands as _git_commands
 from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.workflow.engine import guards as _guards
 from tests.support import task_snapshots
@@ -13,6 +12,7 @@ from tests.workflow.fixtures import (
     _TEST_SPEC,
     _agent,
 )
+from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.conflicts.conflicts_test_support import (
     RESOLVED_HEAD_SHA,
     _ResolvingConflictMixin,
@@ -46,18 +46,12 @@ class ResolvingConflictDirtyParkingTest(unittest.TestCase, _ResolvingConflictMix
         gh, issue = self._seed()[:2]
 
         merge_mock = MagicMock(return_value=(False, ["a.py"]))
-        git_mock = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
         # Note: the mixin's `_run` patches `_worktree_dirty_files` itself,
         # so wire dirty_files through the kwarg rather than a separate
         # outer patch (which `_run`'s patch would override).
         with (
             patch.object(_base_sync_pre_pr, "_rebase_base_into_worktree", merge_mock),
-            patch.object(_git_commands, "_git", git_mock),
-            patch.object(
-                _git_commands,
-                "_git_hardened",
-                git_mock,
-            ),
+            seam_patch("_commit_count", MagicMock(return_value=0)),
         ):
             mocks = self._run_resolving_conflict(
                 gh,

@@ -97,7 +97,7 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             dirty=MagicMock(return_value=["scratch.py"]),
             rebase=MagicMock(),
             push=MagicMock(),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
         )
         scenario.run(self)
         _assert_scenario_idle(self, self, scenario)
@@ -126,7 +126,7 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             dirty=MagicMock(return_value=[]),
             rebase=MagicMock(),
             push=MagicMock(),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
         )
         scenario.run(self)
         _assert_scenario_idle(self, self, scenario)
@@ -157,7 +157,7 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             rebase=merge,
             push=push,
             head_sha=head_sha,
-            git=git_mock,
+            lag=git_mock,
         ):
             _base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         # No rebase, no push, no relabel; park still in place.
@@ -190,7 +190,7 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             dirty=MagicMock(return_value=[]),
             rebase=MagicMock(),
             push=MagicMock(),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
         )
         scenario.run(self)
         _assert_scenario_idle(self, self, scenario)
@@ -221,7 +221,7 @@ class AutoRebaseParkUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
             dirty=MagicMock(return_value=[]),
             rebase=MagicMock(),
             push=MagicMock(),
-            git=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
         )
         with patch.object(config, "ALLOWED_ISSUE_AUTHORS", ("geserdugarov",)):
             scenario.run(self)

@@ -78,11 +78,11 @@ EDITED_HEAD = "ed17ed17" * 5
 
 CANDIDATE_ABSENT = MeasurementFailure.CANDIDATE_ABSENT
 
-ON_BASE = "0\n"
+ON_BASE = 0
 
 # The head a recovered push that precedes a rebase leaves in the gate's write.
 PREAMBLE_SHA = "conflict_preamble_sha"
-BEHIND_BASE = "2\n"
+BEHIND_BASE = 2
 BASE_UP_TO_DATE = "base_up_to_date"
 
 
@@ -171,7 +171,7 @@ class ResolvingConflictHeldRoundTest(
             ((_round_records.CONFLICT_ISSUE, LABEL_VALIDATING), owed(self, BEFORE_HEAD, RECOVERED_HEAD)),
         )
 
-    def _held_recovered_push(self, *, behind: str = ON_BASE):
+    def _held_recovered_push(self, *, behind: int = ON_BASE):
         """One recovered push the gate measures past the ceiling."""
         return self._held(
             branch_ahead_behind=(1, 0),

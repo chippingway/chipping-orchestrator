@@ -17,7 +17,6 @@ retires the capture so the next dispatch answers the edit afresh.
 from __future__ import annotations
 
 import contextlib
-import subprocess
 import unittest
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -27,6 +26,7 @@ from orchestrator.workflow.engine import content_hash as _content_hash, report_r
 from tests.support.fakes import FakeComment, FakeLabel, FakeUser
 from tests.workflow import captured_fixes as _fixes
 from tests.workflow.fixtures import AGENT_RUN_WRITES, Launched, _agent, _reported, accounted
+from tests.workflow.git_owners import seam_patch
 from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 _SESSION = "dev-sess"
@@ -83,8 +83,6 @@ _OWING_A_REPORT = MappingProxyType({
 # The branch's commit count as git answers it when the history will not walk:
 # the owner's own reading over a `rev-list` that failed.
 _UNCOUNTED = SimpleNamespace(_has_new_commits=_worktree_creation._has_new_commits)
-
-_FAILED_WALK = subprocess.CompletedProcess(("git", "rev-list", "--count"), 1, "", "fatal: failed to read history")
 
 # What a dispatch publishes: pull requests opened, relabels, and comments.
 _PUBLISHED = ("opened_prs", "label_history", "posted_comments")
@@ -160,13 +158,13 @@ class _HeldDrifts(_held.HeldCaptureTicks):
         published: the record and its writes are as the hold left them.
         """
         before = Launched.over(github, _held.ISSUE)
-        unwalked = SimpleNamespace(_git=MagicMock(return_value=_FAILED_WALK))
+        unwalked = MagicMock(return_value=None)
         with (
             patch.object(_report_redelivery, "_worktree_creation", _UNCOUNTED),
-            patch.object(_worktree_creation, "commands", unwalked),
+            seam_patch("_commit_count", unwalked),
         ):
             self.unpaused(github, issue)
-        unwalked._git.assert_called()
+        unwalked.assert_called()
         after = Launched.over(github, _held.ISSUE)
         self.assertEqual((after, github.opened_prs), (before, []))
 

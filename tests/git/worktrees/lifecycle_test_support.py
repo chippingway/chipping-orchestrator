@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator import config
 from orchestrator.config import models as _config_models
-from orchestrator.git import branch_transport, commands
+from orchestrator.git import branch_transport, commands, commit_counts
 from orchestrator.git.worktrees import decomposition, evidence, paths
 from orchestrator.git.worktrees.models import ProbeAnswer
 
@@ -26,7 +26,6 @@ ISSUE_NUMBER = 300
 ISSUE_BRANCH = "orchestrator/acme__widget/issue-300"
 LEGACY_BRANCH = "orchestrator/issue-300"
 FETCH = "fetch"
-REV_LIST = "rev-list"
 REV_PARSE = "rev-parse"
 REMOTE_REFS_PREFIX = "refs/remotes/"
 WORKTREE_ADD = ("worktree", "add")
@@ -59,8 +58,8 @@ class _GitRecorder:
     and `remote_branch_present` the `refs/remotes/...` probe that decides
     which ref a restore anchors on -- both false is the merged PR whose
     branch GitHub deleted, seen from a host with no local ref left.
-    `commit_probe` and `worktree_add` let a test hand back the exact
-    `rev-list --count` and `worktree add` results a scenario needs.
+    `worktree_add` lets a test hand back the exact `worktree add` result a
+    scenario needs.
     """
 
     def __init__(
@@ -68,21 +67,17 @@ class _GitRecorder:
         *,
         local_branch_present: bool = True,
         remote_branch_present: bool = True,
-        commit_probe: MagicMock | None = None,
         worktree_add: MagicMock | None = None,
     ) -> None:
         self.calls: list[_GitCall] = []
         self.local_branch_present = local_branch_present
         self.remote_branch_present = remote_branch_present
-        self.commit_probe = commit_probe or _git_result()
         self.worktree_add = worktree_add or _git_result()
 
     def __call__(self, *args: str, cwd: Path) -> MagicMock:
         self.calls.append((args, cwd))
         if args[0] == REV_PARSE:
             return _git_result(returncode=0 if self._ref_present(args) else 1)
-        if args[0] == REV_LIST:
-            return self.commit_probe
         if args[:2] == WORKTREE_ADD:
             return self.worktree_add
         return _git_result()
@@ -157,6 +152,7 @@ def _worktree_fixture(
     *,
     remote_tip: str | None = "",
     checkout_identity: ProbeAnswer = ProbeAnswer.CONFIRMED,
+    commits_ahead: int | None = 0,
     **recorder_options,
 ) -> Iterator[_WorktreeFixture]:
     """Point the worktrees root at a temp dir and fake the git plumbing.
@@ -175,6 +171,9 @@ def _worktree_fixture(
     checkout. A planted directory is no real worktree and the git under it is
     faked, so the answer is stated rather than read: a teardown removes only a
     checkout proven the issue's own.
+
+    `commits_ahead` is the count of commits a checkout carries over its base,
+    `None` where git gave no number.
     """
     recorder = _GitRecorder(**recorder_options)
     fetches = _AuthedFetchRecorder()
@@ -182,6 +181,7 @@ def _worktree_fixture(
         tempfile.TemporaryDirectory(prefix="orch-worktree-") as temp_dir,
         patch.object(config, "WORKTREES_DIR", Path(temp_dir)),
         patch.object(commands, "_git", recorder),
+        patch.object(commit_counts, "_commit_count", return_value=commits_ahead),
         patch.object(branch_transport, "_authed_target_fetch", fetches),
         patch.object(
             branch_transport, "_remote_branch_tip", return_value=remote_tip,

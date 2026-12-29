@@ -108,7 +108,7 @@ class CrashRecoverySuccessUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
             ahead_behind=MagicMock(return_value=_diverged(1, 0)),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(return_value=True),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=UP_TO_DATE_STDOUT),
             ),
             hardened=MagicMock(side_effect=_RemoteHeadGit(BEFORE_SHA)),
@@ -140,7 +140,7 @@ class CrashRecoverySuccessUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
             ahead_behind=MagicMock(return_value=_diverged(0, 0)),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=UP_TO_DATE_STDOUT),
             ),
             hardened=MagicMock(side_effect=_RemoteHeadGit(REBASED_SHA)),
@@ -166,7 +166,7 @@ class CrashRecoverySuccessUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCa
             ),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(return_value=True),
-            git=MagicMock(
+            lag=MagicMock(
                 return_value=_git_result(stdout=TWO_BEHIND_STDOUT),
             ),
         )
@@ -358,7 +358,7 @@ class MovedRecordRecoveryUnitTest(_SyncWorktreeWithBaseFixture, unittest.TestCas
             ahead_behind=MagicMock(return_value=_diverged(1, 0)),
             fetch=MagicMock(return_value=_git_result()),
             push=MagicMock(return_value=True),
-            git=MagicMock(return_value=_git_result(stdout=UP_TO_DATE_STDOUT)),
+            lag=MagicMock(return_value=_git_result(stdout=UP_TO_DATE_STDOUT)),
             hardened=MagicMock(side_effect=_RemoteHeadGit(BEFORE_SHA)),
         )
 

@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.git import commands as _git_commands
 from orchestrator.workflow.stages.conflicts import guards as _guards
 from tests.support.fakes import (
     FakeGitHubClient,
@@ -23,6 +22,7 @@ from tests.workflow.fixtures import (
     _issue_branch,
     _PatchedWorkflowMixin,
 )
+from tests.workflow.git_owners import seam_patch
 
 PUBLISH_ISSUE = 310
 PUBLISH_BRANCH = _issue_branch(PUBLISH_ISSUE)
@@ -90,9 +90,7 @@ class _PublishFixtureMixin(_PatchedWorkflowMixin):
         # `rev-list HEAD..origin/<base>` to decide between the fast
         # path and a follow-up rebase; this scenario is "already on
         # base", so the probe returns 0 and the fast path fires.
-        git_on_base = MagicMock(
-            return_value=MagicMock(returncode=0, stdout="0\n", stderr=""),
-        )
+        on_base_count = MagicMock(return_value=0)
         with (
             patch.object(
                 _guards,
@@ -104,7 +102,7 @@ class _PublishFixtureMixin(_PatchedWorkflowMixin):
                 "_pr_head_orchestrator_produced",
                 MagicMock(return_value=recognized),
             ),
-            patch.object(_git_commands, "_git", git_on_base),
+            seam_patch("_commit_count", on_base_count),
         ):
             return self._run_resolving_conflict(
                 gh,

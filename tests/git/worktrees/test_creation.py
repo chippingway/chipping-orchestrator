@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.git import branch_transport, commands
+from orchestrator.git import branch_transport, commands, commit_counts
 from orchestrator.git.worktrees import anchoring as _anchoring, cleanup, creation, naming as _naming, paths
 from orchestrator.git.worktrees.models import ProbeAnswer
 from tests.git.worktrees import lifecycle_test_support as _support
@@ -220,7 +220,7 @@ class StaleWorktreeTest(unittest.TestCase):
             with (
                 self.subTest(ensure=ensure.__name__),
                 _support._worktree_fixture(
-                    commit_probe=_support._git_result(stdout="2\n"),
+                    commits_ahead=2,
                 ) as fixture,
             ):
                 planted = fixture.plant_issue_worktree()
@@ -244,7 +244,7 @@ class StaleWorktreeTest(unittest.TestCase):
                     self.subTest(identity=identity, ensure=ensure.__name__),
                     _support._worktree_fixture(
                         checkout_identity=identity,
-                        commit_probe=_support._git_result(stdout="2\n"),
+                        commits_ahead=2,
                     ) as fixture,
                 ):
                     fixture.plant_issue_worktree()
@@ -339,38 +339,53 @@ class StaleWorktreeTest(unittest.TestCase):
 class HasNewCommitsTest(unittest.TestCase):
     """The probe behind every reuse decision."""
 
-    def test_rev_list_references_per_spec_remote(self) -> None:
+    def test_the_count_references_per_spec_remote(self) -> None:
         # With REPOS driving a non-default remote, a hardcoded `origin`
         # would read the wrong upstream and report stale commits.
-        recorder = _support._GitRecorder()
-        with patch.object(commands, "_git", recorder):
+        counted = MagicMock(return_value=0)
+        with patch.object(commit_counts, "_commit_count", counted):
             creation._has_new_commits(_support._spec(PRIVATE_REMOTE), FAKE_WORKTREE)
-        args, cwd = recorder.calls[0]
-        self.assertIn(f"{PRIVATE_REMOTE}/{_support.BASE_BRANCH}..HEAD", args)
-        self.assertNotIn(f"{_support.ORIGIN_REMOTE}/{_support.BASE_BRANCH}..HEAD", args)
-        self.assertEqual(cwd, FAKE_WORKTREE)
+        self.assertEqual(
+            counted.call_args.args, (FAKE_WORKTREE, f"{PRIVATE_REMOTE}/{_support.BASE_BRANCH}..HEAD"),
+        )
 
     def test_count_decides_the_verdict(self) -> None:
-        # Empty output is what a worktree sitting exactly at base reports.
-        for stdout, expected in (("3\n", True), ("0\n", False), ("", False)):
-            recorder = _support._GitRecorder(commit_probe=_support._git_result(stdout=stdout))
+        # A transient failure to count must not read as unpushed work by
+        # default, or the creators would reuse a stale worktree indefinitely.
+        for ahead, expected in ((3, True), (0, False), (None, False)):
             with (
-                self.subTest(stdout=stdout),
-                patch.object(commands, "_git", recorder),
+                self.subTest(ahead=ahead),
+                patch.object(commit_counts, "_commit_count", return_value=ahead),
             ):
-                self.assertEqual(
+                self.assertIs(
                     creation._has_new_commits(_support._spec(), FAKE_WORKTREE),
                     expected,
                 )
 
-    def test_probe_failure_reports_no_commits(self) -> None:
-        # A transient rev-list failure must not read as unpushed work, or
-        # the creators would reuse a stale worktree indefinitely.
-        recorder = _support._GitRecorder(commit_probe=_support._git_result(returncode=1))
-        with patch.object(commands, "_git", recorder):
-            self.assertFalse(
-                creation._has_new_commits(_support._spec(), FAKE_WORKTREE),
-            )
+    def test_a_malformed_count_removes_nothing(self) -> None:
+        # The count exits clean and is no number, which is neither a checkout
+        # with nothing unpushed nor a walk that failed: both creators raise
+        # ahead of the removal, and the checkout keeps the file nobody
+        # committed.
+        repo = _RealGitWorktreeRepo()
+        repo.prepare(self)
+        worktree = creation._ensure_worktree(repo.spec, _support.ISSUE_NUMBER, branch=_support.ISSUE_BRANCH)
+        notes = worktree / KEPT_NOTES
+        notes.write_text(KEPT_NOTES)
+        malformed = partial(self._counts_no_number, commands._git_hardened)
+        for ensure in CREATORS:
+            with self.subTest(ensure=ensure.__name__), patch.object(commands, "_git_hardened", malformed):
+                self.assertRaises(
+                    ValueError,
+                    ensure, repo.spec, _support.ISSUE_NUMBER, branch=_support.ISSUE_BRANCH,
+                )
+                self.assertEqual(notes.read_text(), KEPT_NOTES)
+
+    def _counts_no_number(self, hardened, *command, **options):
+        """The hardened runner `hardened`, its commit count exiting clean over output that is not a number."""
+        if command[:2] == ("rev-list", "--count"):
+            return _support._git_result(stdout="not a number\n")
+        return hardened(*command, **options)
 
 
 class MergedPrBranchTest(unittest.TestCase):

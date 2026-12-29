@@ -404,6 +404,9 @@ orchestrator/
                         entering the credential admission
     commands.py         plain / hardened git execution in a decoded and an undecoded form, the argv hardening and
                         no-prompt environment every hardened call is spawned under, and the unsafe local-transport probe
+    commit_counts.py    the one count of the commits a revision range holds, read hardened, and None where git gave no
+                        number, unless the caller asks for output that is not one to raise: what an unread count means
+                        stays with each caller
     credentials.py      the per-repo token lookup, the owner-only askpass script, the session record a token-bearing
                         call is spawned from, the one admission every such call enters -- token, refusal of a checkout
                         whose config could redirect it, session, in that order -- and the redaction its output goes
@@ -648,17 +651,20 @@ orchestrator/
 The root owners and the six subpackages bind their collaborators directly, so the dependency direction reads off the
 owner rather than off a facade:
 
-- the root — `commands`, `locks`, and `push_questions` import no other owner in the package; `credentials` and
-  `streaming` import `commands` alone; `ref_discovery` imports `commands` and `credentials`, since it takes no lock;
-  `ref_transport` imports those two and `locks`; and `branch_transport` imports those three, `ref_transport` for the
-  remote read a branch shares with a refname, and `push_questions` for the caller's question. Above the package,
-  stage and engine owners fetch and push through `branch_transport` and run plain and hardened git through
-  `commands`, and the discussion and implementing stages hand `push_questions` the question a push asks.
+- the root — `commands`, `locks`, and `push_questions` import no other owner in the package; `commit_counts`,
+  `credentials`, and `streaming` import `commands` alone; `ref_discovery` imports `commands` and `credentials`,
+  since it takes no lock; `ref_transport` imports those two and `locks`; and `branch_transport` imports those three,
+  `ref_transport` for the remote read a branch shares with a refname, and `push_questions` for the caller's question.
+  Above the package, stage and engine owners fetch and push through `branch_transport`, run hardened git through
+  `commands`, and count the commits a checkout is behind its base through `commit_counts`, save the base refresh,
+  which logs git's own error and so takes its count from `commands`. The discussion and implementing stages hand
+  `push_questions` the question a push asks.
 - `publication/` — `pr_references` calls nothing; `commits` and `probes` each call `commands` and none calls
   another; `titles` calls `commands` and `pr_references`, for the tracked-issue strip its selection borrows;
   `planning` calls `commands`, `titles`, `pr_references`, and the verification probes. `rewrite` uses
-  `worktrees/creation`, `commands`, `commits`, and the HEAD probe. `resume` reads checkout status and Git history.
-  `standing` uses its ancestry check to locate the original commits. The validating stage calls these owners.
+  `worktrees/creation`, `commands`, `commits`, and the HEAD probe. `resume` reads checkout status, the verification
+  probes' ancestry answer, and the commit count off `commit_counts`. `standing` locates the original commits by that
+  same ancestry answer. The validating stage calls these owners.
   Above the package, the conflicts, documenting, and validating stages take the ahead/behind and fork-point reads
   from `probes`, and the discussion and implementing stages title a fresh pull request through `titles`.
 - `verification/` — `objects` calls `commands` alone, `output` calls `models`, `process` calls `output`, `probes`, and
@@ -684,8 +690,9 @@ owner rather than off a facade:
   hardened local resolution that proves what the fetch brought. `mirrors` reaches `commands`, `locks`, and
   `worktrees.paths` for the local copy and its repository-qualified name. The workflow decides WHEN a snapshot is
   taken and what its absence costs; this package decides only what a snapshot ref IS and refuses everything outside it.
-- `worktrees/` — the creators call `commands`, `locks`, `branch_transport`, and their `paths`, `naming`, `anchoring`,
-  and `recovery` siblings. `anchoring` reads branch transport and moves the checkout under the target-root lock;
+- `worktrees/` — the creators call `commands`, `commit_counts`, `locks`, `branch_transport`, and their `paths`,
+  `naming`, `anchoring`, and `evidence` siblings; `recovery` takes its count off `commit_counts` too. `anchoring`
+  reads branch transport and moves the checkout under the target-root lock;
   `decomposition` resolves its own path helper; `terminal` composes its local teardown from `cleanup`. The read-only
   scan sits on the same owners: `inventory` combines `inventory_roots` with `branch_probes`, `probes`,
   `attribution`, `checkout_attribution`, and `paths`; `inventory_roots` groups entries by the ref store `probes`
