@@ -353,7 +353,7 @@ repeat a pass. What bounds the pass itself:
   artifact's tip is re-read immediately before the mutation it gates and compared against the commit that was proved,
   a checkout's identity — its path, its clone, and its branch — with it. An artifact that moved in between, a
   checkout switched onto another branch at the same commit included, is kept for the next pass rather than deleted,
-  and each delete is additionally leased at that commit (below).
+  and each branch delete additionally names that commit (the remote's below).
 - **One orchestrator writer from the first reading to the last deletion.** Each candidate is taken under its issue's
   host-local writer claim — the one every dispatch and the base refresh take, on the same key — before the issue is
   read, and the claim is held through the teardown, so no other orchestrator writer on this host can relabel the issue
@@ -378,8 +378,9 @@ repeat a pass. What bounds the pass itself:
 - **A checkout with anything of its own in it is kept.** Modified or untracked files keep it, and so does content the
   repository's own ignore rules cover — a `.env`, a virtualenv, a build directory — which git reports as neither
   dirty nor a reason to refuse a removal. That is read deliberately, because removing the tree would take all of it.
-- **The removal is never forced.** `git worktree remove` runs without `--force`, so a tree written into since the
-  proof refuses to come down and the candidate is reported as failed rather than deleted.
+- **The removal is never forced.** `git worktree remove` runs without `--force`, so a tree Git's own removal check finds
+  modified or untracked files in refuses to come down and the candidate is reported as failed rather than deleted. That
+  check is narrower than the readings the proof took, and a later change it does not detect goes with the tree.
 - **Anything running for the issue stops the pass touching it.** The live scheduler is asked per candidate, on top of
   the barrier that already emptied it, and an answer that could not be read keeps the artifacts.
 - **Each remote delete is leased at the proved commit.** Like the snapshot delete above, it is a leased push rather
@@ -883,7 +884,8 @@ worker-thread clients), **and** its entire body is the state marker — exactly 
   comments (e.g. decomposer rationale via `_post_issue_comment`) whose text is attacker-influenced, and does so before
   the real state comment exists on a manually-labeled issue. Such a comment that merely embeds a marker in prose is not
   state-only, so it is never mistaken for state — only a comment that is *nothing but* the marker qualifies. Where the
-  payload runs is decided by the ordinary comment marker, which every other comment the orchestrator posts carries —
+  payload runs is decided by the ordinary comment marker, which the comments the orchestrator posts through its shared
+  helpers carry —
   appended at its end, or wherever its text already put it — and which a state comment carries only inside a JSON
   string, a key or value it had no room to escape. Whatever the payload is — an object closed by its brace or cut short
   of it, an array, a string, `7` — it is read as JSON strings and the text between them: a string spans anything, raw
@@ -974,8 +976,9 @@ deletes the snapshot it was cut from
   commit: a checkout that moves off it refuses, and the push is leased on it, so it publishes nothing new before a fresh
   review. A `late_approved_sha` with no `late_approved_basis` this build can read is damage, never the gate's own debt,
   so it buys no unmeasured push. A rewrite permission beside an attempt record with no declared terms is bound to no
-  publication and is *unvouched*, and the anchor itself is parked with every record kept: nothing is pushed, reset,
-  cleared, or finished on it.
+  publication and is *unvouched*, and an anchor beside none of its terms is parked by the recovery that reaches it, with
+  the attempt kept: nothing is pushed, reset, or finished on it there. On a label the refresh drives, the pull request
+  is asked for ahead of that recovery, and the handoff that ends the attempt of one merged or closed asks for no terms.
   The one absence still read as current is an exempt commit with no semantic identity, which the settlement records
   whenever the accepted contribution would not fingerprint: it exempts that exact commit and nothing else, and
   confers no transfer and no authorization

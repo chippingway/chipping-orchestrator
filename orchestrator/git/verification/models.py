@@ -2,13 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verification result models, transcript records, and the output budget.
 
-The budget lives beside the models because every `output` a caller receives
-has already been redacted and truncated to it, so a change to one without
-the other would publish output the model documents as post-budget.
-
-The context revision is minted here too, from the configuration a run was
-given, so the runner that records it and `is_reusable` that checks it spell
-it once.
+What each refusing status parks an issue under, and why, is in
+`docs/configuration.md#local-verification-gate` ("Failure modes").
 """
 from __future__ import annotations
 
@@ -18,9 +13,9 @@ from dataclasses import dataclass
 
 _VERIFY_OUTPUT_BUDGET = 4096
 
-# Folded into every context revision. Changing what a run executes under
-# without changing its configuration -- the child environment policy, the
-# readings taken after each command -- bumps it, so evidence recorded under
+# Folded into every context revision. A change to what a run executes under that
+# leaves its configuration alone -- the child environment policy, the readings
+# taken after each command -- has to bump it, so that evidence recorded under
 # the earlier rules stops matching.
 _CONTEXT_SCHEME = "verify-context-v1"
 
@@ -46,11 +41,10 @@ VERIFY_STATUSES = (
 def _context_revision(commands: tuple[str, ...], timeout: int) -> str:
     """Revision of the verification context `commands` and `timeout` define.
 
-    A digest rather than a counter, because two runs share a context exactly
-    when they share its configuration: the same commands, in the same order,
-    under the same per-command timeout. A caller deciding whether evidence
-    carries to another tree compares this value, and lowercase hex is a token
-    the verification artifact header carries verbatim.
+    Under one `_CONTEXT_SCHEME`, two runs share one when they share the
+    configuration: the same commands, in the same order, under the same
+    per-command timeout. Lowercase hex is a token the verification artifact
+    header carries verbatim.
     """
     canonical = json.dumps(
         {"scheme": _CONTEXT_SCHEME, "commands": list(commands), "timeout": timeout},
@@ -68,8 +62,8 @@ class VerifyCommandOutcome:
     ``"ok"`` only when the command exited 0 and every reading after it matched
     the baseline. `head_before` / `tree_before` are the commit and tree the run
     started on. `head_after` / `tree_after` are what was read once the command
-    exited: ``""`` when that read failed, and None when no read was taken -- a
-    timed-out command's group is killed and nothing after it is read.
+    exited: ``""`` where it could not be read, the tree of an unreadable HEAD
+    included, and None for a timed-out command, after which neither is read.
     `dirty_files` are the paths the status read named.
     """
 
@@ -96,40 +90,26 @@ class VerifyResult:
                             to verify could not be read, in which case no
                             command ran.
     * ``"timeout"``      -- a command hit the per-command wall-clock cap.
-    * ``"dirty"``        -- the worktree could not be proven clean, either
+    * ``"dirty"``        -- the worktree could not be proven clean
+                            (`status._WorktreeStatus.is_clean`), either
                             before the first command (then none ran) or after
-                            a command that exited 0: git named uncommitted
-                            paths, or its status read failed. Treated as a
-                            verify failure because handing off a dirty tree
-                            to in_review would advertise the PR as ready for
-                            human merge with state the dev never committed,
-                            and a command that cleaned up after itself would
-                            leave evidence for content no recorded tree holds.
-    * ``"head_changed"`` -- a command moved `HEAD` (it ran `git commit` or
-                            `git reset` etc.) while leaving the tree clean.
-                            Treated as a verify failure because the squash-
-                            on-approval + force-push that follows would
-                            otherwise publish an unreviewed verify-created
-                            commit. `head_before` / `head_after` record the
-                            SHAs so the operator can identify which commit
-                            the verify produced.
+                            a command that exited 0.
+    * ``"head_changed"`` -- a command exited 0 over a clean worktree and `HEAD`
+                            no longer reads as the tested commit: it moved
+                            (`git commit`, `git reset`), or the read failed.
     * ``"tree_changed"`` -- HEAD still names the tested commit, but its tree
                             no longer reads as the one recorded before the
                             run. Refused like a moved HEAD, since evidence
                             has to describe one tree.
     * ``"not_run"``      -- the commands tuple was empty, so nothing ran and
-                            nothing was read. The optional gate keeps its
-                            no-op, and the result says so rather than passing.
+                            nothing was read.
 
     `commit` and `tree_identity` are the commit this run verified and its full
-    tree, both read before the first command. The tree is resolved from that
-    commit's object id rather than from `HEAD`, so the two name one commit even
-    if HEAD moves between the reads. They are None when the run never had them:
-    ``"not_run"``, or a ``"failed"`` run that could not read them.
+    tree, both read before the first command. They are None when the run never
+    had both: ``"not_run"``, or a ``"failed"`` run that could not read one.
     `configured_commands` is the exact ordered `VERIFY_COMMANDS` tuple, and
     `attempted_commands` holds one outcome per command that ran, in order: the
-    commands after a refusal never run and appear nowhere, so pass and skip
-    counts come from this run's own transcript and never from another run.
+    commands after a refusal never run and have no outcome.
     `timeout` is the configured per-command cap in seconds, and
     `context_revision` is the `_context_revision` those commands and that
     timeout mint.
@@ -141,10 +121,8 @@ class VerifyResult:
     `command` None. An ``"ok"`` or ``"not_run"`` result leaves them empty.
 
     `output`, here and on every `VerifyCommandOutcome`, is already redacted
-    (via `credentials.redact_secrets`) AND truncated to the last
-    `_VERIFY_OUTPUT_BUDGET` UTF-8 bytes -- callers can post it verbatim. The
-    redact pass runs before truncation so a secret straddling the cut
-    cannot leak a partial value (see `_truncate_verify_output`).
+    (via `credentials.redact_secrets`) AND truncated to at most the last
+    `_VERIFY_OUTPUT_BUDGET` UTF-8 bytes.
     """
 
     status: str

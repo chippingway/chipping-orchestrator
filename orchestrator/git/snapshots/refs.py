@@ -2,51 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Creating, proving, and reclaiming one immutable snapshot ref.
 
-Three operations, each of which answers with what it established rather than
-with a bare boolean, because the caller's next move differs per answer: a ref
-already at the exact candidate is the crashed tick's own work and the step is
-done, a ref at some other commit is a namespace collision nobody may resolve
-automatically, and a remote nobody could ask is a retry rather than a verdict.
-
-**Create is create-or-verify.** The remote is asked first, and what it says
-decides the write: nothing there is created under a lease that says so, the
-exact candidate is the answer this call wanted, and anything else is reported
-as a mismatch and left exactly where it is. There is no branch here that
-overwrites -- an immutable ref that can be re-pointed is not immutable, and the
-one thing worse than failing to preserve a candidate is preserving something
-else under the name every child is about to be told to read.
-
-**Proving is a fetch, not a read.** `ls-remote` says a ref resolves to a SHA on
-the server; it does not say the objects behind it can be obtained. What every
-child is promised is that they can obtain this candidate, so the ref is fetched
-back into the clone the worktrees share and resolved there, and only a local
-resolution equal to the frozen candidate is a proof. A namespace the token can
-write and not read would otherwise pass every check until the first child tried
-to use it.
-
-Where it lands is qualified by the repository it came from, and the fetch and
-the resolution are one locked step. Several `REPOS` entries may share a
-`target_root`, so the clone a snapshot is fetched into is a store two of them
-write: an unqualified local name would have the second force-fetch overwrite
-the first, and a resolution taken after the lock was released would answer for
-whichever fetch landed last. Both are the same failure read two ways -- a
-verification against a candidate this call never saw, and a child copying files
-out of the other repository's work.
-
-**Absent is success.** A deletion that finds no ref has nothing to reclaim, and
-saying so is what makes reclamation idempotent across the crash between the
-push that deleted a ref and the write that would have recorded it. What is
-still there is deleted under a lease pinned to the SHA this call just read, so
-a ref somebody re-pointed in between is refused rather than destroyed.
-
-The `mirrors.py` owner handles repository-qualified local names and ref-store
-probes. This owner keeps the lock across fetch and verification and orders mirror
-removal ahead of remote deletion.
-
-Every ref is checked against the namespace before anything is asked of the
-remote, because the value arrives from a durable ledger a human can edit and
-all three operations are writes -- or, in the delete's case, a destruction --
-against somebody's repository.
+A ref outside the namespace is refused before the remote is asked anything. What
+is never overwritten, what a delete is leased at, and why this host's copy goes
+ahead of the remote ref are in `docs/security.md#the-snapshot-ref-namespace`. Why
+proving a ref is a fetch and not a read is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a cleared split
+actually does").
 """
 from __future__ import annotations
 
@@ -58,10 +19,6 @@ from orchestrator.config import models as _config_models
 from orchestrator.git import branch_transport, locks, ref_transport
 from orchestrator.git.snapshots import mirrors as _mirrors, namespace
 
-# The channel the authenticated transport already reports on: these are an
-# `ls-remote`, a push, a fetch, and a `rev-parse`, so an operator following a
-# snapshot that could not be taken reads the same plumbing they filter for
-# when a fetch or a push misbehaves.
 log = logging.getLogger("orchestrator.git_plumbing")
 
 # The lease that says the ref must not exist yet, which is the only lease a
@@ -70,6 +27,11 @@ _ABSENT_LEASE = ""
 
 class SnapshotOutcome(Enum):
     """What one snapshot operation established.
+
+    `MISMATCH` is a ref holding something other than the candidate, or one
+    fetched back that did not resolve here. `UNREADABLE` is a remote reading
+    that established nothing, so no verdict about the ref. `REFUSED` is a step
+    not taken or not confirmed.
 
     A plain `Enum` rather than a `StrEnum`: nothing here is written to a pinned
     comment or a sink -- what a caller records is the ledger entry's own state
@@ -87,9 +49,8 @@ class SnapshotOutcome(Enum):
 
 
 # The two readings a reclamation may act on: the ref this generation
-# preserved, and one an earlier attempt already took. Anything else -- another
-# commit under the name, or a remote that could not be asked -- is left exactly
-# as it stands, mirror included.
+# preserved, and one already gone. Anything else is left exactly as it stands,
+# mirror included.
 _RECLAIMABLE = frozenset((
     SnapshotOutcome.PRESENT, SnapshotOutcome.ABSENT,
 ))
@@ -100,16 +61,15 @@ def create_snapshot_ref(
 ) -> SnapshotOutcome:
     """Preserve one exact commit under `ref`, or say why it was not.
 
-    `PRESENT` and `CREATED` are both success and are kept apart because only
-    one of them wrote anything: a retry after a crash finds the ref it already
-    pushed and reports `PRESENT`, which is what tells an operator reading the
-    log that the second attempt cost a read rather than a write.
+    `PRESENT` is a first reading that already matched, and `CREATED` a push git
+    accepted behind a reading that found no ref. Both are success, and `CREATED`
+    does not prove this call wrote the ref: git also accepts the push where the
+    same commit landed there in between.
 
     `MISMATCH` is never resolved here. A ref in this namespace is derived from
     one generation's identity, so another commit under it means either an
     identity two adjudications shared or somebody writing into the namespace by
-    hand -- and both of those are questions for a human, while the automatic
-    answer would be overwriting the only copy of somebody's candidate.
+    hand -- and both of those are questions for a human.
     """
     if not namespace.is_snapshot_ref(ref):
         log.error("refusing to create %r: not a snapshot ref", ref)
@@ -137,15 +97,8 @@ def prove_snapshot_ref(
 ) -> SnapshotOutcome:
     """Fetch the snapshot back and prove it resolves here to `sha`.
 
-    The half an `ls-remote` cannot answer. Every child this split creates is
-    told to read the candidate out of this ref, so what has to be established
-    is that the ref can be OBTAINED -- a namespace a token may write and not
-    read, or one a fetch refspec cannot name, would pass a remote read and fail
-    the first child that tried to use it.
-
-    `MISMATCH` here is the sharper of the two mismatches: the remote agreed a
-    moment ago and what landed locally is a different commit, so nothing about
-    the candidate the children would be cut from can be vouched for.
+    `REFUSED` is a ref outside the namespace or one that could not be fetched,
+    and `MISMATCH` one that resolves here to anything but `sha`, or to nothing.
     """
     if not namespace.is_snapshot_ref(ref):
         log.error("refusing to fetch %r: not a snapshot ref", ref)
@@ -179,39 +132,14 @@ def delete_snapshot_ref(
 ) -> SnapshotOutcome:
     """Reclaim one snapshot ref, treating an absent one as already reclaimed.
 
-    `ABSENT` is a success and is reported as its own answer rather than folded
-    into `DELETED`, because the two describe different histories: one of them
-    is this call's write, and the other is a call that already happened and
-    whose record never landed. A reclamation retried after a crash is the
-    second one, every time.
+    `ABSENT` is a success and is kept apart from `DELETED`, which is this
+    call's own write. A ref carrying anything but `sha` is a `MISMATCH` and is
+    left alone for a human; the read comes before the drop, so this host's copy
+    is kept too.
 
-    `sha` is the commit the caller preserved, and it is required rather than
-    inferred. Leasing against whatever the ref happens to be at now would
-    delete a re-pointed ref as readily as ours: the read would observe the new
-    commit, the lease would match it, and the delete would succeed -- which is
-    the blind write the create refuses, aimed at destruction, and this is the
-    one operation whose blast radius is somebody else's content rather than a
-    refused push. So a ref carrying anything but the exact candidate this
-    generation preserved is a `MISMATCH` and is left alone for a human, and
-    the lease is pinned to that expected commit rather than to the reading.
-
-    **This host's copy goes first, and the remote is not touched until it has
-    provably gone.** A child of a split reads a surviving mirror as proof that
-    nobody has reclaimed its ancestor's ref, which is what keeps a per-tick
-    guard off the network -- and that reading is only sound if the mirror can
-    never outlive the remote ref. Taking the remote first left exactly the
-    state the guard cannot tell from an untouched world whenever the local
-    delete failed, since that delete is best-effort against this host's disk.
-    So the order is inverted, and a mirror that will not go -- or that cannot
-    be PROVEN gone -- is a `REFUSED` reclamation: the obligation stays owed,
-    the umbrella stays open, and an operator has something to see. Dropping a
-    cache early is the harmless direction -- the ref is still on the remote,
-    and the reuse instructions every child carries fetch it again.
-
-    Which is also why the read comes before the drop rather than after it. A
-    ref carrying another commit is somebody else's content, and a mirror
-    dropped ahead of discovering that would throw away this host's only copy
-    of a candidate this call then refuses to reclaim.
+    That copy goes before the remote ref does, and one that cannot be PROVEN
+    gone is a `REFUSED` reclamation with the remote untouched. A remote already
+    without the ref has the copy dropped all the same.
     """
     if not namespace.is_snapshot_ref(ref):
         log.error("refusing to delete %r: not a snapshot ref", ref)
@@ -231,24 +159,9 @@ def observed_snapshot_ref(
 ) -> SnapshotOutcome:
     """What the remote holds under one snapshot ref, writing nothing.
 
-    The read half of the deletion, published because a caller sometimes has
-    to know whether a ref is still there WITHOUT being allowed to take it: a
-    reclamation already ordered against consumers that have since come back
-    is retryable only if what it is retrying has already happened. Asking is
-    one request and answers that question exactly; assuming either way
-    answers it wrong -- either by stranding a ledger against a ref nothing
-    can prove is gone, or by deleting one a live child came back for.
-
-    `PRESENT` is the candidate this generation preserved and nothing else. A
-    ref carrying another commit is a `MISMATCH` whether it is being read or
-    reclaimed, and is left alone under both.
-
-    `sha` is that candidate and is required, for the reason the delete
-    requires it: an occupancy check is not an obtainability check. A caller
-    with no commit to name would be told a re-pointed ref is `PRESENT` and
-    would act on a promise nobody made -- so a caller that does not hold the
-    commit establishes it first, from the record that preserved it, rather
-    than asking a weaker question here.
+    The read half of the deletion. `PRESENT` is `sha` and nothing else: a ref
+    carrying another commit is a `MISMATCH`, whether it is being read or
+    reclaimed.
     """
     if not namespace.is_snapshot_ref(ref):
         log.error("refusing to ask about %r: not a snapshot ref", ref)

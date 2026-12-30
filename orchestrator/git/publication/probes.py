@@ -1,13 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Branch geometry: distance from a remote tip, and the fork point behind it.
-
-The two reads sit together because they answer the same question from either
-end: where a checkout stands against the branch it is published onto, and
-where it stands against the base it is measured over. Both are facts about
-where commits sit, so nothing here reads what any of them SAY -- what a
-subject line has to look like is title policy, and ``titles`` owns it.
-"""
+"""Branch geometry: distance from a remote tip, and the fork point behind it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,8 +10,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git import commands
 
 # What a count names when the caller froze nothing: the checkout's own head,
-# re-resolved by every command that reads it. Good enough for a caller only
-# asking how stale a checkout is, and never enough for one about to publish.
+# re-resolved by every command that reads it.
 _CHECKOUT_HEAD = "HEAD"
 
 
@@ -26,22 +18,13 @@ _CHECKOUT_HEAD = "HEAD"
 class _BranchDivergence:
     """Where a checkout stands against the remote tip it was compared with.
 
-    One reading rather than two facts read separately, and the commit is why.
-    The counts are a CLAIM ABOUT `tip`: "ahead of it and not behind it" is
-    what licenses a force-push, and the push is pinned to that same commit.
-    Read the ref twice -- once to compare against and once to name -- and
-    anything moving it in between (another worker in the same checkout, a
-    fetch racing this one) leaves the branch proved against one head and the
-    push pinned to another. Where the pull request has moved to the second,
-    the lease is satisfied and the force-push lands on top of it. So the ref
-    is resolved ONCE and the comparison is taken against that immutable id.
+    The counts are a claim about `tip`, the commit the ref was resolved to
+    once: a push licensed by them and pinned to `tip` cannot be proved against
+    one head and leased against another.
 
-    `readable` is what every caller acts on first, and it is not `(0, 0)`.
-    Zero and zero is what an in-sync branch answers; a ref nothing could
-    resolve, a comparison git refused, and a count in a shape this cannot
-    parse are readings that did not happen at all. Collapsed into "in sync"
-    they are how a stale checkout gets rebased, spawned over, and
-    force-pushed on evidence nobody took.
+    `readable` is False for a ref nothing could resolve, a comparison git
+    refused, and a count in a shape this cannot parse, whose zeros are not
+    those of an in-sync branch.
     """
 
     tip: str = ""
@@ -59,15 +42,10 @@ class _BranchDivergence:
     ) -> _BranchDivergence:
         """Resolve `<remote>/<branch>` once, then count `revision` against it.
 
-        The caller must have fetched that ref immediately before calling, so
-        what is resolved here is the tip the remote had a moment ago.
-
-        `revision` defaults to the checkout's own symbolic `HEAD`, which is
-        what a caller that only asks how far behind the branch is wants. A
-        caller whose next step is a PUBLICATION names an immutable id instead:
-        `HEAD` is re-resolved by every command that reads it, so a commit
-        landing mid-probe leaves the counts describing one commit while
-        everything taken afterwards describes another.
+        The ref is as fresh as the caller's last fetch of it. Over the default
+        `revision`, a commit landing mid-probe leaves the counts describing one
+        commit while everything taken afterwards describes another; an immutable
+        id closes that window.
         """
         tip = cls._resolved_tip(spec, worktree, branch)
         if not tip:
@@ -81,8 +59,7 @@ class _BranchDivergence:
         """The commit the fetched remote-tracking ref names, or "".
 
         Read from the ref rather than from the remote: asking the remote
-        again would answer about a different moment, and the whole point of
-        this reading is to name the one the caller's fetch established.
+        again would answer about a different moment than the caller's fetch.
         """
         resolved = commands._git_hardened(
             "rev-parse", f"refs/remotes/{spec.remote_name}/{branch}",
@@ -98,8 +75,8 @@ class _BranchDivergence:
     ) -> _BranchDivergence:
         """`revision`'s distance from one immutable commit, or an unreadable one.
 
-        `ahead` is what `revision` has and the tip does not -- unpushed local
-        work. `behind` is what the tip has and it does not -- a stale checkout.
+        `ahead` counts the commits `revision` reaches and the tip does not, and
+        `behind` those the tip reaches and it does not.
         """
         counted = commands._git_hardened(
             "rev-list", "--left-right", "--count",
@@ -128,32 +105,19 @@ def _branch_divergence(
     branch: str,
     revision: str = _CHECKOUT_HEAD,
 ) -> _BranchDivergence:
-    """How far `revision` stands from the freshly-fetched `<remote>/<branch>` tip.
-
-    The seam every caller reaches this reading through, so a test names one
-    owner and the record above keeps the reasoning. `revision` is the
-    checkout's own `HEAD` unless a caller froze a commit to be counted, which
-    is what a caller whose next step is a push has to do.
-    """
+    """How far `revision` stands from the fetched tip of `branch`, as `_BranchDivergence.taken`."""
     return _BranchDivergence.taken(spec, worktree, branch, revision)
 
 
 def _fork_point(spec: _config_models.RepoSpec, worktree: Path, revision: str) -> str:
     """The commit `<remote>/<base>` and one revision last had in common, or "".
 
-    The base a contribution is read over. A three-dot range against the base
-    branch resolves to exactly this commit, so naming it names what the diff a
-    reviewer would be handed is taken from -- and a rewrite that moves a
-    branch onto a base which has advanced needs both of them: the fork point
-    the replaced commit was read over, and the fork point the commit replacing
-    it is. Only the first can still be read while the branch stands where it
-    did, which is why it is read there rather than derived afterwards.
+    The base a contribution is read over: a three-dot range against the base
+    branch resolves to exactly this commit.
 
-    Empty is a reading that did not HAPPEN: a base ref nothing fetched, a
-    revision this host does not hold, two histories with no ancestor between
-    them. Every caller treats it as evidence it cannot produce rather than as
-    a base, because a base nobody established would fingerprint a contribution
-    over a range that means nothing.
+    Empty is a base nothing established: a base ref nothing fetched, a revision
+    this host does not hold, two histories with no ancestor between them. A
+    contribution fingerprinted over it would mean nothing.
     """
     read = commands._git_hardened(
         "merge-base", f"{spec.remote_name}/{spec.base_branch}", revision,

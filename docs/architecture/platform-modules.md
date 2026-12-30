@@ -298,11 +298,10 @@ orchestrator/
     aliases.py          the descriptor a stateless helper is bound onto the client with, so class, instance, and module
                         access all answer alike
     comments.py         the `ALLOWED_ISSUE_AUTHORS` trust policy, whether a comment on a thread was written by us, the
-                        reserved prefix every hidden receipt shares, the ordinary marker every comment this orchestrator
-                        posts carries, and the raw low-level comment and review readers
+                        reserved prefix every hidden receipt shares, and the marker this orchestrator's comments carry
     developer_reports.py
-                        the developer-report comment format: a report appended as its own comment, ending with a hidden
-                        header carrying its identity, the transaction receipt, and the text digest
+                        the developer-report comment format: a report appended as its own comment, its text followed by a
+                        hidden header carrying its identity, the transaction receipt, and the text digest
     event_log.py        the audit log read back for `events.filed`: every record naming one event on the file at
                         `EVENT_LOG_PATH` and on each rotated copy logrotate leaves beside it
     edit_questions.py   the question a caller hands in for the length of its work -- whether an edit it is about to make
@@ -425,13 +424,13 @@ orchestrator/
       refresh_selection.py
                         which discovered directories name an issue, whether that issue reads at all, and the order the
                         refusals that end a sync before any rewrite are asked in
-      frozen.py         which records hold a checkout still and what ends each freeze: the ones that freeze a branch by
-                        their presence, the two parks with no record behind them, and the two no write ever ends
-      eligibility.py    the label, park, open-PR, and clean-tree gates one PR sync clears, the clear or park an anchor
+      frozen.py         which records and parks hold a checkout still; when each does, and what ends it, is under "Base
+                        refresh" in `docs/state-machine/labels-and-state.md`
+      eligibility.py    the label, park, open-PR, and dirty-path gates one PR sync clears, the clear or park an anchor
                         under a label the refresh does not drive takes, and whether a park a stage left still owes a
                         standing anchor its recovery
-      pre_pr.py         the hardened rebase and rebase-state probes, the check that a checkout holds uncommitted work,
-                        and the aborting pre-PR local rebase
+      pre_pr.py         the hardened rebase and rebase-state probes, the dirty-path check that holds a pre-PR rebase
+                        off, and the aborting pre-PR local rebase
       startup.py        the pre-rebase HEAD guard, and the anchor, the attempt's terms, and the base tip the rebase will
                         replay onto, persisted before git runs
       attempts.py       the replay checkpoint, the announcement mark's presence checks, and the whole-record clear that
@@ -567,7 +566,7 @@ orchestrator/
       paths.py          the one per-repository path an issue is checked out at, and the `issue-<n>` read that runs back
                         the other way
       creation.py       issue and PR worktree creation on the issue's current-layout branch, the read-only ownership
-                        proof of a checkout already at the issue's path, and the unpushed-commit probe reuse turns on
+                        proof of a checkout already at the issue's path, and the commits-past-base probe reuse turns on
       anchoring.py      the shared restore fetch and the guarded move that re-anchors a reused checkout onto a PR head
                         or its merged base, with the target-root lock held across refresh and movement
       cleanup.py        lock-held worktree removal and local branch deletion, each behind its best-effort boundary, plus
@@ -627,8 +626,8 @@ orchestrator/
                         (`remote_only`), read while the clone's branches are still apart
       discovery.py      merge local and remote evidence into one ordered candidate per issue, keeping only the issue's
                         current-layout branch, so a remote-only flat ref never becomes a candidate
-      reclaim.py        the three commit-pinned teardown steps: the removal that does not force, the remote delete
-                        leased to the proved commit, and the local `update-ref -d` naming that commit
+      reclaim.py        the three teardown steps: the checkout removal, which neither forces nor names a commit, the
+                        remote delete leased to the proved commit, and the local `update-ref -d` naming that commit
       maintenance_guards.py
                         injected activity and continuation guards, the issue writer claim, and the quiet period every
                         checkout must satisfy
@@ -710,7 +709,7 @@ owner rather than off a facade:
   Mutations live on `reclaim`, which calls `commands`, `locks`, and `ref_transport`. `checkout_removal` and
   `branch_removal` spend the verdict's tips immediately before those mutations; `maintenance` orders their work
   after eligibility and the injected guards on `maintenance_guards`, under the issue writer claim that owner takes
-  from `scheduler/writer_claims.py`. The workflow layer is never imported here.
+  from `scheduler/writer_claims.py`. Of the workflow layer only the label vocabulary is imported here, by `claims`.
   `runtime/artifacts.py` schedules the pass, takes the scheduler hold, and injects those guards; through
   `runtime/exclusion.py`, it claims the host against processes no scheduler hold can see.
 - `base_sync/` — `models` and `state` carry only data, save the optional answers a recovery context may hold: for its

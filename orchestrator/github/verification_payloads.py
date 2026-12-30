@@ -2,22 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The hidden payload a verification artifact's evidence is carried in.
 
-The commands an artifact reports, the status each exited with, and each whole
-transcript, spelled as machine-readable text that can sit inside an HTML
-comment. Hidden, so the rendered comment can say what the evidence amounts to
-without a reader scrolling past every transcript, while a reader that needs
-the evidence itself -- a reviewer handed it after a restart -- gets back
-exactly what was recorded.
-
 The payload is one JSON object: the version of this spelling, the content
 revision of the evidence, and the commands in the order given, repeats and
 all, each with its command line, exit status, and transcript. Versioned, so a
-later spelling can sit beside this one and a reader never interprets a payload
-it does not read. The revision is the one `verification_evidence` takes over
-the rendered evidence section and never one taken over the payload, so
-evidence keeps the revision it was settled under whichever presentation
-carries it -- and the payload names which evidence it is, so one whose
-commands do not hash to the revision it names is no evidence at all.
+later spelling can sit beside this one and a reader refuses a version it does
+not read. The revision is the one `verification_evidence` takes over the
+rendered evidence section, not one taken over the payload.
 
 Safe inside a comment because of what it cannot contain. JSON escapes quotes,
 backslashes, and every control character, and here spells everything past
@@ -26,16 +16,7 @@ line whatever line endings a transcript carries. Both angle brackets are then
 escaped in the serialized text -- never in the value, and neither occurs
 there outside a string -- so it carries no `-->` or `--!>` to end the comment
 early and render a transcript's tail as visible content, and no `<!--` to
-open a receipt marker of ours, which a thread search reading by substring
-would take for a step nobody took. Any JSON decoder reads every escape back
-into the character it stands for.
-
-Decoding is exact: a payload is evidence only when it is the one spelling
-this codec writes for the commands it decodes to. A comment is text on a
-thread anybody can post to, so every other payload -- malformed, of another
-version, of the wrong shape or types, carrying a command the evidence model
-refuses, or naming a revision its commands do not hash to -- answers None
-rather than raising.
+open a receipt marker of ours.
 """
 from __future__ import annotations
 
@@ -102,12 +83,14 @@ def encode_evidence(commands: tuple[_evidence.VerifiedCommand, ...]) -> str:
 def decode_evidence(payload: Any) -> tuple[_evidence.VerifiedCommand, ...] | None:
     """The commands one hidden payload carries, in order, or None for anything else.
 
-    The version is read first, so a payload in another spelling is never
-    interpreted as this one. Whatever the rest decodes to is then encoded
-    again and kept only when that comes back character for character, which
-    is what holds the revision a payload names to the commands it carries,
-    and holds every choice of spelling besides: how the version is written,
-    member order and whitespace, which characters are escaped.
+    None rather than an exception, since a comment is text on a thread anybody
+    can post to. The version is compared first and by value, so another version
+    is refused with no command read, while a `true` or `1.0` equal to this one
+    is not refused yet. Whatever the rest decodes to is then encoded again and
+    kept only when that comes back character for character, which is what holds
+    the revision a payload names to the commands it carries, and holds every
+    choice of spelling besides: how the version is written, member order and
+    whitespace, which characters are escaped.
     """
     parsed = _parsed(payload)
     if not isinstance(parsed, dict) or parsed.get(_VERSION) != _PAYLOAD_VERSION:

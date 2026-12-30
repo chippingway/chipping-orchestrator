@@ -1,22 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Whether one refresh-time PR rebase may run at all, asked in order.
+"""Whether one refresh-time PR rebase may run at all.
 
-The questions between a behind-base PR worktree and a rewrite live together
-because the order they are asked in is the safety property. A label the
-refresh does not drive is rejected first, but not before a recovery anchor an
-earlier tick pinned is settled -- the owner that notices an anchor nobody will
-act on again is the one that has to clear it. An operator park is honored
-next, and a trusted reply that would release it is only *reported* from here:
-the park stays on disk until a rebase is actually attempted, so a later gate
-that early-returns cannot consume the operator's comment without acting on it.
-A PR that is no longer open, or cannot be read at all, belongs to the stage
-handler that finalizes it rather than to the refresh -- once an attempt still
-anchored to a terminal one has had its whole handoff ended, since the debt it
-leaves would otherwise hold that handler back. Only then may crash
-recovery claim the tick -- the workflow's own question
-(`workflow/engine/rewrite_recovery.py`), asked between these -- and only a
-clean worktree that is genuinely behind base earns a rebase of its own.
+Each gate is a reason to leave the worktree as it stands. Two of them also hand
+on a pinned anchor, since no recovery is reached past them: the label's to
+`replay_cleanup`, to clear or park, and the pull request's, where that pull
+request is over, to `terminal_handoff`, to end. The order the gates are asked in
+is the coordinator's
+(`workflow/engine/base_rewrite.py`), and what they protect is in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -52,10 +44,9 @@ def _auto_rebase_label_is_eligible(
     """Clear stale recovery state and reject labels refresh does not drive.
 
     An anchor under such a label is answered here, with the clear or the park
-    `replay_cleanup` chooses between: nothing is fetched, compared, or
-    published, since no later tick under this label reaches the recovery.
-    `proves_before_a_park` is what the workflow's recovery asks before that
-    park keeps the attempt (`_AutoRebaseRecoveryContext.proves_before_a_park`).
+    `replay_cleanup` chooses between, since no later tick under this label
+    reaches the recovery. `proves_before_a_park` is handed on to the context
+    that park is taken in.
     """
     if context.label in _PR_REFRESH_DETOUR_LABELS:
         return True
@@ -77,7 +68,11 @@ def _auto_rebase_label_is_eligible(
 def _auto_rebase_retry_decision(
     context: _AutoRebaseContext,
 ) -> _AutoRebaseDecision:
-    """Keep stage-owned parks intact and recognize a trusted retry reply."""
+    """Keep stage-owned parks intact and recognize a trusted retry reply.
+
+    The reply is only reported: the park is left for the rebase or the recovery
+    that acts on it, so a later gate that early-returns cannot consume the reply.
+    """
     if not context.state.get(_pinned_keys.AWAITING_HUMAN):
         return _AutoRebaseDecision(should_continue=True)
 
@@ -129,16 +124,8 @@ def _auto_rebase_retry_decision(
 def _answers_only_the_anchor(context: _AutoRebaseContext) -> bool:
     """Whether a park the retry decision kept still owes its anchor a recovery.
 
-    Keeping a stage's park intact is right for a rebase this refresh would
-    START. An anchor is one it already started, and the dispatcher holds every
-    stage handler while it stands -- the handler being the only thing that
-    takes a stage's park down. Refused here as well, neither would ever move.
-    So the recovery is owed and nothing past it, asked with no reply spent: a
-    finish leaves the park where the stage put it, and only a road that cannot
-    finish replaces it with a park of its own.
-
-    A park this refresh left is not one of these. Its reply IS the retry, and
-    a recovery taken without one would re-run a reset git already refused,
+    A park this refresh itself left owes none. Its reply IS the retry, and a
+    recovery taken without one could re-run a reset git already refused,
     and say so again, on every tick.
     """
     return bool(context.pending_pre_rebase_sha) and (
@@ -149,7 +136,11 @@ def _answers_only_the_anchor(context: _AutoRebaseContext) -> bool:
 def _open_auto_rebase_pr(
     context: _AutoRebaseContext,
 ) -> PullRequest | None:
-    """Return the open PR, ending the handoff a terminal one leaves in flight."""
+    """Return the PR where it reads as open, else None.
+
+    An attempt still in flight beside one that is over is handed to
+    `terminal_handoff` to end.
+    """
     try:
         pr = context.gh.get_pr(context.pr_number)
     except Exception:  # noqa: BLE001 - an unreadable PR is retried on the next tick
@@ -185,7 +176,7 @@ def _open_auto_rebase_pr(
 
 
 def _normal_auto_rebase_can_start(context: _AutoRebaseContext) -> bool:
-    """Apply the clean-tree probe before deciding whether base is behind."""
+    """Whether the checkout is behind the base, once `_worktree_dirty_files` has named no path in it."""
     if _worktree_status._worktree_dirty_files(context.worktree):
         log.debug(
             "issue=#%d skipping base sync: worktree has uncommitted changes",

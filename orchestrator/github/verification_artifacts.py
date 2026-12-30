@@ -2,55 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The workflow verification artifact a pull request carries, as one comment.
 
-An artifact is the workflow's own evidence about a tested tree. It is
-published as a comment of its own, beside the developer report rather than
-inside it and never into the description: the report is what a developer run
-said and keeps its own source identity, and the description carries the
-closing reference, the attribution line, and whatever anybody has written
-since. Nothing here rewrites either, so an artifact adds evidence without
-taking a sentence away from anybody.
+An artifact is the workflow's own evidence about a tested tree. It closes on
+the orchestrator marker, stays out of the description, and is refused rather
+than cut when it does not fit in one comment, as a developer report is and for
+the same reasons (`developer_reports`). What a posted comment has to be to
+count as one is in
+`docs/security.md#what-a-trusted-pinned-record-still-cannot-license`.
 
-Each artifact says what it is evidence ABOUT and what it is evidence FROM.
-About: the repository and pull request, the commit and tree the commands ran
-on, the head that pull request carried when the artifact was written, the
-review subject and requirements revision it answers for, and the revision of
-the verification context it ran under -- four object ids rather than one,
-because evidence carried forward, the round it answers, and the head that has
-moved since are three different commits, and an artifact that named only one
-of them could be read as current when it is not. From: the witness. What a
-reader sees of that is the compact summary
-(`verification_compact_artifacts`): the outcome, the artifact and evidence
-revisions, the witness, the tested commit, and the target head, named an
-equivalent-tree carry where the commands never ran on it. The commands, their
-statuses, and their whole transcripts are carried hidden, exactly.
-
-Artifacts accumulate. Each carries its own revision, so several on one commit
-read as an ordered history: a later one supersedes its predecessors and leaves
-them exactly where they are. The hidden header repeats the whole identity
-beside the transaction's receipt and the digest of the evidence, and the
-ordinary orchestrator marker closes the body, so every reader that already
-passes over our comments passes over this one too -- which is what keeps a
-generated artifact from ever being read back as a human's fresh feedback.
-
-A comment is an artifact only when it is OURS and re-renders byte for byte
-from the identity and evidence it claims, in the compact format. The header
-is an HTML comment anybody can paste, and a maintainer can edit a comment that
-stays attributed to us, so neither the marker nor the author proves an
-artifact alone. One that does not fit in a comment is refused rather than
-cut: a truncated payload published under the header would claim to be the
-whole of what ran.
-
-The compact format is the one format read as well as the one written, and
-its hidden payload is the only place a reader takes commands from. A comment
-without that payload is no artifact whatever its header claims or its
-visible text shows -- one an earlier build published with its commands in
-view included -- so nothing it lists is ever read as evidence, and nothing
-here rewrites it to look current.
-
-The reader and the writer meet only at the canonical body. A comment is
-checked against that body; the writer adds the one-comment bound on top
-before a post. So whether a posted comment is an artifact never depends on
-what the writer would post now.
+It names four object ids rather than one, because evidence carried forward, the
+round it answers, and the head that has moved since can be three different
+commits, and an artifact that named only one of them could be read as current
+when it is not.
 """
 from __future__ import annotations
 
@@ -68,9 +30,7 @@ from orchestrator.github import (
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.typed_values import pinned_formats as _formats
 
-# What a thread is searched for when a transaction asks whether its artifact
-# already landed. The delimiter after the receipt closes it, so a receipt that
-# is a prefix of another does not claim the other's comment.
+# Closed by the delimiter after the receipt, as `developer_reports`' scope is.
 _RECEIPT_SCOPE = "<!--orchestrator-verification-artifact:receipt={receipt}:"
 
 _HEADER = _RECEIPT_SCOPE + (
@@ -90,10 +50,7 @@ _CLAIMED_HEADER = re.compile(
     ":context=(?P<context>[A-Za-z0-9_.-]+):content=[0-9a-f]+-->",
 )
 
-# How each identity field has to be spelled for the header to carry it
-# verbatim: no delimiter, no comment terminator, and one spelling per value.
-# An object id is the shared whole-commit shape the pinned commit readers hold
-# a commit to, so the header carries exactly what they accept.
+# How each identity field has to be spelled, for `developer_reports`' reason.
 _COUNT = re.compile("[1-9][0-9]*")
 _OBJECT_ID = partial(_formats.is_hex_of, lengths=_formats.COMMIT_LENGTHS)
 _TOKEN = re.compile("[A-Za-z0-9_.-]{1,128}")
@@ -119,17 +76,13 @@ _CARRIABLE = (
 class VerificationArtifact:
     """One complete verification artifact and the identity it is published under.
 
-    `receipt` names the publication transaction. A retry of that transaction
-    carries the same receipt and finds whatever an earlier attempt landed,
-    while a later artifact on the same commit is another transaction, with a
-    receipt and a revision of its own.
+    `receipt` names the publication transaction, as a developer report's does.
 
     `commands` is published in the order given; the header's digest is taken
     over exactly their rendering, so an artifact reads back equal to the one
     that was posted.
 
-    Refused at construction rather than at publication, so no reading of a
-    record can hand a caller an artifact the header could not have carried.
+    Refused at construction, as `developer_reports.DeveloperReport` is.
     """
 
     repository: str
@@ -157,22 +110,16 @@ class VerificationArtifact:
 
     @property
     def evidence(self) -> str:
-        """Every command this artifact reports with its exit status and whole output, rendered.
+        """Every command this artifact reports with its exit status and the transcript it carries, rendered.
 
         The spelling its digest is taken over, and what a reviewer handed the
-        evidence reads: the compact format carries the same commands hidden,
-        so this is how they are shown wherever they are shown at all.
+        evidence reads.
         """
         return _evidence.render_commands(self.commands)
 
     @property
     def content_revision(self) -> str:
-        """The revision of this artifact's evidence: the SHA-256 of its exact bytes.
-
-        What a caller hands a reviewer to name the evidence it was shown, and
-        what the header carries so a reader can tell the evidence apart from
-        the identity wrapped around it.
-        """
+        """The revision of this artifact's evidence: the SHA-256 of its exact bytes."""
         return _evidence.content_revision(self.commands)
 
     @property
@@ -182,7 +129,7 @@ class VerificationArtifact:
 
     @property
     def header(self) -> str:
-        """The hidden line this artifact ends with: its whole identity and its digest."""
+        """The hidden line ahead of the closing marker: this artifact's whole identity and its digest."""
         return _HEADER.format(
             receipt=self.receipt,
             pr=self.pr_number,
@@ -213,9 +160,7 @@ class VerificationArtifact:
 def render_verification_artifact(artifact: VerificationArtifact) -> str:
     """The one comment body `artifact` is published as, in the compact format.
 
-    `ArtifactRefusedError` when that body would not fit in one comment, raised
-    before it is posted: GitHub refuses the write, and a payload short enough
-    to be accepted is not the evidence.
+    `ArtifactRefusedError` when that body would not fit in one comment.
     """
     body = artifact.canonical_body
     if len(body) > MAX_PINNED_BODY:
@@ -231,27 +176,21 @@ def verification_artifact_from_comment(
 ) -> VerificationArtifact | None:
     """The artifact one pull-request comment is, or None when it is not one of ours.
 
-    Ours by author, and an artifact by exact re-rendering in the compact
-    format. The identity is read back out of the header and the commands are
-    decoded from the hidden payload, never from anything the comment shows,
-    and both are spelled again in the canonical body; anything but the same
-    body -- a tampered payload, no payload at all, commands shown in its
-    place, a stale digest, a witness or a status swapped in the summary, text
-    appended after the marker -- is not an artifact. Nor is one whose header
-    claims a number of more digits than Python converts, which no rendering
-    wrote. A client with no login of its own takes the content alone, the
-    same fallback `authored_by_us` takes.
+    Ours by author (`comments.authored_by_us`), and an artifact by exact
+    re-rendering in the compact format. The identity is read back out of the
+    header and the commands are decoded from the hidden payload, never from
+    anything the comment shows, and both are spelled again in the canonical
+    body; anything but the same body -- a tampered payload, no payload at all,
+    commands shown in its place, a stale digest, a witness or a status swapped in
+    the summary, text appended after the marker -- is not an artifact. Nor is one
+    whose header claims a number of more digits than Python converts, which no
+    rendering wrote.
 
     Every one of those answers None. This is the question asked OF somebody
     else's comment, on a thread anybody can post to, so nothing a comment says
     about itself may leave by an exception -- including the claim that
     reconstructs past what a comment holds, which a body short enough to have
     been posted still makes once its own summary is replaced.
-
-    Held to that canonical body rather than to what the writer publishes, so
-    an artifact a pull request already carries reads back as itself whatever
-    the writer would post for it now, including where that would not fit in
-    one comment.
     """
     body = getattr(comment, "body", None)
     if not isinstance(body, str) or len(body) > MAX_PINNED_BODY:
@@ -296,12 +235,7 @@ def _claimed_artifact(
 
 
 def _refusal(artifact: VerificationArtifact) -> str | None:
-    """Why `artifact` cannot be published as it stands, or None when it can.
-
-    An identity field has to be of its own type and spelled so the header
-    carries it verbatim, the witness has to be one this format names, and the
-    commands have to be the ones their own type already vouched for.
-    """
+    """Why `artifact` is refused at construction, or None when it is not."""
     uncarriable = [
         field_name
         for field_name, attribute, expected, spelling in _CARRIABLE

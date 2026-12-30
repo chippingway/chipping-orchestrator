@@ -2,22 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The workflow relabel that names only the labels it moves.
 
-`issues.set_workflow_label` sends the whole label set it read off the issue,
-so a label applied after that reading -- an operator's `paused` or `backlog`
-above all -- is written away by it, however few requests stand between the
-reading and the write. A relabel made over requests it cannot drop -- the
-dependency release, whose last request in front of the write is the
-publication its children are licensed on -- moves the issue here instead: the
-new workflow label is added, and each workflow label it replaces is taken off
-by name, so nothing else the issue carries by then is ever named, and a hold
-applied in the meantime stays.
+What it keeps that `issues.set_workflow_label` would write away, and who
+relabels through it, is in
+`docs/state-machine.md#typed-states-and-the-transition-guard` ("Typed states
+and the transition guard").
 
-The label is added before any is taken off. An interrupted move leaves the
-issue carrying both, which every reader tolerates as it does a human's second
-workflow label and the issue's next relabel takes off, rather than carrying
-none, which every reader takes for an issue nobody picked up. A label already
-gone when the move takes it off is gone. The move is guarded, announced, and
-left readable on the object it went through exactly as a whole-set write is.
+The label is added before any is taken off, so an interrupted move leaves the
+issue carrying both rather than none, which reads as an issue nobody picked up.
 """
 from __future__ import annotations
 
@@ -46,9 +37,9 @@ def move_workflow_label(client: Any, issue: Issue, new_label: str) -> None:
 
     The labels taken off are the current workflow labels the reading `issue`
     carries; every other label stays, applied before that reading or after
-    it. The new label is coerced and the edge guarded first, so a label that
-    is not canonical, or an edge the graph refuses under `enforce`, raises
-    before a request leaves.
+    it. A new label that is not canonical raises before the issue's labels are
+    read, and an edge the graph refuses under `enforce` raises behind that read
+    and before any label is added or taken off.
     """
     new_workflow_label = _label_reading.coerce_workflow_label(new_label)
     _transition_guard.guard_transition(

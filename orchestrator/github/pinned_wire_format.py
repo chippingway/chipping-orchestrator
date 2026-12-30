@@ -5,9 +5,8 @@
 The marker a state comment opens on, the patterns its body is read by, the
 template it is rendered through, the escape that keeps a payload from closing
 that comment early, and the length GitHub takes, so the writer measuring a
-body and the reader identifying a record agree on one spelling. Admission
-(`pinned_admission`) reads a comment's body through this owner, which itself
-reads neither admission nor the model.
+body and the reader identifying a record agree on one spelling. What each of
+them protects is in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -22,34 +21,14 @@ PINNED_STATE_RE = re.compile(
     re.DOTALL,
 )
 # What a body has to be for the comment carrying it to be the pinned state:
-# the marker and nothing else, anchored at both ends, so an ordinary
-# bot-authored comment that merely embeds the marker is not mistaken for state.
+# the marker and nothing else, anchored at both ends. The payload is JSON
+# strings, which span anything, and the text between them, which spans a raw
+# `-->` but never the ordinary comment marker. A string cut open runs to the
+# terminator, whose first character no backslash before it escapes, and the
+# body may not end on that marker. Why, and what each rule tells apart, is in
+# `docs/security.md#pinned-state-authentication`.
 #
-# Where the payload runs is decided by the ordinary comment marker: every other
-# comment this orchestrator posts carries it, appended at its end, or wherever
-# its text already put it, in which case it is not appended again. A state
-# comment carries it only inside a JSON string -- a key or value the comment
-# had no room to escape.
-#
-# So whatever the payload is -- an object, closed by its brace or cut short of
-# it, an array, a string, `7`, `null` -- it is read as JSON strings and the
-# text between them. A string spans anything, raw `-->` and the ordinary marker
-# included, since a preserved pull-request body can carry both, and a string a
-# truncated write cut open runs to the terminator -- an escape it was cut in
-# the middle of included, whose backslash is never taken to escape the
-# terminator's first character. The text between strings spans a raw `-->` but
-# never the marker, which only an ordinary comment's prose puts there, and the
-# body may not end on it, which is where an ordinary comment appends it
-# whatever string its text left open. A record a truncated write or a hand edit
-# damaged -- `[]`, `["-->"]`, `7`, a raw object cut short -- is therefore
-# IDENTIFIED as a corrupted state comment whatever its strings quote, while
-# ordinary prose opening on a forged marker is no record.
-#
-# An identified comment is refused by the parser, so neither writer posts a
-# record beside it, and a caller that would have read the miss as "this issue
-# recorded nothing" is told otherwise.
-#
-# Every bot comment carrying the marker is matched against this on every read,
+# A read matches each bot comment carrying the marker that it reaches against this,
 # so no quantifier gives back text another has to scan again: the whitespace
 # after the marker and the payload's strings and text are taken possessively,
 # and the payload ends directly on the terminator. A long run then costs one
@@ -69,19 +48,13 @@ PINNED_STATE_BODY_RE = re.compile(
 PINNED_STATE_TEMPLATE = "<!--orchestrator-state {payload}-->"
 
 # What ends the comment the payload is wrapped in, and what it is written as
-# inside that payload. The replacement is the JSON escape for `>`, so a reader
-# decodes it back to the terminator it stands for without knowing anything
-# about this: what is escaped is the SERIALIZED form, never the value. It can
-# introduce no terminator of its own, since it carries no `>` at all.
+# inside that payload: the JSON escape for `>`, which can introduce no
+# terminator of its own, since it carries no `>` at all.
 _COMMENT_CLOSE = "-->"
 
 _ESCAPED_COMMENT_CLOSE = r"--\u003e"
 
-# How long a comment body GitHub accepts. A write past it is refused, so a
-# caller about to add something large to the pinned state -- a preserved pull
-# request body, a recorded child manifest -- asks `pinned_state_body` what the
-# comment would become and measures it against this rather than finding out
-# from a failed request after the work it was recording has been paid for.
+# How long a comment body GitHub accepts. A write past it is refused.
 MAX_PINNED_BODY = 65536
 
 
@@ -91,27 +64,11 @@ def pinned_state_body(state_data: dict, *, escaped_in_full: bool = False) -> str
     The one rendering of it, so a caller measuring what a write would produce
     measures the write rather than an approximation of it.
 
-    The payload is wrapped in an HTML comment, so a value carrying that
-    comment's terminator would close it early and leave everything after it --
-    the rest of the record, whatever a stage happens to have written -- as
-    visible issue text. Values are not this owner's to sanitize: an agent's
-    explanation, a preserved pull-request body, a human's own words all reach
-    here as somebody wrote them. So the terminator is escaped in the SERIALIZED
-    form and nowhere else, as the JSON escape for its last character, which
-    every reader decodes back to exactly what was stored. Nothing else about
-    the payload changes, and a body written before this reads back the same.
-
-    That escape is five characters an occurrence, and a record already on an
-    issue never paid them. One accepted at the ceiling with terminators in it
-    -- a preserved pull-request body is where they come by the thousand --
-    escapes into a comment GitHub refuses, and the write that would carry it
-    is the write a stage's park, its notice, or its recorded outcome rides out
-    on. Losing those to a rendering is the worse trade of the two: the record
-    is what a later tick reads, while the escape only decides how the comment
-    LOOKS. So a payload the escape puts past the limit is written exactly as
-    it was stored, which is the rendering the binary that accepted it gave it,
-    and which every reader here still parses -- the object form spans the
-    terminator on the way back.
+    The comment's terminator is escaped in the SERIALIZED form and nowhere
+    else. A payload the escape puts past the limit is written unescaped, which
+    every reader here still parses: losing the write is the worse trade of the
+    two, since the record is what a later tick reads, while the escape only
+    decides how the comment LOOKS.
 
     `escaped_in_full` is the escaped rendering whatever its length, for a
     caller deciding whether to accept a record at all: one it takes only

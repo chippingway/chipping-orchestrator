@@ -4383,8 +4383,9 @@ cannot change what GitHub says happened.
     pass. An hour a spring-forward transition skips never occurs, so a window lying wholly inside it is missed that
     night.
   - **Scheduling state is in memory only.** A restart outside the window waits for the next one; a restart inside it
-    may repeat a pass the previous process already made that night, which is safe — the pass reads the host again
-    and reports whatever is already gone as done. Nothing guarantees exactly one pass per window across restarts.
+    may repeat a pass the previous process already made that night, which is safe — the pass reads the host again,
+    rediscovers what is still there, and has no result for a candidate with nothing left. Nothing guarantees
+    exactly one pass per window across restarts.
 - **On demand.** `chipping-orchestrator run --cleanup-terminal-artifacts` runs exactly the same pass once and exits,
   regardless of the interval or the window — the form to point a nightly service timer at on hosts whose orchestrator
   is not always up. See [Run modes](#run-modes) for what that mode connects and why it exits 0 when it defers.
@@ -4432,9 +4433,10 @@ branch) or `remote_only` (nothing local at all, only the remote's copy of the br
 whether they name one `target_root`, spell it differently, or name linked worktrees of one repository; entries are
 grouped by the git common directory their targets share, and one whose store cannot be read is refused and still counted
 a claimant on every clone. Attribution re-derives each spec's own names and refuses anything ambiguous: a name several
-entries derive alike, a checkout standing on such a name even in a directory of its own (the ref sanitizer's digest
-suffix lets two slugs share a branch name while their checkout directories differ), and every checkout under a directory
-two lossily-sanitized slugs both produce, is attributed to **none** of them and left alone. A flat branch or checkout is
+entries derive alike, or a checkout standing on such a name even in a directory of its own (the ref sanitizer's digest
+suffix lets two slugs share a branch name while their checkout directories differ), is attributed to **none** of them
+and left alone. Entries whose slugs produce one checkout directory are left out of the pass whole, branches included. A
+flat branch or checkout is
 attributed to nobody on any host — being the only entry that could own it is not ownership — and a flat checkout
 standing on a candidate's branch keeps that branch, because the teardown reads what every tree of the clone is standing
 on before it deletes one
@@ -4489,7 +4491,8 @@ Order is not a detail here — it is what a failed pass leaves behind:
 
 1. **The checkout first.** A branch a worktree still has checked out cannot be deleted, so a pass that took the branch
    first would strand the tree and make its branch undeletable. Removal is **never forced**: `git worktree remove`
-   refuses a tree written in since the proof, and that refusal is the answer.
+   refuses a tree its own check finds modified or untracked files in, and that refusal is the answer
+   ([what the check leaves out](../security.md#scheduled-artifact-reclamation)).
 2. **Then each branch, on the remote before the clone.** The remote is read first so the three answers stay apart — a
    branch that is not there is a step already done (the ordinary shape of a merged pull request's head), a branch at
    another commit is a push nobody here cleared, a reading that failed is not permission to delete. The delete itself
@@ -4583,10 +4586,12 @@ killed outright. Whichever it is, **recovery is nothing**:
   that held it), and no queue to drain. The next pass rediscovers the host as it is.
 - A candidate the pass stopped *before* is exactly as it was, and has no result to interpret.
 - A candidate whose teardown was under way cannot be half-deleted in a way that matters. A signal is never answered
-  mid-teardown: the last reading is taken immediately before the first mutation, and past it the candidate is taken as
-  one unit. What a kill can interrupt is therefore a checkout removal and, per branch, a leased remote delete and a
-  pinned local one — each idempotent and each already leased to a proved commit. What ran is done, and what did not is
-  rediscovered; an artifact already gone is simply reported as done next time.
+  mid-teardown: whether to stop is last read before the teardown starts, and past it the candidate is taken as one
+  unit, the readings taken again ahead of each deletion included. What a kill can interrupt is therefore one of those
+  readings, a checkout removal, or, per branch, a leased remote delete or a pinned local one. Each is idempotent. Both
+  branch deletes name the proved commit; the checkout's removal names none, and is made unforced once the checkout's
+  identity and commit have been read again. What ran is done, and what did not is rediscovered; a candidate with
+  nothing left is not found again, so the next pass has no result for it.
 - The pass that ran can leave a checkout removed with its branch still standing, or a branch gone from the remote and
   still in the clone. Both are discoverable states, and the next pass finishes them.
 
@@ -4691,8 +4696,8 @@ When each setting's change takes effect:
 
 - `TERMINAL_ARTIFACT_CLEANUP_INTERVAL_SECONDS` — next Python start, like the settings below, and the restart also
   starts a fresh due gate: the cadence is held in memory, so with no window set the run that comes back is owed a
-  pass at once rather than at the end of an interval it cannot remember. A repeated pass costs one discovery and
-  reports whatever is already gone as done.
+  pass at once rather than at the end of an interval it cannot remember. A repeated pass reads the host again,
+  rediscovers what is still there, and has no result for a candidate with nothing left.
 - `TERMINAL_ARTIFACT_CLEANUP_WINDOW`, `TERMINAL_ARTIFACT_CLEANUP_TIMEZONE` — next Python start, where both are
   validated again: a malformed window, or a blank or unresolvable timezone beside a set one, stops that start. The
   restart also forgets which window was spent: a run that comes back outside the window waits for the next one, and

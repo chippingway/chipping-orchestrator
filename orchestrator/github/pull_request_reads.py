@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pull-request status, branch lookup, and commit-pinned publication proofs.
 
-An unreadable lookup differs from an absent publication. A recovery that
-cannot read a candidate must retain that uncertainty instead of creating
-another pull request or restoring a branch a human already settled.
+An unreadable lookup is not an absent publication. What a recovery told
+"absent" would do to work that already landed, and why a pull request no longer
+open still answers for a commit, are in
+`docs/state-machine.md#_handle_discussion-label-discussion`.
 """
 from __future__ import annotations
 
@@ -21,32 +22,17 @@ log = logging.getLogger("orchestrator.github")
 
 _ISSUE_STATE_OPEN = "open"
 _ISSUE_STATE_CLOSED = "closed"
-# What a lookup asks for when a PR that is no longer open is still the answer:
-# a publication that crashed before recording its number can have been merged
-# (and its branch auto-deleted) by the time anything comes looking.
+# What a lookup asks for when a PR that is no longer open is still the answer.
 _ISSUE_STATE_ALL = "all"
 
 
 class _UnreadablePrLookup:
-    """What the commit-pinned lookup answers when GitHub could not be asked.
-
-    Neither a pull request nor the absence of one, because what a caller does
-    with those two differs and only one of them is safe to do on a guess. A
-    recovery told "no pull request carries this commit" pushes the branch back
-    into existence and asks for a second pull request -- which, after the
-    original was amended and squash-merged and its head branch auto-deleted,
-    means recreating a branch GitHub removed on purpose and opening a PR that
-    reverts the amendment. Told instead that the question could not be put, it
-    holds and asks again on the next tick, having changed nothing.
-    """
+    """What the commit-pinned lookup answers when GitHub refused a request it rests on."""
 
     def __repr__(self) -> str:
         return "PR_LOOKUP_UNREADABLE"
 
 
-# The one answer `find_pr_for_commit` gives that is not about pull requests at
-# all: the commit list of at least one candidate could not be read, so nothing
-# here can say whether this commit is already published.
 PR_LOOKUP_UNREADABLE = _UnreadablePrLookup()
 
 
@@ -62,24 +48,10 @@ def pr_has_label(pr: PullRequest, label_name: str) -> bool:
 def _pr_carries_commit(pr: PullRequest, head_sha: str) -> bool | None:
     """Whether `head_sha` is one of the commits this pull request is made of.
 
-    The head is checked first because it is free and answers the ordinary case:
-    a publication that opened a PR and died before recording its number left
-    that PR sitting on exactly the commit it pushed.
-
-    It is not the whole question, though. A human can push onto that branch, or
-    merge the base into it to make it mergeable, in the same window -- and each
-    moves the head while the commit this publication put there stays in the
-    pull request. Asked of the head alone, the recovery finds nothing and goes
-    on to push the older SHA over their work or to open a second pull request
-    for a design that already has one. The commit list is what the PR actually
-    carries, and it answers the same for an open PR and for one a merge has
-    since closed.
-
-    A read that failed is its own answer rather than a no. The commit list is
-    the only place a squash-merged, since-amended publication is still visible
-    -- its head moved and its branch is gone -- so a transient failure read as
-    "this PR does not carry it" is precisely the reading that makes a recovery
-    republish over work that already landed.
+    The head is checked first because it is free and answers the ordinary case.
+    A human's push or base merge moves it off a commit the pull request still
+    carries, so the commit list decides the rest. None where GitHub refused
+    that list.
     """
     if getattr(pr.head, "sha", None) == head_sha:
         return True
@@ -123,16 +95,10 @@ class GitHubPullRequestReads(GitHubStateMixin):
     ) -> PullRequest | None:
         """Return an open PR for the repository-owned head branch.
 
-        `base` narrows the search to pull requests targeting one branch, which
-        is what a caller about to open or reuse a pull request for its own
-        cycle wants: a thread aimed somewhere else is not the one it would
-        push onto.
-
-        Omitting it widens the search to every base, which is what a caller
-        asking whether ANYBODY is still standing on this branch has to do. A
-        pull request a human retargeted onto a release line, or onto another
-        issue's branch, is still open on this head -- and a lookup pinned to
-        the configured base would report the branch as free.
+        `base` narrows the search to pull requests targeting one branch, for a
+        caller choosing the thread it would push onto. Omitting it searches
+        every base, for one asking whether ANYBODY is still standing on this
+        branch: a pull request a human retargeted is still open on this head.
         """
         return next(iter(self._branch_pulls(
             branch, base, state=_ISSUE_STATE_OPEN,
@@ -147,52 +113,17 @@ class GitHubPullRequestReads(GitHubStateMixin):
     ) -> PullRequest | _UnreadablePrLookup | None:
         """Return the PR for this head branch that carries `head_sha`, any state.
 
-        The lookup a crash window needs and `find_open_pr` cannot serve. A tick
-        that opened a pull request and died before persisting its number leaves
-        nothing pinned pointing at it, and the next tick re-derives the same
-        commit -- but by then a human may have merged that PR, which closes it
-        and (with the repository's auto-delete on) takes its head branch with
-        it. Searched by open state alone, the recovery finds nothing, pushes
-        the branch back into existence, and asks GitHub to open a second pull
-        request for a commit that is already in the base.
+        A branch name is reused across an issue's lifetime, so any state is safe
+        to answer with only because the commit narrows it back. CARRIES the
+        commit, not "is currently on it" (`_pr_carries_commit`).
 
-        The commit is what makes the answer safe to act on. A branch name is
-        reused across a whole issue lifetime and can carry several pull
-        requests over it, so state is widened only because the commit narrows
-        it back: what comes back is the pull request this exact publication
-        landed on, or nothing.
+        `PR_LOOKUP_UNREADABLE` when GitHub refused the listing before its end, or
+        a candidate's commit list, and the walk found no pull request carrying
+        the commit. A match is returned as it is reached, so a failure behind it
+        loses nothing.
 
-        CARRIES the commit, not "is currently on it". The window this exists
-        for is the one between opening a pull request and recording its number,
-        and a human pushing to that branch -- or merging the base into it --
-        moves the head inside that window while the published commit stays in
-        the pull request. Matched on the head alone, the recovery would miss
-        its own PR and either push the older commit over their work or ask for
-        a second pull request for a design that already has one.
-
-        `PR_LOOKUP_UNREADABLE` when a candidate's commit list could not be
-        read, since "no pull request carries this" and "nobody could say" are
-        different answers to the caller: the first one publishes. A candidate
-        that DOES carry it still wins -- a definite answer needs no other
-        pull request to have been readable -- so the unreadable one only
-        decides the case where nothing else matched.
-
-        `base` narrows the search the way it does for the open-PR lookup, and
-        is omitted by a caller asking whether GitHub holds this commit at all.
-        A pull request retargeted onto another base carries the commit exactly
-        as well as one aimed at the configured base, so a caller measuring
-        whether work is published -- rather than which thread it would push
-        onto -- must not filter it out.
-
-        The enumeration itself is the same question one level up, and it fails
-        the same way: `get_pulls` is a request, and the pages it is walked
-        through are a request each, so a candidate that would have matched can
-        be one this call never reaches. Nothing distinguishes that from a
-        branch with no pull requests on it except that nobody asked, so it is
-        the same answer -- and it has to be, because the caller's `None` is
-        what pushes. A page that raises halfway also discards whatever the
-        pages before it said: a match found there is returned as it is
-        reached, so what a failure loses is only the question, never an answer.
+        `base` narrows the search the way it does for `find_open_pr`, and is
+        omitted by a caller asking whether GitHub holds this commit at all.
         """
         try:
             return self._scan_prs_for_commit(branch, base, head_sha)
@@ -230,10 +161,8 @@ class GitHubPullRequestReads(GitHubStateMixin):
     ) -> Iterable[PullRequest]:
         """The pull requests on one repository-owned head branch.
 
-        The `base` filter is left off the query entirely when the caller named
-        none, rather than passed as an empty value: PyGithub omits an argument
-        it was never given, and a base spelled as "" would be a base no pull
-        request targets.
+        A caller that named no `base` leaves the filter off the query, since one
+        spelled as "" would be a base no pull request targets.
         """
         owner_login = self.repo.owner.login
         query = {"state": state, "head": f"{owner_login}:{branch}"}

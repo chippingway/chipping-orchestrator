@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pinned-comment authentication and schema admission.
 
-Admission requires a whole-comment marker authored by the token account and a
-JSON object with integer `schema_version == 1`, and authenticates a comment
-before it reads its payload. A refused record retains its comment ID and the
-reason for refusal. A body is read through the wire format
-(`pinned_wire_format`) and an admitted record built as the model
-(`pinned_state`); neither of those owners imports this one.
+What a comment has to be to be admitted, and what becomes of one that is not,
+is in `docs/security.md#pinned-state-authentication`. A comment is
+authenticated before its payload is read, and a refused record keeps its
+comment id and the reason for refusal.
 """
 from __future__ import annotations
 
@@ -54,9 +52,7 @@ class PinnedAdmission:
     ) -> PinnedAdmission:
         """Authenticate author and marker, then admit schema version.
 
-        Without a trusted account nothing authenticates: with `trusted_login`
-        None every comment answers NO_COMMENT, so a reader that could not
-        learn whose token it holds never takes anybody's record as the state.
+        With `trusted_login` None every comment answers NO_COMMENT.
         """
         raw_payload = cls._authenticate(issue_comment, trusted_login)
         if raw_payload is None:
@@ -79,12 +75,8 @@ class PinnedAdmission:
     def payload_refusal(cls, payload: dict) -> str | None:
         """Why the next reading would refuse `payload` as a record, or None where it admits it.
 
-        The one statement of the payload rule, for every reader or writer
-        holding a payload rather than a comment: JSON's `true` and `1.0` are
-        not the integer 1 to this reader, whatever Python's `==` says, a NaN or
-        an infinity is a value JSON has no spelling for, and nesting past the
-        recursion limit is past this reader's own bound, so a record carrying
-        either is a comment no reader here parses.
+        JSON's `true` and `1.0` are not the integer 1 to this reader, whatever
+        Python's `==` says. A value `spellable` raises over is refused as well.
         """
         if SCHEMA_VERSION_KEY not in payload:
             return "missing schema_version"
@@ -156,10 +148,7 @@ class PinnedAdmission:
             payload = cls.spellable(json.loads(raw_payload))
         # Past the syntax error, the decoder refuses what it will not build: an
         # integer longer than the interpreter's digit limit is a ValueError, and
-        # nesting deeper than it recurses a RecursionError. What it does build
-        # is refused alike where a number in it is not finite or it nests past
-        # the recursion limit. Each is a record no reader can take, so it is
-        # refused like any other.
+        # nesting deeper than it recurses a RecursionError.
         except (ValueError, RecursionError) as error:
             log.warning(
                 "repo=%s issue=#%s pinned state JSON unparseable in comment #%s: %s",

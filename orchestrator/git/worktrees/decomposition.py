@@ -2,11 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Decomposer worktree lifecycle: path, fresh creation, and removal.
 
-The decomposer's scratch checkout is created and destroyed within one
-`_handle_decomposing` call, so creation and removal share this module and
-the path helper both of them resolve through. Nothing here reuses state
-across ticks -- that asymmetry with the per-issue creators in ``creation``
-is why the two lifecycles stay apart.
+Creation reuses no earlier checkout. Whether a kept one is worked in again is
+the caller's to decide.
 """
 from __future__ import annotations
 
@@ -17,10 +14,6 @@ from orchestrator.config import models as _config_models
 from orchestrator.git import branch_transport, commands, locks
 from orchestrator.git.worktrees import paths
 
-# The channel is named for the worktree-lifecycle domain rather than for
-# this module's path: operators filter the rendered
-# `orchestrator.worktree_lifecycle` prefix and attach handlers to it, so
-# every owner in this package reports where their filters already point.
 log = logging.getLogger("orchestrator.worktree_lifecycle")
 
 
@@ -29,14 +22,11 @@ def _decompose_worktree_path(spec: _config_models.RepoSpec, issue_number: int) -
 
 
 def _ensure_decompose_worktree(spec: _config_models.RepoSpec, issue_number: int) -> Path:
-    """Create the decomposer's worktree fresh from current origin/<base>.
+    """Create the decomposer's worktree fresh from `<remote>/<base>`, a short name as in `creation`.
 
-    Force-removes any existing decomposer worktree first; the decomposer
-    is read-only and stateless across runs, so we always want it to see
-    the current base, not whatever was left over from a prior run.
-
-    Serialized by the per-target_root lock for the same `.git/config.lock`
-    reason described on `_ensure_worktree`.
+    A forced removal of any existing decomposer worktree is attempted first. Its
+    result is not checked, and neither is the fetch's: a failed fetch leaves the base
+    as this clone last saw it. A creation git refuses raises `RuntimeError`.
     """
     with locks._target_root_lock(spec.target_root):
         paths._repo_worktrees_root(spec).mkdir(parents=True, exist_ok=True)
@@ -60,7 +50,7 @@ def _ensure_decompose_worktree(spec: _config_models.RepoSpec, issue_number: int)
 
 
 def _run_decompose_worktree_removal(spec: _config_models.RepoSpec, issue_number: int) -> None:
-    """Force-remove the decomposer worktree under the parent lock if present."""
+    """Attempt a forced removal of any decomposer worktree under the parent lock; git's answer is not read."""
     wt = _decompose_worktree_path(spec, issue_number)
     if wt.exists():
         with locks._target_root_lock(spec.target_root):
@@ -71,18 +61,11 @@ def _run_decompose_worktree_removal(spec: _config_models.RepoSpec, issue_number:
 
 
 def _cleanup_decompose_worktree(spec: _config_models.RepoSpec, issue_number: int) -> None:
-    """Remove the decomposer's worktree if it exists.
+    """Attempt to remove the decomposer's worktree if it exists.
 
-    Called at every `_handle_decomposing` exit except the dirty/commits
-    park (where the operator may want to inspect before resuming). Every
-    step -- including path resolution -- rides the best-effort guard so a
-    failure is logged but never raised: cleanup must not mask the real exit.
-
-    Serialized by the per-target_root lock because `worktree remove`
-    rewrites the parent clone's `.git/config` and its `worktrees/<name>/`
-    metadata directory; without it, a concurrent worker doing
-    `_ensure_worktree` against the same target_root can collide on
-    `.git/config.lock`.
+    Every step -- including path resolution -- rides the best-effort guard, so
+    an exception is logged rather than raised and cannot mask the real exit. A
+    removal git refuses is not reported.
     """
     try:
         _run_decompose_worktree_removal(spec, issue_number)

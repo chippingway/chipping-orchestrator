@@ -4,8 +4,9 @@
 
 `find_once` and `publish_once` are the one road a developer report and a
 verification artifact are both published by; what tells either apart on a
-thread is `pull_request_evidence`'s. The client operations for reports are
-here beside them, and those for artifacts are `pull_request_verification`'s.
+thread is `pull_request_evidence`'s. The transactions they serve are in
+`docs/state-machine.md#pinned-state` ("The developer-report transaction" and
+"The verification-evidence transaction").
 
 Every reading answers one of four ways, and only one of them licenses a post.
 PRESENT is the expected evidence where it was looked for. ABSENT is a place that
@@ -39,7 +40,7 @@ log = logging.getLogger("orchestrator.github")
 
 
 class ReportPresence(enum.Enum):
-    """Whether a report is where it was looked for, and how sure that is."""
+    """Whether evidence is where it was looked for, and how sure that is."""
 
     PRESENT = "present"
     ABSENT = "absent"
@@ -55,23 +56,12 @@ class ReportLookup:
     answered PRESENT or CHANGED, so a caller can ask who wrote it before
     trusting it. Every other answer found nothing to hand over.
 
-    `landed_id` is resolved here, ONCE, when the reading is taken, rather than
-    answered afresh to whoever asks. That is what makes it part of the reading
-    instead of a question two callers can get different answers to: the id is
-    a member of an object GitHub handed back, so on a worker that has not
-    completed it the read is a request -- and a request can fail once and
-    succeed the next time it is made. Read twice on the publication road, the
-    ledger of this orchestrator's own comments would be written from one
-    answer and the settled report's location from the other, so a report
-    recorded as published would sit at a comment nothing recorded posting --
-    and the drift hash and every feedback scan would read its own text back as
-    a human's.
-
-    None is every answer but a usable identity, and callers owe them all the
-    same thing. A reading that found nothing names no comment; so does one
-    whose id would not read. And a caller holding a DESCRIPTION reading has a
-    pull request here rather than a comment, so the identity it finds is not a
-    comment id at all -- which is why only the conversation road asks.
+    `landed_id` is resolved here, ONCE, when the reading is taken. Reading an id
+    can be a request, which can fail once and succeed the next time, and callers
+    taking it afresh could disagree: a report settled at a comment the ledger of
+    our own comments never recorded could read back as a human's feedback. None
+    is every answer but a usable identity. Off a DESCRIPTION reading it is the
+    pull request's own id, not a comment's.
     """
 
     presence: ReportPresence
@@ -81,10 +71,8 @@ class ReportLookup:
     def __post_init__(self) -> None:
         """Resolve the identity of what was found, at the moment it was found.
 
-        Guarded, because `found` is an object GitHub handed back: on a worker
-        that has not completed it this is a request, and every caller of this
-        reading runs inside a dispatch guard where one that raised would leave
-        by an exception rather than by an answer -- out of the tick entirely.
+        Guarded, because a request that raised here would leave a dispatch
+        guard by an exception rather than by an answer.
         """
         try:
             identity = getattr(self.found, "id", None)
@@ -153,11 +141,8 @@ class GitHubPullRequestReports:
     ) -> ReportLookup:
         """Whether `location` still holds exactly the content revision named.
 
-        Fetched afresh rather than read off an object a caller already holds,
-        since what is proved is the content NOW: a human editing a report after
-        it was verified moves it off that revision. Whether whoever wrote what
-        was found may be trusted is the caller's question, so the comment or
-        pull request is handed back with the answer.
+        Fetched afresh, since what is proved is the content NOW. Whether whoever
+        wrote what was found may be trusted is the caller's question.
         """
         try:
             found, body = self._location_content(location)
@@ -216,14 +201,12 @@ def find_once(
     them, which a caller holds on rather than posts past, since a second comment
     under one receipt would leave two claims to one transaction.
 
-    Ours is decided against `evidence.bot_login`: a copy anybody else pasted,
-    or one with no author, is not ours, so it is not there. With no login there
-    is nothing to compare, and any comment under the receipt counts as ours.
+    Ours is `comments.authored_by_us`'s answer for `evidence.bot_login`: against a
+    login, a copy anybody else pasted, or one with no author, is not ours, so it is
+    not there.
 
     UNCONFIRMED is a thread nobody could read, one where that comparison raised
-    as it read an author, or evidence that could not be compared with it: an
-    author is a request on a worker that has not completed it, and one that
-    raised decides nothing about a comment.
+    as it read an author, or evidence that could not be compared with it.
     """
     if pr.number != evidence.pr_number:
         raise evidence.refused(
@@ -261,7 +244,7 @@ def publish_once(
 
     A post that raised is UNCONFIRMED whatever raised it: a timeout after
     GitHub accepted the comment and a refusal before it did look alike from
-    here, and the next call's read tells them apart.
+    here, and only a later call whose read is conclusive can tell them apart.
     """
     lookup = find_once(pr, evidence, read=read)
     if lookup.presence is not ReportPresence.ABSENT:

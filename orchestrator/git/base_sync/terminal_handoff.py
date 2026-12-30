@@ -2,19 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """End an interrupted auto-rebase attempt whose pull request is over.
 
-Eligibility's open-PR gate hands this owner every anchored attempt whose pull
-request merged or closed. What it ends is the whole handoff, in one write: the
-attempt, the debt the gate recorded for a push no terminal pull request can
-receive, and the permission beside it -- settled from the head the pull request
-ended on where that head is the rewrite the permission names, and dropped on
-the rollback's own rule everywhere else.
-
-That write is the attempt's checkpoint (`checkpoints._lands_the_checkpoint`),
-and nothing is written ahead of it -- a settled transfer's overdue report
-included -- until the comment, read afresh, still spells the attempt and its
-evidence as the tick last confirmed them (`checkpoints._still_owns_the_attempt`).
-A comment that does not, or a write that did not land, ends nothing: the
-comment stands as it is for the next tick to read.
+One write ends the whole handoff: the attempt, the debt the gate recorded for a
+push no terminal pull request can receive, and the permission beside it. When
+that permission is settled, dropped, or left standing is in
+`docs/state-machine.md#pinned-state` ("Exemption identity and rotation").
 """
 from __future__ import annotations
 
@@ -35,23 +26,16 @@ def _retires_the_terminal_handoff(
     finishing: the reconciliation ahead of every handler reads a standing debt
     as a commit the pull request never received, cannot enter a publication
     that is over, and parks -- so the stage that would finalize the merge never
-    runs. So the debt goes whatever it is leased to, since beside a pinned
-    anchor it can only be this attempt's own.
+    runs. So the approval is cleared whatever commit it names and whatever it is
+    leased to, without asking whether this attempt recorded it.
 
-    A terminal pull request does not say the attempt's push never happened,
-    though. A permission whose rewrite is the head the pull request ended on
-    is a push that landed with its receipt lost, and the merge carried it away:
-    dropped, the verdict stays on the commit the rewrite replaced and the one
-    that shipped is covered by nothing. So that transfer settles exactly as a
-    landed push settles it, with the receipt beside the move, and the record
-    it owes the sinks is made once the whole of it is durable: behind a write
-    that landed, and not behind one refused or never confirmed, whose proof the
-    comment then still carries for the dispatcher's reconciliation to report
-    once a later tick reads it there (`late_reconcile`). A settlement an earlier
-    tick made and never reported is reported first, on the same terms.
+    Nothing is written, and nothing reported, until the comment, read afresh,
+    still spells the attempt and its evidence as the tick last confirmed them.
+    The record a settled transfer owes the sinks is then made only behind the
+    write that landed it, and one an earlier tick settled and never reported is
+    made first. A write that did not land leaves its proof, where the comment
+    carries it, for the dispatcher's reconciliation to report (`late_reconcile`).
     """
-    # Lazy for the reason every upward reach in this package is: the debt,
-    # the settlement, and the record it owes sit in the workflow layer above.
     from orchestrator.workflow.stages.implementing import (
         late_approval_state as _late_approval_state,
         late_records as _records,
@@ -81,14 +65,12 @@ def _retires_the_terminal_handoff(
 def _settles_or_drops(gate, published: str, anchor: str, pr_number: int):
     """Stage what the permission beside a terminal attempt becomes.
 
-    Settled where the pull request shipped the rewrite this attempt's permission
-    names, with the receipt that says so leased to the anchor its push was made
-    from. Otherwise dropped where the rollback would drop it -- an outstanding
-    record this build can read whole, made over this anchor -- and left
-    standing everywhere else, since a group nobody can check is the only account
-    of how the exemption came to name what it names.
+    Settled where the pull request ended, merged or closed, on the rewrite this
+    attempt's permission names, with the receipt that says so leased to the anchor
+    its push was made from: dropped, the verdict would stay on the commit the rewrite
+    replaced and the one it ended on would be covered by nothing. Otherwise dropped
+    where the rollback would drop it, and left standing everywhere else.
     """
-    # Lazy for the same reason as the caller's reach above.
     from orchestrator.workflow.stages.implementing import (
         late_publication_state as _late_publication_state,
         late_rotation as _rotation,

@@ -2,14 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Issue-state vocabulary, label writes and history, comments, and children.
 
-The issue-state vocabulary lives here -- the attribute PyGithub carries it on
-and the values it takes -- because it is the GitHub wire spelling, not a
-workflow one: every reader that asks whether an issue is still open, and every
-writer that closes one, has to spell it the way the API does -- the poller and
-the two terminal owners included. The swept label sets sit beside it for the
-reason the dispatcher reads them from here as well: which closed issues are
-still owed a pass is a statement about issue state, not about how one walk
-over a repository is taken.
+The issue-state vocabulary -- the attribute PyGithub carries it on and the
+values it takes -- is the GitHub wire spelling, not a workflow one. The swept
+label sets sit beside it: which closed issues are still owed a pass, and what
+each label is swept for, is in
+`docs/state-machine.md#pollable-issues-and-finalization` ("Pollable issues and
+finalization").
 """
 from __future__ import annotations
 
@@ -38,30 +36,12 @@ _PARK_AWAITING_HUMAN = "park_awaiting_human"
 _STATE_ATTR = "state"
 _ISSUE_STATE_OPEN = "open"
 _ISSUE_STATE_CLOSED = "closed"
-# What the orphan lookup asks for: a child nobody has attributed yet is one a
-# human may have closed, so an open-only search would miss it and duplicate.
 _ISSUE_STATE_ALL = "all"
 _RECORDED_EVENTS_CAP = 500
 
-# The stages whose closed issues still have a terminal arc left to drain: an
-# externally merged PR, a human closing the issue out from under a running
-# agent, or -- on the two operator-applied conversation labels -- the close
-# itself being the whole signal. The in-memory double sweeps this same set.
-#
-# What is absent is the decomposition family, because none of it has a
-# terminal arc to drain: `ready` and `blocked` are a hard human stop with
-# nothing to finalize, and `decomposing` and `umbrella` publish nothing on
-# their own. All four are queried for CLEANUP only -- see
-# `CLEANUP_ROUTE_LABELS` -- and none of them enters the arcs this set drives.
-#
-# A label leaves this set by being written off the issue, which every terminal
-# arc does as it fires -- so in steady state the sweep costs one pass per
-# closed issue. `discussion` is the one exception, and it is deliberate: a
-# discussion whose plan PR is still open holds its terminal rather than taking
-# one, KEEPING the label, so the sweep goes on yielding that issue every pass
-# until the humans decide the pull request. Nothing else revisits a closed
-# issue, and the branch and worktree the plan lives on have nothing else that
-# would reap them.
+# The stages whose closed issues still have a terminal arc left to drain. The
+# decomposition family has none, and is swept for cleanup only
+# (`CLEANUP_ROUTE_LABELS`).
 CLOSED_SWEEP_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
     _workflow_state.WorkflowLabel.IMPLEMENTING,
     _workflow_state.WorkflowLabel.DOCUMENTING,
@@ -73,53 +53,24 @@ CLOSED_SWEEP_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
     _workflow_state.WorkflowLabel.DISCUSSION,
 )
 
-# The two states an issue that owns a preserved candidate can be closed on,
-# and the only closed issues outside the set above that any pass revisits.
-# They are queried apart because what they earn is different in kind: nothing
-# here resumes a workflow, spawns an agent, or activates a child. The one
-# reason to come back is that a split records obligations on the remote --
-# the branch its superseded candidate sat on, and the immutable ref the
-# children were cut from -- and an issue a human closed mid-cycle is one no
-# other pass would ever bring a tick back to.
-#
 # `decomposing` is where a candidate is adjudicated and where the split
 # transaction runs, and `umbrella` is what the parent is handed on to once it
-# lands; between them they cover every state in which a generation ledger can
-# START holding something the remote owes. They are also the pair on which a
-# close landing after the poll decides which handler an OPEN issue reaches --
-# the wrong answer spawns the decomposer or activates children on an issue
-# somebody has ended -- which is one reason every dispatch path reads an issue
-# again before routing it.
+# lands: the two on which a generation ledger STARTS holding something the
+# remote owes.
 CLEANUP_SWEEP_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
     _workflow_state.WorkflowLabel.DECOMPOSING,
     _workflow_state.WorkflowLabel.UMBRELLA,
 )
 
 # The two an interrupted ending can be LEFT on, which is a different question
-# from where one runs. A decomposition outcome writes `ready` or `blocked`,
-# and a run spawned before its owner was observed closed lands after that
-# observation -- so a close latched, receipted on the thread, and never yet
-# marked can end up on an issue that is closed under one of these. The latch
-# that would route it is memory; a process that exits before any cleanup pass
-# runs takes it away, and nothing else would ever bring a tick back to that
-# owner: the ref its children were cut from would be held by a repository
-# nobody asks about again.
-#
-# So their CLOSED issues are queried, and only theirs -- an open one is
-# dispatched exactly as before, since an ending is not something an open issue
-# on either label is in the middle of. What that costs is one pinned read per
-# closed issue on them per sweep, on the `CLOSED_ISSUE_SWEEP_EVERY_N_TICKS`
-# cadence that exists to bound precisely this, and what it buys is an ending
-# no restart can lose.
+# from where one runs.
 CLEANUP_RECOVERY_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
     _workflow_state.WorkflowLabel.READY,
     _workflow_state.WorkflowLabel.BLOCKED,
 )
 
-# Every label a CLOSED issue reaches the cleanup pass under. The dispatcher
-# routes on this rather than on either half: what the pass does is read one
-# record and settle whatever late cycle it finds, which is the same question
-# wherever the label came from.
+# The labels that send a CLOSED issue to the cleanup pass. A close observed
+# earlier and still held sends an issue there whatever its label.
 CLEANUP_ROUTE_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
     CLEANUP_SWEEP_LABELS + CLEANUP_RECOVERY_LABELS
 )
@@ -128,16 +79,11 @@ CLEANUP_ROUTE_LABELS: tuple[_workflow_state.WorkflowLabel, ...] = (
 def issue_is_closed(issue: Any) -> bool:
     """Whether GitHub reports this issue as closed.
 
-    The wire spelling is `state`, and on a PyGithub issue it is the only one:
-    nothing there is called `closed`. A reader that asks for that attribute
-    alone therefore answers "open" for every closed issue in production while
-    passing every test, because the in-memory double DOES carry the flag --
-    which is exactly the shape of bug this predicate exists to stop being
-    written twice. It lives here because the state vocabulary does.
+    Two shapes are read. A PyGithub issue spells it as `state` and has nothing
+    called `closed`; the in-memory double carries a `closed` flag as well.
 
-    Both shapes are honored, as the dispatcher's own check has always done:
-    the flag is asked first and only when it is set, so an issue that merely
-    lacks it falls through to `state` rather than reading as open. Anything
+    A flag that is set answers closed, and one that is unset or missing falls
+    through to `state` rather than reading as open. Anything
     that is not an issue at all -- the `None` a scan holds for a consumer it
     never fetched -- is not closed, leaving a caller that must fail closed on
     an absence to say so itself, where it knows what the absence means.
@@ -170,14 +116,10 @@ def issue_query_options(
 def _cache_written_labels(issue: Issue, label_names: list[str]) -> None:
     """Leave the issue object a write went through reading what it wrote.
 
-    PyGithub's `set_labels` sends the PUT and keeps nothing of the answer, so
-    the object would go on serving the labels it was fetched with -- and the
-    next write through it would have the transition guard judge its edge from
-    the state before this one: `None -> ready` for a pickup whose
-    decomposition ends in the same tick. What is stored is the set the write
-    sent, in the shape a label listing carries, so no request is spent reading
-    it back. Only this object moves; any other one for the same issue still
-    carries what it was fetched with.
+    PyGithub keeps nothing of GitHub's answer to a label write
+    (`docs/state-machine.md#typed-states-and-the-transition-guard`), so
+    `label_names` is stored here, on this object alone, in the shape a label
+    listing carries.
     """
     issue._useAttributes({"labels": [{"name": str(name)} for name in label_names]})
 
@@ -189,28 +131,20 @@ def set_workflow_label(
     *,
     guarded: bool = True,
 ) -> None:
-    """Replace only the workflow label and emit its stage-enter event.
+    """Replace the workflow label in the set `issue` was read with, and emit its stage-enter event.
 
-    `None` clears the workflow label, and only `None` does: every other value
-    is coerced first, so an empty string, `0`, or any other value that is not
-    a canonical label raises before the guard reads the issue or a request
-    leaves.
+    `None` clears the workflow label and emits nothing, and only `None` does:
+    any other value that is not a canonical label raises before the issue's
+    labels are read, and an edge the graph refuses under `enforce` raises
+    behind that read and before the label write.
 
-    A write that returns leaves `issue` reading the labels it wrote, so a
-    second relabel through the same object in one tick is guarded against
-    the state the first one left. A write GitHub refuses raises before either
-    the cached labels or the stage-enter event move.
+    A write that returns leaves `issue` reading the labels it wrote. A write
+    GitHub refuses raises before either the cached labels or the stage-enter
+    event move. A relabel onto the label the issue already wore records the
+    event again, as one more entry into that state.
 
-    The stage-enter event goes to the audit log and the analytics sink
-    alike (`GitHubClient._emit_stage_enter`), and a relabel onto the label
-    the issue already wore records it again, as one more entry into that
-    state.
-
-    `guarded=False` lets late-generation recovery restore an adjudication,
-    restore a closed cancelled owner to the cleanup sweep, or finalize that
-    cancellation as rejected. Those writes must work from labels a human
-    may have applied outside the transition graph, or `enforce` could strand
-    adjudication or cleanup. Label-name validation still applies.
+    `guarded=False` skips the transition check alone, for the three recovery
+    writes `docs/state-machine.md#typed-states-and-the-transition-guard` names.
     """
     new_workflow_label = (
         None if new_label is None
@@ -222,9 +156,6 @@ def set_workflow_label(
             new_workflow_label,
             config.WORKFLOW_TRANSITION_GUARD,
         )
-    # Only the labels this write actually owns come off: the current workflow
-    # labels. A bare name such as `fixing` belongs to the repository, alone or
-    # beside the canonical label, so it survives -- see `replaced_label_names`.
     label_names = [issue_label.name for issue_label in issue.labels]
     replaced = _label_reading.replaced_label_names(label_names)
     kept_labels = [name for name in label_names if name not in replaced]
@@ -233,9 +164,6 @@ def set_workflow_label(
     issue.set_labels(*kept_labels)
     _cache_written_labels(issue, kept_labels)
     if new_workflow_label is not None:
-        # The event and the analytics row name the state by its bare tag: the
-        # namespace is a GitHub label spelling, and every reader downstream of
-        # here keys on the tag under it.
         client._emit_stage_enter(issue, _workflow_state.stage_name(new_workflow_label))
 
 
@@ -251,17 +179,6 @@ def _last_workflow_labeling(issue: Issue, bot_login: str) -> str | None:
 
     The walk is oldest-first, which is the order the events endpoint serves,
     so the last match wins.
-
-    Two filters, and both are what makes the answer mean "a state this
-    orchestrator put the issue in". The ACTOR has to be its own account: every
-    workflow label is one it writes itself, and a collaborator is free to
-    apply and remove the same names by hand -- reading one of those back would
-    let somebody outside the workflow forge the record of a write it never
-    made. And the label has to be a canonical workflow label: a control label
-    is an operator's modifier rather than a state, so a `paused` applied over
-    a terminal must not displace it, and anything a repository names its own
-    issues by is not this vocabulary at all -- a bare `implementing` an
-    earlier build applied included, since it names no current state.
     """
     latest = None
     for issue_event in issue.get_events():
@@ -289,34 +206,19 @@ class GitHubIssueMixin:
     set_workflow_label = set_workflow_label
 
     def last_workflow_label_applied(self, issue: Issue) -> str | None:
-        """The workflow label most recently APPLIED to this issue, or None.
+        """The current workflow label this client's own account most recently APPLIED to this issue, or None.
 
-        The one question about an issue's PAST this client answers, and it is
-        here because nothing else can answer it: a label removed leaves the
-        issue looking exactly like one that never carried it, and the pinned
-        comment cannot record what a process that died never got to write.
-
-        The newest application rather than "was it ever applied", because a
-        caller asking this is asking about one attempt and an issue reaches
-        the same state more than once. What separates the attempts is that
-        every state this workflow moves an issue to is itself an application:
-        a label applied after another one is proof the first is not the
-        latest, whatever the two were.
-
-        Only this orchestrator's OWN applications count, on the same
-        authentication the pinned comment is read under: the answer is about a
-        write it made, and a collaborator applying the same name by hand made
-        no such write. An account this client could not establish therefore
-        answers nothing at all rather than trusting every actor.
+        Why the issue's own history is asked, and why for the newest application
+        by this account alone, is in `docs/state-machine.md#pinned-state` ("Late
+        generation state").
 
         `None` is the absence of evidence and covers every way of having
         none -- nothing this orchestrator applied, nothing this vocabulary
-        recognizes, no account to attribute by, and a walk that failed. A
-        caller here fails closed on all of them.
+        recognizes, no account to attribute by, and a walk that failed.
 
-        Costs one paginated walk of the issue's own timeline, so it is for
-        callers that have already narrowed themselves to a state the local
-        record cannot decide. Nothing asks it in the steady state.
+        With an account to attribute by, it costs one paginated walk of the issue's
+        own timeline, so it is for callers that have already narrowed themselves to
+        a state the local record cannot decide. Without one it asks nothing.
         """
         bot_login = self.bot_login
         if bot_login is None:
@@ -339,14 +241,11 @@ class GitHubIssueMixin:
         stage: str | None = None,
         **extras: Any,
     ) -> None:
-        """Record an event in memory, in the audit sink, and fan out to analytics.
+        """Record an event in the capped in-memory tail and in the optional audit sink.
 
-        Every event is recorded in memory (capped tail) and in the optional audit
-        JSONL sink (`EVENT_LOG_PATH`). In addition, `park_awaiting_human` events
-        are fanned out to the analytics recorder (`record_park_awaiting_human`).
-        Other event families with dedicated analytics producers are excluded from
-        fan-out. Analytics recording errors are logged and swallowed so failure
-        cannot disrupt workflow progress or alter issue state.
+        A `park_awaiting_human` event goes to the analytics recorder as well, and
+        an error there is logged and swallowed. Any other kind analytics keeps is
+        recorded by its own producer.
         """
         event_record = events.build_event_record(
             repo=self._repo_slug,
@@ -406,29 +305,17 @@ class GitHubIssueMixin:
         )
 
     def find_issue_carrying(self, marker: str) -> Issue | None:
-        """Return the issue this orchestrator created carrying `marker`.
+        """Return the first issue this orchestrator created carrying `marker`, or None.
 
-        The lookup a create that returned and a process that died a statement
-        later needs. Creating an issue is not undoable and nothing outside
-        GitHub knows the number, so the only way back to it is something the
-        creator put IN it: a hidden marker naming the exact adjudication and
-        the exact slice the issue was opened for.
-
-        Searched in EVERY state and under no label, which is the expensive
-        reading and the only correct one. The window this exists for is a
-        child nobody has attributed yet, and in that window a human is free to
-        close it as junk or move its label -- and a lookup scoped to open
-        issues on the label it was born with would miss exactly those and open
-        a second issue beside the one they had just acted on. What the caller
-        does with a candidate it did not expect is the caller's; this answers
-        whether one exists.
+        Searched in EVERY state and under no label, for the reason
+        `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+        cleared split actually does") gives.
 
         Pull requests are dropped because the issue endpoint returns them too
         and a pull request is not a child.
 
         The body is what carries the marker, and the author is checked with
-        it: the whole point is to recognize an issue THIS orchestrator opened,
-        and an issue somebody else wrote the marker into is not one to adopt,
+        it: an issue somebody else wrote the marker into is not one to adopt,
         reseed, and activate as a child.
 
         The first match ends the walk; `find_issues_carrying` is the same walk

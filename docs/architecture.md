@@ -264,11 +264,9 @@ it can be loaded at all, only `github/` and `git/` may reach the workflow vocabu
 at any scope: `service/checkouts.py` and `service/paths.py`, the git-checkout check every target passes and the
 source-checkout versus installed layout that picks the `.env`, which a setup asks before any configuration exists and
 which import nothing beyond each other.
-Over every scope, the only other reaches
-left are declared one by one in `tests/repository/test_layering.py`: three base-sync owners posting a notice or a park
-through the workflow's comment and guard owners, the attempt's checkpoint owner landing a park's record through
-the workflow's guarded commit, and the refresh's freeze reading a captured completion through that capture's own
-reader, deferred to a call because at module scope they would be a cycle. An
+Over every scope, the only other reaches left are declared one by one in `tests/repository/test_layering.py`: base-sync
+owners posting a notice or a park, landing a record, or reading the workflow's own records through the workflow owner of
+each, deferred to a call because at module scope they would be a cycle. An
 undeclared hop fails wherever it is written, and a declared one fails if it is bound at module scope after all. The
 launch forms compose each other and are reached from nothing below them at any scope but those two install facts,
 and no import anywhere is relative, because a relative target names its module by position and no layer can be read
@@ -439,17 +437,20 @@ interpreter of its own finds nothing wrong, and exit.
   acted on. A bound that expires, a shutdown that started, or a barrier that could not be taken defers the whole
   pass without touching an artifact; admission always reopens, since the hold is given back around the body whatever
   the body did. A granted hold is a snapshot, so it is not the last word either: whether the process may still act
-  is re-read **twice per candidate** — before the candidate is looked at, and again as the last thing before its
-  first mutation — from the run's own stop flag, from the scheduler that granted the hold, and from the pass's own
-  host-hold budget. The second reading is what closes the window the first leaves open: everything expensive (the
-  issue, its pull requests, the remote reads every deletion is pinned to) happens in between, so a signal that lands
-  there ends the pass instead of being answered by a teardown. All of that, from the issue's first reading to the last
-  deletion, runs under the issue's writer claim, and a candidate whose pinned record admission refuses keeps every
-  artifact, however the issue ended. Past that reading one candidate is taken as a unit —
-  its checkout, then its branch on the remote and in the clone, every step pinned to the commit that was
-  proved and idempotent — because a candidate half taken is the one state this vocabulary cannot report. The due
+  is re-read **up to twice per candidate** — before the candidate is looked at, and again once it has cleared, before
+  its teardown starts — from the run's own stop flag, from the scheduler that granted the hold, and from the pass's own
+  host-hold budget. The second reading narrows the window the first leaves open: the classification (the issue, its
+  pull requests, and the checkout and remote readings that clear each artifact at a commit) happens in between, so a
+  signal that lands there ends the pass instead of being answered by a teardown. All of that, from the issue's first
+  reading to the last deletion, runs under the issue's writer claim, and a candidate whose pinned record admission
+  refuses keeps every artifact, however the issue ended. Past that reading one candidate is taken as a unit — its
+  checkout, then its branch on the remote and in the clone, with the readings the teardown repeats ahead of each
+  deletion, and every step idempotent — because a candidate half taken is the one state this vocabulary cannot report.
+  Each branch delete names the commit that was proved. The checkout's removal names none: its identity and commit are
+  read again just before it, and it is not forced. The due
   gate lives in this process's memory, so nothing is persisted and a restart costs at most one extra pass — the pass
-  reads the host again and reports whatever is already gone as done. The interval runs on the monotonic clock and
+  reads the host again, rediscovers what is still there, and has no result for a candidate with nothing left.
+  The interval runs on the monotonic clock and
   spends its turn when it hands it out. A window is read off the wall clock and named by the local date it opened
   on, so neither midnight nor a repeated daylight-saving hour owes a second pass; the pass asks the gate again once
   it holds both the barrier and the host, and spends the window there, immediately before discovery. A window that
@@ -799,9 +800,11 @@ calling the GitHub API. Isolation comes from the host, container, or VM; see
 
 ### Hardened local git (`git.commands._git_hardened`)
 
-Every local git operation inside a worktree the agent can write to runs through this envelope: the `-c` overrides
-that neutralize `core.hooksPath` / `core.fsmonitor` / `credential.helper` / commit signing, `GIT_CONFIG_GLOBAL` and
-`GIT_CONFIG_SYSTEM` detached from `~/.gitconfig` and `/etc/gitconfig`, and the orchestrator's committer identity.
+This is the envelope for local git operations inside a worktree the agent can write to: the `-c` overrides that
+neutralize `core.hooksPath` / `core.fsmonitor` / `credential.helper` / commit signing, `GIT_CONFIG_GLOBAL` and
+`GIT_CONFIG_SYSTEM` detached from `~/.gitconfig` and `/etc/gitconfig`, and the orchestrator's committer identity. Not
+every such call uses it: the merge-base and subject reads a squash plan and a pull-request title take run plain, and
+creating a commit has an envelope of its own, described next.
 
 The commits the orchestrator creates itself — the squash on approval, and the documenting pass's replacement of its
 docs commit with one whose subject ends in ` (#N)` — are made through `git/publication/commits`, under the same `-c`
@@ -845,7 +848,7 @@ Two more sit on the working-tree operations themselves rather than in the envelo
 enables by writing `extensions.worktreeConfig` into the clone it shares — points every path operation at any directory
 it likes, and a `-c core.worktree=` override does NOT win against it, so the tree is named with `--work-tree` instead:
 by `verification/status._worktree_status`, which would otherwise report on a clean shadow checkout, and by the
-`reset --hard` in `worktrees/creation._move_branch_onto`, which would otherwise report success and move the ref while
+`reset --hard` in `worktrees/anchoring._move_branch_onto`, which would otherwise report success and move the ref while
 writing the reviewed commit's files into that other directory -- leaving the issue's checkout on the plan it had, the
 handoff baseline naming a tip the tree is not on, and whatever was in the redirected directory overwritten.
 Both build the flag through `commands._work_tree_arg`, which spells the path absolutely: every command carrying it
@@ -864,8 +867,9 @@ about the answer changes, only whether taking it leaves a trace, and its callers
 reclaim rather than editing what they are deciding about.
 
 One more class sits on the individual call, and for the opposite reason: these ARE settings git reads, but it reads
-them from the environment, where a `-c` on the command line does not win. `_git_hardened` therefore takes an
-`env_extra` a caller applies over both the process environment and the hardening above, and one reading spends it.
+them from the environment, where a `-c` on the command line does not win. `_git_hardened` therefore takes an `env_extra`
+a caller applies over both the process environment and the hardening above. The added-line measurement and the
+contribution fingerprint spend it.
 
 The added-line measurement (`git/measurement/additions.py`) pins `GIT_ATTR_SOURCE` to the candidate commit, so
 the `.gitattributes` the count honours are the ones inside what is being measured rather than whatever the agent left
@@ -878,11 +882,20 @@ with repeated lines in it differently and disagree by whole lines, which would l
 retune the size ceiling from below it.
 
 What no pin reaches is refused rather than reported on. `$GIT_DIR/info/attributes` is a file rather than a setting, so
-nothing on the command line overrides it and it outranks every attribute source; a diff driver declared in the shared
-repository's own config turns a path binary the moment any attribute assigns it. Both are writable from the agent's
-worktree, so a measurement that finds either records a typed `diff_unpinnable` failure instead of a count — and it
-inspects that path without opening it (`lstat`, no link followed, anything but a regular file refused), since a FIFO
+nothing on the command line overrides it and it outranks every attribute source; a diff driver's `binary` key in the
+shared repository's own config can turn a path binary once an attribute assigns that driver. Both are writable from the
+agent's worktree, so a measurement records a typed `diff_unpinnable` failure instead of a count where that path cannot
+be examined or holds anything but an empty regular file, and where that config carries a driver's `binary`, `textconv`,
+or `command` key, whatever its value. It inspects the path without opening it (`lstat`, no link followed), since a FIFO
 or a `/dev/zero` symlink planted there would otherwise block or exhaust the tick that read it.
+
+Two flags keep a listing of paths whole. `--ignore-submodules=none` answers `diff.ignoreSubmodules=all`, which an agent
+can write into the config its checkout reads, and under which `git diff` leaves out a gitlink a commit moved and
+`git status` a submodule moved but not staged. `-z` ends each record with a NUL, which no path can hold, and leaves the
+path as the bytes it is, where git's default output quotes an unusual one and joins a rename onto one line: an untracked
+file named ` -> ` comes back as `?? " -> "`, which is that same line format's rename spelling, and read as one it strips
+to nothing — a dirty tree reporting clean with the plan beside it published. The path reads in `git/verification/` ask
+for `-z`, and their statuses and diffs for both, as do the added-line measurement above and the fingerprint below.
 
 ### Fingerprinting a prospective contribution (`git/measurement/fingerprint.py`)
 
@@ -1032,8 +1045,10 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   `rewrite_transport.py` publishes exactly its rewritten head under its original lease once the checkout and the
   remote, read again, refuse nothing. A head that left the candidate, a tree dirtied or made unreadable, a base ref
   rewound so it no longer contains the tip the replay sits over, or a remote off the anchor refuses before anything is
-  sent; a remote already on the candidate is one of those, so a publication that landed is never pushed again, even
-  for the same frozen candidate. That claim of a landing is read afresh too, never answered off the reading a
+  sent; a remote already on the candidate is one of those, so a publication is not sent again while that fresh reading
+  still finds it landed. One rolled back onto the anchor since goes out again where the candidate itself was read over
+  the anchor, and is refused as moved where it was read over its own landing.
+  That claim of a landing is read afresh too, never answered off the reading a
   candidate was prepared with, and it excuses none of the other refusals: a head, tree, or base that fails the fresh
   reading refuses the candidate as it would any other. Before a finish is built on it the workflow proves it at the
   remote with a push of
@@ -1049,7 +1064,7 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   resets and parks rather than falling through to the cumulative reading, save for a replay the attempt's record names
   with no grant made before the crash, whose refused contribution the base advance changed and which is measured as
   the publication would have measured it -- and publishes and finishes exactly as the ordinary publication does. A push
-  the recovery finds already landed (`workflow/engine/rewrite_landed.py`) crosses it too, without a second push: the
+  the recovery finds already landed (`workflow/engine/rewrite_landed.py`) crosses it too, with nothing sent again: the
   same candidate is read and held to the head the recovery's fetch classified -- a checkout and branch moved together
   onto another head since make nothing, for the next tick to classify -- and `git/base_sync/landed_recovery.py` names
   why the pinned record may not account for the landing -- a foreign mark, a head nothing this attempt vouches for, a
@@ -1057,10 +1072,10 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   parks with HEAD and the anchor kept. Past those the landing is observed where the remote stands, or, for a transfer
   whose permission is still outstanding, proved by the permit-only leased no-op the gate settles that transfer through,
   and either is handed to the same finish. The attempt freezes the base tip its rebase replays onto before git runs
-  (`git/base_sync/startup.py`), blank where that ref moved while git ran, and the publication records it beside the
-  replay (`pending_auto_base_rebase_rewrite_base`); whether a landed head still stands on that very tip -- standing,
-  moved, dropped, unread, or unproven where no tip was recorded -- is `rewrite_facts.py`'s to read
-  (`_standing_on_the_remote_base`).
+  (`git/base_sync/startup.py`), and the publication records it beside the replay
+  (`pending_auto_base_rebase_rewrite_base`), blank where that ref did not read as that tip again once git returned;
+  whether a landed head still stands on that very tip -- standing, moved, dropped, unread, or unproven where no tip was
+  recorded -- is `rewrite_facts.py`'s to read (`_standing_on_the_remote_base`).
 - The finish a landed rewrite still owes sits on the workflow side of that boundary.
   `workflow/engine/rewrite_finish.py` takes the landed record beside the issue it finishes and applies one policy to
   the ordinary publication, a recovered one, and a finish whose announcement is already out: the report debt staged
@@ -1117,8 +1132,9 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   sequence: every auto-rebase park, and a recovery's clear, its abandonment of a captured transaction
   (`workflow/engine/rewrite_landing_moved.py`), and its record of a gate's hold, lands through the tick-state guarded
   commit over the reading the tick last confirmed, carrying what the tick staged since, decided on the attempt and
-  its evidence (`git/base_sync/checkpoints._lands_the_checkpoint`), and the hard reset a park's tail makes is taken
-  only once the comment, read afresh, still spells them so (`checkpoints._still_owns_the_attempt`). Only a clear
+  its evidence (`git/base_sync/checkpoints._lands_the_checkpoint`), and the steps no guarded commit precedes -- the hard
+  reset a park's tail makes, the roads off a completed comparison, the end of a terminal handoff -- are taken only once
+  the comment, read afresh, still spells them so (`checkpoints._still_owns_the_attempt`). Only a clear
   that landed lets the tick's rebase go on. A write refused, one whose answer was lost, and an attempt or evidence
   record found moved without the recovery stop it there -- before any reset, push, or relabel behind it -- logged,
   with nothing put back, adopted, or repaired, and the next tick's reading takes up whatever the comment then
@@ -1288,7 +1304,7 @@ cost-precedence rules in [`observability/usage.md`](observability/usage.md).
    │  ─ created from <spec.remote_name>/<spec.base_branch>               │
    │    in spec.target_root                                              │
    │    (or reused when proven the issue's own -- a worktree of the      │
-   │     clone on this branch -- and carrying unpushed commits)          │
+   │     clone on this branch -- and carrying commits ahead of the base) │
    └─────────────────────────────────────────────────────────────────────┘
 ```
 

@@ -2,29 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The compact verification artifact format: a concise summary over hidden evidence.
 
-What a reader sees is what the evidence amounts to rather than the evidence:
-whether the recorded checks passed, failed, or never ran, the revision of the
-artifact and of its evidence, who witnessed the checks, and the commit they
-ran on beside the head the artifact answers for. The commands themselves,
-every exit status, and each whole transcript travel in the hidden payload
+What the summary says and what stays hidden is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts` ("The
+reviewer verification contract"). The commands travel in the payload
 `verification_payloads` encodes, so a pull request's conversation does not
-scroll past every transcript, while a reader that needs the evidence -- a
-reviewer handed it after a restart -- decodes exactly what was recorded.
+scroll past every transcript.
 
-The three outcomes are told apart in words. Passing is at least one check,
-every one exiting 0; failing is any check that did not; and evidence of no
-check at all is said to be no evidence, never left as a blank that could pass
-for a run that succeeded. Evidence carried onto a head it did not run on says
-so too: that head is an equivalent-tree carry, and the checks ran on the
-tested commit and nowhere else, so a carry never reads as a run on the commit
-it was carried to.
-
-The payload sits in an HTML comment of its own, between the summary and the
-header `verification_artifacts` closes every body with. The codec escapes both
-angle brackets, so nothing in it ends that comment early, renders a
-transcript's tail as visible text, or opens a marker of ours. It is the only
-place a body's commands are read from: a body without it has none to read,
-whatever it shows.
+Evidence of no check at all is said to be no evidence, for the reason
+`verification_evidence.NOTHING_RAN` gives, and a head the checks did not run on is
+named a carry, so it does not read as the commit they ran on.
 """
 from __future__ import annotations
 
@@ -82,9 +68,6 @@ _SOURCE: Mapping[_evidence.EvidenceSource, str] = MappingProxyType({
     ),
 })
 
-# What the summary says of the head the artifact answers for: the commit the
-# checks ran on, or -- for evidence carried forward -- a different commit
-# proved to carry the same tree, which the checks never ran on.
 _TESTED_HEAD = "`{head}`, the tested commit itself."
 
 _CARRIED_HEAD = (

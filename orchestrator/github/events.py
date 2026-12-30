@@ -2,23 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Structured GitHub audit event construction, persistence, and the lookup of one already filed.
 
-`filed` answers whether an event a caller may already have filed is on the
-stream -- in the client's in-memory tail, or anywhere in the audit log
-(`EVENT_LOG_PATH`) and the rotated copies of it beside it (`event_log`) --
-for a caller that nothing durable can tell whether it filed it: a process lost
-between filing it and the write that says so files it once rather than twice,
-however long the retry takes and however often the log was rotated meanwhile
--- a rotation run while the log is read included, which is read again over.
-A log the process cannot read, or one a rotation keeps moving under every
-reading, is nobody's answer (None), never an absence: the caller holds rather
-than files. A log never written, or no log configured
-at all, is an absence -- an event a lost process filed with none went nowhere
-durable, and the live process's tail is all there is to ask. A copy the
-log's retention deleted, or a log truncated with no copy kept, no longer
-carries what it dropped. `durable` says whether a log is configured at all,
-for a caller that has to tell an absence the log vouches for from one only
-this process's tail can: an event a durable word says may be out
-(`workflow/engine/owed_events`).
+Who reads the stream back, and what each answer holds or allows, is in
+`docs/observability.md#audit-event-log-event_log_path` ("Audit event log").
 """
 from __future__ import annotations
 
@@ -76,9 +61,9 @@ def build_event_record(
 
 
 def durable() -> bool:
-    """Whether every event filed outlives this process, in the audit log `filed` reads back.
+    """Whether an audit log is configured for `filed` to read back.
 
-    False where no log is configured: `filed` then reads only this process's
+    With none configured, `filed` has only what is left in this process's
     in-memory tail, so an event a process lost before it was recorded
     anywhere else is one no later process can find.
     """
@@ -90,10 +75,10 @@ def filed(client: Any, event: str, *, issue_number: int, **identity: Any) -> boo
 
     Asked of `client`'s in-memory tail of recorded events and then of the
     whole audit log and its rotated copies (`event_log.logged`), each record
-    matched on its event, issue, repository, and every member of `identity`
-    (`_matches`). None where the log is configured and it or a copy of it
-    would not read, or a rotation kept moving them, which says nothing either
-    way.
+    matched on its repository as well where `client` names its own
+    (`_repo_slug`). None where the tail holds no match and the configured log or
+    a copy of it would not read, or a rotation kept moving them, which says
+    nothing either way.
     """
     wanted = {"event": event, "issue": int(issue_number), **identity}
     repo = getattr(client, "_repo_slug", None)
@@ -111,7 +96,7 @@ def filed(client: Any, event: str, *, issue_number: int, **identity: Any) -> boo
 
 
 def _matches(record: Any, wanted: dict) -> bool:
-    """Whether `record` is an event record carrying every member of `wanted` exactly."""
+    """Whether `record` is an event record carrying every member of `wanted`, one wanted as None by its absence."""
     if not isinstance(record, dict):
         return False
     carried = {field: record.get(field) for field in wanted}

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tri-state commit-tip reads and remote-backed containment proofs.
 
-Local tracking refs cannot prove publication: only the authenticated remote
-answer may clear a commit before an artifact holding it is removed."""
+Local tracking refs cannot prove publication: what a branch or the base is
+published at is asked of the remote itself."""
 from __future__ import annotations
 
 import logging
@@ -18,10 +18,8 @@ from orchestrator.git.worktrees.models import BranchTip, ProbeAnswer
 log = logging.getLogger("orchestrator.worktree_lifecycle")
 
 
-# The exit status git answers a question with when the answer is no, as
-# opposed to the ones that mean it could not answer at all. `rev-parse
-# --verify --quiet` and `merge-base --is-ancestor` both spell their negative
-# this way, and both spell an unreadable repository 128.
+# The exit status git answers no with, as opposed to one that means it could not
+# answer. Which commands spell it so is on `verification.objects._ABSENT_STATUS`.
 _GIT_NEGATIVE = 1
 
 _LOCAL_REF_PREFIX = "refs/heads/"
@@ -41,17 +39,10 @@ def _resolved_tip(
 ) -> BranchTip:
     """What one `rev-parse --verify --quiet` established, in three answers.
 
-    `--verify --quiet` is what makes them separable: git exits 0 with the
-    object id on stdout, 1 with nothing when what was named does not resolve,
-    and 128 when the repository itself would not answer. A caller that only
-    tested for a non-zero exit would read the last as the second and reclaim
-    an artifact on the strength of a repository it could not open.
-
     Every caller here names a ref in full or names `HEAD`, so a branch named
     like an option cannot be read as one and a branch sharing a tag's name
     cannot be resolved to the tag instead. An exit of 0 with nothing on stdout
-    is not a reading either -- nothing here produces it, which is exactly why
-    it is answered as the failure it would be.
+    is answered as a failure.
     """
     if resolved is None:
         return BranchTip(answer=ProbeAnswer.UNREADABLE)
@@ -68,19 +59,7 @@ def _resolved_tip(
 
 
 def _local_branch_tip(spec: _config_models.RepoSpec, branch: str) -> BranchTip:
-    """The commit one local branch in this clone stands on.
-
-    The commit rather than a count of what the branch is ahead by, because
-    everything the caller asks next is asked about an object id: whether the
-    base contains it, whether the remote is standing on it, whether a pull
-    request was made of it. A count answers none of those and cannot be
-    compared against anything a pull request reports.
-
-    `REFUTED` is the branch not being there. The scan named it a moment
-    earlier, so between the two reads it was deleted -- by a human, by
-    another tick's teardown -- which leaves nothing to reclaim rather than
-    something to protect.
-    """
+    """The commit one local branch in this clone stands on."""
     ref = f"{_LOCAL_REF_PREFIX}{branch}"
     return _resolved_tip(
         _evidence_reads._clone_read(spec, "rev-parse", *_VERIFY_QUIETLY, ref),
@@ -92,17 +71,14 @@ def _checkout_tip(worktree: Path) -> BranchTip:
     """The commit this checkout's HEAD stands on.
 
     What removing the checkout would take with it. A linked worktree keeps a
-    HEAD and a reflog of its own, and when no ref points at the commit HEAD
-    names -- a branch deleted out from under a live checkout, which git
-    permits through `update-ref` -- those two are the only things keeping that
-    commit reachable. The removal takes both.
+    HEAD and a reflog of its own, and when no ref reaches a commit they name,
+    those two can be all that keeps it reachable. The removal takes both.
 
-    `REFUTED` is a HEAD that names no commit, which is that exact state: the
+    `REFUTED` is a HEAD that names no commit, as when its branch was deleted out
+    from under a live checkout, which git permits through `update-ref`: the
     symbolic ref is still there and still spells this issue's branch, so every
     reading of WHOSE checkout it is comes back the same, and only resolving it
-    says that what it holds cannot be named. `UNREADABLE` is the read that
-    could not say either way. Both leave a caller nothing to prove the commit
-    with, which is not the same as proving there is nothing to lose.
+    says that what it holds cannot be named.
     """
     return _resolved_tip(
         _evidence_reads._hardened_read(worktree, "rev-parse", *_VERIFY_QUIETLY, _HEAD),
@@ -113,32 +89,18 @@ def _checkout_tip(worktree: Path) -> BranchTip:
 def _published_tip(spec: _config_models.RepoSpec, branch: str) -> BranchTip:
     """What the REMOTE says one branch is at, ignoring every local ref.
 
-    The evidence a reclaim is entitled to lean on, and the reason it is not
-    read off `refs/remotes/<remote>/<branch>`: that ref is local, it lives in
-    the object store every per-issue worktree shares, and an agent can point
-    it wherever it likes. Asked of the mirror, a branch that was never pushed
-    anywhere reads as one the remote agrees with, and a base repointed onto an
-    agent's own tip reads as a base that carries its work.
+    The evidence a reclaim is entitled to lean on. Read off the local
+    `refs/remotes/<remote>/<branch>` instead, which `ref_transport` says proves
+    nothing, a branch that was never pushed anywhere could read as one the
+    remote agrees with, and a base repointed onto an agent's own tip as a base
+    that carries its work.
 
-    Its three answers are the transport's own, mapped: `None` is a read that
-    established nothing -- no token, a repository whose config could hijack
-    the transport, an unreachable remote -- and the empty string is the remote
-    answering that it does not carry this branch. That second one is the
-    ordinary terminal shape rather than a problem: a merged pull request's
-    head branch is deleted there.
-
-    The clone is named as the tree the read runs in, so the transport-config
-    refusal in front of it inspects the repository this classification is
-    about rather than a per-issue checkout that may already be gone.
+    `REFUTED` is the remote answering that it does not carry this branch. The
+    read runs in the clone, for the reason `credentials._TokenOperation` gives.
 
     The transport answers with `None` for the failures it recognizes and
-    raises for the ones underneath them -- a git that cannot be spawned, a
-    clone that has been removed since the scan named it, an askpass script
-    the host would not let this process write. Those are the same answer to
-    this caller, and the boundary is here rather than left to the caller
-    because a probe whose contract is three answers must not have a fourth:
-    an exception out of a classification takes down every other candidate in
-    the pass along with this one.
+    raises for others, as `credentials._TokenOperation.admitted` can. The
+    boundary answers those as `UNREADABLE` too.
     """
     try:
         published = branch_transport._remote_branch_tip(
@@ -162,29 +124,16 @@ def _base_contains(
 ) -> ProbeAnswer:
     """Whether the base the remote named already carries `revision`.
 
-    The proof that an artifact's commits are not lost by deleting it: a tip
-    the base contains is work that has already landed, whatever route it took
-    to get there. BOTH ends are things the caller established -- the base from
-    the remote itself, the tip from the artifact that is about to go -- so
-    nothing an agent can write decides the answer. Naming
-    `refs/remotes/<remote>/<base>` here instead would hand that decision back
-    to the object store the agent shares.
+    The base is the remote's own answer (`_published_tip`), so no local
+    tracking ref an agent can write decides this.
 
-    A base the remote would not answer for, and one it says does not exist,
-    arrive where a comparison that could not be taken arrives: there is
-    nothing to measure against, so nothing about the revision is established.
-    That is decided here rather than by each caller, so no caller can reach
-    the comparison holding a base nobody named.
+    The comparison itself is local, between two object ids, and the hardened
+    envelope keeps replacement refs and the graft file, which change what a
+    commit's parents read as, out of it.
 
-    The comparison itself is local, and it is sound there: ancestry between
-    two object ids is content-addressed, and the hardened envelope turns off
-    the two ways a repository can be told to serve one commit under another's
-    name.
-
-    `REFUTED` is git's own no. Anything else -- a base commit this clone has
-    not fetched, a revision it cannot resolve, a repository that would not
-    open -- is `UNREADABLE`, since none of them establishes that the base
-    carries the commit and none of them establishes that it does not.
+    `REFUTED` is git's own no. Anything else -- a base the remote did not name,
+    a base commit this clone has not fetched, a revision it cannot resolve, a
+    repository that would not open -- is `UNREADABLE`.
     """
     if base.answer is not ProbeAnswer.CONFIRMED:
         return ProbeAnswer.UNREADABLE

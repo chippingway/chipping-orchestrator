@@ -25,8 +25,7 @@ _WORKTREE_BRANCH = "branch "
 
 # The line that opens each worktree's record in the same listing, and the
 # directory inside a clone's git directory holding one entry per linked
-# worktree. The two are counted against each other, because the listing drops
-# an entry whose backlink is missing and says nothing about having done so.
+# worktree.
 _WORKTREE_RECORD = "worktree "
 
 _WORKTREE_ADMIN = "worktrees"
@@ -35,14 +34,8 @@ _WORKTREE_ADMIN = "worktrees"
 def _registered_worktrees(spec: _config_models.RepoSpec) -> int | None:
     """How many linked worktrees this clone keeps administrative entries for.
 
-    The count the listing beside this is checked against. Every linked worktree
-    git knows about has a directory of its own under the clone's
-    `worktrees/`, and that directory is what survives when the backlink inside
-    it does not -- which is exactly the state `worktree list` passes over in
-    silence.
-
-    Zero where the clone has never had one, which is an established answer: a
-    repository with no `worktrees/` directory has no linked worktrees. `None`
+    Zero where the clone has no `worktrees/` directory, which is an established
+    answer: a repository without one has no linked worktrees. `None`
     for every other refusal, since a count nobody could take must not arrive as
     agreement with whatever the listing said.
     """
@@ -70,26 +63,21 @@ def _checked_out_branches(spec: _config_models.RepoSpec) -> frozenset[str] | Non
     a ref nothing resolves. So a caller deleting through the plumbing has to
     ask this question itself, and it has to ask the clone rather than reason
     from the candidate: a worktree an operator added by hand to look at a
-    finished branch is on it just as squarely as one this orchestrator made,
-    and no scan of the per-issue paths would ever name it.
+    finished branch is on it just as squarely as one this orchestrator made.
 
     A listing that exits zero is not on its own the whole answer, which is why
     it is counted against the clone's own administrative entries. `worktree
     list` drops a linked worktree whose backlink file is missing -- silently,
     with nothing on stderr and a zero exit -- while that worktree goes on
-    working and goes on holding its branch. A caller spending the short answer
-    would delete the ref under it, which is the very thing this read exists to
-    prevent, so anything the two readings cannot account for between them is
-    answered as no reading at all.
+    working and goes on holding its branch. Anything the two readings cannot
+    account for between them is answered as no reading at all.
 
-    Both are taken under one hold of the lock every mutation of this clone
-    serializes on, so the listing and the count describe one moment rather than
-    two either side of a `worktree add`.
+    Both are taken under one hold of the target-root lock, so no `worktree add`
+    this process makes under it falls between the listing and the count.
 
-    The names come back stripped of `refs/heads/`, which is how every
-    derivation in ``paths`` spells a branch, so a caller compares against them
-    without either side adjusting. A detached worktree names no branch and
-    contributes nothing.
+    The names come back stripped of `refs/heads/`. A detached worktree names no
+    branch and contributes nothing, and git lists one part way through a rebase
+    as detached although `branch -D` refuses the branch it is rebasing.
     """
     with locks._target_root_lock(spec.target_root):
         listed = _evidence_reads._hardened_read(
@@ -121,9 +109,7 @@ def _all_worktrees_accounted(
 
     One line per worktree opens each record, and the clone's own is the first
     of them -- so a healthy listing names exactly one more worktree than there
-    are linked entries. Anything else is a worktree git declined to report
-    while its directory is still there, and this read may not answer for a
-    clone it could only see part of.
+    are linked entries.
     """
     if registered is None:
         log.warning(

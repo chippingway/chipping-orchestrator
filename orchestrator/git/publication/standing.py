@@ -19,8 +19,9 @@ def _where_the_branch_stands(worktree: Path, recorded_head: str | None) -> str:
 
     If the checkout moved, the recorded head must still resolve locally for
     the notice to direct the operator to it. An ancestor of HEAD places the
-    commits in the branch's history, buried under later work. Otherwise the
-    notice directs the operator to the reflog for the collapsed history.
+    commits in the branch's history, buried under later work. Otherwise, an
+    ancestry read that failed included, the notice directs the operator to the
+    reflog for the collapsed history.
     """
     head = verification_probes._head_sha(worktree)
     if recorded_head is None or not head:

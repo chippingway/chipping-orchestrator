@@ -576,9 +576,11 @@ publication before its intent, and the shared publication
 seam (`implementing/late_push._publishes`) before it measures anything.
 Where no tree stands, the issue's path itself has to resolve to its layout location before anything is created there,
 so a symlinked per-repository directory cannot send a new checkout into the flat layout.
-Only that checkout's unpushed commits are reused as an interrupted run's work, and only that checkout is force-removed
-when it carries none. A tree on the flat branch, on another repository's, or on a detached HEAD, one reached through a
-symlink, and one whose identity could not be read refuse the road with every commit and file in place, however far
+Only that checkout's commits ahead of the base, pushed or not, are reused as an interrupted run's work, and only that
+checkout's forced removal is attempted, when it carries none or the count failed. A malformed count
+([`commit_counts._commit_count`](../../orchestrator/git/commit_counts.py)) raises with nothing removed. A tree on the
+flat branch, on another repository's, or on a detached HEAD, one reached through a symlink, and one whose identity could
+not be read refuse the road with every commit and file in place, however far
 ahead of base they are. The one detached HEAD a road may resume in is an interrupted rebase's: the resume roads, the
 conflict stage, the initial publication, the publication seam, a pinned anchor's recovery, and the base refresh's last
 proofs accept a tree whose unfinished rebase is rewriting exactly the issue's branch
@@ -686,16 +688,19 @@ rebase of exactly that branch, which is how an interrupted attempt leaves it. Ea
 reset-and-park tail's reset, ask it again last (`git/base_sync/checkout_proof`), behind the pull-request reads, the
 anchor's write, and the fetches between the first proof and the rewrite, and the ordinary rebase's anchor is recorded
 only once the checkout is proven behind the head it names, so a head read off a switched tree is never what a
-recovery resets the branch back to; the clean behind that reset asks it once
+recovery resets the branch back to; the clean behind that reset, where one runs, asks it once
 more, since the reset is a window of its own, and so does the abort a rebase that stopped on a conflict takes, since
 that abort switches the tree back and discards its index: a tree switched onto the flat branch in any of them is
 neither replayed onto the base, aborted, reset, nor cleaned, keeps its branch and its staged content, nothing is
 parked, and an anchor already written stands for the recovery that finds the checkout restored.
 
-Two paths depending on whether a PR exists:
+Two paths depending on whether the issue records a PR (`pr_number`), not on whether one stands on the branch:
 
-- **Pre-PR worktrees** get a clean-tree `git rebase <remote>/<base>` directly, on the git `base_sync/pre_pr.py`
-  route — no remote to push, so the local branch stays linear without publishing a rewrite.
+- **Pre-PR worktrees** get a `git rebase <remote>/<base>` directly, on the git `base_sync/pre_pr.py` route, where
+  `verification/status._worktree_dirty_files` names no path in them, they are counted behind the base, and they are
+  proven the issue's own again just before it. No path named is not a proven clean checkout: a status or index read that
+  failed names none either, so it does not block an otherwise eligible rebase. Nothing is pushed, so the
+  local branch stays linear without publishing a rewrite, and a conflict is left unresolved, with no relabel.
 - **PR-having worktrees** in `workflow:validating` / `workflow:documenting` / `in_review` / `workflow:fixing` go
   through `_sync_pr_worktree_to_base`, the workflow's base-rewrite coordinator (`workflow/engine/base_rewrite.py`),
   which orders the git `base_sync` gates and rebase and hands a pinned anchor to the workflow's recovery coordinator
@@ -777,16 +782,16 @@ every park does, by being answered — with one exception on the size gate's sid
 over a split that has already become children is retired by the reconciliation itself, since nothing about that record
 is a human's to answer, and the branch it was freezing goes back into base sync with it.
 
-One approval is the exception, and it is this refresh's own work rather than a stage's. An auto rebase pins its
+One approval is the exception, for the sake of this refresh's own work rather than a stage's. An auto rebase pins its
 recovery anchor before git runs and enters the size gate on that same head, and the gate records the rebased commit
 as one still owed a push before the push goes out — so a process that dies in between leaves the anchor and the
 approval together. Read as a freeze, the approval takes the branch out of the very recovery the anchor exists for:
 the reconciliation ahead of the next handler would land the push while nothing ever cleared the anchor, reset
 `review_round`, or routed the reviewer at the rewritten head. So an approval whose `late_approved_lease` IS the
 pinned `pending_auto_base_rebase_push_sha` does not freeze the branch, and the refresh finishes the route it
-started. Nothing else writes either field while an anchor is outstanding, and a group too damaged to show its lease
-fails the test and keeps the freeze. The reading group is never set aside: a generation the gate froze and did not
-answer is a question no push settles.
+started. The lease is the whole test and does not say whose commit the approval names, which is the recovery's to ask
+([Pinned state](#pinned-state)); a group too damaged to show its lease fails the test and keeps the freeze. The reading
+group is never set aside: a generation the gate froze and did not answer is a question no push settles.
 
 Beside a pinned anchor the rest of those freezes are set aside as well, and only the late claims — the reading
 group, and an approval not leased to the anchor — and a captured developer completion nothing has resolved keep the
@@ -820,11 +825,13 @@ away from and the hold would keep its adjudication off: the dispatcher hands tha
 hold instead (below), so the two never stand against each other and the adjudication is always the road left.
 
 `late_exempt_sha` and `implementing_published_sha` freeze the branch too, but on conditions rather than on their
-presence: neither is ended by a write — the exemption is never cleared at all and the publication record is
-overwritten rather than spent — so read by presence they would take a branch out of the refresh for the rest of its
+presence: neither is spent by the step that acts on it — an exemption is replaced, moved by a rotation, or dropped by a
+restart, and the publication record is overwritten — so read by presence they would take a branch out of the refresh for
+the rest of its
 issue's life. The refresh asks two things instead. The checkout: the head still IS the commit the record names, or
-there is nothing there left to protect. And the label: the stage that has to act on that commit — `implementing` for
-both, plus `decomposing` for an exemption a relabel has not carried out of it yet — still has the issue. Past the
+cannot be read; on any other there is nothing there left to protect. And the label: the stage that has to act on such a
+commit — `implementing`, or `decomposing` for an exemption a relabel has not carried out of it yet — still has the
+issue, either label holding the branch for either record. Past the
 handoff neither holds anything, and that is the point: a pushed branch is kept in step with base by the PR-aware
 sync, which is the only route that can move it without stranding the SHA a reviewer is looking at. That rebase is a
 REWRITE of whatever the branch was standing on, so where it was standing on an exempt commit the refresh hands the
@@ -4056,7 +4063,7 @@ The keys that matter for the state machine fall into a few groups:
   answers holds it until a human replies to that park. On a label the refresh
   does not drive — the read-only stages it skips and a generation an
   adjudication is still deciding included — nothing is waited on: the dispatcher takes the refresh's own ineligible
-  road itself, a clear or the stranded park, and over a checkout that is not on disk goes straight to the park, since
+  road itself, a clear or the stranded park, and over a checkout not found on disk goes straight to the park, since
   no reading of where the branch stands can be taken. The stranded park asks for the label back and a reply both,
   since that park is the refresh's own and a relabel alone never releases it -- save beside a live adjudication, whose
   guard restores its label: there it asks for the `pending_auto_base_rebase_*` and `late_rewrite_*` fields, and the
@@ -4070,11 +4077,12 @@ The keys that matter for the state machine fall into a few groups:
   mid-rewrite is ended the same way. Beside an anchor none of them freezes the refresh out, so it answers the anchor
   under them with the recovery alone — no reply spent, no rebase of its own started — and a finish leaves each where
   its owner put it. A pull request that merged or closed is asked for ahead of every park, the refresh's own
-  included, and ends the attempt's whole handoff there rather than leaving the anchor to hold its handler back.
+  included, and tries to end the attempt's whole handoff there rather than leaving the anchor to hold its handler back.
   A checkout whose HEAD names a commit this store cannot read is held until the refresh has
   answered it — a base lag it cannot count over a pinned anchor is reset and parked, trusting no comparison of what
-  the attempt left, and a reset git refuses keeps every record — and one that is not on disk is restored for the
-  next refresh to walk, since the handler that would recreate it rebuilds it from the local branch, which may still
+  the attempt left, and a reset git refuses keeps the attempt, with the evidence exception below — and a restore of
+  one not found on disk is tried for the next refresh to walk, since the handler that would recreate it rebuilds it
+  from the local branch, which may still
   be the unpublished replay. The anchor is also what tells the approval that interrupted attempt wrote from a
   stage's, so the refresh is not frozen out of finishing its own route (see [Base refresh](#base-refresh)).
   `pending_auto_base_rebase_rewrite_pr` + `pending_auto_base_rebase_rewrite_stage` — the TERMS of the same attempt,
@@ -4083,17 +4091,19 @@ The keys that matter for the state machine fall into a few groups:
   after a crash they would compare today with today, and a relabel or a repoint made while the process was down would
   pass as the dead tick's own.
   `pending_auto_base_rebase_rewrite_sha` — what that rebase produced, written on the reading the publication itself is
-  decided from and before the first step that can leave the replay standing. It is the only thing that can say the
-  divergent checkout a later tick finds is that attempt's own work: a rebase REPLAYS the branch, so a worktree
-  somebody rebuilt, an operator's reset, and a branch pointed at other work all present the same shape and all satisfy
-  the same lease.
+  decided from and before the first step that can leave the replay standing. It is the only part of the attempt's own
+  record that can say the divergent checkout a later tick finds is that attempt's work: a rebase REPLAYS the branch, so
+  a worktree somebody rebuilt, an operator's reset, and a branch pointed at other work all present the same shape and
+  all satisfy the same lease.
   The group is read whole or not at all and typed against the same shapes every other late field is — an abbreviation
   or a value that is not a whole git object id is no head, a pull request that is not an identity is none, and a stage
   no publication is entered from describes an attempt this workflow never made. Absent, IN FLIGHT, and DAMAGED are
   three answers rather than one. A comment carrying none of the three beside its anchor is no attempt this build makes
   -- the terms go down in the anchor's own write -- so it names no publication: an incomplete transaction the recovery
-  parks once at entry, under `auto_base_rebase_failed`, with every record kept and nothing fetched, pushed, reset,
-  cleared, or finished (`workflow/engine/rewrite_recovery.py`, the fail-closed abort over an uncountable lag and a label
+  parks at entry, under `auto_base_rebase_failed` and not again while such a park is recorded, with the attempt kept,
+  the evidence exception below aside, and nothing fetched, pushed, reset, or finished
+  (`workflow/engine/rewrite_recovery.py`,
+  the fail-closed abort over an uncountable lag and a label
   the refresh does not drive included), and one no rewrite permission is bound to (`git/base_sync/transfer_attempts.py`
   answers such a permission *unvouched*). A comment carrying the terms and no head is the window between git
   returning and the write that records what it produced: nothing names the commit in the checkout, but the terms still
@@ -4104,17 +4114,17 @@ The keys that matter for the state machine fall into a few groups:
   nobody wrote and a member carrying something beside one that does not is the record something took apart.
   `pending_auto_base_rebase_rewrite_base` — the base tip that replay was made onto, frozen off `<remote>/<base>` in the
   anchor's own write before git runs, carried into the write that records the replay's head, and blanked with the rest
-  of the attempt by every write that ends it. A base ref that names another commit once the rebase returns leaves the
-  replay's record carrying it blank, since nothing then says which tip the replay sits on. It sits outside the group
-  above: an attempt pinned without it is still whole and simply names no base, and a value that is not a whole commit id
-  names none either (`attempt_records._recorded_onto`). A head counted level with a base says nothing about WHICH
-  base -- one rewound or repointed under the head after the rebase leaves it level with a commit it was never replayed
-  onto -- so whether a landed head still stands on its base is read against this very tip
+  of the attempt by every write that ends it. A base ref that does not read as that commit again once the rebase returns
+  leaves the replay's record carrying it blank, since nothing then says which tip the replay sits on. It sits outside
+  the group above: an attempt pinned without it is still whole and simply names no base, and a value that is not a whole
+  commit id names none either (`attempt_records._recorded_onto`). A head counted level with a base says nothing about
+  WHICH base -- one rewound or repointed under the head after the rebase leaves it level with a commit it was never
+  replayed onto -- so whether a landed head still stands on its base is read against this very tip
   (`rewrite_facts._standing_on_the_remote_base`): standing, moved, dropped, unread, or unproven where none is recorded.
   A landed head's evidence is held to that reading before a run starts or a carry is made and once more behind every
   request its route makes (`workflow/engine/rewrite_evidence_proof.py`): moved or unread holds the route, dropped or
   unproven refuses the decision for good. A captured transaction whose abandonment the comment has no room for is
-  dropped with this member blanked, in a write that only shrinks the comment, so no later reading proves a base for it
+  dropped with this member blanked, a change that only shrinks the comment, so no later reading proves a base for it
   and nothing runs or carries for that head again (`workflow/engine/rewrite_finish_captured.py`).
   `pending_auto_base_rebase_announced_sha` is the member written last and covers the last window a finish has:
   everything a finish announces — the notice on the pull request, the `base_rebased` event on both sinks — goes out
@@ -4139,9 +4149,10 @@ The keys that matter for the state machine fall into a few groups:
   (`workflow/engine/rewrite_landing_moved.py`) -- any other is another road's, and kept -- and any evidence record
   naming the replay -- pending, current, retired, or a failed run's notice -- as the word that its push landed
   (`workflow/engine/rewrite_landing_records.py`), so a remote rolled back off that replay parks as the rollback it is
-  rather than being pushed over again. It is read by PRESENCE, like every other checkpoint here: the key standing at all
-  says a finish announced THIS attempt's replay, so a value naming any other head — or naming no commit — is a mark
-  something took apart rather than an answer a reader may give as "nothing was announced".
+  rather than being pushed over again. It is read by PRESENCE, like every other checkpoint here: anything but `null`
+  under it says a finish announced THIS attempt's replay, so a value naming any other head — or naming no commit — is a
+  mark the checkout moved off or something took apart rather than an answer a reader may give as "nothing was
+  announced".
   `pending_auto_base_rebase_evidence_receipt` — the receipt of the verification transaction a finish of the attempt
   recorded for the landed head, written in the very guarded write that records it
   (`workflow/engine/rewrite_finish_writes.EVIDENCE`, staged by `workflow/engine/rewrite_landing_records.py`) and
@@ -4192,29 +4203,39 @@ The keys that matter for the state machine fall into a few groups:
   `late_auto_rebase_replay_sha` in that same write, and retires any `auto_base_rebase_*` park the attempt left) all go
   through the same clear — so no road can leave a member behind. That clear is held to the reset LANDING wherever one
   is made: a reset that failed abandoned nothing, and the comment is then the only account of where the checkout may
-  be standing, so nothing is dropped and the next tick still has an anchor to come back with.
+  be standing, so the group is kept and the next tick still has an anchor to come back with.
   **The whole record is live: every write, the clear, and the readings.** The terms and the anchor go down before
   `git rebase`, the replay goes down before the dirty check, a finish's evidence write puts its transaction's receipt
   on it, both finishes mark what they announced, and every ending drops the group; the three answers, the receipt,
   and the presence test on the mark are what the workflow's recovery decides on.
   An unpublished checkout is
-  classified on the three-valued read: absent falls back to the divergence counts, in flight is proved by what the
-  contribution is — or, past the permit's own grant, by the permission that grant persisted, cross-bound to the
-  anchor, the terms, and the accepted pair before it is called outstanding — and damaged and disowning both park. The
+  classified on the three-valued read: absent has parked at entry (above), in flight is proved by what the contribution
+  is — or, past the permit's own grant, by the permission that grant persisted, cross-bound to the
+  anchor, the terms, and the accepted pair before it is called outstanding — and damaged and disowning both park. Past
+  the refusals the divergence counts answer for the rest (`workflow/engine/rewrite_recovery._routes_a_moved_remote`): a
+  replay in flight with no exemption or permission to vouch for it, and a remote on neither the anchor nor the checkout.
+  Commits of the remote's own, or two zeros over heads that disagree, ask for the rollback, and a strictly ahead branch
+  is retried under the lease on the anchor. The
   terms are held to the publication the tick holds before any road that posts a notice or files an event, forgiving
   only the `validating` relabel a finish makes beside a mark naming the head in hand. The MARK is read by presence on
   every road that would push, call an attempt unstarted, or clear one under a relabel: it stands only where a
   publication landed, and no finish announces the anchor. A checkout back ON the anchor with a replay recorded, a
   permission unspent, or any mark standing is a rebase something undid, finished as that rollback rather than
   cleared. An issue relabelled off the refresh-driven set is cleared only where the attempt left nothing a clear would
-  strand — a checkout still on the anchor, no replay or damaged record, no mark, and no permission still owed — and
-  parks once otherwise. A settled rotation a later adjudication moved the exemption past is not a permission owed:
-  it is never cleared, and read as one it would strand every untouched attempt the issue makes. Its parks read
-  `auto_base_rebase_push_failed` where the push, the remote, or an announced publication the remote lost is what
-  refused, and `auto_base_rebase_failed` where the pinned comment is; the foreign-publication, the
+  strand — a checkout still on the anchor, no replay or damaged record, no mark, and no permission still owed or that
+  nobody can vouch for — and
+  parks otherwise, though not again while a park under `auto_base_rebase_failed` is recorded.
+  A settled rotation a later adjudication moved the exemption past is not a permission owed: it
+  stands until the next grant or a restart, and read as one it would strand every untouched attempt the issue makes. Its
+  parks read `auto_base_rebase_push_failed` where the push, the remote, or an announced publication the remote lost is
+  what refused, and `auto_base_rebase_failed` where the pinned comment is; the foreign-publication, the
   unfinished-route, and the stranded relabel parks leave HEAD and every record exactly where they stand, save a
-  verification transaction a finish captured for the landed head, which every recovery park that keeps the attempt
-  has proved again first and abandoned where anything it rests on moved (`proves_before_a_park`). Each park, each
+  verification transaction a finish captured for the landed head and, where the comment has no room for its
+  abandonment, the base recorded with the replay (`pending_auto_base_rebase_rewrite_base`, above). Every recovery park
+  that keeps the attempt asks about that transaction first (`proves_before_a_park`). Over a checkout on disk it is
+  proved again and abandoned where anything it rests on moved, with nothing parked where that abandonment did not
+  land or the comment names no branch to prove it over; with the checkout gone nothing is proved, and the abandonment
+  rides the park's own write. Each park, each
   clear, and a recovery's record of a gate's hold lands as the attempt's checkpoint
   (`checkpoints._lands_the_checkpoint`): through the tick-state guarded commit over the reading the recovery took under
   the issue writer claim its caller -- the base refresh, or the dispatch whose anchor hold answers it -- takes before
@@ -5418,7 +5439,7 @@ rather than preserving.
   freezes by presence — as the whole pair, `late_approved_lease` included, because the two go
   down in one write and a lease standing alone is the damage the dispatcher parks on a tick later, by which time a
   hold keyed to the commit alone would have rebased and force-pushed the branch that park is about. One approval is
-  set aside all the same, and it is the refresh's own rather than a stage's: where `late_approved_lease` IS a
+  set aside all the same, on its lease alone: where `late_approved_lease` IS a
   still-pinned `pending_auto_base_rebase_push_sha`, the freeze would shut the interrupted auto rebase out of the
   recovery that anchor exists for ([Base refresh](#base-refresh)). The late reading freezes the same way, on any of
   the fields the write that mints a generation puts down rather than on `late_candidate_sha` alone, and is never set
@@ -5596,15 +5617,15 @@ rather than preserving.
   publication, stage, digest, accepted pair, or paired debt belongs to some other attempt — and, with no permission
   standing at all, a `late_approved_*` debt that is not the one this attempt's own gate records before its push: one
   naming another commit or another lease, or one this build cannot read back whole. The refresh's freeze lets an
-  approval leased to the anchor through as this attempt's own work, so that debt has to be held to the replay here
+  approval leased to the anchor through on that lease alone, so that debt has to be held to the replay here
   rather than measured past and overwritten. Only *unrecorded* is
   handed freshly reconstructed evidence, and that asymmetry is the safety rule: a grant replaces the whole group rather
   than adding beside it, so assembling a claim over one already standing would repair a record nobody checked under
   the authority of the transfer being decided. A *settled* record whose `late_rewrite_to_sha` is this attempt's own
-  anchor is passed over rather than refused — it is the PREVIOUS rotation, which is never cleared and whose lease
-  belongs to the attempt before this one. So is a group the exemption has moved PAST, asked through
-  `claims_the_exemption` exactly as the grant asks it: nothing but the next grant clears that group, so a later
-  adjudication accepting fresh work leaves a settled rotation standing over a commit nothing exempts, and the
+  anchor is passed over rather than refused — it is the PREVIOUS rotation, which stands until the next grant or a
+  restart and whose lease belongs to the attempt before this one. So is a group the exemption has moved PAST, asked
+  through `claims_the_exemption` exactly as the grant asks it: only the next grant or a restart clears that group, so a
+  later adjudication accepting fresh work leaves a settled rotation standing over a commit nothing exempts, and the
   fail-closed reader answers for it with the same bare None a damaged record gets. Read as damage, one finished
   transfer would park every rebase the issue could ever earn again.
 
@@ -5619,8 +5640,8 @@ rather than preserving.
   tells from the group of nulls the write that pays a debt leaves. Anything else parks with the anchor left pinned
   and a human settles the comment.
   And whether the record says a replay reached a remote that no longer has it, which a *settled* transfer says
-  outright and a whole receipt says for a replay no permit ever licensed: the head they rolled back to is the very
-  head a retry would lease its force-push against, so the lease would be satisfied and the rollback would be gone.
+  outright and a whole receipt says for a replay no permit ever licensed: a rollback to the anchor leaves the very head
+  a retry would lease its force-push against, so the lease would be satisfied and the rollback would be gone.
   **Every one of these readings is on a running road.** The publisher's own evidence is what the size gate is handed
   on every exempt rebase, the classification, the re-derivation, and the rollback answer are what the crash recovery
   the refresh enters decides on, and the accounting is what `landed_recovery` holds a rewrite the pull request already
@@ -6015,14 +6036,11 @@ rather than preserving.
   the next tick recognizes the commit, publishes it without a reading, reuses the pull request that already carries
   it, and lands the label. Like `late_exempt_sha` it names one commit and only it, which is the whole invalidation
   rule and why there is no clearing step: work committed on top is work this stage has not published and is measured
-  as the fresh candidate it is, and the next publication overwrites it. It freezes the base refresh on exactly the
-  terms `late_exempt_sha` does, and for exactly as long: the refresh reads the CHECKOUT and the LABEL, so the branch
-  is held still only while the head is still this commit *and* the issue still carries a deciding-stage label. That
-  window is the one the record exists for — between the push and the relabel the branch is on the remote, its pull
+  as the fresh candidate it is, and the next publication overwrites it. It freezes the base refresh on the
+  conditions [Base refresh](#base-refresh) gives for it and `late_exempt_sha` alike. What that protects is the window
+  the record exists for: between the push and the relabel the branch is on the remote, its pull
   request carries it, and a rebase there would move the head off the commit the next tick has to recognize, leaving
-  it to re-decide a published branch. The freeze ends with the handoff: past `workflow:validating` the label no
-  longer matches, and keeping a pushed branch in step with base is the PR-aware sync's own job, which is the only
-  route that can move it without stranding the reviewer's SHA.
+  it to re-decide a published branch.
 - **The head that publication replaced.** `implementing_published_lease` is written with the receipt above and never
   on its own, exactly as `late_approved_lease` is written with its approval: it names the head the recorded push was
   PINNED to — the one the gate's entry froze, or, for the accepted push a `single` settlement makes from its own
@@ -6305,8 +6323,8 @@ parks:
 - **After the receipt, before the record**: a settled transfer with `late_rewrite_proof` standing, so the one
   `late_transfer` record is made from that proof and the proof is dropped.
 - **Before the notice, the mark, or the relabel**: a settled transfer, with or without the announcement mark, so the
-  finish announces only where no mark records it — the one window before the mark repeats the notice and
-  `base_rebased` — and relabels only where the relabel did not land.
+  finish announces only where no mark records it, posting and filing nothing it finds already on the conversation or the
+  event stream, and relabels only where the relabel did not land.
 - **After somebody else moved the remote**: a permit the lease no longer satisfies, or an *unvouched* record, so the
   attempt parks for a human with nothing spent, nothing reported, and no unleased push.
 - **After the pull request merged or closed**: the attempt's terminal handoff settles a permission whose rewrite the

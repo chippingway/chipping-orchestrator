@@ -2,21 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Why a rewrite the pull request already carries may not be finished.
 
-The git half of the recovery of a push an interrupted tick landed: the
-workflow's road for it (`workflow/engine/rewrite_landed.py`) asks here, over
-the head the recovery's fetch found the remote and the checkout agreeing on,
-whether the pinned comment accounts for that landing at all. A mark naming
-another head, a head nothing this attempt wrote vouches for, a checkout that
-is not provably clean beneath a verdict, and a transfer the receipt and debt
-do not account for are each a reason, worded for the operator the park that
-holds HEAD and the anchor where they stand is addressed to -- the remote
-already carries the head, so there is nothing to reset onto. So are the two
-ways the leased no-op that settles an outstanding permission can fail to.
-
-Readings and reasons only. Nothing here parks, pushes, announces, routes, or
-writes, and nothing reaches the workflow layer above: the parks are
-`replay_transfer_parks`', and the finish of a landing that survives every
-reason is the workflow's own.
+Readings, and reasons worded for the operator the park that names one is
+addressed to: nothing here parks, pushes, announces, routes, or writes. What a
+landing has to show, and what parks one that does not, is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -108,9 +97,7 @@ def _vouched_landing(
     The attempt's record of its replay is the ordinary answer. The one window
     it cannot name is the replay the permit alone published, where the terms
     stand with no head: there the permission that push was licensed by is the
-    voucher, since it is bound to the anchor, the terms, and the adjudicated
-    pair before it is read as outstanding or settled. A comment carrying no
-    record of the attempt vouches for nothing.
+    voucher. A comment carrying no record of the attempt vouches for nothing.
     """
     recorded = context.pending_rewrite
     if recorded.names(landed):

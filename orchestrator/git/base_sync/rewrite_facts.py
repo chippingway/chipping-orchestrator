@@ -2,39 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Reading what a rebase left behind, and whether it still stands there.
 
-Preparing a candidate is reading it: the head the checkout is on, proved the
-way the size gate proves the commit it measures, the trees on either side of
-the rewrite, the hardened worktree status, the head counted against the base
-it was replayed onto, and the remote's own answer for the branch. Each is asked
+Preparing a candidate is reading it, and each reading is asked
 of the owner that already hardens that read -- the measurement's head proof,
-the verification probes, the branch-geometry count, and the authenticated
-branch read -- so none of them gains a second spelling here.
+the verification probes and status, the branch-geometry count, and the
+authenticated branch read -- so none of them gains a second spelling here.
 
-The same readings are taken again immediately before a push, because the
-worktree is writable between the reading and the publication: a commit landing
-on top, an edit beside it, or a base ref something rewound would each leave the
-push naming one commit while the evidence describes another. The remote is read
-again too, and that is what keeps a candidate from being sent twice: a frozen
-candidate still carries the reading it was prepared with, so once its push has
-landed -- or landed and lost its answer -- only a fresh reading shows the branch
-already standing on it. The lease covers what is left, the moment between that
-reading and the push.
-
-Once a candidate has landed, whether its head still stands on the base tip its
-replay was recorded as made onto is read here too
-(`_standing_on_the_remote_base`): whether the base it is counted against is
-that tip, and whether the remote's base is still there, since a base advanced,
-rewound, or repointed under the head is no ground a verification of it may be
-recorded or routed on. The evidence proof's base reading
-(`workflow/engine/rewrite_evidence_proof.standing_refusal`) is its one reader,
-asked before a landed head's evidence is run, carried, or routed.
-
-The workflow's ordinary publication of a clean rebase reads a candidate here
-(`workflow/engine/rewrite_publication.py`), and so do both roads its recovery
-takes an interrupted attempt down -- the retry of a replay nothing published
-(`workflow/engine/rewrite_retry.py`) and the finish of a push that already
-landed (`workflow/engine/rewrite_landed.py`) -- over the remote head the
-recovery verified (`recovery_push`); see `rewrite_handoffs`.
+Why the same readings are taken again before a push is in
+`docs/architecture.md#push-path-gitbranch_transport_push_branch`.
 """
 from __future__ import annotations
 
@@ -57,9 +31,8 @@ from orchestrator.git.verification import (
     status as _worktree_status,
 )
 
-# The checkout's own head, resolved and peeled by the same proof the size gate
-# and the implementing checkout guards read it with, so no two of them can
-# disagree about which commit a worktree is on.
+# The checkout's own head, resolved and peeled by the proof the size gate
+# reads it with.
 _HEAD = "HEAD"
 
 
@@ -68,11 +41,10 @@ def _reads_the_checkout(
 ) -> _CheckoutReading:
     """Read the commit, tree, status, and base standing of one checkout.
 
-    The tree and the base are asked of the proved id rather than of `HEAD`,
-    since `HEAD` is a moving name and a tree read a moment later may be
-    another commit's. A head that could not be proved reads as "" and takes
-    everything asked of it down with it, rather than letting git resolve an
-    empty revision to whatever `HEAD` has become.
+    The tree and the base are asked of the proved id rather than of `HEAD`, for
+    the reason `probes._tree_sha` gives. A head that could not be proved reads
+    as "" and takes everything asked of it down with it, rather than letting git
+    resolve an empty revision to whatever `HEAD` has become.
     """
     proved = _measurement_commits._prove_candidate_commit(worktree, _HEAD)
     head = proved.sha if proved.is_frozen else ""
@@ -89,10 +61,8 @@ def _standing_on_the_base(
 ) -> _publication_probes._BranchDivergence:
     """Count `head` against the base ref the rebase replayed it onto.
 
-    The local `<remote>/<base>` ref, which the refresh fetched before it
-    rebased: it is what the replay sits over, and the tip it resolves to is
-    what a later reading is compared with. What the remote ITSELF says the base
-    is stays the size gate's question, which freezes it for the measurement.
+    The local `<remote>/<base>` ref as it stands now; the tip it resolves to is
+    what a later reading is compared with. A `head` of "" reads as unreadable.
     """
     if not head:
         return _publication_probes._BranchDivergence()
@@ -106,22 +76,17 @@ def _standing_on_the_remote_base(
 ) -> _BaseStanding:
     """Whether `candidate`'s head still stands on `onto`, the base tip its attempt recorded the replay made onto.
 
-    Meant for a landing whose push is already out, before anything is
-    recorded or routed over it (`workflow/engine/rewrite_evidence_proof.py`).
-    Proved by identity rather than inferred from counts: the base the head is
-    counted against has to BE the tip the rebase used, since a base rewound
-    or repointed under the head leaves it level with a commit it was never
-    replayed onto, whatever the commits over it look like. That count is taken afresh off the local base ref rather
+    What each answer means is `_BaseStanding`'s, and why the tip is proved by
+    identity rather than off counts is in `docs/state-machine.md#pinned-state`
+    ("Pinned state"). The count is taken afresh off the local base ref rather
     than off the reading the candidate was prepared with, since the ref lives
-    in a store the worktree can write and may have moved since: one the head
-    is behind has advanced past it, which is the base moving (MOVED), and one
-    it is not behind was rewound or repointed under it (DROPPED). Then the
-    remote is asked, without a fetch, whether its base is still there -- only
-    it can say the base went elsewhere after the head was counted, while
-    commands ran or a proof's requests were answered -- so the shared ref
-    every other worktree counts from is left as the tick's own fetch set it.
-    A local count nobody could take still has the remote asked, and a remote
-    base read elsewhere is movement however that count went; only both
+    in a store the worktree can write and may have moved since. Short of a count
+    on another tip, which answers by itself, the remote is asked, without a
+    fetch, whether its base is still there -- only it can say the base went
+    elsewhere after the head was counted, while commands ran or a proof's
+    requests were answered -- so the shared ref every other worktree counts from
+    is left as it stands. A local count nobody could take still has the remote
+    asked, and a remote base read elsewhere is movement then too; only both
     readings on `onto` stand. An attempt that recorded no tip proves nothing,
     and is answered first, with nothing read.
     """
@@ -149,16 +114,12 @@ def _prepares_the_candidate(
 
     Read whole even where an early fact already refuses it, so the record
     says what every reading found rather than where this owner stopped
-    looking. The remote is asked through the authenticated branch read, which
-    tells a branch the remote does not carry ("") from a read that established
-    nothing (None) and keeps the scrubbed line saying why.
+    looking.
 
-    `remote` is a reading of the branch the caller has already taken and
-    decided on, and the candidate carries it rather than a second one: the
-    recovery that resumes an interrupted attempt fetches the branch, resolves
-    its head, and classifies the checkout against exactly that head. Whatever
-    the remote does after it is the publication's to find, since the push
-    reads the branch again first.
+    `remote` is what the caller already has for the branch, carried as handed in
+    rather than read again, and not always a reading (`_RewriteCandidate`). Whatever
+    the remote does after it is `rewrite_transport`'s to find, which reads the
+    branch again before it pushes or observes.
     """
     return _RewriteCandidate(
         attempt=attempt,
@@ -192,13 +153,9 @@ def _moved_since(
 ) -> _RewriteRefusal | None:
     """Why `now`, the candidate read again, may not be pushed, or None where it may.
 
-    A head that left the candidate is the moved-candidate refusal. The same
-    head re-read through the candidate's own rule then catches a tree dirtied
-    or a base made unreadable since, and a remote that is no longer on the
-    anchor -- on the candidate itself where an earlier push of it landed, which
-    is refused rather than sent again. Last the base, which may move on its own
-    -- see `_base_moved` -- and which a remote already on the candidate does
-    not excuse: that is a claim of a landing, and a landing over a base that
+    A checkout off the candidate's head is asked first, then what `now` itself refuses.
+    Whether the base still carries its tip is asked last, and a remote already on the
+    candidate does not excuse it: that is a claim of a landing, and a landing over a base that
     no longer carries the replay's tip is no publication to stand on either.
     """
     if now.rewritten_head != candidate.rewritten_head:
@@ -212,14 +169,15 @@ def _moved_since(
 def _base_moved(
     worktree: Path, observed: str, current: str,
 ) -> _RewriteRefusal | None:
-    """Refuse a base ref that no longer carries the tip the replay sits over.
+    """Refuse a base ref not shown to carry the tip the candidate was read over.
 
     Reachability rather than equality, the rule the transfer permit holds a
     rewritten base to, because a base advances on its own: another fetch on
     the same clone moves the ref forward between the reading and the push,
     and the candidate is still a replay onto history the base carries. A tip
     the base no longer contains is a rewind or a repoint, and publishing over
-    it would hand the pull request commits the base branch dropped.
+    it would hand the pull request commits the base branch dropped. An ancestry
+    git could not answer refuses the same way.
     """
     if current == observed:
         return None

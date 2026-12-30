@@ -1,10 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Restore the anchor when a replay's checkout or remote contradicts its record.
+"""Ask for the rollback onto the anchor when a replay's checkout or remote contradicts its record.
 
-The replay recovery refuses unrecorded work and out-of-band rollback.
-The reset must succeed before its abandoned bookkeeping can be cleared;
-announced publications cannot be pushed and announced a second time.
+When it resets and parks is `persistence._reset_clear_and_park`'s to say. The road
+that reaches these is in `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -25,21 +24,12 @@ def _park_rolled_back_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor when the remote was rolled back off this replay.
+    """Ask for the guarded rollback when the remote was rolled back off this replay.
 
-    The record says the pull request carried the commit on this checkout --
-    a receipt naming it, or a transfer that settled on the write behind one --
-    and the remote is not standing on it now. Somebody moved the branch back,
-    and where they moved it to is very often the pre-rebase anchor itself,
-    which is the head a reissued force-push would be leased against. That
-    lease would be satisfied, the push would land, and the rollback would be
-    gone -- the one outcome a lease exists to prevent, reached by a recovery
-    mistaking somebody's undo for its own unfinished work.
-
-    So it is treated as the externally moved remote it is: HEAD goes back onto
-    the anchor so the checkout matches what the pull request has, the anchor
-    is dropped with it, and the issue parks for a human to say which of the
-    two heads the branch is supposed to be on.
+    The record says the pull request carried the commit on this checkout, and the
+    remote is not standing on it now. A retry could overwrite that rollback
+    (`_park_announced_recovery`), so a human says which of the two heads the
+    branch is supposed to be on.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     remote_short = _recovery_notices._short(recovery_snapshot.remote_head)
@@ -73,21 +63,7 @@ def _park_unrecorded_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor when the attempt's own record is in pieces.
-
-    The pinned comment claims a record of what this attempt produced and
-    cannot show it whole -- a member missing, a pull request that is not an
-    identity, a stage no publication is entered from -- or shows it whole and
-    names some OTHER commit. Read as the absence it resembles, the recovery
-    would fall through to the ahead/behind counts and a strictly-ahead
-    checkout would be measured and force-pushed on the strength of a claim
-    nothing could check.
-
-    So the branch goes back onto the anchor, which is the head the remote
-    still carries wherever this refusal is reachable, and the issue parks. The
-    record itself is left where the reset's own rule leaves every damaged
-    group: for a human to repair, not for this tick to guess at.
-    """
+    """Ask for the guarded rollback when the attempt's record is in pieces, or does not name the checkout."""
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
         "issue=#%d auto-rebase recovery: the record of what this attempt "
@@ -117,21 +93,15 @@ def _park_undone_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Finish the rollback that put the branch back, and park what undid it.
+    """Ask for the guarded rollback that finishes the one which put the branch back.
 
-    HEAD is exactly the head the attempt anchored, and the comment says the
-    attempt got further than that: a replay it recorded producing, a mark a
-    finish left, or a permission it never spent. Something put the branch back
-    -- a reset whose own park write was lost, or a hand at the checkout -- and
-    what it left behind is the bookkeeping that reset owed.
+    HEAD is exactly the head the attempt anchored, and the comment carries more than
+    an attempt that got no further leaves (`replay_cleanup._unstarted_attempt`). As a
+    rule something put the branch back -- a reset whose own park write was lost, or a
+    hand at the checkout -- and left behind the bookkeeping that reset owed.
 
-    So the reset is re-run onto the commit the branch is already on. It moves
-    nothing, and that is the point: it is the step the abandoned rollback's
-    own bookkeeping rides, so the debt for a commit no branch has and the
-    permission that will never be spent on it go with it, on the rollback's
-    own terms. The exemption is untouched, since the grant never moved it. A
-    reset git refuses drops none of it, which is the same rule every other
-    park here is held to.
+    So the reset is re-run onto the commit the branch is already on, since the
+    drop of that bookkeeping follows a reset that landed.
 
     The park is what the missing half of that rollback owes a human: nothing
     here can say why the branch went back, and guessing would either rebase
@@ -166,26 +136,12 @@ def _park_announced_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor when a finish announced what the remote has lost.
+    """Ask for the guarded rollback when a finish announced a publication and the remote is off the checkout.
 
-    The announcement mark is written between a finish's notice and its
-    relabel, so a comment carrying one says the push had already landed, the
-    pull request had already been told, and the audit stream had already
-    recorded it. The remote is not standing on the checkout now, so whatever
-    was announced is not what the pull request has: somebody rolled it back,
-    or the checkpoint itself is one something took apart.
-
-    Either way this is the one road a retry may not take. Force-pushing here
-    overwrites the rollback under a lease the anchor satisfies, and the finish
-    behind it announces a second time -- a second notice on the pull request
-    and a second `base_rebased` on the stream for one publication that
-    happened once, with nothing left able to say which of the two describes
-    the head the branch ended on.
-
-    So the branch goes back onto the anchor, which is the head the pull
-    request carries wherever this refusal is reachable, and the issue parks.
-    Read as an absence instead, the mark is exactly the record whose whole
-    purpose is to stop the second announcement.
+    Somebody moved the pull request or the checkout off the publication, or the
+    checkpoint itself is one something took apart. A retry could overwrite a
+    rollback under a lease the anchor satisfies: a remote put back on the
+    anchor is the very head the push is leased against.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     remote_short = _recovery_notices._short(recovery_snapshot.remote_head)

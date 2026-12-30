@@ -2,15 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The question a caller asks immediately before a push leaves this host.
 
-The push transport (`branch_transport._push_branch`) prepares every push the
-same way -- the token, the refusal of a worktree whose own config could send
-a token-bearing push somewhere else, the askpass session -- and each of those
-runs after whatever the caller last established about the worktree. A caller
-whose push is only right while the checkout is still the one it proved hands
-that question in here for the length of the push; the transport asks it after
-every preparation and immediately before `git push`, and whatever it raises
-leaves nothing sent. A push leased explicitly takes no reading between the
-two, so nothing but the command itself follows the answer.
+What the push prepares ahead of the question, and which callers ask one, is in
+`docs/architecture.md#push-path-gitbranch_transport_push_branch`. Whatever the
+question raises leaves nothing sent. A push leased explicitly takes no reading
+behind it, so nothing but the command itself follows the answer.
 
 Kept apart from the transport so the transport stays the one owner of how a
 push is made, and so the question needs no argument every caller of the
@@ -29,7 +24,7 @@ _QUESTION: ContextVar[Callable[[], object] | None] = ContextVar("push_question",
 
 @contextmanager
 def asked_before_the_push(question: Callable[..., object], *args, **kwargs) -> Iterator[None]:
-    """Have `question(*args, **kwargs)` asked immediately before each push made inside the block."""
+    """Have `question(*args, **kwargs)` asked by each admitted branch push inside the block."""
     token = _QUESTION.set(partial(question, *args, **kwargs))
     try:
         yield

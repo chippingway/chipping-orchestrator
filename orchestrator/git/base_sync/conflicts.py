@@ -2,18 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Handing a genuinely conflicted auto-rebase to the stage that resolves it.
 
-`resolving_conflict` is reserved for a rebase that actually left conflicted
-files, so a merely-behind-base branch the orchestrator can rewrite on its own
-never arrives here and the label keeps meaning "a dev agent or a human has to
-look at this". The round counter is seeded only when it is absent, because a PR
-that keeps re-entering has to exhaust the cap rather than restart it, while a
-handed head the last episode's counted round left behind is dropped, since it
-is that episode's claim and not this one's -- and so is the publication record
-a body edit's resume in that episode left beside a report since settled. The
-relabel is what hands the work on -- the refresh runs before the handlers in
-the same tick, so `_handle_resolving_conflict` picks the worktree up
-immediately -- and the pinned state is written after it, so the counter is
-committed by the same call that publishes every other durable field.
+The pinned state is written once, behind the relabel, so the seeded round
+counter, the drop of what the last episode left, and whatever else the tick
+staged land together or not at all. When a rebase takes this route is in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -29,9 +21,6 @@ from orchestrator.workflow.state import WorkflowLabel, stage_name
 
 def _post_conflict_route_notice(context: _ConflictRouteContext) -> None:
     """Announce the conflicted rebase on the PR, best effort."""
-    # Lazy import: the comment owner sits in the workflow layer above this
-    # package, so binding it at module load would make every git-side
-    # import pay for the GitHub client and prompt state it pulls in.
     from orchestrator.workflow.engine import comments as _comments
     spec = context.spec
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
@@ -71,33 +60,20 @@ def _route_pr_worktree_to_resolving_conflict(
 ) -> None:
     """Relabel a PR-having issue to `resolving_conflict` for real conflicts.
 
-    Called by `_handle_failed_auto_rebase` when the auto-rebase left
-    unresolved conflicted files. Seeds `conflict_round` only when
-    absent (so a re-entry preserves the cap counter and a perpetually-
-    stuck PR can't ping-pong indefinitely), posts a PR notice naming
-    the conflicted files, emits the `conflict_round` "entered" audit
-    event, and flips the workflow label so the existing
-    `_handle_resolving_conflict` handler picks the work up on the
-    same tick (the handler runs after the refresh in `tick()`).
+    Attempts the notice on the PR and emits the `conflict_round` "entered" event
+    ahead of the relabel, whether or not the notice was posted.
 
-    `context.pr_head_sha` is the remote PR head SHA at the time the
-    rebase was attempted -- threaded in by the caller from the pull
-    request it rebased -- so the emitted `conflict_round`
-    `action="entered"` record carries the same `sha` field every other
-    emit site populates (`docs/observability.md` documents it as part of
-    the event shape).
+    `context.pr_head_sha` is the PR head the caller read for the rebase it
+    attempted. That event carries it as its `sha`, or no `sha` where it is empty.
     """
-    # Match `_handle_in_review`'s seeding: only initialize `conflict_round`
-    # when absent, so a re-entry preserves the cap counter and a
+    # Seeded only when absent, so a re-entry preserves the cap counter and a
     # perpetually-stuck PR can't ping-pong between handlers indefinitely.
     if context.state.get(_pinned_keys.CONFLICT_ROUND) is None:
         context.state.set(_pinned_keys.CONFLICT_ROUND, 0)
-    # A head the last episode's counted round handed on, left by a write that
-    # never landed, describes that episode's move rather than this one: read
-    # here it would hand the conflicted head straight back to review. The
-    # publication record a body edit's resume left beside a report since
-    # settled is that episode's too, and read here it would park a report of
-    # this one as the account of a commit it never described.
+    # Both are the last episode's. A head its counted round handed on would hand
+    # the conflicted head straight back to review, and the publication record a
+    # body edit's resume left would park a report of this episode as the account
+    # of a commit it never described.
     for spent in (_CONFLICT_HANDED_SHA, *_CONFLICT_RESUME_KEYS):
         if context.state.get(spent) is not None:
             context.state.set(spent, None)

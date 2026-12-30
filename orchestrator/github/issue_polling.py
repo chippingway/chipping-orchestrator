@@ -2,19 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one walk over a repository's issues that a tick is served from.
 
-Two queries under one method: every open issue, and -- on the
-``CLOSED_ISSUE_SWEEP_EVERY_N_TICKS`` cadence -- the closed ones a sweep still
-owes a pass, one query per swept label, asked for by its canonical name. What
-holds them together is the shared number set they all filter through: the
-queries overlap, and a stage handler dispatched twice against one issue in a
+What each query asks for, and on which ticks, is in
+`docs/state-machine.md#pollable-issues-and-finalization` ("Pollable issues and
+finalization"). They all filter through one shared number set, because the
+queries overlap and a stage handler dispatched twice against one issue in a
 tick would act on a record it had just written itself.
-
-Which labels each half asks about is read from ``issues`` rather than restated
-here. Those sets say which closed issues are still owed something, which is a
-statement about issue state that the dispatcher routes on too -- and a router
-has no business reading its vocabulary out of a poller. The same read is what
-puts this owner directly above ``issues`` in the client's mixin chain: the
-link it inherits is the one module it already names.
 """
 from __future__ import annotations
 
@@ -36,9 +28,6 @@ from orchestrator.github.issues import (
 from orchestrator.github.label_moves import GitHubLabelMoveMixin
 from orchestrator.workflow.state import WorkflowLabel
 
-# One walk over both, because both are the same request against the same
-# cadence and the same label cache, and the dispatcher tells the two apart by
-# what it finds on the issue rather than by which query produced it.
 SWEEP_LABELS: tuple[WorkflowLabel, ...] = (
     CLOSED_SWEEP_LABELS + CLEANUP_ROUTE_LABELS
 )
@@ -77,11 +66,7 @@ def iter_new_non_pr_issues(
     issues: Iterable[Issue],
     seen_numbers: set[int],
 ) -> Iterable[Issue]:
-    """Yield unseen non-PR issues while updating the shared number set.
-
-    Every row is classified from what its list page carried, so a walk costs
-    the query's pages and nothing per issue.
-    """
+    """Yield unseen non-PR issues while updating the shared number set."""
     for issue in issues:
         if not _is_pull_request(issue) and issue.number not in seen_numbers:
             seen_numbers.add(issue.number)
@@ -89,15 +74,7 @@ def iter_new_non_pr_issues(
 
 
 class GitHubIssuePollingMixin(GitHubLabelMoveMixin):
-    """The repository-wide issue walk the concrete GitHub client exposes.
-
-    A link in the chain rather than a collaborator standing beside it, on the
-    same terms as every other link: each inherits its neighbour to be composed,
-    not to borrow from it. Nothing here calls an issue method -- the seams the
-    walk reads are the client's own, the repository and the poll counter and
-    the cached label reads -- so an issue operation and a poll can each be
-    changed without disturbing the other.
-    """
+    """The repository-wide issue walk the concrete GitHub client exposes."""
 
     def list_pollable_issues(
         self,
@@ -105,9 +82,8 @@ class GitHubIssuePollingMixin(GitHubLabelMoveMixin):
     ) -> Iterable[Issue]:
         """Yield open issues, plus the closed ones a sweep still owes a pass.
 
-        Two kinds of closed issue, on one cadence: the recoverable ones whose
-        terminal arc has not drained, and the cleanup owners whose ledger may
-        still hold the remote to a branch or a snapshot ref.
+        The closed ones come with the first call and every
+        `CLOSED_ISSUE_SWEEP_EVERY_N_TICKS`-th one after it.
         """
         seen_numbers: set[int] = set()
         self._pollable_calls += 1
@@ -135,16 +111,7 @@ class GitHubIssuePollingMixin(GitHubLabelMoveMixin):
     ) -> Iterable[Issue]:
         """Yield the closed issues still carrying a swept workflow label.
 
-        Each label is asked for by its canonical name and by nothing else, so a
-        closed issue whose only workflow label is a pre-namespace spelling is
-        not reached: that spelling is not a current label, and a sweep exists
-        to finish current work. A label whose lookup fails is skipped for this
-        pass alone, and the next sweep asks for it again.
-
-        The two cleanup states ride the same walk, the same cadence, and the
-        same label cache: an extra pass over them would double the fixed cost
-        the cadence exists to amortize while asking the identical question one
-        tick apart.
+        A label GitHub refuses to look up is skipped for this pass alone.
         """
         for sweep_label in SWEEP_LABELS:
             label_object = self._cached_label(str(sweep_label))

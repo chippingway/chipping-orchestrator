@@ -2,38 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The audit event log read back: the file at `EVENT_LOG_PATH` and every rotated copy of it beside it.
 
-The one reader is `events.filed`, which asks whether an event a lost process
-may have filed is already on the stream. The log has no rotation of its own --
-its operator pairs it with logrotate or an equivalent -- and a rotation
-between the event and the retry that asks for it moves the line out of the
-file at `EVENT_LOG_PATH`. So the copies are read too: every entry in the log's
-own directory named as the log is, or as logrotate names a copy of it -- the
-log's name followed by a dot (`events.jsonl.1`, `events.jsonl.2.gz`) or a
-dash (`events.jsonl-20261012`, its `dateext`) -- a copy compressed with gzip,
-bzip2, or xz read through that decompressor. The log itself is always read
-plain, as its writer appends it, even where its configured name ends as a
-compressed copy's would. An event is found behind a rotation for as long as
-the copy carrying it stays beside the log; a copy the retention deleted, one
-moved to another directory, and a log truncated with no copy kept no longer
-carry what they dropped.
+What counts as a rotated copy, how each is read, and which rotations lose an
+event for good are in `docs/observability.md#audit-event-log-event_log_path`
+("Audit event log").
 
-A rotation can also run while the copies are being read: the log renamed to
-its first copy and created afresh between the listing and the open leaves the
-event in a copy the listing never named, and a copy made and the log
-truncated behind the listing does the same. So a reading counts only where
-the copies held still across it (`_reads`): they are listed again behind the
-read, each name to the file it is, and a name added, removed, or put on
-another file meanwhile reads everything again over the new listing. A
-rotation still moving them after `_READINGS` readings is nobody's answer.
-
-Every copy is read whole, a block at a time, and only the lines naming the
-event are parsed, so a log grown since by any amount still answers. A
-directory never made holds no copy, and a log never written is no copy
+A directory never made holds no copy, and a log never written is no copy
 either: nothing was filed there. Anything else that would not read is
-nobody's answer (None), never an absence: a copy the process may not read, a
-compressed copy whose stream is damaged or still being written, a copy that
-stays listed and cannot be opened -- a dangling link -- and a directory that
-will not list.
+nobody's answer (None), never an absence.
 """
 from __future__ import annotations
 
@@ -60,8 +35,8 @@ _NEWLINE = b"\n"
 # moving them under every reading holds the answer.
 _READINGS = 3
 
-# What opens a copy compressed under each suffix logrotate's compressors leave;
-# any other copy is read as written.
+# What opens a compressed copy, by its suffix; any other copy, one another
+# compressor wrote included, is read as written.
 _DECOMPRESSING = MappingProxyType({".gz": gzip.open, ".bz2": bz2.open, ".xz": lzma.open})
 
 # What a copy that would not read raises: the filesystem's refusals -- a
@@ -151,8 +126,7 @@ def _named_in(event_path: Path, name: str, named: bytes) -> list:
     """The records naming `named` in the copy of the log at `event_path` that `name` names.
 
     The log itself is read as its writer appends it -- plain JSON lines --
-    whatever its configured name ends in; a rotated copy is decompressed where
-    its suffix says logrotate compressed it. A line that does not parse is
+    whatever its configured name ends in. A line that does not parse is
     passed over.
     """
     opens = Path.open

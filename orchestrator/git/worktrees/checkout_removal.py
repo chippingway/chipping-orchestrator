@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Checkout removal after re-reading the identity and the exact commit the verdict cleared.
 
-Both are checked immediately before removal. A checkout no longer proven the
-issue's own -- switched onto another branch, or reached through a symlink --
-and a moved or unreadable HEAD each stop the candidate before any remaining
-artifact can be touched."""
+Where this step stands in the teardown is in
+`docs/configuration.md#cadence-and-budgets` ("What it deletes, and in what
+order").
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -25,20 +25,13 @@ def _checkout_stop(
 ) -> _maintenance_results.MaintenanceReason | None:
     """Whether the checkout is still the issue's own, on the commit that was cleared.
 
-    The last readings before the tree comes down. The identity is read again
-    because the classification's reading of it is seconds old: a checkout
-    switched onto the flat branch, or onto any other, at the very commit that
-    was proved -- or a path swapped for a symlink to another tree -- carries
-    the same commit and is no longer the issue's checkout, so it is answered
-    as an artifact that moved. The commit is read because a linked worktree
-    holds its HEAD and reflog on its own, so removing it takes whatever that
-    HEAD names -- and between the proof and here, an agent committing moves it
-    to something nobody cleared.
+    The identity is read again because a checkout switched onto another branch
+    can carry the same commit and is no longer the issue's checkout, so it is
+    answered as an artifact that moved. The commit is read because of what the
+    removal takes with it (`tip_evidence._checkout_tip`).
 
-    A candidate with no proof for its checkout is refused rather than removed.
-    An eligible verdict always carries one, so reaching this means the two
-    halves disagree, and the only safe reading of that is that nothing was
-    established.
+    A checkout with no proof is refused rather than removed. An eligible
+    verdict carries one, so reaching this means the two halves disagree.
     """
     identity = evidence._checkout_identity(artifacts.spec, artifacts.issue_number, worktree)
     if identity is _models.ProbeAnswer.REFUTED:
@@ -56,17 +49,10 @@ def _checkout_stop(
 def _take_checkouts(
     candidate: _candidates.MaintenanceCandidate, cleared: dict[str, str],
 ) -> _maintenance_results.MaintenanceResult | None:
-    """Take every checkout of this candidate down, or say where the pass stops.
+    """Take every checkout of this candidate down, or say where its teardown stops.
 
-    None is the step being done -- every tree removed, or none of them there in
-    the first place -- and a result is the pass ending on one of them. They all
-    run before any branch because git refuses to delete a branch a worktree
-    still has checked out, so a pass that took the branches first would leave
-    the trees standing and the branches beside them undeletable.
-
-    Only the checkout the scan reported is taken: the issue's own
-    per-repository one. A flat checkout an earlier layout left is no
-    candidate's, so it stays on disk for manual disposition.
+    None is the step being done -- every tree removed, or none reported in the
+    first place -- and a result is the teardown ending on one of them.
     """
     for worktree in candidate.artifacts.worktrees:
         stopped = _take_checkout(candidate, worktree, cleared)
@@ -80,7 +66,7 @@ def _take_checkout(
     worktree: Path,
     cleared: dict[str, str],
 ) -> _maintenance_results.MaintenanceResult | None:
-    """Take one checkout down, or say why the pass stops on it."""
+    """Take one checkout down, or say why the teardown stops on it."""
     stopped = _checkout_stop(candidate.artifacts, worktree, cleared.get(str(worktree)))
     if stopped is not None:
         return _maintenance_results._answered(candidate, stopped, str(worktree))

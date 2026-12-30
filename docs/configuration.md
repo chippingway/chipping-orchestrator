@@ -421,8 +421,9 @@ has parsed, each `target_root` has to be a git checkout ([target checks](#develo
 Each repo can have its own personal access token at `~/.config/<owner>/<repo>/token`, or a single `GITHUB_TOKEN` or
 `ORCHESTRATOR_TOKEN_FILE` covering every listed repo. Worktrees are namespaced `WORKTREES_DIR/<owner>__<name>/issue-N`
 under the [one shared root](#workspace-and-agent-identity) and PR branches are
-namespaced `orchestrator/<owner>__<name>/issue-N`, so two repos with the same issue number cannot collide on disk or on
-the branch ref — important when several `REPOS` entries share a `target_root` (e.g. one local clone with multiple
+namespaced `orchestrator/<owner>__<name>/issue-N`, which keeps two repos with the same issue number apart on disk and on
+the branch ref unless their slugs derive one name ([shared clones](configuration/operations.md#what-it-looks-for)) —
+important when several `REPOS` entries share a `target_root` (e.g. one local clone with multiple
 remotes), where git would otherwise refuse to check the same `orchestrator/issue-N` ref out in two worktrees. Every
 issue works the namespaced forms only. An issue whose pinned record names a pull request with no branch beside it, or
 pins the flat `orchestrator/issue-N` or any other name, is refused before any checkout, agent launch, or push, with
@@ -431,7 +432,7 @@ and cleanup recognize the namespaced forms only too: a flat `orchestrator/issue-
 checkout is never attributed to a repository, and no terminal, late-split, or scheduled cleanup deletes one
 ([artifact ownership](security.md#scheduled-artifact-reclamation)).
 
-Slugs whose repo name contains `.lock`, `..`, or a trailing `.` (all rejected by `git check-ref-format`) get an extra
+Slugs whose repo name contains `..` or ends in `.lock` (both rejected by `git check-ref-format`) or in `.` get an extra
 `__h<16-hex>` suffix on the branch segment so two distinct slugs that would otherwise collapse to the same form (e.g.
 `owner/foo.lock` and `owner/foo_lock`) stay on distinct branches. The worktree directory keeps the readable
 `<owner>__<name>` form because filesystems tolerate these characters; only the branch ref carries the hash.
@@ -663,7 +664,8 @@ examples.
   polling loop, and `chipping-orchestrator run --cleanup-terminal-artifacts` runs one on demand regardless of either.
   Must be `>= 1`: a zero or negative interval would put a host-wide teardown between every pair of polling passes,
   each one holding scheduler admission closed while it proved the host quiet. Nothing is persisted, so a restart
-  costs at most one extra pass — a repeated pass reads the host again and reports whatever is already gone as done.
+  costs at most one extra pass — a repeated pass reads the host again, rediscovers what is still there, and has no
+  result for a candidate with nothing left.
   Raising it only delays how long a finished issue's checkout survives; the pass never blocks workflow progress
   either way, since a host it cannot prove quiet defers the whole pass. An issue whose pinned comment the build
   refuses keeps every artifact on every pass, however it ended, until a human disposes of the record. The setting
@@ -1125,9 +1127,9 @@ maintenance pass (`runtime.artifacts`, cadence `TERMINAL_ARTIFACT_CLEANUP_INTERV
 `TERMINAL_ARTIFACT_CLEANUP_WINDOW`).
 
 The barrier is bounded by what a scheduler knows, and two things sit around it for what it does not. A granted hold
-is a snapshot, so the pass re-reads `state.running`, `scheduler.is_closed()` and its own host-hold budget **twice
-per candidate** — before it is looked at and again as the last thing before its first mutation, since the readings
-in between (the issue, its pull requests, the remote) are where a candidate's seconds go — and it keeps the
+is a snapshot, so the pass re-reads `state.running`, `scheduler.is_closed()` and its own host-hold budget **up to
+twice per candidate** — before it is looked at, and again before the teardown of one that cleared, since the readings
+in between (the issue, its pull requests, the remote) are where most of a candidate's seconds go — and it keeps the
 scheduler's per-candidate `is_active` check underneath as defense in depth. Each candidate is then taken under its
 issue's writer claim, the one every dispatch and the base refresh take, before the issue is read and through the
 teardown: a candidate another holder has, or whose claim cannot be taken at all, is kept with nothing read or touched.
