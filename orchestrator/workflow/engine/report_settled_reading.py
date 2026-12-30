@@ -3,18 +3,11 @@
 """Reading a settled developer report again, where the settlement recorded it.
 
 A settled record says what the pull request carried once; only a fresh reading
-of the exact location says it still does. Asked by whoever would hand work on
-BECAUSE its report already went out, and posting nothing: the content, the
-header a publication of ours went out under, and who wrote it, each held to the
-road the settlement says it took. The implementing stage's publication asks it
-last before its handoff, for the report it settled and for the one a recovery
-would hand on.
-
-`carried_text` asks the same question and returns the answer's TEXT as well,
-for the validating stage's reviewer, which is handed the report it reviews
-rather than left to find one: what it quotes is exactly the revision the
-settlement recorded -- the words re-read from the location, held to the digest
-once more, and nothing cut short.
+of the exact location says it still does: the content, the header a
+publication of ours went out under, and who wrote it, each held to the road
+the settlement says it took. Why the road decides what a digest proves is in
+`docs/state-machine.md#pinned-state` ("Pinned state"). Nothing here posts or
+writes.
 """
 from __future__ import annotations
 
@@ -49,21 +42,14 @@ def still_carries(
 ) -> _pr_reports.ReportPresence:
     """Whether the report a settlement recorded still reads where it settled.
 
-    Held to the road that settled it, since the digest proves a different thing
-    on each. A VERIFIED location is the text itself: it has to hash to the
-    digest still, under an author this deployment trusts, as the verification
-    required. A PUBLISHED report is that text under a header of ours, in a
-    comment: it has to re-render there, written by us, with the text digest
-    and whole header -- pull request, commit, requirements, revision, and the
-    handoff's receipt -- the settlement recorded. So a comment cut down to its
-    bare text is CHANGED though it hashes, and so is a consistent rewrite that
-    keeps the words while claiming another publication; nothing is recognized
-    by a capped ledger of posted ids.
-
-    A record that does not say which road it was is held to what its location
-    allows: a description can only have been verified, and a comment is held to
-    the rendering, the stricter of the two. UNCONFIRMED is a reading nobody
-    could take, of the content or of who wrote it.
+    Held to the road that settled it (`_settled_as`). A VERIFIED location has to
+    hash to the digest still, under an author this deployment trusts. A
+    PUBLISHED report has to re-render there, ours (`_wrote_it_ourselves`), with
+    the text digest and whole header the settlement recorded
+    (`_settled_rendering`). So a comment cut down to its bare text is CHANGED
+    there, and so is a rewrite that keeps the words while claiming another
+    publication; nothing is recognized by a capped ledger of posted ids.
+    UNCONFIRMED is a reading nobody could take, of the content or of who wrote it.
     """
     return _reading(gh, state, current).presence
 
@@ -73,8 +59,7 @@ def carried_text(
 ) -> tuple[_pr_reports.ReportPresence, str]:
     """The reading `still_carries` takes, and the complete report it found.
 
-    The text is what a reviewer is handed, so it is the settled revision
-    itself and nothing near it. A publication's words are the ones out of the
+    The text is the settled revision's own. A publication's words are out of the
     very parse whose header the reading proved, never a later read of the
     comment, which could carry the same words under another header. A
     verified location's are its whole body, since that is what its digest was

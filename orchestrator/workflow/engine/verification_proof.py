@@ -2,49 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Everything a piece of verification evidence has to prove before it is current.
 
-Nothing here is inferred from an absence, for the reason a developer report's
-evidence is not: evidence becomes current only when this owner has PROVED, on
-the tick that settles it, that the pull request it names is open in this
-repository on the recorded branch and standing on the head the evidence is
-written for; that the branch and this checkout stand there too; that the
-tested commit and the target head are commits this repository reads with the
-one tree the run recorded; that the verification context the commands ran
-under is the one configured now; that the review subject is the applicable one
-the review records carry, about that very head, with no developer report still
-owed; that it names the settled developer report as re-read at its recorded
-location and passes every rule a reviewer is handed one under; and that the
-issue's requirements are still the ones the evidence was bound to.
-
-The pull request is read first, through the report domain's own reading, and
-every other reading stands behind it: an ENDED pull request retires the
-transaction, and nothing short of that reading may stand in front of it. The
-rest follow cheapest first -- the context and the recorded subject cost
-nothing, the branch and the objects cost one fetch, the report costs one read
-of its location, and the requirements cost the comment walk the drift owner
-already makes.
+Nothing here is inferred from an absence. The publication is proved ahead of
+the rest of a whole proof, through the report domain's own reading
+(`report_publication_evidence`), since an ENDED pull request is the answer
+whatever else could be said about it. The readings both whole
+proofs share behind it, and their order, are `rest_verdict`'s.
 
 The verdicts are the report transaction's own (`report_evidence_models`), and
-they mean the same here. HOLD is a reading nobody could take. DEFER is a
-structural refusal that a route behind the reconciliation clears -- a push, a
-drift resume, a fresh reviewer, fresh evidence superseding this -- so the tick
-carries on. ENDED retires. PROVED carries the pull request it was proved
-against, since a publication made against another reading would reopen the
-window this evidence exists to close.
-
-One reading is a caller's own: a transaction the finish of a landed base
-rewrite settles while its auto-rebase anchor stands is proved under that
-anchor too (`ProofReading.anchored`), asked behind every other reading, so
-the head it answers for is held to the base tip its replay was made onto both
-before the artifact is posted and again before the settlement
-(`rewrite_finish_settlement`). Every other reader leaves it None.
-
-`recorded_verdict` is the part of that proof the pinned comment answers with
-no request at all -- the recorded subject, the settled report pair as a
-reviewer's reader judges it before reading anything, that report named by the
-subject, and the reader's own rules for handing it beside that subject -- for
-a caller whose whole proof stopped at a reading nobody could take and that
-still has to hear what those records say moved. Its reader is the evidence
-proof of a landed base rewrite (`rewrite_evidence_proof`).
+they mean the same here. What is proved, and what each refusal leaves, are in
+`docs/state-machine.md#pinned-state` ("The verification-evidence transaction").
 
 `configured_context_revision` is the context both witnesses are held to: the
 configured `VERIFY_COMMANDS` and `VERIFY_TIMEOUT`, minted by the verify
@@ -92,15 +58,15 @@ class ProofReading:
     `anchored` is the standing auto-rebase attempt's own proof of the head a
     transaction its finish settles answers for, asked behind every other
     reading of the whole proof, and `rests_on` the records that attempt is
-    pinned as, which every guarded write answering the transaction is decided
-    on beside the evidence's own bound records (`verification_durable.guarded`)
-    -- so an attempt that no longer reads as that finish holds it refuses the
+    pinned as, which every guarded write answering the transaction but a ledger
+    entry attempted alone is decided on beside the evidence's own bound records
+    (`verification_durable.guarded`) -- so an attempt that no longer reads as that finish holds it refuses the
     post, the settlement, and any retirement rather than being adopted by
-    them. Neither
-    is set for any reading but that finish's. `observed`, where that finish
-    hands one, collects every refusal of the binding the answer reads, a bound
-    record read moved among them (`observes`), so a movement read once and put
-    back before anything reads the comment again is still the movement it was.
+    them. Neither is set for any reading but that finish's. `observed`, where
+    a finish hands one, collects the refusals of the binding the answer hands
+    it (`observes`), a bound record read moved among them, so a movement
+    read once and put back before anything reads the comment again is still
+    the movement it was.
     """
 
     gh: GitHubClient
@@ -126,14 +92,15 @@ def rest_verdict(
     binding: _records.EvidenceBinding,
     found: _evidence_models.ReportEvidence,
 ) -> _evidence_models.ReportEvidence:
-    """Everything behind the pull-request reading `found`, which is handed back.
+    """Everything behind the publication reading `found`, which is handed back.
 
     `found` is the one reading that cannot be repeated without changing what
     is being proved, so a caller that had to see it first hands it on here and
-    the proved pull request is what comes back on success. The pinned readings
-    come first, then the checkout, then the report and the requirements, each
-    of which is a request, and the anchor a caller holds the binding to last
-    (`ProofReading.anchored`).
+    the proved pull request is what comes back on success. The context and the
+    recorded subject come first, since they cost no request, then the branch and
+    the objects, then the report at its location, then the requirements, which
+    cost the comment walk the drift owner already makes, and the anchor a caller
+    holds the binding to last (`ProofReading.anchored`).
     """
     if not found.proved:
         return found
@@ -155,19 +122,12 @@ def recorded_verdict(
     """Refuse `binding` on the review and report records `state` carries alone, or None.
 
     Each refusal is one the whole proof makes too, taken with no request at
-    all: the recorded subject (`verification_subject.subject_verdict`), then
-    the settled report pair as a reviewer's reader judges it before it reads
-    anything (`stages/validating/review_report._settled_refusal`, resolved
-    when called) -- the current report readable, on this pull request, and
-    the handoff that settled it describing that very report -- then the
-    subject naming that report's revision and digest, and last the reader's
-    own rules for handing that report beside the subject
-    (`verification_subject._handing_refusal`): about the subject's very head,
-    and written against the requirements the round was due. So a caller whose
-    proof stopped at a reading nobody could take -- the pull request, the
-    branch fetch, the report re-read -- still hears what the records it holds
-    say moved, a report record or handoff gone, out of step, or naming
-    another source head among them.
+    all: the recorded subject, then the settled report pair as a reviewer's
+    reader judges it before it reads anything
+    (`stages/validating/review_report._settled_refusal`), then the subject
+    naming that report's revision and digest, and last
+    `verification_subject._handing_refusal`. So a caller whose proof stopped
+    at a reading nobody could take still hears what the records say moved.
     """
     refused = _subject.subject_verdict(state, binding)
     if refused is not None:
@@ -207,13 +167,13 @@ def binding_verdict(
     binding: _records.EvidenceBinding,
     ahead: Callable[[object], _evidence_models.ReportEvidence | None] | None = None,
 ) -> _evidence_models.ReportEvidence:
-    """The whole proof of `binding`: the pull request read, then everything behind it.
+    """The whole proof of `binding`: the publication, then everything behind it.
 
-    `ahead` is a caller's own reading of the pull request the proof read --
-    the settlement's re-read of its artifact (`verification_settling`) --
+    `ahead` is a caller's own reading of the pull request the proof read,
     asked between that reading and the rest, so every reading the rest takes
-    -- the requirements and the anchor's own proof among them -- lies behind its
-    request; a refusal of its own is the verdict.
+    -- the requirements' comment walk and the anchor's own proof among them --
+    lies behind its request, save what `reading` already holds: the title and
+    body of its issue, and the pinned records. A refusal of its own is the verdict.
     """
     found = _publication.subject_verdict(reading.gh, binding.target.publication)
     if found.proved and ahead is not None:
@@ -227,25 +187,18 @@ def current_evidence_verdict(
 ) -> _evidence_models.ReportEvidence:
     """Prove the current evidence still stands and is still published, or refuse it.
 
-    For a reader about to rely on the current record -- a reviewer handed it,
-    a readiness decision, a docs pass that changed nothing and would keep it,
-    a final-documentation completion naming it (`final_docs_proof`) --
-    rather than for the reconciliation that settled it: a head, a context, a
+    For a reader about to rely on the current record: a head, a context, a
     report, a review subject, or requirements can each move after the
-    settlement, and the artifact can be deleted or edited, and the record
-    alone sees none of it -- and a newer transaction can be
-    recorded, its artifact superseding this one's on the thread. So behind the
-    pull request it has to still be the latest evidence recorded, its handoff
-    and its artifact are read again (`verification_current`), and then the
-    whole proof a settlement takes. An issue with no current evidence defers,
-    since nothing on this road can produce some.
+    settlement, and the artifact can be deleted or edited, and the record alone
+    sees none of it. So behind the pull request that record is held to
+    `verification_current.publication_verdict`, and then to the rest of the
+    proof (`rest_verdict`). An
+    issue with no current evidence defers, since nothing on this road can
+    produce some.
 
     `ahead` is a caller's own reading of the pull request the proof read, as
-    `binding_verdict` takes one -- the final-documentation proof's re-reads of
-    the artifacts a completion rests on (`final_docs_proof`) -- asked behind
-    the publication and ahead of the rest, so the branch, the report, and the
-    requirements are read behind its requests; a refusal of its own is the
-    verdict.
+    `binding_verdict` takes one, asked behind the publication and ahead of the
+    rest.
     """
     current = _settlement.read_current_evidence(reading.state)
     if current is None:

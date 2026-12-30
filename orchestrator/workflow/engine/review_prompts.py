@@ -2,18 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The prompt a fresh reviewer is handed, the developer report inside it included.
 
-The reviewer is the one agent whose prompt quotes a pull request's own content.
-The developer report it reviews beside the diff arrives in the handover's
-subject, resolved and re-read where it settled by the validating stage, and is
-quoted here whole -- between the issue and the commands that inspect the
-branch -- because the thread excerpt above it is bounded and covers the issue
-thread alone, and a reviewer left to fetch the pull request reads whichever
-report it finds. The workflow verification evidence current for that same
-subject, where there is any, arrives beside it and is quoted whole by
-`review_evidence_prompts`, with the declaration the reviewer closes on and the
-layout each failure its numbered findings rest on is entered in. Every
-marker it teaches is the one `completion_verdicts` or `review_verification`
-parses; it teaches none of the developer's report outcomes.
+The developer report the subject carries is quoted whole, between the issue
+and the commands that inspect the branch; why a reviewer is handed it is
+`stages/validating/review_report`'s. Every verdict and verification marker it
+teaches is one `completion_verdicts` or `review_verification` parses; it teaches none of the
+developer's report outcomes. What else a reviewer is handed is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 """
 from __future__ import annotations
 
@@ -59,12 +53,7 @@ def _build_review_prompt(
 ) -> str:
     """The fresh reviewer's prompt, over what its caller resolved for it.
 
-    The handover's subject carries the developer report the reviewer is
-    handed, quoted in full: the reviewer judges the report the pull request
-    carries as well as the diff, and a reviewer left to fetch one reads
-    whichever it finds. No subject, or one without a report, says no report is
-    recorded. The verification block names the subject's head, which is the
-    commit a declaration of commands the reviewer ran has to name.
+    No subject, or one without a report, says no report is recorded.
     """
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
     context = _prompt_context._issue_context(spec, issue, comments_text, specs)
@@ -109,13 +98,9 @@ def _build_review_prompt(
 def _review_report_block(subject: _review_subjects.ReviewSubject | None, repo: str, issue: int) -> str:
     """The developer report a reviewer is handed, or the note that there is none.
 
-    Quoted whole and never cut: a subject's report is the text its caller
-    re-read and held to the recorded digest through
-    `report_settled_reading.carried_text`, so the words below are that
-    revision exactly. Where the subject's requirements are not the ones the
-    report was written against -- a reply on the thread since, which bought
-    this round -- the reviewer is told the issue has moved on rather than left
-    to infer it from two hashes.
+    Quoted whole and never cut. Where the subject names other requirements than
+    the report was written against, the reviewer is told the issue has
+    moved on rather than left to infer it from two hashes.
     """
     if subject is None or subject.report is None:
         return (

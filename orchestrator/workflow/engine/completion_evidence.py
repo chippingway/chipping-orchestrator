@@ -2,16 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a captured completion's invalidation is decided on: the whole reading its proof was taken over.
 
-A capture is proved stale by readings of the pinned comment as much as of the
-issue -- a frozen record moved, a pull request or debt its road answers gone --
-and a human can put any of them back between the proof and the write that acts
-on it. A guarded commit's prerequisites hold the fields a reading carries; a
-field the reading lacks has no value there to hold, so a pull request or debt
-restored by hand would pass them. So the retirement is held to the reading
-whole (`DecidedOn`): the candidate the commit would send, read beside the
-capture it rewrites, has to spell exactly what the proof was taken over, and
-any field moved, restored, or added since refuses it as EVIDENCE_MOVED, for a
-later tick to decide afresh.
+An invalidation names as its commit's prerequisites the fields its reading
+carries, beside the few every capture write is decided on, so any other the
+reading lacks is not among them, and a pull request or debt a human restored
+since would pass. So its candidate is held to the reading whole (`DecidedOn`):
+such a field restored or added since refuses it as EVIDENCE_MOVED, where a
+prerequisite that moved is the commit's own refusal. What invalidates a capture
+is in `docs/state-machine.md#pinned-state` ("The captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -25,7 +22,7 @@ from orchestrator.workflow.engine import completion_commits as _commits
 
 @dataclass(frozen=True)
 class DecidedOn:
-    """The reading an invalidation was decided on, beside the capture; asked of every candidate its commit derives."""
+    """The reading an invalidation was decided on, beside the capture; asked of the candidate its commit would send."""
 
     reading: str
 

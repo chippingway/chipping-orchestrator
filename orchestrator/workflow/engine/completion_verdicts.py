@@ -7,8 +7,7 @@ Both are read out of the agent's last message, both take the LAST match -- so
 a marker quoted from the contract the prompt taught earlier in a long message
 loses to the concluding line -- and both answer `unknown` to anything short of
 the marker they promise. Prose that merely sounds like an outcome ("no changes
-needed") is not the agent committing to one, so the caller parks a human in
-rather than recording a decision nobody made.
+needed") is not the agent committing to one, so it is read as no decision.
 
 Where the two differ is how much shape the marker must have, and that follows
 from what each one says. A review verdict names its own outcome, so an inline
@@ -19,17 +18,13 @@ line, unpunctuated, with the message ending there. The documentation stage's
 other outcome, that docs WERE updated, is not read here at all; it is a fresh
 commit on the branch, which the stage handler sees.
 
-Each parser also returns the slice above its marker, because that body is the
-part a human is shown -- the reviewer's requested changes quoted onto the pull
-request, the one line justifying a no-change -- while the marker itself is
-vocabulary this module owns and the thread never needs.
+What a reviewer declares about verification has markers of its own on
+`review_verification`, and a declaration above the verdict is still in the body
+returned here, unread.
 
-What a reviewer declares about verification is not read here. It has markers
-of its own on `review_verification`, which asks this module's review pattern
-only to refuse a declaration holding a verdict, so a verdict is never kept as
-evidence. The review body is returned with that declaration still in it,
-exactly as written; setting it aside for the human reading the findings is
-`review_findings`' job, so this slice stays the reviewer's own text.
+What each stage does with its marker is in
+`docs/state-machine.md#_handle_validating-label-workflowvalidating` and
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting`.
 """
 from __future__ import annotations
 
@@ -53,8 +48,8 @@ def _parse_review_verdict(last_message: str) -> tuple[str, str]:
 
     Returns (verdict, body_above_marker). verdict is one of "approved",
     "changes_requested", or "unknown" (no marker found). body_above_marker is
-    the slice of last_message before the marker, used as PR-comment text for
-    the changes-requested case.
+    the slice of last_message before the marker, without the whitespace it ends
+    on, or the whole of last_message for "unknown".
     """
     if not last_message:
         return _VERDICT_UNKNOWN, ""
@@ -79,19 +74,15 @@ def _parse_documentation_verdict(last_message: str) -> tuple[str, str]:
         the marker, suitable for surfacing the agent's one-line
         justification on the issue.
       * `("unknown", last_message)` -- no valid final marker present.
-        The caller MUST park rather than treat this as success;
-        deliberately rejected variants include:
+        What a run that made no commit then comes to is
+        `stages/documenting/outcomes._dispose_documenting_clean`'s to say.
+        Deliberately rejected variants include:
           - ambiguous prose like "no changes needed";
           - inline references such as
               "I cannot conclude DOCS: NO_CHANGE because ...";
           - non-final markers followed by further content, e.g.
               "DOCS: NO_CHANGE\nBut I have a question.";
           - markers with trailing punctuation like "DOCS: NO_CHANGE.".
-
-    The `"updated"` outcome (docs were modified) is signalled by a fresh
-    commit on the branch (any subject; the prompt mandates no `docs:`
-    prefix) and is detected at the stage handler level rather than
-    here -- this parser only resolves the no-commit branch.
     """
     if not last_message:
         return _VERDICT_UNKNOWN, ""

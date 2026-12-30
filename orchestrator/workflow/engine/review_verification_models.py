@@ -2,26 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a completed reviewer run may declare about verification.
 
-A reviewer closes on a `VERDICT:` line about the diff. What it says about
-verification is a separate declaration with markers of its own, so neither
-reading can stand in for the other. A declaration takes one of two forms. A
-RUN block names the commit it verified and the commands the reviewer ran, as
-it declares them, each with the exit status it observed and whatever output it
-quoted, between an opening and a closing marker line, because only an explicit
-close shows the list was not cut short. A REUSED line names the revision of the
-current workflow verification evidence the reviewer inspected instead of
-running anything itself.
+The two forms a declaration takes, a RUN block and a REUSED line, are "The
+reviewer verification contract" at
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`. The block
+has a closing marker line for the reason a report's has (`report_outcome_models`).
 
-The reviewer is the only witness to either. The orchestrator never observed
-those commands run, so an accepted declaration carries every fact exactly as
-the reviewer wrote it, labeled reviewer-reported and bound to the reviewer run
-and the commit it was handed -- nothing is counted, normalized, or inferred
-from it.
+The reviewer is the only witness to a RUN block's commands: the orchestrator
+never observed them run. A REUSED line says only which evidence the reviewer
+inspected; who witnessed that evidence's commands is its own record's to say
+(`verification_records.EvidenceBinding.source`). Either declaration, accepted,
+is labeled reviewer-reported and bound to the reviewer run and the commit it
+was handed, and nothing is counted or inferred from it here.
 
-Everything else a run can end in is a refusal. Five are the run itself falling
-short and are decided before its message is read, three are about the message
-of a run that completed. The spellings live here, apart from the parser, so a
-prompt that teaches them names the same source the parser reads.
+The spellings live here, apart from the parser, so a prompt that teaches them
+names the same source the parser reads.
 """
 from __future__ import annotations
 
@@ -41,17 +35,12 @@ _REVIEWER_REPORTED = "reviewer_reported"
 class _VerificationRefusal(StrEnum):
     """Why a reviewer run earns no verification evidence.
 
-    The first five are the run not completing, in the order they are asked:
-    never started, killed by the shutdown sweep, timed out, refused by its
-    provider, exited nonzero. Whatever such a run's last message says, it is
-    not a declaration anybody finished.
+    The first five are the run not completing, as
+    `report_outcome_models._ReportRefusal` tells them apart.
 
     The last three are the last message of a run that DID complete. `MISSING`
     is a reply that never declared anything. `MALFORMED` is one that reached
-    for the contract and missed: a block left open or truncated, one listing
-    no command, a command without exactly one exit status, a commit or
-    revision out of shape, two declarations or two forms at once, a marker
-    line that may render as code, or a verdict inside the block. `STALE` is a
+    for the contract and missed (`review_verification`). `STALE` is a
     well-formed declaration about something other than what the reviewer was
     handed: another commit, or evidence that is not the current revision.
     """
@@ -92,17 +81,17 @@ class _ReviewerSource:
 
     @property
     def provenance(self) -> str:
-        """The facts were reported by the reviewer, never observed here."""
+        """The declaration is the reviewer's own report, whichever form it takes."""
         return _REVIEWER_REPORTED
 
 
 @dataclass(frozen=True)
 class _ReportedCommand:
-    """One command the reviewer says it ran, verbatim.
+    """One command the reviewer says it ran.
 
-    `command` is the text as written, `exit_status` the status the reviewer
+    `command` is the text its line names, `exit_status` the status the reviewer
     stated, and `output` the lines it quoted beneath them, or empty when it
-    quoted none.
+    quoted none; what is kept of each is `review_verification`'s to say.
     """
 
     command: str

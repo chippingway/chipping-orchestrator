@@ -10,34 +10,9 @@ approved -- so a verdict is recorded against all four, and nothing keyed on a
 commit alone may stand in for a review of a report that commit has since
 acquired.
 
-Three records, written by the validating stage and read wherever a review or an
-approval is about to be acted on. `review_subject` is the subject a reviewer
-was handed, written beside the reviewer spec before the spawn so an operator
-can read which report a round saw. `review_returned_subject` is the same
-subject written again in the write a reviewer that RETURNED makes, which is the
-one of the two a refused launch or a death before the spawn never leaves.
-`review_approved_subject` is the subject an approval covers, written once the
-local verify gate has passed, and recording it RETIRES the ready ping, a ping
-still pending, and the final-docs verdict an earlier approval left: all are
-keyed on the head alone, so on an unchanged commit they would advertise the new
-report as already reviewed, documented, and announced.
-`ReviewSubject.widest` is the subject any of them is at its widest, which a
-developer report's acceptance leaves room for
-(`stages/validating/review_records.py`), and `ReviewSubject.is_on_pull_request`
-whether a run's pull request is, read as a recorded one, the one a subject is
-on (`stages/validating/review_disposition.py`).
-
-`approval_covers_current` is the question every reader of an approval asks:
-whether the report this issue records as current is still the one the approval
-was given. It compares the pinned records and reads nothing from GitHub, so a
-report edited in place at its location is a question for a fresh reading of
-that location (`stages/validating/review_coverage.py`), never for these
-records. The in_review stage, which would advertise the approval to a human,
-asks the same of the requirements the approval was given
-(`stages/in_review/state.py`). Only an approval record read whole covers
-anything: one missing, written `null`, or in any shape its reader refuses names
-no subject the approval was of -- whether or not a report has settled since --
-so the issue goes back to a reviewer rather than past one.
+The three records spelled here, who writes each and when, and what an approval
+is held to, are under `review_subject` at `docs/state-machine.md#pinned-state`
+("Pinned state").
 """
 from __future__ import annotations
 
@@ -52,16 +27,15 @@ from orchestrator.typed_values import (
 )
 from orchestrator.workflow.engine import report_settlement_state as _settlement
 
-# The subject the latest reviewer was handed.
+# The subject the latest reviewer launch was for, written before the spawn so an
+# operator can read which report the round is about.
 REVIEW_SUBJECT = "review_subject"
 
 # The subject the latest approval covers.
 APPROVED_SUBJECT = "review_approved_subject"
 
-# The subject the latest reviewer that RETURNED was handed. `review_subject`
-# goes down ahead of the launch, so a launch the run budget refused, or a
-# process that died before the spawn, leaves one no reviewer ever read; this
-# one goes down only in the write a returned reviewer's round makes.
+# The subject the latest reviewer that RETURNED was handed: `review_subject` goes
+# down ahead of the launch, so it may name one no reviewer ever read.
 RETURNED_SUBJECT = "review_returned_subject"
 
 _PR = "pr"
@@ -95,11 +69,12 @@ _DOCS_RECEIPT = ("docs_settled_sha", "docs_settled_lease")
 
 @dataclass(frozen=True)
 class ReviewReport:
-    """The complete developer report one reviewer is handed, as re-read.
+    """The developer report one review answers to.
 
-    `text` is the whole settled revision -- never an excerpt -- and the members
-    beside it say what that report claims to be about, so the prompt can tell
-    the reviewer where the branch or the requirements have moved past it.
+    `text` is the whole settled revision, re-read -- never an excerpt -- where
+    a reviewer is handed it, and empty where a subject is built for its
+    identity alone. `source_sha` and `requirements_revision` are the commit and
+    requirements that report claims to be about, whatever the subject stands on.
     """
 
     text: str
@@ -114,10 +89,8 @@ class ReviewReport:
 class ReviewSubject:
     """The pull request, head, requirements, and report one review is of.
 
-    `report` is None for a subject with no developer report. No reviewer is
-    handed one -- `stages/validating/review_report.py` refuses a pull request
-    with no report -- but the shape still reads back as a subject, and a
-    report settling after it is a change to it.
+    `report` is None for a subject with no developer report, a shape that still
+    reads back as a subject.
     """
 
     pr_number: int | None
@@ -127,7 +100,10 @@ class ReviewSubject:
 
     @property
     def report_identity(self) -> tuple:
-        """The pull request and the report revision, as an approval compares them."""
+        """The pull request number, the report revision, and the report's content digest, as an approval compares them.
+
+        The last two are None for a subject with no report.
+        """
         if self.report is None:
             return (self.pr_number, None, None)
         return (
@@ -174,11 +150,7 @@ class ReviewSubject:
 
     @classmethod
     def identity_recorded_in(cls, recorded: object) -> tuple | None:
-        """The pull request and report revision a `recorded` object names, or None.
-
-        None wherever `_RecordedSubject.read` refuses the record, so an
-        identity is only ever read off a subject whose every member reads.
-        """
+        """The `report_identity` of `recorded`, or None where `_RecordedSubject.read` refuses it."""
         whole = _RecordedSubject.read(recorded)
         if whole is None:
             return None
@@ -186,22 +158,13 @@ class ReviewSubject:
 
     @classmethod
     def commit_recorded_in(cls, recorded: object) -> str | None:
-        """The head a `recorded` object names, or None.
-
-        None wherever `_RecordedSubject.read` refuses the record, so a head is
-        only ever read off a subject whose every member reads.
-        """
+        """The head a `recorded` object names, or None where `_RecordedSubject.read` refuses it."""
         whole = _RecordedSubject.read(recorded)
         return None if whole is None else whole.commit
 
     @classmethod
     def requirements_recorded_in(cls, recorded: object) -> str | None:
-        """The requirements revision a `recorded` object names, or None.
-
-        None wherever `_RecordedSubject.read` refuses the record: requirements
-        read off a subject short of its head or its report would be an
-        approval's requirements nobody can say the approval was given.
-        """
+        """The requirements revision a `recorded` object names, or None where `_RecordedSubject.read` refuses it."""
         whole = _RecordedSubject.read(recorded)
         return None if whole is None else whole.requirements_revision
 
@@ -231,7 +194,7 @@ class _RecordedSubject:
     def read(cls, recorded: object) -> _RecordedSubject | None:
         """Every member a recorded subject names, read together, or None.
 
-        Read whole or not at all, like every pinned record: exactly the members
+        Read whole or not at all: exactly the members
         `ReviewSubject.recorded` writes, each in the shape it spells them -- a
         pull request that is a number or `null` for none, a requirements
         revision that is a whole digest or "", and the report's revision and
@@ -279,19 +242,11 @@ def record_reviewed(state: PinnedState, subject: ReviewSubject) -> None:
 def record_approved(state: PinnedState, subject: ReviewSubject) -> None:
     """Stage the subject an approval covers, and retire the stamps it replaces.
 
-    The docs verdict, the ready ping, and a ping still pending are each keyed
-    on a head, and a new approval can be of the head they already name. Left
-    standing, the verdict would let the merge gate read the head as documented
-    before this approval's docs pass ran, the ping would keep that gate silent
-    over the report the approval was for, and the pending ping would have the
-    gate take a comment an earlier approval's ping left on the thread for this
-    approval's own. So does the receipt an earlier approval's docs pass left
-    unfinished, with the lease beside it: it names a commit that pass
-    published, which can be the very head this approval is of, and left
-    standing the documenting stage would finish that pass from it -- entered
-    on the head the earlier approval was of -- in place of the pass this one
-    buys. Each is dropped only where it is set, so an issue that never carried
-    one is not given the key. The caller writes.
+    The docs verdict, the ready ping, a ping still pending, and the receipt and
+    lease an earlier approval's docs pass left unfinished are each keyed on a
+    head, and a new approval can be of that very head, so any left standing
+    would be read as this approval's own. Each is dropped only where it is set,
+    so an issue that never carried one is not given the key. The caller writes.
     """
     state.set(APPROVED_SUBJECT, subject.recorded())
     for stamp in (_pinned_keys.DOCS_VERDICT, _READY_PING_SHA, _READY_PING_PENDING, *_DOCS_RECEIPT):
@@ -302,9 +257,11 @@ def record_approved(state: PinnedState, subject: ReviewSubject) -> None:
 def approval_covers_current(state: PinnedState) -> bool:
     """Whether the recorded approval was given the report recorded as current.
 
-    The pull request and the report revision have to agree -- no report on
-    either side is agreement, one report on one side is not -- and a record
-    on either side that does not read whole agrees with nothing. An approval
+    Only the pinned records are compared, so a report edited in place at its
+    location is for a fresh reading of it (`stages/validating/review_coverage.py`).
+    The two report identities (`ReviewSubject.report_identity`) have to agree -- no report on
+    either side is agreement, one report on one side is not -- and an approved
+    subject or a current report that does not read agrees with nothing. An approval
     with no record at all is one of those: nothing identifies what it was of,
     so it covers no report, and no issue without one either.
     """
@@ -313,12 +270,12 @@ def approval_covers_current(state: PinnedState) -> bool:
 
 
 def _current_identity(state: PinnedState) -> tuple | None:
-    """The pull request and the report recorded as current, or None for damage.
+    """The pull request and the report recorded as current, or None where a report is claimed and cannot be identified.
 
-    Asked of the settled records as CLAIMS first, for the reason every guard
-    over them is: a record nobody can read is not an issue without a report,
-    and read as one it would match an approval that saw none. A current report
-    about another pull request than the one pinned is no report of this one.
+    No report is an answer only where neither settled key is claimed, since
+    read off a damaged record it would match an approval that saw none. Under
+    either claim, the current report has to read, and to be about the pull
+    request pinned. What the handoff holds is not read.
     """
     pr_number = _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
     if not _settlement.carries_settled_record(state):

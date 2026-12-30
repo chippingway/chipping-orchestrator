@@ -4,22 +4,16 @@
 
 Current evidence carries the whole binding, because it is what a later reader
 proves against the world before relying on it and what a carry-forward is
-decided from. A handoff carries only what says WHICH transaction finished --
-the receipt, the pull request, the revision, and the head -- since the artifact
-itself stays on the pull request and a second copy on the pinned comment would
-only be a second thing to disagree with it. A history entry is written by
+decided from. A handoff carries the members `verification_records.EvidenceHandoff`
+declares. Neither carries the commands, since a second copy beside the
+artifact's could only disagree with it. A history entry is written by
 `verification_history_fields` over the same binding, and the members
-`record_members` reads here for both. Every key is spelled once, by
-`verification_record_keys` or, for the members a report record writes the same
-way, by `report_record_keys`.
+`record_members` reads here for both.
 
-Every reader here refuses what its own writer would not have produced, and
-answers None for it. The handoff is written and read through the spelling a
+Every reader here answers None where a member it reads is not as its own writer
+spells it. The handoff is written and read through the spelling a
 developer report's handoff shares (`handoff_fields`), with what differs
-between the two named in this owner's row of it (`HANDOFF`). The state owner above decides
-what a refusal means for each record, which differs: an unreadable current
-record is no current evidence, and an unreadable handoff proves no
-transaction finished.
+between the two named in this owner's row of it (`HANDOFF`).
 """
 from __future__ import annotations
 

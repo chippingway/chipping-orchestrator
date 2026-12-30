@@ -3,90 +3,12 @@
 """Settle a published verification artifact in the one guarded commit that makes it current.
 
 The settlement proves the whole binding once more before it declares anything
-current, because a post is long enough for any of it to move: another road can
-settle a later report or record another review subject on the pinned comment
-meanwhile, and a human can close, pause, or end the issue. So the issue is read
-afresh and has to be live work still (`verification_live_work`) -- where it is
-not, nothing at all is written -- and the label the settlement is recorded
-under is read off that same issue. The pinned comment is read afresh and has
-to carry every bound record exactly as the state in hand does
-(`verification_durable`) -- and every record the reading rests on beside them
-(`verification_proof.ProofReading.rests_on`), a standing auto-rebase attempt
-among them -- and then the whole proof is taken again over them. The pull
-request comes first, and right behind it the artifact itself is read again at
-the comment it landed as and has to be exactly the one this transaction
-publishes: the post is long enough for a human to edit or delete it, and
-evidence declared current over an artifact the pull request no longer shows is
-evidence nobody can be shown. A carry that copied settled evidence's
-transcript is held to that source the same way: the evidence it copied still
-current, its artifact still saying what was copied
-(`verification_current.copied_source_verdict`). Those re-reads are requests,
-so every other reading of the proof is taken behind them -- the checkout and
-trees, context, recorded review subject, settled report at its location,
-requirements, and the landing and base a standing auto-rebase anchor holds the head to
-(`verification_proof.ProofReading.anchored`) -- and a requirement edited or a
-base advanced while the artifact was re-read refuses the settlement. Those
-readings are requests too, so the comment is read once more behind them and
-has to still carry every bound record as the proof read it -- a review subject
-removed or replaced meanwhile, the approval a carried binding answers through
-among them, is kept and refuses the settlement. Every one of those requests
--- the settled report's re-read above all -- is long enough for a human to
-edit or delete the artifact too, so behind them it is re-read once more and
-has to still be exactly this transaction's. The readings no guarded commit
-holds are taken last of all, behind that, in the order that leaves none of
-them in front of a request (`verification_unguarded`): the anchor's landing and
-base asked again, then the issue fetched once more -- still live work, and its
-requirements hashed over that very reading rather than one taken before the
-anchor's requests -- and the configuration read once more last, so an edit, an
-advance, or a command configured otherwise while those requests were answered
-refuses it too. Every
-refusal of the binding read along the way, a bound record read moved among
-them, is kept the moment it is read for a caller that collects them
-(`verification_proof.ProofReading.observed`), whatever a reading behind it --
-one nobody could take among them -- comes to.
+current, because a post is long enough for any of it to move, and commits over
+the pinned comment as last read.
 
-Then ONE guarded commit (`pinned_commit.commit`) installs it, composed over
-that last reading and guarded by it: the evidence that was current goes into
-history as superseded, this one becomes current, the handoff names its
-receipt, the pending record is dropped, the revision floor stays where the
-transaction's own record raised it, and the artifact's comment id enters the
-ledger. The commit reads the comment once more and lays exactly those fields
-over it only where every bound record still reads as the proof read it,
-keeping every other field -- a usage total, a watermark, another domain's
-record -- as it finds it, and merging the ledger entry into whatever ledger it
-finds (`verification_comments.MERGED_LEDGER`). The whole candidate is measured
-against what one comment holds before anything goes out. The room was proved
-before the post (`verification_publishing`), but the post is long enough for
-another road to fill the comment with fields this settlement does not own;
-such a commit is refused before anything goes out, with the transaction owed
-for a later tick to find by its receipt once the room is back.
-
-A settlement replayed after a crash in front of the commit finds the artifact
-by its receipt and makes the same commit again; one whose commit went out and
-was never confirmed holds, and the next tick finds either nothing owed or the
-same transaction to settle, over the same artifact. Neither posts a second
-artifact or writes a second history entry.
-
-Wherever the settlement does not land over a comment that still reads -- the
-binding refused over it, or the commit refused for a record that moved, a
-comment that moved under the edit, or a lack of room -- the artifact's ledger
-entry is committed alone (`verification_comments.records_the_artifact`), since
-the tick that next proves the world may defer before it ever reads the thread
-again; where that entry finds the comment unreadable, replaced, or no longer
-parsing, or goes out unconfirmed, the tick holds, since nothing behind the
-reconciliation may act on a record nobody can say. A refusal of the binding
-short of a reading nobody could take abandons a carry instead, with the
-approval it was recorded for, in one guarded commit that records that entry
-too, staged on and guarded by the comment read behind the proof
-(`verification_carries`) -- and only while that comment still carries every
-bound record as the tick read it, since a record another road moved ahead of
-the proof or during it refuses what the tick decided over rather than the
-binding. Where that abandonment is not made, or does not land over a comment
-that still reads, the carry stays owed and the entry is committed alone. A
-transaction a landed base rewrite's finish settles while its anchor stands is
-abandoned on the same terms as a carry
-(`verification_carries.abandons_on_refusal`). A settlement commit that did not
-land never abandons one, since nothing refused the binding.
+The order the readings are taken in, what the commit owns, and what each
+refusal leaves are in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction").
 """
 from __future__ import annotations
 
@@ -121,7 +43,7 @@ log = logging.getLogger("orchestrator.workflow")
 # publication prepares the same commit ahead of the post.
 SETTLES = (*_records.EVIDENCE_RECORDS, *_verification_comments.MERGED_LEDGER)
 
-# What abandoning a carry whose binding was refused may write: the
+# What abandoning a transaction whose binding was refused may write: the
 # abandonment's own fields, and the ledger entry its artifact takes.
 ABANDONS_RECORDING = (*ABANDONS, *_verification_comments.MERGED_LEDGER)
 
@@ -131,11 +53,13 @@ def settles(
     pending: _records.PendingEvidence,
     comment_id: int,
 ) -> bool:
-    """Declare one published transaction current, in one guarded commit, or leave it owed; True holds the tick.
+    """Declare one published transaction current in one guarded commit, or leave it owed or abandoned; True holds.
 
     Composed over the pinned comment as it stands behind the whole proof
     rather than the state in hand, and committed only over a comment still
-    carrying every bound record as that reading did.
+    carrying every bound record as that reading did. Nothing is written where
+    the issue or the comment will not read again, or the issue reads again as
+    no longer live work.
     """
     fresh = _unguarded.live_issue(reading)
     if isinstance(fresh, ReportEvidence):
@@ -159,31 +83,16 @@ def _proof_refusal(
     pending: _records.PendingEvidence,
     comment_id: int,
 ) -> tuple[PinnedState | None, ReportEvidence | None]:
-    """The comment read behind the whole proof, and the refusal the binding earns over it.
+    """The pinned comment as last read, and the refusal the binding earns over it.
 
-    The comment has to carry every bound record as the state in hand does
-    (`verification_durable`), and then the whole proof is taken again over it
-    and the fresh issue: the pull request, the artifact re-read on it right
-    behind that reading, and then everything else -- the checkout and trees,
-    the context, the recorded review subject, the settled report re-read at
-    its location, the requirements, and the landing and base a standing anchor holds the
-    head to -- so the re-read of the artifact is a request every one of those
-    readings lies behind. Those are requests of their own, long enough for
-    another road to record, replace, or remove a review subject -- the
-    approval record a carried binding answers through among them -- or settle
-    a report, so the comment is read once more behind them and has to still
-    carry every bound record exactly as the proof read them. Behind that
-    (`_behind_the_proof`) the artifact is re-read once more, since every one of
-    those requests is long enough to edit it too, and then come the readings
-    the settlement's guarded commit does not hold
-    (`verification_unguarded.unguarded_refusal`): the anchor's landing and
-    base, then the issue fetched again and its requirements hashed over that
-    reading, and the configuration last -- the commit behind them is the only
-    request left. That last comment reading is the one the
-    settlement is composed over and guarded by, and the one a refusal leaves
-    anything on; None where it will not read, and where the issue read last is
-    no longer live work, which leaves nothing written. Every comment reading is
-    held to the records the reading rests on as well (`ProofReading.rests_on`).
+    The comment has to carry every bound record as the state in hand does, and
+    once more, behind the whole proof taken over it, as that proof read them:
+    the proof's requests are long enough for somebody to edit one of them -- the
+    approval record a carried binding answers
+    through among them. The last reading is the one the
+    settlement is composed over and guarded by, and the one an abandonment is
+    staged on; None where it or the issue read last will not read, and where
+    that issue is no longer live work, which leaves nothing written.
     """
     durable, refused = _durable.durable_comment(reading.gh, fresh, reading.state, reading.rests_on)
     reading.observes(refused)
@@ -212,15 +121,10 @@ def _behind_the_proof(
 ) -> tuple[PinnedState | None, ReportEvidence | None]:
     """What the readings behind the whole proof and the comment's re-read refuse, over `durable`; or None.
 
-    The artifact is read once more first (`_artifact_refusal`): the proof's
-    own requests -- the settled report's re-read among them -- and the
-    comment's are long enough for a human to edit or delete it, and the
-    earlier re-read, ahead of them, saw none of that. Then the readings the
-    settlement's guarded commit does not hold
-    (`verification_unguarded.unguarded_refusal`), so an issue edited or a
-    command configured otherwise while the artifact was read again refuses it
-    too. The comment is None where the issue read last would not read or is
-    no longer live work, which leaves nothing written.
+    The artifact is read once more first (`_artifact_refusal`), then the
+    readings no guarded commit holds (`verification_unguarded`). The comment
+    is None where the issue read last would not read or is no longer live
+    work, which leaves nothing written.
     """
     edited = _artifact_refusal(reading, pending, pull_request, comment_id)
     reading.observes(edited)
@@ -239,11 +143,10 @@ def _artifact_refusal(
     """Refuse an artifact that is no longer exactly this transaction's at `comment_id`, or None.
 
     A thread nobody could read holds; an artifact gone, edited, or any other
-    defers with the transaction owed, for the next publication lookup to find
-    it again by its receipt -- or post it again where it is gone. Behind it,
+    defers, for the next publication of a transaction left owed to look for
+    it by its receipt again, and post it where it is gone. Behind it,
     the source a carry copied its transcript from is read again on the same
-    pull request (`verification_current.copied_source_verdict`): the post is
-    long enough for a human to edit or delete that one too.
+    pull request (`verification_current.copied_source_verdict`).
     """
     presence, found = reading.gh.reread_verification_artifact(pull_request, comment_id)
     if presence is _pr_reports.ReportPresence.UNCONFIRMED:
@@ -269,14 +172,12 @@ def _commits(
     """Make `pending` current in one guarded commit composed over `latest`; True where the tick holds.
 
     Where it lands, a copy of the reading it landed as becomes the state in
-    hand, for the stage behind the reconciliation to read, and the reading that
-    state is synced with (`pinned_adoption.adopts`), so a guarded commit behind
-    it counts none of it as the tick's own move. Where it does not, the
-    transaction stays owed and the artifact's ledger entry is committed
-    alone; a carry is never abandoned for a commit that did not land, since
-    nothing refused its binding. One that went out and was never confirmed
-    holds, since the comment may read either way, and so does a ledger entry
-    that meets a comment nobody can read as the one this tick read.
+    hand (`pinned_adoption.adopts`). Where it is refused nothing is abandoned,
+    a carry included, since nothing refused its binding; only where that refusal
+    does not hold the tick is the artifact's ledger entry attempted in a commit
+    of its own (`verification_comments.records_the_artifact`). Which refusals
+    hold it is `verification_durable.refusal_of`'s to say, and a settlement this
+    build will not store holds it too.
     """
     composed = settled_state(latest, pending, comment_id, label)
     if composed is None:
@@ -319,29 +220,19 @@ def _leaves_it_owed(
     comment_id: int,
     refused: ReportEvidence,
 ) -> bool:
-    """Leave on the comment what a refused binding owes it, the artifact's entry or a carry's abandonment; True holds.
+    """Leave on the comment what a refused binding owes it, the artifact's entry or an abandonment; True holds.
 
-    The artifact is on the thread whatever was refused, so its ledger entry
-    is committed over the comment as it stands
-    (`verification_comments.records_the_artifact`); a comment that entry
-    finds nobody can read as the one this tick read holds the tick, whatever
-    the binding was refused for. A carry whose binding was refused on
-    anything but a reading nobody could take -- or a transaction settled under
-    a standing auto-rebase anchor (`verification_carries.abandons_on_refusal`)
-    -- goes into history instead, with
-    the approval it was recorded for and that ledger entry, in one guarded
-    commit staged on `latest`, the comment read behind the proof, and guarded
-    by it (`ABANDONS_RECORDING`, `verification_carries`): a record another
-    road moved after that reading refuses it, every field it does not own is
-    kept as the comment carries it, and the ledger entry is merged into
-    whatever ledger it finds. Only where `latest` still carries every bound
-    record as the tick read it, though: a record another road moved ahead of
-    the proof or during it is a refusal of what the tick decided over, not of
-    the binding, so the carry stays owed for the next tick to decide over
-    what the comment carries then, with the ledger entry committed alone --
-    as it is wherever the abandonment does not land over a comment that still
-    reads. Where it lands, a copy of the reading it landed as becomes the state
-    in hand, and the reading that state is synced with (`pinned_adoption.adopts`).
+    The artifact was posted whatever was refused, so its ledger entry
+    is attempted over the comment as it stands, and what came of that is
+    `verification_comments.records_the_artifact`'s to say. For a transaction
+    `verification_carries.abandons_on_refusal` names, what
+    `verification_carries.abandons` stages is committed instead, that ledger
+    entry with it, in one guarded commit over `latest`; whether the transaction
+    left with it is that function's to say. Only where the refusal does
+    not hold and `latest` still carries every bound record as the tick read it,
+    though; otherwise nothing is abandoned and the ledger entry is
+    attempted alone. An abandonment refused without holding falls back to that
+    attempt too; one that holds ends here.
     """
     moved = _durable.guarded(reading.state, (), reading.rests_on).moved(latest.state_data)
     if refused.holds or moved or not abandons_on_refusal(pending, anchored=reading.anchored is not None):
@@ -370,8 +261,8 @@ def _leaves_it_owed(
 def _label_of(fresh: Issue) -> WorkflowLabel | None:
     """The workflow label `fresh` carries, which the settlement is recorded under, or None where it will not read.
 
-    Fail-closed: a settlement raising out of a lazy label read would leave the
-    artifact published and the transaction still owed.
+    Never raised out of: a settlement raising out of a lazy label read would
+    leave the artifact published and the transaction still owed.
     """
     try:
         return _labels.workflow_label(fresh)

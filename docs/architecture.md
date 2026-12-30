@@ -1078,9 +1078,10 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   and a fresh run or a proved carry recorded as the evidence transaction's pending record, which the finish then
   publishes and settles itself, through the reconciliation's own answer, with the attempt still standing, its proof
   held to the base, and the anchor's landing and base, the issue's requirements, and the configuration read again
-  behind every request ahead of the post and of the settlement (`workflow/engine/verification_unguarded.py`), the
-  artifact re-read behind the settlement's whole proof, and every write it makes decided on the
-  attempt too, so a replacement attempt refuses them (`workflow/engine/rewrite_finish_settlement.py`) -- or nothing
+  as the last checks ahead of the post and of the settlement (`workflow/engine/verification_unguarded.py`), the
+  artifact re-read behind the settlement's whole proof, and every write it makes but a ledger entry attempted alone
+  decided on the attempt too, so a replacement attempt refuses them
+  (`workflow/engine/rewrite_finish_settlement.py`) -- or nothing
   recorded, and the fresh
   reviewer owes the evidence, a failed run's notice recorded first and put on the pull request once
   (`workflow/engine/rewrite_finish_failures.py`). A decision nobody could take, an evidence write that did not land or

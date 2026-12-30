@@ -2,47 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """Everything a report transaction has to prove before it may complete.
 
-Nothing here is inferred from an absence. A transaction completes only when this
-owner has PROVED, on the tick that completes it, that the pull request the record
-names is open in this repository on this branch and STANDING on the commit the
-report is about, that the checkout is readable and clean and standing on that
-same commit, that the remote branch is in sync with it, that the
-code-publication receipt vouches for that commit having reached that pull
-request, and that the requirements the run was handed are still the requirements
-the issue has.
-
-A missing read is never one of those. "Nobody could say" and "it is so" are
+Nothing here is inferred from an absence. "Nobody could say" and "it is so" are
 different answers, and only one of them may be acted on -- which is why the
 readings that failed come back as their own verdict rather than folded into the
-refusals beside them, and why every reading here answers with one: a request
-that raised would otherwise leave this guard by an exception rather than by a
-verdict, through the dispatcher and out of the tick.
+refusals beside them, a request that raised included.
 
-The PULL REQUEST is asked first, and that order is a correctness rule rather than
-a cost preference. This is meant to run ahead of every stage handler, and the
-terminal that drains a merged or closed pull request runs inside one -- so any
-refusal taken before the pull request has been looked at can hold the tick in
-front of that terminal. A merge whose branch GitHub auto-deleted is the case that
-bites: the fetch the remote reading takes fails, the tick holds, and an issue
-whose work is finished never reaches the handler that would finalize it.
+The publication is proved first, and by the caller
+(`report_publication_evidence.subject_verdict`): `evidence_for` composes the
+rest over the verdict it is handed. What a completion needs proved, and why the
+pull request goes ahead of the rest, is in
+`docs/state-machine.md#pinned-state` ("The developer-report transaction").
 
-That reading is the caller's (`report_publication_evidence.subject_verdict`),
-and `evidence_for` composes the rest over the verdict it is handed rather than
-reading the pull request again. Why a caller takes that reading ahead of its
-own refusals over the records is in `docs/state-machine.md#pinned-state`, under
-the developer-report transaction.
-
-The local readings follow, cheapest of the rest first, so a transaction that was
-never going to complete this tick spends as little as it can: the checkout costs
-no request at all, the remote reading costs one fetch, and the requirements hash
-costs the comment walk the drift owner already makes.
-
-The requirements reading is offered on its own too, over an issue read again,
-for the callers that made the publication or settle it -- and beside the ISSUE
-that re-read produced, since a settlement stamps its handoff with the label that
-issue is carrying and two fetches would be two answers to one question. And
-`refuses_for_good` says, posting nothing, whether an owed transaction can ever
-settle as it stands.
+The rest follow, the checkout first, so a refusal there spares the requests
+behind it: the checkout costs none at all, the remote reading costs one fetch, and
+the requirements hash, asked last, costs a walk of the issue's comments.
 """
 from __future__ import annotations
 
@@ -78,16 +51,8 @@ def evidence_for(
 ) -> _evidence_models.ReportEvidence:
     """Prove -- or refuse -- everything else one transaction needs to complete.
 
-    `found` is the pull-request reading the caller already took, handed back
-    rather than re-read: it is the only reading here that cannot be repeated
-    without changing what is being proved, and it is also the one the caller
-    had to see first.
-
-    A refusal on it short-circuits the rest, so the local readings are only
-    ever taken behind a pull request that is open, ours, on the recorded
-    branch, and standing on the recorded commit.
-
-    The local readings follow, cheapest of the rest first, and the proved pull
+    `found` is the pull-request reading the caller already took. A refusal on it
+    comes back as it is, with no local reading taken, and the proved pull
     request is what comes back on success, because a caller publishes against
     it rather than fetching one of its own.
     """
@@ -114,20 +79,10 @@ def fresh_issue_reading(
 ) -> tuple:
     """The issue read AGAIN, and what its requirements say about this report.
 
-    Both halves of one fetch, because a settlement needs both and two fetches
-    would be two answers. The requirements are the reading every caller here
-    asks for; the ISSUE itself is what the settlement stamps its handoff with,
-    since the label it records is the one the issue is carrying as that write
-    lands -- and the copy in hand was fetched before the developer ran, so a
-    human who has relabelled since is invisible there. Stamped off that copy,
-    a settlement under a label the issue has left claims a stage was standing
-    behind it, and the route that hands a round back on that claim spends it
-    over feedback nobody read.
-
-    None for the issue is a fetch that did not happen, and the verdict beside
-    it HOLDS: nobody could say the issue is unchanged, and nobody could say
-    where it is either. A settled report answers the same question, over the
-    subject it froze.
+    Both halves of one fetch, because a settlement needs both -- it stamps its
+    handoff with the label the issue is carrying -- and two fetches would be two
+    answers. None for the issue is a fetch that did not happen, and the verdict
+    beside it HOLDS. A settled report is asked over the subject it froze.
     """
     try:
         fresh = gh.get_issue(issue.number)
@@ -152,8 +107,8 @@ def fresh_requirements_verdict(
 ) -> _evidence_models.ReportEvidence | None:
     """Refuse a report the issue has moved under since the run, or None.
 
-    The requirements half of the reading above, for the callers that need no
-    more than that.
+    The requirements half of `fresh_issue_reading`, HOLD for a failed re-read
+    included.
     """
     return fresh_issue_reading(gh, issue, state, pending)[1]
 
@@ -165,23 +120,10 @@ def _requirements_verdict(
 ) -> _evidence_models.ReportEvidence | None:
     """Refuse a report whose requirements have moved under it, or None.
 
-    The revision recorded is the one the developer run was actually handed, so
-    a mismatch here says the issue was edited while the publication was
-    outstanding -- and publishing now would put a report answering the old
-    requirements onto the pull request while stamping it with the revision it
-    was written against.
-
-    Deferred rather than held, because the route that ANSWERS an edit is the
-    drift resume behind this owner. Held, the issue would sit forever on a
-    transaction nothing was allowed to reach and supersede.
-
-    The READING is the other way round, and it is the reason this is not a bare
-    comparison. Computing the revision walks the issue's comments, which is a
-    request like every other reading here -- and one that raised would
-    otherwise leave this guard by an exception rather than by a verdict,
-    through the dispatcher and out of the tick. An edit nobody could look for
-    is not an issue whose requirements are unchanged, so it holds, exactly as
-    every other missing read on this road does.
+    DEFER where they moved, rather than HOLD, because the route that ANSWERS an
+    edit is the drift resume behind this owner. HOLD where the issue's comments,
+    which the revision is computed over, would not read: an edit nobody could
+    look for is not an issue whose requirements are unchanged.
     """
     try:
         current = _content_hash._compute_user_content_hash(

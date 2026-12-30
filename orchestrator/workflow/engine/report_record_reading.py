@@ -3,35 +3,18 @@
 """What one recorded object reads back as, or why it reads back as nothing.
 
 The read half of both outstanding records -- the report a run delivered and the
-transaction it is bound into -- apart from the writes that stage either, and
-under the keys those writes take from the same owner (`report_record_keys`), so
-no member is written under one spelling and read under another. Every
-member is read before any is judged, so the refusal is about the RECORD rather
-than about whichever field happened to be looked at first -- and a record short
-of any member is refused whole, because the members are proved together: a
-transaction bound to a pull request nobody checked, on a branch nobody resolved,
-over a commit nobody named is not a weaker transaction, it is one this build
-cannot act on.
-
-The two share every group but the subject, and the reader that hands a delivered
-report back is the same three readings with that one left out: a report waiting
-for a pull request names none, and the requirements revision it does name is the
-one member of a subject the run itself settles.
-
-The two pair groups are the one place where absent and unreadable have to stay
-apart. A transaction that consumed no feedback and closes no reviewer round is
-ordinary -- an initial publication is exactly that -- while a group that will
-not read is damage. Read as the same answer, a hand-edited group would settle a
-transaction having advanced no watermark and closed no round, and the next
-re-entry would rerun a developer over feedback that was already answered.
+transaction it is bound into -- apart from the writes that stage either. A
+record short of any member is refused whole, because the members are proved
+together: a transaction bound to a pull request nobody checked, on a branch
+nobody resolved, over a commit nobody named is not a weaker transaction, it is
+one this build cannot act on.
 
 Each record is read once, into either the record or the `RecordRefusal` saying
 why there is none, and the optional readers are that one reading with the
-reason dropped -- so a writer asking why a record it built was refused hears
-the same verdict the reader acting on it would. The answer is the report's own
-refusal only where every other member read: a content refusal says the text is
-what to correct, and a record whose identity, routing, bookkeeping, or location
-will not read is invalid whatever its report says.
+reason dropped. The answer is the report's own refusal only where every other
+member its mode owns read: a content refusal says the text is what to correct,
+and a record whose identity, routing, or bookkeeping will not read is invalid
+whatever its report says.
 """
 from __future__ import annotations
 
@@ -52,12 +35,7 @@ _INVALID = _record_values.RecordRefusal.INVALID_RECORD
 def pending_or_refusal(
     recorded: dict,
 ) -> _records.PendingReport | _record_values.RecordRefusal:
-    """Return the transaction one recorded object is, or why it is none.
-
-    The three groups are read apart and refused together, so a record missing
-    its identity, its routing, or the half its own mode owns is one answer
-    rather than three near-misses.
-    """
+    """Return the transaction one recorded object is, or why it is none."""
     identity = _identity_of(recorded)
     routing = _routing_of(recorded)
     if identity is None or routing is None:
@@ -65,12 +43,8 @@ def pending_or_refusal(
     carried = _carried_by_mode(recorded, routing["mode"])
     if isinstance(carried, _record_values.RecordRefusal):
         return carried
-    # A location is exact in both halves and still names a place anywhere in
-    # the repository: PR #13's description is a perfectly readable location
-    # holding somebody else's text. Unbound, a transaction recorded for PR #12
-    # would reread it, find trusted content at the revision claimed, and record
-    # it as the report PR #12 now carries. A publication carries no location;
-    # what says where it went is the comment the post returns.
+    # A location has to be on the subject's own pull request; a publication
+    # carries none.
     location = carried.get("location")
     if location is not None and location.pr_number != identity["subject"].pr_number:
         return _INVALID
@@ -86,16 +60,7 @@ def pending_from(recorded: dict) -> _records.PendingReport | None:
 def delivered_or_refusal(
     recorded: dict,
 ) -> _records.DeliveredReport | _record_values.RecordRefusal:
-    """Return the delivered report one recorded object is, or why it is none.
-
-    The same all-or-nothing reading the transaction gets, over the members a
-    completed run settles: what the transaction will be called, which report
-    revision it is, the requirements it answers, how and on which route it
-    completes, and the mode's own half. A record short of any of them is one
-    no publication could be bound from -- and read as an absence it would be a
-    finished run's report dropped without a word on the tick that publishes
-    its code.
-    """
+    """Return the delivered report one recorded object is, or why it is none."""
     receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
     revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
     requirements = _formats.as_hex(
@@ -123,13 +88,7 @@ def delivered_from(recorded: dict) -> _records.DeliveredReport | None:
 
 
 def _identity_of(recorded: dict) -> dict | None:
-    """Return what the transaction IS, or None unless the record says whole.
-
-    The receipt is held to the spelling the published report header carries,
-    because a retry finds its own comment by exactly that scope: a receipt
-    readable here and uncarriable there names a comment no search could match,
-    and the retry would post a second report believing the first never landed.
-    """
+    """Return what the transaction IS, or None unless the record says whole."""
     receipt = _record_values.as_receipt(recorded.get(_keys.RECEIPT))
     subject = _fields.subject_from(recorded)
     revision = _pinned_values.as_recorded_number(recorded.get(_keys.REVISION))
@@ -145,8 +104,7 @@ def _routing_of(recorded: dict) -> dict | None:
 
     The mode and the route are vocabulary members, so a spelling this build
     does not know reads back as nothing rather than as a road it might take.
-    The two pair groups are bounded by the tables that own them, which is what
-    keeps a recovered record from writing into any field the workflow has.
+    The two pair groups are bounded by the tables that own them.
     """
     mode = _pinned_values.as_member(_records.ReportMode, recorded.get(_keys.MODE))
     route = _pinned_values.as_member(WorkflowLabel, recorded.get(_keys.ROUTE))
@@ -164,15 +122,10 @@ def _carried_by_mode(
 ) -> dict | _record_values.RecordRefusal:
     """Return what one mode's transaction carries, or why it carries none.
 
-    The two modes carry opposite halves, and each half is required by exactly
-    one of them: a publication with no text is a transaction that could publish
-    nothing, and a verification with no location or no revision is one that
-    could prove nothing. Read the other way round -- a text on a verification,
-    a location on a publication -- the extra field is simply not consulted,
-    since what would act on it is the mode.
-
-    A publication's refusal is its report's own, since the text is the one
-    member a developer wrote and the one whose refusal it can correct.
+    Each half is required by exactly one of the two modes. Read the other way
+    round -- a text on a verification, a location on a publication -- the extra
+    field is simply not consulted. A publication's refusal is its report's own,
+    since the text is the one member a developer wrote and can correct.
     """
     if mode is _records.ReportMode.PUBLISH:
         report = recorded.get(_keys.REPORT)

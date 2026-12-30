@@ -2,31 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a pending captured completion is owed, decided, and then read again behind the last fetch before its effect.
 
-A retirement and a handoff are effects, and the readings an admission takes
-(`completion_admission`) are requests a human can land a move between: a
-control applied, a relabel, a close or a reopening, an edit of the body or
-the thread, a commit or a reset in the checkout, a push to the pull request.
-So the issue is fetched once more behind them (`completion_admission.live_issue`)
--- a fetch that fails, a control, or a label moved holds the capture -- and
-every reading the effect stands on that a pinned comment cannot carry is
-taken again behind that fetch, the effect standing only where each answers
-as it did.
-
-For a handoff that is all of them: the issue open and asking for the
-requirements the run was handed, the checkout on the commit reported on, and
-the pull request at the head the admission read. For a retirement it is the
-one reading that proved it -- an issue closed or requirements moved, a
-checkout moved, a pull request ended or moved -- since a human putting that
-back while the effect waited leaves a capture that may be the issue's again.
-Every other proof stands: the records it was read off bind the retirement's
-own commit (`completion_evidence.DecidedOn`). A reading that answers
-otherwise holds the capture with nothing written or handed on, for the next
-dispatch to decide afresh; one nobody can take again holds it as unread.
-
-An owner that takes readings of its own between the admission and its effect
--- a reviewed report re-read where it settled -- lets a move land behind them
-too, so it asks for all of a handoff's readings again behind those
-(`admitted_again`), whichever effect it then makes.
+The readings an admission takes (`completion_admission`) are requests a human
+can land a move between, so every reading the effect stands on that a pinned
+comment cannot carry is taken again behind one more fetch of the issue, the
+effect standing only where each answers as it did. A handoff repeats all of
+them and a retirement the one that proved it (`_REREADS`); a relabel is
+answered by that fetch itself, and every other proof, read off the pinned
+comment, binds the retirement's own commit (`completion_evidence.DecidedOn`). Why, and
+what an answer that differs leaves, is "The captured-completion recovery" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -85,11 +69,11 @@ class _Reading:
     state: PinnedState
 
     def issue_answer(self) -> _models.Decision | None:
-        """Why the issue reads as work ended or requirements moved, or None."""
+        """Why the issue reads as work ended, or its requirements as moved or unread, or None."""
         return _admission.issue_refusal(self.gh, self.issue, self.label, self.state)
 
     def checkout_answer(self) -> _models.Decision | None:
-        """Why the branch or the checkout is no longer the one the capture reported from, or None."""
+        """Why the branch or the checkout is not proven the one the capture reported from, or None."""
         capture = _state.read(self.state)
         return _sources.checkout_refusal(self.spec, self.issue.number, self.state, capture)
 
@@ -98,7 +82,7 @@ class _Reading:
         return _sources.pull_request_head(self.gh, self.state, _state.read(self.state))
 
 
-# The proofs of staleness read off something a pinned comment cannot carry, and the reading each is taken again with.
+# The proofs of staleness a pinned comment cannot carry and `live_issue` does not answer, each by its own reading.
 _REREADS: MappingProxyType[_Reason, Callable[[_Reading], object]] = MappingProxyType({
     _Reason.ENDED: _Reading.issue_answer,
     _Reason.REQUIREMENTS_MOVED: _Reading.issue_answer,

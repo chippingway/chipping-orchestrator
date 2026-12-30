@@ -2,22 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one local `VERIFY_COMMANDS` run is worth as evidence, bound to its target.
 
-Only a run `VerifyResult.is_reusable` vouches for is evidence: every
-configured command ran, in order, exited 0, and was followed by a status read
-that PROVED the worktree clean and by readings of the tested commit and tree
-unchanged, under the context revision its commands and timeout mint. That is
+Only a run `VerifyResult.is_reusable` vouches for is evidence, which is
 what lets the transcript stand for the committed tree and nothing else.
 
 A run that failed is not bound, however genuine its failure. The runner reads
 the worktree after a zero exit only, so a command that rewrote tracked files
 and then exited nonzero leaves no proof the failure was the committed tree's
 rather than its own edit's -- and evidence that cannot say which tree it
-describes is not evidence. A failure stays actionable where it already is: the
-verify gate parks on it with the command and its output. Nor is anything else
-bound: an empty configuration ran nothing and is not evidence that anything
-passed, and a timeout, a dirty tree, or a moved HEAD or tree cannot say which
-tree it tested. Nor is a run on any commit but the head its target answers
-for: fresh evidence is about that head, and answering for another one is a
+describes is not evidence.
+
+A run on any commit but the head its target answers for is not bound either:
+fresh evidence is about that head, and answering for another one is a
 carry-forward decision, made on the trees
 (`verification_carry_forward.local_run_decision`) over what binds here.
 
@@ -26,26 +21,10 @@ that ran, with the already-redacted, already-bounded output each one earned. A
 command the published format refuses -- a transcript carrying the fence that
 closes it, say -- binds nothing either, and nor does text UTF-8 cannot carry
 or a transcript too long for one artifact to carry, because an artifact that
-cannot be posted is not evidence anybody can be shown. That length is measured under the widest
-receipt and revision any record can carry, so no transaction minted for what
-binds here renders a longer artifact than the one measured. What is left to
-the recorder is the room the pinned comment has for the record beside
-everything else the issue carries (`verification_record_state`).
+cannot be posted is not evidence anybody can be shown.
 
-Three producers bind a run here. The approval squash
-(`stages/validating/squash_evidence.py`): where the squash published another
-head, the run its verify gate made on the approved head is bound here against
-the evidence that approval rests on, and carried onto the new head. A run on
-an approval whose squash rewrote nothing stays the gate it was, and binds
-nothing. The evidence policy of a landed automatic base rewrite
-(`rewrite_evidence`), which binds its fresh run of the rewritten head against
-a review of that very head; the finish's evidence step
-(`rewrite_finish_evidence`) records what it binds before the head is routed.
-And the documenting stage's verification of the head a final docs pass
-completed on (`stages/documenting/final_verification.py`), which binds its run
-of exactly that head against the approved review, the one subject a
-final-documentation completion lets such a run answer for
-(`final_docs_records.answers_for`).
+Which runs are asked, and where a run that binds is recorded, are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -103,6 +82,7 @@ def _renders(
 ) -> bool:
     """Whether the artifact of `binding` and `commands` fits one comment at the widest identity.
 
+    Measured there so no transaction minted for them renders a longer one.
     False as well for text UTF-8 cannot carry -- a lone surrogate a decoder
     let through -- which raises where the artifact's evidence is hashed.
     """

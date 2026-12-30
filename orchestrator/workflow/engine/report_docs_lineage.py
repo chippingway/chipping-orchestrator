@@ -2,50 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the settled report's approved commit is what a final docs pass documented into the head a rewrite replaced.
 
-A final docs pass that publishes a docs commit completes straight into
-`in_review` and leaves the settled report as the approval left it: about the
-commit the reviewer was handed, while the pull request stands on the docs
-commit, which its completion records apart (`final_docs_records`). A rewrite
-of that docs commit -- an automatic base rebase, a conflict resolution --
-then records a debt naming the docs commit as the head it replaced
-(`report_rewrite_debt`), a head the settled report is not about and no
-approval squash's carry reaches. Neither record is wrong, and neither is
-rewritten here. What is missing is the link between them, and this owner
-proves it (`lineage_verdict`), so that a fresh report of the rewritten head can
-be asked for without a human, as it is behind an approval squash
-(`report_squash_lineage`). Reading it changes nothing.
+A final docs pass that publishes a docs commit leaves the settled report about
+the commit the reviewer was handed, while its completion records the docs commit
+apart (`final_docs_records`). `lineage_verdict` proves the two linked where a
+rewrite then replaces the docs commit, `refresh_verdict` picks between this
+proof and the approval squash's (`report_squash_lineage`), and
+`documented_rewrite` gives the rewrite the docs commit itself is. None of them
+writes a record.
 
-The link is the completion itself, and every part of it is proved again
-rather than read on its word. PROVED only where all of it agrees: the debt
-reads whole, names the pull request the issue pins and the head it stands on,
-and is on the settled report's pull request and branch; the completion reads
-whole and names the debt's `previous_head` as the docs commit its pass
-completed on, a head other than the one it was entered on
-(`documented_into`); the approved subject it records covers the settled
-report exactly -- its pull request, revision, and digest, about the very
-commit the report is about; the head the pass was entered on is that approved
-commit, or the squash an approval's own carry of that approved review proves
-(`report_squash_lineage.squash_verdict`); and the docs commit has the entry
-head in its history in this host's checkout. Anything short of that DEFERS,
-and a reading nobody could take -- a checkout not on this host, a lineage git
-would not answer -- HOLDS, for the caller to interpret as it interprets the
-squash's own proof.
-
-The validating report hold (`stages/validating/report_refresh.py`) is its
-consumer, and asks it in place of the squash's proof wherever the debt's
-`previous_head` is a completion's docs commit -- one question, which of the two
-proofs a refresh stands on (`refresh_verdict`), asked again by the recovery of
-a captured refresh entered over either (`stages/validating/captured_refresh.py`).
-
-The docs commit is a rewrite of the head the settled report is about in its
-own right, too, though the pass that published it recorded no debt for it: it
-owed no review. Once the issue is back on `validating` for one all the same --
-requirements that moved past the approval, a stale approval handed back from
-`in_review`, a human's relabel -- the reviewer road would refuse that report
-over the docs commit and park, so the report hold stages the debt the commit
-leaves there, in the one stage that pays it (`documented_rewrite`): from the
-head the pass was entered on onto the docs commit, as the squash's carry and
-the debt's own reading then answer it.
+What each verdict rests on, and when a docs commit leaves a claim of its own, is
+in `docs/state-machine.md#pinned-state` ("The rewritten-head report debt").
 """
 from __future__ import annotations
 
@@ -96,13 +62,12 @@ _UNREAD_DESCENT = ReportEvidence(
 
 
 def documented_rewrite(state: PinnedState) -> _rewrite_debt.RewriteDebt | None:
-    """The rewrite a final docs pass's docs commit is of the settled report's commit; None where none is owed.
+    """The rewrite a final docs pass's docs commit is of the head that pass was entered on; None where none is owed.
 
     Only where no debt is claimed at all -- a standing claim is the debt's own
     to answer -- the completion reads whole and published a docs commit, and
     the approval it followed covers the settled report exactly. The rewrite
-    runs from the head the pass was entered on to that docs commit, on the
-    settled report's pull request and branch. Nothing is staged here: the
+    is on the settled report's pull request and branch. Nothing is staged here: the
     caller holds it to the head the pull request stands on and records it.
     """
     if _rewrite_debt.carries_rewrite_debt(state):
@@ -138,9 +103,8 @@ def lineage_verdict(
 ) -> ReportEvidence:
     """Whether `state`'s settled report was documented by this orchestrator into the head its rewrite debt replaced.
 
-    `head` is the commit the pinned pull request stands on, which the debt
-    has to name as the head its rewrite published. PROVED, DEFER, or HOLD as
-    `report_squash_lineage.lineage_verdict` answers them.
+    `head` is as `report_squash_lineage.lineage_verdict` takes it. PROVED; DEFER for no proof;
+    HOLD for a checkout not here, or a tree or history git would not read.
     """
     debt = _explained_debt(state, head)
     if debt is None:
@@ -162,9 +126,7 @@ def refresh_verdict(
 ) -> ReportEvidence:
     """The lineage proof a refresh of `debt` stands on: this pass's where it replaced a docs commit, else the squash's.
 
-    The docs pass's where the head `debt` replaced is the docs commit a
-    completion names (`documented_into`), and the approval squash's
-    otherwise; either asked of the head the debt's rewrite published.
+    Either is asked of the head the debt's rewrite published.
     """
     if documented_into(state, debt.previous_head) is not None:
         return lineage_verdict(spec, issue_number, state, debt.rewritten_head)
@@ -174,7 +136,8 @@ def refresh_verdict(
 def _explained_debt(state: PinnedState, head: str) -> _rewrite_debt.RewriteDebt | None:
     """The debt `state` records over the pinned pull request's `head`, on the settled report's pull request and branch.
 
-    None where no debt or settled report reads, or where the two disagree.
+    None where no debt or settled report reads, or where the debt names another
+    of any of these.
     """
     debt = _rewrite_debt.read_rewrite_debt(state)
     settled = _settlement.read_current_report(state)

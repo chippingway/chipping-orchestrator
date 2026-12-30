@@ -24,16 +24,16 @@ standing in no other tag's markup, while an OPENING tag counts wherever it is
 found, inside another's markup or a comment included.
 
 Two more doubts, settled opposite ways. A closing tag is trusted only where it
-stands in the same possible code, or the same prose, as the tag that opened the
-element: one a code span may hide closes nothing, and an element nothing closes
+stands in the same possible code, or the same prose, as the tag the literal
+stretch began with: one a code span may hide closes nothing, and an element nothing closes
 runs to the end. The same code is the same under EVERY reading -- whatever may
 be code holding the one tag holds the other -- so two spans that overlap are
 never one stretch of code: one reading's span may hide the opening tag and
 another's the closing one, and no reading hides both. An opening tag or comment
-opens nothing where it stands in DEFINITE code -- a span or a closed fence that
-is code however the text is read -- since a tag quoted as an example is no tag,
+opens nothing where it stands in DEFINITE code -- a span `report_code_spans`
+calls certain, or a fence `report_fences.definite_fences` offers -- since a tag quoted as an example is no tag,
 and read as one it would take every line after it. Inside an element already
-open that mercy ends: no Markdown is read there, so every tag is a tag.
+open that mercy ends, since Markdown may not be read there.
 
 What is hidden ends where the LATER of its two readings ends it. Markdown ends
 a processing instruction at `?>` and a CDATA section at `]]>`; HTML ends either
@@ -112,7 +112,6 @@ _COMMENT_CLOSER = "-->"
 # first `>` as it ends every bogus comment.
 _MARKDOWN_CLOSERS: Final = MappingProxyType({"<![CDATA[": "]]>", "<?": "?>"})
 
-# A stretch of the text, as its two offsets.
 type _Stretch = tuple[int, int]
 
 # Which stretch a position stands in, for one that stands in none.
@@ -125,7 +124,7 @@ def html_literals(
     """Every stretch of `text` HTML shows literally or hides.
 
     `code` is every stretch that MAY be code, those of different readings
-    overlapping as they will, and `definite` every stretch that certainly is,
+    overlapping as they will, and `definite` the stretches of DEFINITE code,
     in order and apart.
     """
     reading = _LiteralReading(_PossibleCode(code), _Stretches(definite))
@@ -200,7 +199,10 @@ class TagEnds:
         return None
 
     def ends_at(self, opener: re.Match[str]) -> int:
-        """Where the tag or the hidden construct `opener` opens ends, as HTML reads it."""
+        """Where the tag or the hidden construct `opener` opens ends, as HTML reads it.
+
+        Save a comment HTML ends sooner, as it does `<!-->`: read on to a `-->`.
+        """
         if opener[_TAG] is not None:
             return self.closed_at(opener.end()) or len(self.text)
         closer = _TAG_CLOSER
@@ -324,11 +326,9 @@ class _LiteralReading:
     def opened_by(self, opener: re.Match[str], since: int) -> None:
         """Count `opener` where it is the opening tag of a literal element.
 
-        Wherever that is: the markup of another tag, or a comment, is no
-        shelter, since it may be neither as Markdown reads it. The element is
-        literal `since` that markup began, though: cut from its own tag on, it
-        would take the `>` of the tag around it, and leave that tag's
-        attributes standing as prose.
+        The element is literal `since` the markup `opener` stands in began: cut
+        from its own tag on, it would take the `>` of the tag around it, and
+        leave that tag's attributes standing as prose.
         """
         tag = _name_of(opener)
         if tag not in _LITERAL_TAGS or opener["closes"] or self.quotes(opener):

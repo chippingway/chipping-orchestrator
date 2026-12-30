@@ -2,50 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The verification a fresh reviewer is handed, the declaration it closes with, and how it reports a failure.
 
-A reviewer is told five things about verification beside the report it
-reviews. First the workflow evidence that is CURRENT for the very subject it
-is handed, where there is any: the artifact the pull request carries, re-read
-and quoted whole -- its summary, then every command with its exit status and
-complete output -- under the revision a reuse has to name, and never
-evidence about another head, report, or requirements revision, which is
-evidence about something nobody is asking this reviewer to approve. The
-comment shows the summary alone, so the commands are the ones the re-read
-decoded out of its hidden payload: complete, and after a restart as much as
-before one. A comment with no such payload is no artifact, so nothing it
-shows is ever handed over. Which evidence that is, and the proof
+This owner renders the evidence it is handed: which is current, and the proof
 that it covers the subject, belong to the validating stage
-(`stages/validating/review_evidence.py`); this owner renders what it is
-handed, and says which of the commands it lists did not exit 0 --
-about those commands alone, since the evidence does not say whether they are
-the ones this repository requires. Then what this repository configures as its
-verification -- the commands, or the plain statement that none are configured,
-since an empty `VERIFY_COMMANDS` is not evidence that anything passed. Then the
-one declaration its final message has to carry -- a RUN block naming the head
-it is handed, or, only where it was handed evidence, the REUSED line naming
-that evidence's exact revision -- spelled from `review_verification_models`,
-the same source the parser reads.
-
-Then the policy that is the other half of why the evidence is handed at all.
-The orchestrator publishes what a reviewer declares, so a reviewer holding
-valid evidence for the commit it reviews has nothing left for a developer or a
-human to copy into the pull request description: a request to transcribe a
-commit id, a count, or a command is a round nobody needed. What the evidence
-cannot answer -- a check that failed, verification the change still lacks, a
-report claiming what did not happen, evidence about another subject -- stays a
-change to request.
-
-Last, the layout every failure a change request rests on is reported in, so
-that the developer handed the request can tell what failed and make it fail
-again: an entry of its own per failure, opening on its name -- a test's exact
-ID, a probe's descriptive scenario name, or, where no test ID names it, the
-check that failed, never a test ID the runner did not report -- with the
-error, the expected and observed behavior where the error does not explain it,
-the reproduction, and a disclosure of any diagnostic the reviewer could not
-obtain. A probe fed to a command on stdin reproduces nothing by that command
-alone, so its reproduction is the snippet itself beside the command that runs
-it, and two scenarios one command ran are two entries. The entries are
-findings, kept outside the declaration, so each command is declared exactly as
-it ran and nothing an entry says is read as evidence or weighs on an approval.
+(`stages/validating/review_evidence.py`). The declaration is spelled from
+`review_verification_models`, the same source the parser reads. What each block
+tells a reviewer, and why, is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 """
 from __future__ import annotations
 
@@ -146,7 +108,7 @@ def _verification_block(
     """Everything a reviewer of `subject` is told about verification, in the order it is read.
 
     The subject's head is the commit a RUN block has to name; a reviewer
-    handed no subject is told to name the one it checked out.
+    handed no head is told to name the one it checked out.
     """
     return "\n\n".join((
         _evidence_block(handed),
@@ -183,7 +145,7 @@ def _quoted(text: str) -> str:
     carry a bare carriage return, and the words after one start a line of
     their own wherever the prompt is shown -- left unquoted, they would read
     as the prompt's own text rather than the evidence's. Each line keeps the
-    ending it had, so the quote less its prefixes is the artifact exactly.
+    ending it had, so the quote less its prefixes is `text` exactly.
     """
     return "".join(f"> {line}" for line in text.splitlines(keepends=True))
 

@@ -7,16 +7,11 @@ so a finished run has exactly two successful ways to hand one over. A report
 READY for publication carries its complete text between an opening and a
 closing marker line, because only an explicit close shows the text was not cut
 short. A report VERIFIED on the pull request carries no text at all -- only the
-location the developer read and the revision it read there -- and is an
-assertion for the orchestrator to re-read, never proof that anything is
-published.
+location the developer read and the revision it read there.
+Everything else a run can end in is a refusal.
 
-Everything else a run can end in is a refusal, and the refusals stay apart
-because their callers route them differently: five are the run itself falling
-short and take precedence over its message, two describe the message of a run
-that completed. The spellings live here so the prompts that teach them and
-the parser that reads them name one source. PublicReport pairs the public
-message with the outcome established on the original framing.
+The contract these spell is in
+`docs/workflow.md#developer-report-contract-in-developer-prompts`.
 """
 from __future__ import annotations
 
@@ -36,17 +31,13 @@ class _ReportRefusal(StrEnum):
     """Why a run earns no report outcome.
 
     The first five are the run not completing, in the order they are asked:
-    never started, killed by the shutdown sweep, timed out, refused by its
+    never started, interrupted (`AgentResult.interrupted`), timed out, refused by its
     provider, exited nonzero. Whatever such a run's last message says, it is
     not a report anybody finished.
 
     The last two are the last message of a run that DID complete. `NO_MARKER`
-    is every reply that never used the contract -- a question, a disagreement,
-    an ordinary `ACK:`, prose saying nothing needed to change -- which the
-    caller's own readers go on to tell apart. `MALFORMED` is a reply that
-    reached for the contract and missed: an unclosed or empty block, text after
-    the outcome, a location or revision out of shape, a stray marker line, a
-    marker line that may render as code, or an `ACK:` beside it.
+    is a reply that never used the contract, and `MALFORMED` one that
+    reached for the contract and missed.
     """
 
     NOT_INVOKED = "not_invoked"
@@ -98,7 +89,7 @@ _ReportOutcome = _ReadyReport | _VerifiedReport | _ReportRefusal
 
 @dataclass(frozen=True)
 class PublicReport:
-    """The public message, its original outcome, and any withheld trailer a park should explain."""
+    """The public message, its original outcome, and whether a line withheld behind that outcome needs a park's note."""
 
     text: str
     outcome: _ReportOutcome

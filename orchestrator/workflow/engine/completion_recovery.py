@@ -2,74 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Decide, ahead of every stage handler, what a pending captured completion is owed.
 
-A captured completion (`developer_completion`) is a developer run's report
-kept past a return that could not deliver it, and the stage the issue is on
-is the one road that would lose or repeat that work: an implementing tick
-reads the commit as an unreported checkout, a drift check resumes the
-developer over it, a launch runs the developer again, and a review resume
-drops a handoff the run already answered. So the dispatcher asks here first,
-behind the guards that end, park, or reconcile the issue and ahead of the
-handler (`dispatch_guards._record_stops_the_tick`, and on the adjudication's
-own road), and the in-tick handoff into `implementing` a `ready` decision or
-a single verdict makes asks the same question before that handler runs.
-Beside a standing auto-rebase anchor it is asked first of all, ahead of the
-anchor's hold (`dispatch_anchor._anchor_holds_the_tick`): the refresh holds
-the branch for the capture there too, and on its own road the capture is
-retired before the anchor's recovery may reset or push the commit it reported
-on. Under a dependency hold it waits there as anywhere, and the anchor's hold
-answers the anchor itself, by a clear or a park that moves no checkout.
+A capture (`developer_completion`) is answered as its admission reads it
+(`completion_effect`), save where a close that admission read is its road's to
+answer (`completion_closes`): an APPLICABLE one is handed to the owner of the road it
+was taken on (`ROUTE_OWNERS`), an INVALID one ends the tick on an attempt to
+retire it (`_invalidates`), UNCERTAIN and DAMAGED
+ones hold the tick with nothing written, and a WAITING one leaves the stage to
+run. This owner publishes nothing, charges no run, clears no standing park, and
+grants no invocation.
 
-What is owed is one reading's answer (`completion_admission`), with what its
-effect stands on read again behind the issue's last fetch before it
-(`completion_effect`). An APPLICABLE
-capture is handed, admitted and immutable, to the owner of the road it was
-taken on (`ROUTE_OWNERS`), which finishes it through the existing report
-recording, code publication, binding, and settlement -- this owner publishes
-nothing, infers no review, verification, approval, or documentation pass, and
-the owner says whether the tick carries on. The first implementation and an
-implementing resume are the implementing stage's
-(`stages/implementing/captured_completion`), and the fix a reviewer's change
-request handed its developer -- the direct round, or the resume finishing its
-parked round -- and the resume answering a pull request's human feedback the
-fixing stage's (`stages/fixing/captured_fixes`), asked ahead of the review
-resume that would read that developer as a launch that may have run and drop
-the request it answered, and of the rescan that would hand the feedback batch
-to a second developer. A requirements-drift resume -- on `implementing`,
-`validating`, `in_review`, or `resolving_conflict`, a reply that remains its
-continuation included -- is the stage's it reported under
-(`stages/<stage>/captured_drift`), asked ahead of the drift check that would
-resume the developer again over the same edit, and the fresh report a
-rewritten head is owed the validating stage's
-(`stages/validating/captured_refresh`), asked ahead of the report hold that
-would ask the developer for that report again, and the developer revision a
-human's guidance buys under a late adjudication the decomposition stage's
-(`stages/decomposition/captured_revision`), asked ahead of the late
-coordinator that would read the same guidance as fresh and resume the
-developer again, re-read the checkout on a bare continue with the report
-lost, or launch an adjudicator; a road the table names no owner for holds
-the tick, so no handler re-runs paid work. An INVALID capture is retired by a
-guarded invalidation (`completion_checkpoint.retire`), which keeps which
-invocation it was, owns nothing but the capture, and is decided on the
-reading the proof was taken over. The tick ends behind it either way. A
-retirement that landed leaves the dispatch's issue and comment older than
-the readings that proved the capture stale -- the comment still carrying it
-pending, the issue perhaps closed or edited since -- so the stage runs on the
-next tick, over both as they then read, as it would with no capture; one that
-did not land -- refused because the comment moved since that reading, a
-human's repair of the proof included -- is decided afresh there. UNCERTAIN
-and DAMAGED captures hold the tick with nothing written. A WAITING one stands down with
-nothing written, so a dependency walk, the `ready` decision, or a human's
-unlabeled issue is left to its own stage. On the one road whose cycle a close
-of the issue ends -- a late revision's -- a close any fetch of the decision
-read goes to that road's owner in place of all of these, and the client that
-kept it rides on into a handoff admitted with none (`completion_closes`).
-
-An operator's `paused` or `backlog` keeps all of it off: the dispatcher skips
-a held issue before any guard, and on the one road it lets a held issue
-through -- a close somebody observed -- this stands down with nothing read
-or written. Nothing here, recovering paid work included, charges a run,
-clears a standing park, or grants an invocation; the run limit's hold is
-asked ahead of this, and a capture never stands in for a launch.
+Why it is asked ahead of every handler, what each road's owner finishes, and
+why a retirement ends the tick are "The captured-completion recovery" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -101,14 +45,7 @@ log = logging.getLogger("orchestrator.workflow")
 # The owner each road's admitted handoff is given to, as the defining module
 # and the function taking the one `AdmittedCompletion` and answering whether
 # the tick stops -- resolved when called, as every owner `stage_targets` names
-# is. The first implementation and an implementing
-# resume are the implementing stage's, and a reviewer's change request and a
-# pull request's feedback round the fixing stage's, which every half of those
-# rounds runs under, a requirements-drift resume the stage it reported under
-# (`DRIFT_OWNERS`), a rewritten-head report refresh the validating stage's,
-# and a late adjudication's developer revision the decomposition stage's; a
-# road the table names no owner for holds an applicable capture rather than
-# finishing it.
+# is.
 _FINISHES = "recovers"
 
 _IMPLEMENTING_OWNER = (_stage_targets._IMPLEMENTING_CAPTURE_OWNER, _FINISHES)
@@ -143,13 +80,13 @@ def capture_holds_the_tick(
     label: WorkflowLabel | None,
     state: PinnedState,
 ) -> bool:
-    """Whether the pending capture `state` carries stops this tick, answered if so.
+    """Whether the pending capture `state` carries stops this tick, its decision's effect made.
 
     False wherever the issue carries no capture, or a resolved one, and under
     an operator's hard-skip; a capture nothing can read is decided as one
-    (`completion_admission`), and so held. On a road whose owner a close of
-    the issue ends, a close any of the decision's fetches read is that
-    owner's to answer instead (`completion_closes`), whatever the decision.
+    (`completion_admission`), and so held. On a road whose cycle a close of
+    the issue ends, a close any of the decision's fetches read is that road's
+    close owner's to answer instead (`completion_closes`), whatever the decision.
     """
     unheld = _state.carries(state) and hard_skip_control_label(issue) is None
     if not unheld or isinstance(_state.read(state), _records.ResolvedCapture):
@@ -191,10 +128,7 @@ def _answered(
 def _invalidates(gh: GitHubClient, issue: Issue, state: PinnedState, reason: _models.Reason | None) -> None:
     """Retire a capture its readings proved stale, and log how that went.
 
-    The tick stops behind it whether it landed or not: one that did not, or
-    was never confirmed, may leave the capture standing, and one that did
-    leaves the dispatch's own issue and comment behind the readings that
-    proved it, so nothing runs on them.
+    The tick stops behind it whether it landed or not.
     """
     capture = _state.read(state)
     retired = _checkpoint.retire(

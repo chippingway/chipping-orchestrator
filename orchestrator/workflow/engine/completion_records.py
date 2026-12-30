@@ -2,34 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one captured developer completion is, before and after the report transaction takes it over.
 
-A developer run that finished on a report hands the orchestrator work nothing
-durable describes yet: the report, the session it returned, and the inputs the
-run was handed live in the memory of a call a live hold or a lost tick can end.
-A capture is that return recorded whole, on the issue's pinned comment
-(`developer_completion`), so a later tick can hand it to the existing report
-delivery instead of asking an agent to write it again.
-
-It is immutable and bounded. A PENDING capture (`CompletionCapture`) holds the
-invocation it came from -- repository, issue, the pinned comment and workflow
-cycle its charge was taken on, and the charge itself -- the road the run came
-down and the handoff the caller froze before the launch, what actually ran,
-where it ran, the report outcome with its complete READY text or VERIFIED
-reference, and whether the run's usage was settled as it returned. It holds no
-raw output, no prompt, and nothing else a stage staged: the prompt is its
-digest, the delivered input the bounded watermark pairs a settlement applies,
-and the frozen handoff a digest per pinned record it was decided on.
-
-A resolved one (`ResolvedCapture`) keeps no report. HANDED_OFF is a capture
-whose report the delivery transaction now owns, written in the very commit
-that records it: it keeps the delivery's receipt and revision and the branch
-and source commit the report is about, so a binding of that delivery is held
-to the commit the run reported on. RETIRED is one a guarded decision ended --
-handed off and finished with, or found no longer to apply -- and keeps only
-which invocation it was and why, beside the handoff it still carries where an
-invalidated capture had superseded one whose delivery stands unbound, so that
-delivery stays held to the commit it is about. Both keep the invocation, so a
-later capture of it, or of an earlier one, is refused rather than taken for
-fresh work.
+A PENDING capture (`CompletionCapture`) is an eligible return recorded whole,
+immutable and bounded: it holds no raw output, no prompt, and nothing else a
+stage staged. A resolved one (`ResolvedCapture`) keeps no report. Both keep the
+invocation, so a replay of it, or of an earlier one, is never taken for fresh
+work. What each stage records, and why, is "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 
 Nothing here is read or written; `completion_spelling` is the wire shape and
 `completion_state` the reader of a state.
@@ -69,7 +47,7 @@ class CaptureAccounting(StrEnum):
 class RetirementReason(StrEnum):
     """Why a capture was retired."""
 
-    # A guarded decision found it no longer applies.
+    # A guarded decision found it no longer applies, or its road withdrew a report nothing will take.
     INVALIDATED = "invalidated"
     # The transaction it was handed off to is done with it.
     SETTLED = "settled"
@@ -79,25 +57,23 @@ class RetirementReason(StrEnum):
 class CompletionHandoff:
     """What the road froze before the launch: its route, the label it reports under, and what it handed the run.
 
-    `requirements_revision` is the issue content the run was given.
+    `requirements_revision` is the issue content the run was given, or the
+    recorded baseline where its road handed it none.
     `watermarks` are the input the run's prompt delivered and `spends` the
     round and bookmarks the road closes, each `((field, value), ...)` bounded
-    by the vocabulary the report records hold them to, applied only by the
-    settlement of the report they ride -- save on a road that settles its own
-    input, whose watermarks its recovery applies as its tick would have and
-    whose report carries none (`completion_routes.RouteContract`). `frozen` is `((field, digest), ...)`:
+    by the vocabulary the report records hold them to. The settlement of the
+    report they ride applies them, and a road that settles its own input adds
+    none of these watermarks to its report (`completion_routes.RouteContract`).
+    `frozen` is `((field, digest), ...)`:
     each pinned record the road's handoff was decided on, as the digest of its
     spelling at the launch, so a handoff another road moved since is told
     apart from the one the run answered. `delivered` is `(after, through)`:
     the stretch of the issue thread a prompt over the whole of it quoted, as
     the delivered stretch records one (`thread_delivery`), for a road that
-    records that stretch itself once its run is back -- or, on a drift resume
-    over an open pull request, that stretch and then, where the prompt quoted
-    any, the stretch of the pull request's conversation it quoted beside it,
-    `(after, through, pr_after, pr_through)`, which its recovery reads back
-    for the carry of the shared IssueComment cursor and nothing settles from
-    (`completion_routes.RouteContract.stretches`) -- empty for every road
-    whose delivered input is its watermarks alone.
+    records that stretch itself once its run is back -- and on a drift resume
+    the stretch of the pull request's conversation beside it, where the prompt
+    quoted any, as two more ends (`completion_routes.RouteContract.stretches`) -- empty for every
+    road whose delivered input is its watermarks alone.
     """
 
     route: _routes.CompletionRoute
@@ -110,7 +86,11 @@ class CompletionHandoff:
 
     @property
     def delivered_input(self) -> tuple:
-        """The watermarks the report this handoff becomes carries: none on a road that settles its own input."""
+        """The watermarks this handoff adds to its report: none on a road that settles its own input.
+
+        What the report carries on from a record it supersedes is
+        `report_minting.minted_report`'s to say.
+        """
         return () if _routes.CONTRACTS[self.route].settles_input else self.watermarks
 
 
@@ -121,7 +101,8 @@ class CompletionRun:
     `command` is the full command the attempt ran under -- its backend and
     arguments, as the pinned command spells them -- and `prompt_revision` the
     SHA-256 of the prompt it was handed. `worktree` and `branch` are the
-    checkout, `before_sha` its head when the run started and `source_sha` the
+    checkout, `before_sha` its head when the run started -- on a conflict
+    resume the head its publication is leased against -- and `source_sha` the
     head the report is about. `resumed` is the conversation the attempt
     resumed, None where it opened a fresh one -- which is what tells the
     session a road pins once the report is handed on from the one it charges
@@ -149,9 +130,8 @@ class CompletionCapture:
     report's complete text or a VERIFIED reference. `session_id` is the
     session the run returned, None where its CLI named none. `supersedes` is
     the HANDED_OFF capture this one replaced while the delivery that one
-    became still stood unbound -- carried so the delivery stays held to the
-    commit it is about, and put back should this capture be invalidated --
-    None where it replaced none.
+    became still stood unbound (`completion_handoff.carried`), None where it
+    replaced none.
     """
 
     invocation: AgentInvocation
@@ -177,13 +157,11 @@ class CompletionCapture:
 class ResolvedCapture:
     """A capture past PENDING, holding no report.
 
-    HANDED_OFF carries the delivery that owns the report -- its `receipt` and
-    `report_revision` -- and the `branch` and `source_sha` the report is
+    HANDED_OFF carries the `receipt` and `report_revision` its transfer
+    recorded the report under, and the `branch` and `source_sha` the report is
     about; RETIRED carries its `reason`, and `supersedes`: the HANDED_OFF
     capture a pending one carried when it was invalidated, while the
-    delivery that one became still stood -- kept so that delivery stays held
-    to its commit while this record still refuses its own invocation again --
-    or None.
+    delivery that one became still stood, or None.
     """
 
     invocation: AgentInvocation

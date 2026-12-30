@@ -4,65 +4,24 @@
 
 Evidence is written for a review subject in `review_subjects`' own shape, and
 it is current only while that subject is still the authoritative one, which is
-asked three ways.
+asked of the issue's own records (`subject_verdict`), the settled report
+(`report_verdict`), and the requirements (`requirements_verdict`).
 
 The pull request comes first: the evidence has to name the one this issue
 records as its own (`pr_number`), since evidence about any other thread is
 evidence about somewhere else, however open and well-proved that thread is.
 
-The RECORDED subject next. Which record is applicable follows the witness: a
-reviewer's own account answers for the subject the reviewer that RETURNED was
-handed (`review_returned_subject`), and a run this orchestrator executed
-answers for the subject the latest reviewer was handed (`review_subject`),
-which is the one an approval is later recorded over. The bound subject has to
-equal that record whole -- pull request, head, requirements, report revision
-and digest -- so evidence bound to a subject no reviewer was handed, or handed
-since, is not current. And that subject has to be about the very head the
-evidence answers for: a reviewer handed the pull request at that head is what
-the validating reader builds a subject from, so evidence carried to a new head
-still answering for a review of the old one answers for a subject nobody can
-hand a reviewer any more. One exception is the review an approval was
-given over, carried across the rewrite that approval's own handoff publishes
-(`verification_carry_forward`): no reviewer is handed that head at all, every
-road acting on the approval holds it to the approved subject, and a subject
-about the commit that was tested is current there while it is the one the
-approval record (`review_approved_subject`) covers -- the world proof holds
-the tested commit and the head alike to the tested tree. The other is the
-final-documentation exception: a run this orchestrator executed on exactly
-the final head a final docs pass completed on, on the settled report's
-publication, answers for the approved subject while the issue records that
-completion as verified by such a run (`final_docs_records.answers_for`) -- the subject is still the approved one,
-about the commit the reviewer was handed, so nothing says the reviewer was
-handed the docs commit, and the run is about the head it ran on, so nothing
-says the checks ran anywhere else. An issue that
-records no such subject, or one nobody
-can read, has no subject any evidence answers for. A developer report still
-owed -- by the rule the validating hold asks (`report_delivery.owes_a_report`):
-a delivery, a transaction, or an undeliverable park -- is a subject about to
-move, so it defers first.
+The bound subject has to be about the very head the evidence answers for: a
+reviewer handed the pull request at that head is what the validating reader
+builds a subject from, so evidence carried to a new head still answering for a
+review of the old one answers for a subject nobody can hand a reviewer any
+more. `_recorded_refusal` has the exceptions. Which record each witness's
+evidence answers for, and what the settled report is held to, are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 
-The SETTLED REPORT second, read exactly as a reviewer is handed it
-(`stages/validating/review_report.py`, resolved when called): the current
-report and the handoff that settled it held to each other, and the report
-re-read at its recorded location, published or verified, under an author this
-deployment trusts, and still hashing to its digest. The bound subject has to
-name that report's revision and digest, and pass every rule that reader holds
-a subject read whole to before it hands one over: requirements that are the
-revision the round was due -- the drift baseline, or the thread through the
-reply that bought the round -- and a report not stale against the subject,
-about its very head and written against that baseline -- or older than a
-baseline that is the subject's own requirements, which is the settlement of the
-reply that bought the reviewer's round rather than an edit anybody owes. A
-report gone, edited, or out of step with its handoff is a subject nobody can
-hand a reviewer, and one nobody could re-read holds.
-
-The REQUIREMENTS last: the issue still has to carry the revision the evidence
-was bound to, read by the fingerprint the drift owner and every report
-transaction read.
-
-Every refusal but an unreadable reading DEFERS: what clears it is a route
-behind the reconciliation -- the report transaction settling, a fresh reviewer
-round, a drift resume, or fresher evidence superseding this.
+Every refusal but an unreadable reading DEFERS: what clears it is the report
+transaction settling, ahead of the reconciliation, or a route behind it -- a fresh
+reviewer round, a drift resume, or fresher evidence superseding this.
 """
 from __future__ import annotations
 
@@ -154,16 +113,12 @@ def report_verdict(
 ) -> _evidence_models.ReportEvidence | None:
     """Refuse a subject that is not about the settled report as re-read now, or None.
 
-    The report has to be the revision and words the subject names, and the
-    subject has to pass the validating reader's own rules, in its order: the
-    requirements the round was due (`review_report._outran_the_drift_check`),
-    then staleness (`review_report._stale_refusal`) -- about the very commit
-    the subject's head is, and written against the requirements baseline the
-    drift check holds the issue to, or older than a baseline that is the
-    subject's own requirements, which only the settlement of the reply that
-    bought the round leaves (`_handing_refusal`). A report about another
+    The report, re-read as a reviewer is handed it
+    (`stages/validating/review_report._settled_report`), has to be the
+    revision and words the subject names, and the subject has to pass
+    `_handing_refusal`. A report about another
     commit on the same tree is one no reviewer would be handed with this
-    subject.
+    subject. One nobody could re-read holds.
     """
     review_report = importlib.import_module(_stage_targets._VALIDATING_REVIEW_REPORT_OWNER)
     report, refusal = review_report._settled_report(gh, state, target.publication.pr_number)
@@ -191,14 +146,16 @@ def report_verdict(
 
 
 def _handing_refusal(state: PinnedState, subject: _review_subjects.ReviewSubject) -> str:
-    """Why the validating reader would not hand `subject` to a reviewer now, or "".
+    """Why evidence may not answer for `subject` and the report it names, or "".
 
-    Asked after the round that was handed `subject` has returned, and a round
+    By the validating reader's own rules for handing them to a reviewer, save
+    one. Asked too after the round that was handed `subject` has returned, and a round
     a reply bought settles that reply as it returns, moving the drift baseline
     onto the requirements its reviewer read -- past the report, which the
     reader handed over as written against the baseline before that. A report
     older than a baseline that is the subject's own requirements is that
-    round's own settlement rather than an edit the developer owes an answer:
+    round's own settlement rather than an edit the developer owes an answer,
+    and passes here, where the reader would refuse it to a fresh reviewer:
     the reader cannot hand over requirements past the report any other way.
     """
     review_report = importlib.import_module(_stage_targets._VALIDATING_REVIEW_REPORT_OWNER)
@@ -216,10 +173,8 @@ def requirements_verdict(
 ) -> _evidence_models.ReportEvidence | None:
     """Refuse evidence bound to requirements the issue has moved past, or None.
 
-    Deferred rather than held, because the route that answers an edit is the
-    drift resume behind the reconciliation. The READING holds where it fails:
-    an edit nobody could look for is not an issue whose requirements are
-    unchanged.
+    Deferred where they moved and held where they would not read, for the
+    reasons `report_evidence._requirements_verdict` gives.
     """
     try:
         current = _content_hash._compute_user_content_hash(

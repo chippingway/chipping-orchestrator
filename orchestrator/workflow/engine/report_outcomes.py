@@ -2,18 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read a developer report outcome, and only out of a run that completed.
 
-`public_run` frames each developer return for disposition and sets a completed
-run's attachment aside for observation. A run that never started, was interrupted,
-timed out, was refused by its provider, or exited nonzero gets a public message
-for notices and a refusal determined by the run itself. Only a completed run
-can earn a report from its message. `_report_outcome_of_run` gives stages the
-outcome retained on the workflow's DeveloperResult.
-`_parse_report_outcome` is the message half alone, and `_finished_on_a_report`
-is that same reading asked as a yes/no by a stage whose other replies are
-ordinary answers rather than a contract broken. `_reached_for_a_report` is the
-wider question beside it -- did this message use the contract at all, well or
-badly -- for the caller whose other readers must not take a reply that reached
-for it and missed as one of their own.
+A run that did not complete answers with a refusal of its own, whatever its
+message says, and hands no attachment to observation. Which runs those are, and
+what one framing of a return decides, are in
+`docs/workflow.md#developer-report-contract-in-developer-prompts`.
 """
 from __future__ import annotations
 
@@ -27,16 +19,10 @@ from orchestrator.workflow.engine import (
     report_outcome_models as _models,
 )
 
-# The refusals that are not a contract violation: no process produced the
+# The refusals of the run itself rather than of its message: no process produced the
 # result at all, or the one that did never got to the end of its own run. Each
 # is a failure answered elsewhere, and none of them is a developer declining to
-# report, so the delivery (`report_delivery`) returns early on them, recording and
-# parking nothing.
-# Public for the implementing stage, which remembers which commit such a run
-# left, since its own recovery of that commit later is owed no report either.
-# The recovery of a handed change request parks a commit such a run may have
-# left for the report it owes only where its branch reading returned and found
-# that commit missing from the pull request (`report_delivery.parks_the_unreported_work`).
+# report.
 INCOMPLETE_RUNS = frozenset((
     _models._ReportRefusal.NOT_INVOKED,
     _models._ReportRefusal.INTERRUPTED,
@@ -67,8 +53,8 @@ def _run_refusal(agent_result: AgentResult) -> _models._ReportRefusal | None:
 class DeveloperResult(AgentResult):
     """A run with its public reply and the outcome of the original framing.
 
-    Copies that keep the public text retain that framing. A new message has its
-    own grammar, and changing the run status always rechecks eligibility.
+    A copy that keeps the public text retains that framing, and one with a new
+    message is framed afresh. The run's own shortfall is read as each is built.
     """
 
     reply: _models.PublicReport
@@ -111,24 +97,14 @@ def public_run(agent_result: AgentResult) -> tuple[DeveloperResult, AttachmentLi
 
 
 def _report_outcome_of_run(agent_result: AgentResult) -> _models._ReportOutcome:
-    """The outcome retained on a developer return, or the same reading for a standalone result."""
+    """The outcome a developer return retains, or a standalone result's, its run's refusal first."""
     if isinstance(agent_result, DeveloperResult):
         return agent_result.report_outcome
     return _run_refusal(agent_result) or _parse_report_outcome(agent_result.last_message)
 
 
 def _finished_on_a_report(agent_result: AgentResult) -> bool:
-    """Whether this run finished on one of the two report outcomes.
-
-    What it separates is which road a run's disposition belongs on, for the
-    routes where a reply carrying NO report is an ordinary answer rather than
-    a contract broken. A fix round is exactly that: its `ACK:`, its question,
-    its timeout are each a road the stage already has, so the stage settles
-    what it delivered on every one of them -- and on a run that really did
-    write a report it settles nothing, because that report is a publication
-    this tick cannot guarantee and the feedback it answers may not be
-    recorded as read until it lands.
-    """
+    """Whether this run finished on one of the two report outcomes."""
     return not isinstance(
         _report_outcome_of_run(agent_result), _models._ReportRefusal,
     )
@@ -137,21 +113,10 @@ def _finished_on_a_report(agent_result: AgentResult) -> bool:
 def _reached_for_a_report(agent_result: AgentResult) -> bool:
     """Whether a completed run's message used the report contract at all.
 
-    True for the two outcomes, and true for a message that reached for the
-    markers and MISSED -- an unclosed block, text after the outcome, a stray
-    marker line, a marker that may render as code, an `ACK:` beside it.
-
-    What it is for is the caller whose other readers would otherwise take such
-    a message as something it is not. A reply carrying both a report marker and
-    an acknowledgement is one broken contract, not two answers: read as the
-    acknowledgement alone it would hand a pull request back to review over work
-    whose report nothing carries, which is the reading the report contract
-    exists to prevent. Asked here, that reply reaches no fast path and is left
-    for a human like every other reply this workflow cannot act on.
-
-    A run that did not COMPLETE is False, and so is a completed reply that
-    never used the contract -- a question, a disagreement, an ordinary `ACK:`.
-    Neither reached for anything, so neither is a contract to hold anybody to.
+    True for the two outcomes, and for a message that reached for the
+    markers and MISSED, so a reply carrying both a report marker and an
+    acknowledgement is one broken contract, not an `ACK:`. False for a run that
+    did not COMPLETE, and for a completed reply that never used the contract.
     """
     outcome = _report_outcome_of_run(agent_result)
     if not isinstance(outcome, _models._ReportRefusal):
@@ -160,11 +125,5 @@ def _reached_for_a_report(agent_result: AgentResult) -> bool:
 
 
 def _parse_report_outcome(last_message: str) -> _models._ReportOutcome:
-    """The report outcome a completed run's `last_message` closes with.
-
-    `NO_MARKER` when no line opens on the prefix, so the caller's own readers
-    decide what the reply is; `MALFORMED` when one does but the message is not
-    exactly one well-formed outcome outside any code block with nothing after
-    it and no `ACK:` beside it.
-    """
+    """The report outcome a completed run's `last_message` closes with, as `developer_reply` frames it."""
     return developer_reply.read_return(last_message or "", None)[0].outcome

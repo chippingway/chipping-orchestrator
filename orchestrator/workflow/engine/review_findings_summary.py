@@ -2,11 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """A line of pytest's short summary, read for the failure it reports.
 
-The lead naming, above each check a reviewer's findings show failing, the
-failures the check's output reports (`review_findings_failures`) reads the
-output through here and through `review_findings_pytest`, which reads the rest
-of pytest's output for the sections a line reports on.
-
 pytest's short summary reports each failure on a line of its own: its outcome
 -- `FAILED` for a test, `ERROR` for an error outside any test body, and
 `SUBFAILED` for a subtest that failed, the subtest's description right after
@@ -17,35 +12,13 @@ where pytest gives one (`SummaryLine`).
 A subtest's message and parameters may hold anything -- brackets,
 parentheses, blanks, and the very dash that parts the line's message -- and
 its node ID's path blanks, so the description may end on any closing bracket
-or parenthesis a blank follows. Of each way the line parts a description from
-a node ID after it, the one read is that whose ID the caller names surest
-(below), then one whose message and parameters each close the bracket or
-parenthesis pytest wrote around them nowhere before their own end, and of
-those the longest, so the parameters go with the description rather than the
-path.
+or parenthesis a blank follows (`_Reading.rank`).
 
 A parameter may hold the very dash that parts a node ID from its message, and
 even text of a message's shape after it, while a message may hold a bracket
-and a dash of its own; so where the ID ends is read beside what names one. The
-caller says that: handed each ID the line may end on and the message that
-would follow it, its naming callback answers how surely the ID is the line's,
-as a key the greatest of which is surest, empty where nothing names it -- as a
-section of the line's run showing the exception the message opens, the first
-no line took yet (`PytestOutput.showing`), since one test's ID may run on into
-another's where parameters overlap, or a title pytest gave a section of that
-run (`PytestOutput.titled`), would. The ID is the longest of those named
-surest, a doctest's offered too where its test, repeating its text file's
-name, holds the dash. Where nothing names one, a doctest's ends past that
-name, no other test's name repeating its file's; any other ends on the first
-split leaving a message of the shape pytest gives -- a rewritten assertion's
-`assert`, the name of the exception, a colon after it unless it says nothing
-more, its class's name then opening on a capital as no file's suffix does, the
-repr of the one exception a group holds, or the `[XPASS(strict)]` of a test
-that passed though strictly expected to fail -- so the message is never cut
-short, and where a later split leaves one too the line says so
-(`SummaryLine.unsure`): the ID may run on into what is read as its message.
-Where no split leaves one, it ends on the last, pytest having given no
-message.
+and a dash of its own; so where the ID ends is read beside what names one,
+which the caller says (`SummaryLine.read`), and otherwise off the line alone
+(`_Reading._unnamed`).
 """
 from __future__ import annotations
 
@@ -130,8 +103,7 @@ class SummaryLine:
         """The failure `line` reports, if it is a summary line of pytest's; None where not.
 
         `named` is handed each node ID the line may end on and the message
-        after it, and says how surely that ID is the line's: a key, the
-        greatest surest, empty where nothing names it. A subtest's line is
+        after it, and says how surely that ID is the line's (`_Key`). A subtest's line is
         read the likeliest way it parts its description from its node ID
         (`_Reading.rank`).
         """
@@ -154,12 +126,7 @@ class SummaryLine:
 
     @classmethod
     def refused(cls, line: str) -> SummaryLine | None:
-        """The run `line` says pytest refused before running any test, with its error; None where it says none.
-
-        pytest prints that line outside its short summary, which a run it
-        refused has none of, so beside the summary lines it is read wherever
-        it stands outside every section and capture (`review_findings_pytest`).
-        """
+        """The run `line` says pytest refused before running any test, with its error; None where it says none."""
         refused = _REFUSED_RE.fullmatch(line)
         if refused is None:
             return None
@@ -256,8 +223,8 @@ class _Reading:
         """Where a doctest's node ID may end in `reported`: past its text file's name, repeated after a separator.
 
         pytest names a text file's doctest by the file, so the test may hold
-        the dash, which ends no other test's name; it ends where that name
-        does, on the dash or the line's end.
+        the dash, which ends any other test's name; the ID ends where the
+        file's name does, on the dash or the line's end.
         """
         ends: list[int] = []
         for found in _SEPARATOR_RE.finditer(reported):
@@ -279,11 +246,11 @@ class _Reading:
     def _unnamed(cls, subtest: str, reported: str, ends: list[int]) -> _Reading | None:
         """`reported`, past `subtest`, read where nothing names its node ID, `ends` where that may end.
 
-        A doctest's ends past its text file's name it repeats, no other test's
-        name repeating its file's (`_doctests`); else the ID ends on the first
+        The first end `_doctests` finds comes before any other, though a message
+        naming a doctest may hold it, and is then read into the ID up to
+        there. Where it finds none, the ID ends on the first
         split leaving a message of the shape pytest gives -- unsure where a
-        later one leaves one too -- and where none does, on the last: pytest
-        gave no message.
+        later one leaves one too -- and where none does, on the last.
         """
         doctests = cls._doctests(reported)
         messages = (reported[end:].removeprefix(_DELIMITER) for end in ends)
@@ -300,7 +267,7 @@ def _grouped(subtest: str) -> bool:
 
     pytest writes a subtest's message in brackets and its parameters in
     parentheses, so the bracket or parenthesis opening each group closes
-    nowhere before that group's end, however many it holds within. No
+    nowhere before that group's end, however many pairs it holds within. No
     description, a test's or an error's, reads so too.
     """
     described = _DESCRIBED_RE.fullmatch(subtest)

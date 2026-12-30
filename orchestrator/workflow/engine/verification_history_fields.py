@@ -2,16 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The pinned object one history entry is written as.
 
-An entry says WHICH record it was and why it stopped being it: the receipt and
-revision, the whole binding -- written by `verification_record_fields` exactly
-as current evidence writes it, so the report revision and digest and the
-complete review subject survive the retirement -- the evidence digest, whether
-it passed, why it was retired, and the comment the artifact landed as. It
-carries no commands, because the artifact stays on the pull request and the
-entry is an index of it. The members it shares with current evidence are read
-by `verification_settled_fields.record_members`, and every key is spelled once
-(`verification_record_keys`, `report_record_keys`), so the two records cannot
-come to spell them differently.
+What an entry keeps, and why, is `verification_records.HistoricalEvidence`'s.
+Its binding is written by `verification_record_fields` exactly as current
+evidence writes it, and it carries no commands.
 """
 from __future__ import annotations
 
@@ -43,10 +36,8 @@ def historical_object(entry: _records.HistoricalEvidence) -> dict[str, Any]:
 def historical_from(recorded: object) -> _records.HistoricalEvidence | None:
     """The history entry one recorded object is, or None for damage.
 
-    `comment` is `null` exactly for an abandoned transaction: only a
-    settlement records the comment an artifact landed as, and only the
-    current evidence a settlement installs is ever superseded or invalidated,
-    while a pending record never held one. Absent, `null` beside any other
+    `comment` is `null` exactly for an abandoned transaction
+    (`verification_records.HistoricalEvidence`). Absent, `null` beside any other
     retirement, a comment beside an abandonment, or present and not an
     identity, it is damage.
     """

@@ -1,53 +1,31 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The pinned comment read afresh before any evidence write is composed, and what a guarded write of it answers.
+"""The pinned comment read afresh before an evidence write is composed, and what a guarded write of it answers.
 
-An artifact post, a pull-request read, or the dispatch ahead of the evidence
-guard is long enough for another road to write the pinned comment: a developer
-report settling a later revision, a reviewer recording the subject it was
-handed, another evidence transaction replacing this one. Nothing in the state
-the tick holds sees any of it, and a write composed over that state would put
-the replaced records back over the newer ones -- a settlement declaring
+An artifact post or a pull-request read is long enough for somebody to edit the
+pinned comment by hand. Nothing in the state
+the tick holds sees it, and a write composed over that state would put
+the replaced records back over the edited ones -- a settlement declaring
 evidence current for a subject the comment no longer carries, or a retirement
-erasing a transaction recorded meanwhile and lowering the revision floor under
-it. So the settlement, the reconciliation's retirements, and `validating`'s
-invalidation of an unanswered carry ask here first.
+lowering a revision floor the edit raised.
 
-So the comment is read again, through the guarded commit's own reading
-(`pinned_commit.reread`), and it has to be the comment this tick read and
-still carry every record the evidence is bound through exactly as the state in
-hand spells them: the developer report's transaction and settled pair, the
-report debt a review subject stands only without -- an undeliverable park's
-reason and the debt it records -- the review subjects -- the approved one
-among them, since evidence carried across an approval's squash answers for the
-approved review -- the final-documentation completion, through which a run of
-the final head answers for that review too, and this domain's own records and
-revision floor. Which records those are is this domain's choice,
-and they are the prerequisites of every guarded write it makes (`guarded`);
-a caller whose decision reads a record beyond them names it too (`rests_on`),
-and it is held the same way. The comparison is the commit's, as the comment's
-JSON spells each record, so a field written `null` where there was none, or
-`true` where there was `1`, is a move. The records that move are the caller's
-to refuse over; the fresh reading comes back with them, since it is the one
-comment any write may still be laid over.
-
-A retirement is staged on that fresh reading and committed guarded by it
-(`lands`): the commit reads the comment once more, lays only the fields the
-retirement owns over it where every prerequisite still reads as that reading
-did, and keeps every other field -- a usage total, a watermark, another
-road's verdict or comment ids -- as it finds it. What landed becomes the state
-in hand.
+So the comment is read again, and it has to be the comment this tick read and
+still carry every record the evidence is bound through (`_BOUND_RECORDS`)
+exactly as the state in hand spells them. The same records are the
+prerequisites of every write `guarded` captures; a caller may name others
+(`rests_on`), held the same way. Any other field its decision reads is no
+prerequisite.
+The comparison is the commit's, as the comment's JSON spells each record
+(`pinned_commit_models`). The records that move are the caller's to refuse over; the fresh reading
+comes back with them, since it is the one comment any write may still be laid
+over.
 
 A comment that will not read or parse, or is no longer the one the state was
 read from, holds: nobody could say what it carries, and a write over it would
-pin a second comment or replace one nobody read. A guarded write is answered in
-the same two words (`refusal_of`): one that could not read the comment as it
-was captured, or went out and was never confirmed, holds, since the record may
-read either way and a later tick settles it from what the record then carries
--- the transaction's receipt, or the retired record gone or still standing;
-every other refusal -- a record that moved, a comment that moved under the
-edit, a write the comment has no room for -- defers, with whatever the write
-was for still owed.
+pin a second comment or replace one nobody read. A guarded write refused or
+never confirmed holds or defers by its outcome (`refusal_of`). Which evidence
+writes are guarded so, and what each refusal leaves, are in
+`docs/state-machine.md#pinned-state` ("The verification-evidence transaction").
 """
 from __future__ import annotations
 
@@ -71,10 +49,8 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence, ReportEvidenceVerdict
 
 # Every record the evidence is bound through: the pull request, every record
-# a report debt is read from -- the developer report's delivery and
-# transaction, an undeliverable park's reason, and the debt it records
-# (`report_delivery.REPORT_DEBT`), since a review subject stands only while
-# nothing is owed -- the settled report, the review subjects -- the approved
+# a report debt is read from (`report_delivery.REPORT_DEBT`), since a review
+# subject stands only while nothing is owed, the settled report, the review subjects -- the approved
 # one included, which evidence carried across an approval's squash answers
 # through -- the final-documentation completion a run of its final head
 # answers for the approved subject through (`final_docs_records`), and this
@@ -97,9 +73,9 @@ _UNREAD = ReportEvidence(
 )
 
 # What every refusal of a guarded write means here, save a moved prerequisite,
-# which names the record (`_moved`). A write staging a field it never declared
+# which names the record (`refusal_of`). A write staging a field it never declared
 # is this build's own fault; it defers rather than hold every later tick, and
-# what it was for stays owed, which every consumer fails closed on.
+# what it was for stays owed.
 _REFUSALS = MappingProxyType({
     _commit_models.CommitRefusal.UNREADABLE: _UNREAD,
     _commit_models.CommitRefusal.MALFORMED: _UNREAD,
@@ -141,9 +117,9 @@ def guarded(
 ) -> _commit_models.PinnedCommit:
     """The commit `state` guards as it was read: every bound record a prerequisite, and `owned` the caller's to write.
 
-    `rests_on` names any other record the caller's decision reads, a
-    prerequisite as well. Captured before anything is staged on `state`,
-    since what the write changes is told by its difference from this.
+    `rests_on` names further prerequisites; a field the caller's decision
+    reads that is neither bound nor named there is none. Captured before
+    anything is staged on `state`, as `PinnedCommit.capture` asks.
     """
     return _commit_models.PinnedCommit.capture(
         state, prerequisites=(*_BOUND_RECORDS, *rests_on), owned=owned,
@@ -157,8 +133,8 @@ def durable_comment(
 
     `(comment, None)` where it carries every bound record -- and every one
     `rests_on` names -- as `state` does, `(comment, DEFER)` where one moved,
-    and `(None, HOLD)` where it will not read or parse or is not the comment
-    `state` was read from.
+    and `(None, HOLD)` where it will not read, parse, or be admitted, or is
+    not the comment `state` was read from.
     """
     guard = guarded(state, (), rests_on)
     durable = _commit.reread(gh, issue, guard)
@@ -184,10 +160,9 @@ def lands(
     (`durable_comment`) before anything was staged on it, and `staged` that
     reading with the retirement staged. None where it landed -- or where the
     comment already reads as `staged`, with nothing sent -- and `state` then
-    holds a copy of what the comment reads as, and so does the reading it is
-    synced with (`pinned_adoption.adopts`), so a guarded commit behind it counts
-    none of it as the tick's own move; otherwise the refusal its outcome earns here
-    (`refusal_of`), with `state` as it was.
+    holds a copy of what the comment reads as (`pinned_adoption.adopts`);
+    otherwise the refusal its outcome earns here (`refusal_of`), with `state`
+    as it was.
     """
     outcome = _commit.commit(gh, issue, guard, staged.state_data)
     refused = refusal_of(outcome)
@@ -197,7 +172,13 @@ def lands(
 
 
 def refusal_of(outcome: _commit_models.CommitOutcome) -> ReportEvidence | None:
-    """What one guarded write's outcome refuses here: None where it was prepared or landed."""
+    """What one guarded write's outcome refuses here: None where it was prepared or landed.
+
+    HOLD where the comment would not read as the one captured, it or what the
+    write would leave would not be admitted, or the write was never confirmed: a
+    later tick settles it from what the record then carries. Every other
+    refusal defers, with nothing written.
+    """
     if outcome.status is _commit_models.CommitStatus.UNCONFIRMED:
         return _UNCONFIRMED
     if outcome.refusal is None:

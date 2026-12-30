@@ -2,46 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a human and the log are told about a report this build would not record.
 
-A withheld attachment -- a task snapshot or finding assessments -- following a
-report marker has a placement note so the park can identify the offending line
-without disclosing its contents.
+The notice names WHICH refusal it was and what clears that one, because the
+four are cleared by different things: a receipt marker the report quotes, its
+length past the ceiling, the room its pinned comment lacks, and a record this
+build's own reader refuses for anything else. Size is named only where a size
+was measured and failed, since a notice guessing at length over a refusal no
+length decided buys a run that is refused again. The log line carries the same
+cause beside its code: the `RecordRefusal` value, or `comment_overflow`.
 
-A finished run's report that cannot be recorded holds the tick, and the notice
-announcing the hold is the whole of what the human who answers it is told: the
-report was published nowhere, and the session that wrote it is resumed only by
-their reply. So the notice names WHICH refusal it was and what clears that one,
-because the four are cleared by different things. A report quoting a receipt
-marker is written again without the literal text. One past the ceiling a
-recorded report is held to is written shorter. One the pinned comment has no
-room for is refused for room the issue's other records share with it. And a
-record this build's own reader refuses for anything else is a record to
-inspect, since nothing says its length or its words are the cause.
-
-Room is the one refusal whose cure depends on what was recorded. A rewrite of
-the report gives room back only where the measured write carries the report's
-TEXT: the delivered record and the transaction it becomes do, for a report
-written out in full. A verification carries where the report stands and the
-digest read there, and the settlement carries where the report landed, so no
-rewrite moves either and only freeing room on the comment does. And what a
-rewrite has to save is counted in the comment's own characters rather than the
-report's: the text is stored escaped for JSON, where a line break, a quote, or
-anything outside ASCII costs more than one, so a report's length says little
-about the room it takes. The notice gives both counts, the second in the very
-rendering the refused write was measured in, and asks for the saving in it.
-
-Size is named only where a size was measured and failed. A notice guessing at
-length over a refusal no length decided sends the developer to shorten a report
-refused for something else, and the reply buys a run that is refused again.
-
-The text of a report refused for its record is never quoted back. A notice is a
-comment of this orchestrator's own, and receipts are found by searching raw
-comment text, so a marker quoted there would read as the step it names; it is
-described in prose instead, which is exactly what the report is asked to do.
-
-The log line carries the same cause beside its code -- the `RecordRefusal`
-value, or `comment_overflow` with the write measured and the later writes it
-was measured beside -- so an operator reading the log reads what the notice
-says rather than a second guess at it.
+What each notice asks for, and which refusals a rewrite can clear, are in
+`docs/workflow.md#developer-report-contract-in-developer-prompts`.
 """
 from __future__ import annotations
 
@@ -232,14 +202,10 @@ def snapshot_placement_note(agent_result: AgentResult) -> str:
 def last_message_note(agent_result: AgentResult) -> str:
     """Quote a run's last message under the park over its unreported work, or add nothing.
 
-    The park over committed work no usable report describes asks for a reply,
-    and the run behind it may have ended on a question; quoted here, that
-    question reaches the human who writes the reply. The message is the run's
-    public reply as `developer_reply` frames it -- a task-snapshot v1 or
-    finding-assessments v1 attachment line withheld, every other `ANALYTICS:`
-    line (prose, another kind or version, a code example) kept -- rendered through
-    `messages._as_blockquote` as the other park notices quote a last agent
-    message. A reply that is empty or only whitespace adds nothing.
+    A run may have ended on a question; quoted here, that question reaches the
+    human who writes the reply. The message is the run's public reply as
+    `developer_reply` frames it, rendered as the other park notices quote one.
+    A reply that is empty or only whitespace adds nothing.
     """
     said = (agent_result.last_message or "").strip()
     if not said:
@@ -274,9 +240,9 @@ def _reading_of(
 ) -> _Reading:
     """The reading one refusal earns, each measured one with its own numbers.
 
-    A refusal this owner has no words for reads as the invalid record, the
-    one reading that claims nothing about length or room, and its log line
-    names what the record was stamped with so an operator can look for it.
+    A refusal this owner has no words for reads as the invalid record, which
+    claims nothing about length, room, or a receipt, and its log line names
+    what the record was stamped with so an operator can look for it.
     """
     if isinstance(refusal, _room.CommentOverflow):
         return _overflowed(delivered, refusal)
@@ -345,8 +311,8 @@ def _room_recovery(
     # and a comment fits exactly when that plain rendering does. So what the
     # text costs there, and what rewriting it saves, is its JSON escape alone:
     # twelve characters for one outside the BMP, six for any other outside
-    # ASCII or a control character, two for a line break, a quote or a
-    # backslash. Rendered through `pinned_state_body` on its own, a short
+    # ASCII and most control characters, two for a line break, a tab, a quote
+    # or a backslash. Rendered through `pinned_state_body` on its own, a short
     # payload would take the terminator escape too and count five characters
     # for every one in the text that the refused write never spent.
     return _TEXT_ROOM.format(

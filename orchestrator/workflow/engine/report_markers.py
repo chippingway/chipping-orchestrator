@@ -2,30 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read the report outcome a developer reply's own text closes with.
 
-This is the reading of every reply the developer reply framing withholds
-nothing from, whatever agent wrote it, so such a reply is read as it always
-has been; `developer_reply` reads the rest, and shares the marker lines'
-spellings with it.
+Which replies are read here, and which on the developer reply framing's own
+lines, is `developer_reply.read_return`'s to say; that framing shares the marker
+lines' spellings.
 
-The message is read more strictly than the verdict markers beside it. A report
-block encloses free prose, so its marker lines are uppercase and whole-line as
-the prompts spell them, and the outcome is the ONLY use of them: every line
-opening on `REPORT:` must be the outcome's own -- the READY/END pair around the
-report, or the single VERIFIED line -- outside any code block, and the outcome
-must end the message. A marker quoted earlier, a second block, a report whose
-own text opens a line on the prefix, a marker line that may render as code, or
-a question written after the outcome leaves the message MALFORMED rather than
-letting one reading win. So does an `ACK:` line the `messages` reader would
-accept, so a caller that asks this reader first never takes one reply as both
-an acknowledgement and a report.
-
-A marker line may render as code when it sits four columns in or behind a tab,
-where it can be an indented code block, or where `report_fences` finds a code
-fence may enclose it.
-
-A VERIFIED location is a `github.com` pull request URL, optionally anchored at
-one of its conversation comments, and its revision a lowercase SHA-256 digest.
-Parsing establishes their shape, not their truth.
+What a marker line is, where it may stand, and what may not share a message with
+an outcome are "The developer report contract in developer prompts" at
+`docs/workflow.md#developer-report-contract-in-developer-prompts`. The message
+is read more strictly than the verdict markers beside it, because a report block
+encloses free prose: the markers in uppercase only, and a message opening a line
+on `REPORT:` without holding exactly the one outcome that contract allows is
+MALFORMED rather than letting one reading win. So is one with an `ACK:` line the
+`messages` reader would accept beside the outcome.
 """
 from __future__ import annotations
 
@@ -42,8 +30,8 @@ from orchestrator.workflow.engine import (
 # character, is text Markdown shows.
 _TRAILING_BLANKS = " \t\r\n"
 
-# Every line opening on the prefix, whatever follows it: the contract's own
-# lines and each near miss of them.
+# A line opening on the prefix, whatever follows it: one of the contract's own
+# lines or a near miss of one.
 _MARKER_LINE_RE = re.compile(
     rf"^[ \t]*{re.escape(_models._REPORT_MARKER_PREFIX)}[^\r\n]*",
     re.MULTILINE,
@@ -62,7 +50,8 @@ _END_LINE_RE = re.compile(
 )
 
 # A report within its block: from the start of the first line with anything on
-# it besides spaces and tabs to the end of the last such line.
+# it besides spaces and tabs to the end of the last such line. That first line
+# is one behind a line feed, never one behind a lone carriage return.
 _REPORT_SPAN_RE = re.compile(
     r"^[ \t]*[^ \t\r\n](?:[\s\S]*[^ \t\r\n])?[^\r\n]*", re.MULTILINE,
 )
@@ -86,8 +75,8 @@ def _parse_report_outcome(last_message: str) -> _models._ReportOutcome:
 
     `NO_MARKER` when no line opens on the prefix, so the caller's own readers
     decide what the reply is; `MALFORMED` when one does but the message is not
-    exactly one well-formed outcome outside any code block with nothing after
-    it and no `ACK:` beside it.
+    exactly one well-formed outcome outside what `report_fences` reads as fenced,
+    with nothing after it and no `ACK:` beside it.
     """
     text = (last_message or "").rstrip(_TRAILING_BLANKS)
     markers = tuple(_MARKER_LINE_RE.finditer(text))
@@ -106,7 +95,7 @@ def _closing_outcome(
 
     One marker line can only be the VERIFIED line and two only the READY/END
     pair; either way the last of them has to be the message's last line, and
-    none of them may sit where a code fence may enclose it.
+    none of them may sit where `report_fences` finds a code fence may enclose it.
     """
     if markers[-1].end() != len(text):
         return None

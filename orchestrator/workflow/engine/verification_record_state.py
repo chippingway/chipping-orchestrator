@@ -5,61 +5,17 @@
 The record goes down BEFORE its artifact is posted, which is what makes the
 publication recoverable: a process that dies after this write comes back to a
 transaction naming everything it was doing, and one that dies before it comes
-back to an issue that simply has no evidence yet. Whoever produced the run
+back to an issue with no pending transaction for the run. Whoever produced the run
 owns that write; this owner owns what the record may be.
 
-A revision moves past every one this issue has spent, so a later artifact on
-one pull request is always a later revision. What has been spent is read off
-the revision floor every record raises in its own write, and off every
-readable record beside it: a record can be damaged, dropped, or evicted from
-the bounded history after its artifact landed, and the floor outlives it.
-Where nobody can say what was spent -- a comment that did not parse, the floor
-present and unreadable, or the floor missing beside any record -- nothing is
-minted or recorded, since a transaction there could put a second artifact at a
-revision one already carries. Recording holds a transaction to the floor rather than trusting
-whoever minted it, so one minted before another settled is refused.
-
-The receipt is spelled from the revision AND a fresh nonce, and a pending
-record whose receipt does not spell its own revision reads as damage. A
-transaction sharing a receipt with one whose artifact already landed would
-find that comment, read it as its own publication edited beyond recognition,
-and stand down for good; bound to a revision past the floor, no receipt can
-come back once the history has forgotten the transaction that used it.
-
-Recording a transaction over a readable one abandons the earlier into history
-in the same write: it may have posted an artifact already, and its revision is
-one no later record may reuse. Recording over one nobody can read drops it;
-evidence nobody can read is evidence nobody has, and what replaces it is newer.
-Recording the SAME transaction again is a retry, accepted only where it is
-identical: its artifact may already be on the thread under that receipt, and a
-record carrying anything else would no longer describe that post.
-
 The comment has to have room for the record AND for the write that settles it,
-measured over the whole settling write rather than allowed for by a margin, so
-a transaction is never accepted into a comment its own settlement would push
-past what GitHub accepts. That settlement happens after the artifact is posted,
+measured over the whole settling write rather than allowed for by a margin
+(`settled_payload`). That settlement happens after the artifact is posted,
 where a refused write would leave the evidence on the thread and the
-transaction claiming it forever. The measurement is public (`settled_payload`)
-so the publication takes it again on the tick it would settle, staged in the
-settlement's own guarded commit and prepared over the comment as it stands
-(`verification_publishing`), since writes landing between the two ticks can
-spend the room a record was accepted with.
+transaction still claiming it.
 
-Three live roads mint and record a transaction. A returned reviewer's: its
-claim reader mints one from the commands it declared, and its verdict record
-stages it (`stages/validating/review_claims.py`, `review_verdicts.py`) in the
-write that persists the verdict. An approval's squash: the carry of the
-evidence the approval rests on onto the head it published, minted from the
-source artifact's transcript -- naming that source, which the carry is held
-to until it settles -- and staged in the write settling the squash's
-handoff (`stages/validating/squash_evidence.py`). And a landed automatic base
-rewrite's finish: a fresh run of the rewritten head, or a carry onto it,
-staged in the write that lands ahead of its route (`rewrite_finish_evidence`).
-The documenting stage's verification of the head a final docs pass completed
-on mints a run of exactly that head too, and records it here beside the
-final-documentation completion naming it, measured with that completion, for
-its caller's guarded write (`stages/documenting/final_verification.py`).
-The dispatcher reconciles whatever a producer records (`verification_records`).
+What each record carries, who produces a transaction, and which revisions an
+issue has spent are in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -138,10 +94,11 @@ def record_pending_evidence(
     True, with the state untouched, for an identical retry of the transaction
     already recorded. False, with the state untouched, wherever nobody can say
     which revisions this issue has spent -- a retry included, since what it
-    would stand on is then no more provable than a new record -- for anything
-    else under the recorded receipt, for a transaction `_acceptable` refuses,
-    or when the comment could not carry the record or the write that settles
-    it. The caller owns `gh.write_pinned_state`.
+    would stand on is then no more provable than a new record -- and for anything
+    else under the recorded receipt. A transaction under another receipt is
+    refused so too where `_acceptable` refuses it, or when the comment could not
+    carry the record or what `settled_payload` measures; an identical retry is
+    asked neither. The caller writes.
     """
     standing = read_pending_evidence(state)
     if standing is not None and standing.receipt == pending.receipt:
@@ -168,12 +125,11 @@ def settled_payload(
     """The payload settling this transaction would leave, at its widest, or None.
 
     Widest at what a settlement cannot know yet: the comment id the post will
-    answer with, and the label the issue will carry when the write lands. The
-    comment-id ledger entry the publication records is reserved too, through
+    answer with, and the label the settlement will read off the issue. One
+    comment-id ledger entry is reserved for that id too, through
     the ledger's own owner. None where the settlement would refuse its own
-    records, or where the evidence it installs could not later be invalidated
-    within the comment: that entry is larger than the record it replaces, so
-    a comment the settlement filled would strand the evidence as current.
+    records, or where the comment would have no room left to invalidate the
+    evidence it installs (`verification_settlement_state.retire_current_evidence`).
     """
     widest = _pinned_values.MAX_RECORDED_NUMBER
     composed = PinnedState(state_data=dict(state.state_data))
@@ -191,7 +147,7 @@ def _acceptable(state: PinnedState, pending: _records.PendingEvidence) -> bool:
     """Whether `pending` may be recorded as a new transaction on `state`.
 
     Past every revision this issue has spent, since a transaction minted
-    before another settled shares that one's and would publish a second
+    before another was recorded shares that one's and would publish a second
     artifact under it -- and refused where nobody can say what was spent.
     Read back identically by this owner's own reader, which also holds the
     receipt to the revision, since a record that reads back as damage on the

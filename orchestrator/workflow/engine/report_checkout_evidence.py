@@ -2,21 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the checkout can vouch for the commit a report is about.
 
-Asked first of the local groups because it costs no request and answers the
-commonest refusals: a worktree on another host, a tree somebody left dirty, a
-head a later run moved off the commit.
-
-Clean is asked of the READING rather than of the path list, which is the one
-place this differs from the probes the fix routes use. A `git status` that failed
-names no paths, and so does a tree with nothing in it -- so a caller that
-truth-tested the list would read a failed read as a clean tree. Here the
-difference decides whether a report is published, so only a reading that
-happened AND named nothing is clean, and the failure is its own answer.
-
-The head is compared rather than adopted. A checkout standing anywhere but on
-the commit the record names is one whose work is not what the report describes,
-and publishing from there would put a report about one commit onto a pull
-request carrying another.
+Clean is asked of the READING rather than of the path list, for the reason
+`_WorktreeStatus.is_clean` gives, so a `git status` that failed is
+its own answer. The head is compared rather than adopted, since a checkout
+standing anywhere but on the commit the record names is one whose work is not
+what the report describes.
 """
 from __future__ import annotations
 
@@ -40,10 +30,10 @@ def checkout_verdict(
 ) -> _evidence_models.ReportEvidence | None:
     """Refuse a checkout that cannot vouch for the commit, or None when it can.
 
-    A worktree that is not here defers rather than holding: the commit is on
-    whichever host made it, and the stage behind this evidence has its own
-    answer for an issue whose checkout is absent. A tree that would not report
-    its state holds, since nobody could say anything about it at all.
+    A worktree that is not here defers rather than holding: another host may
+    have made the commit, and the stage behind this evidence has its own
+    answer for an issue whose checkout is absent. A tree whose status is not
+    `readable` holds, since that reading proves nothing about what it carries.
     """
     worktree = _worktree_paths._worktree_path(spec, issue.number)
     if not worktree.exists():

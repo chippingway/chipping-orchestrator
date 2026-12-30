@@ -2,40 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one write over a captured completion is bound to, and what it can come to.
 
-Every write over a capture -- the capture itself, its transfer into the report
-delivery, its retirement -- and its read-back are asked over the pinned
-comment the caller holds, read afresh and admitted again (`pinned_commit.reread`):
-unreadable, unparsed, unsupported, deleted, or replaced, it is refused with the
-guarded commit's own reason and nothing is sent. The invocation the capture
-belongs to has to name that comment, its repository, and its issue -- a
-comment a human pinned in place of the one the run was charged on is no record
-of that run, whatever it copied -- and the workflow cycle the comment is on: a
-restart has ended the cycle a capture of the old one answered. A cycle identity
-or a capture no reader can name is damage, refused rather than taken for an
-absence, and a capture the field holds damaged is never replaced, cleared, or
-acted on here.
-
-Each answer is one of four, as the guarded commit's are. LANDED is a write this
-call landed and STANDING a record that already read as asked, so nothing was
-sent -- a read-back's answer, and every repeat's. UNCONFIRMED is a write that
+Each answer is one of four. LANDED is a commit that came through, sent or found
+already on the comment, and STANDING a record that already read as asked, so
+nothing was sent -- a read-back's answer where it is not refused. UNCONFIRMED is a write that
 went out and was never confirmed: the record may read either way, and only a
 read-back says which. REFUSED wrote nothing and says why: the commit's own
 refusal, the report's or the comment room's (`report_record_room`), or this
-domain's (`CheckpointRefusal`). Only the first two settle anything.
+domain's (`CheckpointRefusal`). Only LANDED and STANDING settle anything.
 
-What a write landed, or a read-back found, is laid back onto the caller's
-state as the comment's (`pinned_adoption.lays_back`), so the caller's own
-whole-state write keeps it rather than putting back a record without it -- for
-a handoff, the delivery that owns the report as well as the capture, so a
-caller that confirms one holds what it confirmed. A
-write sent and never confirmed withholds the caller's state from every
-whole-state write instead: that write would put back the record as it read
-before, over a capture -- or the report delivery a transfer recorded -- that
-may have landed. So does every answer, landed, standing, or refused, given
-over a comment that no longer reads as the one the caller read, or that would
-not be read at all: what the caller does not hold -- another report's
-delivery, a field a transfer retired, a damaged claim -- its whole-state write
-would put back as it read it, so it writes nothing until a fresh reading.
+What an answer lays back onto the caller's state, and when it withholds that
+state from the caller's own whole-state write instead, is "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -78,7 +55,7 @@ class CheckpointStatus(enum.Enum):
 
 
 class CheckpointRefusal(enum.Enum):
-    """Why a write over a capture was refused before its commit was asked; a refused commit names its own reason."""
+    """This domain's reasons to refuse a write over a capture; a refused commit may name its own reason instead."""
 
     # The invocation names another repository, issue, or pinned comment.
     FOREIGN = "foreign"
@@ -88,7 +65,7 @@ class CheckpointRefusal(enum.Enum):
     DAMAGED = "damaged"
     # Another invocation's capture is still pending.
     UNRESOLVED = "unresolved"
-    # A capture of this invocation's, or of a later one's, already resolved.
+    # Another invocation's capture, charged no earlier than this one, already resolved.
     SUPERSEDED = "superseded"
     # The record carries no capture of this invocation.
     ABSENT = "absent"
@@ -96,10 +73,9 @@ class CheckpointRefusal(enum.Enum):
     RETIRED = "retired"
     # A settled retirement asked of a capture never handed off.
     NOT_HANDED_OFF = "not_handed_off"
-    # A handed-off capture whose report has not settled yet, and is the one
-    # record of the commit that report is about.
+    # A handed-off capture still owed to the report it became (`completion_state.source_owed`).
     UNBOUND = "unbound"
-    # A record the road's handoff was frozen over has moved since.
+    # A record the road's handoff was frozen over, or the caller decided on, has moved since.
     HANDOFF_MOVED = "handoff_moved"
     # The comment no longer reads as the reading an invalidation was decided on.
     EVIDENCE_MOVED = "evidence_moved"
@@ -124,7 +100,7 @@ class CheckpointOutcome:
 
     @property
     def settled(self) -> bool:
-        """Whether the record durably reads as asked: the only answers dependent work may follow."""
+        """Whether the record reads as asked: the only answers dependent work may follow."""
         return self.status in {CheckpointStatus.LANDED, CheckpointStatus.STANDING}
 
 
@@ -162,7 +138,8 @@ class CompletionCommit:
         """A record already reading as asked: what it carries in `fields` laid back, and nothing sent.
 
         `fields` are the capture's own by default; an answer confirming a
-        handoff lays back the delivery that owns the report beside it.
+        handoff names the report records beside it, whichever report they
+        now carry (`completion_handoff.TRANSFERRED`).
         """
         _adoption.lays_back(self.state, reading, fields)
         return CheckpointOutcome(CheckpointStatus.STANDING, stage)
@@ -178,9 +155,9 @@ class CompletionCommit:
         """What one guarded commit over `fresh` came to, laid back where it landed and withheld where unconfirmed.
 
         A refusal withholds the caller too wherever the comment moved under
-        the commit: any refusal but one for room says it did, and one for room
-        is asked of the comment read again, so a comment simply too full still
-        leaves the caller writable.
+        the commit: any refusal but one for room or by the commit's own domain
+        check is taken to say it did, and those two are asked of the comment read
+        again, so a comment simply too full still leaves the caller writable.
         """
         if outcome.status is _commit_models.CommitStatus.COMMITTED:
             return self.took(fresh, outcome.reading, stage)
@@ -241,7 +218,8 @@ def _stale(reading: PinnedState | _commit_models.CommitOutcome, state: PinnedSta
 def _unbound(fresh: PinnedState, invocation: AgentInvocation, issue_number: int) -> CheckpointRefusal | None:
     """Why `fresh` is no record `invocation`'s capture may be acted on over, or None.
 
-    Another repository, issue, or comment is foreign; a cycle identity or a
+    Another repository, issue, or comment is foreign, whatever a human copied
+    onto the one pinned in its place; a cycle identity or a
     capture nobody can read is damage; another cycle is no longer the record's.
     """
     own = (issue_number, fresh.repo_slug or "", fresh.comment_id)

@@ -4,18 +4,9 @@
 
 `report_rewrite_debt.records_rewrite` answers whether a rewrite is recorded,
 and it refuses for two kinds of reason that a writer has to answer
-differently. A rewrite the standing claim cannot be carried onto -- a claim
-nobody can read, or one about a head somebody else pushed -- is a head nobody
-proved this orchestrator's, so the writer hands it on and the reviewer road
-holds the report it finds to it. A proved rewrite the comment has no ROOM for
-is a debt the writer owes and could not write down, and handing its head on
-without it is the very road the debt exists to close, so the writer holds
-instead. Every writer that has to tell the two apart -- the conflict stage,
-the workflow finish every landed base rewrite gets (`rewrite_finish_debt`),
-whichever road reached it, and the late settlement that publishes an
-auto-rebase replay its generation took over
-(`stages/decomposition/late_replay_debt.py`) -- asks here, so the reading
-cannot come to differ between them.
+differently: the comment's room, and everything else. `outgrows_the_comment`
+tells the two apart. The debt is described in `docs/state-machine.md#pinned-state` ("The
+rewritten-head report debt").
 """
 from __future__ import annotations
 

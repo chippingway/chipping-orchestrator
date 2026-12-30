@@ -2,23 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a captured completion is spelled as on the pinned comment, and what one spelling reads back as.
 
-One flat object per stage, every member spelled on every record of that stage:
-the `stage`, the six members of the invocation it came from, and then the
-stage's own. A PENDING capture adds the road and its frozen handoff, the
-thread stretch it `delivered` (`[]` where its road settles none), what ran and
-where, the conversation it `resumed`, the one it left `pinned`, and the session
-it returned (each `null` where none), the outcome (`ready` with its `report`, or
-`verified` with its `location_*` and `content`), its accounting, and the
-handed-off capture it `supersedes` (`null` where none), spelled as that stage
-is. A HANDED_OFF one adds the delivery's `receipt` and `revision` and
-the `branch` and `source` the report is about; a RETIRED one, its `reason`
-and the handed-off capture it still `supersedes` (`null` where none).
+One object per stage, and per outcome for a pending capture, every member of it
+spelled on every such record; the members are under "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 
-Read strictly and whole. Each member has its own reader (`completion_values`),
-bounded by what the field is: a repository slug, a recorded number, a nonce of
-the minted shape, a digest, a commit, a branch, one bounded line, a pair group
-the report records' own vocabulary takes, a report the report records' own
-reading takes. An object carrying a key its stage does not spell, or lacking
+Read strictly and whole. An object carrying a key its stage does not spell, or lacking
 one, or any member that will not read, is no record at all -- and so is one
 whose road's contract would have refused it -- answered None, which the state
 reader (`completion_state`) tells apart from an absent field.

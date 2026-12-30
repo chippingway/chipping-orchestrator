@@ -1,43 +1,18 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Whether a record a fix round's or a requirements-drift resume's road froze still reads, told by its name.
+"""Whether a record a road's handoff froze still reads, for each one registered here (`READS`), told by its name.
 
 A frozen record that moved is proved stale only where the record's own reader
 takes its new spelling (`completion_prerequisites`); one no reader takes is
-damage, and holds the capture. These are the readers for the records a change
-request's roads freeze beside its verdict and pull request -- the feedback
-anchor a failed run's `/orchestrator continue` replays, the stamp an in_review
-relabel leaves on a round it routes to `workflow:fixing`, the code-publication
-receipt a resume over unpushed work stands on, and the settled report and
-verification evidence the request was reviewed over -- and for the records a
-pull request's feedback round freezes beside that stamp, receipt, and pull
-request: the id lists the route bookmarked its batch under, which a replay
-rebuilds it from, and the readers of the pull request's three surfaces the
-batch was read above. Each is read as its own owner reads it, absent reading
-as gone and `null` read as that owner reads it: gone where it is the record's
-resting state, damage where no writer leaves it.
-The settled report and its handoff read only as the pair one settlement writes
-(`settled_report_reads`), and current evidence and its handoff likewise, so a
-current record beside no handoff that describes it is damage too, never a
-report or evidence settled since. The receipt's members read only where the
-receipt group does (`stages/implementing/late_receipt_damage`), since its
-three members are one record. The same readers say whether the settled
-report a held change request was reviewed over, and the evidence it claims,
-can be read at all (`settled_report_reads`, `evidence_unread`), so damage
-there holds its capture rather than reading as a report or evidence another
-revision superseded.
+damage, and holds the capture. Each is read as its own owner reads it, absent
+reading as gone and `null` as gone too, save in the records that take a `null`
+as damage (the comment over `READS`). The settled report
+or current evidence beside no handoff that describes it is damage too, and
+the code-publication receipt's three members are read only as the one record they are
+(`stages/implementing/late_receipt_damage`).
 
-A requirements-drift resume freezes the records its own accounting and the
-reason it was allowed are read off, on whichever stage it ran
-(`stages/implementing/drift_road`): beside the pull request, the receipt, and
-the settled report pair above, the review and conflict rounds its outcome
-counts or resets, and the report debt, the fresh budget an `in_review`
-hand-back reset, the open drift claim, and the round `validating` stood down
-for, each a flag its writers set to `true` or clear to `null` -- the round
-stood down for also held as the reply that bought it. A round reads as a
-whole count or unset and a flag as `true`, `false`, or `null`, or that
-reply's spelling; anything else is damage, never a round counted or a claim
-taken since.
+Which records each road freezes is "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -106,11 +81,8 @@ _BOUGHT_BY_A_REPLY = "bought_by_a_reply"
 def settled_report_reads(state: PinnedState) -> bool:
     """Whether the settled report and its handoff read as the pair one settlement wrote, or as no settlement yet.
 
-    A settlement writes the two in one write and nothing clears either
-    (`report_settlement_state`), so a current report has to read beside the
-    handoff its settlement wrote and the handoff beside it: either one
-    without the other, one spelled as nothing its reader takes -- `null`
-    included -- or a pair naming another pull request, revision, or commit
+    Either one without the other, one spelled as nothing its reader takes --
+    `null` included -- or a pair that contradicts itself
     (`report_replay_guards.companions_disagree`) is damage, never a report
     settled since.
     """
@@ -126,12 +98,9 @@ def settled_report_reads(state: PinnedState) -> bool:
 def _settled_evidence_reads(state: PinnedState) -> bool:
     """Whether the current evidence and its handoff read as a settlement or an invalidation left them.
 
-    A settlement writes the two in one write and an invalidation clears the
-    current record alone (`verification_settlement_state`), so current
-    evidence has to read beside the handoff its settlement wrote
-    (`verification_current.handoff_describes`): one beside no handoff, an
-    unreadable one, or another settlement's is neither move, but damage, and
-    so is either record spelled as nothing its reader takes.
+    An invalidation clears the current record alone, so a handoff that reads may
+    stand without one. Current evidence has to read and match its handoff
+    (`verification_current.handoff_describes`); anything else is damage.
     """
     if state.get(_CURRENT_EVIDENCE) is None:
         return not state.carries(_EVIDENCE_HANDOFF) or _evidence_settlement.read_evidence_handoff(state) is not None
@@ -177,31 +146,22 @@ def _reader_reads(field: str, state: PinnedState) -> bool:
     """Whether one pull request surface's reader reads as a watermark a settlement writes, or unset.
 
     Read as the report records read a consumed watermark
-    (`report_consumed_values.consumable`): a whole id from zero up to the
-    recorded ceiling. Unset is what an approval that could not read its
-    pull request leaves, and anything else -- a negative, a string, a `bool`
-    -- is damage.
+    (`report_consumed_values.consumable`). Unset is what an approval that could
+    not read its pull request leaves, and anything else that reader refuses is
+    damage.
     """
     recorded = state.get(field)
     return recorded is None or consumable([field, recorded])
 
 
-# Each record's reader, by the record's name, following its own owner on what
-# `null` is. The anchor and the in_review stamp are cleared to `null` by the
-# round that closes them, pending evidence by the settlement that ends it, and
-# current evidence by an invalidation, so `null` is each one's resting state
-# and reads as gone. Nothing writes `null` into the settled report pair, the
-# evidence handoff, the evidence history, or the revision floor -- a
-# settlement replaces each -- so there a key holding `null` is a truncated
-# write or a hand edit, damage, as each of their owners reads it
+# Each record's reader, by the record's name. The anchor, the in_review stamp,
+# pending evidence, and current evidence are each cleared to `null`, so there
+# it is a resting state and reads as gone. In the settled report pair, the
+# evidence handoff, the evidence history, and the revision floor only a
+# missing key reads as gone, and `null` is damage
 # (`report_settlement_state.carries_settled_record`,
 # `verification_settlement_state.read_evidence_history`,
-# `verification_record_state._latest_revision`). The settled report and its
-# handoff, and current evidence and its handoff, are each read as the pair one
-# settlement writes (`settled_report_reads`, `_settled_evidence_reads`). A
-# bookmarked id list is cleared to `null` by the round that closes it, and a
-# pull request surface's reader is left unset where nothing initialized it, so
-# both read `null` as gone, as a drift resume's rounds and claims do.
+# `verification_record_state._latest_revision`).
 READS = MappingProxyType({
     _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID: lambda state: (
         state.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID) is None

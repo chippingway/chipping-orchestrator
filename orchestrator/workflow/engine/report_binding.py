@@ -2,52 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Binding a delivered report to the publication it reached, and publishing it.
 
-Reached once the push has landed and a pull request carries it -- the first
-moment the report's subject exists: one repository, pull request, branch and
-commit. The delivery is exchanged for the transaction in ONE write, made before
-anything is posted, so a process dying in between comes back to a record naming
-exactly what it was doing: a delivery dropped alone loses the report, and one
-kept beside its transaction is a second report. That write is this domain's
-guarded commit (`report_commits`): decided on the report records the tick read
-and on the pull request, branch and code-publication receipt it records, owning
-only the two it swaps, its transaction held to its room on the very
-candidate the commit sends, and landing beside every field another road wrote
-meanwhile. Nothing is posted on a binding that did not land, and a binding the
-commit refused writes nothing behind it either: the tick's state is withheld
-from every later whole-state write, so the stage that called in cannot put back
-the records the refusal kept.
+The delivery is exchanged for the transaction in ONE write, for the reason
+`report_delivery_state.binds_delivered_report` gives, and before anything is
+posted, so a process dying in between comes back to a record naming exactly
+what it was doing. No report is posted on a binding refused or never confirmed.
 
-Binding and publishing are separate steps, both asked on every tick that gets
-here: a publication whose post GitHub refused comes back with the transaction
-already bound, and a retry only has to establish that it is about the
-publication in hand -- the same pull request, branch and commit.
+Binding and publishing are separate steps: a publication whose post GitHub
+refused comes back with the transaction already bound, and a retry binds nothing
+and publishes it only where it is about the publication in hand
+(`ReportPublication.carries`).
 
 What cannot be bound is never DISCARDED: the delivery stands, so the debt keeps
-the handoff withheld. A comment too full is reported at ERROR and retried, and
-so is a comment that would not read, was replaced, or moved under the records
-the binding was decided on. A binding sent and never confirmed is retried the
-same way, nothing behind it written this tick: where it landed, the next tick
-finds the transaction rather than the delivery and publishes it, binding
-nothing again. A record nobody can read, a
-verification on another pull request, and one on the very description this
-publication needs are refusals no later tick answers differently, so the issue
-parks once with the record intact. That last one is
-the collision: nothing here rewrites a description, a report's least of all,
-and one left alone may close nothing -- so the work is held until a human names
-it and the resumed session's report supersedes the one that lived there.
-
-Publication itself is the engine's: scoped by the receipt so a retry finds what
-landed, and settled only on a reading that proves the report is there. The one
-term the caller cannot vouch for, the requirements, is read afresh first, and a
-report whose requirements moved is left owed for the drift resume. A transaction
-that does not settle stays owed, which is what the caller reads before handing
-the work on; the reconciliation ahead of the next handler finishes it.
-
-The implementing stage's publication is the caller of both steps, once its push
-has reached a pull request. The requirements-drift disposition on an open pull
-request binds alone and leaves the publishing to the reconciliation, whose
-evidence proves the checkout, the remote and the receipt again -- the binding
-there can follow a push some earlier tick made, not only its own.
+the handoff withheld. Which refusals are retried, which park, and what the
+write is decided on is in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -98,7 +65,7 @@ _NEEDED_DESCRIPTION = (
 
 # What a binding writes: the delivery it drops and the transaction it records
 # in its place, decided on every report record -- the delivery it exchanges,
-# the transaction it replaces, and the settled pair whose room it is measured
+# the transaction it replaces, and the settled report whose room it is measured
 # beside -- on the captured completion a delivery may have been handed off
 # from, and on the pinned fields the publication it is bound to is resolved
 # from (`ReportWrite.on_the_publication`).
@@ -137,10 +104,8 @@ _UNBINDABLE_PARK = (
 class ReportPublication:
     """Where a delivered report's code landed, as the caller proved it.
 
-    The repository, the pull request object, the branch and the commit, taken
-    from the publication that has just happened rather than read again: a
-    second reading of any of them can differ, and the pull request travels as
-    the object the report is then posted onto. `describes_the_issue` is the
+    The pull request travels as the object `binds_and_publishes` posts onto,
+    since a second reading of it can differ. `describes_the_issue` is the
     caller's fresh reading of its DESCRIPTION -- whether it closes this issue
     and names the session -- which decides the one report this workflow
     cannot both keep and manage: one verified on that same body.
@@ -154,14 +119,7 @@ class ReportPublication:
 
     @property
     def number(self) -> int:
-        """The pull request this publication reached, or 0 where none reads.
-
-        Read through one property because the subject a binding names, its
-        diagnostics, and the comparison that keeps a retry on its own
-        publication all ask it -- and because the read is guarded: the number
-        comes off an object GitHub handed back, and 0 is the answer every
-        reader here refuses on rather than one anything is written under.
-        """
+        """The pull request this publication reached, or 0, which binds no record, where the object names none."""
         return getattr(self.pull_request, "number", 0) or 0
 
     def carries(self, pending: _records.PendingReport) -> bool:
@@ -189,11 +147,10 @@ def binds_and_publishes(
 ) -> None:
     """Bind the report this issue delivered to this publication, and publish it.
 
-    Two steps, because a publication that bound its report and failed to post
-    it comes back with no delivery and a transaction still owed. Nothing to do
-    at all on an issue that delivered no report -- and nothing is posted on one
-    whose delivery this call did not bind, since the binding is what the
-    publication is made on the strength of.
+    With no delivery standing, a transaction an earlier call bound may still be
+    owed, so publishing is asked all the same. No report goes out over a
+    delivery this call did not bind, since the binding is what the publication
+    is made on.
     """
     if _delivery_state.carries_delivered_report(state) and not binds_the_delivery(
         gh, issue, state, published,
@@ -210,35 +167,13 @@ def binds_the_delivery(
 ) -> bool:
     """Turn the report a run delivered into the transaction it goes out as; True where it landed.
 
-    Written before anything is posted, as this domain's guarded commit
-    (`report_commits`): decided on the report records the tick read, the
-    delivery exchanged among them, and on the pull request, branch and
-    code-publication receipt the comment records -- the fields the publication
-    in hand was resolved from, so one another road repointed since binds
-    nothing -- and owning only the two records it swaps.
-    Nothing is dropped on a refusal: a comment too full -- the tick's, or the
-    one the fresh reading finds -- is reported and left for the next tick, and
-    every other refusal of the record parks once with the record intact, for a
-    human to answer. A comment that would not read, was replaced, or moved
-    under those records is left to the next tick to bind afresh, parking
-    nothing and writing nothing -- `state` is left as it was and withheld
-    from every later whole-state write; so is a binding sent and never
-    confirmed, which, where it landed, the next tick publishes without
-    binding again. Whether this comment has room for the transaction is
-    asked of the candidate the commit sends, never of `state`: room another
-    road gave back since the tick read the comment is room. Every park here
-    is decided on the publication and the captured completion as well, so a
-    refusal judged against a publication another road has since repointed, or
-    a capture a human has since repaired, posts and parks nothing.
+    Nothing is dropped on a refusal. A comment with no room for the transaction,
+    one that moved or would not read, and a binding never confirmed are left to
+    the next tick, parking nothing; every other refusal is `_parks_the_debt`'s
+    to announce with the record intact, for a human to answer.
 
-    A delivery a captured completion was handed off as is bound only to the
-    branch and commit that capture reported on (`completion_state`): any other
-    publication parks the same way, since the report describes a commit this
-    one is not, and so does every binding beside a capture nobody can read.
-
-    Public for the caller that publishes through the reconciliation instead of
-    through the post below: which commit it binds to is its to prove first,
-    and False is a binding it may not publish on.
+    Which commit it binds to is the caller's to prove first, and False is a
+    binding it may not publish on.
     """
     commit = _commits.ReportCommit(gh, issue, state)
     delivered = _delivery_state.read_delivered_report(state)
@@ -256,8 +191,7 @@ def binds_the_delivery(
     # What no comment's room changes is asked here, of the delivery alone: that
     # it is the report the comment carries, bound to the requirements it froze,
     # into a transaction some comment could hold. The room of THIS comment is
-    # asked of the candidate the commit sends -- space another road gave back
-    # since the tick read it is room, and space it took is not.
+    # asked at the commit (`_lands_the_binding`).
     alone = _pinned_state.PinnedState(state_data={
         _records.DELIVERED_REPORT: state.get(_records.DELIVERED_REPORT),
     })
@@ -298,7 +232,7 @@ def _held_whatever_the_room(
     A verification on the very description this publication needs, a report
     handed off from a captured completion of another branch or commit than
     the one `published` carries, and a captured completion beside it nobody
-    can read are refusals no later tick answers differently.
+    can read are refusals no comment's room changes.
     """
     if _locations.costs_the_description(
         delivered, published.number, published.describes_the_issue,
@@ -328,15 +262,14 @@ def _lands_the_binding(
 ) -> str | None:
     """Land over the tick's state the exchange `bound` made of the delivery alone; "" where it landed.
 
-    The transaction is asked of the room of the very candidate the commit
-    sends, by its own writer, so a comment another road filled since the tick
-    read it is the crowded comment, and one it gave room back to is not; a
-    candidate the comment cannot hold at all is crowded too. A report a
+    The room is asked of the very candidate the commit sends, by the
+    transaction's own writer; a candidate the comment cannot hold at all is
+    the crowded comment too. A report a
     captured completion was handed off as is measured with every terminator
     escaped, as its capture and transfer were (`completion_state.escapes_in_full`),
     so it is never bound only because its terminators would go out unescaped. None is the
-    commit's own answer -- logged here, and nothing for a human: the next tick
-    binds over whatever the comment then carries. Any other answer is what
+    commit's own answer -- logged here, and nothing for a human: a later tick
+    settles it from what the comment then carries. Any other answer is what
     stopped it.
     """
     pending = _record_state.read_pending_report(bound)
@@ -376,12 +309,11 @@ def _parks_the_debt(
     says so, and that nothing of the report was thrown away either. Taken
     through the guarded commit, so the park lands beside whatever another road
     wrote since the tick read the comment -- and decided on the publication as
-    well as on the report records, since every refusal it announces was judged
-    against `published`: a comment another road has since pointed at another
+    well as on the report records: a comment the park's preparation finds pointed at another
     pull request or receipt gets no notice and no park. It is decided on the
     captured completion beside the delivery too, which a refusal of the
     capture's own was judged against: one a human has repaired or rewritten
-    since the tick read it gets no notice and no park either.
+    by then gets neither.
     """
     _delivery.parks_the_debt(
         commit, commit.staging(), _UNBINDABLE_PARK.format(
@@ -404,23 +336,18 @@ def _publishes_what_is_owed(
     Read back off the pinned state, so a transaction bound by an earlier tick
     reads exactly as one bound a line ago, and held to this publication: one
     naming another pull request, branch or commit is the reconciliation's to
-    prove. Posted onto the pull request this tick already read, since the push
-    and the receipt are facts it just established.
+    prove. Posted onto the pull request the caller read, the publication it
+    proved taken on its word.
 
     Two things are asked first. The settled pair beside it, as the
-    reconciliation asks it: a settlement writes over that pair, so one nobody
-    can read, one that contradicts itself, or a newer one is left owed for the
+    reconciliation asks it (`report_replay_guards.refuses_the_record`): a
+    settlement writes over that pair, so a record it refuses is left owed for the
     reconciliation to park. And the REQUIREMENTS, over the issue read afresh --
     the one term the caller cannot vouch for, since an edit during the run or
     the push leaves the report answering requirements the issue no longer has;
     it is left owed for the drift resume, and a re-read that failed likewise.
-    That re-read is a request over the comment the binding just landed, so the
-    comment is asked once more behind it (`ReportCommit.withholds`): one another
-    road wrote meanwhile withholds the tick's state, and the caller's whole-state
-    write behind this puts nothing back over that road's write.
-
-    What the caller decides on is the record: a transaction that did not settle
-    is still there for the handoff to refuse on and the next tick to finish.
+    That re-read is long enough for somebody to edit the comment, so a
+    refusal there asks the comment once more (`ReportCommit.withholds`).
     """
     pending = _record_state.read_pending_report(state)
     if pending is None or not published.carries(pending):

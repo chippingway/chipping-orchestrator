@@ -2,51 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """What pytest's output says beside its short summary: the sections it printed, and where its summary lines stand.
 
-The lead above each check a reviewer's findings show failing
-(`review_findings_failures`) reads the output once (`PytestOutput`), each line
-that may report a failure with the run it stands in (`PytestOutput.summary`),
-and hands each to `review_findings_summary.SummaryLine.read`, naming its ID by the
-sections here (`PytestOutput.showing`, `PytestOutput.titled`); then it takes
-the section the line reports -- a test's (`PytestOutput.take`), a setup's or a
-teardown's (`PytestOutput.phase`), or a collection's
-(`PytestOutput.collection`) -- each section going to one line at most, and
-finds what no line took by taking each section's own title in turn.
-
-pytest closes a run on a short summary naming each failure on a line of its
-own, and above it prints a section for each, titled between underscores -- as
-few as one each side where the title is long: a failed test's section by the
+By default pytest closes a run on a short summary naming each failure on a
+line of its own, and above it prints a section for each, titled between
+underscores -- as few as one each side where the title is long: a failed test's by the
 test's name, one whose fixture failed by `ERROR at setup of` or `ERROR at
 teardown of` and that name, and one pytest failed collecting by `ERROR
-collecting` and what it collected. A test's name is its node ID past the path,
-a dot parting each class from what it holds, the parameters as written
-(`PytestOutput.name`). A run may fail before running any test -- a conftest
-pytest could not load, its traceback below the line saying so, or a plugin it
-could not import, the last line of its traceback -- and each is read as a
-section of its own, titled by the line saying so (`Section.failed`), where
-that line stands outside every section, summary, and capture -- below the
-statistics closing a run printed with no summary, say: a test's traceback may
-end on an exception of either shape. Where each line stands -- in a section,
-the short summary, or what pytest captured, and in which run -- is read
-through `review_findings_pytest_runs`, and a section's exception, and whether
-the error a line gives opens on it, through `review_findings_pytest_shapes`.
+collecting` and what it collected. A conftest or a plugin pytest could not load
+before running any test is read as a section too (`_unstarted`). Where each line
+stands is read through `review_findings_pytest_runs`.
 
 Tests in different modules may share a name, and their sections a title, so
 each summary line takes a section of its own (`PytestOutput.take`): one of its
 own run -- a run printed with `--tb=no` has none, and borrows none of the next
 run's -- and of those the first no line before it took, since pytest prints
-the sections and the summary lines in one order, the one whose exception the
-line's own error opens where it gives one, though pytest gives a rewritten
-assertion without the `AssertionError: ` Python's own form keeps. A section
-`--tb=line` printed untitled names no test, so a line giving an error takes
-one only where that error opens on its exception: a failure whose report is
-text alone -- a plugin's, say -- gets in its line traceback's stead that text
-cut short, of no line traceback's shape but a strict XPASS's, so its line
-takes none rather than the next failure's. A collection's section names its path
-relative to pytest's root directory, and its summary line relative to where
-pytest ran, so the line takes a section either spelling of which ends on the
-other at a directory's boundary (`PytestOutput.collection`); and a run says
-collection was interrupted below its own summary lines, of them alone, on
-pytest's banner saying so: no exception's message says it there.
+the sections of the failures, and of the errors, each in its summary lines'
+order, the one whose exception the line's own error opens where one does.
 """
 from __future__ import annotations
 
@@ -65,9 +35,7 @@ from orchestrator.workflow.engine.review_findings_pytest_shapes import (
     says,
 )
 
-# A section's title. pytest pads it to its terminal's width -- one too long
-# for it set off by an underscore each side, wider still -- and a title says
-# more than its padding, a CRLF line's carriage return no word of it.
+# A section's title, padded as `review_findings_pytest_shapes.SECTION_RE` says.
 _TITLE_RE = re.compile(r"[ \t]*_+ (?P<title>(?=.*[^_ \t\r]).+?) _+[ \t\r]*")
 
 # What a section's title says failed outside a test's own body: a fixture's
@@ -90,8 +58,8 @@ PLUGIN = "plugin"
 _IN_TEST = ""
 _UNTITLED = ""
 
-# The banner saying collection was interrupted, which no exception's message
-# is.
+# The banner saying collection was interrupted, read among its run's own summary
+# lines alone: in a section, a line of its shape may be an exception's message.
 _INTERRUPTED_RE = re.compile(r"[ \t]*!+ Interrupted: \d+ errors? during collection !+[ \t\r]*")
 
 # What parts a node ID's path from its test and each class from what it
@@ -172,11 +140,7 @@ class PytestOutput:
             (section.failed[1], section.run) for section in self.sections
         )
         # The lines pytest's short summary lines, or the error refusing a
-        # run, may stand on, each with the run it reports on: in the last
-        # short summary of their run, or -- in output holding no summary
-        # heading, quoting the summary lines alone -- outside anything
-        # captured and below no heading or run's opening, or saying pytest
-        # refused their run before running any test (`Where.reports`).
+        # run, may stand on (`Where.reports`), each with the run it reports on.
         last = {where.run: where.summaries for where in self._wheres if where.region == SUMMARISED}
         self.summary = [
             (line, where.run)
@@ -194,9 +158,7 @@ class PytestOutput:
         It is a section pytest printed for the test `node` names -- its
         failure's or its fixture's -- or a failure `--tb=line` printed
         untitled, which names no test, whose exception the `error` a summary
-        line of `run` gives after `node` opens, pytest's ellipsis aside. The
-        first, since pytest prints its sections and its summary lines in one
-        order.
+        line of `run` gives after `node` opens, pytest's ellipsis aside.
         """
         name = self.name(node)
         shown = error.removesuffix(_ELLIPSIS)
@@ -216,10 +178,10 @@ class PytestOutput:
         the one whose exception `error` opens -- pytest's ellipsis aside --
         where one does, and is taken. One `--tb=line` printed untitled names
         no test, so it goes to a line giving an error only where that error
-        opens on its exception: a failure whose report is text alone -- a
-        plugin's, say -- gets a line of no shape read here in its line
-        traceback's stead, so its line takes none rather than the next
-        failure's.
+        opens its exception: a failure whose report is text alone -- a
+        plugin's, say, though not a strict XPASS's -- gets a line of no shape
+        read here in its line traceback's stead, so its line takes none
+        rather than the next failure's.
         """
         shown = error.removesuffix(_ELLIPSIS)
         untaken = [
@@ -278,12 +240,11 @@ class PytestOutput:
         return f"{scope.replace(_NODE_SEPARATOR, _NAME_SEPARATOR)}{bracket}{ids}"
 
     def _read(self) -> Iterator[Section]:
-        """Each section the output holds, in order: each titled one, and each failure `--tb=line` printed untitled.
+        """Each section the output holds, in order: each titled one, and an untitled one for each line traceback read.
 
         A title stands outside anything captured -- a title a run a test
-        printed holds is that run's -- and a line traceback under the failures
-        heading, outside any titled section and anything captured, is a
-        section with no title of its own.
+        printed holds is that run's. Which line tracebacks are read is
+        `Walk.traced`'s to say.
         """
         for number, where in enumerate(self._wheres):
             line = self.lines[number]
@@ -319,8 +280,9 @@ def _unstarted(lines: Sequence[str], wheres: Sequence[Where]) -> Iterator[Sectio
     exception the one the traceback below it shows; a plugin it could not
     import by the last line of its traceback, which is its exception too.
     pytest prints either outside every section, summary, and capture, so a
-    line of their shape anywhere else -- a test's traceback raising such an
-    exception, or what pytest captured from a test -- is none.
+    line of their shape read as standing anywhere else (`Where`) -- in a test's
+    traceback raising such an exception, or in what pytest captured from a
+    test -- is none.
     """
     for number, where in enumerate(wheres):
         line = lines[number].strip(BLANKS) if where.stands(ELSEWHERE) else ""

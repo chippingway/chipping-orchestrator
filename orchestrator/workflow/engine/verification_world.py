@@ -2,35 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the branch and the objects a piece of evidence names are the ones on this host.
 
-The pull request is proved by the report domain's own reading, since the
-evidence target is a report subject: open, in this repository, on the recorded
-branch, and STANDING on the head the evidence is written for. What this owner
-adds is the half no pull request can answer.
-
-The branch is fetched and held to the same answer a report transaction's is
-(`report_remote_evidence`): the remote tip is the target head and the checkout
-is standing on it too, so the evidence is about work that is published and
-that this host has. Then both commits the binding names are read here and
+The evidence target is a report subject, so its pull request is proved by
+`report_publication_evidence` and its branch, asked here, by
+`report_remote_evidence`. What this owner adds is what neither can answer:
+both commits the binding names are read in this host's checkout and
 their FULL trees compared: the commit the commands ran on and the head the
-evidence is written for, which is also the head its review subject has to name
-(`verification_subject`). Both have to be commits this repository can read --
+evidence is written for. Both have to be commits this repository can read --
 each id a commit in its own right, never a tag peeling to one -- and both have
-to be the one tree the run recorded. That comparison is the whole of what
-licenses evidence about one commit to stand for another; a matching patch, an
-unchanged topic diff, or a rewrite that calls itself a rebase says nothing
-about the tree the base contributes.
+to be the one tree the run recorded; why nothing but the tree will do is
+`verification_carry_forward`'s argument.
 
-A checkout that is not on this host defers, like a report's, and so does an
-id git says names no object here, or names one that is not a commit: both are
-structural, and the routes behind the reconciliation are what bring a checkout
-back or supersede the evidence. A fetch or a comparison that did not happen
-holds, since nobody could say which of those it even was. So does a commit
-whose presence probe answered no without git saying why -- that probe answers
-no on any failure, so what the id names is asked again
-(`git/verification/objects.py`), and a lookup that answers neither a type nor
-an absence is a read that failed -- and a tree read that answers nothing for a
-commit this repository does hold, since every commit has a tree, and an empty
-answer is that read failing rather than a tree that differs.
+A checkout that is not on this host defers, like a report's: that is
+structural, and the routes behind the reconciliation are what bring one back or
+supersede the evidence. A lookup of an object that failed, or a tree nobody
+could read, holds (`_absent_refusal`, `_trees_verdict`). What else the evidence
+is proved against is in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction").
 """
 from __future__ import annotations
 
@@ -107,7 +94,7 @@ def _tree_refusal(
 ) -> _evidence_models.ReportEvidence | None:
     """Why the commit in `role` does not vouch for `tested_tree` -- not here, an unread tree, another tree -- or None.
 
-    Read as `tree_of` reads it, each request once: a commit, asked without
+    Read as `tree_of` reads it: a commit, asked without
     peeling, and then its tree.
     """
     if not commit:

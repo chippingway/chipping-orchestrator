@@ -2,40 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Post a proved transaction's artifact, and settle it in the one commit that makes it current.
 
-The post is idempotent by construction: it is scoped by the transaction's
-receipt, so a retry finds whatever an earlier attempt landed -- including the
-attempt whose response never came back, which GitHub may well have accepted --
-and only a reading that says the artifact is PRESENT settles anything. The
-comment it landed as is recorded as this orchestrator's own on the way, so a
-generated artifact is never read back as a human's feedback.
+The post is scoped by the transaction's receipt, so a retry looks for its own
+artifact; what it can find, and which reading licenses a post, are
+`github/pull_request_reports`'s. Only a reading that says the artifact is
+PRESENT settles anything. The id of the comment it landed as is offered to the
+ledger on the way, where it reads (`verification_comments`).
 
-What a reading short of PRESENT is owed is the report transaction's split. A
-reading nobody could take HOLDS, since the artifact may well be there. Every
-other one -- our comment under this receipt edited out of shape -- is a
-definite answer about content a human owns, and STANDS DOWN onto the routes
-behind the reconciliation with the transaction still owed -- save a carry,
-which is abandoned with the approval it was recorded for
-(`verification_carries`), and a transaction published under a standing
-auto-rebase anchor, which is abandoned the same way since no route behind the
-anchor answers it (`verification_carries.abandons_on_refusal`). Nothing is
-posted a second time either way.
-
-The settlement that follows a landed post is `verification_settling`'s.
-
-Behind that room, right before the post, the readings no guarded commit
-holds are taken again (`verification_unguarded`): the anchor's landing and
-base, the issue fetched afresh -- still live work, its requirements hashed over
-that reading -- and the configuration last, so an issue edited, a base
-advanced, or a command configured otherwise while the proof's requests were
-answered posts nothing; a carry, or a transaction published under a standing
-anchor, is abandoned on such a refusal as on the proof's own.
-
-The room for that commit is proved ahead of the post, where nothing has
-happened yet: the settlement's own guarded commit, staged at its widest and
-PREPARED over the pinned comment read afresh (`pinned_commit.prepare`), so a
-comment another road filled since this tick read it, or one whose bound records
-moved, posts nothing. The settlement measures it again over the comment as it
-stands, since the post is long enough for another road to fill it.
+What is asked ahead of the post, and what each reading short of PRESENT leaves,
+are in `docs/state-machine.md#pinned-state` ("The verification-evidence
+transaction").
 """
 from __future__ import annotations
 
@@ -78,8 +53,8 @@ def publishes(
 ) -> bool:
     """Post `pending`'s artifact onto the proved pull request and settle it if it lands.
 
-    True holds the tick; False lets it carry on, over a transaction either
-    settled or still owed.
+    True holds the tick; False lets it carry on, over a transaction settled,
+    abandoned, or still owed.
     """
     issue = reading.issue
     held = _stops_before_the_post(reading, pending)
@@ -112,20 +87,15 @@ def _settlement_room(
 ) -> ReportEvidence | None:
     """Refuse a post whose settlement the pinned comment as it stands could not record, or None.
 
-    The settlement is staged at its widest -- the widest comment id and label,
-    and refused where the evidence it installs could not later be invalidated
-    within the comment (`verification_record_state.settled_payload`) -- and
-    prepared under the guard the settlement's own commit is taken under
-    (`verification_settling`): the comment this tick read, every bound record
-    -- and every record the reading rests on (`ProofReading.rests_on`) -- as
-    the state in hand spells it, and every other field as the comment carries
-    it now. The artifact's ledger entry is reserved against the ledger
-    as it stands (`verification_comments.RESERVED_LEDGER`), since a slot
-    reserved against the tick's reading may be one another road has recorded
-    since, which would reserve nothing. That invalidation is measured again
-    over the prepared candidate, since the comment it is laid over may have
-    grown. A comment that will not read holds; a bound record that moved, and
-    a comment with no room, stand down with nothing posted.
+    The settlement is staged at its widest, or refused
+    (`verification_record_state.settled_payload`), and
+    prepared with the prerequisites and the fields of the settlement's own
+    commit (`verification_settling.SETTLES`), the artifact's ledger entry
+    reserved against the ledger as the comment carries it now
+    (`verification_comments.RESERVED_LEDGER`). Room to invalidate the evidence
+    is measured again over the prepared candidate, since the comment it is laid
+    over may have grown. Whether a refused preparation holds the tick is
+    `verification_durable.refusal_of`'s to say.
     """
     widest = _record_state.settled_payload(reading.state, pending)
     if widest is None:
@@ -146,18 +116,14 @@ def _settlement_room(
 def _stops_before_the_post(reading: _proof.ProofReading, pending: _records.PendingEvidence) -> bool | None:
     """Whether the tick stops short of the post, logged; None where the artifact may go out.
 
-    The settlement's room first (`_settlement_room`): a comment that will not
-    read holds, and one with no room or whose bound records moved posts
-    nothing. Then, behind that and every request of the proof, the readings
-    no guarded commit holds (`verification_unguarded.unguarded_refusal`): the
-    anchor's landing and base, the issue fetched afresh -- still live work,
-    its requirements hashed over that reading -- and the configuration, so
-    one that moved while those requests were answered posts nothing. An issue
-    that would not read again or stopped being live work writes nothing
-    either; any other refusal short of a reading nobody could take abandons
-    a carry, or a transaction published under a standing anchor, as the
-    proof's own refusal does (`verification_carries.abandons_on_refusal`),
-    and leaves the rest owed.
+    The settlement's room first (`_settlement_room`), whose refusal leaves any
+    transaction owed, a carry included. Then, behind that and every request of
+    the proof, the readings no guarded commit holds
+    (`verification_unguarded.unguarded_refusal`). An issue that would not read
+    again or stopped being live work writes nothing; any other refusal of
+    theirs short of a reading nobody could take is put to `abandons_afresh` for
+    a transaction `verification_carries.abandons_on_refusal` names, and leaves
+    the rest owed.
     """
     unsettled = _settlement_room(reading, pending)
     if unsettled is not None:
@@ -187,11 +153,11 @@ def _refuses_the_reading(
 ) -> bool:
     """Whether one reading short of PRESENT stops the tick, logged either way.
 
-    A carry is abandoned on a definite answer with the approval it was
-    recorded for (`verification_carries`), since nothing a later route does
-    makes it answer again, and so is a transaction published under a standing
-    auto-rebase anchor (`verification_proof.ProofReading.anchored`). The
-    answer is kept as the refusal it is before the abandonment is tried
+    UNCONFIRMED holds, since the artifact may well be there. Any other is a
+    definite answer about content a human owns, over which a transaction
+    `verification_carries.abandons_on_refusal` names is put to
+    `abandons_afresh`. The answer
+    is kept as the refusal it is before the abandonment is tried
     (`ProofReading.observes`), so a caller collecting them still has it where
     the abandonment's own reading goes unanswered.
     """

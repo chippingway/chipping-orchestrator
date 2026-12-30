@@ -4,15 +4,13 @@
 
 A report can live in a pull request's DESCRIPTION, the one place a publication
 also needs something of -- and even an edit keeping every word moves a verified
-description off its digest. So the claim is asked of every record that can hold
-one, a record nobody can read included, before anybody is told what to do with
-that description; a report in a comment is out of a body edit's reach. The
-second reading is what the description must say before the work is handed on
--- a closing reference and the session -- and the third is which publication a
-SETTLED report is about, a claim its caller re-reads.
-
-`report_binding` and the implementing stage's `pr_description` ask the first
-two, and that stage's `unreported_recovery` the third.
+description off its digest. So the claim is asked of the delivered, the pending,
+and the current report, a record nobody can read included, before anybody is
+told what to do with that description; a report in a comment is out of a body
+edit's reach.
+Beside that claim stand what a publication needs a description to say
+(`describes_the_issue`) and which publication a SETTLED report is about
+(`settled_publication`).
 """
 from __future__ import annotations
 
@@ -32,7 +30,7 @@ from orchestrator.workflow.engine import (
 )
 
 # Every spelling GitHub closes an issue on, as it documents them: one of the
-# keywords, then the issue -- bare, or qualified `owner/repository#N`. Read
+# keywords, a colon or none, then the issue -- bare, or qualified `owner/repository#N`. Read
 # here rather than compared against the line this workflow writes, because what
 # is being asked is whether the MERGE will close the issue. Only spaces and
 # tabs part the keyword from the issue: a no-break space is no space to GitHub,
@@ -48,8 +46,8 @@ _CLOSES_THE_ISSUE = re.compile(
 # names no issue.
 _LEADING_ZERO = "0"
 
-# Every record a report's location can be claimed by, beside the reader that
-# types it.
+# The records `claims_the_description` asks, each beside the reader that types
+# it.
 _CLAIMING_RECORDS = (
     (_records.DELIVERED_REPORT, _delivery_state.read_delivered_report),
     (_records.PENDING_REPORT, _record_state.read_pending_report),
@@ -60,14 +58,13 @@ _CLAIMING_RECORDS = (
 def claims_the_description(
     state: _pinned_state.PinnedState, pr_number: int,
 ) -> bool:
-    """Whether a report of this issue's is the description of `pr_number`.
+    """Whether the delivered, pending, or current report is, or may be, the description of `pr_number`.
 
     All three records, since the claim outlives each of them separately. A
     record nobody can read claims this description unless the place it still
-    names is readably elsewhere: the roads that park such a record run after
-    the edit this answers, so read as no claim it is a description changed
-    before anything says the record was damaged. False for an issue carrying
-    none of them, and for every report that lives in a comment.
+    names is readably elsewhere, and so may a settled pair missing its current
+    report (`_dangles_on`). False for an issue carrying none of them and no
+    handoff.
     """
     return _dangles_on(state, pr_number) or any(
         _claims(state.get(key), reader(state), pr_number)
@@ -79,7 +76,7 @@ def _dangles_on(state: _pinned_state.PinnedState, pr_number: int) -> bool:
     """Whether a settled pair missing its current report may name this PR.
 
     A settled key holding `null`, or a handoff whose current report is gone,
-    is damage rather than an absence -- nothing clears a settlement -- so the
+    is damage (`report_settlement_state.carries_settled_record`), so the
     report it settled may be this pull request's description. Only a handoff
     that readably names another pull request says it is not.
     """
@@ -117,12 +114,12 @@ def settled_publication(
 ) -> _records.CurrentReport | None:
     """The settled report about this commit on this pull request, or None.
 
-    Both settled records, agreeing with each other -- they are written in one
-    write, so a pair naming two publications is one nothing here wrote -- and
-    naming this repository, pull request, branch and commit. What comes back
+    Both settled records, agreeing with each other
+    (`report_replay_guards.companions_disagree`), the current report naming
+    this repository, pull request, branch and commit. What comes back
     is a CLAIM, not a reading: the report may have been edited or deleted
     since, so a caller about to hand the work on re-reads it first. None
-    wherever either record cannot be read, which holds the work.
+    wherever either record cannot be read.
     """
     current = _settlement.read_current_report(state)
     handoff = _settlement.read_handoff(state)
@@ -143,14 +140,14 @@ def describes_the_issue(
 ) -> bool:
     """Whether a description still says what a publication needs it to say.
 
-    The CLOSING reference, which GitHub honours in the description and
-    nowhere else, and the ATTRIBUTION every later reuse reads back. Any
-    spelling GitHub accepts counts -- `Fixes #12`, or `Fixes owner/repo#12`
-    naming this repository -- outside literal code, which GitHub does not act
-    on; one naming another repository does not. A reference is ASCII from end
+    The CLOSING reference, which GitHub honours in the description and in
+    no comment, and the ATTRIBUTION line naming the session. Any
+    spelling GitHub documents counts -- `Fixes #12`, or `Fixes owner/repo#12`
+    naming this repository -- outside what `report_prose.outside_code` takes
+    out; one naming another repository does not. A reference is ASCII from end
     to end: matched without case, a pattern takes a long s for an `s` and a
-    Kelvin sign for a `k`, which GitHub does not. An unread body says nothing,
-    which holds the work back.
+    Kelvin sign for a `k`, which GitHub does not. A body that is no text says
+    nothing.
     """
     body = getattr(pull_request, "body", None)
     if not isinstance(body, str):

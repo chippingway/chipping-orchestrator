@@ -1,47 +1,39 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What of a Markdown text is certainly prose, whichever way it is read.
+"""What of a Markdown text is left as prose once what may be code, or is not shown, is taken out.
 
 For the closing keywords a pull request's description acts on, which GitHub
-does not read inside code. Reached without a Markdown parser, so the answer is
-not one reading of the text but what EVERY reading leaves: a doubt reads as
-code, and what comes back is prose under all of them.
+does not read inside code. Reached without a Markdown parser: a doubt the
+readers below see reads as code, and one they miss, as `report_fences` says it
+does, may leave code standing.
 
 Lines first, ended as Markdown ends them -- a bare carriage return included. A
-line a fence may enclose, behind any nesting of list and blockquote markers, and
+line `report_fences` finds a fence may enclose, behind any nesting of list and blockquote markers, and
 a line indented as code past whatever markers it opens on. Then every inline
 code span some reading encloses, which is `report_code_spans`'s question, and
 what HTML shows literally or hides, which is `report_html_literals`'s. That one
-is handed each span apart rather than their union: spans of two readings
-overlap, and made one they would stand an opening tag and its closing tag in
-the same code where no reading hides both.
-
-The one doubt that reads the other way is theirs to settle too: a tag quoted as
-an example, in a span or a closed fence that is code however the text is read,
-is no tag -- read as one it would take every line after it, and a description
-that merely mentions `<pre>` would close nothing.
+is handed each span apart rather than their union, for the reason it gives, and
+beside them the spans and fences their owners call certain and definite, where
+a tag is only quoted.
 
 What is taken out leaves a character no keyword, number or whitespace is made
 of, so the words either side of code never read as one reference; and a tag's
 own markup goes the same way, since an attribute is nothing GitHub shows. A
-tag nothing closes is no tag, unless it opens its line -- behind markers, or
-behind what was taken out, which may have opened an HTML block -- where it
+tag nothing closes is no tag, unless it opens its line -- behind bullet or
+quote markers, or behind what was taken out, which may have opened an HTML block -- where it
 takes the rest of the text.
 
-So does what Markdown itself reads and shows nothing of -- a link reference
-definition, what stands behind a link's or an image's text, and an image's
-description -- which is `report_link_fields`'s question, asked once the tags
-are out, so a bracket in a tag's attribute pairs with nothing.
+So does what Markdown itself reads and shows nothing of, which is
+`report_link_fields`'s question, asked once the tags are out, so a bracket in a
+tag's attribute pairs with nothing.
 
 Both are read TWICE, since which backticks pair is a doubt of theirs too. Once
 with every possible code span out, where a span may hide the bracket that
-closes a link's text. And once with nothing out but what is code however the
-text is read: a span only SOME reading encloses may run from a backtick a bare
+closes a link's text. And once with nothing out but those certain spans and
+definite fences: a span only SOME reading encloses may run from a backtick a bare
 URL took into a title, and taken out it takes the link's own syntax along and
 leaves the rest of that title standing as prose. What either reading finds is
 taken out.
-
-`report_locations` is the one reader that asks, and no stage asks it yet.
 """
 from __future__ import annotations
 
@@ -66,13 +58,13 @@ _LINE_ENDING_RE = re.compile(r"\r\n?")
 
 _LINE_FEED = "\n"
 
-# Four columns in from wherever the markers leave off, which is as far as
-# Markdown lets prose stand.
+# Four columns in from wherever the markers leave off, where Markdown reads
+# indented code unless a paragraph goes on -- a doubt, and so code here.
 _CODE_INDENT_RE = re.compile(r" {4}| {0,3}\t")
 
 # What opens any other tag, whose markup is read as an HTML tokenizer reads it;
-# and what a line may open on before one -- markers, and whatever was taken out,
-# since a comment or its like opens an HTML block that holds the rest of its
+# and what a line may open on before one -- bullet and quote markers, and
+# whatever was taken out, since a comment or its like opens an HTML block that holds the rest of its
 # line. A tag that opens a line and that nothing closes is what an HTML block
 # hands the browser as it is -- where it takes the rest of the text. One nothing
 # closes anywhere else is no tag.
@@ -83,12 +75,11 @@ _LINE_OPENING_RE = re.compile(rf"[ \t>*+{_GAP}-]*")
 # Whatever a stretch is blanked character by character leaves where it stood.
 _KEPT_RE = re.compile(r"[^\n]")
 
-# A stretch of the text, as its two offsets.
 type _Stretch = tuple[int, int]
 
 
 def outside_code(text: str) -> str:
-    """`text` with everything that may be shown as literal code taken out."""
+    """`text` with each stretch the readers this module names take for code, or for unshown, left as a gap."""
     written = _LINE_ENDING_RE.sub(_LINE_FEED, text)
     spans = _code_spans.code_spans(written)
     code = (*_merged(_code_lines(written)), *spans.possible)
@@ -166,7 +157,7 @@ def _line_opened_at(text: str, position: int, read_to: int) -> int | None:
 
 
 def _code_lines(text: str) -> Iterator[_Stretch]:
-    """Every line a fence may enclose or open, or that is indented as code."""
+    """Every line `report_fences` finds a fence may enclose, or reads as opening one, or that is indented as code."""
     fenced = _fences._fenced_line_starts(text, quoted=True)
     for line in _fences._LINE_RE.finditer(text):
         written = line.group()
@@ -182,8 +173,8 @@ def _code_lines(text: str) -> Iterator[_Stretch]:
 def _merged(stretches: Iterable[_Stretch]) -> list[_Stretch]:
     """`stretches` in order, with those that touch or overlap made one.
 
-    Touching across the one character between two lines counts, so a fenced
-    block is one stretch of code rather than a stretch per line -- which is
+    Touching across one character counts, as two lines do across their line
+    ending, so a fenced block is one stretch rather than one per line -- which is
     what lets a tag and its closing tag inside it stand in the same code.
     """
     merged: list[_Stretch] = []

@@ -3,27 +3,10 @@
 """A road's handoff frozen over its launch's reading, which of its records moved since, and the stretch it delivered.
 
 A frozen handoff is the digest of each pinned record a road was decided on,
-taken over the reading its launch was made from (`frozen_over`) -- for a road
-freezing from a tick's state, the comment as that state last read or wrote it
-(`frozen_over_the_comment`), so a move the tick staged and has yet to write is
-never read afterwards as another road's -- and asked again of a later reading
-(`moved_since`): a record spelled otherwise since --
-`null` where it was missing included, as the guarded commit tells them apart
--- is one another road moved, and the handoff it froze is no longer the one
-that reading carries. Only digests are kept, so a capture holds no copy of the
-records its road was decided on.
-
-The issue-thread stretch a road's prompt quoted is frozen beside them, for a
-road that records it once its report is handed on -- or, on a drift resume
-over an open pull request, beside the stretch of that pull request's
-conversation, for its recovery's cursor carry -- and read back only whole
-(`delivered_stretch`).
-
-A road that froze the code-publication receipt -- one launched over a checkout
-an earlier run committed onto and never pushed, whose own head the pull
-request does not carry -- names through it the head that pull request stands
-on (`published_over`): the commit this orchestrator last published there,
-which the frozen digest holds to the one the launch read.
+and a record spelled otherwise since -- `null` where it was missing included,
+as the guarded commit tells them apart -- is one that moved. What each road
+freezes is "Pinned state", and what a move of it proves "The captured-completion
+recovery", at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -72,7 +55,11 @@ def frozen_over(state: PinnedState, fields: Iterable[str]) -> tuple:
 
 
 def frozen_over_the_comment(state: PinnedState, fields: Iterable[str]) -> tuple:
-    """The handoff `fields` freeze over the comment `state` was last read or written as, nothing it staged since."""
+    """The handoff `fields` freeze over the comment `state` was last read or written as, nothing it staged since.
+
+    So a move the tick staged is not read as another road's while it stays
+    unwritten.
+    """
     return frozen_over(PinnedState(state_data=last_synced(state)), fields)
 
 
@@ -107,10 +94,7 @@ def late_published_over(state: PinnedState, frozen: tuple) -> tuple[str, ...]:
     complete as the late gate reads one -- the marker, the stage, the pull
     request, and the head together -- and only where the pull request that
     context names is the one `state` records: a context naming another pull
-    request, or none whole, names no head at all. A late revision launched
-    over a published pull request leaves it standing on that head until a
-    later publication pushes the revised candidate, so its report is about
-    work owed exactly that push.
+    request, or none whole, names no head at all.
     """
     if _late_keys.PUBLISHED_SHA not in dict(frozen):
         return ()
@@ -123,13 +107,9 @@ def late_published_over(state: PinnedState, frozen: tuple) -> tuple[str, ...]:
 def delivered_stretch(raw: Any) -> tuple | None:
     """The delivered stretches as a capture writes them -- none, one, or two, each its two ends in order -- or None.
 
-    Each end is a comment id as the delivered stretch records one
-    (`thread_delivery`), the lower one 0 where the prompt left nothing out,
-    neither past the recorded bound nor the upper below the lower. One is the
-    issue thread's; a second, which only a road whose contract takes it may
-    carry (`completion_routes.RouteContract.stretches`), is the stretch of a
-    pull request's conversation a two-surface prompt quoted beside it
-    (`stages/implementing/drift_road.DriftReading`).
+    Each end is a whole comment id or 0 (`thread_delivery`), neither past the
+    recorded bound nor the upper below the lower. Which roads
+    may carry a second is `completion_routes.RouteContract.stretches`.
     """
     if not isinstance(raw, list) or len(raw) not in _SHAPES:
         return None

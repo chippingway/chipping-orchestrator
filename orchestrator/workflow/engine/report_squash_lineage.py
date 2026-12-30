@@ -2,79 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the settled report's approved commit is the one this orchestrator squashed into the head a rewrite replaced.
 
-An approval's squash moves the pull request off the commit the settled report
-is about onto one with the same tree, and an automatic base rebase can then
-move it again. The rewrite debt that leaves (`report_rewrite_debt`) names the
-squash as the head it replaced, and so does the one the report hold stages for
-a final docs pass's docs commit on the squash, where an issue comes back for a
-review over that commit (`report_docs_lineage.documented_rewrite`), while
-`developer_report_current`
-still names the approved commit before the squash. Neither record is wrong,
-and neither is rewritten here: the report is an account of the commit it
-names, and the debt of the head the rewrite actually replaced. A rebase of a
-docs commit a final docs pass completed on names that docs commit instead,
-which this owner's carry does not reach: that lineage runs through the
-completion, and `report_docs_lineage` proves it. What is missing
-is the link between them, and this owner proves it (`lineage_verdict`), so
-that a fresh report of the rewritten head can be asked for without a human.
-Reading it changes nothing: no record is relabelled, written, or dropped.
+The proof rests on the approval squash's own recorded carry of verification
+evidence onto the head it published, read through the evidence domain's readers
+wherever this issue still keeps it. Reading it changes nothing: no record is
+written or dropped.
 
-The link is the approval squash's own durable record. Every carry of
-verification evidence onto a head it did not run on is recorded by that
-squash alone (`verification_carry_forward`, `stages/validating/squash_evidence.py`),
-in the write settling its handoff, once it proved that the approved commit and
-the head it published read as one tree and that the review carried is the
-approved one, unchanged. Its binding keeps every half of that: the commit that
-was tested -- the approved one, which the approved subject is about -- and its
-tree, the head the squash published, the pull request and branch, and the
-approved subject's report revision, digest, and requirements. A carry is read
-wherever this issue still keeps it -- owed, current, or in the bounded
-history, whatever retired it -- through the evidence domain's own readers,
-since what is asked is what the squash did, never whether its evidence still
-answers for anything: neither the verification context nor the artifact is
-read. That freshness is the evidence domain's, and nothing here feeds it.
-
-PROVED only where all of it agrees. The rewrite debt reads whole, names the
-pull request the issue pins and the head that pull request stands on, and is
-on the settled report's pull request and branch. A recorded carry is of that
-settled report EXACTLY -- the commit it is about, its revision and digest,
-and the requirements it was written against -- on the same repository, pull
-request, and branch, onto the very head the debt says its rewrite replaced.
-And this repository, read again in the issue's checkout, still holds both
-commits as the one tree the carry recorded. Equal trees alone are not it,
-nor is ancestry, nor the squash's temporary `late_collapse_*` recovery
-fields, which are read nowhere here. A debt a later base advance retargeted
-still names the squash as the head it replaced, so the proof stands for the
-latest head it names.
-
-Anything short of that DEFERS, which proves nothing and leaves the caller
-where it would be without this owner: no debt or settled report that reads,
-a debt about another pull request, branch, or head, an older or later report
-than the one the squash carried, requirements that differ, no carry at all,
-or a commit whose tree differs from the one recorded. A reading nobody could
-take HOLDS -- a checkout not on this host, or a commit git would not read --
-for the caller to interpret.
-
-The validating report hold (`stages/validating/report_refresh.py`) is its
-consumer. It asks only where `RewriteDebt.owes_a_refresh` leaves the settled
-report to this proof (`squashed`) -- a report of neither head the debt names,
-on its pull request and branch, against the requirements the issue carries
-now -- and reads PROVED as a settled report the debt is owed a fresh report
-of `head` for, once that report re-reads intact at its location. DEFER leaves
-the stale report to the reviewer road's refusal, as though nothing had asked,
-and a HOLD holds the reviewer with no developer run, for the next tick to read
-again.
-
-The half of that proof no debt is needed for -- a carry EXACTLY of a named
-review onto a named head, on the settled report's pull request and branch,
-and both commits read again as the tree it recorded -- is asked on its own as
-well (`squash_verdict`), with the same verdicts. The debt's proof names the
-review of the settled report itself, so its rule is the one above; the
-final-documentation proof (`final_docs_proof`) names the approved subject its
-completion records, which holds the head a documenting pass was entered on to
-the approved commit it may stand in for -- under the requirements that
-approval was given, which for a round an operator's grant bought are the
-thread through that grant rather than the ones the report was written against.
+What has to agree for PROVED, what proves nothing, which readings DEFER or
+HOLD, and what the validating report hold does with each are in
+`docs/state-machine.md#pinned-state` ("The rewritten-head report debt").
 """
 from __future__ import annotations
 
@@ -157,11 +92,9 @@ def squash_verdict(
     """Whether the commit `review` is about is the one this orchestrator's approval squash published `squash` over.
 
     `review` is the recorded review subject the carry has to answer for,
-    exactly as `review_subjects` spells it: the review of the settled report
-    itself for `lineage_verdict`, and the approved subject a final-docs
-    completion records for `final_docs_proof` -- whose requirements, for a
-    round an operator's grant bought, are the thread through that grant, past
-    the ones the report was written against. A carry `state` keeps of exactly
+    exactly as `review_subjects` spells it. It is passed rather than read off
+    the settled report because a round an operator's grant bought was given
+    requirements past that report's own. The proof takes a carry `state` keeps of exactly
     that review onto `squash`, tested on the commit the review is about,
     under its requirements, on the settled report's repository, pull request,
     and branch (`_is_the_squash`), and the checkout of `issue_number` reading
@@ -239,8 +172,7 @@ def _is_the_squash(
 def _trees_verdict(worktree: Path, approved: str, squash: str, trees: set[str]) -> ReportEvidence:
     """Whether `worktree` reads `approved` and `squash` as one of the `trees` a carry recorded.
 
-    Each commit is read as the evidence proof reads one (`verification_world.tree_of`):
-    a commit in its own right, never a tag peeling to one, and its full tree.
+    Each commit is read as the evidence proof reads one (`verification_world.tree_of`).
     """
     if not worktree.exists():
         return _NO_CHECKOUT

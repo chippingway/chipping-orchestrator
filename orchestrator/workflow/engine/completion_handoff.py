@@ -2,70 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hand a captured completion's report to the existing delivery transaction, in one commit.
 
-The report a capture holds has to end up owned by the transaction that
-publishes reports, and it may have only one durable owner at a time: two full
-copies are two reports the next tick could publish, and a comment carrying both
-is one the report's own binding and settlement may then have no room for. So
-the transfer is the delivery's own recording (`report_delivery.records_the_report`)
-with the capture's handoff among what its road retires: the delivered report
-is minted from the outcome the capture kept (`report_minting.minted_report`),
-under the route, requirements, delivered input and round settlement its road
-froze -- no delivered input for a road that settles its own, as a
-requirements-drift resume does -- and the very commit that records it
-rewrites the capture as HANDED_OFF
--- no report, the delivery's receipt and revision, and the branch and source
-commit it is about. A write GitHub never confirmed leaves both or neither. It
-is decided on the capture, the cycle, and every record the road's handoff was
-frozen over, as well as on everything a recording is decided on and on what
-the caller's road decides its own recording on -- the start of the launch a
-change request owed, which its launch writes and so no handoff froze, and the
-subject that request was reviewed over, which a recovery reads again before
-finishing it -- and lands beside every field another road wrote; nothing the
-caller staged rides it but what its road names to retire with the report.
-What the caller's road is decided on is held to the caller's own reading of
-the comment, as a recording with no capture is, before the transfer reads the
-comment afresh: a record another road moved or damaged between the caller's
-decision and that read refuses the transfer rather than landing beside it.
+A report has one durable owner at a time: two full copies are two reports the
+next tick could publish, and a comment carrying both may have no room left for
+the report's own binding and settlement. So the transfer is the delivery's own
+recording (`report_delivery.records_the_report`), and the commit that records
+the report rewrites the capture as HANDED_OFF, which keeps none. Nothing here
+parks: a pending capture that cannot be handed on still holds its report, and
+what to do with it is the caller's to decide.
 
-The transfer asks first over the comment read afresh and admitted
-(`completion_commits`), so a transfer asked again finds the handoff it
-already landed, a lost response included, and records nothing a second time:
-it answers STANDING with every field a transfer writes (`TRANSFERRED`) laid
-onto the caller as the comment carries it, so a caller that confirms a handoff
-holds the delivery it confirmed.
-A capture another invocation's, retired, absent or damaged is never
-transferred, nor is one whose frozen handoff another road has moved since:
-what that capture answered is no longer what the comment carries. A
-verification this orchestrator cannot hold against its own repository earns no
-delivered report, and is refused as unrecordable. That refusal, and every one
-the recording gives behind it, is answered over the comment read again behind
-that repository read, so a caller whose reading another road moved during it is
-withheld. Every refusal of the
-recording's own -- a report its reader refuses, a comment with no room for the
-delivery, its binding, or its settlement, each measured over the very
-candidate the commit sends with every terminator escaped -- is answered as it
-was given, and nothing parks: what to do with a capture that cannot be handed
-on is its recovery's to decide, and the capture still holds the report. Room
-reserved when the capture was taken is no promise of room now: another road
-may have filled the comment since, and the transfer is measured afresh.
-
-A capture taken beside a handoff whose delivery still waits unbound carries
-that handoff (`carried`): its transfer supersedes the delivery, so the later
-capture may replace the handoff, and the delivery stays held to the commit
-the carried one names until then.
-
-The room that transfer will need is reserved when the capture is taken
-(`admits_the_capture`), over the very comment the capture leaves: that
-comment with the capture handed off and the delivered report recorded, at the
-widest revision and receipt its minting could give it, measured by the
-delivery's own writer -- which reserves the code-publication receipt, the
-binding, and the settlement behind it. A capture whose transfer would not fit
-is refused before it is taken, so no captured report is held where it could
-never be handed on. Every one of those comments, the capture's own first, is
-measured with each terminator escaped, never as the writer falls back to
-rendering a payload past the ceiling unescaped: a record accepted only on
-that rendering is one whose comment shows the rest of the record as issue
-text.
+What a transfer is decided on, how its room is reserved and measured, and what
+one asked again answers is "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -106,10 +53,11 @@ from orchestrator.workflow.engine.report_records import (
     HandedRun,
 )
 
-# Every field a transfer writes or the report it hands on lives in: the
-# capture, every report record, and the park and debt flags a recording
-# retires. A handoff confirmed by its read-back lays each of them back onto
-# the caller as the comment carries it, whatever happened to them since.
+# Every field a transfer writes or the report it hands on lives in, apart from
+# what the caller's road retires with it: the capture, every report record, and
+# the park and debt flags a recording retires. A handoff confirmed by its
+# read-back lays each of them back onto the caller as the comment carries it,
+# whatever happened to them since.
 TRANSFERRED = (
     _pinned_keys.DEVELOPER_COMPLETION, *_delivery.REPORT_DEBT, _delivery.UNREPORTED_WORK,
     CURRENT_REPORT, REPORT_HANDOFF,
@@ -130,11 +78,17 @@ def transfer(
     -- a change request it answers -- written in the same commit, and what
     that road's every write recording the report is decided on beside the
     capture (`HandedRun.decided_on`) -- the start of the launch that request
-    owed, say -- as the caller last read the comment. The route, requirements,
+    owed, say, which that launch writes and so no handoff froze -- as the
+    caller last read the comment. The route, requirements,
     round settlement, and delivered input
     are the capture's own. LANDED and STANDING both leave the capture
-    HANDED_OFF: the delivery owns the report, and what the transfer wrote,
-    what it retires included, is laid onto `state` as the comment carries it.
+    HANDED_OFF. LANDED lays every field the transfer moved onto `state`;
+    STANDING lays `TRANSFERRED` and the fields this call's `answering` retires,
+    as the comment carries them, so one an earlier transfer retired that this
+    call does not name stays as the caller holds it.
+    On LANDED the delivery owns the report. STANDING says only that an earlier
+    transfer handed it off: a transaction may have been bound from that
+    delivery since.
     """
     commit = _commits.CompletionCommit(gh, issue, state, invocation)
     fresh = commit.fresh()
@@ -156,11 +110,12 @@ def confirmed(
 ) -> _commits.CheckpointOutcome:
     """A standing answer for a capture `fresh` carries at `stage`, laid back onto the caller as the comment's.
 
-    Past PENDING the report is the delivery's or the transaction's, so every
-    field a transfer writes is laid back beside the capture: a caller that
-    read the capture before its transfer then holds the report's owner, and
-    its own whole-state write behind the answer keeps it rather than putting
-    back a record without it.
+    Past PENDING the report may be the delivery's or the transaction's, so
+    `TRANSFERRED` is laid back whole, as the comment carries it now: those
+    records may by then be a later report's, or gone. A caller that
+    read the capture before its transfer has its
+    state withheld already, since the comment moved under it
+    (`CompletionCommit.fresh`).
     """
     if stage in {_records.CaptureStage.HANDED_OFF, _records.CaptureStage.RETIRED}:
         return commit.standing(fresh, stage, TRANSFERRED)
@@ -174,13 +129,10 @@ def carried(
 
     That is the HANDED_OFF capture `captured` is, or the one a pending or
     retired capture already carries, still owed only to the delivery it
-    became, standing unbound under its receipt beside no transaction at all:
-    a later capture's own transfer supersedes that delivery, so the later
-    capture may replace the record as long as it carries the handoff -- to
-    hold the delivery to the commit it is about meanwhile -- and a capture
-    invalidated before its transfer retires still carrying it
-    (`completion_checkpoint.retire`). A handoff owed to a transaction, or
-    beside a claim nobody can read, is carried by nothing.
+    became, standing unbound under its receipt beside no transaction at all.
+    A handoff owed to a transaction, or beside a claim nobody can read, is
+    carried by nothing. Why a later record carries it is "Pinned state" at
+    `docs/state-machine.md#pinned-state`.
     """
     handoff = getattr(captured, "standing_handoff", None)
     if not _state.source_owed(fresh, handoff) or carries_pending_report(fresh):
@@ -272,8 +224,8 @@ class _Transfer:
     def records(self, delivered: DeliveredReport, handed: HandedRun) -> _commits.CheckpointOutcome:
         """Land `delivered` through the delivery's own recording over the fresh comment, and say what it came to.
 
-        Every refusal here is reached behind the repository read a
-        verification's minting makes, and reads the comment again: the
+        A refusal here may be reached behind the repository read a
+        verification's minting makes, so each reads the comment again: the
         recording's own refusal of the record before its commit as much as
         the commit's.
         """

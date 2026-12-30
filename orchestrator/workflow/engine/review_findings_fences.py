@@ -1,12 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Where the code of a reviewer's findings opens and ends, as Markdown renders it.
+"""Where the code of a reviewer's findings is read to open and end, by the Markdown rules below.
 
 `review_findings` reads each code block of the findings whole -- a fence, or
 indented code -- to decide what a human is shown, so it asks where a reader
 sees one end. That is not where `report_fences` stops trusting a fence: the
-declaration readers err towards code, so that a marker line Markdown may show
-as code is never taken, while a display running a block on past where
+declaration readers err towards code, to keep from taking a marker line
+Markdown may show as code, while a display running a block on past where
 Markdown ends it, or missing one Markdown shows, would take the findings
 around it for a declaration's lines, and drop them with a passing check's
 transcript.
@@ -21,37 +21,21 @@ with it, before that line. One never closed runs to the end. Indented code
 opens on a non-blank line set four spaces or more past that column, where no
 paragraph goes on -- Markdown reads such a line as more of the paragraph --
 and holds every line so set, blank ones between, up to its last non-blank one.
-Developer replies alone treat fence runs inside raw HTML as literal, and read
-where a paragraph ends past a Setext underline, a block quote, or a GFM table:
-a quote line holding a heading, thematic break, or nothing leaves no
-paragraph, nor does any line of a quoted fence or quoted raw HTML block
-(`markdown_quoted_fences`), nor an underline below a paragraph in the same
-container, nor a table's delimiter row or rows (`markdown_paragraphs`), so a
-numbered line below any of them opens a list item. A link reference
-definition, like any line opening nothing, is paragraph text, and so is an
-underline below definitions alone. An unquoted underline, like any unquoted
-line opening nothing, continues a quoted paragraph lazily, but a line opening a
+Developer replies alone treat fence runs inside raw HTML as literal
+(`markdown_html_blocks`), and read where a paragraph ends past a Setext
+underline or a GFM table (`markdown_paragraphs`) and a block quote
+(`_QUOTE_WITHOUT_PARAGRAPH_RE`, `markdown_quoted_fences`). An unquoted
+underline that is no thematic break, like any unquoted line opening nothing,
+continues a quoted paragraph lazily, but a line opening a
 list item, whatever its number, has left the quote. A reply's line opening or
 ending a list item ends the paragraph above it, and its indented code holds
-text past the indentation. Reviewer findings read none of these, as they
-always have, and can wrap a verification declaration in a fence directly
-under `<details>`.
+text past the indentation. Reviewer findings read none of these, and can wrap
+a verification declaration in a fence directly under `<details>`.
 
 Which list item holds a line is read line by line, as far as Markdown's
-nesting can be without a parser. A line opening on a list marker, at most
-three spaces in from the item it sits in, opens an item whose content starts
-past the marker and the spaces after it -- one space past the marker where
-five or more follow, the rest being indented code -- unless the line is a
-thematic break, such as `* * *`, which Markdown reads first, or would go on
-with a paragraph otherwise: only a bullet, or a marker numbered 1, with
-content after it, interrupts a paragraph. A non-blank line set in less than
-an item's content column ends that item, except where it continues a
-paragraph lazily, as Markdown lets a line opening no block do: then every item
-stays open, and a block below is read in the item it would be read in without
-that line. In a reply, an item whose line holds nothing past its marker has
-its content column one past the marker, and ends at a blank line set in less
-than that column before any line set in it. A tab advances to the next
-multiple of four columns, as Markdown counts it.
+nesting can be without a parser. A line continuing a paragraph lazily leaves
+every item open, and a block below is read in the item it would be read in
+without that line.
 """
 from __future__ import annotations
 
@@ -81,7 +65,8 @@ _FENCE_INDENT_RE = re.compile(" {0,3}")
 # in, and the spaces after it -- none where the line ends at the marker.
 _LIST_MARKER_RE = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?P<gap> +|(?=\r?\Z))")
 
-# The most spaces after a list marker that the item's content starts past.
+# The most spaces after a list marker that the item's content starts past: with
+# more, it starts one past the marker, the rest being indented code.
 _WIDEST_GAP = 4
 
 # A thematic break: three or more of one of its characters, nothing but
@@ -145,7 +130,7 @@ _LineQuestion = Callable[[re.Match[str]], bool]
 
 @dataclass(frozen=True)
 class CodeBlock:
-    """Lines Markdown shows as code, a fence or indented code, by their numbers.
+    """Lines read as code, a fence or indented code, by their numbers.
 
     `start` and `end` bound all its lines, and `held_start` and `held_end` the
     lines it holds, between the fence lines a fence has and indented code has
@@ -259,7 +244,7 @@ class _Code:
 
 
 class _Reading:
-    """Findings read line by line: the code block open, and the content column of each list item holding the line."""
+    """Findings, or a `reply`, read line by line: the code block open, and each content column holding the line."""
 
     def __init__(self, *, reply: bool = False) -> None:
         self.block: _Fence | _Code | None = None
@@ -320,7 +305,7 @@ class _Reading:
         if opening is not None and opening.start("run") == margin:
             return _Fence(number, opening.group("run"), column)
         if self._html is None:
-            # Findings take a line that far in for code wherever it is not blank, as they always have.
+            # Findings take a line that far in for code wherever it is not blank.
             indented = line.startswith(_CODE_INDENT, column) and bool(line.strip(_BLANKS))
         else:
             indented = _INDENTED_TEXT_RE.match(line, column) is not None
@@ -361,14 +346,14 @@ class _Reading:
             line, column, interrupting=self._paragraph and not (ended or self._quoted),
         )
         if ended or marker is not None:
-            # Findings keep the paragraph above for indented code to continue, as they always have.
+            # Findings keep the paragraph above for indented code to continue.
             self._paragraph = self._paragraph and self._html is None
             self._quoted = False
             self._paragraphs.close()
         while marker is not None:
             gap = len(marker.group("gap"))
             self._empty = not line[marker.end():].strip(_BLANKS)
-            # Findings start an item's content past its marker's spaces, as they always have.
+            # Findings count no item as empty: its marker's spaces alone place its content.
             self._empty = self._empty and self._html is not None
             width = gap if 0 < gap <= _WIDEST_GAP and not self._empty else 1
             column = marker.start("gap") + width

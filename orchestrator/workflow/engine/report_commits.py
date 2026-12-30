@@ -1,104 +1,20 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The guarded commits a developer report's delivery, binding, settlement, and retirement land through.
+"""The guarded commits a tick's staged writes land through: a developer report's, and those other owners declare.
 
-A report is recorded, bound, settled and retired on the strength of what the
-tick read: its revision is minted past every report record the comment
-carried, a superseded record's bookkeeping is carried from it, the room every
-later write needs is reserved against everything else on the comment, and a
-settlement or a drop is decided on the transaction, the handoff and the park it
-finds. Written whole from the tick's state, that write would put back every
-field another road moved since the tick read it -- an evidence record, a
-verdict, a watermark -- and nothing on the comment would say so. So each write
-of this domain lands through the guarded commit (`pinned_commit`) over a fresh
-reading instead: the recording and the parks a refusal takes
-(`report_delivery`) -- a captured completion's transfer recording through it
-(`completion_handoff`) -- the binding (`report_binding`), the settlement
-(`report_settling`), the reconciliation's drops and the retirement of its own
-park (`report_transaction`), and the fixing recovery's release of a report no
-checkout can publish (`stages/fixing/report_recovery.py`).
+`ReportWrite` declares what one write owns and the records it was decided on;
+`ReportCommit` lands it over a fresh reading of the comment (`pinned_commit`).
 
 The reading it is guarded by is the one the tick last synced with the comment
-(`PinnedState.synced`), not the state the tick holds now. A tick stages changes
-of its own between two writes -- a run's session, the park a reply answered, a
-waiver a finished run retires -- and every one of them has always ridden the
-next write. They still do: a field the tick changed since that reading is one
-it owns, and it lands as the tick spells it. A run's usage is not among them:
-the accounting checkpoint landed it as the run returned and told the tick's
-reading so (`usage_checkpoint`), so it rides no write here and is the fresh
-reading's like any field the tick left alone. Beside them each
-write declares the fields it owns itself and the records it was decided on
-(`ReportWrite`): another writer that moved one of those records since refuses
-the write, and so does one that moved a field the write changes. Every other
-field is the fresh reading's. A field two roads both move by moving forward --
-a comment-id watermark, the ledger of this orchestrator's own comments --
-keeps both moves instead of conflicting, by the validating stage's own rule
-for it and the ledger's own writer; where another road left such a field as
-nothing that rule joins, the move is refused as a conflict like any other
-field's. A binding is decided on
-the publication's own pinned fields as well (`ReportWrite.on_the_publication`).
-
-A write something depends on is held to the comment it lands on. The check
-that decided it -- a record's own reading, and the room every later write
-reserves -- rides the guard, so it is asked of the very candidate the commit
-sends, over the reading the strict edit then lands on or nowhere: a comment
-another road filled since the tick read it refuses the write here, before the
-code it describes goes out or the report is posted, rather than after. A write
-with an effect of its own to make first is PREPARED before it (`prepares`): a
-park before its notice, with what posting that notice writes reserved, and a
-settlement before its report is posted.
-
+(`PinnedState.synced`), not the state the tick holds now, so a field the tick
+changed since that reading is one the write owns: another road moving it
+elsewhere refuses the write, unless both moves are kept (`ReportCommit._kept`).
 What lands is laid over the tick's state, so every write behind it starts from
-the comment as it now stands. Anything else leaves the tick's state as it was
-and withholds it (`PinnedState.withheld`): after a refusal the stage behind the
-write still holds a state decided on a comment that has since moved, and after
-a write sent and never confirmed nobody can say what the comment carries -- the
-record may have landed, and another road may have written past it since -- so
-a whole-state write of that state would put back whatever it does not know
-about, and the writer writes nothing for it. Nothing may be done on the
-strength of an unconfirmed write either: the caller stops the road behind it,
-and a later tick settles it from what the comment then carries. A refusal for
-room alone is the exception, where the comment read again is still the one the
-tick synced with: that comment is simply too full, and the roads behind a
-report still owed are what give its room back. A later commit that lands lifts
-the mark.
+the comment as that commit left it. When a write that did not land withholds that
+state is `ReportCommit.withholds`'s to say.
 
-A road that made requests of its own over the comment -- a report posted or
-re-read -- and leaves without a write of this domain's landing asks the same
-question of the comment (`withholds`): one another road wrote meanwhile
-withholds the tick's state, so the stage behind never puts its whole state back
-over that write, and one still reading as the tick synced with leaves the
-road's own answer as it was.
-
-The guard is not the report's alone: a validating reviewer round's launch,
-return, verdict, drop, and park writes land through these same commits, each
-declaring its own fields and the records it was decided on
-(`stages/validating/review_writes.py`), and so do a change request's handoff,
-the drop, retirement, and park of a handed one, the recovery's writes over a
-verdict an earlier tick left waiting (`stages/validating/review_handoffs.py`,
-`review_launch_park.py`, `review_resume.py`), and every write of an approval's
-tail, its squash's own included (`stages/validating/squash_writes.py`). A
-landed base rewrite's finish is declared over them too
-(`rewrite_finish_writes`), which every landing lands through -- the ordinary
-publication of a clean rebase, and both roads of its crash recovery -- and so
-is every auto-rebase park and a recovery's clear and record of a gate's hold,
-decided on the attempt and its evidence
-(`git/base_sync/checkpoints._lands_the_checkpoint`), and a final-docs pass's
-completion, decided on its stamp, its publication, and the records its
-approval was read over (`stages/documenting/handoff.py`) -- one recording its
-final head's verification owning that record and decided on every record the
-evidence is bound through as well (`stages/documenting/final_completion.py`),
-a no-change one on every record its evidence proof read, and the invalidation
-or hold that withholds it where that proof refused or could not be taken
-(`stages/documenting/retention.py`). So
-are the in_review ready ping's arming ahead of its post and its settlement
-behind it, decided on the records the approval was read over
-(`stages/in_review/ready_ping.py`), and the `ready` decision's reroute and
-handoff, decided on the baseline, observed reading, parent link, and reroute
-marker it read -- the reroute on every field its reset wipes as well, the
-handoff on its pickup anchor (`stages/decomposition/ready.py`,
-`ready_handoff.py`) -- with the `decomposing` tick's retirement of that marker,
-decided on the marker alone (`stages/decomposition/drift.py`).
+Why each write lands this way, and which moves of another road's it keeps, is
+in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -121,7 +37,7 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import state as _implementing_state
 from orchestrator.workflow.stages.validating import state as _validating_state
 
-# The report records every write here is decided on: a revision is minted past
+# The report records a write is decided on unless it names others: a revision is minted past
 # all three, a superseded one's bookkeeping is carried from it, and a binding
 # drops one of them in the write that records another.
 REPORT_RECORDS = frozenset((
@@ -129,18 +45,19 @@ REPORT_RECORDS = frozenset((
 ))
 
 
-# The refusals a comment's room earns, which say nothing about whether it moved.
+# The refusals the candidate earns by its length or by the write's own check of
+# it, which say nothing about whether the comment moved.
 _ROOM = frozenset((_models.CommitRefusal.OVERFLOW, _models.CommitRefusal.INADMISSIBLE))
 
 
 @dataclass(frozen=True)
 class ReportWrite:
-    """What one write of this domain declares about itself.
+    """What one write declares about itself.
 
     `owned` is every field it changes, besides those the tick changed;
     `decided_on` is the records its decision was taken over, which have to read
-    exactly as the tick read them; `admits` is the check the fresh comment has
-    to pass first, where the write has one.
+    exactly as the tick read them; `admits` is the check the candidate laid over
+    the fresh comment has to pass, where the write has one.
     """
 
     owned: frozenset[str]
@@ -148,7 +65,7 @@ class ReportWrite:
     admits: _models.Admits | None = None
 
     def admitting(self, admits: _models.Admits) -> ReportWrite:
-        """The same write, held to `admits` over the fresh comment."""
+        """The same write, its candidate held to `admits`."""
         return replace(self, admits=admits)
 
     def owning(self, *fields: str) -> ReportWrite:
@@ -168,9 +85,6 @@ class ReportWrite:
 
         The pull request and branch the issue records, and the code-publication
         receipt -- the implementing stage's own fields.
-        A binding or a settlement made against the publication the tick read
-        them as is never landed on a comment another road has since pointed at
-        another one.
         """
         publication = {
             _pinned_keys.PR_NUMBER, _pinned_keys.BRANCH,
@@ -182,7 +96,7 @@ class ReportWrite:
 
 @dataclass(frozen=True)
 class ReportCommit:
-    """One issue, the state its tick holds, and the commits that land this domain's writes over its comment."""
+    """One issue, the state its tick holds, and the commits that land a write over its comment."""
 
     gh: GitHubClient
     issue: Issue
@@ -197,21 +111,17 @@ class ReportCommit:
     ) -> _models.CommitOutcome:
         """`staged` laid over the fresh comment and measured, written nowhere.
 
-        For a write with an effect to make before its record -- a park's
-        notice, a settlement's report -- that is never made for a record that
-        could not follow it. `write.admits` is asked of the candidate measured,
-        as it is of the one a commit sends.
+        `write.admits`, where the write has one, is asked only of a candidate
+        this build admits and one comment holds, and a refusal is
+        put to `withholds`.
 
-        `notice` is a park's, whose notice is the one effect it makes before
-        its record: posting it enters the comment in the ledger of this
+        `notice` is a write behind a comment on the issue thread, such as a
+        park's: posting it enters the comment in the ledger of this
         orchestrator's comments and may move the issue-thread watermark, so
         both are reserved at the widest a comment id is recorded at. The
         ledger's entry is reserved over the ledger the candidate carries -- the
-        fresh comment's, with the tick's own entries merged in -- since an id
-        reserved before that merge may be one another road has already recorded
-        there, which the merge keeps once and the measurement then misses. A
-        record that would not fit with them is one whose notice is never
-        posted. A refusal withholds the tick's state, as one `lands` meets does.
+        fresh comment's, with the tick's own entries merged in -- for the reason
+        `comments._reserve_comment_slot` gives.
 
         `ledger_entry` is a write behind a comment that enters the ledger and
         moves no watermark -- a notice on the pull request rather than the
@@ -229,9 +139,8 @@ class ReportCommit:
     def lands(self, staged: PinnedState, write: ReportWrite) -> Any:
         """Land `staged` over the fresh comment: the commit's outcome, or the refusal `write.admits` gave.
 
-        The check rides the guard, so it is asked of the candidate the commit
-        sends, over the reading its edit lands on or nowhere. Only what landed
-        is laid over the tick's state; anything else withholds it.
+        Only what landed is laid over the tick's state; any other outcome is
+        put to `withholds`.
         """
         guard, kept = self._guarded(staged, write)
         landed = _commit.commit(self.gh, self.issue, guard, staged.state_data, kept)
@@ -246,30 +155,17 @@ class ReportCommit:
     def withholds(self, outcome: _models.CommitOutcome | None = None) -> bool:
         """Keep the tick's state out of every whole-state write wherever the comment may have moved; whether it is.
 
-        `outcome` is a write of this domain's that did not land over what it
-        read. A refusal says the comment is not what the tick's state was
-        decided on: written whole from that state, a later write would put
-        back over it everything another road wrote since -- the very records
-        the refusal kept -- and land the change refused. An edit sent and
-        never confirmed is no better: whatever the comment reads as now,
-        landed or not, another road may already have written past it, and only
-        a later reading can say -- so nothing this tick holds is written over
-        it either.
-
-        A refusal for ROOM is the one that says nothing about whether the
-        comment moved, so it is asked: read again, a comment that is still the
-        one the tick synced with is a comment simply too full, and the tick's
-        state may still be written over it -- the roads behind a report still
-        owed are what give that room back. One that moved, or will not read,
+        A write refused for anything outside `_ROOM`, and an edit sent and never
+        confirmed, withhold it. After a refusal in `_ROOM` -- the candidate's
+        length, or the write's own check of it -- the comment is read again,
+        unless the state is already withheld: one
+        that is still the one the tick synced with leaves the tick's state to be
+        written over it. One that moved, or will not read,
         is withheld like any other.
 
-        Asked with no outcome by a road whose own requests ran over the
-        comment and that leaves without a write of this domain's landing -- a
-        report posted or re-read, and its settlement never reached: a post or
-        a re-read is long enough for another road to write the comment, and
-        the stage behind would put its whole state back over what that road
-        wrote. Asked as a refusal for room is. A state already withheld stays
-        so; only a commit that lands lifts it.
+        With no outcome -- a road whose own requests were long enough for
+        somebody to edit the comment -- it is asked as a refusal in `_ROOM` is. A
+        state already withheld stays so until `lands` commits a write.
         """
         if outcome is not None and outcome.status not in {
             _models.CommitStatus.REFUSED, _models.CommitStatus.UNCONFIRMED,
@@ -360,11 +256,11 @@ def _unkept(fresh: Any, read: Any, staged: Any) -> Any:
 
 
 def _merged_ledger(fresh: Any, read: Any, staged: Any, *, reserving: bool = False) -> Any:
-    """The ledger of this orchestrator's comments, with what this write added kept beside the fresh one.
+    """The ledger of this orchestrator's comments: the fresh one, with what this write added merged into it.
 
-    A set every road adds to, so it is merged rather than either side's taken
-    whole, through the ledger's own writer -- each id once, within its bound.
-    An entry naming no comment is nobody's post, on either side, and is dropped.
+    Merged through the ledger's own writer
+    (`comments._track_orchestrator_comment`), which says what a merge keeps. An
+    entry that is no whole number is dropped, on either side.
     A fresh reading that is no ledger at all joins nothing, and is decided as
     a field one road alone owns is (`_unkept`).
 
@@ -396,7 +292,7 @@ def _present(field: str, field_value: Any) -> dict:
 
 
 def _whole(ledger: Any) -> list[int]:
-    """The entries of one ledger reading that name a comment, in its order."""
+    """The whole-number entries of one ledger reading, in its order."""
     if not isinstance(ledger, list):
         return []
     return [entry for entry in ledger if _pinned_values.whole_number(entry)]

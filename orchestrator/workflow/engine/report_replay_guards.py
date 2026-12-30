@@ -2,40 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether a record and the settlement beside it are talking about one thing.
 
-A receipt names a transaction, and on every record this workflow writes it names
-it uniquely. But the receipt is one field on a comment a human can edit and an
-older binary may have written, so a reader that acted on it alone would be
-trusting the one member it is least able to check.
+A receipt is one field on a comment a human can edit, so no record here is
+believed on it alone: a handoff counts only beside a current report that agrees
+with the transaction over what a settlement copies -- the subject, the
+revision, the mode where one is named, and the content that mode records.
 
-Two questions follow from that, and they fail in opposite directions. A handoff
-carrying this receipt is the evidence a transaction already finished -- so
-believed too readily it DROPS a pending record whose report was never published,
-and the report is lost with it. A current report already recorded is the
-evidence something newer is on the pull request -- so ignored, a stale record
-settles over it and the pull request's newest report is replaced by an older
-one.
-
-Both are answered over the WHOLE of what a settlement copies -- the subject, the
-revision, and the content digest or location the mode in hand records -- rather
-than over the fields the two records happen to share. The identity of a
-publication and the identity of the report published on it are different
-questions, and a record that agrees on the first while disagreeing on the second
-is one this build did not write.
-
-A third question stands ahead of both and does not involve the receipt at all:
-whether the two settled records agree with EACH OTHER. They are written in one
-write off one pending record, so the pull request, the revision and the commit
-are copied into both -- and a pair that disagrees is one nothing here produced,
-whichever transaction's receipt it happens to carry. Asked only under a
-matching receipt it would be no question at all for the commonest shape: an
-older handoff beside a current report is never compared against the record in
-hand, so a disagreement there would be replaced by the next settlement rather
-than seen.
-
-Neither answers with a repair. What they answer is whether the records agree,
-and a caller that finds they do not stops rather than choosing between them:
-these are shapes nothing here produces, so the two of them disagreeing is a
-human's to look at.
+These readings say whether the records agree and repair nothing. The shapes
+they refuse, what believing each would lose, and why a caller stops on one
+rather than choosing between the records are in
+`docs/state-machine.md#pinned-state` ("The developer-report transaction").
 """
 from __future__ import annotations
 
@@ -46,9 +21,9 @@ from orchestrator.workflow.engine import (
     report_settlement_state as _settlement,
 )
 
-# Why a settled pair cannot be acted on, in the words its park quotes. Both
-# sentences live here rather than beside the park, because what they describe is
-# this owner's own judgement of the two records.
+# Why a transaction or the settled pair beside it cannot be acted on, in the
+# words its park quotes. The sentences live here rather than beside the park,
+# because what they describe is this owner's own judgement of the records.
 UNREADABLE_COMPANIONS = (
     "the record of what the pull request already carries, or of the last "
     "handoff, cannot be read"
@@ -68,25 +43,12 @@ STALE_RECORD = "a newer report is already recorded for this pull request"
 
 
 def damaged_companions(state: PinnedState) -> str:
-    """Which way the settled pair is damaged, or "" when it is sound.
+    """Which way the settled pair is damaged, or "" when it is sound or not claimed.
 
-    Asked before anything is proved, because both companions are things a
-    settlement WRITES OVER. A damaged current report waved through as an
-    absence is replaced the moment the next transaction settles -- after its
-    report has been posted, so the evidence an operator would have repaired it
-    from is gone. A damaged handoff waved through is a completed transaction
-    nobody can recognize, and the next tick publishes its report again.
-
-    Two ways, and they need telling apart because they ask a human for
-    different repairs. A record CLAIMED and unreadable is a field to restore. A
-    pair that reads and contradicts ITSELF is two records that cannot both be
-    right, and nothing here may choose between them.
-
-    Answered about the pair alone, with no reference to the transaction in hand
-    or to any receipt. That is what makes it worth asking at all for the
-    commonest shape: a settlement under a PREVIOUS transaction's receipt is
-    never compared against the record being reconciled, so a disagreement there
-    would otherwise be replaced by the very next settlement rather than seen.
+    Two ways, told apart because they ask a human for different repairs: a pair
+    CLAIMED with either record missing or unreadable, and one that reads and
+    contradicts ITSELF (`companions_disagree`). Answered about the pair alone,
+    with no reference to the transaction in hand or to any receipt.
     """
     if not _settlement.carries_settled_record(state):
         return ""
@@ -104,38 +66,12 @@ def settles_this_transaction(
 ) -> bool:
     """Whether a handoff under this receipt is really about this transaction.
 
-    Every member of the handoff, because the receipt is what brought the two
-    together and so is the one field that cannot corroborate itself. A handoff
-    naming another pull request, another commit, or another revision under the
-    same receipt is not this transaction's completion -- and read as one, the
-    pending record is dropped as already finished while its report has never
-    been published.
-
-    The CURRENT report is asked beside it, because the two are written in one
-    write and a handoff without one is a settlement that never happened. Read
-    on the handoff alone, a receipt matching with no report recorded drops the
-    pending record and leaves the pull request carrying nothing -- the exact
-    outcome the whole transaction exists to prevent.
-
-    That report is held to the pending record's WHOLE subject rather than to
-    the pull request and revision it shares with the handoff. The subject is
-    what the settlement copies across verbatim, so every member of it agrees on
-    a pair this build wrote -- and the three the handoff cannot carry are
-    exactly the ones nothing else here would catch: a current report naming
-    another branch, another repository, or another requirements revision reads
-    as this transaction's completion on the two fields it does share, and drops
-    a pending record whose report was never published.
-
-    And the CONTENT is held too, which is the only half of the current report
-    that says which report actually landed. Everything above it is about the
-    publication; a subject and a revision agree between a transaction that
-    published this text and one that published some other text at the same
-    revision on the same commit. Believed without it, a record whose digest and
-    location belong to nothing this transaction did reads as its completion --
-    and the pending record is dropped with its report never published and
-    nothing parked for a human to see. The KIND of place travels with that
-    content, since a publication leaves a comment and a verification leaves
-    whatever it read.
+    The handoff's pull request, revision, and commit are each held to the
+    transaction's, since the receipt that brought the two together is the one
+    field that cannot corroborate itself. The CURRENT report has to read beside
+    it, and is held to the pending record's WHOLE subject, its revision, and its
+    content (`_settles_the_content`): the members a handoff cannot carry are
+    ones nothing else here would catch.
     """
     if current is None:
         return False
@@ -157,32 +93,11 @@ def _settles_the_content(
 ) -> bool:
     """Whether the report recorded is the one THIS transaction would have left.
 
-    Read off the two ways a settlement is made, because each mode knows a
-    different amount about what it will record. A PUBLISH knows its text and
-    not the comment id GitHub will answer the post with, so the digest is what
-    tells its report from another. A VERIFY knows BOTH: the exact location it
-    read and the revision it read there are copied into the settlement
-    unchanged, so a record differing in either is not this verification's.
-
-    WHICH id a publication landed under is not asked, and that is the mode
-    knowing less rather than an oversight: the comment is GitHub's answer to a
-    request this transaction had not made when it was recorded, so a record
-    carrying any id at all is consistent with it. That there IS one is asked,
-    because this road publishes a COMMENT and refuses to settle a post whose
-    comment it could not read -- so a record naming the pull request's
-    description is not one a publication here ever wrote. Waved through on the
-    digest alone it reads as this transaction's completion, and the pending
-    record is dropped with its report never published, never posted, and
-    nothing parked for anyone to see.
-
-    What the pull-request half of either location has to be is already settled
-    by the subject the caller compares above.
-
-    The ROAD is held first, wherever the settlement names one. A settlement
-    copies its record's mode, so one saying it VERIFIED is not the completion
-    of a publication, whatever else of it agrees: read as one, a report that
-    was never posted is dropped as posted. A settlement naming none was written
-    before any did, and is held to the content alone as it always was.
+    The ROAD is held first, wherever the settlement names one; one naming none
+    is held to the content alone. A VERIFY's location and revision both have to
+    match. A PUBLISH's digest has to match and SOME comment has to be named. Why
+    each is asked is "The developer-report transaction" at
+    `docs/state-machine.md#pinned-state`.
     """
     if current.mode is not None and current.mode is not pending.mode:
         return False
@@ -203,23 +118,9 @@ def companions_disagree(
 ) -> bool:
     """Whether the two settled records contradict each other.
 
-    Asked of any readable pair, whatever receipt it carries, because the two
-    are written in ONE write off ONE pending record: the pull request, the
-    revision, and the commit are copied into both, so a pair that disagrees on
-    any of them is not a settlement this build made.
-
-    Nothing here can tell which of the two to believe, and both answers lose
-    something. Taken from the handoff, a transaction is recognized as finished
-    whose report the current record says is about some other publication.
-    Taken from the current report, a transaction is settled OVER -- replacing
-    that record after the new report is posted, which is when the evidence an
-    operator would have repaired it from is gone.
-
-    Asked ahead of the receipt comparison rather than beside it, because the
-    older-receipt pair is where this is the only question there is: a handoff
-    from a previous transaction is never compared against the record in hand,
-    so a pair left disagreeing would be silently replaced by the very next
-    settlement.
+    Asked of any readable pair, whatever receipt it carries: the pull request,
+    the revision, and the commit, which one settlement copies into both. False
+    where either is missing.
     """
     if current is None or handoff is None:
         return False
@@ -235,16 +136,10 @@ def supersedes_the_record(
 ) -> bool:
     """Whether the report already recorded is newer than this transaction's.
 
-    Settling a transaction replaces the current report, so a record whose
-    revision does not move that number forward would put an OLDER report on the
-    pull request's own record of what it carries -- and the next reviewer would
-    be handed it.
-
     Scoped to the pull request the current report is about, since a record for
-    some other pull request says nothing about this one's revisions. A
-    transaction whose receipt the handoff beside it already names is a replay
-    and is answered before this is asked, so what reaches here claiming a
-    revision that is not forward is a record nothing here wrote.
+    some other pull request says nothing about this one's revisions. An EQUAL
+    revision counts too, since `refuses_the_record` answers a replay under the
+    recorded receipt before it asks this.
     """
     if current is None:
         return False
@@ -256,17 +151,10 @@ def supersedes_the_record(
 def refuses_the_record(
     state: PinnedState, pending: _records.PendingReport,
 ) -> str:
-    """Which disagreement between this record and the settlement stops the tick.
+    """Why this record cannot be acted on beside the settled pair, as the one sentence a park quotes.
 
-    The three questions above, asked in the order their damage is worst in, and
-    answered as the one sentence a park quotes. Gathered here rather than
-    spelled at the call site because what each of them decides is the same
-    thing -- whether these records can be acted on at all -- and a caller
-    asking them one at a time would be re-deciding that in a place whose
-    subject is the tick rather than the records.
-
-    "" is a record and a settlement that agree, which includes the ordinary
-    issue carrying neither.
+    "" is a pair that stands in nothing's way: this transaction's own
+    completion, one it goes on to replace, or none at all.
     """
     damaged = damaged_companions(state)
     if damaged:
@@ -285,10 +173,9 @@ def finished_this_transaction(
 ) -> bool:
     """Whether a handoff already recorded is THIS transaction's completion.
 
-    The replay: the report landed and the process died before the record was
-    dropped. True only under the same receipt and only once the pair proves it
-    is about the same publication and the same report, which is what keeps a
-    record whose report was never published from being dropped as finished.
+    True only under the same receipt and where `settles_this_transaction`
+    holds, which is what keeps a record whose report was never published from
+    being dropped as finished.
     """
     handoff = _settlement.read_handoff(state)
     if handoff is None or handoff.receipt != pending.receipt:
