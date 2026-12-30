@@ -2,12 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Partition fresh poll results together with cleanup the observation registry still owes.
 
-Closed fanout entries receive their durable observation before submission,
-under the issue's writer claim, and only their latch where that claim is
-refused, tied to the cycle it ends only where a read behind the record still
-finds the issue closed. One whose pinned record admission refuses keeps its
-latch with nothing written for it. A missing issue in the poll response
-remains scheduled when a prior close has not been settled.
+A close this poll read, or one still owed on an issue it lists, is reconciled
+with the issue's record where its writer claim is granted, before its work is
+submitted, and an issue missing from the poll response is scheduled while a
+close held on it is unsettled. Why is in `docs/state-machine.md#stage-handlers`
+("Closed-owner cleanup sweep").
 """
 from __future__ import annotations
 
@@ -34,28 +33,11 @@ def _partition_pollable_issues(
 ) -> _poll_models._PollablePartition:
     """Split this tick's pollable issues into the family and fanout buckets.
 
-    Family-aware labels (``decomposing`` / ``blocked`` / ``umbrella``) and
-    the unlabeled-pickup ``None`` are cross-issue writers -- a parent's
-    ``_handle_decomposing`` recovery seeds ``parent_number`` on a child
-    while the child's ``_handle_blocked`` would otherwise clobber the same
-    pinned-state comment -- so they must never run two at a time and are
-    collected into ``family_numbers`` (with index-aligned ``family_labels``).
-    Every other label touches only its own per-issue state and fans out, as
-    does a CLOSED issue on a cleanup-swept label, whose handler is the sweep
-    rather than the stage its label names. A closed fan-out issue is
-    additionally recorded in ``fanout_closed``, because what it runs is a
-    cheap terminal finalize or a cleanup pass over a closed owner's ledger --
-    neither spawns, so both are submitted cap-exempt. Hard-skip (``backlog``
-    / ``paused``) issues are dropped entirely.
-
-    A held close observation outranks both of those filters, because it is
-    not a reading of this tick's at all: it is one an earlier poll took and
-    could hand to nobody. An operator who parks the issue does not undo it --
-    the sweep it routes to marks the cancellation and defers every external
-    step, which is exactly what the park asks for -- and an issue the
-    enumeration does not even yield is added on the strength of the
-    observation alone, since a human who moved the label off the two the
-    closed sweep queries would otherwise take the reading away for good.
+    Hard-skipped issues, and dependency walks not due this tick, are dropped
+    save where a close was read or is still held. An issue in `deferred` -- the
+    closes this process still holds -- is routed to its cleanup whatever this
+    poll reads of it, and is added where the enumeration does not yield it at
+    all.
 
     The moment every closed reading here carries is read before the listing
     asks GitHub for anything, so it is no later than any read the listing
@@ -79,48 +61,14 @@ def _sorted_pollable(
 ) -> None:
     """Classify one yielded issue into the bucket its route names.
 
-    A CLOSED reading is latched the moment this establishes it, which is the
-    earliest anything in this process knows. What stands between here and the
-    submit that would carry it is the rest of the enumeration -- a label read
-    per issue in the repository -- and a worker holding this issue is asking
-    the latch before every irreversible step it takes for the whole of that
-    window. A reading latched only once the scheduler had refused would leave
-    that worker free to spawn, create a child, or activate one against an
-    issue this poll already saw ended.
-
-    It is the same reading either way, and every path that carries it settles
-    it: an admitted cleanup drops it once its pass has run, an admitted
-    ordinary pass drops it where the record positively says there is nothing
-    to end, and a refused submit keeps it deliberately.
-
-    And it is written DOWN here too, not only latched. A latch is memory, so
-    an accepted submit whose task never starts -- a scheduler shutdown, a
-    process that dies before the worker takes it -- would otherwise leave the
-    observation with no durable half at all, and a human who reopens the issue
-    before the next process polls it takes the reading off the remote for
-    good. The receipt is the only thing that survives that, so it goes on the
-    thread while the record can still name the cycle it belongs to.
-
-    It costs one pinned read per closed fan-out issue, read off the object
-    this enumeration listed, and an issue read behind it where the record
-    names a cycle the close would end; the same pinned read answers whether
-    the reading is owed at all -- an issue whose record says there is nothing
-    to end has its latch dropped again here, so the machinery is carried only
-    by the owners that actually need it. A record admission refuses says
-    neither, so its reading stays latched and nothing goes on the thread.
-
-    Wherever a reading travels with the route: every closed reading and every
-    owed one, a closed issue whose label could not be read included, which the
-    family bucket drains -- so a refused bucket leaves its close owed.
-
-    The read and the receipt are the record's, so they are taken under the
-    issue's writer claim, `alongside` a worker of this process still running
-    the issue. A claim another poller holds, or one that could not be worked,
-    leaves the reading in this process's latch alone, scoped only where the
-    issue still reads closed behind the record. A close this poll read is
-    latched at the moment read before the listing, which its worker's
-    reading carries too; an owed issue read open carries none, its close
-    being an earlier poll's, and is retried rather than read afresh.
+    A skipped issue is dropped unless this poll read it closed or an earlier
+    close is still owed. Either goes to `_recorded_at_poll` here, ahead of any
+    submit, under the issue's writer claim, `alongside` a worker of this
+    process still running the issue; a refused claim leaves a closed reading to
+    `contended_closes`. Under the claim, a close this poll read is latched at
+    the moment read before the listing, which the partition's reading of it
+    carries too; an owed issue read open is latched with no moment, its close
+    being an earlier one, and is retried rather than read afresh.
     """
     issue_number = int(issue.number)
     closed = issue_is_closed(issue)

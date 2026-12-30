@@ -7,21 +7,8 @@ state for a handler to consult, so nothing dispatches it and the tick drives
 the sweep itself instead -- once, ahead of the scheduler / direct split, so a
 newly opened outsider PR is answered on either dispatch path.
 
-`ALLOWED_ISSUE_AUTHORS` is what decides there is anything to sweep at all. An
-empty list -- which startup refuses to run on -- trusts every author, so the
-sweep returns before it costs a request. A PR that is an issue's own artifact
-is never swept, listed or not -- one the token's own account opened, or one
-standing on a branch of this repository in the orchestrator-owned namespace,
-which a publication adopts whoever opened it: what is written to it is that
-issue's dispatch to decide, refusals included.
-
-The label is the sweep's own dedup marker rather than an operator control,
-which is why the ping is posted BEFORE it. A label write that fails repeats a
-ping on the next tick; a label written ahead of a comment that fails would
-suppress the ping forever and no human would ever be called. Only the
-namespaced label is that marker: a bare `community_contribution` is one of the
-repository's own labels, so a PR carrying nothing else is pinged and marked
-like any unmarked PR, and keeps the bare label beside the namespaced one.
+Which pull requests are swept, and why the label is the sweep's own dedup
+marker, are in `docs/state-machine.md#workflow-labels` ("Workflow labels").
 
 Nothing here may raise. The enumeration and each per-PR step are caught
 separately, so a PyGithub lazy-load failure on one PR costs that PR's ping
@@ -64,18 +51,8 @@ def _community_contribution_for_pr(
 def _an_issue_artifact(gh: GitHubClient, pr, author: str) -> bool:
     """Whether the PR is an issue's own artifact rather than a contribution.
 
-    Either of two existing ownership rules is enough. The account behind this
-    client's token opened it -- matched exactly, as the pinned state's author
-    is; a client that does not know its own login answers that half for
-    nobody. Or its head is a branch of this very repository in the
-    orchestrator-owned namespace (`git/worktrees/naming.py`), where every issue
-    branch lives: a publication adopts the open pull request standing on its
-    issue's branch whoever opened it, so such a PR is that issue's whatever its
-    author. A fork's branch of the same name is no branch of this repository.
-
-    Either way what is written to it is that issue's dispatch to decide --
-    nothing at all where the issue's pinned record is one admission refuses --
-    so the sweep never writes to it, whether or not its author is listed.
+    Either half of the rule the section linked above gives is enough. A client
+    that does not know its own login answers the account half for nobody.
     """
     own_login = gh.bot_login
     if own_login is not None and author == own_login:
@@ -122,16 +99,9 @@ def _sweep_community_contribution_prs(
 ) -> None:
     """Label open PRs from authors outside ALLOWED_ISSUE_AUTHORS and ping HITL.
 
-    Every open PR whose author is not in the list earns the
-    `workflow:community_contribution` label and a one-shot HITL ping comment;
-    a PR already carrying that label is skipped, so the comment fires exactly
-    once per PR.
-
-    Bot-authored PRs (Dependabot, Renovate, CI bots) are skipped by GitHub's
-    `user.type == "Bot"` flag -- they open PRs structurally and are not
-    community contributions, so they never earn the label or ping. So are an
-    issue's own PRs: the token's own account's, and any standing on this
-    repository's orchestrator-owned branches.
+    A bot's PR, an issue's own (`_an_issue_artifact`), and one already carrying
+    the label are skipped. An empty list trusts every author, so the sweep
+    returns before it costs a request.
     """
     allowed = config.ALLOWED_ISSUE_AUTHORS
     if not allowed:

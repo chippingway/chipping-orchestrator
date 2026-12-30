@@ -5,65 +5,14 @@
 A clean auto rebase whose candidate the size gate hands to an adjudication
 leaves two owners claiming one branch: the attempt (`git/base_sync/attempts.py`)
 still anchors a replay nothing has published, and the live late generation
-froze that same replay as its candidate. Each holds the other's road -- the
-dispatcher holds the adjudication behind the anchor, and the generation
-freezes the refresh that would end the attempt -- so this owner moves the
-replay to the generation, durably, where the two provably describe the same
+froze that same replay as its candidate. This owner moves the replay to the
+generation, in one guarded write, where the two provably describe the same
 work.
 
-It is asked where either side can come to stand beside the other. The
-publication of a clean rebase (`rewrite_publication`) and the retry of a
-replay an interrupted tick never published (`rewrite_retry`) ask it of every
-answer the gate holds: the proof below is what tells the hold that left a
-live adjudication of this very replay from every park the gate takes instead,
-none of which leaves one, so a parked hold keeps its attempt for the recovery
-its reply brings back. The dispatcher asks it ahead of the anchor hold on the
-adjudication's own road (`dispatch_anchor`), so a pair whose handoff a crash
-interrupted -- the generation persisted with the relabel or this write lost --
-or a pair an earlier build already stranded is handed over before the hold
-can park it again.
-
-The proof is of the pinned record alone and never of a checkout. The attempt
-has to read back whole (`attempt_records`): the anchor a whole commit, the
-terms it was made under, and the replay it recorded, with no announcement a
-finish left for a push that landed. The generation has to be one late
-adjudication itself would act on for this issue -- a record that passes the
-late domain's own gate (`late_split/validation.py`), names this issue as the
-one it is about, and freezes both its candidate and its measurement base --
-live and measured past its ceiling, with its publication group whole. A
-replay handed to anything less would be retired from the attempt into an
-owner adjudication refuses, with nobody left to publish it. Then the two have
-to agree on all four facts the replay is: the candidate is the replay, the
-pull request is the attempt's, the head that pull request was frozen standing
-on is the anchor the push is leased against, and the stage it was entered
-from is the attempt's own.
-Evidence short of that is INCOMPLETE and evidence of other work UNRELATED,
-and both are left exactly as they stand for the recovery that answers them.
-
-A proved pair is handed over in one guarded write (`report_commits`, as the
-rewrite finish writes): the generation's publication group takes over the
-replay (`late_auto_rebase_replay_sha`) and the whole attempt is retired with
-any park its own road left standing (`attempts._retires_its_park`) -- the
-stranded park among them, which asked for a reply nothing would come back
-for -- decided on both records and the park's flags as they were read. The
-replies to that park that only asked for the retry are recorded read in the
-same write (`rewrite_takeover_parks`, `rewrite_replies`), so the
-adjudication never meets one as guidance, while a reply that says anything
-more is left for the adjudication to hand on. The attempt is never retired
-without the generation carrying the replay, and the frozen pair, the
-measurement, the publication group, and every other park are left as the
-comment spells them -- which the dispatcher then holds the adjudication
-behind, rather than let its verdict replace one.
-A repeated handoff finds no attempt and a generation that already owns its
-candidate, and writes nothing. A write sent and never confirmed may or may
-not have landed: only the comment read again says which, and the handoff
-asked over that reading answers OWNED or proves the pair afresh.
-
-Ownership licenses no push. What the generation's settlement owes the replay
-is the publication every authorized `single` makes -- under the operator's
-authorization of that exact candidate, leased to the head the generation
-froze -- and the report debt the replay leaves, recorded behind that push
-(`stages/decomposition/late_replay_debt.py`).
+The proof is of the pinned record alone and never of a checkout, and ownership licenses
+no push. When the handoff is asked, what each answer leaves standing, and what the
+generation's settlement then owes the replay are in `docs/state-machine.md#base-refresh`
+("Base refresh").
 """
 from __future__ import annotations
 
@@ -161,8 +110,9 @@ def _hands_over(gh: GitHubClient, issue: Issue, state: PinnedState) -> TakeoverO
     """Land a proved handoff: the generation takes the replay over and the attempt is retired, in one write.
 
     A park the attempt's own road left goes with it -- the stranded park an
-    earlier tick left over this very pair included -- and so do the replies
-    that only asked it for a retry; every other park stays where it stands.
+    earlier tick left over this very pair included -- and so does the leading
+    run of replies that only asked it for a retry; every other park stays where
+    it stands.
     """
     commit = _commits.ReportCommit(gh, issue, state)
     staged = commit.staging()
@@ -250,8 +200,8 @@ def _unadjudicable(generation: LateGeneration, issue_number: int) -> str:
     both frozen commits, and the issue it names being this one. A replay
     handed to a record adjudication refuses would leave the attempt retired
     and nobody to publish it. Then it has to be live and measured past its
-    ceiling: cancelled, restarting, unmeasured, under the ceiling, or already
-    cut into children, it is no owner a replay could be published by.
+    ceiling: cancelled, restarting, unmeasured, within the ceiling, or already
+    committed to becoming children, it is no owner a replay could be published by.
     """
     try:
         _late_validation.check_generation(generation)

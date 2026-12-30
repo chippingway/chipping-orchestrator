@@ -1,9 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Daily retry charges, bounded continuations, and expiry of the rolling window.
+"""Daily retry charges, bounded continuations, and expiry of the 24h window.
 
-A standing cap refuses another charge. A granted attempt remains a separate
-bounded allowance, and an unreadable window starts a fresh measured interval."""
+Everything here is decided and charged in memory. The accounting, what a
+standing park refuses, and what a grant is worth are in
+`docs/state-machine.md#pinned-state` ("The retry budget")."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -20,38 +21,17 @@ from orchestrator.workflow.engine import (
 
 
 def _consume_retry_slot(state: PinnedState, *, stage: str) -> _retry_values.RetryDecision:
-    """Decide whether a fresh spawn may run, and charge it when it may.
-
-    Only fresh spawns are counted. A resume on a human reply and a recovered
-    worktree's push are an unblock signal and carried-over work, not retries.
+    """Decide whether a spawn may run, and charge it to `state` when it may.
 
     A standing retry-cap park is the first thing asked and it refuses on its
-    own, ahead of the cap and ahead of the window. What stands there was
-    announced as needing a human, and every other way of getting past it is
-    something no human answered: the clock passing the window, and an operator
-    widening `MAX_RETRIES_PER_DAY` or turning it off entirely -- a setting
-    change is not the continuation the notice asked for, and reading it as one
-    would resume the workflow silently. Only `_grant_continuation` lifts it.
+    own, ahead of the grant, the cap, and the window. Below it, an issue a
+    continuation has bought attempts for is answered from those attempts alone
+    (`_spend_granted_attempt`), and every other one by the setting. An unbounded
+    budget (`MAX_RETRIES_PER_DAY <= 0`) allows everything, keeps no accounting,
+    and drops what it finds. A bounded budget opens its window at the first
+    counted attempt and reopens it once 24h have passed (`_window_is_over`).
 
-    Below that park, an issue a continuation has bought attempts for is
-    answered from those attempts and from nothing else. The setting is not
-    consulted at all there: read at spend time it would make a grant worth
-    whatever the cap had become in between -- nothing, once it is turned off,
-    or several attempts once it is widened -- and what a human bought is one
-    attempt whenever it is taken.
-
-    An issue with no grant on it is answered by the setting. An unbounded
-    budget (`MAX_RETRIES_PER_DAY <= 0`) allows everything and keeps no
-    accounting -- and drops what it finds, so that turning it off is not a
-    pause on a window nobody could spend while it was off. Kept, that window
-    would refuse the first spawn after the budget came back, out of a count
-    charged under a setting that has been changed twice since. A bounded
-    budget opens its window at the first counted attempt and reopens it once
-    24h have passed.
-
-    A refusal writes nothing. Everything durable a refusal implies is staged
-    by `_stage_retry_cap_park`, which the caller runs when it has decided this
-    tick is the one that parks.
+    A refusal changes nothing in `state`; the park it implies is the caller's to stage.
     """
     if _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         return _retry_values.RetryDecision(
@@ -83,15 +63,9 @@ def _spend_granted_attempt(
 ) -> _retry_values.RetryDecision:
     """Answer an issue that runs on what a continuation bought it.
 
-    The grant is the whole budget while it lasts: no window is renewed under
-    it and no cap is read, so an attempt a human paid for is worth exactly one
-    spawn whenever it is taken and whatever the setting has become since.
-
-    A grant with nothing left in it refuses, and the caller parks on it as it
-    parks on any other exhausted budget -- which is what makes the next
-    attempt a human's word again rather than the clock's. The ordinary counter
-    is charged beside it so the spawn a grant pays for is reported like every
-    other one.
+    No window is renewed and no cap is read, and a grant with nothing left in it
+    refuses. The ordinary counter is charged beside it so the spawn a grant pays
+    for is reported like every other one.
     """
     spent = int(state.get(_pinned_keys.RETRY_COUNT) or 0)
     window_start = state.get(_pinned_keys.RETRY_WINDOW_START)
@@ -110,24 +84,11 @@ def _granted_attempts(state: PinnedState) -> int | None:
     """How many attempts a continuation still owes this issue, if it runs on
     one at all.
 
-    Absent is the one answer that means "no grant": an issue nobody has
-    continued carries nothing here, and the reset a publication writes spells
-    the same thing as null. Both answer None and are decided by the configured
-    budget, as every issue that never hit the cap is.
-
-    Anything else PRESENT says this issue runs on grants, and from there the
-    only question is how many it has left. A number is read into the range a
-    continuation can produce: a bigger one a hand edit left buys the same
-    single attempt, and a negative buys nothing. A value that is not a number
-    at all -- `true`, `"1"`, a list -- proves no attempt, so it hands out
-    none. Read instead as no grant, it would fall through to the setting and
-    answer a renewal-shaped record with a whole window's worth of spawns, or
-    with every spawn where the budget is off, off the strength of something
-    somebody typed. `bool` is refused explicitly, since it is an `int` in this
-    language and a `true` would otherwise read as an attempt still owed.
-
-    Failing closed costs a park that asks a human, which is the same thing
-    the field itself is there to ask for.
+    None for an absent or null field alone. Anything else says this issue runs
+    on grants: an integer is read into the range a continuation can produce, and
+    a value that is not one hands out none. `bool` is refused explicitly, since
+    it is an `int` in this language and a `true` would otherwise read as an
+    attempt still owed.
     """
     granted = state.get(_retry_values.RETRY_CAP_CONTINUED)
     if granted is None:
@@ -138,31 +99,16 @@ def _granted_attempts(state: PinnedState) -> int | None:
 
 
 def _grant_is_unspent(state: PinnedState) -> bool:
-    """Whether a continuation has bought an attempt nothing has taken yet.
-
-    A claim about the ROAD the next agent run has to take, which is why it is
-    asked outside this owner at all. What a continuation buys is a fresh
-    spawn -- the only run the budget counts and the only one this gate is
-    consulted for -- so every seam that would instead resume a locked session
-    has to stand down while one is outstanding. A resume there would run the
-    agent the human paid for and leave the grant on the issue unspent, ready
-    to buy a second.
-
-    Absent and exhausted answer the same way, since neither is an attempt
-    somebody is still owed: an issue with no grant is decided by the
-    configured budget, and one whose grant is spent is back to being decided
-    by it at the next window.
-    """
+    """Whether a continuation has bought an attempt nothing has taken yet."""
     granted = _granted_attempts(state)
     return granted is not None and granted > 0
 
 
 def _bound_in_force(state: PinnedState) -> int:
-    """How many fresh spawns this issue is allowed at all, for the record.
+    """The bound this issue's spawns are held to, for the record.
 
-    What a refusal reports, so that the notice quotes the bound the issue was
-    actually held to: the attempts a continuation bought where it runs on
-    those, and the configured cap everywhere else.
+    The attempts a continuation buys where it runs on those, and the configured
+    cap everywhere else.
     """
     if _granted_attempts(state) is None:
         return config.MAX_RETRIES_PER_DAY
@@ -174,7 +120,7 @@ def _window_is_over(state: PinnedState) -> bool:
 
     An absent, unparsable, or offset-free stamp answers True and a new window
     is opened over it: a budget nobody can account for is worse than one
-    charged from now, and what stops a runaway is the park below rather than
+    charged from now, and what stops a runaway is the park rather than
     the clock. A naive stamp is refused rather than compared -- reading one as
     UTC would invent the very fact the comparison turns on, and no writer here
     produces one.

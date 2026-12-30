@@ -6,32 +6,14 @@ above them where an account quota stopped it, or the provider's own words
 where a Codex usage limit or the provider's cybersecurity filter did.
 
 Two budgets over one tail, because the two readers are different -- a park
-comment quotes 1KB for a human who came to the issue to find out what broke,
-and a WARNING quotes 400 characters so the line still fits a screen. Both run
-the shared redactor over the RAW stderr before trimming to either budget: a
-secret straddling the cut would otherwise be sliced into a fragment the
-redactor no longer recognizes, and the fragment is the part that leaks. The
-same ordering is why the redaction precedes `rstrip` -- a multi-line env value
-ending in `\n` (an SSH or PEM key) would no longer match its environment value
-verbatim once the trailing newline is eaten.
-
-A usage-limit stop is quoted the same way and in the same order. Its text is
-the provider's verbatim (`provider_failures.CodexUsageLimitFailure`), so it is
-redacted whole before it is cut to a budget of its own, and the reset the
-notice names is read off that redacted text rather than the raw one. A
-cybersecurity-filter stop's message (`provider_failures.codex_cyber_policy_failure`)
-is quoted under the same budget after the same redaction.
-
-Where a backend kept a failure record (`AgentResult.terminal_failure`), the
-exit code beside the stderr is told apart: the subprocess's own return, and
-the failure code the orchestrator normalized the run to. A result without that
-record carries the one code, which keeps its plain label rather than being
-called the process's return. An account-quota stop that record names is quoted
-through the same stderr block, under the reset interval the record kept.
-
-The comment block renders through `messages._as_blockquote`, the one quoting
-form every agent output an issue carries is rendered with, so a diagnostic
-block reads the same as the last-message body it is appended under.
+comment quotes 1,024 characters for a human who came to the issue to find out
+what broke, and a WARNING quotes 400 so the line still fits a screen. Both run
+the shared redactor over the RAW stderr before trimming to either budget, as a
+provider's own message is redacted whole before its cut, for the reason
+`git/verification/output._truncate_verify_output` gives. The redaction precedes
+`rstrip` too -- a multi-line env value ending in `\n` (an SSH or PEM key) would
+no longer match its environment value verbatim once the trailing newline is
+eaten.
 """
 from __future__ import annotations
 
@@ -53,18 +35,12 @@ _RESET_BUDGET = 120
 def _format_stderr_diagnostics(
     agent_result: AgentResult, label: str = "Agent",
 ) -> str:
-    r"""Render a stderr/exit-code diagnostic block to append to a park comment.
+    """Render a stderr/exit-code diagnostic block to append to a park comment.
 
-    Returns "" when the agent produced no stderr -- callers can concatenate
-    unconditionally without a trailing dead section. Otherwise returns a
-    block beginning with two newlines so it slots cleanly after an existing
-    `_Last … message:_` body.
-
-    Redaction happens on the raw stderr before any trimming: a multi-line
-    secret env value (e.g. an SSH/PEM key whose env-var value ends in `\\n`)
-    echoed at the end of stderr would otherwise have its trailing newline
-    stripped first, so `str.replace` would no longer find the env value
-    verbatim and the secret would leak.
+    Returns "" when stderr is empty or only whitespace, the exit code left out
+    with it -- callers can concatenate unconditionally without a trailing dead
+    section. Otherwise returns a block beginning with two newlines so it slots
+    cleanly after an existing `_Last … message:_` body.
     """
     tail = _credentials.redact_secrets(agent_result.stderr or "").rstrip()
     if not tail:
@@ -97,13 +73,7 @@ def _exit_code_line(agent_result: AgentResult, label: str) -> str:
 
 
 def _stderr_log_tail(agent_result: AgentResult, max_chars: int = 400) -> str:
-    r"""Short stderr tail for log lines -- tighter than the park-comment cap
-    so a single WARNING fits on one screen.
-
-    Redact before trimming for the same reason as `_format_stderr_diagnostics`:
-    a multi-line secret value ending in `\\n` would not match `str.replace`
-    if `rstrip` ate the trailing newline first.
-    """
+    """The last `max_chars` characters of the redacted stderr, its trailing whitespace dropped first."""
     tail = _credentials.redact_secrets(agent_result.stderr or "").rstrip()
     if len(tail) > max_chars:
         tail = tail[-max_chars:]
@@ -126,9 +96,8 @@ def _format_usage_limit_diagnostics(
     Returns a block beginning with two newlines, as the stderr block does: the
     reset the provider named, or that it named none, then its message quoted.
     The redactor runs over the whole message before either budget cuts it or
-    the reset is read off it, so neither the quote nor the line naming the
-    reset can carry a secret the provider's text echoed. The reset is kept as
-    the provider phrased it, in the local time of the host the CLI ran on.
+    the reset is read off it. The reset is kept as the provider phrased it, in
+    the local time of the host the CLI ran on.
     """
     message = _credentials.redact_secrets(stopped.message).strip()
     reset_time = _provider_failures.CodexUsageLimitFailure(message).reset_time
@@ -146,8 +115,7 @@ def _format_cyber_policy_diagnostics(flagged: _codex_events.CodexTurnFailure) ->
     """Render the provider's message on a Codex cybersecurity-filter stop for a park comment.
 
     Returns a block beginning with two newlines, as the stderr block does,
-    quoting the message redacted whole before it is cut to its budget, so the
-    quote cannot carry a secret the provider's text echoed.
+    quoting the message redacted whole before it is cut to its budget.
     """
     message = _credentials.redact_secrets(flagged.message).strip()
     quoted = _messages._as_blockquote(
@@ -161,11 +129,9 @@ def _format_quota_diagnostics(agent_result: AgentResult) -> str:
 
     Returns a block beginning with two newlines, as the stderr block does: the
     reset interval the failure record kept, or that the failure named none,
-    then the stderr block, whose redacted tail carries the CLI's diagnostic
-    lines and the terminal error and whose exit-code line tells the
-    subprocess's return apart from the normalized one. The interval is the
-    CLI's countdown from when the run stopped, not from when the comment is
-    read, so the line says which.
+    then the stderr block, or nothing more where that block is "". The interval
+    is the CLI's countdown from when the run stopped, not from when the comment
+    is read, so the line says which.
     """
     failure = agent_result.terminal_failure
     reset = None if failure is None else failure.quota_reset

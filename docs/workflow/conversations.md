@@ -95,9 +95,9 @@ placeholders from `prompt_notes.py` when either is empty.
 
 Shape of the block:
 
-- One line per *other* repo (`- owner/name — source at <target_root> (base <base>)`), excluding the current repo, with
-  a closing `Your task is on owner/name.` marker. The list is capped at 20 entries with an `… and N more` overflow
-  line so a host driving dozens of repos cannot blow the prompt.
+- One line per *other* repo (`- owner/name — source at <target_root> (base <base>)`), excluding the current repo, below
+  a framing paragraph that ends on `Your task is on owner/name.` The list is capped at 20 entries with an `… and N more`
+  overflow line so a host driving dozens of repos cannot blow the prompt.
 - Only the durable `target_root` checkout is exposed — never the ephemeral per-issue `issue-N` worktrees. No tokens,
   no remote URLs — see [`../security.md`](../security.md#cross-repo-awareness-disclosure-expose_tracked_repos) for the
   full disclosure analysis.
@@ -554,7 +554,7 @@ The **PR-feedback fix round** on `workflow:fixing` records the same thing throug
 all delivered the prompt, so all of them record what it carried, while a run the circuit never invoked, one a shutdown
 killed, and one an operator paused mid-run record nothing. Each surface of that batch settles the reader that owns it,
 so the issue-thread half moves `last_action_comment_id` and the delivered stretch and the pull-request halves do not —
-`pr_last_comment_id` moving no further than the round's thread and pull-request reads prove complete — and an accepted
+`pr_last_comment_id` moving no further than the bound the round's thread and pull-request reads give — and an accepted
 `/orchestrator continue` settles the batch it replayed joined with the fresh rescan — including the bare command the
 prompt deliberately never hands the developer, on the surface that command was typed into. That replay is rebuilt per
 surface from the id list the `in_review` route recorded and from nothing else: a surface whose list is missing or
@@ -569,8 +569,8 @@ completes the publication applies all of them.
 
 Those pairs are frozen before the launch, not after the run. A round answering a pull request's human feedback
 launches its developer on the `pr_feedback` road (`workflow/stages/fixing/roads.py`), which freezes the
-batch's pairs -- each surface to the newest id its prompt quoted, `pr_last_comment_id` bounded by what the scan's two
-reads prove complete, the delivered stretch carried only where it already reached `last_action_comment_id` -- the
+batch's pairs -- each surface to the newest id its prompt quoted, `pr_last_comment_id` no further than the bound the
+scan's two reads give, the delivered stretch carried only where it already reached `last_action_comment_id` -- the
 requirements fingerprint off the scan's read, the reset round with the bookmarks cleared, and a digest of the route's
 stamp, its id lists, the pull request, the code-publication receipt, and the pull request's three readers. A run that
 finishes on a report is captured with them as it returns, so a live hold, a lost write, or a restart that keeps the

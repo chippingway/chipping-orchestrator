@@ -2,36 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The report debt a landed base rewrite leaves its pull request owing, staged only where its write has room.
 
-A rewrite this orchestrator published moves the pull request onto a head no
-developer report is about, so the finish records it as report debt
-(`report_rewrite_debt`) -- the pull request, the branch the push went to, the
-anchor it was leased against, and the head that landed -- before anything
-routes the issue to a reviewer who would otherwise refuse the report of the
-head it replaced.
+The room is measured on the whole write that carries the debt (`announcement`) and
+on the comment as it stands, since a round wider than everything the announcement
+adds makes that write the narrower of the two. A debt short of either room stops
+the finish before it announces anything, for a human to make room (`unrecorded`).
+Over a standing claim the rewrite cannot be carried onto, the debt's own owner
+refuses the rewrite and leaves that claim as it is, and the finish goes on with no
+debt recorded (`report_rewrite_room` tells the two refusals apart).
 
-The room that debt needs is measured on the WHOLE write that carries it
-(`announcement`): the announcement also puts down the notice's ledger entry,
-reserved at the widest id a comment is recorded at, the reset round, and the
-mark, and a claim that fits without them can still carry that write past what
-GitHub accepts. It is measured on the comment as it stands as well, since a
-round wider than everything the announcement adds makes that write the
-narrower of the two, and a debt the comment cannot take now is one the route
-would otherwise go on without. A finish whose announcement is already out
-measures on the comment as it stands alone. A proved debt short of either
-room stops the finish before it says anything: the caller parks for a human
-to make room (`unrecorded`), with the push kept and the attempt standing.
-
-A standing claim the rewrite cannot be carried onto -- another pull request or
-branch, a head somebody else pushed in between, a claim nobody can read -- is
-refused by the debt's own owner and left as it is. That is no head this
-orchestrator can show it made, so the finish goes on, and the reviewer road
-refuses the stale report it finds there as it would with no claim at all.
-`report_rewrite_room` is what tells that refusal from one for room.
-
-Every landing is finished through this one owner -- the publication of a
-rebase this tick made, the recovery's retry of a replay nothing published,
-and a push the recovery found already landed -- so a landing finished on any
-road owes and parks alike.
+What the debt is, and what follows either refusal, is in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -64,14 +44,10 @@ _UNRECORDED = (
 
 
 def announcement(state: PinnedState, head: str, *, announced: bool = False) -> PinnedState:
-    """The writes that announce and route `head`, as `state` would make them, taken before anything is announced.
+    """A copy of `state` with the checkpoint that announces `head` laid over it.
 
-    Everything the announcement puts on the comment: the ledger entry of the
-    notice it follows, reserved at the widest id a comment is recorded at, the
-    record of its event -- which the write ahead of the event lands on its own
-    too -- the round reset ahead of the mark, and the mark; none of it where
-    the mark is `announced` already. The retirement past them only clears, so
-    none of them carries more.
+    The notice's ledger entry is reserved at the widest id a comment is
+    recorded at. Nothing is added where the head is `announced` already.
     """
     written = PinnedState(state_data=copy.deepcopy(state.state_data))
     if not announced:
@@ -83,13 +59,7 @@ def announcement(state: PinnedState, head: str, *, announced: bool = False) -> P
 
 
 def fits(finish: LandedFinish, *, announced: bool) -> bool:
-    """Whether the comment as the tick holds it has room for `finish`'s debt on the write it rides; nothing is staged.
-
-    Asked ahead of the evidence the finish decides before it announces, so a
-    debt the comment has no room for parks before anything runs or is
-    recorded for the head; the checkpoint measures it again on the comment as
-    that leaves it.
-    """
+    """False only where the comment the tick holds has no room for `finish`'s debt on its write; stages nothing."""
     staged = PinnedState(state_data=copy.deepcopy(finish.state.state_data))
     measured = announcement(staged, finish.head, announced=announced)
     return stages(finish, staged, measured)
@@ -99,10 +69,12 @@ def stages(finish: LandedFinish, staged: PinnedState, measured: PinnedState) -> 
     """Stage `finish`'s debt on `staged`, measured on `measured` first; False only where there is no room for it.
 
     `measured` is the write the debt rides, staged with the debt too, and
-    `staged` the comment as it stands. The debt is the anchor the landing
-    replaced and the head it published, on its branch. A refusal for anything
-    but room leaves both as they were and answers True: the finish goes on
-    without the claim.
+    `staged` the comment as it stands. The rewrite proposed runs from the anchor
+    the landing replaced to the head it published, on its branch; the debt
+    staged for it is the debt owner's to say, and over one still unpaid can name
+    an earlier head as replaced (`report_rewrite_debt.RewriteDebt.retargeted`).
+    A refusal for anything but room leaves both as they were and answers True:
+    the finish goes on without the claim.
     """
     rewrite = _rewrite_debt.RewriteDebt(
         pr_number=finish.pr_number,

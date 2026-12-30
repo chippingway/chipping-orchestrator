@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Route merged, rejected, and human-closed work through its terminal effects.
 
-Fresh pull-request readings determine which ending applies. An unreadable
-publication is left for a later tick, and merged work keeps priority over
-a closed issue's rejection path.
+An unreadable pull request's ending is left for a later tick, and merged work
+keeps priority over a closed issue's rejection path. Why both pull-request
+endings come off one fetch is under
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -35,20 +36,8 @@ def _finalize_if_pr_merged(
 ) -> bool:
     """Flip the issue to `done` when its linked PR has already merged.
 
-    Mirrors the terminal-merge arc in `_handle_in_review` / `_handle_fixing`
-    / `_handle_resolving_conflict` so the same finalize path can fire from
-    any stage. Used by the umbrella / blocked aggregation when a child PR was
-    merged externally but the child's workflow label was never advanced past
-    the in-flight stage -- the umbrella's all-`done` aggregation would
-    otherwise wait forever for that stale child. The stages that carry no
-    PR-state arc of their own ask `_pr_terminal_stops_the_tick` instead, which
-    answers both endings off one reading.
-
-    Returns True when the helper finalized the issue (caller must return
-    immediately); False when there is nothing to do (no `pr_number`, PR
-    fetch failed, or PR is not merged). The fetch failure stays fail-OPEN
-    here: an aggregation held on a child whose remote blinked is one that
-    never completes, and the reading costs nothing to take again.
+    Returns True when the helper finalized the issue; False when there is
+    nothing to do (no `pr_number`, PR fetch failed, or PR is not merged).
     """
     linked = _terminal_reading._linked_pull_request(
         gh, issue, state, "checking for external merge",
@@ -72,34 +61,8 @@ def _pr_terminal_stops_the_tick(
 ) -> bool:
     """Both PR terminals off ONE reading, for a stage that carries neither.
 
-    `implementing`, `validating` and `documenting` have no PR-state arc of
-    their own -- `_handle_in_review` and `_handle_fixing` have always drained
-    both endings inline -- so a pull request a human settled reaches them as an
-    ordinary tick. What they do with one is the point: implementing measures
-    the committed candidate again and pushes it, opening a second pull request
-    since the first is gone, while validating and documenting spawn a reviewer
-    or a docs agent against work that has already landed or been turned down.
-
-    Both endings are decided off ONE fetch rather than a helper each, because
-    two fetches are two moments: a merge landing between them reads `open` to
-    the first and `merged` to the second, which the closed arc is right to
-    ignore -- and the stage runs anyway, over a pull request nothing can add
-    to. `_finalize_if_issue_closed` behind this drains the third ending, a
-    human closing the ISSUE.
-
-    A reading that did not come back falls through, which is the contract the
-    merged terminal has always had and the one a request that can fail on any
-    poll needs: answered as an ending, every issue whose remote blinked would
-    stop advancing, and nothing about a failed read says which ending -- if
-    any -- it was hiding. Nothing is written either way, so the next poll asks
-    the same question of the same durable state.
-
-    `linked` is for the caller that already took this reading and has already
-    ACTED on it -- `implementing`, which has to tell the `discussion` plan
-    from a delivery before either terminal may fire. Handed in, the
-    classification and the finalize are about one snapshot; taken again here
-    they would be two, and a head that moved in between would have one
-    pull request classified and another ended.
+    `linked` is a reading its caller has already acted on, and is the one the
+    issue is ended by; with none handed in, one is taken here.
 
     Returns True when the issue was finalized and the caller must return.
     False for an issue that records no pull request, one whose pull request is
@@ -136,12 +99,7 @@ def _terminal_stops_the_tick(
 def _finalized_pr_terminal(
     context: _terminal_context._ReviewTerminalContext, pr_state: str,
 ) -> bool:
-    """Route one proved pull-request state to the terminal it earns.
-
-    Spelled apart from the reading above so the reading stays about the
-    request and this stays about the two endings: `done` for a merge, and
-    `rejected` for a close nobody merged.
-    """
+    """Route one proved pull-request state: `done` for a merge, `rejected` for a close nobody merged."""
     if pr_state == _terminal_reading._MERGED:
         _terminal_effects._finalize_merged_pr(
             context,
@@ -176,31 +134,11 @@ def _drain_review_pr_terminals(
     *context_args,
     stage: str,
 ) -> bool:
-    """Drain the three PR/issue terminal arcs shared by `_handle_in_review`,
-    `_handle_fixing`, and `_handle_resolving_conflict`.
+    """Drain the merged, the closed-unmerged, and the closed-issue ending off a PR the caller fetched.
 
-    Caller passes the already-fetched PR and its own `stage` label. Each
-    stage owns its fetch-failure semantics: `in_review` and
-    `resolving_conflict` let `gh.get_pr` exceptions propagate to
-    `_process_issue`'s catch; `fixing` catches and bails with `pr=None`
-    so the rest of its handler can short-circuit. Passing `pr=None` here
-    is a no-op (returns False) so fixing's deferral arrives unchanged.
-
-    Three arcs:
-
-      1. `pr_state == "merged"`: stamp `merged_at`, flip to `done`,
-         write state, emit `pr_merged` (`merge_method="external"`),
-         close the issue if still open, and clean up the branch.
-      2. `pr_state == "closed"` (unmerged): stamp
-         `closed_without_merge_at`, flip to `rejected`, write state,
-         emit `pr_closed_without_merge`, close the issue if still open,
-         and clean up the branch.
-      3. Issue is closed but PR is still open (the closed-issue sweep
-         surfaced a human stop signal): stamp
-         `closed_without_merge_at`, flip to `rejected`, write state.
-         Deliberately no event emit (the PR is still open and may be
-         reopened/salvaged) and no branch cleanup (the operator may
-         want the open PR's history).
+    `pr=None`, from a caller whose own fetch failed, is a no-op returning False. A
+    closed issue whose PR is still open is rejected with no
+    `pr_closed_without_merge` and no branch cleanup.
 
     Returns True when an arc fired (caller must return immediately).
     Returns False when none fired (caller continues with the same `pr`).
@@ -216,26 +154,12 @@ def _finalize_if_issue_closed(
 ) -> bool:
     """Flip a closed-but-not-merged issue to `rejected`.
 
-    Pairs with `_pr_terminal_stops_the_tick`: that helper drains both
-    pull-request endings off one reading, this one drains the closed-issue
-    counterpart so closed issues yielded by the `implementing` /
-    `documenting` / `validating` sweep entries do NOT spawn the dev / docs /
-    reviewer agent, push to the per-issue branch, or post on the now-closed
-    issue thread. `_handle_in_review` / `_handle_fixing` carry equivalent
-    guards inline via their PR-state arcs; callers in the sweep stages
-    invoke this helper right after that one, so a merged or closed PULL
-    REQUEST is drained first and only a closed ISSUE lands here.
-
-    Branch cleanup follows the in_review / fixing convention: only when
-    the linked PR itself is also closed (a closed PR without merge is
-    `pr_closed_without_merge`-emit territory and the branch is dead
-    weight). An open PR with a manually-closed issue is left alone so
-    the operator can salvage / reopen it; the orchestrator-owned branch
-    and worktree stay until the PR closes.
+    `pr_closed_without_merge` and the branch cleanup follow only where the linked
+    PR is itself closed.
 
     Returns True when the caller must NOT continue the handler this
     tick: the issue was finalized to `rejected`, OR the issue is closed
-    but the linked PR state could not be confirmed yet (deferred to a
+    but the linked PR reads merged or could not be read (deferred to a
     later tick so a transient fetch failure cannot permanently mis-
     label a merged-PR issue, AND so the closed issue is not driven
     through normal dev / docs / reviewer work). Returns False only

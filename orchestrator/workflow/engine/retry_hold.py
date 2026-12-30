@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The hold a standing retry-cap park takes on a stage's tick, and what lifts it.
 
-Three roads meet a spent spawn budget's park -- an initial decomposition, a
-developer tick, and a late adjudication -- and each asks it the same ladder:
+Each stage that holds the park asks it the same ladder:
 whether the issue stands on its budget, whether the thread has been told what
-for, and whether a trusted `/orchestrator continue` past that question buys
-one more attempt. The ladder and its order are here. What a stage answers it
-with rides on `RetryHold`: which replies count as an answer, what a grant
+for, and whether a trusted `/orchestrator continue` among the replies that
+stage counts buys one more attempt. The ladder and its order are here. What a
+stage answers it with rides on `RetryHold`: which replies count as an answer, what a grant
 retires beside the park, and how the result is persisted. The reply filters
 stay the stages' own, since what each park had already read before it asked
-its question is a question about that stage's reply boundary.
+its question is a question about that stage's reply boundary. What the park
+stops, why an owed notice goes first, and which boundary each stage reads past
+are in `docs/state-machine.md#pinned-state` ("The retry budget").
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ class RetryHold:
     rather than two.
 
     `role` names the attempt a grant buys and `holding` what a standing park
-    holds, in the log lines each stage has always written. `owes` answers
+    holds, in this owner's log lines. `owes` answers
     whether the stage's own park owner still owes the thread a sentence beside
     the shared `retry_cap_notice`.
     """
@@ -73,26 +74,11 @@ def park_owns_the_tick(
 ) -> bool:
     """Whether a standing retry-cap park stops this tick where it is.
 
-    True is the whole tick: the caller returns, having run none of the steps
-    that would walk past this park. False means either that this issue is not
-    parked on its budget at all, or that a human has just bought it another
-    attempt -- and on that second answer the grant is already durable, so the
-    fresh spawn below spends something the next tick would find again if this
-    one dies before reaching it.
+    False means either that this issue is not parked on its budget at all, or
+    that a human has just bought it another attempt -- and on that second answer
+    the grant has already been handed to `hold.persist`.
 
-    A park that still owes the thread its sentence is held before anything on
-    the thread is read as an answer. Saying the sentence moves the response
-    boundary past everything written under the old one, so while the
-    obligation stands a command on the thread is one written before the
-    question was asked. What says it leaves the obligation standing for exactly
-    one reason, an unreadable thread, and a second read taken here is as likely
-    to succeed as the first was to fail: read clean, it would buy an attempt
-    with words nobody wrote in reply and clear the notice they were owed on the
-    way out. So the sentence goes first, and the tick after it is the one that
-    can be answered.
-
-    The refusal is recorded either way, because a park nobody can see going on
-    refusing is one an operator reads as a workflow that stopped for no reason.
+    A park that stops the tick records the `standing` phase.
     """
     if not _park_notices.stands(state, _retry_park_state.RETRY_CAP_PARK):
         return False
@@ -114,14 +100,9 @@ def park_owns_the_tick(
 def _park_is_explained(
     issue: Issue, state: PinnedState, hold: RetryHold,
 ) -> bool:
-    """Whether the thread has been told what this park is for.
+    """Whether the record says the thread has been told what this park is for.
 
-    Asked before the thread is read for an answer, because an unsaid sentence
-    means the question has not been put yet -- and what the delivery does when
-    it finally lands is move the response boundary past every comment written
-    under the old one. Read for a command first, the same words would buy an
-    attempt and then be consumed by the notice explaining why the issue had
-    stopped.
+    Asked before the thread is read for an answer.
     """
     if _retry_park_state._owed_notice(state) is None and not hold.owes():
         return True
@@ -140,12 +121,8 @@ def _continuation_is_bought(
     """Renew the budget if the thread carries the command that renews it.
 
     The command is looked for across the whole batch the stage counts, and the
-    comment carrying it may carry words too: a decision that arrives with an
-    explanation is still the decision. What the stage retires goes first, then
-    the shared grant (`retry_budget._grant_continuation`).
-
-    Mutates in memory only. The caller persists, through the stage's own
-    write.
+    comment carrying it may carry words too. The state is changed in memory
+    only.
     """
     answered, reading = hold.replies()
     if not _messages._parse_orchestrator_continue(answered):
@@ -162,10 +139,8 @@ def _continuation_is_bought(
 def read_or_hold[ReadT](issue: Issue, read: Callable[[], ReadT]) -> ReadT | None:
     """What a stage's thread read returns, or None when it cannot be taken.
 
-    A read that could not be taken answers nothing said, which holds the park
-    for the tick. The two failures are not symmetric: a park held one poll too
-    long is answered by the next read, while a grant handed out on a thread
-    nobody could read would spend an attempt no human asked for.
+    None is for the stage to read as nothing said, which holds the park for the
+    tick: no attempt is granted on a thread nobody could read.
     """
     try:
         return read()

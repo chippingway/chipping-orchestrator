@@ -52,7 +52,7 @@ def _observed(
     prompt: DeveloperPrompt,
     state: PinnedState,
 ) -> records.ObservedRun:
-    """The run `public` came back from, as its observations name it, on the road `handoff` froze."""
+    """The run `public` came back from, as its observations name it, on the road `handoff` froze or else `stage`."""
     revision = handoff.requirements_revision if handoff else None
     return records.ObservedRun(
         invocation=public.invocation, stage=stage, route=handoff.route.value if handoff else stage,

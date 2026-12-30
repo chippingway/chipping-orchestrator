@@ -2,18 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Apply pinned-state, cancellation, lifetime, and publication guards before dispatch.
 
-The pinned record is admitted first: a record admission refuses -- an
-unsupported version or a payload that will not parse -- stops the dispatch
-with nothing written, ahead of every guard and reconciliation below. Restart
-and cancellation precede ordinary stage routing, and a pinned but unlabeled
-issue is not greeted again. The developer-report transaction and the
-verification-evidence transaction behind it are the reconciliations here that
-belong to no stage. The report debt a rewritten pull-request head leaves holds
-the roads past an approval from here and leaves the validating stage to settle
-it -- save the debt a content-changing docs pass recorded as it handed itself
-back to `validating`, whose lost relabel is finished here instead of held. A
-captured developer completion is decided behind all three and ahead of the
-handler (`completion_recovery`).
+The questions that can stop a dispatch here start from one read of the issue's
+pinned comment, save the control label asked again past them
+(`_parked_past_the_mark`). Most of them, with the section saying what each
+holds, are in `docs/architecture.md#stage-handlers`.
 
 The stage owners asked here are imported at module scope, which closes no cycle
 only while no stage imports this module, directly or through another engine
@@ -67,153 +59,21 @@ def _pinned_state_refuses(
 ) -> bool:
     """True when what this issue's own pinned comment records stops the tick.
 
-    ONE read, ten questions, because the read is what costs -- a comment
-    walk per labelled issue per dispatch, on top of the one that issue's own
-    handler makes.
+    The read is admitted before any question is asked of it: one that failed,
+    or a record admission refuses (`record_admission`), stops the tick with
+    nothing written.
 
-    That read is admitted before any question is asked of it. A record
-    admission refuses -- an unsupported schema version, or a payload that will
-    not parse -- reads back empty, which is what an issue nobody has met
-    reads as, so every question below would be answered for a record nobody
-    read: a restart projected, a reconciliation or a park written, a greeting
-    posted, and the stage handler run as though the issue were fresh. So the
-    dispatch-state reader refuses it as it refuses a read that failed, from
-    the reading taken under the writer claim this dispatch already holds, and
-    the tick stops with nothing written -- no mark a closed reading asks for
-    either, since there is no cycle on record to mark.
-
-    The first is a restart an operator has authorized. A settled cancellation
-    whose `rejected` has been taken off is a fresh cycle waiting to be
-    projected, and so is one this orchestrator already began and left
-    half-applied -- a restart writes its target label before it retires the
-    marker, so a tick that crashed in between finds a live-looking label over
-    a record that still says cancelled.
-
-    The second is a live late adjudication. An oversized committed candidate is
-    adjudicated under ``workflow:decomposing``, and while that question is open
-    the label is not a state anything else may set. A hand relabel cannot be
-    refused where it is written -- the orchestrator never sees that write -- so
-    it is caught here, the one place a label becomes a handler call: the issue
-    is put back and left for the next tick rather than dispatched to whichever
-    stage the new label named, which for ``ready`` or ``implementing`` would
-    publish a candidate nobody adjudicated.
-
-    The third is a child of a split whose snapshot has since been reclaimed.
-    That one has to be asked HERE rather than inside a stage, because the issue
-    it is about is one the dispatcher would otherwise have nothing to do with:
-    a consumer that ended wears ``done`` or ``rejected``, reopening leaves the
-    label where it was, and both are terminal no-ops below. Asking before the
-    table also means a relabel straight to another stage cannot route around
-    it. It costs nothing extra on the wire in the steady state -- the guard
-    asks this host before it asks the remote.
-
-    The fourth is an owner whose cycle a close already ended and whose cleanup
-    has not finished. Cancellation is irreversible within a cycle, so a human
-    who reopens the issue gets a fresh one -- but not while the old one still
-    holds a branch, a ref, or a held pull request, because both labels an
-    adjudication can be wearing name a handler that would act on the issue
-    rather than settle it.
-
-    The fifth is an unlabeled issue this orchestrator has already met. What an
-    unlabeled issue reaches is the pickup handler, which GREETS one, and a
-    pinned comment is the record of having been greeted -- so it is asked LAST
-    and answered off the read alone. The one unlabeled issue it must not stop
-    is the restart, which is answered four questions above it and returns
-    before this one is reached.
-
-    The restart and the unfinished cleanup are asked FIRST, because they are
-    the ones that have to RUN rather than merely answer, and the three below
-    them can refuse indefinitely. The reuse guard HOLDS a dispatch -- writing
-    nothing, on purpose -- for as long as an ancestor's ref cannot be asked
-    about, and an owner of its own cancelled cycle nested under such an
-    ancestor would spend that entire outage never reconciling its own held PR,
-    branch, or ref. Nothing is lost by the order: neither a cancelled cycle
-    nor a restart mid-transaction starts any work, so neither question below
-    is about anything either is going to do, and both are asked again on the
-    tick after the ending or the fresh cycle is written.
-
-    The restart comes ahead of the cancellation refusal within that pair, and
-    only one of the two can be about a given issue: an issue with a marker
-    standing, or with the authorizing gesture on its surface, is one the
-    refusal would answer by handing it `rejected` again -- undoing the
-    authorization the restart is halfway through honoring.
-
-    The adjudication and the reclaimed snapshot step aside for the label the
-    adjudication actually sits on, which is where every one of its own ticks
-    is spent, and where an ancestor's snapshot is not what the issue is
-    working from -- but only once the record PROVES the adjudication is this
-    issue's own, and never past the reading that asks whether that record can
-    be acted on at all. The label alone proves nothing: a child of a split
-    closed while it was being decomposed comes back with ``decomposing`` exactly
-    where it was and no generation at all, and its ancestor's ref may well
-    have been reclaimed while it was closed. Waving that through on the label
-    would spawn the decomposer against the reuse instructions in its body,
-    naming a ref that is gone. So the read is taken first and the label is
-    answered out of it.
-
-    The sixth is the size gate's own unfinished business, and it is
-    asked here for the reason the others are: it belongs to no one stage. A
-    pair frozen for a pull request the remote already carries is durable and
-    the count that follows it is not, so a tick that died in between leaves a
-    record naming both commits with no number on it -- and the handler about
-    to run would spawn a reviewer, resume a developer, or read a pull request
-    still standing where the gate froze it, while the record goes on freezing
-    the branch out of the base refresh. Taking the reading first is what makes
-    the freeze a resumable step rather than a window; scoped by the record's
-    own source stage, so it is answered on the stage it was entered on and
-    nowhere else.
-
-    The seventh is a developer report this issue recorded and never
-    finished publishing, which belongs to no one stage for the same reason:
-    the record outlives the run that wrote it, and the handler about to run
-    would spawn a reviewer over a report nobody put on the pull request.
-    Verification evidence recorded and never made current is answered right
-    behind it, for the same reason and about the report it names. So is the
-    report debt a rewritten pull-request head leaves, which holds: the roads
-    past an approval would carry a head no report is about to the human who
-    merges it, while `validating` runs and pays the debt -- every debt alike,
-    since a final docs pass records none. Where all three
-    sit among the reconciliations above them, and why, is on
-    `_record_stops_the_tick` below, which is where they are ordered.
-
-    The spent agent-run ledger is asked between those two groups, and the
-    place is the whole point of it. Behind the pair that RUN, because a
-    cancelled cycle still holding a branch and a restart an operator
-    authorized are endings rather than work, and a park that outranked them
-    would leave both owed for as long as the issue is stopped -- which here is
-    for good. Ahead of everything else, because every road below is a stage's,
-    and a stage reading `awaiting_human` answers it with the park it was
-    written against: a resume on the next reply, a hold waiting on guidance, a
-    classifier that refuses a command carrying none. None of those is an
-    answer to an issue that has spent every run it may ever have.
-
-    A child of an ordinary split whose seed is not the one it was owed is
-    asked directly behind that ledger: the receipt in its body names its
-    parent and the lineage that split seeded it with, and its pinned comment
-    carries no such link, a late ancestry missing, partial, or naming
-    anything else, or half a snapshot pointer -- a comment that will not
-    parse never reaches it, being refused at the read. Every road that could
-    run it -- `ready` and `implementing` as much as `decomposing`, pickup for one
-    whose label was taken off, and the adjudication of a candidate of its own
-    -- would read it as an issue no split made, or at another depth, and mint
-    whatever it starts there, so it is held here, ahead of the step aside a
-    live adjudication takes and of every reconciliation below, for the same
-    reason a relabel cannot route around this table. It is read off the body
-    and the record already in hand, so it costs nothing on the wire, and a
-    seed the reuse guard would otherwise ask the remote about is refused
-    before it is believed. Behind the ledger and the pair that RUN, since a
-    spent issue and an ending owe nothing to a lineage nobody proved, and its
-    terminals are left to their own no-op.
+    The restart and the unfinished ending are asked ahead of the guards that
+    can refuse indefinitely. An adjudication on `decomposing` steps past the
+    stage guards only while the record carries a live generation
+    (`late_relabel._adjudicating`); whether that generation names this issue
+    is not asked here.
     """
     state = _late_relabel._dispatch_state(gh, issue)
     if state is None:
         return True
-    # The poll read this issue closed and the worker has refetched it since. A
-    # reopen in that window would leave the fresh object saying open with a
-    # live cycle under it, so the reading is applied here rather than
-    # re-derived from the object the guard is about to read -- and where it
-    # cannot be tied to that cycle, the tick stops rather than handing a
-    # handler a latch its barriers would read as this cycle's close.
+    # The poll's closed reading is applied here, never re-derived from the
+    # refetched issue (`poll_models._PollReading`).
     if (
         reading.closed and _late_close_observation._mark_observed_close(
             gh, spec, issue, state, reading.read_at,
@@ -236,10 +96,9 @@ def _pinned_state_refuses(
         # measured generation is left for the decomposer the handler spawns,
         # and a replay no push published is no candidate for it to split --
         # unless the generation is the one adjudicating that very replay, which
-        # the anchor's own reading hands over first. A replay handed over
-        # beside a park its road does not answer then waits behind that park,
-        # whose flags the adjudication's verdict would otherwise take over, and
-        # a retry its attempt's notice drew past the handoff is spent first.
+        # the anchor's own reading hands over first, and which another owner's
+        # park or a late retry may then hold (`rewrite_takeover_parks`). Nor
+        # past a captured developer completion still pending.
         return _dispatch_anchor._anchor_holds_the_tick(
             gh, spec, issue, label, state,
         ) or (
@@ -258,76 +117,13 @@ def _record_stops_the_tick(
     label: str | None,
     state,
 ) -> bool:
-    """Decide whether a live cycle permits dispatch on the issue's label.
+    """Whether a stage guard over this issue's pinned record stops the dispatch.
 
-    The caller first handles cancelled or reclaimed records, which stop the
-    tick regardless of its label.
-
-    An auto-rebase anchor still standing is asked second, ahead of the
-    reconciliation. The refresh settles an interrupted rebase before any
-    handler runs, but a failed base fetch or a pull request that would not
-    read returns before its recovery does -- and the handler about to be
-    reached would spawn an agent over a replay no push has published. Whether
-    that holds the tick is the base sync's to say, asked on
-    `dispatch_anchor.py`.
-
-    A squash `validating` recorded is asked beside it, ahead of the
-    reconciliation too, on every label that reconciliation publishes from:
-    the debt or frozen pair its size gate recorded before the push is that
-    squash's own push, and the reconciliation would pay it before the stage's
-    recovery could hold it to the approval the squash was begun under, or
-    from a stage a relabel moved the issue to. Whether an approval still
-    stands behind it is the stage's to say
-    (`stages/validating/squash_approval.py`), which parks a squash no approval
-    stands behind and stops the tick.
-
-    The anchor is asked again BEHIND the reconciliation, because the late
-    claim that released it may be the very record the reconciliation spends. A pair the
-    size gate froze on an interrupted rebase's own head is one: settled here
-    by the leased push it earns, it leaves the pull request carrying the
-    replay and the anchor still pinned, and the handler behind would run
-    before the recovery that finalizes it.
-
-    A developer report this issue recorded and never finished publishing is
-    answered last of the reconciliations, and behind that one for a reason: its
-    own evidence asks whether the commit the report is about reached the pull
-    request, and the reconciliation above is what settles a push that had been
-    frozen and never counted. Asked first, it would read a candidate mid-gate
-    as one whose code was never published and stand down every tick. Asked
-    here, the world it proves is the one the tick that recorded it meant to
-    hand on.
-
-    Behind the SECOND anchor reading too, for the half of that reason the
-    reconciliation alone does not cover: a pair settled by the leased push it
-    earns leaves the pull request carrying the replay and the anchor still
-    pinned, so a report published between the two would go onto work no
-    recovery has finalized -- and its own evidence would prove that world
-    sound, since the commit did reach the thread.
-
-    It stays ahead of the reuse guard and the handler, because both are roads
-    that carry on over a report nobody published -- and the reviewer at the end
-    of them is the reader the report was written for.
-
-    Verification evidence this issue recorded and has not made current is
-    answered directly behind it, and for the same reason one step further on:
-    evidence answers for a review subject naming the developer report, so a
-    report still owed is a subject about to move and must settle first. It
-    stays ahead of the reuse guard and the handler too, so whatever reads the
-    evidence behind them reads it settled or honestly still owed.
-
-    The report debt a rewritten head leaves is asked directly behind both, and
-    it holds: behind the anchor readings, since a replay no recovery has
-    published is no head a debt can name yet, and ahead of the handler it
-    keeps off.
-
-    A captured developer completion is decided directly behind that debt
-    (`completion_recovery.capture_holds_the_tick`): behind every
-    reconciliation, so a push, report, or evidence the issue already owes
-    settles first and the capture is decided on the world they leave, and
-    ahead of the reuse guard and the handler, whose unreported-checkout
-    recovery, drift resume, launch, or review resume would lose or repeat the
-    captured work. The adjudication's own road asks it behind its
-    reconciliation too.
+    The caller has already answered a restart and a cancelled cycle. The order
+    is the contract: each reconciliation proves its evidence on the world the
+    ones ahead of it leave, and the anchor is asked on both sides of the
+    publication reconciliation because the late claim that released it may be
+    the very record that one spends.
     """
     if _late_relabel._holds_the_label(gh, issue, state):
         log.warning(
@@ -366,19 +162,9 @@ def _rewrite_debt_holds_the_tick(
 ) -> bool:
     """Whether a rewritten head's report debt keeps this label's handler off.
 
-    Only on the roads past an approval, which are what would carry a head no
-    report is about to the human who merges it. Presence rather than meaning:
-    a claim nobody can read holds these roads as a readable one does, since
-    neither says the head they would carry has its report. Every other label
-    runs -- `validating` above all, whose report hold is where the debt is held
-    against the reviewer and paid, and the developer's own roads, whose report
-    is what pays it.
-
-    No debt is a final docs pass's own: a pass that publishes a docs commit
-    records its completion apart from the approval and owes no report of it,
-    so every debt standing on `workflow:documenting` is one a rewrite of the
-    head left -- somebody else's push, a rebase, a conflict resolution -- and
-    is held as every other is.
+    Only on the roads past an approval (`_MERGE_ROADS`), and over any claim,
+    readable or not (`report_rewrite_debt.carries_rewrite_debt`). Why is in
+    `docs/state-machine.md#pinned-state` ("The rewritten-head report debt").
     """
     if label not in _MERGE_ROADS or not _rewrite_debt.carries_rewrite_debt(state):
         return False
@@ -398,25 +184,10 @@ def _greeted_already(
 ) -> bool:
     """True when an unlabeled issue is one this orchestrator has already met.
 
-    What an unlabeled issue reaches is the pickup handler, and what pickup
-    does is GREET one: it posts the "picking this up" comment, baselines the
-    drift hash over a thread it assumes nobody has worked, and mints the
-    issue's pinned comment. Every one of those is a first-contact act.
-
-    An issue that already carries a pinned comment has been through it, so
-    greeting it again writes a SECOND one -- and `read_pinned_state` answers
-    with the first authenticated comment it finds, so the new record is
-    invisible from the moment it is written while the old one goes on
-    deciding. What the old one carries is a finished workflow: a `pr_number`
-    and a branch nothing will reconcile, a watermark over comments the fresh
-    greeting has not read, a terminal somebody reached. Two records, one
-    unreachable, is worse than either.
-
-    So an issue whose workflow label a human took off is left exactly where
-    they left it, and said so once a tick. The way back into the workflow is
-    applying a workflow label, which is the same way an outsider's issue is
-    driven by hand. The one unlabeled issue this does NOT stop is the restart,
-    which is answered two guards above and never reaches here.
+    Its pinned comment is the record of having been met, and a greeting would write a second one
+    that later reads never reach
+    (`docs/state-machine.md#_handle_pickup-no-label--workflowdecomposing-or-workflowimplementing`).
+    An authorized restart is answered ahead of this and does not come here.
     """
     if label is not None or state.comment_id is None:
         return False
@@ -437,13 +208,9 @@ def _cycle_stops_the_tick(
 ) -> bool:
     """Whether a late cycle's own business is the whole of this dispatch.
 
-    The two guards that RUN rather than merely answer, kept together because
-    only one of them can be about a given issue and the order between them is
-    the whole reason: a restart applies its target label before it retires its
-    marker, so a tick that crashed in between finds a live-looking label over
-    a record that still says cancelled -- and the refusal below would answer
-    that by handing the issue `rejected` again, undoing the authorization the
-    restart is halfway through honoring.
+    The restart comes first: the refusal behind it would answer one a crash
+    left between its label write and its retirement with `rejected` again
+    (`docs/state-machine.md#pinned-state`, "Late generation state").
     """
     if _late_restart._restarts(gh, spec, issue, label, state):
         return True
@@ -455,17 +222,8 @@ def _cycle_stops_the_tick(
 def _parked_past_the_mark(spec: _config_models.RepoSpec, issue: Issue) -> bool:
     """Whether a control label the closed reading was let past applies again.
 
-    `backlog` / `paused` park an issue outside the state machine, and the one
-    thing that may still happen under one is recording a close: an observed
-    close ends a late cycle irreversibly, the pass that would record it is the
-    one the park would have dropped, and a mark deferred is a mark lost. That
-    is the whole of the waiver -- the mark is behind this, and the ending it
-    earns is deferred by the same label wherever it is entered.
-
-    So everything past the mark is parked again, and it has to be by asking
-    rather than by inference: a record with no late cycle marks nothing at
-    all, and the guard above answers `False` for one, which would otherwise
-    put a parked issue in front of the very handler the label exists to stop.
+    What the closed reading waives the park for is the mark alone
+    ("Closed-owner cleanup sweep" at `docs/state-machine.md#stage-handlers`).
 
     Costs no request: the labels are already on the object this was handed.
     """

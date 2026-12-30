@@ -1,21 +1,21 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The record of exactly which inputs entered a developer prompt, and the character bound that cut it.
+"""The record of the inputs a developer prompt's settlement is decided on, and the character bound that cut them.
 
-A `PromptDeliverySnapshot` names every issue-thread, PR-conversation,
-inline-review, and review-summary input a prompt was built from, each under
+A `PromptDeliverySnapshot` names the issue-thread, PR-conversation,
+inline-review, and review-summary inputs tracked for that settlement, each under
 its own surface so namespaces and provenance stay distinct, with the status
-the prompt left it in: delivered whole, cut part-way or dropped by the excerpt
-bound, or filtered. `IssuePromptDelivery` adds the frozen issue text that
-read rendered and fingerprinted. `apply_bounds` is the excerpt bound itself:
-it keeps the tail of the inputs' rendered text, so what a prompt left out is
-always the head of what it read.
+the prompt left it in (`delivery_fields`). Its text can also quote context that
+settles nothing and has no entry, as a re-grounding conversation does
+(`prompt_context.IssueRequirements.conversation`). `IssuePromptDelivery` adds the
+frozen issue text that read rendered and fingerprinted. `apply_bounds` is the
+excerpt bound itself: it keeps the tail of the inputs' rendered text, so what
+it leaves out is the head of what it was given.
 
-The records carry no rule about who may enter a prompt and no rule about what
-a delivery moves. Classification (`prompt_delivery`) and settlement
-(`delivery_settlement`) each import these records; this module imports
-neither `orchestrator.github.comments` nor `PinnedState`, and the issue text
-it carries is named for type checking alone.
+The records carry no rule about who may enter a prompt, which is
+`prompt_delivery`'s, or about what a delivery moves, which is in
+`docs/state-machine.md#pinned-state` ("Pinned state", under its in-review
+watermarks).
 """
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ class DeliveredInput:
 
     @property
     def is_filtered(self) -> bool:
-        """Whether this input was rejected by trust or marker checks."""
+        """Whether this input was rejected: by trust, by marker, or as the pinned state comment."""
         return self.status == _fields.STATUS_FILTERED
 
     def with_status(self, new_status: str) -> DeliveredInput:
@@ -104,11 +104,11 @@ class DeliveredInput:
 
 @dataclass(frozen=True)
 class PromptDeliverySnapshot:
-    """Process-local record of exact inputs delivered to a developer prompt.
+    """Process-local record of the inputs a prompt's settlement is decided on, beside the text it quotes.
 
-    `known_through` is the newest IssueComment id the reads it was built from
-    prove complete beneath, for a record taken in two reads of that id space;
-    None bounds nothing.
+    `known_through` is the bound the reads it was built from give a watermark
+    over the shared IssueComment id space (`thread_delivery.known_through_both`), for
+    a record taken in two reads of it; None bounds nothing.
     """
 
     entries: tuple[DeliveredInput, ...]
@@ -139,7 +139,7 @@ class PromptDeliverySnapshot:
     def bounded_excerpt_omissions(
         self, surface: str | None = None,
     ) -> tuple[DeliveredInput, ...]:
-        """Return inputs omitted or partially omitted by excerpt limits."""
+        """Return inputs the prompt left out whole or in part, by the excerpt bound or as unseen."""
         return tuple(
             entry for entry in self.entries
             if (entry.is_omitted or entry.is_partially_omitted)
@@ -149,7 +149,7 @@ class PromptDeliverySnapshot:
     def filtering_decisions(
         self, surface: str | None = None,
     ) -> tuple[DeliveredInput, ...]:
-        """Return inputs excluded by trust, marker, or ownership filtering."""
+        """Return inputs excluded by trust, by marker, or as the pinned state comment."""
         return tuple(
             entry for entry in self.entries
             if entry.is_filtered and (
@@ -170,7 +170,7 @@ def apply_bounds(
     authorized: list[DeliveredInput],
     max_chars: int | None,
 ) -> tuple[list[DeliveredInput], str]:
-    """Cut the authorized inputs to the newest `max_chars` of their rendered text.
+    """Cut the authorized inputs to the last `max_chars` of their rendered text, in the order given.
 
     Answers each input with the status the cut left it in, and the text the
     prompt quotes. None bounds nothing; 0 omits every input.

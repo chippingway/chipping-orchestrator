@@ -3,13 +3,8 @@
 """Resolve canonical workflow labels and enforce strict label inputs.
 
 A workflow label is a current ``WorkflowLabel`` member or its exact wire
-string, and nothing else names a state. A bare name such as ``ready`` or
-``fixing`` is repository metadata like ``bug``: it routes nowhere, a relabel
-leaves it on the issue, and coercion refuses it. A value that is not a string
-names no state either, however it renders: every reading here goes through
-`label_for_name`, which checks the value it is handed rather than its text. A
-relabel removes only the current workflow labels. Coercion takes its label by
-position or as ``label_name`` and by no other keyword.
+string, and nothing else names a state
+(`docs/state-machine.md#obsolete-bare-labels`).
 """
 from __future__ import annotations
 
@@ -20,7 +15,7 @@ from orchestrator.workflow.state import WorkflowLabel
 
 
 def _canonical_label_names() -> Mapping[str, WorkflowLabel]:
-    """Map each label the orchestrator writes to its member."""
+    """Map each workflow label's wire string to its member."""
     return MappingProxyType({str(member): member for member in WorkflowLabel})
 
 
@@ -32,9 +27,7 @@ def label_for_name(label_name: str | WorkflowLabel) -> WorkflowLabel | None:
 
     Only an exact canonical string resolves, a member being one. A value that
     is not a string is no label even when it renders as one: a path or any
-    other object whose text reads `done` is not the terminal state. Which
-    state an issue is actually IN, when it carries more than one, is
-    `issue_workflow_label`'s question -- not this one's.
+    other object whose text reads `done` is not the terminal state.
     """
     if not isinstance(label_name, str):
         return None
@@ -46,10 +39,9 @@ def issue_workflow_label(
 ) -> WorkflowLabel | None:
     """Return the workflow state one issue's labels put it in.
 
-    The first canonical label in the order GitHub lists them: a write leaves
-    at most one, so a second is a human edit, read past rather than refused.
-    A bare name is no state however closely it matches one, so an issue
-    carrying only `implementing` has no workflow label at all.
+    The first canonical label in the order GitHub lists them. A second one -- a
+    human's, or what an interrupted move left -- is read past rather than
+    refused.
     """
     for name in label_names:
         resolved_label = label_for_name(name)
@@ -61,10 +53,7 @@ def issue_workflow_label(
 def replaced_label_names(label_names: Iterable[str]) -> frozenset[str]:
     """Return the labels a workflow-label write on this issue replaces.
 
-    Every current workflow label on the issue, and nothing else. A control
-    label, a name the repository picked for itself, and a bare name matching
-    some state all stay -- the last even beside the canonical label of that
-    same state -- because none of them is a workflow label this write owns.
+    Every current workflow label on the issue, and nothing else.
     """
     return frozenset(
         name for name in label_names if label_for_name(name) is not None

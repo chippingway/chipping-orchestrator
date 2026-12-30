@@ -2,42 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The operator replies an auto-rebase attempt's park was answered with, and which of them are the attempt's.
 
-Every `auto_base_rebase_*` notice asks for a reply, and the base sync reads
-one for its arrival alone (`git/base_sync/eligibility.py`): any trusted
-comment past the park's notice lets the attempt go again. What the reply SAYS
-is a different question, and it is the late adjudication's to ask when the
-replay is handed to one: a trusted comment it has not counted is guidance,
-and guidance resumes the developer over a candidate nobody has adjudicated.
-So the reply has to be told apart there. One that asks for the retry and
-nothing else -- a bare `/orchestrator continue`, or a bare "retry", "try
-again", "please retry" -- is the attempt's, spent with it; one that says
-anything more is a human's words, a requirement or a decision, and stays
-exactly where the late road reads it.
+What a reply to an `auto_base_rebase_*` park says is asked here: whether it
+only asks for the retry, or carries a human's words.
 
-What spending a retry acknowledgment means is that the adjudication will not
-read it again. It is recorded read where that reading comes from: the shared
-`last_action_comment_id`, past which a comment is fresh, and the issue-wide
-`user_content_hash`, which a generation's first late baseline counts comments
-up to (`stages/decomposition/late_issue_baseline.py`) and short of which one
-is withheld guidance. Only the leading run of acknowledgments is spent, since
-a baseline covers a prefix of the thread and the first comment of guidance is
-where it has to stop; and the baseline moves only where the current
-fingerprint already reproduces it over the thread up to the watermark the
-replies were written past. Short of that -- words nobody read stand before
-them, or the recorded value is one no current reading of the thread spells --
-folding the replies in would fold in whatever that value does not cover, so
-the baseline is left as recorded and the adjudication's own reading of it
-decides what reaches the developer.
-
-Recorded in the write that already spends the reply, so no crash can split
-the two: the rebase's anchor write, which moves the watermark past the reply
-that let it start (`git/base_sync/startup.py`, asked from
-`base_rewrite`); the gate's write on the recovery's retry, which takes the
-reply's park down (`rewrite_retry`); and the handoff's, which retires a park
-the attempt's road left together with whatever answered it
-(`rewrite_takeover_parks`) -- and, for a reply that only arrives after that
-handoff, the dispatcher's own write ahead of the adjudication's first reading
-of the thread, which that owner makes too.
+Everything here is staged, for a write of the caller's. Which replies are the
+attempt's, why a spent retry is recorded read on both marks, why the baseline
+moves only where the current fingerprint reproduces it, and which write each
+road spends one in are in `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -72,10 +43,10 @@ _RETRY_ONLY = re.compile(
 
 @dataclass(frozen=True)
 class AttemptReplies:
-    """The replies that answered an attempt's park: every trusted comment past `after`, through `through`.
+    """The bounds of the replies that answered an attempt's park: past `after`, through `through`.
 
-    `through` None is every one the thread carries, which is what a park the
-    handoff itself retires was answered with.
+    `through` None sets no upper bound, as for a park the handoff itself
+    retires. Which comments inside the bounds count is `_replies`'s to say.
     """
 
     after: int | None
@@ -83,13 +54,13 @@ class AttemptReplies:
 
     @classmethod
     def past(cls, state: PinnedState) -> AttemptReplies:
-        """Every reply past the shared watermark `state` carries -- all of them where none whole is recorded."""
+        """The bounds past the shared watermark `state` carries, with no lower one where none whole is recorded."""
         floor = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
         return cls(after=floor if _pinned_values.whole_number(floor) else None)
 
 
 def released_by(state: PinnedState, through: int | None) -> AttemptReplies | None:
-    """The replies a road the reply `through` released was answered with, or None where no reply did.
+    """The bounds of the replies a road the reply `through` released was answered with, or None where no reply did.
 
     Asked before that road writes anything, while `state` still carries the
     watermark those replies were written past.
@@ -123,7 +94,7 @@ def records_the_retry(gh: GitHubClient, issue: Issue, state: PinnedState, replie
 
 
 def replied_past_the_watermark(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
-    """Whether a trusted human has written anything past the shared reply watermark."""
+    """Whether any reply (`_replies`) stands past the shared reply watermark."""
     return bool(_replies(gh, issue, state, AttemptReplies.past(state)))
 
 
@@ -138,7 +109,7 @@ def _acknowledges_the_retry(reply) -> bool:
 def _replies(
     gh: GitHubClient, issue: Issue, state: PinnedState, replies: AttemptReplies, *, read: list | None = None,
 ) -> list:
-    """The trusted comments `replies` names, in thread order, as the adjudication's own reading would trust them.
+    """The comments inside `replies`'s bounds that `content_hash._is_hidden_comment` does not hide, in thread order.
 
     Cut from `read` where the caller holds the thread already, and from a
     read of its own otherwise.

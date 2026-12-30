@@ -1,50 +1,25 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a finished agent run is allowed to leave behind.
+"""What a finished agent run is allowed to leave behind, and the park that waits for a human.
 
-Three of these decline a run's outcome and one publishes it, but all four live
-in the same window -- after the spawn returns, before the handler's
-`gh.write_pinned_state` -- and they share one rule: the handler owns that
-write. `_ignore_if_never_invoked`, `_ignore_if_interrupted`, and
-`_paused_during_agent_run` say "not this
+The refusals and the park share one rule: the handler owns the
+`gh.write_pinned_state` behind them. `_ignore_if_never_invoked`,
+`_ignore_if_interrupted`, and `_paused_during_agent_run` say "not this
 run" by returning True and letting the caller `return` without writing, so the
-in-memory `PinnedState` mutations it already staged are dropped and the next
-tick re-derives the run from the state the prior tick left. `_park_awaiting_human`
-goes the other way -- it posts the HITL comment, sets `awaiting_human`, forwards
-explicit bounded correlation fields to the emitted event and analytics sink, and
-ratchets `last_action_comment_id` past it -- or, for a park that follows an
-agent run (`bounded=True`, or any park inside `park_watermarks.bounded_parks`),
-only as far as `park_watermarks` can walk our own
-identified comments -- and still leaves the write to the caller, so a park
-composes with whatever else that handler staged rather than committing ahead
-of it.
+in-memory `PinnedState` mutations it already staged are dropped.
+`_park_awaiting_human` posts the HITL comment, stages the park, and still
+leaves the write to the caller, so a park composes with whatever else that
+handler staged rather than committing ahead of it.
 
-The three refusals answer different questions and none covers the others.
-A launch that never became a process is read off the result the agent-run
-circuit hands back in place of one. Interruption is read off the result the
-shutdown sweep produced. A mid-run
-`paused` / `backlog` is visible only on a FRESHLY fetched issue: the dispatcher
-screened the hard-skip labels once at tick start, and the handler has been
-holding that snapshot for however long the agent ran.
+None of the refusals holds back the run's usage: the tracked spawn asked for its
+accounting as the run returned (`usage._run_agent_tracked`), so "writing
+nothing" here means nothing of the run's disposition.
 
-None of them holds back the run's usage: the tracked spawn accounted it as the
-run returned, before any of them is asked (`usage._run_agent_tracked`), so
-"writing nothing" here means nothing of the run's disposition. A result whose
-accounting stayed unresolved (`AgentResult.unaccounted`) is held the same way,
-read off the result beside the pause.
-
-The first two are asked in that order wherever a stage inspects the worktree
-before it asks about interruption -- and several do, deliberately. What a
-killed run left on disk is the operator's to see; what a launch that never
-started left is nothing, so the tree it would be read on says nothing about it.
-
-The correlation vocabulary a park reports beside its reason is declared here
-too, and screened here for every road -- including the implementing question
-and checkout parks, which own watermark and state writes `_park_awaiting_human`
-does not and so emit for themselves, and the validating stage's parks of a
-reviewed subject (`stages/validating/review_parks.py`), which report a wait
-only once their write has landed one. One allow-list is what keeps the two
-sinks' payloads bounded and comparable whichever seam wrote them.
+The correlation vocabulary a park reports beside its reason is declared and
+screened here too, for the stages' parks that emit for themselves as well. What
+a mid-run hold withholds, and which roads ask about an uninvoked launch first,
+are in `docs/state-machine.md#workflow-labels` ("Workflow labels") and
+`docs/state-machine.md#pinned-state` ("The agent-run circuit").
 """
 from __future__ import annotations
 
@@ -72,17 +47,9 @@ def _ignore_if_interrupted(issue: Issue, agent_result: AgentResult) -> bool:
     """True when `agent_result` came from a run the shutdown sweep killed
     mid-flight (SIGTERM/SIGKILL), leaving durable pinned state untouched.
 
-    Such a run carries no trustworthy outcome: `last_message` is empty or a
-    partial transcript chunk and no commit / question / timeout signal can be
-    read from it. Dev-resume stage handlers call this BEFORE their
-    timeout/question/dirty/push branches and `return` WITHOUT writing pinned
-    state on a True result, so durable GitHub state stays exactly as the prior
-    tick left it and the next orchestrator process re-runs the resume from
-    scratch. Returning quietly here is what keeps the interrupted path from
-    posting an agent-question HITL comment, consuming an `awaiting_human`
-    park, advancing an action/comment watermark, or interpreting partial
-    `last_message` content -- all of which the in-memory `state` mutations the
-    caller already made would persist on a normal `write_pinned_state`.
+    Such a run carries no trustworthy outcome: no commit / question / timeout
+    signal can be read from it. Which other results read the same way is
+    `is_shutdown_sweep_interrupted`'s to say.
 
     Logs once at INFO so the interruption is visible without being mistaken
     for a real silence/timeout park.
@@ -100,23 +67,11 @@ def _ignore_if_interrupted(issue: Issue, agent_result: AgentResult) -> bool:
 def _ignore_if_never_invoked(issue: Issue, agent_result: AgentResult) -> bool:
     """True when no process was ever invoked for `agent_result`.
 
-    The answer a launch the agent-run circuit turned away carries
-    (`workflow/engine/run_circuit.py`): the lifetime ledger was spent, the
-    pinned comment could not be read, or the charge could not be written, and
-    nothing was spawned.
+    For a road that reads the worktree before it asks about interruption, which
+    asks this first; what a park in such a launch's name would replace is in
+    `docs/state-machine.md#pinned-state` ("The agent-run circuit").
 
-    Asked BEFORE any inspection of what a run left behind, which is the one
-    place it differs from `_ignore_if_interrupted` below it. Several stages
-    read the worktree ahead of that guard on purpose -- a run the shutdown
-    sweep killed can have written before it died, and a contaminated tree is
-    an operator's to see whether or not the run counted. A launch that never
-    started wrote nothing, so a tree dirty for some older reason is not its
-    doing, and a park taken in its name would replace the durable one the
-    circuit had already recorded with a reason about a process that never
-    existed.
-
-    Callers `return` without writing pinned state, exactly as they do for an
-    interruption. Nothing is logged loudly here: the refusal was already
+    Nothing is logged loudly here: the refusal was already
     recorded where it was decided, and this is that decision arriving.
     """
     if agent_result.invoked:
@@ -135,26 +90,12 @@ def _paused_during_agent_run(
     """True when a hard-skip control label (`paused` / `backlog`) was applied
     to `issue` while an agent run was in flight.
 
-    The dispatcher and `_process_issue` read the issue's labels once, at tick
-    start, and skip a hard-skipped issue before any handler runs. But a stage
-    that spawns an agent holds that label snapshot for the whole run -- minutes,
-    typically -- so an operator who applies `paused` mid-run would otherwise not
-    take effect until the run's results were already published: PR opened, label
-    flipped, HITL park posted, action watermark consumed, pinned state advanced.
-
-    Stage handlers call this right after an agent run returns, BEFORE any of
-    that disposition, and `return` WITHOUT writing pinned state on a True result
-    -- mirroring `_ignore_if_interrupted`. Durable GitHub state is left exactly
-    as the prior tick had it and the agent's committed work stays on the branch,
-    so once the operator removes the label the next tick republishes it through
-    the normal recovered-worktree path.
-
     The label is read from a FRESHLY fetched issue (`gh.get_issue`), never the
     stale handler `issue` whose labels were snapshotted before the run -- the
     whole point is to catch a label applied mid-run. A fetch failure returns
     False (publish as before): the guard is an additive safety net and must not
-    itself strand a run that would otherwise have completed. A developer
-    resume can retain the same issue via `observe` for a replacement prompt.
+    itself strand a run that would otherwise have completed. `observe`, where
+    given, is handed the issue that was fetched.
     """
     try:
         fresh = gh.get_issue(issue.number)
@@ -177,43 +118,24 @@ def _paused_during_agent_run(
     return True
 
 
-# The roads a developer run reaches a self-emitting park from: the implementing
-# question park and the two checkout refusals, each of which several stages
-# hand a run to. They are the values the `route` field below may take, spelled
-# once here so a literal cannot drift between the stages that name one.
-# A fresh or resumed developer run under `workflow:implementing`.
+# The values the `route` field below takes for a developer run, spelled once here so
+# a literal cannot drift between the stages that name one. The road each names is in
+# `docs/observability.md#audit-event-log-event_log_path`.
 _ROUTE_DEV_RUN = "dev_run"
-# A resume the issue body changing mid-flight earned, from whichever stage was
-# holding the issue when the edit landed.
 _ROUTE_DEV_DRIFT_RESUME = "dev_drift_resume"
-# A fix round: reviewer feedback, or a human's reply asking for one.
 _ROUTE_DEV_FIX = "dev_fix"
-# The single documentation pass before the merge gate.
 _ROUTE_DOCS_PASS = "docs_pass"
-# A dev resume inside the rebase-conflict loop.
 _ROUTE_CONFLICT_RESUME = "conflict_resume"
-# The shared seam every committed candidate publishes through.
 _ROUTE_CANDIDATE_PUBLICATION = "candidate_publication"
-# A resume asking for a report alone of a head this orchestrator rewrote.
 _ROUTE_REPORT_REFRESH = "report_refresh"
 
 
 class _ParkedRun(NamedTuple):
     """A finished run handed to a park, and the road it came off.
 
-    The route travels because nothing downstream can re-derive it: the workflow
-    label a park's record already reports says which stage held the issue, and
-    a single stage reaches the same park from a fresh run, a body-edit resume,
-    a fix round, a docs pass, a rebase resume, and the publication seam alike.
-    It lives out here with the vocabulary rather than in a stage, because four
-    stage packages hand one of these in.
-
-    `conflict_round` rides here rather than being read back out of pinned state
-    because the rebase loop counts that field on its success path alone: a
-    round that parks leaves the durable counter on the round BEFORE the one
-    that just ran, so the caller that handed the resume its number is the only
-    place the round a park belongs to is known. None everywhere else, which
-    both sinks drop.
+    `conflict_round` is the round the run was given, None where its road names
+    none, which both sinks drop. Why the route and that round travel with the
+    run is in `docs/observability.md#audit-event-log-event_log_path`.
     """
 
     agent_result: AgentResult
@@ -245,17 +167,11 @@ ALLOWED_CORRELATION_FIELDS: frozenset[str] = frozenset((
 def _screened_correlation(correlation: dict[str, Any]) -> dict[str, Any]:
     """Return `correlation` once every field in it is one of the above.
 
-    The allow-list is what keeps a `park_awaiting_human` record bounded. Both
-    sinks carry whatever a park hands them, so a field nobody declared would
-    reach two durable logs unreviewed -- and a free-form one would carry an
-    agent transcript into both. Raising rather than dropping is what corrects
-    the caller before anything is posted or emitted.
-
-    The direct emitters screen through here rather than repeating the list.
-    The implementing question and checkout parks cannot hand their notice to
-    `_park_awaiting_human` below -- each owns a watermark read and durable
-    state writes it does not -- so one vocabulary covering both roads is what
-    makes their records comparable to a funnelled one.
+    The allow-list is what keeps a `park_awaiting_human` record bounded. The
+    audit log carries whatever a park hands it, so a field nobody declared
+    would reach it unreviewed -- a free-form one with an agent transcript in
+    it -- while the analytics record, which declares its fields, would be lost
+    whole. Raising rather than dropping is what corrects the caller.
     """
     unsupported = set(correlation) - ALLOWED_CORRELATION_FIELDS
     if unsupported:
@@ -290,8 +206,7 @@ def _park_awaiting_human(
     """Post a message and mark the issue as awaiting a human reply.
 
     `park` is the client, the issue, its pinned state, and the message, in
-    that order. Caller is responsible for `gh.write_pinned_state` afterwards
-    (mirrors the existing _on_question / _on_dirty_worktree contract).
+    that order. Caller is responsible for `gh.write_pinned_state` afterwards.
 
     `reason` is what the emitted `park_awaiting_human` event says the park is
     for. `keep_reason=True` records it as the durable `park_reason` as well,
@@ -301,12 +216,9 @@ def _park_awaiting_human(
     The event is the same either way.
 
     Explicit bounded correlation fields passed via the remaining keyword
-    arguments (`correlation`) forward to the emitted event and fan out to the
-    analytics sink, sharing the same correlation payload across audit and
-    analytics. They go through `_screened_correlation` above, so an
-    unsupported field raises `TypeError` before anything is posted or emitted
-    -- and so a park that emits for itself carries the same vocabulary this
-    one does.
+    arguments (`correlation`) forward to the emitted event. They go through
+    `_screened_correlation` above, so an unsupported field raises `TypeError`
+    before anything is posted or emitted.
 
     The watermark is the id of the notice this call POSTED, not the id the
     thread happens to end on afterwards. The two differ in exactly one case
@@ -318,13 +230,13 @@ def _park_awaiting_human(
 
     A post whose id nothing could read moves the mark nowhere. What a park
     may record itself as having read past is a comment actually posted and
-    identified, and the thread's tip would cross whatever else stands on it;
-    our own unrecorded sentence carries our marker with no ledger entry
-    behind it, so every prompt reading refuses it as forged and the worst it
-    costs is a poll rather than somebody's comment.
+    identified, and the thread's tip would cross whatever else stands on it.
+    Our own unrecorded sentence then stays above the mark: a delivery record
+    refuses it as forged (`prompt_delivery`), while a prompt's excerpt may
+    keep it, as `prompt_inputs._prompt_comment_chunk` decides.
 
-    `bounded=True` asks for the other answer, and every park that follows an
-    agent RUN asks for it. The notice-id answer above is right for a refusal
+    `bounded=True` asks for the other answer, meant for a park that follows an
+    agent RUN. The notice-id answer above is right for a refusal
     decided between two of one tick's own steps and wrong after minutes of
     somebody's compute: there the notice lands above whatever a human wrote
     while the agent was out, and crossing it is the answer being thrown away
@@ -351,10 +263,7 @@ def _park_awaiting_human(
         _park_watermarks._stamp_read_this_far(gh, issue, state, said_before)
     elif getattr(posted, "id", None) is not None:
         state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, posted.id)
-    # Read the label AFTER the comment post and state writes so the
-    # captured stage reflects the handler that drove the park (the label
-    # itself is unchanged by this call -- callers relabel only after the
-    # `write_pinned_state` they do next).
+    # Nothing above moves the label, so it is still the one the park was taken under.
     gh.emit_event(
         "park_awaiting_human",
         issue_number=issue.number,

@@ -2,34 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a refused local-verify run says to the operator who has to fix it, and the reason its park is filed under.
 
-Three roads word a run of the configured commands that did not pass: the
-approval's verify gate (`stages/validating/approval`), the documenting
-stage's park over a docs commit its own run did not pass
-(`stages/documenting/final_completion`), and the notice a landed base
-rewrite's failed verification earns on the pull request
-(`rewrite_finish_notices`). The wording is one, so it is spelled once, here
-in the engine, where both stages and the engine's own notice owner read it
-without any of them importing another.
-
-Everything a refused result is worth is written for a human reading the
-issue rather than the orchestrator's logs: the failing command, how it
-failed, and the tail of what it printed -- or, when the run refused before
-any command, the reading that refused it. `head_changed` surfaces both short
-SHAs because the operator's next move differs by which commit appeared --
-keep it and re-spawn the reviewer on the new HEAD, or revert it and re-run.
-`tree_changed` surfaces both short tree ids and says HEAD stayed put.
-
 What is worded here is the refusal and the reason a park over it is filed
-under, and nothing more: each park, and the rewrite's notice, is its own
-road's to post and file, and the run itself is the runner's.
-`_VERIFY_STATUS_TO_REASON` turns a run's status into the durable tag a park
-is filed under; the tags are `park_reason` values live issues already carry,
-so renaming one is a migration of every open issue rather than a refactor.
-
-The captured output is quoted exactly as the runner produced it. Re-redacting
-here would be a no-op for anything already collapsed to `***` and would still
-miss a secret straddling the truncation cut, so the redact-before-truncate
-pass inside the runner is the only place that can be right about it.
+under, and nothing more: posting and filing are each road's own.
+`_VERIFY_STATUS_TO_REASON` turns a run's status into the tag a park is filed
+under, a `park_reason` live issues already carry; what each means is in
+`docs/configuration.md#failure-modes-and-park_reason-tokens`.
 """
 from __future__ import annotations
 
@@ -51,10 +28,10 @@ _VERIFY_STATUS_TO_REASON = MappingProxyType({
 
 def _verify_failure_detail(verify) -> str:
     """One-line description of a refused local-verify result, naming the
-    failing command and its failure mode.
+    failing command and its failure mode, or what stopped the run before one.
 
-    The `head_changed` branch surfaces both short SHAs so the operator can
-    `git show` the stray commit and decide whether to keep it (re-spawn the
+    The `head_changed` branch surfaces the short SHAs the run could read, so the
+    operator can `git show` a stray commit named there and keep it (re-spawn the
     reviewer on the new HEAD) or revert it before re-trying. A timeout names
     the cap the run recorded rather than the current setting, which may have
     changed since the command was killed.
@@ -120,23 +97,15 @@ def _identity_change_detail(verify, command: str) -> str:
 def _verify_failure_park(verify) -> tuple[str, str]:
     """The reason and the words of the park a local-verify failure earns.
 
-    The notice names the failing command, its exit code (or timeout), and a
-    redacted / truncated tail of the captured output so the operator can
-    triage without pulling the orchestrator's logs. The reason is a stable
-    token (`verify_failed`, `verify_timeout`, `verify_dirty`,
-    `verify_head_changed`, or `verify_tree_changed`) so dashboards and future
-    transient-recovery logic can branch on the failure mode. The road that
-    files the park mentions the humans it asks.
+    The notice carries `_verify_failure_detail` and the tail of any captured
+    output, so the operator can triage without pulling the orchestrator's logs.
+    The road that files the park mentions the humans it asks.
     """
     reason = _VERIFY_STATUS_TO_REASON.get(verify.status, "verify_failed")
     detail = _verify_failure_detail(verify)
 
     message = f"local verification failed; PR not handed off to in_review. {detail}."
-    # `verify.output` is already redacted-then-truncated by the runner;
-    # re-redacting here would be a no-op for any match `redact_secrets`
-    # already collapsed to `***`, AND would not catch a partial secret
-    # that straddled the truncation cut -- the only safe way to handle
-    # that case is the redact-before-truncate pass inside the runner.
+    # Already redacted and cut by the runner (`git/verification/output._truncate_verify_output`).
     output = verify.output or ""
     if output.strip():
         quoted = _messages._as_blockquote(output.rstrip())

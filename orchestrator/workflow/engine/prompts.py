@@ -1,18 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Implementation, documentation, fixing, conflict-resolution, and report-refresh prompts.
+"""Implementation, documentation, fixing, conflict-resolution, fresh-session, and report-refresh prompts.
 
-The issue-context preamble -- the body, the trust-filtered thread, and the
-repository context -- comes from prompt_context. Execution notes come from
-prompt_notes; every response marker
-matches the parser that decides the corresponding workflow outcome. Conversation
-and decomposition builders live beside these delivery-stage builders, and the
-reviewer's in `review_prompts`, since it is the one that quotes a pull request's
-own content. The two builders that brief a developer from scratch -- the first
-implementation spawn and the fresh-session preamble -- quote a split parent's
-recorded rationale in a section of their own, which `decomposition_prompts`
-renders and the preamble places between the body and the conversation; a
-caller handing none leaves both prompts as they read without it."""
+Every response marker matches the parser that decides the corresponding workflow outcome.
+Which contract each builder carries is in
+`docs/workflow.md#developer-report-contract-in-developer-prompts`
+and `docs/workflow.md#commit-subject-contract-in-commit-producing-prompts`."""
 from __future__ import annotations
 
 from orchestrator.config import models as _config_models
@@ -37,10 +30,8 @@ def _build_implement_prompt(
 ) -> str:
     """The first implementation spawn's prompt.
 
-    `split_rationale` is the issue's own recorded split rationale
-    (`decomposition_prompts._handed_split_rationale`), quoted between the
-    issue body and the conversation rather than left to the bounded thread
-    excerpt; None quotes no such section.
+    `split_rationale` is quoted between the issue body and the conversation;
+    None quotes no such section.
     """
     rationale = _decomposition_prompts._split_rationale_block(split_rationale)
     context = _prompt_context._issue_context(spec, issue, comments_text, specs, rationale)
@@ -65,22 +56,16 @@ def _build_fresh_respawn_preamble(
     specs: list[_config_models.RepoSpec],
     split_rationale: str | None = None,
 ) -> str:
-    """Re-grounding header prepended to a FRESH dev spawn that REPLACES a
-    retired or poisoned session mid-issue (proactive rotation, silent-park
-    fallback, or stale/overflow recovery).
+    """Re-grounding header prepended to a FRESH dev spawn made mid-issue where no
+    session is left to resume: one retired or poisoned, or none recorded.
 
-    The previous session's in-memory reasoning is gone, but its committed work
+    Any previous session's in-memory reasoning is gone, but its committed work
     survives on the current branch, so the fresh agent is pointed at the branch
     as the source of truth and re-grounded in the issue requirements +
     conversation. Without this the rotation regresses into a context-starved
     spawn that could re-implement from scratch or ignore the original spec.
-    The caller appends the stage-specific instruction (fix feedback, drift,
-    conflict, ...) after this block.
-
-    `split_rationale` re-grounds the replacement in the residual scope a split
-    left this issue, exactly as the first spawn quoted it: the session that
-    was handed it is gone, and the thread excerpt is no more likely to hold
-    the split summary now than it was then.
+    The caller appends the stage-specific instruction after this block, and
+    `split_rationale` is `_build_implement_prompt`'s.
     """
     rationale = _decomposition_prompts._split_rationale_block(split_rationale)
     context = _prompt_context._issue_context(spec, issue, comments_text, specs, rationale)
@@ -107,11 +92,6 @@ def _build_documentation_prompt(
 ) -> str:
     """Prompt for the documentation pass that runs as the final-docs
     handoff between reviewer approval and `in_review`.
-
-    Reuses the dev agent role -- the documentation pass commits to the same
-    branch as the implementer, so it is operating as a developer and not a
-    reviewer. No separate backend env var is introduced for this stage;
-    the stage handler invokes the existing dev backend on the PR worktree.
     """
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
     context = _prompt_context._issue_context(spec, issue, comments_text, specs)
@@ -208,16 +188,13 @@ def _build_report_refresh_prompt(
     """Ask the developer for a fresh report of a head this orchestrator rewrote, and nothing else.
 
     The report the pull request carries is about `previous_head`, which a
-    rewrite replaced with `rewritten_head` -- a rebase, a conflict resolution,
-    or commits an earlier run left unpushed -- so the only outcome that pays
-    for the rewrite is one written afresh about it. Where `approved` is given
+    rewrite replaced with `rewritten_head`. Where `approved` is given
     the report is about that commit instead, which this orchestrator's
     approval squash collapsed into `previous_head` -- or, where `documented`,
     which its final docs pass documented into `previous_head`, the docs commit
     that rewrite replaced -- and the prompt says so rather than naming a
-    commit the report never mentions. The whole report contract
-    rides along, as on every developer prompt, and the verified outcome it
-    teaches is then refused by name: pointing at the report already there
+    commit the report never mentions. The verified outcome the report contract
+    teaches is refused by name: pointing at the report already there
     would carry the account of another commit forward unchanged.
     """
     body = issue.body or _prompt_notes._NO_BODY

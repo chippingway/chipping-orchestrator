@@ -1,53 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Hold every reading a dispatch acts on to pinned-state admission, and say a refusal locally.
+"""Hold readings of an issue's record to pinned-state admission, and say a refusal and whether a write is confirmed.
 
-The dispatcher admits the record its guards decide on under the issue's writer
-claim (`stages/decomposition/late_relabel._dispatch_state`), and every stage
-handler reads the comment again as it starts. The claim keeps every other
-orchestrator writer off the issue, but not a human: a maintainer can edit the
-comment between those two readings. A record admission refuses reads back
-empty -- what an issue nobody has met reads as -- so a handler deciding on that
-reading would greet, relabel, publish, or launch over a record nobody read.
-
-So the handler's own reading is held to admission as well, and a refusal
-abandons the handler where it stands: `admitted_state` raises
-`github.pinned_refusal.RecordRefused`, which the dispatcher catches around the
-handler it called (`issue_processing._route_issue_to_handler`), so no handler
-grows a road of its own for it and a handler another one runs from inside --
-`ready` handing on to `implementing` -- is abandoned with it. A record a human
-edits after the handler's own reading is one the whole-state writer meets
-instead, and the writer raises the same refusal with nothing written, so the
-handler is abandoned at that write, before anything the write was for. Nothing
-is reconciled or repaired: the next tick's dispatch refuses the issue again
-until a human disposes of the record.
-
-The writer still answers its other refusals -- a withheld state, a state the
-next reading would refuse -- without raising, so a step whose effect rests on
-a write -- an agent launched on its charge, a notice said for its park -- asks
-`written`, which tells this write's landing from an earlier one. A step that
-decided its whole state on the comment as it last synced with it, and may not
-put back a field anyone wrote since, asks `strictly_written`, which lands only
-over that very comment -- and, where it names what else the write rests on,
-only while that still stands immediately before the edit leaves, the comment
-read once more behind it (`stands`).
-
-A guarded commit answers a refused record too, as a refusal rather than a
-raise, and a handler told that goes on to its own exit roads. The one exit
-road that mutates an issue's artifacts whatever the handler concluded -- a
-scratch checkout's teardown -- asks `teardown_admitted` at the effect itself,
-so no road of the handler's in front of it decides whether the checkout stays.
-
-`refuses` says a refusal for a reading outside the ordinary stage guard too,
-and writes nothing either way: what is withheld, and whether the reading is
-kept, is the caller's. `LEFT_STANDING` is what a close owner puts behind what
-it withholds over a refused record. Which close owners ask, and when, is in
+A record admission refuses reads back empty (`PinnedState`), so a handler
+deciding on that reading would greet, relabel, publish, or launch over a record
+nobody read. Which readings are held to admission, and what a refusal abandons,
+is in `docs/state-machine.md#per-tick-flow-workflowengineticktick` ("Per-tick
+flow"); which close owners ask, and when, is in
 `docs/state-machine.md#stage-handlers`, under the closed-owner cleanup sweep.
-
-Every refusal is said in one local line, naming the repository, the issue, the
-comment, its admission status, and the version found against the one supported,
-and never posted on the issue. The repository and the issue are the ones the
-reading names (`PinnedState.repo_slug`, `PinnedState.issue_number`).
 """
 from __future__ import annotations
 
@@ -100,11 +60,8 @@ def refuses(state: PinnedState, outcome: str) -> bool:
 def admitted_state(gh: GitHubClient, issue: Issue) -> PinnedState:
     """The pinned comment a stage handler starts on, raising `RecordRefused` where admission refuses it.
 
-    Raised as `github.pinned_refusal.RecordRefused`, the class the writer
-    raises over such a record, so the dispatcher catches one class.
-
-    A read that fails raises as the handler's own read always has, so the
-    dispatcher's per-issue isolation reports it.
+    The class is the one the whole-state writer raises over such a record. A
+    read that fails raises as it stands.
     """
     state = gh.read_pinned_state(issue)
     if refuses(state, _HANDLER_ABANDONED):
@@ -118,8 +75,8 @@ def written(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
     """Write `state` whole, and answer whether this write landed.
 
     The whole-state writer raises over a record admission refuses, and answers
-    its other refusals -- a withheld state, a state the next reading would
-    refuse -- by returning unchanged, so its return says nothing about whether
+    its other refusals -- a withheld state, no trusted account, a state the next reading
+    would refuse -- by returning quietly, so its return says nothing about whether
     it sent anything. What does is the mark it leaves only on a state it sent:
     `state.synced`, set to what the comment now carries. A state staged equal
     to what it last synced with already carries that mark, so it is cleared
@@ -146,21 +103,19 @@ def strictly_written(
     *,
     still: _Still | None = None,
 ) -> bool:
-    """Write `state` whole only while the comment still reads as `state` last synced with it; whether it landed.
+    """Write `state` whole only while the comment still reads as `state` last synced with it; whether it is confirmed.
 
     The strict edit (`GitHubStateMixin.edit_pinned_state`) sends nothing over
     a comment another writer -- a human or another road -- moved since, and a
     write nobody confirmed may have landed either way, so each, like every
-    other edit that did not land, leaves `state` withheld from every
+    other edit not known to have landed, leaves `state` withheld from every
     whole-state write behind it, for a later reading to settle. A state that
     synced with no comment has nothing to be held to, and is withheld too.
 
     `still` is what else the write rests on -- the issue's controls, say --
     asked behind the editor's walk to the comment and immediately before the
     edit leaves (`github/edit_questions`), and the comment read once more
-    behind it (`stands`): a hold, a comment written, or the comment replaced
-    by another -- the same payload under a new id included -- landing while the
-    walk or `still`'s own requests were out holds the edit with nothing sent.
+    behind it (`stands`); where either no longer stands, nothing is sent.
     """
     if state.synced is None:
         state.withheld = True
@@ -220,13 +175,10 @@ class _BeforeTheEdit:
 def teardown_admitted(gh: GitHubClient, issue: Issue) -> bool:
     """Whether a scratch checkout's teardown may run: the issue's record, read now, is one admission takes.
 
-    Asked at the effect rather than inferred from how the handler ended: the
-    handler may have met a refused record by a road that answers rather than
-    raises -- a guarded commit refused as unsupported -- and come to its exit as
-    an ordinary one. A refusal keeps the checkout and its branch, said in the
-    one local line. A read that fails proves no admission, and the run may
-    already have met a refused record by that quiet road, so it keeps them too:
-    the issue's next exit asks again.
+    Asked at the effect rather than inferred from how the handler ended
+    (`docs/state-machine.md#per-tick-flow-workflowengineticktick`). A refusal
+    keeps the checkout and its branch, said in the one local line, and so does
+    a read that fails, which proves no admission.
     """
     try:
         state = gh.read_pinned_state(issue)

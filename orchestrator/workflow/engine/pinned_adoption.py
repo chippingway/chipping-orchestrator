@@ -3,9 +3,8 @@
 """How a caller's state takes over what a guarded commit landed, or a fresh reading showed.
 
 Either the whole reading (`adopts`) or some of its fields (`lays_back`). What
-is laid is the comment's rather than the caller's own move, so the reading the
-state last synced with advances over it (`pinned_commit.takes_in`), and a
-guarded commit behind counts none of it as staged by the caller.
+is laid is the comment's rather than the caller's own move
+(`pinned_commit.takes_in`).
 
 The state takes a deep copy of what it is handed, never the reading's own
 objects: a caller goes on staging on its state, and a reading it shared a

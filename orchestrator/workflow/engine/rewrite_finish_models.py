@@ -2,21 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the finish of a landed automatic PR base rewrite is handed, and what it comes to.
 
-A finish is handed one landing (`rewrite_handoffs._LandedRewrite`): the
-candidate the rebase left -- the head the pull request stood on, the head the
-replay produced, the branch, the base that head was counted against, and the
-attempt's own terms -- and what its lease-pinned publication came to. Beside
-it is the issue that landing finishes, read under the caller's writer claim,
-and the road that reached it: the ordinary publication of a rebase this tick
-made, or the recovery of one an earlier tick left. The two roads are one
-policy (`rewrite_finish`); what they differ in is only what they say about it.
-
-Data and the issue it is about, nothing to call back into. The ordinary
-publication of a clean rebase (`rewrite_publication`) hands one over on the
-PUBLICATION road; the recovery hands over on the RECOVERY road both its retry
-of a replay an interrupted tick never published (`rewrite_retry`) and a push
-it found already landed (`rewrite_landed`), through
-`rewrite_finish.finishes_the_recovery`.
+One landing as the git layer reports it (`rewrite_handoffs._LandedRewrite`), the
+issue it finishes, and the road that reached it. The two roads are one policy
+(`rewrite_finish`); the road itself changes only what the finish says about the
+landing.
 """
 from __future__ import annotations
 
@@ -39,9 +28,10 @@ _SENT = frozenset((_PushOutcome.ACCEPTED, _PushOutcome.UNCERTAIN))
 class FinishRoad(StrEnum):
     """Which road reached a landed rewrite's finish.
 
-    PUBLICATION is the tick that rebased the branch and published the replay
-    itself; RECOVERY is a later tick finishing a landing an interrupted one
-    left -- a push it reissued, or one it found already standing.
+    PUBLICATION is the tick that rebased the branch and took the replay to its
+    publication itself; RECOVERY is a later tick finishing an attempt an
+    earlier one left -- over a push of its own, or one it found already
+    standing.
     """
 
     PUBLICATION = "publication"
@@ -53,23 +43,18 @@ class FinishOutcome(StrEnum):
 
     ROUTED finished the attempt with the landed head on `workflow:validating`.
     CONTINUED finished it over a base that advanced past the landed head
-    again: the caller's ordinary rebase goes on from that head, wherever the
-    refresh's selection asked again holds nothing. PARKED is a debt the
+    again, for the caller's ordinary rebase to go on from. PARKED is a debt the
     pinned comment had no room for, parked with the push and the attempt
-    standing. REFUSED and UNCONFIRMED are a guarded write that did not
-    land -- refused with nothing written, or sent and never confirmed -- and
-    nothing that depends on it was made. HELD is an evidence decision that
-    could not be taken or made good -- a reading nobody could take, the
-    recorded decision of an earlier finish included, a base that moved after
-    the head was counted against it, an invalidation or an abandonment the
-    pinned comment has no room for, a failure notice nobody could confirm the
-    pull request carries, or a recorded transaction whose publication or
-    settlement did not resolve -- or an announcement nobody could tell was
-    already made: a pull-request conversation that would not read, a notice
-    whose post raised and that the conversation read again does not show, or
-    an event stream that would not read back -- so nothing was routed and the
-    attempt stands for a later tick to finish. UNFINISHABLE is a landing the
-    pinned record does not account for, and nothing at all was made for it.
+    standing. REFUSED is a guarded write refused with nothing written, and
+    UNCONFIRMED one sent and never confirmed. HELD is a reading nobody could
+    take, a landing or a base that moved, evidence or a failure notice that
+    could not be made good, or an announcement nobody could tell was already
+    made; the attempt stands for a later tick to finish. UNFINISHABLE is a
+    landing `rewrite_finish._finishable` refuses, and a transaction recorded
+    for its head may be abandoned beside it.
+
+    The cases under each are in `docs/state-machine.md#base-refresh` ("The
+    base-rewrite finalization contract").
     """
 
     ROUTED = "routed"
@@ -85,13 +70,12 @@ class FinishOutcome(StrEnum):
 class LandedFinish:
     """One landed rewrite, the issue it finishes, and the road that reached it.
 
-    `state` is the issue's pinned state as the caller holds it; every write a
-    finish makes is a guarded commit captured over the reading that state was
-    last synced with. `label` is the label the issue wears, which the notice
-    and the audit event are attributed to. `lag` is how many commits the head
-    the publication replaced was behind its base, which only the publication's
-    notice reports. `retry` is the human reply a recovery re-entered on, which
-    the finish spends; None where there is none.
+    `state` is the issue's pinned state as the caller holds it. `label` is the
+    label the issue wears, which the notice and the audit event are attributed
+    to. `lag` is how many commits the head the publication replaced was behind
+    its base, which only the publication's notice reports. `retry` is the human
+    reply a recovery re-entered on, which the finish spends; None where there
+    is none.
     """
 
     gh: GitHubClient
@@ -106,7 +90,7 @@ class LandedFinish:
 
     @property
     def head(self) -> str:
-        """The commit the rewrite published, which the remote stands on."""
+        """The commit the rewrite produced."""
         return self.landed.candidate.rewritten_head
 
     @property
@@ -139,14 +123,14 @@ class LandedFinish:
         read on the replay. A push whose answer was lost and whose remote could
         not be read after is not known to have landed at all. An observation
         sends nothing, and neither does a publication refused because the
-        remote already stood on the candidate: both find a push an earlier tick
-        made.
+        remote already stood on the candidate: both find the remote standing on
+        it, whoever pushed it.
         """
         return self.landed.outcome in _SENT and self.landed.landed
 
     @property
     def moved(self) -> bool:
-        """Whether the rewrite published another head than the one it replaced.
+        """Whether the rewrite produced another head than the one it replaced.
 
         One that did not replayed nothing, and has nothing to announce or route.
         """

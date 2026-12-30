@@ -18,19 +18,12 @@ report family's settled records (`review_subjects`), and a table naming both
 record types would close that ring. So this owner imports neither record
 module.
 
-A handoff is read fail-closed and whole. A value that is no object, a
-receipt, pull request, revision, or head that does not read, and a receipt not
-spelling its own revision where the row asks it to are each no handoff: a
-handoff nobody can read is not evidence that a transaction finished. The
-receipt is held to the spelling the transaction it settled carries, because
-the two are compared, and one that reads here in a shape the other reader
-refuses could never match the transaction it claims and would leave that
-transaction replaying forever. The settling label is the one member an
-absence is allowed on, since a handoff written before it existed carries none
--- so it is written only where one was read -- but a value that is no label,
-`null` included, which no writer spells, is damage: read as an absence it
-would say a settlement happened somewhere nobody can name rather than that
-the record is wrong.
+A handoff is read fail-closed and whole (`docs/state-machine.md#pinned-state`,
+"Pinned state"). The receipt is held to the spelling the transaction it settled
+carries, because the two are compared, and one that reads here in a shape the
+other reader refuses could never match the transaction it claims and would
+leave that transaction replaying forever. The settling label is the one member
+an absence is allowed on; a value that is no label, `null` included, is damage.
 """
 from __future__ import annotations
 

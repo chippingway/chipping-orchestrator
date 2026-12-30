@@ -5,15 +5,10 @@
 Only trusted authors and explicitly retained orchestrator comment ids may enter
 a rebuilt conversation. Marker text alone cannot admit a comment. Repository
 context contains configured source paths and branches, with a bounded listing.
-The implement, fresh-respawn, documentation, review, question, discussion,
-decompose, and late adjudication prompts open on the issue-context preamble
-built here (`_issue_context`): the issue body, the rendered conversation, and
-that repository context, with `prompt_notes`' placeholders for an empty body or
-thread and one slot a builder fills between the body and the conversation.
-Process-local delivery snapshots record exact delivered inputs and conservative
-settlement watermarks; a snapshot over a read taken by the pinned comment's id
-names that comment the same way. A prompt built from one of those reads and
-settled from it is one fact rather than two readings that have to agree.
+Which prompts open on the issue-context preamble built here (`_issue_context`), and what
+a prompt's excerpt records, is in
+`docs/workflow.md#tracked-repos-awareness-in-working-agent-prompts` ("Tracked-repository
+awareness in working-agent prompts", "What a prompt's conversation excerpt records").
 """
 from __future__ import annotations
 
@@ -37,23 +32,22 @@ from orchestrator.workflow.engine import (
     prompt_notes as _prompt_notes,
 )
 
-# The blank line between quoted comments is the paragraph break the prompt
-# builders assemble their own sections with, so it keeps one definition.
+# The blank line between quoted comments: the paragraph break the prompt
+# builders assemble their own sections with.
 _SECTION_SEP = "\n\n"
 
-# One template for every prompt's issue context, so the section headings an
-# agent is taught to look under read the same in each.
+# The preamble `_issue_context` builds, so its section headings read the same
+# in every prompt that opens on it.
 _ISSUE_CONTEXT = "Issue body:\n{body}\n\n{after_body}Conversation so far:\n{conversation}\n\n"
 
 _TRACKED_REPOS_CAP = 20
 
-# What a prompt quotes of a thread at most. Named because the road that
-# settles what it delivered is bounded by exactly this number: the omissions a
+# What a whole-thread excerpt holds at most, save where a parked batch's replies
+# are kept whole past it (`_delivered_thread`). Named because the omissions a
 # delivery record holds a watermark below are the ones this cut.
 _EXCERPT_CHARS = 4000
 
-# The default for every reader that has no recorded orchestrator ids to offer,
-# which is every one but the conversation rebuild in the discussion stage.
+# The default for a reader that has no recorded orchestrator ids to offer.
 _NO_RETAINED_IDS: frozenset = frozenset()
 
 # The default for every read a caller has answered no comment of as a control.
@@ -73,23 +67,10 @@ def _issue_context(
     repos' awareness block, each ending on a paragraph break, with the shared
     placeholders standing in for an empty body or thread. `after_body` is
     inserted verbatim between the body and the conversation and carries its
-    own closing break -- the slot a split parent's recorded rationale is
-    quoted in (`decomposition_prompts._split_rationale_block`).
+    own closing break.
 
-    The awareness block is left out when `EXPOSE_TRACKED_REPOS` is off or there
-    is at most one tracked repo -- so the default single-repo deployment sees
-    zero added tokens and zero behavior change. For a multi-repo deployment it
-    lists each *other* repo (`spec`, the current one, is excluded from the
-    list) on one line with its slug, durable `target_root` checkout, and base
-    branch, capped at `_TRACKED_REPOS_CAP` with an `… and N more` overflow
-    line.
-
-    The framing is deliberately stage-neutral: it says only that the sibling
-    checkouts are read-only references and says nothing about whether the agent
-    may write in its own working directory -- that grant (or withholding) is
-    owned by the surrounding stage prompt, not by this list. No secrets are
-    disclosed: only operator-configured slugs, base branches, and paths the
-    agent could already read; never tokens or remote URLs.
+    The awareness block is left out when `EXPOSE_TRACKED_REPOS` is off or at
+    most one repo is tracked.
     """
     preamble = _ISSUE_CONTEXT.format(
         body=issue.body or _prompt_notes._NO_BODY,
@@ -119,11 +100,8 @@ def _issue_context(
 
 
 def _quote_comment_line(comment: object, label: str = "") -> str:
-    """Quote one already-selected comment as `@author[label]: body`.
-
-    Shared by the resume/followup prompt builders and the stage handlers that
-    fold fresh issue or PR comments into an agent prompt; `label` inserts a
-    surface tag (e.g. ` (PR comment)`) after the author.
+    """Quote one already-selected comment as `@author[label]: body`; `label` is a
+    surface tag (e.g. ` (PR comment)`).
     """
     author = comment.user.login if comment.user else "user"
     body = comment.body or ""
@@ -139,10 +117,7 @@ def _thread_text(
     """Render an already-read list of comments as agent-prompt conversation.
 
     Taking the comments rather than the issue is what lets a caller build the
-    text and whatever else it derives from the same thread out of ONE read: a
-    stage that reads twice shows an agent a comment that landed between the
-    two and then records a watermark below it, which on a stage that reads no
-    comment twice means the agent is sent it again next tick.
+    text and whatever else it derives from the same thread out of ONE read.
     """
     chunks: list[str] = []
     for issue_comment in issue_comments:
@@ -154,24 +129,13 @@ def _thread_text(
 
 
 def _recent_comments_text(issue: Issue, max_chars: int = _EXCERPT_CHARS) -> str:
-    """Conversation text fed to the agent prompt that settles nothing by it
-    (decomposition when it has no frozen thread).
+    """The issue thread, read here, as conversation text for a prompt that settles nothing by it.
 
-    The validating reviewer is a prompt of the other kind: a round a park's
-    reply bought records that reply, so it builds from `_delivered_thread`
-    and settles off that same read. So does every requirements-drift resume,
-    on an open pull request as much as before one: what the developer is
-    quoted there is what the issue goes on to mark answered.
-
-    An untrusted author's comment is dropped whole -- its body and any URLs
-    it contains never reach the prompt -- so an outsider to
-    `ALLOWED_ISSUE_AUTHORS` on a public repo cannot smuggle workflow-driving
-    instructions into a coding agent through the issue thread.
-
-    Nothing is retained past that filter here: this convenience reads the
-    thread itself, so a caller holding recorded orchestrator ids passes them
+    An untrusted author's comment is dropped whole, and an orchestrator comment is kept only
+    where its login is trusted: a caller holding recorded orchestrator ids passes them
     to `_thread_text` with the snapshot it already has. A prompt whose
-    delivery is going to be RECORDED takes `_delivered_thread` instead, since
+    delivery is going to be RECORDED takes `_delivered_thread` instead, or
+    `_thread_delivery` over a read its caller holds, since
     a settlement wants the read its own text was rendered from.
     """
     return _thread_text(issue.get_comments(), max_chars)
@@ -210,27 +174,16 @@ def _delivered_thread(
 ) -> _delivery_records.IssuePromptDelivery:
     """One read of an issue thread: the text a prompt quotes, and its record.
 
-    Taking the read here is what keeps those from being two questions.
-    `rendered_text` is exactly what `_thread_text` would render over the same
-    comments, and the entries beside it name the ones that text is made of, so
-    a caller builds its prompt from one and settles the other. Read twice, a
+    A caller builds its prompt from one, and what it settles from is the other. Read twice, a
     stage quotes a comment that landed between the reads and then records a
     watermark below it, or records one above a comment it never showed.
 
-    The pinned state comment is left out by its IDENTITY, so a human reply
-    quoting its marker is a reply like any other. Our own posts stay in by
-    recorded id -- an agent reading the answers without the questions is
-    re-grounded on half a thread -- while a body carrying our marker that the
-    ledger cannot vouch for is refused, since the marker is text anybody may
-    paste.
+    Who enters it is `prompt_delivery`'s classification, the pinned state comment
+    named by its id. Our own posts stay in by recorded id
+    (`docs/security.md#comment-trust-boundary-allowed_issue_authors`).
 
-    The requirements revision is the fingerprint of THIS read -- the baseline
-    a later edit is compared against -- so an edit arriving after it is still
-    an edit on the next tick. What the excerpt bound dropped is inside that
-    fingerprint and outside the watermark, which stops below the first
-    omission: a baseline stopping short of the drop would re-open the same
-    prompt, bounded the same way, every poll, while the watermark left below
-    it keeps the dropped context deliverable by the road that owns it.
+    The requirements revision is the fingerprint of THIS read, what the excerpt
+    bound dropped included.
 
     `answering` is set where the read answers a parked reply batch, to the
     comments that batch spent as controls rather than as words -- the bare

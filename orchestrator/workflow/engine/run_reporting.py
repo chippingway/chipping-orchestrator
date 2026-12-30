@@ -2,12 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Agent-exit analytics and triggered-skill audit records for completed invocations.
 
-The actual request supplies the model fallback and round identity. What the
-tracked spawn measured around the process -- when it was started, and what it
-observed of a Codex launch -- rides from the launch to the exit as one record
-(`_Launch`), so the observation is made before the process starts and read only
-by the request collection at exit. A failure to record triggered skills cannot
-discard an agent result the workflow must settle."""
+A failure to record triggered skills cannot discard an agent result the workflow
+must settle. What the analytics record carries is in
+`docs/observability.md#analytics-sink-analytics_log_path` ("agent_exit records"),
+and what each audit event does in
+`docs/observability.md#audit-event-log-event_log_path` ("Audit event log")."""
 from __future__ import annotations
 
 import logging
@@ -128,19 +127,10 @@ def _configured_model(
 ) -> str | None:
     """Pull the configured model name out of a backend's `extra_args`.
 
-    codex selects the model with `-m <model>` (or `-m=<model>`); claude
-    uses `--model <model>` (or `--model=<model>`). Whichever is present
-    is forwarded to `observability/usage/metrics.py`'s
-    `parse_agent_usage` as `fallback_model` so a codex run whose stdout
-    carries usage frames but omits the model (resume frames, minimal
-    completions, schema drift) still produces a populated `models` list
-    and -- when the model is in the price table -- an estimated
-    `cost_usd`. Returns `None` when neither flag is set so the parser
-    keeps its own "unknown" handling.
-
-    The split-form (`-m gpt-5`) and `=`-form (`--model=gpt-5`) are both
-    accepted because `shlex.split` produces either shape depending on
-    the operator's quoting; only one needs to win.
+    codex selects the model with `-m <model>` (or `-m=<model>`); every other
+    backend uses `--model <model>` (or `--model=<model>`). Returns `None` when
+    that flag names none, codex's long `--model` going unread included, so the
+    parser keeps its own "unknown" handling.
     """
     flag = "-m" if backend == "codex" else "--model"
     eq_prefix = f"{flag}="

@@ -1,87 +1,18 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""A landed base rewrite's evidence proved again, and the last word on its route over everything that moves.
+"""A landed base rewrite's evidence proved again, and the last word on its route over what moves under it.
 
-The readings a landed head's evidence route is held to, before it records or
-routes anything over a decision: its binding proved again (`proves_again`),
+Three readings: a binding proved again (`proves_again`),
 the head held to the base tip its replay was made onto (`standing_refusal`),
-and the last word over everything that moves (`last_word`). The evidence
-policy (`rewrite_evidence`) proves a run again behind it and holds the head
-to the base before a run starts or a carry is made, and a recovery takes up a
-decision an earlier finish captured only once it proves again
-(`rewrite_finish_captured`). Every route the finish's evidence step takes that
-carries or follows a recorded decision ends in the last word -- a captured
-transaction's behind whatever stopped it -- and only a fresh decision held
-before its write, whose write did not land, or whose failure notice nobody
-could confirm ends without it, leaving no transaction behind it to abandon.
-
-`proves_again` reads the world afresh rather than off the tick's own reading:
-the issue is fetched again, since the one a finish holds carries the title and
-body read when the tick began, and the pinned comment is read again, and the
-whole proof (`verification_proof.binding_verdict`) is taken over them. An
-issue or a pinned comment nobody could read again HOLDS, and so does a comment
-admission refuses: it reads back empty, so taken as a reading every record the
-binding rests on would read as moved. The proof reads the
-pull request first and stops at a reading nobody could take, so a proof that
-holds is answered beside the review and report records the comment it read
-carries (`verification_proof.recorded_verdict`): a subject or settled report
-that moved is movement, whatever went unanswered.
-
-That proof makes requests of its own -- the pull request, the branch fetch,
-the settled report re-read -- and so would the finish behind it: the evidence
-write, a failure notice's conversation read and post. Anything read before one
-of them can have moved while it was answered. So `last_word` is asked once
-nothing else is left to request, and reads everything that moves again in one
-fixed order: the network first -- the remote branch the head landed on, the
-base, and, over the issue and pinned comment fetched once more, the issue's
-requirements and the review and report records the transaction is bound to --
-and then the readings no request answers, behind every one that did: the
-checkout's own head, the local base ref it counts against, and the
-configuration. The remote branch and the checkout are two readings, the
-checkout read whatever the remote's came to, and the records are compared on
-their own, whatever the proof before them could read. Every reading is taken,
-and the last word answers with the first that establishes movement and the
-first that holds the route, side by side, so a reading nobody could take never
-hides movement another reading took. Movement that only the reading nobody
-could take would have shown is established by nothing: it holds, and is
-proved again. A remote branch or a checkout read off the landed head
-(`LEFT_THE_LANDING`) both holds the route and establishes movement; a remote
-branch nobody could read, a checkout whose head would not prove, or a local
-base nobody could count it against only HOLDS. Requirements, review or report records, or a configuration that moved
-DEFER, establishing movement under the transaction the route would carry. The
-remote branch and the checkout are read only where the caller asks for the
-landing (`landing`): a route that ran nothing and recorded nothing has nothing
-the landing could have moved under.
-
-`standing_refusal` reads the base through the git owner
-(`git/base_sync/rewrite_facts._standing_on_the_remote_base`), over the base
-tip the attempt recorded its replay as made onto
-(`git/base_sync/attempt_records._recorded_onto`):
-
-- A remote base gone elsewhere since the head was counted, or a local count
-  the head is behind -- the base advanced past it -- is movement established
-  (`BASE_MOVED`), and HOLDS: a later tick's fetch counts the head again, and
-  a head the base advanced past is the next rebase's to replace. A base
-  nobody could read HOLDS without establishing movement. A local count
-  nobody could take still has the remote's base read, so a remote base gone
-  elsewhere is movement whatever the local count came to.
-- A counted base that is not the recorded tip and that the head is not behind
-  -- rewound or repointed under the head after the rebase -- DEFERS, and so
-  does an attempt that recorded no tip at all, a legacy one included, since
-  nothing then proves which base the head was replayed onto. No later tick
-  changes either answer, so the decision is refused for good: nothing is run
-  or carried for the head, a captured decision is abandoned, and the fresh
-  reviewer owes the evidence.
+and the last word over what moves beside them (`last_word`), asked behind the
+requests of the step it closes, since anything read before a request can have
+moved while it was answered. Which routes ask each, and what a route does over
+the answer, are in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction").
 
 Two remote readings cannot be taken at one instant, so the network part of the
 last word is ordered rather than atomic, and the writes the route itself makes
-behind it are not read past. What moves there is no evidence anyone settles:
-the finish proves a recorded transaction whole again, held to the base too,
-before it publishes it and again before it settles it
-(`rewrite_finish_settlement`), and the retirement behind the route is decided
-on every record the evidence is bound through (`rewrite_finish_writes.FINISH`).
-`standing_refusal` is that settlement's anchored proof
-(`verification_proof.ProofReading.anchored`).
+behind it are not read past.
 """
 from __future__ import annotations
 
@@ -152,9 +83,7 @@ BASE_MOVED = _evidence_models.ReportEvidence(
     _HOLD, "the base moved after the rebased head was counted against it",
 )
 
-# The holds that read movement rather than a reading that did not happen; a
-# caller sorting refusals it collected itself sorts them by this too
-# (`rewrite_finish_settlement`).
+# The holds that read movement rather than a reading that did not happen.
 MOVEMENT = (LEFT_THE_LANDING, BASE_MOVED)
 
 # What the last word comes to: the first reading of movement, and the first
@@ -182,7 +111,7 @@ def proves_again(finish: LandedFinish, binding: _records.EvidenceBinding) -> _ev
     records the pinned comment carries are asked beside it
     (`verification_proof.recorded_verdict`), and a refusal of theirs -- a
     review subject or settled report that moved -- is the answer instead:
-    movement those records establish is never hidden behind a request that
+    movement those records establish is not hidden behind a request that
     went unanswered.
     """
     read = _reads_again(finish)
@@ -196,7 +125,12 @@ def proves_again(finish: LandedFinish, binding: _records.EvidenceBinding) -> _ev
 
 
 def standing_refusal(finish: LandedFinish) -> _evidence_models.ReportEvidence | None:
-    """Why `finish`'s landed head no longer stands on the base its replay was made onto, or None where it does."""
+    """Why `finish`'s landed head no longer stands on the base its replay was made onto, or None where it does.
+
+    A base read as MOVED or UNREAD (`_BaseStanding`) HOLDS, since a later tick
+    counts the head again. One read as DROPPED or UNPROVEN DEFERS: counting the
+    head again gives it no base its replay is shown made onto.
+    """
     standing = _rewrite_facts._standing_on_the_remote_base(
         finish.spec,
         _worktree_paths._worktree_path(finish.spec, finish.issue.number),
@@ -213,24 +147,26 @@ def last_word(
     landing: bool = True,
     earlier: _evidence_models.ReportEvidence | None = None,
 ) -> Word:
-    """What everything that moves under `finish`'s route reads as now, behind every request: `(moved, held)`.
+    """What moves under `finish`'s route as it reads now: `(moved, held)`.
+
+    The pull request and the settled report at its location are not read here,
+    only by `proves_again`.
 
     `binding` is the evidence the route would carry -- a transaction recorded
     for the head -- None where it carries none, and `landing` whether the
-    remote branch and the checkout are read again too -- for a route that
-    carries or follows a recorded decision. `earlier` is a verdict the caller
-    already read the transaction with -- a proof of it again -- which is
-    sorted first, beside the rest. The network is read first and the local
-    readings last (`_answers_locally`), so nothing read before a request is
-    taken on trust behind it.
+    remote branch and the checkout are read again too: a route that ran nothing
+    and recorded nothing has nothing the landing could have moved under.
+    `earlier` is a verdict the caller already read the transaction with -- a
+    proof of it again -- which is sorted first, beside the rest. The network is
+    read first and the local readings last (`_answers_locally`), so no request
+    is made behind one of those.
 
-    Every reading is taken, and none nobody could take hides one that read
-    movement. `moved` is the first that establishes that something the route
-    rests on moved -- every refusal that defers, and the two holds that read
-    movement, a landing off its head and a base gone elsewhere (`MOVEMENT`)
-    -- and a transaction the route would carry can never be taken again after
-    it. `held` is the first that holds the route: a reading nobody could take,
-    or one of those two. Either is None where no reading says so.
+    A reading nobody could take hides no movement another one read. `moved` is the first
+    that refuses what the route rests on -- every refusal that does not hold, a tip
+    never recorded among them, and the two holds that read movement, a landing off its
+    head and a base gone elsewhere (`MOVEMENT`). `held` is the first that holds the
+    route: a reading nobody could take, or one of those two. Either is None
+    where no reading says so.
     """
     answered = _answers_locally(finish, binding, _hears(finish, binding, landing), landing)
     found = [refused for refused in (earlier, *answered) if refused and not refused.proved]
@@ -246,11 +182,11 @@ def _hears(
 ) -> _Heard:
     """Every request the last word makes, in its order: the remote branch, the base, and the issue and its comment.
 
-    The issue and its pinned comment are read again for a transaction the
-    route would carry, and both are asked of it: the requirements over the
-    issue, and the review and report records over the comment
-    (`verification_proof.recorded_verdict`), whatever any other reading came
-    to.
+    For a transaction the route would carry, the issue is read again whatever
+    the remote branch and the base came to, and its pinned comment behind an
+    issue that read. Where both did, the requirements are asked over the issue,
+    and the review and report records over the comment
+    (`verification_proof.recorded_verdict`).
     """
     remote = None
     if landing:
@@ -298,14 +234,14 @@ def _landing_refusals(
     reading came to, so a checkout that moved is never hidden behind it. A
     reading that did not happen -- the branch unread, or a checkout head the
     proof could not name, which reads as "" -- holds without establishing
-    movement, as the evidence policy holds a reading nobody took; only a head
-    read somewhere else is the landing left. The checkout's reading counts
-    against the local base ref as it reads now too, behind every request, and
-    a base that reads as another tip than the one the attempt recorded its
-    replay made onto has moved: advanced past the head (`BASE_MOVED`), or
-    rewound or repointed under it (`_BaseStanding.DROPPED`). A local base
-    nobody could count against holds, as a remote base nobody could read does,
-    since the base reading before the requests says nothing about it now.
+    movement; only a head read somewhere else, or a branch read as gone, is the
+    landing left. The checkout's reading counts against the local base ref as
+    it reads now too, behind every request, and a base that reads as another
+    tip than the one the attempt recorded its replay made onto has moved:
+    advanced past the head (`BASE_MOVED`), or rewound or repointed under it
+    (`_BaseStanding.DROPPED`). A local base nobody could count against holds,
+    since the base reading before the requests says nothing about it now. An
+    attempt that recorded no tip is refused by that earlier reading, not here.
     """
     reading = _rewrite_facts._reads_the_checkout(
         finish.spec, _worktree_paths._worktree_path(finish.spec, finish.issue.number),
@@ -316,8 +252,6 @@ def _landing_refusals(
         base = _UNREAD_BASE_REF
     elif onto and reading.base.tip != onto:
         base = BASE_MOVED if reading.base.behind else _REFUSALS[_BaseStanding.DROPPED]
-    # Each head against the landed one: on it refuses nothing, a reading that
-    # did not happen holds, and any other head is the landing left.
     branch = {None: _UNREAD_REMOTE, finish.head: None}.get(remote, LEFT_THE_LANDING)
     checkout = {"": _UNREAD_CHECKOUT, finish.head: None}.get(reading.head, LEFT_THE_LANDING)
     return branch, checkout, base

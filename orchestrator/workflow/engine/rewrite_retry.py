@@ -2,60 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The retry of a replay an interrupted tick made and never published, from its candidate to its finish.
 
-The recovery (`rewrite_recovery`) reaches this with a checkout the pull
-request is not standing on and every refusal ahead of a retry already asked,
-and this is the workflow's road from there to the issue's next stage. The git
-owner reads the candidate the attempt left (`git/base_sync/recovery_push.py`):
-the replay in the checkout, the anchor its lease is pinned to, the publication
-and stage the attempt recorded, and the remote head the recovery verified.
-Every decision about it is made here, in the order the recovery has always
-kept:
-
-- A checkout git names uncommitted paths in is reset, cleaned, and parked:
-  those paths would ride the push.
-- An ordinary replay is measured before it is published, like every other
-  push onto a pull request the remote already carries. A replay of a commit
-  an adjudication accepted is the one candidate that may be published without
-  a reading, and only on the transfer permit: a permission the interrupted
-  grant left, or the evidence re-derived for a grant the crash came before
-  (`git/base_sync/transfer_evidence.py`). Where the attempt record names no
-  head, the transfer is the only voucher there is, and evidence that will not
-  assemble parks rather than falling through to the cumulative reading --
-  measuring a commit says how big it is, never whose it is.
-- Where there is such a transfer, the permit is the whole of what may let the
-  push out. It is asked before the gate (`git/base_sync/transfer_permits.py`)
-  and the gate is told the same, so a refusal on either side of that seam is
-  a reset and a park rather than the cumulative reading, which on this road
-  would force-push a replay nothing vouched for and finish the route with the
-  verdict still on the commit a human ruled on. One refusal is not that: a
-  replay the attempt's own record names, whose evidence was re-derived because
-  the crash came before any grant, is vouched for by the record, and a permit
-  refusing it is a changed contribution -- the very candidate the interrupted
-  publication would have measured. So it is measured here too, with the
-  evidence handed to the gate as that publication hands it, and an oversized
-  one goes to a fresh adjudication with its replay standing rather than being
-  reset away.
-- The push the gate licenses is the git owner's publication of exactly that
-  candidate under the anchor's lease, through the transport the ordinary
-  publication pushes with (`rewrite_publication.CandidatePush`). The receipt,
-  the debt it settles, the exemption it rotates, and the proof of the checkout
-  behind it stay the gate's own (`stages/implementing/late_push.py`).
-- A hold that handed the replay to an adjudication hands the attempt over
-  with it (`rewrite_takeover`), as the ordinary publication does, and a park
-  the gate takes keeps it. The reply that brought the attempt back, where it
-  only asked for the retry, is recorded read in whatever the gate writes
-  (`rewrite_replies`), so an adjudication never takes it for guidance.
-- A publication that sent nothing or did not land resets the checkout onto
-  the anchor and parks. One that landed with the verdict left behind -- a
-  permit that stopped holding inside the gate -- parks with HEAD and the
-  anchor where they stand. Every other landing is handed to the one finish
-  every landing gets (`rewrite_finish.finishes_the_recovery`), on its
-  recovery road and with the human reply that brought the attempt back,
-  which it spends -- the same hand a push the recovery finds already landed
-  is finished through (`rewrite_landed`).
-
-Run under the issue writer claim the base refresh (`base_refresh`) takes
-before the issue is read and holds through the route.
+The recovery (`rewrite_recovery`) reaches this with a checkout the pull request
+is not standing on and every refusal ahead of a retry already asked. What is
+decided here is what may let the push out: the size gate's measurement, as for
+any other push onto a pull request, or the transfer permit alone where one
+holds. Where a transfer is all that vouches for the replay, a refused permit
+parks it rather than having it measured
+(`git/base_sync/replay_transfer_parks.py`). The candidate is pushed as the
+ordinary publication pushes one (`rewrite_publication.CandidatePush`). The
+road, and what a permit refused after a crash comes to, are in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -99,15 +55,14 @@ def retries(
     `carried` says how far the interrupted tick got with the transfer it was
     making, and `permit_alone` says the attempt record names no head -- the
     process died between `git rebase` and the write after it -- so the
-    transfer is the only thing that can vouch for this checkout. A permission
-    this route's own grant already persisted is that evidence rather than the
-    absence of it, so it licenses the road exactly as the re-derived rewrite
-    does -- save that a refusal of the re-derived rewrite, for a replay the
-    record names, is measured as the publication this retries would have
-    measured it rather than reset away. False only where the finish left the
-    landed head behind a base that has advanced again, and this tick's rebase
-    goes on from it once the refresh's selection, asked again over the retired
-    attempt, lets it (`base_rewrite`).
+    transfer is the only thing that can vouch for this checkout, and evidence
+    that will not assemble parks. A permission this route's own grant already
+    persisted is that evidence rather than the absence of it, so it licenses
+    the road exactly as the re-derived rewrite does -- save that a refusal of
+    the re-derived rewrite, for a replay the record names, is measured as the
+    publication this retries would have measured it rather than reset away.
+    False only where the finish left the landed head behind a base that has
+    advanced again, and this tick's rebase may go on from it (`base_rewrite`).
     """
     candidate = _recovery_push._recovered_candidate(context, completed)
     dirty = candidate.checkout.status.paths
@@ -119,8 +74,7 @@ def retries(
         return _replay_transfer_parks._park_unproven_replay_recovery(context, completed)
     permit_only = licensed and _transfer_permits._permits_the_publication(context, completed.head, rewrite)
     # Only a replay the record names, with evidence nobody granted on, is
-    # measured past a refusal: a standing permission and a replay in flight
-    # have nothing else to vouch for them.
+    # measured past a refusal (`transfer_permits._permits_the_publication`).
     if licensed and not permit_only and (permit_alone or rewrite is None):
         return _replay_transfer_parks._park_refused_permit_recovery(context, completed)
     return _publishes(context, completed, candidate, _late_gate_models._Entered(
@@ -145,18 +99,20 @@ def _publishes(
 ) -> bool:
     """Reissue the interrupted push through the gate, and answer for what it came to.
 
-    A gate that held the candidate -- parked it, or handed it to an
-    adjudication -- owns the issue from there, so nothing is announced or
-    routed; its park's flags are landed as the gate left them, as the
+    A publication held without its permit refused does not reach the finish,
+    even where its push landed and the checkout proof behind it refused the
+    handoff. A write of the state as the hold left it is asked for as the
     attempt's checkpoint (`git/base_sync/checkpoints._lands_the_checkpoint`), and
     only once that write landed is the attempt offered to the adjudication
-    the hold may have left (`rewrite_takeover`), whose proof is what tells
-    that hold from a park.
+    the hold may have left (`rewrite_takeover`). A permit the gate refused, and a
+    push neither held nor landed, each take the reset-and-park tail
+    (`git/base_sync/persistence._reset_clear_and_park`). A push licensed by the
+    permit that landed, not held, with the verdict left behind parks with HEAD
+    and the anchor where they stand.
 
-    The reply that released this recovery, where it only asked for the
-    retry, is staged read before the gate, so it rides the gate's own write --
-    the one that takes its park down -- and no crash can leave the park gone
-    with the reply still waiting for the adjudication as guidance.
+    The leading retries among the replies that released this recovery are staged
+    read before the gate, so they land no later than the write that takes their
+    park down (`rewrite_replies.records_the_retry`).
     """
     _rewrite_replies.records_the_retry(
         context.gh, context.issue, context.state,

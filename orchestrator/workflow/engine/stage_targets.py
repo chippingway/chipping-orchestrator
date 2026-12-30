@@ -2,32 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Declare label-to-handler targets and resolve stage owners only when called.
 
-The engine names each defining module without binding the stage tree at
-import time. Cleanup has its own target, and the unlabeled entry goes to
-pickup through the same call-time resolution. The stage owners a report
-record's own measurement REPLAYS are named here for that reason as well, even
-though no label routes to any of them: the stale-approval hand-back an
-`in_review` relabel writes; the stamp a fixing hand-back leaves on the comment
-the settlement ahead of it left; and the records a reviewer round writes onto
-that same comment. Each is replayed through the owner that performs it rather
-than respelled here, so a member added there moves every reservation taken
-against it. The owner that re-reads the settled report a reviewer is handed is
-named here too, for the verification-evidence proof that holds its review
-subject to that same reading, and the owners that hold an approval's evidence
-to what an approval needs of it, read the claim naming it, and hold its
-requirements over the issue read afresh, for the final-documentation proof.
-So is the owner that says whether a late record claims a reading it cannot
-produce, for the recovery that holds a captured late revision over one, and
-the owners that recovery hands the implementing roads', the fix rounds', each
-stage's requirements-drift resumes', the rewritten-head report refresh's, and
-the late developer revision's captures to, with the owner a close it reads of
-that revision's issue is handed to.
+A stage's defining module is named here as a string, because the stage tree
+imports the engine: bound at module scope, an owner would point that edge back
+at itself. That holds for every stage target and owner below, so none of them
+repeats it. Which stage owners the engine imports at module scope instead, and
+the tests that hold the boundary, are in `docs/architecture.md#stage-handlers`
+("Enforced boundaries").
 
-The implementing and validating stages' pinned keys, and the code-publication
-receipt's reader and soundness check, are not named here: those four owners
-import no engine module, so the engine owners that read them import them at
-module scope. Neither are the stage owners only the dispatch guards ask, since
-no stage imports those guards.
+An owner no label routes to is named for the engine module that asks it; what
+that owner checks is in its own docstring. The ones a report measurement
+REPLAYS are called rather than respelled, so a field added there moves every
+reservation taken against it.
 """
 from __future__ import annotations
 
@@ -43,148 +28,82 @@ from orchestrator.workflow.state import WorkflowLabel
 
 _CONFLICTS_PACKAGE = "orchestrator.workflow.stages.conflicts"
 
-# The owners that finish a captured requirements-drift resume, one per stage
-# it reports under, which the recovery hands an admitted capture of that road
-# to by the label it was taken on (`completion_recovery.DRIFT_OWNERS`).
-# Resolved when called for the reason every owner here is: the stage imports
-# the engine. The conflict stage's is the body edit's and the reply's that
-# finishes its report-owed park; the others' are named beside their packages.
+# Each `_CAPTURE_OWNER` here finishes a capture the recovery admitted, told by
+# its road (`completion_recovery.ROUTE_OWNERS`) or, for a requirements-drift
+# resume, by the label it was taken on (`completion_recovery.DRIFT_OWNERS`).
 _CONFLICT_DRIFT_CAPTURE_OWNER = f"{_CONFLICTS_PACKAGE}.captured_drift"
 _DECOMPOSITION_PACKAGE = "orchestrator.workflow.stages.decomposition"
 _LATE_RELABEL_OWNER = f"{_DECOMPOSITION_PACKAGE}.late_relabel"
-
-# The owner that finishes a captured late developer revision, which the
-# recovery hands an admitted capture of that road to
-# (`completion_recovery.ROUTE_OWNERS`). Resolved when called for the reason
-# every owner here is: the stage imports the engine.
 _LATE_REVISION_CAPTURE_OWNER = f"{_DECOMPOSITION_PACKAGE}.captured_revision"
 
-# The owner a close that recovery read of a late revision's issue is handed
-# to, wherever it was read -- the admission's own fetches included
-# (`completion_closes.CLOSE_OWNERS`) -- which ends the cycle the capture
-# answers. Resolved when called for the same reason.
+# The owner given a close the recovery read on a late revision's issue
+# (`completion_closes.CLOSE_OWNERS`).
 _LATE_REVISION_CLOSE_OWNER = f"{_DECOMPOSITION_PACKAGE}.captured_revision_closes"
 
 _DISCUSSION_PACKAGE = "orchestrator.workflow.stages.discussion"
 _DOCUMENTING_PACKAGE = "orchestrator.workflow.stages.documenting"
 _FIXING_PACKAGE = "orchestrator.workflow.stages.fixing"
 
-# The owner that stamps the transaction a fixing hand-back closed a round on.
-# Named here and resolved when called for the reason the stale-approval owner
-# is: that stamp is written on the tick BEHIND a settlement whose record raised
-# the fixing mark, onto the comment that settlement leaves, so the settling
-# payload has to be measured carrying it -- and asking the stage directly
-# would make the engine's own import pull the handlers that import it back.
+# The owner that stamps the transaction a fixing hand-back closed a round on,
+# replayed where a settlement's room is measured (`report_record_state`).
 _FIXING_ROUND_MARKS_OWNER = f"{_FIXING_PACKAGE}.round_marks"
-
-# The owner that finishes a captured fix round -- the developer a reviewer's
-# change request's handoff launched, the resume that finished its parked round,
-# or the resume answering a pull request's human feedback -- which the recovery
-# hands an admitted capture of those roads to
-# (`completion_recovery.ROUTE_OWNERS`). Resolved when called for the reason
-# every owner here is: the stage imports the engine.
 _FIXING_CAPTURE_OWNER = f"{_FIXING_PACKAGE}.captured_fixes"
 _IMPLEMENTING_PACKAGE = "orchestrator.workflow.stages.implementing"
 
-# The owner that says whether a late record claims a reading the pinned
-# comment cannot produce, and, field by field, whether one a handoff froze
-# still reads. Named here and resolved when called because a captured late
-# revision is held, rather than retired, over a record whose measurement
-# nobody can read, and a capture over a frozen late field that no longer
-# reads; and asking the stage directly would make the engine's own import pull
-# the handlers that import it back.
+# The owner that says whether a late record, and each late field a handoff
+# froze, still reads (`completion_prerequisites`).
 _LATE_CLAIMS_OWNER = f"{_IMPLEMENTING_PACKAGE}.late_claims"
 
 # The owner that tells the `discussion` stage's plan from a delivery, read
 # through rather than re-derived so what counts as a plan is decided once.
 _IMPLEMENTING_HANDLER_OWNER = f"{_IMPLEMENTING_PACKAGE}.handler"
-
-# The owner that finishes a captured completion of the first implementation
-# or of an implementing resume, which the recovery hands an admitted capture
-# of either road to (`completion_recovery.ROUTE_OWNERS`). Resolved when called
-# for the reason every owner here is: the stage imports the engine.
 _IMPLEMENTING_CAPTURE_OWNER = f"{_IMPLEMENTING_PACKAGE}.captured_completion"
 
-# The owner that finishes a captured drift resume on `implementing`, and the
-# staging every stage's drift owner shares (`_CONFLICT_DRIFT_CAPTURE_OWNER`).
+# Also holds the staging every stage's drift owner shares.
 _IMPLEMENTING_DRIFT_CAPTURE_OWNER = f"{_IMPLEMENTING_PACKAGE}.captured_drift"
 _IN_REVIEW_PACKAGE = "orchestrator.workflow.stages.in_review"
-
-# The owner that finishes a captured drift resume on `in_review`.
 _IN_REVIEW_DRIFT_CAPTURE_OWNER = f"{_IN_REVIEW_PACKAGE}.captured_drift"
 
-# The owner that stages the fields a stale-approval hand-back writes before it
-# moves the label. Named here and resolved when called because a report
-# recorded on that road is measured against the comment those fields leave,
-# and asking the stage directly would make the engine's own import pull the
-# handlers that import it back.
+# The owner that stages the fields a stale-approval hand-back writes, replayed
+# where a report's room is measured (`report_record_room`).
 _IN_REVIEW_HANDOFF_OWNER = f"{_IN_REVIEW_PACKAGE}.state"
 _QUESTION_PACKAGE = "orchestrator.workflow.stages.question"
 _VALIDATING_PACKAGE = "orchestrator.workflow.stages.validating"
-
-# The owner that finishes a captured drift resume on `validating`: the body
-# edit's, and the reply's it reads as the rest of a drift resume.
 _VALIDATING_DRIFT_CAPTURE_OWNER = f"{_VALIDATING_PACKAGE}.captured_drift"
-
-# The owner that finishes a captured rewritten-head report refresh, which the
-# recovery hands an admitted capture of that road to
-# (`completion_recovery.ROUTE_OWNERS`). Resolved when called for the reason
-# every owner here is: the stage imports the engine.
 _VALIDATING_REFRESH_CAPTURE_OWNER = f"{_VALIDATING_PACKAGE}.captured_refresh"
 
-# The owner that holds the evidence an approval rests on to what an approval
-# needs of it -- its artifact re-read, still the one that settled, passing, and
-# covering every configured `VERIFY_COMMANDS` command. Named here and resolved
-# when called for the reason the review-report owner below is: the
-# final-documentation proof holds the evidence a final head's verification
-# rests on to that same reading, and asking the stage directly would make the
-# engine's own import pull the handlers that import it back.
+# The owner of the evidence an approval rests on, asked by the
+# final-documentation proof (`final_docs_proof`, `final_docs_claims`).
 _VALIDATING_APPROVED_EVIDENCE_OWNER = f"{_VALIDATING_PACKAGE}.approved_evidence"
 
-# The owner that reads the evidence claim an approval is recorded beside,
-# whole or not at all, and the returned verdict a change request is handed
-# over. Named here and resolved when called for the same reason: the
-# final-documentation proof holds a completion to the claim of the approval
-# it followed, the recovery holds a captured fix over a returned verdict this
-# reader refuses, and asking the stage directly would make the engine's own
-# import pull the handlers that import it back.
+# The owner that reads an approval's evidence claim (`final_docs_claims`) and
+# a reviewer's returned verdict (`completion_prerequisites`).
 _VALIDATING_REVIEW_VERDICTS_OWNER = f"{_VALIDATING_PACKAGE}.review_verdicts"
 
 # The owner that holds an approval to the subject standing when it is acted
-# on -- among it, the requirements over the issue read afresh, both the
-# revision the approval was given and the one the drift baseline holds. Named
-# here and resolved when called for the same reason: the final-documentation
-# proof holds a completion to those requirements behind every artifact it
-# re-reads, and asking the stage directly would make the engine's own import
-# pull the handlers that import it back.
+# on, asked by the final-documentation proof (`final_docs_proof`).
 _VALIDATING_REVIEW_COVERAGE_OWNER = f"{_VALIDATING_PACKAGE}.review_coverage"
 
-# The owner of what a reviewer round writes onto the pinned comment -- its
-# spec and subject, its launch charge, its return, and its approval. Named here
-# and resolved when called for the reason the hand-back owners are: a report
-# is accepted only where the comment its settlement leaves has room for the
-# review it is handed to, and asking the stage directly would make the
-# engine's own import pull the handlers that import it back.
+# The owner of what a reviewer round writes onto the pinned comment, replayed
+# where a settlement's room is measured (`report_record_state`).
 _VALIDATING_REVIEW_RECORDS_OWNER = f"{_VALIDATING_PACKAGE}.review_records"
 
-# The owner that resolves the settled developer report a reviewer is handed --
-# the settled pair held to each other, and the report re-read at its recorded
-# location. Named here and resolved when called for the same reason: the
-# verification-evidence proof holds the report its review subject names to that
-# exact reading, and asking the stage directly would make the engine's own
-# import pull the handlers that import it back.
+# The owner that resolves the settled developer report a reviewer is handed,
+# asked by the verification-evidence proof (`verification_proof`,
+# `verification_subject`).
 _VALIDATING_REVIEW_REPORT_OWNER = f"{_VALIDATING_PACKAGE}.review_report"
 
 # The one handler a label does not choose. It is reached by being closed on a
-# cleanup-swept label instead, and it is deliberately not in the table below:
-# an entry there would make it the handler for those labels open or closed.
+# cleanup-swept label, or by an owed close on any, and it is deliberately not
+# in the table below: an entry there would make it the handler for those
+# labels open or closed.
 _CLEANUP_SWEEP_TARGET = (
     f"{_DECOMPOSITION_PACKAGE}.late_sweep", "_handle_closed_owner_cleanup",
 )
 
-# Keyed by the member rather than the label string so the table cannot drift
-# from the vocabulary it routes: a relabeled state is a lookup miss here, and a
-# lookup miss is an issue nobody handles.
+# Keyed by the member rather than the label string, so a state whose wire
+# string changes keeps its handler, where a string key would miss and leave the
+# issue to nobody.
 _STAGE_HANDLER_TARGETS: Mapping[str | None, tuple[str, str]] = MappingProxyType({
     None: ("orchestrator.workflow.engine.pickup", "_handle_pickup"),
     WorkflowLabel.DECOMPOSING: (f"{_DECOMPOSITION_PACKAGE}.run", "_handle_decomposing"),

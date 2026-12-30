@@ -1,10 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Issue and comment values shared by prompt rendering and requirements hashing.
-
-`_prompt_comment_chunk` renders a comment admitted by author trust or its
-retained orchestrator id for a conversation excerpt.
-"""
+"""Issue and comment values shared by prompt rendering and requirements hashing."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -90,18 +86,11 @@ def _prompt_comment_chunk(
 ) -> str | None:
     """Format one non-state issue comment for an agent prompt, or drop it.
 
-    `retained_ids` are comment ids this orchestrator recorded at the moment it
-    posted them, so a body they name is one it wrote itself and is kept
-    whatever the allowlist says about the account the token belongs to. That
-    matters for a prompt rebuilding a conversation the orchestrator is half of:
-    with `ALLOWED_ISSUE_AUTHORS` set and the bot's own login absent from it --
-    the shape a deployment lands on by writing down only its humans -- an
-    agent would otherwise read the answers without the questions they answer.
-
-    Recorded ids are the only admissible evidence here. The `_ORCH_COMMENT_MARKER`
-    that identifies the same comments to the scans that DROP them is an HTML
-    comment anyone can paste, which is harmless when it only silences the
-    pasted comment and an allowlist bypass when it admits one.
+    A body carrying the pinned-state marker is dropped whoever wrote it. Any
+    other is kept for a trusted author, or for an id in `retained_ids`: the ones
+    this orchestrator recorded as its own posts. Why those are kept, and why our
+    hidden comment marker in a body is no evidence for it, is in
+    `docs/security.md#comment-trust-boundary-allowed_issue_authors`.
     """
     body = getattr(issue_comment, "body", None) or ""
     if "<!--orchestrator-state" in body:

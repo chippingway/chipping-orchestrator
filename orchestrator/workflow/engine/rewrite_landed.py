@@ -3,87 +3,20 @@
 """The recovery of a base rewrite whose push an interrupted tick already landed, from its observation to its finish.
 
 The recovery (`rewrite_recovery`) reaches this with the remote and the
-checkout agreeing on one head past the anchor: the push the dead tick made
-landed, whether or not its answer ever came back. Nothing is pushed a second
-time and nothing is measured -- what the dead tick still owes is some tail of
-its settlement and its finish. The git owners read the facts: the candidate
-the attempt left (`git/base_sync/recovery_push.py`) and why the pinned record
-does not account for the landing (`git/base_sync/landed_recovery.py`). Every
-decision is made here, in the order the recovery has always kept:
+checkout agreeing on one head past the anchor, which is how a push the dead tick landed
+leaves them, whether or not its answer ever came back. The landed head is not sent a second
+time and nothing is measured -- what the dead tick still owes is some tail of its
+settlement and its finish. The git owners read the facts and the road is decided here, in
+this order: an attempt made for another publication, a checkout that left the fetched head,
+a landing the record does not account for, the report of a settled transfer, then the
+leased no-op an outstanding permission owes or the plain observation. A finish that
+completes drops the anchor -- the only thing that brings this road back to a publication it
+could not account for -- so those refusals are asked before the landing is reported,
+proved, or finished.
 
-- An attempt made for another publication than the issue now records parks
-  with HEAD, the anchor, and the record where they stand. Every park on this
-  road keeps the attempt for the human reply that finishes it once the issue
-  is put right, so the git owner has a transaction an earlier finish captured
-  for the head proved again first and abandoned where anything it rests on
-  moved -- a pull request repointed among the reasons -- and an abandonment no
-  write lands holds the tick with nothing parked
-  (`rewrite_landing_moved.abandons_unproved`).
-- The checkout is read as the candidate it stands for, and held to the head
-  the recovery's fetch classified: every refusal below, and the voucher the
-  finish takes on trust for a replay the attempt never got to name, is about
-  that head. A candidate naming any other -- the checkout and the branch both
-  moved since, or a head that no longer reads -- makes nothing, and the next
-  tick classifies what it then finds; a transaction an earlier finish
-  captured for the fetched head is abandoned first where the checkout reads
-  another head (`rewrite_landing_moved`), since that move is movement under
-  it, and kept for the next proof where its head would not read at all. A
-  snapshot that read either head off the landing never reaches this road:
-  the coordinator (`rewrite_recovery`) abandons the transaction before the
-  road it does take.
-- A landing the record does not account for parks the same way: a mark
-  naming another head, a head nothing this attempt wrote vouches for, a
-  checkout not provably clean beneath a verdict, a transfer the receipt and
-  debt do not account for. Every finish drops the anchor -- the only thing
-  that brings this road back to a publication it could not account for -- so
-  each is asked before anything is said or written.
-- A settled transfer whose record never reached the sinks is reported next
-  (`stages/implementing/late_transfer_telemetry.py`): its proof is the one
-  fact no later reading could re-derive, and the report drops it durably.
-- A permission still outstanding owes the receipt, the paid debt, and the
-  rotation its push never got to write, and they ride a leased no-op. The
-  permit is asked before the gate and the gate is told it is the only licence
-  (`git/base_sync/transfer_permits.py`), so a refusal is never measured; the
-  push is the git owner's proof of the candidate at the remote, leased to the
-  candidate itself (`rewrite_publication.CandidatePush`), which sends nothing.
-  A refusal, a no-op that did not land, or a rotation the gate did not make
-  parks with HEAD and the anchor where they stand, and a hold writes only
-  what the gate left, a transaction captured for the head proved again
-  first -- and nothing at all where that proof's abandonment did not land.
-- Anything else is observed (`git/base_sync/rewrite_transport.py`): the remote
-  read as it stands, with no push at all, which is how an accepted push whose
-  answer was lost is finished without a second one. A remote read off the
-  landed head abandons a transaction captured for it first, as a checkout
-  that left the head does, and an abandonment that did not land holds the
-  tick with nothing finished; one nobody could read keeps it.
-
-What the proof or the observation found is handed to the one finish every
-landing gets (`rewrite_finish.finishes_the_recovery`): the debt and the room
-it needs, the evidence decision -- recorded, published, and settled under the
-standing anchor before anything is announced -- then the announcement
-checkpoint, the route, and the attempt's retirement, with the human reply
-that brought the attempt back spent. A tick lost before the checkpoint leaves
-no mark, so the evidence it captured is found by the receipt the finish put on
-the attempt beside it (`rewrite_landing_records.captured`) rather than by any
-announced head. A mark already naming this head says its notice and its event
-are out, so that finish repeats neither and finishes only the route. One that finds
-the remote no longer on the head, or a base it cannot count the head against,
-makes nothing, and the next tick classifies whatever it then finds.
-
-The evidence decision resumes where the dead tick left it
-(`rewrite_finish_evidence`). A tick that died before its evidence write
-landed -- before the configured commands ran, or behind a run that completed
--- captured nothing, so the commands run again on the landed head, unless
-the base is no longer the tip its replay was recorded as made onto. A run or carry it captured is never made
-again, abandoned or not: it is routed with its own transcript and provenance
-once its binding and the head's standing on the base prove again, and
-abandoned, with nothing run, where the requirements, the report or review
-subject, the configuration, the heads, or the base moved since. A base that
-moves after the head was counted holds the route for the next tick, which
-counts the head again. Nothing on this road launches a developer.
-
-Run under the issue writer claim the base refresh (`base_refresh`) takes
-before the issue is read and holds through the route.
+What the finish then does with evidence an earlier one captured, and what the
+parks here ask of it first, are in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction").
 """
 from __future__ import annotations
 
@@ -130,12 +63,13 @@ def recovers(
 
     `carried` says how far the interrupted tick got with the transfer beside
     the attempt, for `completed`'s head. The checkout is read as the candidate
-    it stands for before anything is refused, so the tree a verdict's landing
-    is held clean is the reading that candidate carries, and a candidate that
-    is not that head is no landing anything here was asked about. False only
-    where the finish found the base advanced past the landed head again, and
-    this tick's rebase goes on from it once the refresh's selection, asked
-    again over the retired attempt, lets it (`base_rewrite`).
+    it stands for before the record is asked to account for the landing, so the
+    tree a verdict's landing is held clean is the reading that candidate
+    carries. The record a settled transfer is still owed is attempted ahead of
+    the finish (`late_transfer_telemetry._reports_a_settled_transfer`).
+    False only where the finish found the base advanced past
+    the landed head again, and this tick's rebase may go on from it
+    (`base_rewrite`).
     """
     if _replay_evidence._made_for_another_publication(context, completed):
         return _replay_publication_parks._park_foreign_publication_recovery(context, completed)
@@ -165,12 +99,10 @@ def _left_the_fetched_head(
     voucher it never had. So nothing is made for it -- no park either, since
     a move is no fact about this attempt -- and the next tick's own fetch
     classifies the branch as it then finds it. What an earlier finish
-    captured for the fetched head is the one exception
-    (`rewrite_landing_moved.abandons`): a checkout read on another head is
-    movement under it. One whose head could not be proved read nothing
-    move, so the transaction is proved again over everything else that can
-    be read (`rewrite_landing_moved.abandons_unproved`), abandoned where any
-    of that moved and otherwise kept for the next tick to prove again.
+    captured for the fetched head is the one exception: a checkout read on another head is
+    movement under it (`rewrite_landing_moved.abandons`), while one whose head could not be
+    proved shows no move, so the transaction is proved again over everything else that can be
+    read (`rewrite_landing_moved.abandons_unproved`).
     """
     reads = candidate.rewritten_head
     if reads == completed.head:
@@ -203,13 +135,12 @@ def _finishes_the_observation(
     branch at all -- is a landing the finish refuses, and movement under a
     transaction an earlier finish captured for that head, which is abandoned
     first (`rewrite_landing_moved.abandons`) so that no later route takes it,
-    even one finding the branch back on the head. An abandonment that did not
-    land -- refused, an attempt or evidence record moved by no write of this
-    recovery's among the reasons, or sent with its answer lost -- holds the
-    tick before the finish is entered, so nothing it would abandon or write
-    over the comment as it then reads is made. A remote nobody could read
-    established nothing: the finish refuses the landing all the same, and the
-    transaction waits for the next tick to prove it again.
+    even one finding the branch back on the head. An abandonment not known to
+    have landed holds the tick before the finish is entered. A remote nobody could
+    read established nothing: the finish refuses the landing all the same, and
+    abandons the transaction only where proving it again, or the last word
+    behind that proof, reads movement
+    (`rewrite_finish.finalizes`).
     """
     landing = _rewrite_transport._observes_the_landing(context.spec, context.worktree, candidate)
     left = landing.remote.sha is not None and not landing.landed
@@ -225,24 +156,20 @@ def _settles(
 ) -> bool:
     """Receipt the landing through the leased no-op that proves it, and finish what it proved.
 
-    Entered on the anchor and named against the landed commit, exactly as the
+    Entered on the anchor and named against the landed commit, as the
     interrupted tick entered it: the anchor is the head the permit was granted
     against, and a pull request standing on the rewrite instead is this
     issue's own push having landed, which the debt the grant recorded is what
     lets the entry freeze.
 
-    There is nothing to measure on this road. A count under the ceiling would
-    report the settlement landed with the permission still outstanding, and a
-    count over it would route an adjudicated change into a second adjudication
-    with the pull request already carrying the work -- so the gate is held to
+    There is nothing to measure on this road, for the reasons
+    `transfer_permits._permits_the_publication` gives, so the gate is held to
     the permit, and the permit decides whether the permission may be spent.
-    A hold the gate takes keeps the attempt for a later tick, so a transaction
-    an earlier finish captured for the head is proved again ahead of the
-    hold's write (`rewrite_landing_moved.abandons_unproved`), and one whose
-    abandonment no write could land writes no hold: the next tick asks the
-    gate again. The hold's write is the attempt's checkpoint
-    (`git/base_sync/checkpoints._lands_the_checkpoint`): what the gate staged
-    rides the first of the proof's abandonment and that write to land, once.
+    A hold with no permit refused keeps the attempt for a later tick, so a
+    transaction an earlier finish captured for the head is proved again ahead of
+    the hold's write (`rewrite_landing_moved.abandons_unproved`), and one whose
+    abandonment is not known to have landed writes no hold and is left to a
+    later tick.
     """
     landed = completed.head
     if not _transfer_permits._permits_the_publication(context, landed):
@@ -274,13 +201,13 @@ def _unsettled(
     published: _late_push._PushedCandidate,
     push: _rewrite_publication.CandidatePush,
 ) -> str:
-    """Why a leased no-op that the gate did not hold settled nothing, or "".
+    """Why the leased no-op settled nothing -- refused by the gate, not landed, or its verdict left behind -- or "".
 
     A permit the gate refused publishes nothing, and measuring is the one
-    thing this road may not fall back on. A no-op that did not land is a
-    remote that moved between this tick's fetch and the proof. And one that
-    landed with the verdict still where it was is a permit that stopped
-    holding inside the gate, which only the rotation read back can tell.
+    thing this road may not fall back on. A no-op that did not land proved
+    nothing at the remote. And one that landed with the verdict still where it
+    was left the permission outstanding, which only the rotation read back can
+    tell.
     """
     if published.refused:
         return _landed_recovery._REFUSED_PERMIT

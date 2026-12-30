@@ -3,9 +3,9 @@
 """Classify workflow labels and operator controls while preserving observed-close cleanup.
 
 A paused or backlogged issue still ends a close already observed. An open
-dependency walk is left out on the ticks its polling cadence skips. Failed
-label reads enter the family path, where processing isolates the issue
-and reports any sustained failure.
+dependency walk is left out on the ticks its polling cadence skips. A failed
+label read keeps its issue and names no label; where that issue goes is the
+partition's to decide (`poll_models._PollablePartitionBuilder`).
 """
 from __future__ import annotations
 
@@ -27,9 +27,8 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The labels whose open handler only walks a dependency graph: it reads the
-# children's labels to activate one or complete the parent, and spawns
-# nothing, so a pass that finds nothing moved is pure request cost.
+# The labels whose open handler polls a dependency graph and spawns nothing, so
+# a pass that finds nothing moved is pure request cost.
 _DEPENDENCY_POLL_LABELS = frozenset((
     WorkflowLabel.BLOCKED, WorkflowLabel.UMBRELLA,
 ))
@@ -56,13 +55,8 @@ def _dependency_poll_deferred(
 def _cleanup_sweep_only(issue: Issue, label: str | None) -> bool:
     """True when this issue is here for its ledger and nothing else.
 
-    A closed issue on one of the four cleanup-routed labels reaches a tick
-    only because the cleanup sweep asked for it, and what it is owed is a pass
-    over its generation ledger. Its label still names a stage handler -- one
-    spawns the decomposer, one walks a dependency graph and activates
-    children, one hands the issue to a developer -- so the closed reading has
-    to be taken before the label is, or the sweep would be resuming the
-    workflow a human closed.
+    The closed reading is asked with the label, which still names a stage
+    handler that would resume the workflow a human closed.
     """
     return label in _poll_models._CLEANUP_ROUTE_LABELS and issue_is_closed(issue)
 
@@ -86,8 +80,8 @@ def _read_issue_routing(
 
     The label is reported whether or not the issue is skipped, because a
     caller that keeps a skipped one still has to bucket it -- and a parked
-    issue answered `None` would read as the unlabeled pickup, which is a
-    family-aware route and would flip the whole bucket cap-counted.
+    issue answered `None` would read as the unlabeled pickup, whose
+    family-aware route can flip the whole bucket cap-counted.
     """
     label = gh.workflow_label(issue)
     if _dependency_poll_deferred(gh, issue, label):
@@ -108,14 +102,10 @@ def _hard_skipped(
     """Whether a control label parks this issue outside the state machine.
 
     ``backlog`` / ``paused`` park everything, with one exception: an issue
-    somebody observed CLOSED. Dropping one of those loses the close itself --
-    an observed close ends a late cycle irreversibly, and the only pass that
-    would ever record that is the one this filter is about to discard, so an
-    owner paused while closed would come back from a reopen and an unpause
-    with a live generation and spawn against it. So it is routed, and what
-    the control label defers is everything past the mark: both the sweep and
-    the dispatcher's own cancelled-cycle guard read the same label and stop
-    there.
+    somebody observed CLOSED, since the pass this would drop is the one that
+    marks the cycle the close ends. What the control label defers behind that
+    mark is in `docs/state-machine.md#stage-handlers` ("Closed-owner cleanup
+    sweep").
 
     Any of the three readings counts, because each is a close somebody saw:
     the bound cleanup route, the bound closed reading behind a label that
@@ -147,20 +137,14 @@ def _classify_pollable_issue(
     """Read one pollable issue's workflow label for the family / fanout split.
 
     Returns ``(skip, label)``. ``skip=True`` marks a hard-skip control label
-    (``backlog`` / ``paused``): the operator parked the issue outside the
-    state machine, so the caller drops it BEFORE the partition -- a parked,
-    workflow-label-less issue folded into the family bucket would flip the
-    whole bucket cap-counted and starve fanout under ``parallel_limit=1``
-    (``_process_issue`` skips it anyway). An open ``blocked`` / ``umbrella``
-    issue on a tick ``DEPENDENCY_POLL_EVERY_N_TICKS`` skips is reported the
-    same way, so it is never submitted and no worker client is minted for it;
-    a closed or held observation still outranks the skip at both callers.
+    (``backlog`` / ``paused``) or an open dependency walk not due this tick, so
+    the caller can drop it BEFORE the partition
+    (`docs/state-machine.md#workflow-labels`, under the control labels).
 
     A label-read failure (including one raised by ``hard_skip_control_label``
-    itself) is reported as ``(False, None)`` so the issue is conservatively
-    routed into the family bucket, where ``_process_issue``'s own per-issue
-    exception isolation picks up any sustained failure. The label read runs
-    on the caller thread so bucketing needs no extra worker-side round-trip.
+    itself) is reported as ``(False, None)``, so the issue is kept, as one with
+    no label, for its caller to route. The label read runs on the caller thread
+    so bucketing needs no extra worker-side round-trip.
     """
     try:
         return _read_issue_routing(gh, spec, issue)

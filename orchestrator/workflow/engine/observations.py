@@ -2,16 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Latch and settle the closes this process has observed for each issue owner.
 
-The shared state owner keeps every registry under one lock. Receipt claims,
-retiring cycles, and publication holds use that same state; a settlement
-requested while a publication holds the owner waits for its final release.
-
-A latch is scoped to the cycle it ends (`scope_close`), and carries the moment
-it was read at, so a close another poller on this host settled cannot end the
-cycle that poller started after it, and one no read could tie to a cycle ends
-none until a read does (`close_ends`), which is what every cancellation
-barrier asks; a `fresh` one withdraws a settlement still waiting for that
-release."""
+A latch keeps the cycle it ends once a reader proved it (`scope_close`), and the
+moment it was read at where its reader knew one, so a close another poller on
+this host settled cannot end the cycle that poller started after it
+(`close_ends`). What a latch holds back, and when its settlement waits, are in
+`docs/state-machine.md#stage-handlers` ("Closed-owner cleanup sweep")."""
 from __future__ import annotations
 
 from orchestrator.workflow.engine import observation_state as _observation_state
@@ -22,26 +17,20 @@ def observe_close(
 ) -> None:
     """Latch a close this poll saw, so what reads it cannot miss it.
 
-    `read_at` is a moment no later than the read that found the issue closed,
-    where its reader knew one (`claim_notes.moment`). A latch keeps the latest
-    moment it is given. Each is a closed reading, and what one proves -- that
-    no other poller has held the issue since it was taken -- the newest
-    proves soonest: a close read again after another poller restarted the
-    cycle is a close of the fresh cycle, which an older moment would never
+    `read_at` is the moment its reader gives the read that found the issue closed, where it
+    knew one (`claim_notes.moment`): one no later than that read, or one taken behind a read
+    made under the issue's writer claim. A latch keeps the latest moment it is given. Each is
+    a closed reading, and what one proves -- that no other poller has held the issue since it
+    was taken -- the newest proves soonest: a close read again after another poller restarted
+    the cycle is a close of the fresh cycle, which an older moment would never
     tie to it.
 
-    A settlement a publication hold postponed (`settle_close`) was decided
-    for the readings latched before it, and a `fresh` reading -- one read
-    again, rather than an owed one handed back unchanged -- is not among them:
-    it may have been read after the worker that decided the drop let go of the
-    issue's writer claim and another poller restarted the cycle, a close of
-    that fresh cycle. So it withdraws the postponed drop, and is left to the
-    next pass under the claim, which settles it again once it has reconciled
-    it -- one more pass over a reading that may owe nothing, where the drop
-    would have cost the close. A reading a pass latches again on its way
-    out, ahead of the read that decides whether to keep it, is fresh too:
-    that read decides it anew. An owed reading handed back unchanged is not,
-    and leaves the drop to land as the hold goes.
+    A `fresh` reading -- one just read, or latched ahead of a read that decides
+    it anew, rather than an owed one handed back unchanged -- withdraws a
+    settlement a publication hold postponed (`settle_close`): that drop was
+    decided for the readings latched before it. At worst that costs one more
+    pass over a reading that owes nothing, where the drop would have cost the
+    close.
     """
     key = _observation_state._owner_key(repo_slug, issue_number)
     with _observation_state._lock:
@@ -73,19 +62,11 @@ def scope_close(repo_slug: str, issue_number: int, cycle_id: int) -> None:
 def close_ends(
     repo_slug: str, issue_number: int, cycle_id: int, *, repo_id: int | None = None,
 ) -> bool:
-    """Whether the close held on this issue is one that ends this cycle.
+    """Whether the close held on this issue is one that ends this cycle (`observation_state._ends`).
 
-    A close scoped to a cycle ends that one. One no read has tied to a cycle
-    -- its record could not be read, or the issue was open again by the read
-    that would have confirmed it -- ends the cycle it is asked about only where
-    no other poller has held the issue since it was read. Asked under the
-    issue's writer claim, with the repository's id: every hold of another
-    poller this process has found on the key having ended before the moment
-    the latch was read at says the record the asker holds is the one the close
-    was read against, and the close is scoped to that cycle from then on.
-    Anywhere else it ends none, since the cycle it is asked about may be one
-    another poller started after it; it is still held, routing the issue to a
-    pass under the claim.
+    Asked under the issue's writer claim, with the repository's id; what ties a
+    close to this cycle is `_ends`'s to say. A close that does not end the
+    cycle is still held, routing the issue to a pass under the claim.
     """
     key = _observation_state._owner_key(repo_slug, issue_number)
     with _observation_state._lock:
@@ -96,8 +77,7 @@ def close_scope(repo_slug: str, issue_number: int) -> int | None:
     """The cycle the close held on this issue ends, or `None` if none is known.
 
     `None` both where no close is held and where one is held that no read has
-    tied to a cycle -- the two a caller holding other proof of the cycle
-    answers alike.
+    tied to a cycle.
     """
     key = _observation_state._owner_key(repo_slug, issue_number)
     with _observation_state._lock:
@@ -107,12 +87,7 @@ def close_scope(repo_slug: str, issue_number: int) -> int | None:
 
 
 def close_observed(repo_slug: str, issue_number: int) -> bool:
-    """Whether a close is latched on this issue and nothing has settled it.
-
-    The barrier every irreversible step of a late cycle is asked past. It
-    costs no request, which is why it can be asked as often as there are
-    steps.
-    """
+    """Whether a close is latched on this issue and nothing has settled it, asked at the cost of no request."""
     with _observation_state._lock:
         return _observation_state._owner_key(repo_slug, issue_number) in _observation_state._observed
 
@@ -128,31 +103,16 @@ def observed_closes(repo_slug: str) -> frozenset[int]:
 
 
 def settle_close(repo_slug: str, issue_number: int) -> None:
-    """Drop a latched close, now that a pass has actually run it.
-
-    Called from the worker that ran the cleanup, once it has returned --
-    never from the submit that admitted it. An admitted submit is not a
-    cancellation persisted: the worker refetches the issue over GitHub first,
-    and a read that fails leaves the cycle unmarked with nothing saying a
-    close was ever seen.
+    """Drop a latched close, or postpone the drop while a publication hold stands on the issue.
 
     The receipt memo goes with it, so an observation made later against the
-    same issue is written down again rather than assumed durable from a
-    reading this pass has already discharged. The generation moves in the
-    same breath, which is what makes that true of a receipt still being
-    posted as this runs: the claim it was taken under is stale from here on,
-    and the memo behind it is refused rather than written over the reading
-    this settlement just ended.
+    same issue is not taken for receipted already, and the generation moves in the same
+    breath, so a receipt still being posted as this runs leaves no memo behind
+    it.
 
-    DEFERRED while a worker is acting on the issue, because the barriers
-    standing immediately before that worker's push read the same latch and the
-    publications they guard carry no late cycle for a poll to recognise. The
-    drop itself is not refused -- it is taken again on the way out of that
-    window, where it is the same decision one moment later -- so nothing is
-    kept for good and nothing is dropped out from under the reader it was for.
-    Unless a `fresh` close is latched before then (`observe_close`): the
-    window outlasts the worker's writer claim, and a reading taken after the
-    drop was decided is one the drop was never about. Deferred, the latch keeps
+    A postponed drop is taken as the last hold goes
+    (`publication_holds.release_publication`), unless a `fresh` close is
+    latched before then (`observe_close`). Until then the latch keeps
     its scope but not its moment, so it ties to no cycle it was not scoped to.
     """
     key = _observation_state._owner_key(repo_slug, issue_number)

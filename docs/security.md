@@ -760,14 +760,14 @@ The security posture:
   into a prompt whenever a round has no session to resume, and it is itself half of that conversation: with the
   allowlist naming the maintainers and not the account the token belongs to — the shape an operator lands on by
   writing down only the humans — the rebuild would otherwise hand a fresh agent the human's answers by number with
-  the numbered questions they answer missing. So that one prompt keeps comments the orchestrator *posted*, and only
+  the numbered questions they answer missing. So that prompt keeps comments the orchestrator *posted*, and only
   those. The evidence is the `orchestrator_comment_ids` recorded at post time, never the `_ORCH_COMMENT_MARKER` in
   the body: the marker identifies the same comments to the scans that DROP them, where anyone pasting it costs only
   themselves their own comment, whereas admitting a comment on it would be an allowlist bypass any author could write.
-  No third-party comment is retained anywhere, and no other prompt retains anything. The recovery follow-up's own
-  `<!--orchestrator-recovery-followup-->` marker is read the same drop-only way, and is bounded the same way: it is
-  how a self-recovered park recognizes the notice it already posted, so pasting it suppresses one "no action needed"
-  follow-up and leaves the operator's original @-mention standing — noisier, never more permissive.
+  No third-party comment is retained anywhere, and any other prompt that retains one keeps it by those same ids. The
+  recovery follow-up's own `<!--orchestrator-recovery-followup-->` marker is read the same drop-only way, and is bounded
+  the same way: it is how a self-recovered park recognizes the notice it already posted, so pasting it suppresses one
+  "no action needed" follow-up and leaves the operator's original @-mention standing — noisier, never more permissive.
 
   One road adds to that ledger without having posted, and it is bounded so the same bypass is not available there
   either. The implementing size gate's authorization park posts before any write records the id of what it posted,

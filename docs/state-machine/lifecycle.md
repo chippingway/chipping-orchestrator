@@ -32,8 +32,8 @@ than a second source of truth: where the two disagree, the handler pages are aut
      late cycle a close ended, not cleaned up ─► the closed-owner sweep's ending below, from wherever the owner was left
      awaiting_human +                         ─► hold: every agent run MAX_AGENT_RUNS_PER_ISSUE allows is spent. Work
        park_reason=agent_run_limit, issue        that has ended passes to its terminal; a trusted, bounded /orchestrator
-       open                                      add-agent-runs N lifts the park and the stage runs, and any other
-                                                 request keeps it
+       open                                      add-agent-runs N lifts the park and lets the tick go on to the
+                                                 guards and stage behind it, and any other request keeps it
      a split's child whose seed is not what   ─► park (replacement_lineage_unproved) until the split or its recovery
        its receipt owes (the seed hold; not      seeds it; an unparsed pinned comment ─► hold
        asked of done | rejected)

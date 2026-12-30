@@ -1,9 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Lifetime run-limit notice records, audit phases, and pinned park fields.
-
-`DisplacedPark` is the park a run-limit park goes up in front of, in the pinned
-shape the grant puts back."""
+"""Lifetime run-limit notice records, audit phases, and pinned park fields."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,25 +10,15 @@ from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine.run_ledger_models import AgentRunLedger
 
 # The durable reason a spent lifetime ledger parks under. It is a wire string
-# on live issues and the one thing that makes this park recognizable to the
-# tick after it: a park with no reason of its own is one nothing can tell from
-# an agent's question, and every stage's awaiting-human road would answer it.
+# on live issues.
 PARK_AGENT_RUN_LIMIT = "agent_run_limit"
 
 # The sentence the standing park has still to say out loud, and the reading it
-# was written for. Held beside the flag, dropped only by a post that landed,
-# and spelled without the mention the delivery prefixes -- what is durable is
-# what the park has to explain, not how a thread was addressed.
+# was written for, spelled without the mention the delivery prefixes.
 AGENT_RUN_LIMIT_NOTICE = "agent_run_limit_notice"
 
 # The park a spent ledger took the issue off, recorded when the run-limit park
-# goes up and put back by the grant that takes it down. A refused launch is very often a resume of
-# that park -- a developer handed the reply a human wrote on it -- and the
-# circuit refuses on the DURABLE state, before the road that launched has
-# written anything, so this is exactly the park the run the human paid for was
-# stopped on. Cleared instead, the tick the grant hands on takes the stage's
-# ordinary road: a fresh spawn quoting the reply with no record that it was
-# delivered, or a reviewer where a developer was owed it.
+# goes up and put back by the grant that takes it down (`DisplacedPark`).
 AGENT_RUN_LIMIT_DISPLACED = "agent_run_limit_displaced"
 
 _DISPLACED_AWAITING = "awaiting_human"
@@ -50,13 +37,8 @@ _RUN_LIMIT_EVENT = "agent_run_limit"
 class RunLimitPhase(StrEnum):
     """Which step of an agent-run-limit park one audit record describes.
 
-    The five are deliberately distinguishable. A delivery and a
-    reconciliation both end with the thread carrying the notice, but only one
-    of them paid a comment for it; a park that holds a later tick is neither,
-    and it is the record that keeps an operator from reading a workflow
-    stopped for good as one that stopped for no reason. A grant and a refusal
-    are the two endings of the one command that answers this park, and only
-    one of them lets an agent run again.
+    What each one records is in `docs/observability.md#audit-event-log-event_log_path`
+    ("Audit event log").
     """
 
     DELIVERED = "delivered"
@@ -68,13 +50,7 @@ class RunLimitPhase(StrEnum):
 
 @dataclass(frozen=True)
 class OwedNotice:
-    """One sentence a park still owes, and the exhaustion it explains.
-
-    The pair of counts is the scope. They are what the sentence quotes, so a
-    notice carrying a reading the issue is no longer at is one that would tell
-    a human the wrong numbers -- and they are the only thing that can say so,
-    since every park this owner takes carries the same reason.
-    """
+    """One sentence a park still owes, and the exhaustion it explains, by the counts the sentence quotes."""
 
     message: str
     allowance: int
@@ -89,15 +65,9 @@ class OwedNotice:
 class DisplacedPark:
     """The park a spent ledger's park went up in front of.
 
-    Read off the state the circuit refused on, which is the durable one: the
-    launch it turned away wrote nothing first, so what the issue was waiting
-    on when the run was asked for is what the flag and the reason say then. A
-    reason that is the run-limit park's own is no park to go back to -- it is
-    a flag a road took down and left its reason behind -- so it reads as none.
-
-    A record that is missing or malformed -- a park taken before the field
-    existed, or a hand-edited one -- reads as no park at all, which is what
-    every grant put back before there was a record to read.
+    A reason that is the run-limit park's own is no park to go back to -- it is
+    a flag a road took down and left its reason behind -- so `standing` reads
+    it as none.
     """
 
     awaiting: bool = False
@@ -113,7 +83,7 @@ class DisplacedPark:
 
     @classmethod
     def recorded(cls, record) -> DisplacedPark:
-        """The park one record names, or no park at all."""
+        """The park one record names; one that is no object, or whose flag is not `true`, names none."""
         if not isinstance(record, dict):
             return cls()
         awaiting = record.get(_DISPLACED_AWAITING) is True

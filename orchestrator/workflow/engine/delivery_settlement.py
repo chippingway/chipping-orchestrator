@@ -5,35 +5,20 @@
 `consumed_pairs` derives the forward updates one delivery record earns, for a
 durable report or checkpoint to freeze; `settle` writes the same pairs
 straight into pinned state, idempotently. Both read the record
-(`delivery_records`) and nothing else about the prompt, so a change to how a
-watermark advances is made here alone.
+(`delivery_records`) and nothing else about the prompt.
 
 The issue thread is settled twice over, because two different questions are
-asked of it. `last_action_comment_id` is the reply boundary a park waits
-above, and a park, a pickup, or a grant moves it with nothing delivered.
-`delivered_through_comment_id` is delivery alone. A settlement moves it from
-its own value, stopping below the first omission above it, and only where it
-already reaches the boundary the settled read began at, since nothing below
-that boundary is in the read. The other roads that move it -- a prompt
-recording the stretch it quoted, a boundary move carrying it over replies a
-prompt quoted whole, a bounded park walk over our own posts -- belong to
-`thread_delivery`, the owner the PR-feedback readers ask what was handed to a
-developer. A record carrying no such cursor gets none from a settlement,
+asked of it: `last_action_comment_id` is the reply boundary a park waits above,
+and `delivered_through_comment_id` is delivery alone. What else moves each is
+in `docs/state-machine.md#pinned-state` ("Pinned state", under its in-review
+watermarks). A record carrying no delivered cursor gets none from a settlement,
 which cannot say where its stretch begins.
 
 Forward updates are conservative: they never copy a live thread tip,
 combine unrelated namespaces, or take an unrestricted maximum across surfaces.
 A filtered entry is neither delivered nor blocking, so nothing the
-classification refused authorizes advancement. Independent watermarks are
-derived across surfaces without collapsing mixed snapshots. An unseen PR
-comment the classification admitted is an omission, so it bounds the PR
-conversation cursor without holding back the issue action watermark; one it
-refused is filtered and bounds nothing. Starting watermarks are incorporated
-so context omitted below them does not hold a cursor back. A snapshot taken
-in two reads of the shared IssueComment id space can name `known_through`,
-the newest id those reads prove complete beneath, and the PR-side cursor is
-never settled past it: a comment landing on the surface read second, after
-the first read, may sit below an id the record delivered on the other one.
+classification refused authorizes advancement. Starting watermarks are incorporated
+so context omitted below them does not hold a cursor back.
 """
 from __future__ import annotations
 
@@ -184,12 +169,9 @@ def _add_action_pair(
         )
         if wm_action is not None:
             pairs.append((_pinned_keys.LAST_ACTION_COMMENT_ID, wm_action))
-        # Delivery is read from its own cursor, an omission above it
-        # blocking it, and only where that cursor already reaches the
-        # boundary the read began at: beneath the boundary lie comments a
-        # park's stamp or a handoff crossed with nobody handed them, which
-        # this read never saw, and a stretch carried over them would count
-        # them delivered.
+        # Delivery is read from its own cursor, an omission above it blocking
+        # it, and only where that cursor already reaches the boundary the read
+        # began at (`thread_delivery.reads_through`).
         through = cursors.get(_fields.PINNED_DELIVERED_THROUGH)
         if through is None or through < cursors.get(_pinned_keys.LAST_ACTION_COMMENT_ID, through):
             return
@@ -209,8 +191,8 @@ def _add_pr_pair(
     pr_entries = snapshot.surface_provenance(_fields.SURFACE_PR_CONVERSATION)
     target = snapshot.issue_watermark_field
     if pr_entries or target == _pinned_keys.PR_LAST_COMMENT_ID:
-        # Nothing past what the reads prove complete: the shared cursor
-        # stepping over an id there would step over whatever landed on
+        # Nothing past the bound the reads give (`known_through`): the shared
+        # cursor stepping over an id there could step over whatever landed on
         # the other surface between the two reads.
         issue_space = tuple(
             entry for entry in snapshot.entries

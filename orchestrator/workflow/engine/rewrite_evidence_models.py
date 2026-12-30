@@ -3,44 +3,13 @@
 """What the evidence policy of a landed automatic base rewrite decided, and what it decided on.
 
 Five routes rather than a pass and a fail, because what the finish owes the
-landed head differs for each and a caller that could not tell them apart would
-either route a head over a claim nobody proved or strand it behind evidence
-nobody can produce:
+landed head differs for each: FRESH and CARRIED bring evidence to record,
+FAILED a run that did not pass, and REVIEWER and MOVED nothing to record,
+whatever a run of the commands came to. What leads to each route, and what the
+finish does with it, is in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction", its base-rewrite evidence bullets).
 
-- FRESH is a passing run of the configured `VERIFY_COMMANDS` on the rewritten
-  head itself, bound as orchestrator-executed evidence of it
-  (`verification_local_runs`): the commands that ran, their exit statuses, and
-  their outputs, exactly as the runner recorded them.
-- CARRIED is the current evidence carried onto the rewritten head on a proved
-  equivalence (`verification_carry_forward`): the tested commit and tree kept,
-  the rewritten head its target, and the source receipt its transcript was
-  copied from.
-- REVIEWER records no local evidence at all: nothing ran -- an empty
-  configuration, or a target binding not yet available -- or what ran binds
-  nothing. The fresh reviewer the head is routed to owes the evidence through
-  its own declaration, which is the road an empty configuration has always
-  taken; nothing here says any check passed.
-- FAILED is the configured commands run on the rewritten head and not
-  passing. The run is kept whole, so the failing command, its status, and its
-  output stay what the notice on the pull request quotes.
-- MOVED is a result something it is bound to moved under while the commands
-  ran -- a head, the requirements, the report or the review subject, the
-  configuration -- a run whose own baseline was another commit, tree, or
-  context than the one planned for it, or one nobody could read again after.
-  It is eligible for nothing, whatever it said, and the run is kept only for
-  the log.
-
-Beside the route, `invalidates` says the rewrite moved the full tree or the
-verification context the current evidence was taken under, so that evidence
-no longer answers for the pull request on any route: it goes into history as
-INVALIDATED with its whole binding (`stages`), never relabelled as a run on
-the new head. Equivalence is what spares it, and only a carry then supersedes
-it.
-
-Data and the one staging it implies, nothing that writes. The policy that
-decides it is `rewrite_evidence`, and the finish's evidence step
-(`rewrite_finish_evidence`) records what each route requires before the head
-is routed.
+Data and the one staging it implies, nothing that writes.
 """
 from __future__ import annotations
 
@@ -71,12 +40,16 @@ class RewriteEvidenceRoute(StrEnum):
 class RewriteEvidence:
     """One evidence decision for a landed rewrite.
 
-    `refusal` is why no evidence is recorded -- on REVIEWER, the binding
-    unavailable, the configuration empty, or a run that binds nothing; on
-    MOVED, what moved or could not be read again -- in the proof's own
-    verdicts, so a reading nobody could take still HOLDS. `run` is the run
-    made of the rewritten head, None where nothing ran. `fresh` is what a
-    FRESH run binds and `carry` what a CARRIED decision licenses.
+    `invalidates` is whether the current evidence answers for the pull request
+    no longer, as read before any command ran
+    (`rewrite_evidence.invalidates_current`). `refusal` is why no evidence is
+    recorded -- on REVIEWER, what kept the commands from running, or a passing
+    run that binds nothing; on MOVED, what moved or could not be read again --
+    in the proof's own verdicts, so a reading nobody could take still HOLDS.
+    `run` is the run made for the rewritten head, whatever it turned out to
+    test; None where nothing ran.
+    `fresh` is what a FRESH run binds and `carry` what a CARRIED decision
+    licenses.
     """
 
     route: RewriteEvidenceRoute
@@ -96,6 +69,7 @@ class RewriteEvidence:
 
         Through the settlement owner's own retirement, so the record keeps its
         whole binding and the comment's room is measured; False, with the
-        state untouched, where nothing is invalidated. The caller writes.
+        state untouched, where nothing is invalidated or the comment has no room
+        for the entry. The caller writes.
         """
         return self.invalidates and _settlement.retire_current_evidence(state)

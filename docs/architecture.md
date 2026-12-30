@@ -555,8 +555,8 @@ Twelve workflow labels dispatch to a `_handle_<label>` function under `orchestra
 nine stage subpackages: `decomposition/` answers for `workflow:decomposing`, `workflow:ready`, `workflow:blocked`,
 and `workflow:umbrella`, while `implementing`, `documenting`, `validating`, `in_review`, `fixing`, `conflicts`,
 `question`, and `discussion` answer for one label each. The thirteenth dispatch target is the unlabeled entry, which
-`workflow/engine/pickup.py` answers rather than a stage package; the `done` / `rejected` terminals are no-ops the
-dispatch leaves alone. Each subpackage is a set of responsibility-named owners with nothing flat beside them,
+`workflow/engine/pickup.py` answers rather than a stage package; the `done` / `rejected` terminals have no
+ordinary stage handler. Each subpackage is a set of responsibility-named owners with nothing flat beside them,
 and the dispatcher reaches a handler by importing the module its label is paired with in `_STAGE_HANDLER_TARGETS` and
 reading the handler off it — for the stage `pickup.py` starts an issue on too — so a patch that has to
 intercept a dispatched handler targets that module. A stage-to-stage call is named the same way: the decomposition
@@ -566,14 +566,17 @@ Two things sit ahead of that table, and both can end a tick before any handler r
 label does **not** choose the handler: a CLOSED issue on `workflow:decomposing`, `workflow:umbrella`,
 `workflow:ready`, or `workflow:blocked` goes to the cleanup sweep (`stages/decomposition/late_sweep.py`) instead of
 the stage its label names, because that stage would spawn the decomposer, activate children, or hand the issue to a
-developer on an issue a human ended — so the close is read first, off the issue as every dispatch path reads it
-again under its writer claim, and never off the poll alone. It is also the one route the `backlog` / `paused` hard
-skip steps aside for: the route is taken and the control label defers only the external work behind it
-([closed-owner cleanup sweep][closed-owner-sweep]).
+developer on an issue a human ended — so the close is read first, off the issue as every dispatch path reads it again
+under its writer claim. A pass already put on this route, for that close or for one still owed on any label, keeps it
+even where that read finds the issue open again. The `backlog` / `paused` hard skip steps aside for this
+route, the control label deferring only the external work behind it ([closed-owner cleanup sweep][closed-owner-sweep]),
+and for an issue the poll read closed under another label, which is parked again behind the guards below.
 
 The other is one read of the issue's own pinned comment, which answers the questions that stop a dispatch outright:
 
 - a live late adjudication the label was moved out from under;
+- a park another owner left beside the adjudication of an auto-rebase replay, until a trusted reply stands past the
+  shared watermark, which may be below that park's notice or unset ([base refresh][base-refresh]);
 - a child of a split whose snapshot has since been reclaimed ([the reuse guard][reuse-guard]);
 - an owner whose cancelled cycle has not reached its ending, and, asked one step ahead of it, the restart an
   operator authorizes by taking that `rejected` back off (both described under [the reuse guard][reuse-guard]);
@@ -583,8 +586,11 @@ The other is one read of the issue's own pinned comment, which answers the quest
   tick that reaches it ([pinned state][pinned-state]);
 - a squash `validating` recorded while the approval it was begun under does not stand behind publishing it
   (`workflow/stages/validating/squash_approval.py`);
+- what the size gate left unfinished on a published pull request: a record it cannot read, an approval whose push or
+  checkout proof is owed, or a frozen pair never counted ([the size gate on a published pull request][published-gate]);
 - a developer report the issue recorded and never finished publishing
   ([the developer-report transaction][report-transaction]);
+- verification evidence recorded and never made current ([the verification-evidence transaction][evidence-transaction]);
 - a report debt a rewritten pull-request head left, which holds the roads past an approval (`workflow:documenting`,
   `in_review`) and leaves `workflow:validating` to pay it ([the rewritten-head report debt][report-debt]);
 - a captured developer completion still pending ([the captured-completion recovery][captured-completion]);
@@ -686,10 +692,10 @@ agent-run ledger is charged. `workflow/engine/run_circuit.py` is asked immediate
 mid-flight is still spent and a tick that died between the two is recognized rather than charged twice. A launch it
 refuses — an unreadable pinned comment, a write that failed, or an allowance with nothing left — invokes nothing and
 returns an `interrupted` result, which is the answer spawning handlers already return without writing durable state
-for. Each durable step of that charge, the park a spent lifetime takes, and the operator command that widens one are
-recorded to both observability sinks by `workflow/engine/run_budget.py` as one `agent_run_budget` family, always
-after the write that makes the step durable
-([`observability/event-streams.md`](observability/event-streams.md#agent-run-budget-records-both-sinks)). That "only
+for. Each step of that charge and the park a spent lifetime takes, where its write is known to have landed, and each
+grant of more runs, once its write returns, are offered to both observability sinks by `workflow/engine/run_budget.py`
+as one `agent_run_budget` family; what a failing sink costs is in
+[`observability/event-streams.md`](observability/event-streams.md#agent-run-budget-records-both-sinks). That "only
 call" is held rather than assumed:
 [`../tests/repository/test_agent_spawn_boundary.py`](../tests/repository/test_agent_spawn_boundary.py) reads the
 production tree and fails on any second module that so much as names `run_agent`, on anything but `runner.py` naming
@@ -1055,7 +1061,8 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   the candidate leased to itself, which has nothing to send and which git refuses once somebody has pushed over it; an
   answer that proof lost is settled by reading the remote, and a landing still standing there is announced as found,
   never as a push this tick made. A base that only advanced still publishes. The lease refuses a remote moved after
-  that reading, and a push git answered with a failure is classified by reading the remote again: one the remote is
+  that reading, and a push git answered with a failure is classified by reading the remote again. Unless the ending
+  barrier or the post-push checkout proof holds the tick, one the remote is
   shown standing on is finished as the publication it was, and anything else the publication sent nothing for or
   could not show landed resets the checkout onto its anchor and parks `auto_base_rebase_push_failed`. The crash
   recovery's retry of a replay nothing published (`workflow/engine/rewrite_retry.py`) crosses the same boundary: it
@@ -1066,7 +1073,8 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   the publication would have measured it -- and publishes and finishes exactly as the ordinary publication does. A push
   the recovery finds already landed (`workflow/engine/rewrite_landed.py`) crosses it too, with nothing sent again: the
   same candidate is read and held to the head the recovery's fetch classified -- a checkout and branch moved together
-  onto another head since make nothing, for the next tick to classify -- and `git/base_sync/landed_recovery.py` names
+  onto another head since are neither finished nor parked, for the next tick to classify -- and
+  `git/base_sync/landed_recovery.py` names
   why the pinned record may not account for the landing -- a foreign mark, a head nothing this attempt vouches for, a
   checkout not provably clean beneath a verdict, a transfer the receipt and debt do not account for -- and a refusal
   parks with HEAD and the anchor kept. Past those the landing is observed where the remote stands, or, for a transfer
@@ -1079,14 +1087,19 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
 - The finish a landed rewrite still owes sits on the workflow side of that boundary.
   `workflow/engine/rewrite_finish.py` takes the landed record beside the issue it finishes and applies one policy to
   the ordinary publication, a recovered one, and a finish whose announcement is already out: the report debt staged
-  and measured on the whole announcement write, a debt with no room parked `auto_base_rebase_unrecorded_debt` with the
-  attempt kept, the notice and the `base_rebased` event said once behind the announcement mark, the round reset, a
-  human's retry spent, and the route to `workflow:validating` taken only for a head the base has not advanced past
-  again -- the announcement, the round reset, and the route all made only once the head's evidence is resolved. A
-  landing the pinned record does not account for — one that moved nothing, a publication a guard refused,
-  a replay record naming another head, a lag against the base nobody could count — makes nothing, and a head this
-  tick pushed nothing for is announced as one found standing. Every write is a guarded commit, so a refused or
-  unconfirmed one stops the finish with nothing behind it made. Its post-push, pre-announcement step is where the
+  and measured on the whole announcement write, a debt with no room stopping it at the park
+  `auto_base_rebase_unrecorded_debt`, where that fits, with the attempt kept, the notice and the `base_rebased` event
+  said ahead of the write that puts down the announcement mark and resets the round, a human's retry spent, and the
+  route to `workflow:validating` taken only for a head the base has not advanced past again -- the announcement, the
+  round reset, and the route all made only once the head's evidence is resolved. A
+  landing the pinned record does not account for — one that moved nothing, a publication a guard refused for anything
+  but the remote already standing on it, a replay record naming another head, a lag against the base nobody could
+  count — gets no announcement, round reset, relabel, or retirement, though evidence captured for it can still
+  be abandoned, and a head this tick pushed nothing for is announced as one found standing. Every write is a
+  guarded commit, and a refused or
+  unconfirmed one stops the route there; what can still be written behind that stop, and what it leaves to resume, are
+  in the [finalization contract](state-machine/delivery-stages.md#the-base-rewrite-finalization-contract).
+  Its post-push, pre-announcement step is where the
   evidence a landed head is routed with is decided (`workflow/engine/rewrite_evidence.py`) and made durable before
   the announcement and the route (`workflow/engine/rewrite_finish_evidence.py`), once the debt is measured to fit:
   current evidence the rewrite moved past invalidated into history,
@@ -1103,8 +1116,10 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   fit, a failure notice nobody could confirm published, or a recorded transaction whose post or settlement did not
   resolve holds the route with nothing announced and the attempt standing, as does a base that moved after the head
   was counted against it,
-  and every route that carries or follows a recorded decision ends in a last word over everything that moves
-  (`workflow/engine/rewrite_evidence_proof.py`). The finish that completes it runs the commands again only where no
+  and a route that carries or follows a recorded decision ends in the last word
+  (`workflow/engine/rewrite_evidence_proof.py`), save one stopped with no transaction recorded, or held because the
+  settlement could not read the issue or its pinned comment again or was left another attempt or evidence record there.
+  The finish that completes it runs the commands again only where no
   run was captured, settles a captured one only once it proves again -- over an artifact an earlier post landed,
   found under its receipt, and routing one already settled with nothing posted or settled again while nothing beside
   it says otherwise -- and abandons it
@@ -1318,6 +1333,9 @@ The compact label-lifecycle diagram for every forward, fix-loop, terminal, and H
 [reuse-guard]: state-machine/delivery-stages.md#the-reuse-guard-every-dispatch-ahead-of-every-handler
 [run-limit-hold]: state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler
 [report-transaction]: state-machine/delivery-stages.md#the-developer-report-transaction-every-dispatch
+[evidence-transaction]: state-machine/delivery-stages.md#the-verification-evidence-transaction-every-dispatch
+[published-gate]: state-machine/delivery-stages.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr
+[base-refresh]: state-machine/labels-and-state.md#base-refresh
 [report-debt]: state-machine/delivery-stages.md#the-rewritten-head-report-debt-every-dispatch
 [captured-completion]: state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch
 [seed-hold]: state-machine/delivery-stages.md#the-seed-hold-every-dispatch-ahead-of-the-reuse-guard

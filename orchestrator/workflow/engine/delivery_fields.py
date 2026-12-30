@@ -4,10 +4,9 @@
 
 The four surfaces an input may enter a prompt from, the status each evaluated
 input is recorded under, the reason a filtered one was refused for, and the
-pinned watermark fields a settlement writes (`WATERMARK_FIELDS`). The pinned
-names are a current format (C-03): the two marks other modules bind as well
-come from `typed_values/pinned_keys.py`, and the review marks and
-`delivered_through_comment_id` are spelled here.
+pinned watermark fields a settlement writes (`WATERMARK_FIELDS`). What moves
+those is in `docs/state-machine.md#pinned-state` ("Pinned state", under its
+in-review watermarks).
 
 This module imports nothing from `orchestrator.github` or from the rest of the
 engine, so an owner that only names a field or a surface depends on nothing
@@ -29,7 +28,7 @@ STATUS_PARTIALLY_OMITTED = "partially_omitted"
 STATUS_OMITTED = "omitted"
 STATUS_FILTERED = "filtered"
 
-# Specific filtering reasons retained in the snapshot.
+# Why an input was filtered, and, last, what marks a post of ours that was admitted.
 REASON_UNTRUSTED_AUTHOR = "untrusted_author"
 REASON_FORGED_MARKER = "forged_marker"
 REASON_STATE_COMMENT = "state_comment"
@@ -38,8 +37,6 @@ REASON_ORCHESTRATOR_COMMENT = "orchestrator_comment"
 # Pinned field names preserved verbatim, for the watermarks this module spells.
 PINNED_PR_LAST_REVIEW_COMMENT_ID = "pr_last_review_comment_id"
 PINNED_PR_LAST_REVIEW_SUMMARY_ID = "pr_last_review_summary_id"
-# How far the issue thread has been handed to a developer, apart from the reply
-# boundary a park waits above.
 PINNED_DELIVERED_THROUGH = "delivered_through_comment_id"
 
 WATERMARK_FIELDS = (
