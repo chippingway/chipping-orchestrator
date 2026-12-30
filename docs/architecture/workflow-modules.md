@@ -297,14 +297,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the five answers a reading of a pending capture gives -- applicable, invalid, uncertain,
                             damaged, waiting -- and the immutable `AdmittedCompletion` an applicable one is handed on as
     completion_admission.py
-                            one reading of a pending capture, the cheapest first and writing nothing: its read-back, the
-                            issue fetched again, the road it reported on, the requirements, and the sources behind them
+                            what a pending capture is owed, each reading asked in turn and nothing written to GitHub:
+                            its read-back, the issue fetched again, the road it reported on, the requirements, and the
+                            sources behind them
     completion_effect.py    what a decision's effect stands on, read again behind the issue's last fetch before it: for
                             a handoff the issue, checkout, and pull request, for a retirement the reading that proved it
     completion_closes.py    the closes a pending capture's recovery reads, for a road whose owner a close of its issue
                             ends (`CLOSE_OWNERS`), each handed to that owner in place of what was decided
     completion_evidence.py  what an invalidation is decided on: the whole reading its proof was taken over
-                            (`DecidedOn`), so a field moved, restored, or added since refuses it as EVIDENCE_MOVED
+                            (`DecidedOn`), so a field moved, restored, or added since refuses it
     completion_prerequisites.py
                             what a pending capture's road still has to stand on: its pull request, the rewritten-head
                             debt, the live adjudication a late revision answers, and the records its handoff froze
@@ -351,7 +352,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_binding.py       what a publication does with the report its run delivered once the push has landed: bound to
                             its pull request, branch and commit in one write BEFORE anything is posted, then published
     report_transaction.py   the reconciliation the dispatcher runs ahead of every handler: it settles what it can prove,
-                            holds what nobody could read, and parks once on a record it may not act on
+                            holds what nobody could read, and parks on a record it may not act on
     report_rewrite_debt.py  the report debt a rewrite of the pull request's head leaves, as one additive record, `null`
                             once dropped as paid; and whether the settled report pays the debt
     report_rewrite_room.py  whether the debt owner refused a rewrite for nothing but the pinned comment's room -- the

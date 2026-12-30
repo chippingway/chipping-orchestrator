@@ -1558,8 +1558,8 @@ because there it is the claim that this stage has already rerouted rather than a
     a human on the thread — the publication gate that pushes the commit, the drift resume that answers the edit, the
     dirty-worktree park, the park whose clearing gives the room back — so holding them would strand the issue behind
     the very handler that fixes them, or in front of every route it has for as long as one edited comment stands.
-    Nothing is ever posted twice on that path: the post is scoped by the receipt and only an `ABSENT` reading
-    reaches one. One refusal that would
+    A report the thread still shows under its receipt is not posted again on that path: only an `ABSENT` reading
+    reaches a post. One refusal that would
     otherwise park stands down here as well — a damaged record on an issue another route has already parked; see
     **Parked** below.
   - **Retired** → the recorded pull request has merged or closed; the record is dropped rather than retried forever.
