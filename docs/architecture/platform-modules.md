@@ -571,7 +571,7 @@ orchestrator/
                         or its merged base, with the target-root lock held across refresh and movement
       cleanup.py        lock-held worktree removal and local branch deletion, each behind its best-effort boundary, plus
                         the fail-closed read a caller that has to record the teardown asks afterwards
-      recovery.py       the unpushed-commit probe over the issue's current-layout branch alone, so no flat branch is
+      recovery.py       the commits-past-base probe over the issue's current-layout branch alone, so no flat branch is
                         offered as work to recover, and the tip read a recorded SHA is compared against
       decomposition.py  the decomposer scratch path, its detached creation, and its best-effort removal
       terminal.py       question-stage teardown and terminal local and remote branch cleanup; a branch is deleted only
